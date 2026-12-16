@@ -145,10 +145,13 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         String content = result.get(STUDENT_TEACHER_FORM_PATH);
         assertNotNull(content, STUDENT_TEACHER_FORM_PATH + "：未生成一对一子表表单");
-        assertTrue(content.contains("<Select v-model:value=\"formData.studentId\""),
-                STUDENT_TEACHER_FORM_PATH + "：应渲染 join 列的 Select 组件");
-        assertTrue(content.contains("<SelectOption"), STUDENT_TEACHER_FORM_PATH + "：应渲染 SelectOption 组件");
-        assertRootValueImport(STUDENT_TEACHER_FORM_PATH, content, "\\bSelectOption\\b");
+        // 断言：join 列由主表编号带入，一对一表单也不渲染、不必填，导入随之去掉
+        assertFalse(content.contains("<Select v-model:value=\"formData.studentId\""),
+                STUDENT_TEACHER_FORM_PATH + "：不应渲染 join 列的 Select 组件");
+        assertFalse(content.contains("<SelectOption"), STUDENT_TEACHER_FORM_PATH + "：不应渲染 SelectOption 组件");
+        assertFalse(createRootImportPattern("import\\s*\\{", "\\bSelectOption\\b").matcher(content).find(),
+                STUDENT_TEACHER_FORM_PATH + "：不应导入 SelectOption 组件");
+        assertFalse(content.contains("studentId: [{ required: true"), STUDENT_TEACHER_FORM_PATH + "：join 列不应必填");
     }
 
     @Test
@@ -428,10 +431,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         return pattern.matcher(content).replaceAll("");
     }
 
-    private static void assertRootValueImport(String filePath, String content, String expectedRegex) {
-        assertRootImport(filePath, content, "import\\s*\\{", expectedRegex);
-    }
-
     private static void assertRootValueImportsSorted(String filePath, String content) {
         var matcher = ANTDV_NEXT_VALUE_IMPORT_PATTERN.matcher(content);
         while (matcher.find()) {
@@ -468,11 +467,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
 
     private static long countMatches(Pattern pattern, String content) {
         return pattern.matcher(content).results().count();
-    }
-
-    private static void assertRootImport(String filePath, String content, String importPrefix, String expectedRegex) {
-        Pattern pattern = createRootImportPattern(importPrefix, expectedRegex);
-        assertTrue(pattern.matcher(content).find(), filePath + "：缺少合法的 antdv-next 根导入 " + expectedRegex);
     }
 
     private static Pattern createRootImportPattern(String importPrefix, String expectedRegex) {

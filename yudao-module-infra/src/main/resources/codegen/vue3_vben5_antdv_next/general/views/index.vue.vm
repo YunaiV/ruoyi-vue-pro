@@ -22,7 +22,7 @@ import type { ${respVOType} } from '#/api/${frontModuleName}/${frontBusinessName
 
 import { ref, h, reactive, onMounted } from 'vue';
 
-import { Page, useVbenModal } from '@vben/common-ui';
+import { confirm, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
@@ -165,6 +165,7 @@ function handleForm(id?: number) {
 
 /** 删除${table.classComment} */
 async function handleDelete(row: ${respVOType}) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
@@ -188,6 +189,7 @@ async function handleDelete(row: ${respVOType}) {
 #if ($table.templateType != 2 && $deleteBatchEnable)
 /** 批量删除${table.classComment} */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting'),
     duration: 0,

@@ -4,7 +4,7 @@ import type { InfraCategoryRespVO } from '#/api/infra/demo';
 
 import { ref, h, reactive, onMounted } from 'vue';
 
-import { Page, useVbenModal } from '@vben/common-ui';
+import { confirm, Page, useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep, download, isEmpty } from '@vben/utils';
 import { Button, Card, message, Form, Select, Input } from 'ant-design-vue';
@@ -61,6 +61,7 @@ function handleForm(id?: number, parentId?: number) {
 
 /** 删除分类 */
 async function handleDelete(row: InfraCategoryRespVO) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,

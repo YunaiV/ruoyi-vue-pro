@@ -5,11 +5,7 @@
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subClassNameVar = $subClassNameVars.get($subIndex))
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
-#if ($subTable.subJoinMany)## 一对多：表格内编辑，不渲染 join 字段；一对一：表单渲染全部字段
-#set ($subFormColumns = $codegenHelper.excludeColumn($subColumns, $subJoinColumn))
-#else
-#set ($subFormColumns = $subColumns)
-#end
+#set ($subFormColumns = $codegenHelper.excludeColumn($subColumns, $subJoinColumn))## 一对多、一对一都不渲染 join 字段：由主表编号带入，后端保存时写入
 #set ($hasRequiredColumn = $codegenHelper.hasFormRequiredColumn($codegenHelper.excludeColumn($subColumns, $subJoinColumn)))## 是否有必填字段（排除 join 字段）
 <script lang="ts" setup>
 #if ($subTable.subJoinMany)
@@ -167,7 +163,7 @@ const formData = ref<Partial<${subSimpleClassName}>>({
 });
 const rules = reactive<FormRules>({
     #foreach ($column in $subColumns)
-        #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
+        #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey} && $column.id != $subJoinColumn.id)## 创建或者更新操作 && 要求非空 && 非主键 && 非 join 字段（由后端按主表编号写入）
             #set($comment=$column.columnComment)
                 #if ($codegenHelper.isCollection($column))## 集合字段：使用 array 类型校验，避免空数组通过必填校验
                 $column.javaField: [{ required: true, type: 'array', message: '${comment}不能为空', trigger: 'change' }],
@@ -191,9 +187,9 @@ async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
 #end
 }
 
-/** 校验${subTable.classComment} */
-async function validate() {
-  return await formRef.value?.validate();
+/** 校验${subTable.classComment}，字段校验失败返回 false */
+function validate(): Promise<boolean> {
+  return formRef.value!.validate(() => undefined);
 }
 
 defineExpose({ getValues: () => formData.value, load, validate });
@@ -338,7 +334,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
       label-width="120px"
       label-position="right"
   >
-      #foreach($column in $subColumns)
+      #foreach($column in $subFormColumns)
           #if ($column.createOperation || $column.updateOperation)
               #set ($dictType = $column.dictType)
               #set ($javaField = $column.javaField)

@@ -10,7 +10,7 @@ import { formatDateTime } from '@vben/utils';
   import { DictTag } from '#/components/dict-tag';
   import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 
-    import { ContentWrap, useVbenModal } from '@vben/common-ui';
+    import { confirm, ContentWrap, useVbenModal } from '@vben/common-ui';
     import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
     import StudentTeacherForm from './student-teacher-form.vue'
     import { ElMessage, ElLoading, ElButton, ElPagination, ElForm, ElFormItem, ElDatePicker, ElSelect, ElOption, ElInput } from 'element-plus';
@@ -41,6 +41,7 @@ function handleForm(id?: number) {
 
 /** 删除学生班主任 */
 async function handleDelete(row: StudentTeacher) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
@@ -57,6 +58,7 @@ async function handleDelete(row: StudentTeacher) {
 
 /** 批量删除学生班主任 */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting'),
   });

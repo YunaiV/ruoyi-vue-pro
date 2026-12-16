@@ -247,8 +247,132 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         String teacherForm = findFile(result, "/student-teacher-form.vue");
         // 断言：一对一子表查不到时保留空表单，不把 null 写进表单数据
         assertTrue(teacherForm.contains("if (!data) return;"));
-        assertTrue(parentForm.contains("studentContactFormRef.value?.validate()"));
         assertFalse(parentForm.contains("TODO 列表值校验"));
+        // 断言：父表单等待各子表校验，一对多按 boolean、一对一按 Promise<boolean> 或 reject 拦截并切到对应页签
+        if (frontType.name().endsWith("SCHEMA")) {
+            assertTrue(parentForm.contains("if (!(await studentContactFormRef.value?.validate())) {"));
+            assertTrue(parentForm.contains("if (!(await studentTeacherFormRef.value?.validate())) {"));
+            return;
+        }
+        assertFalse(parentForm.contains("?.validate()"), "general 父表单不能在子表实例为空时跳过校验");
+        assertFalse(teacherForm.contains("?.validate()"), "一对一子表不能在实例为空时跳过校验");
+        if (frontType == CodegenFrontTypeEnum.VUE3_VBEN5_EP_GENERAL) {
+            assertTrue(parentForm.contains("if (!(await studentContactFormRef.value!.validate())) {\n"
+                    + "      subTabsName.value = 'studentContact';\n      return;"));
+            assertTrue(parentForm.contains("if (!(await studentTeacherFormRef.value!.validate())) {\n"
+                    + "      subTabsName.value = 'studentTeacher';\n      return;"));
+            assertTrue(teacherForm.contains("function validate(): Promise<boolean> {\n"
+                    + "  return formRef.value!.validate(() => undefined);"));
+        } else {
+            assertTrue(parentForm.contains("if (!studentContactFormRef.value!.validate()) {\n"
+                    + "      subTabsName.value = 'studentContact';\n      return;"));
+            // 一对一子表的字段校验失败时 reject：只有带 errorFields 的校验失败切到对应页签并返回，其它异常原样抛出
+            assertTrue(parentForm.contains("await studentTeacherFormRef.value!.validate();\n    } catch (error) {\n"
+                    + "      // 非字段校验失败的异常原样抛出\n"
+                    + "      if (!(error as undefined | { errorFields?: unknown })?.errorFields) {\n"
+                    + "        throw error;\n      }\n"
+                    + "      subTabsName.value = 'studentTeacher';\n      return;\n    }"), parentForm);
+            assertTrue(teacherForm.contains("return await formRef.value!.validate();"));
+        }
+        // 断言：一对一子表的 join 字段由后端按主表编号写入，不生成必填规则，新增主表时不会被拦住
+        assertFalse(teacherForm.contains("studentId: [{ required: true"), teacherForm);
+        assertTrue(teacherForm.contains("name: [{ required: true"), teacherForm);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CodegenFrontTypeEnum.class, names = {
+            "VUE3_VBEN5_ANTD_SCHEMA", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA", "VUE3_VBEN5_EP_SCHEMA"})
+    public void testExecute_schemaSubEditColumnsFollowEditOperation(CodegenFrontTypeEnum frontType) {
+        // 准备参数：子表的简介只能新增、修改，不在列表展示；创建时间只在列表展示（JSON 原有配置）
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.MASTER_INNER.getType());
+        CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+        CodegenTableDO teacher = getTable("teacher").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
+        List<CodegenColumnDO> contactColumns = getColumnList("contact");
+        List<CodegenColumnDO> teacherColumns = getColumnList("teacher");
+        contactColumns.stream().filter(column -> "description".equals(column.getJavaField()))
+                .forEach(column -> column.setListOperationResult(false));
+        teacherColumns.stream().filter(column -> "description".equals(column.getJavaField()))
+                .forEach(column -> column.setListOperationResult(false));
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
+        String data = findFile(result, "/views/infra/demo/data.ts");
+
+        // 断言：一对多的编辑列按新增、修改元数据生成，只读列按列表元数据生成，主键、join 字段不可编辑
+        String contactEditColumns = subFunction(data, "useStudentContactGridEditColumns");
+        String contactColumnsText = subFunction(data, "useStudentContactGridColumns");
+        assertTrue(contactEditColumns.contains("field: 'description',"), contactEditColumns);
+        assertFalse(contactColumnsText.contains("field: 'description',"), contactColumnsText);
+        assertFalse(contactEditColumns.contains("field: 'createTime',"), contactEditColumns);
+        assertTrue(contactColumnsText.contains("field: 'createTime',"), contactColumnsText);
+        assertFalse(contactEditColumns.contains("field: 'id',"), contactEditColumns);
+        assertFalse(contactEditColumns.contains("field: 'studentId',"), contactEditColumns);
+        // 断言：一对多的必填校验与编辑列条件一致，覆盖列表不展示的编辑列，不校验 join 字段
+        String contactForm = findFile(result, "/modules/student-contact-form.vue");
+        assertTrue(contactForm.contains("row.description === undefined"), contactForm);
+        assertFalse(contactForm.contains("row.studentId === undefined"), contactForm);
+        // 断言：一对一的表单字段与必填规则按新增、修改元数据生成，不受列表配置影响
+        String teacherFormSchema = subFunction(data, "useStudentTeacherFormSchema");
+        assertTrue(ReUtil.contains("fieldName: 'description',\\s*label: '[^']*',\\s*rules: 'required',",
+                teacherFormSchema), teacherFormSchema);
+        assertFalse(teacherFormSchema.contains("fieldName: 'studentId',"), teacherFormSchema);
+        assertFalse(teacherFormSchema.contains("fieldName: 'createTime',"), teacherFormSchema);
+        assertFalse(subFunction(data, "useStudentTeacherGridColumns").contains("field: 'description',"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "VUE3_VBEN5_ANTD_GENERAL, MASTER_NORMAL", "VUE3_VBEN5_ANTD_GENERAL, MASTER_INNER", "VUE3_VBEN5_ANTD_GENERAL, MASTER_ERP",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_NORMAL", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_INNER", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_ERP",
+            "VUE3_VBEN5_EP_GENERAL, MASTER_NORMAL", "VUE3_VBEN5_EP_GENERAL, MASTER_INNER", "VUE3_VBEN5_EP_GENERAL, MASTER_ERP"})
+    public void testExecute_vben5GeneralSubJoinColumnInputHidden(CodegenFrontTypeEnum frontType,
+                                                                 CodegenTemplateTypeEnum templateType) {
+        // 准备参数：关联字段按真实建表默认值，可新增、修改、非空，表单类型为 input
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(templateType.getType());
+        CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+        CodegenTableDO teacher = getTable("teacher").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
+        List<CodegenColumnDO> contactColumns = getColumnList("contact");
+        List<CodegenColumnDO> teacherColumns = getColumnList("teacher");
+        contactColumns.stream().filter(column -> Long.valueOf(100L).equals(column.getId()))
+                .forEach(column -> column.setHtmlType("input"));
+        teacherColumns.stream().filter(column -> Long.valueOf(200L).equals(column.getId()))
+                .forEach(column -> column.setHtmlType("input"));
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
+
+        // 断言：子表单不渲染关联字段，也不给它写必填规则，其它非空字段仍必填
+        for (String suffix : new String[]{"/modules/student-contact-form.vue", "/modules/student-teacher-form.vue"}) {
+            String form = findFile(result, suffix);
+            assertFalse(form.contains("formData.studentId\""), suffix + "：不应渲染关联字段\n" + form);
+            assertFalse(form.contains("row.studentId\""), suffix + "：不应渲染关联字段\n" + form);
+            assertFalse(form.contains("label=\"学生编号\"") || form.contains("title=\"学生编号\""),
+                    suffix + "：不应渲染关联字段\n" + form);
+            assertFalse(form.contains("studentId: [{ required: true"), suffix + "：关联字段不应必填\n" + form);
+        }
+        String teacherForm = findFile(result, "/modules/student-teacher-form.vue");
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            // 断言：ERP 子表单的关联编号由弹窗参数带入表单数据，随保存请求提交
+            assertTrue(teacherForm.contains("name: [{ required: true"), teacherForm);
+            for (String suffix : new String[]{"/modules/student-contact-form.vue", "/modules/student-teacher-form.vue"}) {
+                String form = findFile(result, suffix);
+                assertTrue(form.contains("useVbenModal<{ id?: number; studentId: number }>"), suffix + "\n" + form);
+                assertTrue(form.contains("studentId: data.studentId"), suffix + "：关联编号应来自弹窗参数\n" + form);
+            }
+        } else {
+            // 断言：一对一子表单保留关联字段的数据，按主表编号加载并原样交给父表单
+            assertTrue(teacherForm.contains("name: [{ required: true"), teacherForm);
+            assertTrue(teacherForm.contains("studentId: undefined,"), teacherForm);
+            assertTrue(teacherForm.contains("async function load(studentId: number) {"), teacherForm);
+            assertTrue(teacherForm.contains("formData.value = data;"), teacherForm);
+            assertTrue(teacherForm.contains("getValues: () => formData.value"), teacherForm);
+        }
     }
 
     @ParameterizedTest
@@ -276,6 +400,12 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
             assertTrue(list.contains("return { list: [], total: 0 };"));
         } else {
             assertTrue(list.contains("list.value = [];\n      total.value = 0;"));
+            // 断言：general 的 ERP 子表单不在实例为空时跳过校验，ele 按 validate 回调入口的结果拦截
+            String form = findFile(result, "/student-contact-form.vue");
+            assertFalse(form.contains("?.validate()"), form);
+            assertTrue(form.contains(frontType == CodegenFrontTypeEnum.VUE3_VBEN5_EP_GENERAL
+                    ? "const valid = await formRef.value!.validate(() => undefined);\n      if (!valid) return;"
+                    : "await formRef.value!.validate();"), form);
         }
     }
 
@@ -851,9 +981,12 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertTrue(form.contains(tree ? "useVbenModal<{ id?: number; parentId?: number }>({"
                 : "useVbenModal<{ id?: number }>({"));
         assertTrue(form.contains("// 校验表单"));
-        // 断言：schema 表单按 Vben 表单 API 返回值判断，general 表单沿用组件库 validate 的抛错中断
+        // 断言：schema 表单按 Vben 表单 API 返回值判断；general 的 ele 用 validate 回调入口取 boolean，
+        // antd 系沿用组件库 validate 的抛错中断；实例不用 ?. 跳过校验
         assertTrue(form.contains(schema ? "const { valid } = await formApi.validate();\n    if (!valid) return;"
-                : "await formRef.value?.validate();"));
+                : ele ? "const valid = await formRef.value!.validate(() => undefined);\n    if (!valid) return;"
+                : "await formRef.value!.validate();"));
+        assertFalse(form.contains("formRef.value?.validate()"), "主表单不能在实例为空时跳过校验");
         assertTrue(form.contains("// 提交请求"));
         assertTrue(form.contains("// 发送操作成功的事件\n      emit('success');"));
         assertTrue(form.contains("formData.value = { id: data.id };"));
@@ -940,6 +1073,17 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
         return codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Arrays.asList(contact, teacher), Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
+    }
+
+    /**
+     * 截取 data.ts 中指定导出函数的内容，到下一个导出函数或文件末尾为止
+     */
+    private static String subFunction(String data, String functionName) {
+        String start = "export function " + functionName + "(";
+        int begin = data.indexOf(start);
+        assertTrue(begin >= 0, "缺少函数：" + functionName + "\n" + data);
+        int end = data.indexOf("export function ", begin + start.length());
+        return end < 0 ? data.substring(begin) : data.substring(begin, end);
     }
 
     private static String findFile(Map<String, String> result, String suffix) {

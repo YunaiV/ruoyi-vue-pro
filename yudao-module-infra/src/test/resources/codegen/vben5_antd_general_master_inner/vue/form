@@ -67,14 +67,18 @@ function resetForm() {
 const [Modal, modalApi] = useVbenModal<{ id?: number }>({
   async onConfirm() {
     // 校验表单
-    await formRef.value?.validate();
-    if (!studentContactFormRef.value?.validate()) {
+    await formRef.value!.validate();
+    if (!studentContactFormRef.value!.validate()) {
       subTabsName.value = 'studentContact';
       return;
     }
     try {
-      await studentTeacherFormRef.value?.validate();
-    } catch {
+      await studentTeacherFormRef.value!.validate();
+    } catch (error) {
+      // 非字段校验失败的异常原样抛出
+      if (!(error as undefined | { errorFields?: unknown })?.errorFields) {
+        throw error;
+      }
       subTabsName.value = 'studentTeacher';
       return;
     }

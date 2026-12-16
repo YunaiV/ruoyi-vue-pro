@@ -116,25 +116,17 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
 #end
   async onConfirm() {
     // 校验表单
-    await formRef.value?.validate();
-## 特殊：主子表专属逻辑
+    const valid = await formRef.value!.validate(() => undefined);
+    if (!valid) return;
+## 特殊：主子表专属逻辑：一对多返回 boolean，一对一返回 Promise<boolean>
 #if ( $table.templateType == 10 || $table.templateType == 12 )
   #foreach ($subTable in $subTables)
     #set ($index = $foreach.count - 1)
     #set ($subClassNameVar = $subClassNameVars.get($index))
-    #if ($subTable.subJoinMany)## 一对多
-    if (!${subClassNameVar}FormRef.value?.validate()) {
+    if (!(await ${subClassNameVar}FormRef.value!.validate())) {
       subTabsName.value = '${subClassNameVar}';
       return;
     }
-    #else
-    try {
-      await ${subClassNameVar}FormRef.value?.validate();
-    } catch {
-      subTabsName.value = '${subClassNameVar}';
-      return;
-    }
-    #end
   #end
 #end
     modalApi.lock();

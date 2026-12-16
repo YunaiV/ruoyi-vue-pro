@@ -33,7 +33,6 @@
             memo: undefined,
   });
   const rules = reactive<FormRules>({
-          studentId: [{ required: true, message: '学生编号不能为空', trigger: 'blur' }],
           name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
           description: [{ required: true, message: '简介不能为空', trigger: 'blur' }],
           birthday: [{ required: true, message: '出生日期不能为空', trigger: 'blur' }],
@@ -46,7 +45,8 @@
   const [Modal, modalApi] = useVbenModal<{ id?: number; studentId: number }>({
     async onConfirm() {
       // 校验表单
-      await formRef.value?.validate();
+      const valid = await formRef.value!.validate(() => undefined);
+      if (!valid) return;
       modalApi.lock();
       try {
         // 提交请求

@@ -65,14 +65,13 @@ function resetForm() {
 const [Modal, modalApi] = useVbenModal<{ id?: number }>({
   async onConfirm() {
     // 校验表单
-    await formRef.value?.validate();
-    if (!studentContactFormRef.value?.validate()) {
+    const valid = await formRef.value!.validate(() => undefined);
+    if (!valid) return;
+    if (!(await studentContactFormRef.value!.validate())) {
       subTabsName.value = 'studentContact';
       return;
     }
-    try {
-      await studentTeacherFormRef.value?.validate();
-    } catch {
+    if (!(await studentTeacherFormRef.value!.validate())) {
       subTabsName.value = 'studentTeacher';
       return;
     }

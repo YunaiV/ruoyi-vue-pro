@@ -46,7 +46,7 @@ import { formatDate, formatDateRange } from '@/utils/date'
     #set ($dictImportNames = "${dictImportNames}getIntDictOptions, ")
   #end
   #if ($hasGetStrDictOptions == 1)
-    #set ($dictImportNames = "${dictImportNames}getStrDictOptions, ")
+    #set ($dictImportNames = "${dictImportNames}getStringDictOptions, ")
   #end
   #if ($hasGetBoolDictOptions == 1)
     #set ($dictImportNames = "${dictImportNames}getBoolDictOptions, ")
@@ -178,11 +178,11 @@ function handleReset() {
     #set ($comment = $column.columnComment)
     #set ($dictMethod = "getDictOptions")
     #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-      #set ($dictMethod = "getStrDictOptions")
+      #set ($dictMethod = "getStringDictOptions")
     #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
       #set ($dictMethod = "getIntDictOptions")
     #elseif ($javaType == "String")
-      #set ($dictMethod = "getStrDictOptions")
+      #set ($dictMethod = "getStringDictOptions")
     #elseif ($javaType == "Boolean")
       #set ($dictMethod = "getBoolDictOptions")
     #end

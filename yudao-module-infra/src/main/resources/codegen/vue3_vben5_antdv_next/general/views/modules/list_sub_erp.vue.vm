@@ -50,7 +50,7 @@ import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { formatDateTime } from '@vben/utils';
 
 #if ($table.templateType == 11)## erp
-import { useVbenModal } from '@vben/common-ui';
+import { confirm, useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue';
 import { Button, Card#if ($datePickerEnable), DatePicker#end, Form, FormItem#if ($inputEnable), Input#end, message, Pagination#if ($rangePickerEnable), DateRangePicker as RangePicker#end#if ($selectOptionEnable), Select, SelectOption#end } from 'antdv-next';
@@ -92,6 +92,7 @@ function handleForm(id?: number) {
 
 /** 删除${subTable.classComment} */
 async function handleDelete(row: ${subSimpleClassName}) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
@@ -110,6 +111,7 @@ async function handleDelete(row: ${subSimpleClassName}) {
 #if ($deleteBatchEnable)
 /** 批量删除${subTable.classComment} */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting'),
     duration: 0,

@@ -11,7 +11,7 @@ import { getRangePickerDefaultProps } from '#/utils/rangePickerProps';
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { formatDateTime } from '@vben/utils';
 
-import { useVbenModal } from '@vben/common-ui';
+import { confirm, useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import StudentTeacherForm from './student-teacher-form.vue';
 import { message, Button, Card, Pagination, Form, Input, Select, RangePicker, DatePicker } from 'ant-design-vue';
@@ -41,6 +41,7 @@ function handleForm(id?: number) {
 
 /** 删除学生班主任 */
 async function handleDelete(row: StudentTeacher) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
@@ -58,6 +59,7 @@ async function handleDelete(row: StudentTeacher) {
 
 /** 批量删除学生班主任 */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting'),
     duration: 0,

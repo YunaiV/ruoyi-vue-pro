@@ -41,7 +41,7 @@ import { formatDateTime } from '@vben/utils';
   import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 
 #if ($table.templateType == 11)## erp
-    import { ContentWrap, useVbenModal } from '@vben/common-ui';
+    import { confirm, ContentWrap, useVbenModal } from '@vben/common-ui';
     import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
     import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
     import { ElMessage, ElLoading, ElButton, ElPagination, ElForm, ElFormItem#if ($datePickerEnable), ElDatePicker#end#if ($selectEnable), ElSelect, ElOption#end#if ($inputEnable), ElInput#end } from 'element-plus';
@@ -86,6 +86,7 @@ function handleForm(id?: number) {
 
 /** 删除${subTable.classComment} */
 async function handleDelete(row: ${subSimpleClassName}) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
@@ -103,6 +104,7 @@ async function handleDelete(row: ${subSimpleClassName}) {
 #if ($deleteBatchEnable)
 /** 批量删除${subTable.classComment} */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting'),
   });

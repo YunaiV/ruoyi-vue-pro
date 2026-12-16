@@ -536,8 +536,8 @@ public class CodegenEngine {
         if (StrUtil.count(content, "getIntDictOptions") == 1) {
             content = content.replace("getIntDictOptions, ", "");
         }
-        if (StrUtil.count(content, "getStrDictOptions") == 1) {
-            content = content.replace("getStrDictOptions, ", "");
+        if (StrUtil.count(content, "getStringDictOptions") == 1) {
+            content = content.replace("getStringDictOptions, ", "");
         }
         if (StrUtil.count(content, "getBoolDictOptions") == 1) {
             content = content.replace("getBoolDictOptions, ", "");
