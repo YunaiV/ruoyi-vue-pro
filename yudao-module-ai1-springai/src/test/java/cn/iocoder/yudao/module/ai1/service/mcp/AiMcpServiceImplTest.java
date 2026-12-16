@@ -1702,45 +1702,43 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     /**
      * 最小的 MCP stdio 服务：按行读取 JSON-RPC，只依赖 JDK
      */
-    private static final String STDIO_SERVER_SOURCE = """
-            import java.io.*;
-            import java.util.regex.*;
-
-            public class StdioServer {
-                public static void main(String[] args) throws Exception {
-                    BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
-                    String line;
-                    while ((line = in.readLine()) != null) {
-                        Matcher id = Pattern.compile("\\"id\\"\\\\s*:\\\\s*(\\"[^\\"]*\\"|\\\\d+)").matcher(line);
-                        Matcher method = Pattern.compile("\\"method\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(line);
-                        if (!id.find() || !method.find()) {
-                            continue; // 通知，不需要响应
-                        }
-                        String result;
-                        switch (method.group(1)) {
-                            case "initialize":
-                                Matcher version = Pattern.compile("\\"protocolVersion\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(line);
-                                version.find();
-                                result = "{\\"protocolVersion\\":\\"" + version.group(1) + "\\","
-                                        + "\\"capabilities\\":{\\"tools\\":{\\"listChanged\\":false}},"
-                                        + "\\"serverInfo\\":{\\"name\\":\\"stdio-probe\\",\\"version\\":\\"2.0\\"}}";
-                                break;
-                            case "tools/list":
-                                result = "{\\"tools\\":[{\\"name\\":\\"echo\\",\\"description\\":\\"Echo\\","
-                                        + "\\"inputSchema\\":{\\"type\\":\\"object\\"}}]}";
-                                break;
-                            case "tools/call":
-                                result = "{\\"content\\":[{\\"type\\":\\"text\\",\\"text\\":\\"stdio-ok:" + System.getenv("PROBE_ENV") + "\\"}],\\"isError\\":false}";
-                                break;
-                            default:
-                                result = "{}";
-                        }
-                        System.out.println("{\\"jsonrpc\\":\\"2.0\\",\\"id\\":" + id.group(1) + ",\\"result\\":" + result + "}");
-                        System.out.flush();
-                    }
-                }
-            }
-            """;
+    private static final String STDIO_SERVER_SOURCE = "import java.io.*;\n"
+            + "import java.util.regex.*;\n"
+            + "\n"
+            + "public class StdioServer {\n"
+            + "    public static void main(String[] args) throws Exception {\n"
+            + "        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));\n"
+            + "        String line;\n"
+            + "        while ((line = in.readLine()) != null) {\n"
+            + "            Matcher id = Pattern.compile(\"\\\"id\\\"\\\\s*:\\\\s*(\\\"[^\\\"]*\\\"|\\\\d+)\").matcher(line);\n"
+            + "            Matcher method = Pattern.compile(\"\\\"method\\\"\\\\s*:\\\\s*\\\"([^\\\"]+)\\\"\").matcher(line);\n"
+            + "            if (!id.find() || !method.find()) {\n"
+            + "                continue; // 通知，不需要响应\n"
+            + "            }\n"
+            + "            String result;\n"
+            + "            switch (method.group(1)) {\n"
+            + "                case \"initialize\":\n"
+            + "                    Matcher version = Pattern.compile(\"\\\"protocolVersion\\\"\\\\s*:\\\\s*\\\"([^\\\"]+)\\\"\").matcher(line);\n"
+            + "                    version.find();\n"
+            + "                    result = \"{\\\"protocolVersion\\\":\\\"\" + version.group(1) + \"\\\",\"\n"
+            + "                            + \"\\\"capabilities\\\":{\\\"tools\\\":{\\\"listChanged\\\":false}},\"\n"
+            + "                            + \"\\\"serverInfo\\\":{\\\"name\\\":\\\"stdio-probe\\\",\\\"version\\\":\\\"2.0\\\"}}\";\n"
+            + "                    break;\n"
+            + "                case \"tools/list\":\n"
+            + "                    result = \"{\\\"tools\\\":[{\\\"name\\\":\\\"echo\\\",\\\"description\\\":\\\"Echo\\\",\"\n"
+            + "                            + \"\\\"inputSchema\\\":{\\\"type\\\":\\\"object\\\"}}]}\";\n"
+            + "                    break;\n"
+            + "                case \"tools/call\":\n"
+            + "                    result = \"{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"stdio-ok:\" + System.getenv(\"PROBE_ENV\") + \"\\\"}],\\\"isError\\\":false}\";\n"
+            + "                    break;\n"
+            + "                default:\n"
+            + "                    result = \"{}\";\n"
+            + "            }\n"
+            + "            System.out.println(\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":\" + id.group(1) + \",\\\"result\\\":\" + result + \"}\");\n"
+            + "            System.out.flush();\n"
+            + "        }\n"
+            + "    }\n"
+            + "}\n";
 
     /**
      * 用 JDK 单文件源码启动 {@link #STDIO_SERVER_SOURCE} 的 STDIO MCP

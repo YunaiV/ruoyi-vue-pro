@@ -109,36 +109,33 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
             "if mv -f \"$tmp\" \"$t\"; then exit 0; fi",
             "rm -f \"$tmp\"; exit 7");
 
-    private static final String READ_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "file_path": { "type": "string", "description": "文件路径：绝对路径，或相对当前工作目录的路径" },
-                "offset": { "type": "integer", "description": "从第几行开始读取，从 1 开始；文件较大时才需要" },
-                "limit": { "type": "integer", "description": "最多读取的行数，默认 2000；文件较大时才需要" }
-              },
-              "required": ["file_path"]
-            }""";
-    private static final String WRITE_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "file_path": { "type": "string", "description": "文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内" },
-                "content": { "type": "string", "description": "要写入的完整内容（UTF-8 文本）" }
-              },
-              "required": ["file_path", "content"]
-            }""";
-    private static final String EDIT_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "file_path": { "type": "string", "description": "文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内" },
-                "old_string": { "type": "string", "description": "要替换的原文，须与文件内容完全一致" },
-                "new_string": { "type": "string", "description": "替换后的内容，须与原文不同" },
-                "replace_all": { "type": "boolean", "description": "是否替换全部匹配，默认 false（此时原文须只出现一次）" }
-              },
-              "required": ["file_path", "old_string", "new_string"]
-            }""";
+    private static final String READ_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"file_path\": { \"type\": \"string\", \"description\": \"文件路径：绝对路径，或相对当前工作目录的路径\" },\n"
+            + "    \"offset\": { \"type\": \"integer\", \"description\": \"从第几行开始读取，从 1 开始；文件较大时才需要\" },\n"
+            + "    \"limit\": { \"type\": \"integer\", \"description\": \"最多读取的行数，默认 2000；文件较大时才需要\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"file_path\"]\n"
+            + "}";
+    private static final String WRITE_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"file_path\": { \"type\": \"string\", \"description\": \"文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内\" },\n"
+            + "    \"content\": { \"type\": \"string\", \"description\": \"要写入的完整内容（UTF-8 文本）\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"file_path\", \"content\"]\n"
+            + "}";
+    private static final String EDIT_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"file_path\": { \"type\": \"string\", \"description\": \"文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内\" },\n"
+            + "    \"old_string\": { \"type\": \"string\", \"description\": \"要替换的原文，须与文件内容完全一致\" },\n"
+            + "    \"new_string\": { \"type\": \"string\", \"description\": \"替换后的内容，须与原文不同\" },\n"
+            + "    \"replace_all\": { \"type\": \"boolean\", \"description\": \"是否替换全部匹配，默认 false（此时原文须只出现一次）\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"file_path\", \"old_string\", \"new_string\"]\n"
+            + "}";
 
     /**
      * 工具名：{@link #READ}、{@link #WRITE}、{@link #EDIT}

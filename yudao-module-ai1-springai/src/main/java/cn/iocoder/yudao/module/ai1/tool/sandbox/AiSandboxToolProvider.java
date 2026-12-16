@@ -87,40 +87,36 @@ public class AiSandboxToolProvider implements AiToolProvider {
 
     // ========== 系统指令：独立实例 ==========
 
-    private static final String SYSTEM_PROMPT = """
-            ## 沙箱
-            你可以在本会话专属的 Linux 容器中工作：
-            - 工作目录是 %1$s，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到""";
+    private static final String SYSTEM_PROMPT = "## 沙箱\n"
+            + "你可以在本会话专属的 Linux 容器中工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到";
     private static final String SYSTEM_PROMPT_BASH = "- Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，"
             + "能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束";
     private static final String SYSTEM_PROMPT_RULE = "- 不要尝试访问容器以外的资源，也不要在文件中写入密钥";
 
     // ========== 系统指令：共享实例 ==========
 
-    private static final String SHARED_SYSTEM_PROMPT = """
-            ## 沙箱
-            你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：
-            - 本会话的工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留；%2$s 下的其它目录属于其它会话，不要读取或修改""";
+    private static final String SHARED_SYSTEM_PROMPT = "## 沙箱\n"
+            + "你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：\n"
+            + "- 本会话的工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留；%2$s 下的其它目录属于其它会话，不要读取或修改";
     private static final String SHARED_SYSTEM_PROMPT_BASH = "- Bash 在容器内以非 root 用户执行命令，当前目录为 %1$s，可用的命令行工具由镜像决定，"
             + "能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，本次在后台启动的命令会被结束";
     private static final String SHARED_SYSTEM_PROMPT_RULE = "- 不要结束不属于本会话的进程，不要尝试访问容器以外的资源，也不要在文件中写入密钥";
 
     // ========== 系统指令：Runner ==========
 
-    private static final String RUNNER_SYSTEM_PROMPT = """
-            ## 执行环境
-            你可以在服务器主机（%2$s）上工作：
-            - 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留""";
+    private static final String RUNNER_SYSTEM_PROMPT = "## 执行环境\n"
+            + "你可以在服务器主机（%2$s）上工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留";
     private static final String RUNNER_SYSTEM_PROMPT_BASH = "- Bash 通过 %1$s 执行命令，请使用该 Shell 的语法，当前目录为工作目录；"
             + "本次回复结束时，本次在后台启动的命令会被结束";
     private static final String RUNNER_SYSTEM_PROMPT_RULE = "- 只在工作目录内工作，不要读取或修改工作目录以外的文件，不要结束不是本次启动的进程，也不要在文件中写入密钥";
 
     // ========== 系统指令：远程 Runner ==========
 
-    private static final String REMOTE_SYSTEM_PROMPT = """
-            ## 执行环境
-            你可以在远程 Linux 主机上工作：
-            - 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留""";
+    private static final String REMOTE_SYSTEM_PROMPT = "## 执行环境\n"
+            + "你可以在远程 Linux 主机上工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留";
     private static final String REMOTE_SYSTEM_PROMPT_BASH = "- Bash 在远程 Linux 主机上通过 bash 执行命令：每条命令在独立的临时目录中运行，"
             + "开始时是工作目录与技能文件的快照，命令结束后工作目录内的文件改动才同步回来；工作目录以外的文件、安装的软件、"
             + "环境变量等状态都不保留；命令中工作目录、技能目录的绝对路径由执行器映射，优先使用相对路径；"
