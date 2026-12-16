@@ -69,7 +69,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * {@link AiWorkflowAgentNodeHandler} 的单元测试：按发起用户复核 Agent 可用、使用 Agent 配置单次回答、工具按发起用户装配并限次、
- * 按 Agent 联网开关装配联网搜索并经工具循环执行，需要用户确认的工具不提供
+ * 工具循环的轮数兜底，按 Agent 联网开关装配联网搜索并经工具循环执行，需要用户确认的工具不提供
  *
  * @author 芋道源码
  */
@@ -314,6 +314,50 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testExecute_toolLimitThenAnswer() {
+        // mock 方法：工具调用上限 1 次；模型请求两次工具，第二次得到「已达上限」的提示后正常回答
+        useMaxCallsPerReply(1);
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        ChatResponse toolCallResponse = toolCallResponse("mcp_search");
+        when(chatModel.call(any(Prompt.class))).thenReturn(toolCallResponse).thenReturn(toolCallResponse)
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("基于已有信息回答")))));
+        AtomicInteger mcpCallCount = mockMcpSearchTool();
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：原工具只执行 1 次，超出的调用收到提示，模型随后的回答作为输出
+        assertEquals("基于已有信息回答", result.getOutputs().get("text"));
+        assertEquals(1, mcpCallCount.get());
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(3)).call(promptCaptor.capture());
+        List<Message> lastMessages = promptCaptor.getAllValues().get(2).getInstructions();
+        assertTrue(((ToolResponseMessage) lastMessages.get(lastMessages.size() - 1)).getResponses().get(0)
+                .responseData().contains("已达上限（1 次）"));
+    }
+
+    @Test
+    public void testExecute_toolLoopRoundLimit() {
+        // mock 方法：工具调用上限 2 次；模型忽略「已达上限」的提示，每一轮都请求工具
+        useMaxCallsPerReply(2);
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        when(chatModel.call(any(Prompt.class))).thenReturn(toolCallResponse("mcp_search"));
+        AtomicInteger mcpCallCount = mockMcpSearchTool();
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：第 2 * 2 + 8 = 12 轮结束循环，不再执行工具，以这一轮的回复作为结果
+        verify(chatModel, times(12)).call(any(Prompt.class));
+        assertEquals(2, mcpCallCount.get());
+        assertEquals("", result.getOutputs().get("text"));
+    }
+
+    @Test
     public void testLimitedToolCallback() {
         ToolCallback delegate = mock(ToolCallback.class);
         when(delegate.call(any(), any())).thenReturn("ok");
@@ -332,6 +376,38 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals(300, handler.getTimeoutSeconds(new AiWorkflowRunGraph.Node("agent_1", "agent", null,
                 JSONObject.parseObject("{\"timeoutSeconds\":9999}")))); // 按校验器上限归一
         assertEquals(0, handler.getMaxRetries(node)); // 工具可能有副作用，不重试
+    }
+
+    /**
+     * 设置每次执行的工具调用总次数上限
+     */
+    private void useMaxCallsPerReply(int maxCallsPerReply) {
+        YudaoAiProperties.Session session = new YudaoAiProperties.Session();
+        session.getTool().setMaxCallsPerReply(maxCallsPerReply);
+        when(aiProperties.getSession()).thenReturn(session);
+    }
+
+    /**
+     * MCP 提供一个真实执行的 mcp_search 工具
+     *
+     * @return 工具的执行次数
+     */
+    private AtomicInteger mockMcpSearchTool() {
+        AtomicInteger callCount = new AtomicInteger();
+        Function<Map<String, Object>, String> function = arguments -> "订单 " + callCount.incrementAndGet();
+        ToolCallback mcpTool = FunctionToolCallback.builder("mcp_search", function).description("d")
+                .inputType(Map.class).inputSchema("{\"type\":\"object\",\"properties\":{}}").build();
+        when(mcpToolProvider.getToolCallbacks(any())).thenReturn(Collections.singletonList(mcpTool));
+        return callCount;
+    }
+
+    /**
+     * 只请求调用一次指定工具、没有正文的模型响应
+     */
+    private static ChatResponse toolCallResponse(String toolName) {
+        AssistantMessage toolCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", toolName, "{}"))).build();
+        return new ChatResponse(Collections.singletonList(new Generation(toolCall)));
     }
 
     /**

@@ -183,6 +183,45 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testDebugWorkflowNode_configInvalid() {
+        // mock 数据：自己的工作流
+        when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(1L));
+        // 准备参数：大模型节点开了结构化输出，没有填 JSON Schema
+        String graph = "{\"nodes\":[{\"id\":\"llm_1\",\"type\":\"llm\",\"data\":{\"config\":{\"modelId\":1,\"userPrompt\":\"hi\","
+                + "\"structuredOutput\":{\"enabled\":true}}}}]}";
+        AiWorkflowNodeDebugReqVO reqVO = new AiWorkflowNodeDebugReqVO().setWorkflowId(10L).setGraph(graph).setNodeKey("llm_1");
+
+        // 调用，并断言异常：与完整校验同一口径
+        assertServiceException(() -> workflowRunService.debugWorkflowNode(reqVO, 1L), WORKFLOW_GRAPH_INVALID,
+                "节点(llm_1)的结构化输出的 JSON Schema 不能为空");
+        // 断言：没有执行节点
+        verify(workflowRunExecutor, never()).debugNode(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testDebugWorkflowNode_onlyValidateNode() {
+        // mock 数据：自己的工作流
+        when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(1L));
+        // 准备参数：图里没有开始、结束节点和连线，另一个节点配置不完整；引用的上游节点不在图里，由手填的输出提供
+        String graph = "{\"nodes\":[{\"id\":\"llm_1\",\"type\":\"llm\",\"data\":{\"config\":{\"modelId\":1,\"userPrompt\":\"{{up.text}}\"}}},"
+                + "{\"id\":\"llm_2\",\"type\":\"llm\",\"data\":{\"config\":{}}}]}";
+        Map<String, Object> state = Map.of("up", Map.of("text", "hi"));
+        AiWorkflowNodeDebugReqVO reqVO = new AiWorkflowNodeDebugReqVO().setWorkflowId(10L).setGraph(graph)
+                .setNodeKey("llm_1").setState(state);
+        // mock 方法
+        when(workflowRunExecutor.debugNode(eq(1L), eq(1L), argThat(node -> "llm_1".equals(node.getId())), eq(state)))
+                .thenReturn(new AiWorkflowRunExecutor.NodeDebugResult(true, Map.of(), Map.of("text", "ok"), null, 5L));
+
+        // 调用
+        AiWorkflowNodeDebugRespVO result = TenantUtils.execute(1L, () -> workflowRunService.debugWorkflowNode(reqVO, 1L));
+        // 断言
+        assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), result.getStatus());
+        assertEquals(Map.of("text", "ok"), result.getOutputs());
+    }
+
+    @Test
     public void testExecuteWorkflow_version() {
         // mock 数据：线上版本 v3
         when(workflowService.validateWorkflowUsable(10L, 2L)).thenReturn(new AiWorkflowDO().setId(10L).setVersion(3)

@@ -21,7 +21,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -342,14 +344,14 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         workflowService.validateWorkflowListUsable(List.of(published.getId()), USER_ID);
         workflowService.validateWorkflowListUsable(Collections.emptyList(), USER_ID);
         assertServiceException(() -> workflowService.validateWorkflowListUsable(List.of(published.getId(), draft.getId()), USER_ID),
-                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", "我的草稿");
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", draft.getId());
         assertServiceException(() -> workflowService.validateWorkflowListUsable(List.of(1024L), USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", 1024L);
         assertServiceException(() -> workflowService.validateWorkflowListUsable(List.of(published.getId()), OTHER_USER_ID),
-                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", "我的已发布");
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", published.getId());
         // 公开 Agent 只能挂载已公开的
         assertServiceException(() -> workflowService.validateWorkflowListPublic(List.of(published.getId())),
-                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", "我的已发布");
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", published.getId());
         workflowService.updateWorkflowPublicStatus(published.getId(), true, USER_ID, false);
         workflowService.validateWorkflowListPublic(List.of(published.getId()));
         workflowService.validateWorkflowListUsable(List.of(published.getId()), OTHER_USER_ID);
@@ -489,13 +491,14 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 调用：修改草稿后再发布
         workflowService.updateWorkflow(buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "订单助手", VUE_FLOW_CONDITION_GRAPH), USER_ID);
         assertEquals(2, workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID));
-        // 断言：版本号递增，旧版本不变；版本列表按版本号倒序、不含图
+        // 断言：版本号递增，旧版本不变；版本列表按版本号倒序、含各自的图快照
         assertEquals(2, workflowMapper.selectById(dbWorkflow.getId()).getVersion());
         assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
         assertEquals(VUE_FLOW_CONDITION_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 2).getGraph());
         List<AiWorkflowVersionDO> versions = workflowService.getWorkflowVersionList(dbWorkflow.getId());
         assertEquals(List.of(2, 1), versions.stream().map(AiWorkflowVersionDO::getVersion).toList());
-        assertNull(versions.get(0).getGraph());
+        assertEquals(List.of(VUE_FLOW_CONDITION_GRAPH, VUE_FLOW_GRAPH),
+                versions.stream().map(AiWorkflowVersionDO::getGraph).toList());
     }
 
     @Test
@@ -633,6 +636,33 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(published.getId(), marketResult.getList().get(0).getId());
         // 控制台：全部
         assertEquals(3, workflowService.getWorkflowPage(new AiWorkflowPageReqVO()).getTotal());
+    }
+
+    @Test
+    public void testGetWorkflowOnlineVersionList() {
+        // mock 数据：a 发布 v1、v2；b 发布 v1 后改了草稿未发布；c 未发布。a 也有 v1，用来区分按（编号，版本号）成对匹配
+        AiWorkflowDO a = insertWorkflow("workflow_a", "工作流 A", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(a.getId()), USER_ID);
+        workflowService.updateWorkflow(buildSaveReqVO(a.getId(), "workflow_a", "工作流 A", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        workflowService.publishWorkflow(buildPublishReqVO(a.getId()), USER_ID);
+        AiWorkflowDO b = insertWorkflow("workflow_b", "工作流 B", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(b.getId()), USER_ID);
+        workflowService.updateWorkflow(buildSaveReqVO(b.getId(), "workflow_b", "工作流 B", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        AiWorkflowDO c = insertWorkflow("workflow_c", "工作流 C", CommonStatusEnum.ENABLE.getStatus(), null);
+
+        // 调用
+        List<AiWorkflowVersionDO> list = workflowService.getWorkflowOnlineVersionList(
+                workflowMapper.selectByIds(List.of(a.getId(), b.getId(), c.getId())));
+        // 断言：只返回 a 的 v2、b 的 v1（线上版本的图，不是草稿），不含 a 的 v1，跳过未发布的 c
+        assertEquals(2, list.size());
+        Map<Long, AiWorkflowVersionDO> versionMap = convertMap(list, AiWorkflowVersionDO::getWorkflowId);
+        assertEquals(2, versionMap.get(a.getId()).getVersion());
+        assertEquals(VUE_FLOW_CONDITION_GRAPH, versionMap.get(a.getId()).getGraph());
+        assertEquals(1, versionMap.get(b.getId()).getVersion());
+        assertEquals(VUE_FLOW_GRAPH, versionMap.get(b.getId()).getGraph());
+        // 断言：没有已发布的工作流时返回空
+        assertTrue(workflowService.getWorkflowOnlineVersionList(List.of(workflowMapper.selectById(c.getId()))).isEmpty());
+        assertTrue(workflowService.getWorkflowOnlineVersionList(Collections.emptyList()).isEmpty());
     }
 
     private static AiWorkflowPublishReqVO buildPublishReqVO(Long id) {

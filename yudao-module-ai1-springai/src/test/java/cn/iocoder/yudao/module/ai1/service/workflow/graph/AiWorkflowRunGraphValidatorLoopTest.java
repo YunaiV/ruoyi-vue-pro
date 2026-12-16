@@ -108,6 +108,20 @@ public class AiWorkflowRunGraphValidatorLoopTest {
                 loopGraph("{\"mode\":\"COUNT\",\"count\":3,\"maxIterations\":3}")).getErrors());
     }
 
+    @Test
+    public void testLoop_outputValueRequired() {
+        // 输出只填名称、值为空或空白：每轮只会收集到 null，不能通过
+        assertError(loopGraph("{\"mode\":\"COUNT\",\"count\":1,\"outputs\":[{\"name\":\"texts\"}]}"),
+                "loop_1", "输出(texts)的值不能为空");
+        assertError(loopGraph("{\"mode\":\"COUNT\",\"count\":1,\"outputs\":[{\"name\":\"texts\",\"value\":\" \"}]}"),
+                "loop_1", "输出(texts)的值不能为空");
+        // 名称为空时只报名称，不重复报值
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(
+                loopGraph("{\"mode\":\"COUNT\",\"count\":1,\"outputs\":[{\"name\":\"\"}]}")).getErrors();
+        assertEquals(1, errors.size(), errors.toString());
+        assertTrue(errors.get(0).getMessage().contains("输出的名称不能为空"), errors.toString());
+    }
+
     private static String loopGraph(String loopConfig) {
         return graph(Arrays.asList(START, node("loop_1", "loop", loopConfig), BODY, end("x")), LOOP_EDGES);
     }

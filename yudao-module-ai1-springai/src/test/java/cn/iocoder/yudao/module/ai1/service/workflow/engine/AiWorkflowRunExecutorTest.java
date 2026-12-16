@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.engine;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
@@ -29,6 +30,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -38,7 +40,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NODE_OUTPUT_INVALID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,6 +61,7 @@ import static org.mockito.Mockito.when;
  * {@link AiWorkflowRunExecutor} 的单元测试：真实编译、执行 LangGraph4j 图，数据库用 Mock 记录写入
  *
  * 覆盖：条件分支只走一个出口且未命中节点不写节点运行、节点失败即停、停止后不再推进、节点超时与重试；
+ * 模型输出不符合要求时按次数重试，其它业务异常（含被包装的）不重试；
  * 节点输入、输出完整保存（可超过 1 MB）、成功结果写库失败时节点与运行失败且不再推进；
  * 并行分叉（单节点分支 + 顺序链子图）同时执行与一次汇合、任一分支失败即停、停止取消全部在途分支
  *
@@ -247,6 +254,67 @@ public class AiWorkflowRunExecutorTest {
         assertEquals(1, llmUpdate.getRetryCount());
         assertEquals(Map.of("prompt", "p"), llmUpdate.getInputs());
         assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());
+    }
+
+    @Test
+    public void testExecute_outputInvalidRetried() {
+        // 模拟重试 2 次的大模型节点：第 1 次模型输出不符合要求（例如说结构化输出缺少必填属性），第 2 次成功
+        AtomicInteger attemptCount = new AtomicInteger();
+        setUpExecutor(List.of(new AiWorkflowNodeHandler() {
+
+            @Override
+            public AiWorkflowNodeTypeEnum getType() {
+                return AiWorkflowNodeTypeEnum.LLM;
+            }
+
+            @Override
+            public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+                return Map.of("prompt", "p");
+            }
+
+            @Override
+            public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
+                if (attemptCount.incrementAndGet() == 1) {
+                    throw exception0(WORKFLOW_NODE_OUTPUT_INVALID.getCode(), "结构化输出缺少必填属性(city)");
+                }
+                return AiWorkflowNodeResult.of(Map.of("text", "ok"));
+            }
+
+            @Override
+            public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
+                return 5;
+            }
+
+            @Override
+            public int getMaxRetries(AiWorkflowRunGraph.Node node) {
+                return 2;
+            }
+
+        }));
+
+        executor.execute(run(Map.of()), graph(LLM_GRAPH), null);
+
+        // 断言：重试 1 次后成功
+        assertEquals(2, attemptCount.get());
+        AiWorkflowNodeRunDO llmUpdate = nodeRunUpdates.get(insertedNodeRuns.get(1).getId());
+        assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), llmUpdate.getStatus());
+        assertEquals(1, llmUpdate.getRetryCount());
+        assertEquals(AiWorkflowRunStatusEnum.SUCCESS.getStatus(), runUpdates.get(0).getStatus());
+        assertEquals(Map.of("text", "ok"), runUpdates.get(0).getOutputs());
+    }
+
+    @Test
+    public void testIsRetryable() {
+        // 没有业务异常：超时、网络、模型服务报错等，可以重试
+        assertTrue(AiWorkflowRunExecutor.isRetryable(new IllegalStateException("connection reset")));
+        // 模型输出不符合要求：重新调用可能成功，被包装时也能识别
+        ServiceException outputInvalid = exception0(WORKFLOW_NODE_OUTPUT_INVALID.getCode(), "模型回复无法识别出意图：x");
+        assertTrue(AiWorkflowRunExecutor.isRetryable(outputInvalid));
+        assertTrue(AiWorkflowRunExecutor.isRetryable(new CompletionException(outputInvalid)));
+        // 其它业务异常：重试也不会成功，被包装时同样不重试；不整体放开 WORKFLOW_EXECUTE_FAIL
+        ServiceException executeFail = exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "用户提示词渲染后为空");
+        assertFalse(AiWorkflowRunExecutor.isRetryable(executeFail));
+        assertFalse(AiWorkflowRunExecutor.isRetryable(new CompletionException(executeFail)));
     }
 
     // ========== 节点输入、输出的保存 ==========

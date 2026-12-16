@@ -1,0 +1,495 @@
+package cn.iocoder.yudao.module.ai1.service.session.runtime;
+
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolConfirmStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
+import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai1.service.hook.AiHookService;
+import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
+import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
+import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
+import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai1.tool.AiAgentTool;
+import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
+import cn.iocoder.yudao.module.ai1.tool.AiToolDefinition;
+import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import io.agentscope.core.message.ContentBlock;
+import io.agentscope.core.message.Msg;
+import io.agentscope.core.message.MsgRole;
+import io.agentscope.core.message.TextBlock;
+import io.agentscope.core.message.ToolResultBlock;
+import io.agentscope.core.message.ToolUseBlock;
+import io.agentscope.core.model.ChatResponse;
+import io.agentscope.core.model.GenerateOptions;
+import io.agentscope.core.model.Model;
+import io.agentscope.core.model.ToolSchema;
+import io.agentscope.core.tool.AgentTool;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.redisson.api.RBucket;
+import org.redisson.api.RLock;
+import org.redisson.api.RScript;
+import org.redisson.api.RStream;
+import org.redisson.api.RTopic;
+import org.redisson.api.RedissonClient;
+import org.redisson.api.stream.StreamAddArgs;
+import org.redisson.api.stream.StreamMessageId;
+import org.redisson.client.codec.Codec;
+import org.springframework.test.util.ReflectionTestUtils;
+import reactor.core.publisher.Flux;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * {@link AiSessionStreamRuntime} 的单元测试类（AgentScope 实现）：工具调用确认的续接执行
+ *
+ * 其余生成流程由 {@link AiSessionStreamContractTest} 的共用契约场景覆盖；这里用记录请求的脚本化假模型，
+ * 断言续接时已允许的工具只执行一次、结果写回原确认，并按原 tool call 回放给模型
+ *
+ * @author 芋道源码
+ */
+public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
+
+    private static final Long TENANT_ID = 1L;
+    private static final Long MESSAGE_ID = 1024L;
+    private static final Long AGENT_ID = 1L;
+    private static final Long SESSION_ID = 10L;
+    private static final Long USER_ID = 100L;
+    private static final StreamMessageId RECORD_ID = new StreamMessageId(1, 0);
+
+    @InjectMocks
+    private AiSessionStreamRuntime runtime;
+
+    @Mock
+    private RedissonClient redissonClient;
+    @Mock
+    private RStream<String, String> taskStream;
+    @Mock
+    private RStream<String, String> resultStream;
+    @Mock
+    private RLock taskLock;
+    @Mock
+    private RBucket<String> stopBucket;
+    @Mock
+    private RTopic stopTopic;
+    @Mock
+    private RScript stopScript;
+    @Spy
+    private YudaoAiProperties aiProperties = new YudaoAiProperties();
+
+    @Mock
+    private AiSessionMessageService sessionMessageService;
+    @Mock
+    private AiSessionService sessionService;
+    @Mock
+    private AiAgentService agentService;
+    @Mock
+    private AiModelService modelService;
+    @Mock
+    private AiRequestLogService requestLogService;
+    @Mock
+    private AiMemoryTool memoryTool;
+    @Mock
+    private AiSessionEventManager sessionEventManager;
+    @Mock
+    private AiSandboxInstanceService sandboxInstanceService;
+    @Mock
+    private AiSensitiveWordConfigService sensitiveWordConfigService;
+    @Mock
+    private AiHookService hookService;
+
+    /**
+     * 假模型收到的每次请求
+     */
+    private final List<List<Msg>> requests = new ArrayList<>();
+
+    @BeforeEach
+    public void before() {
+        ReflectionTestUtils.setField(runtime, "running", true);
+        lenient().when(hookService.buildAgentHookChain(any(), any(), any(), any())).thenReturn(AiAgentHookChain.EMPTY);
+        lenient().doReturn(taskStream).when(redissonClient).getStream(eq("ai1:session:tasks"), any(Codec.class));
+        lenient().doReturn(resultStream).when(redissonClient).getStream(eq("ai1:session:result:" + MESSAGE_ID), any(Codec.class));
+        lenient().when(redissonClient.getLock("ai1:session:task-lock:" + MESSAGE_ID)).thenReturn(taskLock);
+        lenient().when(taskLock.tryLock()).thenReturn(true);
+        lenient().when(taskLock.isHeldByThread(anyLong())).thenReturn(true);
+        lenient().doReturn(stopBucket).when(redissonClient).getBucket(eq("ai1:session:stop:" + MESSAGE_ID), any(Codec.class));
+        lenient().when(redissonClient.getTopic(eq("ai1:session:stop"), any(Codec.class))).thenReturn(stopTopic);
+        lenient().when(redissonClient.getScript(any(Codec.class))).thenReturn(stopScript);
+        lenient().when(stopBucket.compareAndSet(startsWith("compacting:"), isNull())).thenReturn(true);
+        lenient().when(sessionMessageService.getSessionMessage(MESSAGE_ID)).thenReturn(new AiSessionMessageDO()
+                .setId(MESSAGE_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole())
+                .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus()));
+        lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
+        lenient().when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any()))
+                .thenAnswer(invocation -> new AiRequestLogCreateReqDTO());
+        // 上下文压缩使用真实组件
+        AiSessionCompactor sessionCompactor = new AiSessionCompactor();
+        ReflectionTestUtils.setField(sessionCompactor, "aiProperties", aiProperties);
+        ReflectionTestUtils.setField(sessionCompactor, "sessionMessageService", sessionMessageService);
+        ReflectionTestUtils.setField(sessionCompactor, "modelService", modelService);
+        ReflectionTestUtils.setField(sessionCompactor, "requestLogService", requestLogService);
+        ReflectionTestUtils.setField(runtime, "sessionCompactor", sessionCompactor);
+    }
+
+    @Test
+    public void testHandleTask_toolConfirmContinuation() {
+        // mock 方法：Agent、模型、需要确认的工具
+        mockGenerate("已通知法务部");
+        List<String> toolInputs = new ArrayList<>();
+        mockConfirmToolProvider(toolInputs);
+        // mock 数据：原提问 + 已允许、指向本条续接、还没执行的确认
+        String arguments = "{\"receiver\":\"法务部\"}";
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
+                .setToolCallId("call_confirm").setToolName("send_notice").setArguments(arguments)
+                .setContinuationMessageId(MESSAGE_ID);
+        AiSessionMessageDO asked = mockConfirmMessages(ask);
+        when(sessionMessageService.updateSuccessAssistantMessageParts(eq(asked.getId()), any())).thenReturn(true);
+
+        // 调用
+        runtime.handleTask(RECORD_ID, buildContinuationFields());
+        // 断言：工具按原始入参执行一次；先登记开始执行，再保存结果
+        assertEquals(List.of(arguments), toolInputs);
+        verify(sessionMessageService, times(2)).updateSuccessAssistantMessageParts(eq(asked.getId()), any());
+        assertNotNull(ask.getExecuteTime());
+        assertEquals("已发送给法务部", ask.getResult());
+        // 断言：请求末尾是同一编号的 tool call 与工具结果
+        List<Msg> messages = requests.get(0);
+        Msg toolCallMessage = messages.get(messages.size() - 2);
+        assertEquals(MsgRole.ASSISTANT, toolCallMessage.getRole());
+        ToolUseBlock toolUse = toolCallMessage.getContentBlocks(ToolUseBlock.class).get(0);
+        assertEquals("call_confirm", toolUse.getId());
+        assertEquals(arguments, toolUse.getContent());
+        ToolResultBlock toolResult = getLastToolResult(messages);
+        assertEquals("call_confirm", toolResult.getId());
+        assertEquals("已发送给法务部", getText(toolResult.getOutput()));
+        // 断言：续接消息先是已允许的工具分块，再是正文
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        AiSessionMessageDO saved = captor.getValue();
+        assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), saved.getStatus());
+        AiSessionMessageDO.ToolCall toolCall = saved.getParts().get(0).getToolCall();
+        assertEquals("send_notice", toolCall.getName());
+        assertEquals(AiSessionMessageToolStatusEnum.SUCCESS.getStatus(), toolCall.getStatus());
+        assertEquals(AiSessionMessageToolConfirmStatusEnum.APPROVED.getStatus(), toolCall.getConfirmStatus());
+        assertEquals("已通知法务部", saved.getParts().get(1).getText());
+    }
+
+    @Test
+    public void testHandleTask_toolConfirmContinuationExecuted() {
+        // mock 方法
+        mockGenerate("结果未知");
+        List<String> toolInputs = new ArrayList<>();
+        mockConfirmToolProvider(toolInputs);
+        // mock 数据：续接被重复执行（接管、重投），确认已登记开始执行、没有结果
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
+                .setToolCallId("call_confirm").setToolName("send_notice").setArguments("{}")
+                .setContinuationMessageId(MESSAGE_ID).setExecuteTime(System.currentTimeMillis());
+        mockConfirmMessages(ask);
+
+        // 调用
+        runtime.handleTask(RECORD_ID, buildContinuationFields());
+        // 断言：不执行、不改写原确认；按「结果未知」回放
+        assertTrue(toolInputs.isEmpty());
+        verify(sessionMessageService, never()).updateSuccessAssistantMessageParts(any(), any());
+        assertTrue(getText(getLastToolResult(requests.get(0)).getOutput()).contains("结果未知"));
+    }
+
+    @Test
+    public void testHandleTask_toolConfirmContinuationRejected() {
+        // mock 方法
+        mockGenerate("好的，不发送");
+        List<String> toolInputs = new ArrayList<>();
+        mockConfirmToolProvider(toolInputs);
+        // mock 数据：用户已拒绝
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(false)
+                .setToolCallId("call_confirm").setToolName("send_notice").setArguments("{}")
+                .setContinuationMessageId(MESSAGE_ID);
+        mockConfirmMessages(ask);
+
+        // 调用
+        runtime.handleTask(RECORD_ID, buildContinuationFields());
+        // 断言：不执行工具，把拒绝说明作为工具结果
+        assertTrue(toolInputs.isEmpty());
+        verify(sessionMessageService, never()).updateSuccessAssistantMessageParts(any(), any());
+        assertTrue(getText(getLastToolResult(requests.get(0)).getOutput()).contains("拒绝"));
+    }
+
+    // ========== 失败提示 ==========
+
+    @Test
+    public void testHandleTask_continuationImageUrlNotSupported() {
+        // mock 方法：本轮原提问（修复前写入的历史提问）带图片附件，模型是 Ollama
+        when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+                .setName("客服").setProviderId(1L).setModelId(2L));
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
+                .setModel("qwen2.5vl").setName("qwen2.5vl").setPlatform(AiPlatformEnum.OLLAMA.getPlatform())
+                .setType(AiModelTypeEnum.CHAT.getType()));
+        when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(new AiSessionMessageDO()
+                .setId(MESSAGE_ID - 2).setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.USER.getRole())
+                .setParts(AiSessionUtils.buildTextParts("看看这张图"))
+                .setAttachmentUrls(List.of("http://127.0.0.1:48421/img/legacy.png?token=secret")));
+
+        // 调用：回答提问后的续接
+        runtime.handleTask(RECORD_ID, buildContinuationFields());
+        // 断言：不调用模型，按失败收尾；error 是平台不支持图片链接的明确原因，不带附件地址
+        verify(modelService, never()).getChatModel(any(), any());
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), captor.getValue().getStatus());
+        String error = captureResultData("error");
+        assertEquals(JsonUtils.toJsonString("平台(Ollama)暂不支持图片链接输入，请去掉图片附件后重试"), error);
+        assertFalse(error.contains("48421"));
+    }
+
+    @Test
+    public void testHandleTask_failedNoticeNotExposeException() {
+        // mock 方法：没有工具；模型调用失败，异常信息里带地址
+        ReflectionTestUtils.setField(runtime, "toolProviders", Collections.<AiToolProvider>emptyList());
+        when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+                .setName("客服").setProviderId(1L).setModelId(2L));
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
+                .setModel("gpt-4o").setName("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
+                .setType(AiModelTypeEnum.CHAT.getType()));
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(new Model() {
+
+            @Override
+            public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+                return Flux.error(new IllegalStateException("400 Bad Request from POST http://127.0.0.1:48420/v1/chat/completions"));
+            }
+
+            @Override
+            public String getModelName() {
+                return "gpt-4o";
+            }
+
+        });
+
+        // 调用：普通提问
+        Map<String, String> fields = buildContinuationFields();
+        fields.put("content", "你好");
+        fields.remove("continuation");
+        runtime.handleTask(RECORD_ID, fields);
+        // 断言：调用过模型；其它失败仍是通用提示，不透出原始异常
+        verify(modelService).getChatModel(eq(2L), eq(SESSION_ID));
+        assertEquals(JsonUtils.toJsonString(AiSessionStreamRuntime.FAILED_NOTICE), captureResultData("error"));
+    }
+
+    // ========== 停止 ==========
+
+    @Test
+    public void testRunContextCancel_interruptToolThreads() throws Exception {
+        // 准备参数：worker 线程之外的工具线程（AgentScope 在 Reactor 线程执行工具）登记后阻塞等待
+        AiSessionStreamRuntime.RunContext context = new AiSessionStreamRuntime.RunContext(new Thread(() -> {
+        }));
+        AiToolContext.ToolThreads toolThreads = new AiToolContext.ToolThreads();
+        context.setToolThreads(toolThreads);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch interrupted = new CountDownLatch(1);
+        Thread toolThread = new Thread(() -> {
+            toolThreads.enter();
+            try {
+                entered.countDown();
+                Thread.sleep(10_000);
+            } catch (InterruptedException e) {
+                interrupted.countDown();
+            } finally {
+                toolThreads.exit();
+            }
+        });
+        toolThread.start();
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+
+        // 调用
+        context.cancel("已停止");
+
+        // 断言：停止时一并中断工具线程
+        assertTrue(interrupted.await(5, TimeUnit.SECONDS));
+        toolThread.join(5_000);
+    }
+
+    @Test
+    public void testRunContextSetToolThreads_afterCancel() {
+        // 准备参数：已停止的运行上下文
+        AiSessionStreamRuntime.RunContext context = new AiSessionStreamRuntime.RunContext(new Thread(() -> {
+        }));
+        context.cancel("已停止");
+        AiToolContext.ToolThreads toolThreads = new AiToolContext.ToolThreads();
+
+        // 调用
+        context.setToolThreads(toolThreads);
+
+        // 断言：之后登记的工具不再执行
+        assertThrows(CancellationException.class, toolThreads::enter);
+    }
+
+    // ========== 测试数据 ==========
+
+    /**
+     * 会话、Agent、模型：假模型记录请求，回复一段正文
+     */
+    private void mockGenerate(String text) {
+        when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+                .setName("客服").setProviderId(1L).setModelId(2L));
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
+                .setModel("gpt-4o").setName("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
+                .setType(AiModelTypeEnum.CHAT.getType()));
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(new Model() {
+
+            @Override
+            public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+                return Flux.defer(() -> {
+                    requests.add(new ArrayList<>(messages));
+                    return Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text(text).build())).build());
+                });
+            }
+
+            @Override
+            public String getModelName() {
+                return "gpt-4o";
+            }
+
+        });
+    }
+
+    /**
+     * 挂一个调用前需要确认的工具 send_notice：执行时记下入参
+     */
+    private void mockConfirmToolProvider(List<String> toolInputs) {
+        AiToolDefinition definition = AiToolDefinition.builder().name("send_notice").description("发送通知")
+                .inputSchema("{\"type\":\"object\",\"properties\":{\"receiver\":{\"type\":\"string\"}}}").build();
+        AgentTool tool = new AiAgentTool() {
+
+            @Override
+            public AiToolDefinition getToolDefinition() {
+                return definition;
+            }
+
+            @Override
+            public String call(String toolInput) {
+                toolInputs.add(toolInput);
+                return "已发送给法务部";
+            }
+
+        };
+        AiToolProvider provider = context -> {
+            context.getConfirmToolNames().add("send_notice");
+            return List.of(tool);
+        };
+        ReflectionTestUtils.setField(runtime, "toolProviders", List.of(provider));
+    }
+
+    /**
+     * 本轮的原提问 + 带确认的上一条助手消息
+     */
+    private AiSessionMessageDO mockConfirmMessages(AiSessionMessageDO.Ask ask) {
+        AiSessionMessageDO asked = new AiSessionMessageDO().setId(MESSAGE_ID - 1).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(List.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
+                        .setToolCall(new AiSessionMessageDO.ToolCall().setName("send_notice").setAsk(ask))));
+        AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(AiSessionUtils.buildTextParts("通知法务部"));
+        lenient().when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(question);
+        when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                .thenReturn(new ArrayList<>(List.of(question, asked)));
+        return asked;
+    }
+
+    /**
+     * 取写入结果流的某类事件的 data，按写入顺序拼接
+     */
+    @SuppressWarnings("unchecked")
+    private String captureResultData(String type) {
+        ArgumentCaptor<StreamAddArgs<String, String>> captor = ArgumentCaptor.forClass(StreamAddArgs.class);
+        verify(resultStream, atLeastOnce()).add(captor.capture());
+        StringBuilder data = new StringBuilder();
+        for (StreamAddArgs<String, String> args : captor.getAllValues()) {
+            Map<String, String> entries = (Map<String, String>) ReflectionTestUtils.getField(args, "entries");
+            if (entries != null && type.equals(entries.get("type"))) {
+                data.append(entries.get("data"));
+            }
+        }
+        return data.toString();
+    }
+
+    private static Map<String, String> buildContinuationFields() {
+        Map<String, String> fields = new HashMap<>();
+        fields.put("tenantId", String.valueOf(TENANT_ID));
+        fields.put("messageId", String.valueOf(MESSAGE_ID));
+        fields.put("agentId", String.valueOf(AGENT_ID));
+        fields.put("sessionId", String.valueOf(SESSION_ID));
+        fields.put("content", "");
+        fields.put("continuation", "true");
+        return fields;
+    }
+
+    private static ToolResultBlock getLastToolResult(List<Msg> messages) {
+        Msg last = messages.get(messages.size() - 1);
+        assertEquals(MsgRole.TOOL, last.getRole());
+        return last.getContentBlocks(ToolResultBlock.class).get(0);
+    }
+
+    private static String getText(List<ContentBlock> blocks) {
+        StringBuilder text = new StringBuilder();
+        if (blocks != null) {
+            blocks.forEach(block -> {
+                if (block instanceof TextBlock textBlock) {
+                    text.append(textBlock.getText());
+                }
+            });
+        }
+        return text.toString();
+    }
+
+}
