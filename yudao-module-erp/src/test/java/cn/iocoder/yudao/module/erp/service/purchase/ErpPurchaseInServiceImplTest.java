@@ -116,6 +116,55 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreatePurchaseIn_otherPriceNull() {
+        // 准备参数：不传优惠率、其它费用
+        ErpPurchaseInSaveReqVO reqVO = new ErpPurchaseInSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpPurchaseInSaveReqVO.Item().setOrderItemId(101L)
+                        .setWarehouseId(2L).setProductId(1000L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("3")).setTaxPercent(new BigDecimal("13"))));
+        // mock 方法（采购订单、产品、单号）
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX)).thenReturn("CGRK001");
+
+        // 调用
+        purchaseInService.createPurchaseIn(reqVO);
+        // 断言：优惠率、其它费用按 0 落库，总金额 = 30.00 + 3.90 税额
+        ArgumentCaptor<ErpPurchaseInDO> purchaseInCaptor = ArgumentCaptor.forClass(ErpPurchaseInDO.class);
+        verify(purchaseInMapper).insert(purchaseInCaptor.capture());
+        ErpPurchaseInDO purchaseIn = purchaseInCaptor.getValue();
+        assertEquals(BigDecimal.ZERO, purchaseIn.getDiscountPercent());
+        assertEquals(BigDecimal.ZERO, purchaseIn.getOtherPrice());
+        assertEquals(new BigDecimal("0.00"), purchaseIn.getDiscountPrice());
+        assertEquals(new BigDecimal("33.90"), purchaseIn.getTotalPrice());
+    }
+
+    @Test
+    public void testCreatePurchaseIn_negativeOtherPrice() {
+        // 准备参数：其它费用为负数
+        ErpPurchaseInSaveReqVO reqVO = new ErpPurchaseInSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setDiscountPercent(new BigDecimal("10")).setOtherPrice(new BigDecimal("-5"))
+                .setItems(Collections.singletonList(new ErpPurchaseInSaveReqVO.Item().setOrderItemId(101L)
+                        .setWarehouseId(2L).setProductId(1000L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("3")).setTaxPercent(new BigDecimal("13"))));
+        // mock 方法（采购订单、产品、单号）
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX)).thenReturn("CGRK001");
+
+        // 调用
+        purchaseInService.createPurchaseIn(reqVO);
+        // 断言：其它费用保持负数，总金额 = 30.00 + 3.90 税额 - 3.39 优惠 - 5
+        ArgumentCaptor<ErpPurchaseInDO> purchaseInCaptor = ArgumentCaptor.forClass(ErpPurchaseInDO.class);
+        verify(purchaseInMapper).insert(purchaseInCaptor.capture());
+        ErpPurchaseInDO purchaseIn = purchaseInCaptor.getValue();
+        assertEquals(new BigDecimal("-5"), purchaseIn.getOtherPrice());
+        assertEquals(new BigDecimal("25.51"), purchaseIn.getTotalPrice());
+    }
+
+    @Test
     public void testCreatePurchaseIn_exceedOrderItemCount() {
         // 准备参数
         ErpPurchaseInSaveReqVO reqVO = new ErpPurchaseInSaveReqVO().setOrderId(10L).setAccountId(20L)
