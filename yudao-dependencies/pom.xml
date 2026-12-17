@@ -105,7 +105,7 @@
         <langchain4j.version>1.25.0-preview-20261202</langchain4j.version>
         <langchain4j-official.version>1.25.0</langchain4j-official.version>
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
-        <a2a-java-sdk.version>0.3.3.Final</a2a-java-sdk.version>
+        <a2a-java-sdk.version>1.5.1.Final</a2a-java-sdk.version>
         <jgit.version>7.6.0.202603022253-r</jgit.version>
         <nacos-client.version>3.3.0</nacos-client.version>
         <agentscope.version>2.1.0-preview-20261202</agentscope.version>
@@ -902,7 +902,7 @@
                 <version>${langgraph4j.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.github.a2asdk</groupId>
+                <groupId>org.a2aproject.sdk</groupId>
                 <artifactId>a2a-java-sdk-client</artifactId> <!-- AI 远端 A2A 智能体的客户端（Spring AI、LangChain4j 制品） -->
                 <version>${a2a-java-sdk.version}</version>
             </dependency>
