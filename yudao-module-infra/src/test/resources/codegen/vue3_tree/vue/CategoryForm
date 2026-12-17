@@ -19,11 +19,12 @@ const message = useMessage()
 const dialogVisible = ref(false)
 const title = computed(() => `${formData.value.id ? '编辑' : '新增'}分类`)
 const formLoading = ref(false)
-const formData = ref<Partial<InfraCategorySaveReqVO>>({
+const defaultData: Partial<InfraCategorySaveReqVO> = {
   id: undefined,
   name: undefined,
   parentId: undefined
-})
+}
+const formData = ref<Partial<InfraCategorySaveReqVO>>({ ...defaultData })
 const formRules = reactive<FormRules>({
   name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
   parentId: [{ required: true, message: '父编号不能为空', trigger: 'blur' }]
@@ -76,11 +77,7 @@ async function submitForm() {
 
 /** 重置表单 */
 function resetForm() {
-  formData.value = {
-    id: undefined,
-    name: undefined,
-    parentId: undefined
-  }
+  formData.value = { ...defaultData }
   formRef.value?.resetFields()
 }
 
