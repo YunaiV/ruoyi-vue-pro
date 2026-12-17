@@ -931,6 +931,12 @@
                 <artifactId>tinyflow-java-core</artifactId> <!-- AI 工作流 -->
                 <version>${tinyflow.version}</version>
             </dependency>
+            <!-- A2A SDK 的 JSON-RPC 编解码需要 Gson Strictness，Boot 2 默认版本缺少该类 -->
+            <dependency>
+                <groupId>com.google.code.gson</groupId>
+                <artifactId>gson</artifactId>
+                <version>2.15.0</version>
+            </dependency>
             <dependency>
                 <groupId>io.github.a2asdk</groupId>
                 <artifactId>a2a-java-sdk-client</artifactId> <!-- AI 远端 A2A 智能体的客户端（Spring AI、LangChain4j 制品） -->
