@@ -4,22 +4,20 @@ import type { StudentContact } from '#/api/infra/demo';
 import { reactive, ref, h, nextTick, watch, onMounted } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
 
 import { DictTag } from '#/components/dict-tag';
-import { getRangePickerDefaultProps } from '#/utils/rangePickerProps';
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { formatDateTime } from '@vben/utils';
 
 import { useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import StudentContactForm from './student-contact-form.vue';
-import { message, Button, Card, Pagination, Form, Input, Select, RangePicker, DatePicker } from 'ant-design-vue';
+import { message, Button, Card, Pagination } from 'ant-design-vue';
 import { Plus, Trash2 } from '@vben/icons';
 import { $t } from '#/locales';
 
 import { deleteStudentContact, deleteStudentContactList, getStudentContactPage } from '#/api/infra/demo';
-import { cloneDeep, isEmpty } from '@vben/utils';
+import { isEmpty } from '@vben/utils';
 
 const props = defineProps<{
   studentId?: number // 学生编号（主表的关联字段）
@@ -88,28 +86,10 @@ function handleRowCheckboxChange({
 const loading = ref(true) // 列表的加载中
 const list = ref<StudentContact[]>([]) // 列表的数据
 const total = ref(0) // 列表的总页数
-const queryFormRef = ref() // 搜索的表单
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
-            name: undefined,
-            birthday: undefined,
-            sex: undefined,
-            enabled: undefined,
-            createTime: undefined,
 })
-
-/** 搜索子表 */
-function handleQuery() {
-  queryParams.pageNo = 1
-  handleRefresh()
-}
-
-/** 重置搜索条件 */
-function handleReset() {
-  queryFormRef.value.resetFields()
-  handleQuery()
-}
 /** 刷新子表 */
 async function handleRefresh() {
   loading.value = true
@@ -120,15 +100,10 @@ async function handleRefresh() {
       total.value = 0;
       return;
     }
-        const params = cloneDeep(queryParams) as any;
-                    if (params.birthday && Array.isArray(params.birthday)) {
-                      params.birthday = (params.birthday as string[]).join(',');
-                    }
-                    if (params.createTime && Array.isArray(params.createTime)) {
-                      params.createTime = (params.createTime as string[]).join(',');
-                    }
-        params.studentId = props.studentId;
-        const data = await getStudentContactPage(params)
+        const data = await getStudentContactPage({
+          ...queryParams,
+          studentId: props.studentId,
+        })
         list.value = data.list
         total.value = data.total
   } finally {
@@ -160,79 +135,6 @@ onMounted(handleRefresh);
 <template>
       <FormModal @success="handleRefresh" />
       <div class="h-[600px]">
-        <Card v-if="!hiddenSearchBar" class="mb-4">
-          <!-- 搜索工作栏 -->
-          <Form
-              :model="queryParams"
-              ref="queryFormRef"
-              layout="inline"
-          >
-                        <Form.Item label="名字" name="name">
-                          <Input
-                              v-model:value="queryParams.name"
-                              placeholder="请输入名字"
-                              allowClear
-                              @pressEnter="handleQuery"
-                              class="w-full"
-                          />
-                        </Form.Item>
-                            <Form.Item label="出生日期" name="birthday">
-                              <DatePicker
-                                  v-model:value="queryParams.birthday"
-                                  valueFormat="YYYY-MM-DD"
-                                  placeholder="选择出生日期"
-                                  allowClear
-                                  class="w-full"
-                              />
-                            </Form.Item>
-                        <Form.Item label="性别" name="sex">
-                          <Select
-                              v-model:value="queryParams.sex"
-                              placeholder="请选择性别"
-                              allowClear
-                              class="w-full"
-                          >
-                                <Select.Option
-                                    v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
-                                    :key="dict.value"
-                                    :value="dict.value"
-                                >
-                                  {{ dict.label }}
-                                </Select.Option>
-                          </Select>
-                        </Form.Item>
-                        <Form.Item label="是否有效" name="enabled">
-                          <Select
-                              v-model:value="queryParams.enabled"
-                              placeholder="请选择是否有效"
-                              allowClear
-                              class="w-full"
-                          >
-                                <Select.Option
-                                    v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
-                                    :key="String(dict.value)"
-                                    :value="dict.value"
-                                >
-                                  {{ dict.label }}
-                                </Select.Option>
-                          </Select>
-                        </Form.Item>
-                            <Form.Item label="创建时间" name="createTime">
-                              <RangePicker
-                                  v-model:value="queryParams.createTime"
-                                  v-bind="getRangePickerDefaultProps()"
-                                  class="w-full"
-                              />
-                            </Form.Item>
-            <Form.Item>
-              <Button class="ml-2" @click="handleReset"> 重置 </Button>
-              <Button class="ml-2" @click="handleQuery" type="primary">
-                搜索
-              </Button>
-            </Form.Item>
-          </Form>
-        </Card>
-
         <!-- 列表 -->
         <Card title="学生联系人列表">
           <template #extra>
