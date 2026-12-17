@@ -123,6 +123,31 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateSaleOut_otherPriceNull() {
+        // 准备参数：不传优惠率、其它费用
+        ErpSaleOutSaveReqVO reqVO = new ErpSaleOutSaveReqVO().setOrderId(10L).setAccountId(20L).setSaleUserId(30L)
+                .setItems(Collections.singletonList(new ErpSaleOutSaveReqVO.Item().setOrderItemId(101L)
+                        .setWarehouseId(2L).setProductId(1000L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("2")).setTaxPercent(new BigDecimal("10"))));
+        // mock 方法（销售订单、产品、单号）
+        when(saleOrderService.validateSaleOrder(10L)).thenReturn(new ErpSaleOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.SALE_OUT_NO_PREFIX)).thenReturn("XSCK001");
+
+        // 调用
+        saleOutService.createSaleOut(reqVO);
+        // 断言：优惠率、其它费用按 0 落库，总金额 = 20.00 + 2.00 税额
+        ArgumentCaptor<ErpSaleOutDO> saleOutCaptor = ArgumentCaptor.forClass(ErpSaleOutDO.class);
+        verify(saleOutMapper).insert(saleOutCaptor.capture());
+        ErpSaleOutDO saleOut = saleOutCaptor.getValue();
+        assertEquals(BigDecimal.ZERO, saleOut.getDiscountPercent());
+        assertEquals(BigDecimal.ZERO, saleOut.getOtherPrice());
+        assertEquals(new BigDecimal("0.00"), saleOut.getDiscountPrice());
+        assertEquals(new BigDecimal("22.00"), saleOut.getTotalPrice());
+    }
+
+    @Test
     public void testCreateSaleOut_noExists() {
         // 准备参数
         ErpSaleOutSaveReqVO reqVO = new ErpSaleOutSaveReqVO().setOrderId(10L).setAccountId(20L)

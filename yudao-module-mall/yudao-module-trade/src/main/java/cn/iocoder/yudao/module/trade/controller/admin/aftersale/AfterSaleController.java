@@ -103,7 +103,7 @@ public class AfterSaleController {
     @PutMapping("/disagree")
     @Operation(summary = "拒绝售后")
     @PreAuthorize("@ss.hasPermission('trade:after-sale:disagree')")
-    public CommonResult<Boolean> disagreeAfterSale(@RequestBody AfterSaleDisagreeReqVO disagreeReqVO) {
+    public CommonResult<Boolean> disagreeAfterSale(@Valid @RequestBody AfterSaleDisagreeReqVO disagreeReqVO) {
         afterSaleService.disagreeAfterSale(getLoginUserId(), disagreeReqVO);
         return success(true);
     }
