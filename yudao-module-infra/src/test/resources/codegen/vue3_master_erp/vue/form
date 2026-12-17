@@ -19,7 +19,7 @@ const message = useMessage()
 const dialogVisible = ref(false)
 const title = computed(() => `${formData.value.id ? '编辑' : '新增'}学生`)
 const formLoading = ref(false)
-const formData = ref<Partial<InfraStudentSaveReqVO>>({
+const defaultData: Partial<InfraStudentSaveReqVO> = {
   id: undefined,
   name: undefined,
   description: undefined,
@@ -29,7 +29,8 @@ const formData = ref<Partial<InfraStudentSaveReqVO>>({
   avatar: undefined,
   video: '',
   memo: undefined
-})
+}
+const formData = ref<Partial<InfraStudentSaveReqVO>>({ ...defaultData })
 const formRules = reactive<FormRules>({
   name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
   description: [{ required: true, message: '简介不能为空', trigger: 'blur' }],
@@ -86,18 +87,8 @@ async function submitForm() {
 
 /** 重置表单 */
 function resetForm() {
-  formData.value = {
-    id: undefined,
-    name: undefined,
-    description: undefined,
-    birthday: undefined,
-    sex: undefined,
-    enabled: undefined,
-    avatar: undefined,
-    video: '',
-    memo: undefined
-  }
-  formRef.value?.resetFields()
+  formData.value = { ...defaultData }
+  formRef.value?.clearValidate()
 }
 
 defineExpose({ open })

@@ -3,6 +3,15 @@
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
 #if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
+## 表单字段的默认值：多选框为空数组，FileUpload 的 modelValue 不允许 undefined，使用空字符串
+#macro (vue3SubFormDefaultValue $column)#if ($column.htmlType == "checkbox")[]#elseif ($column.htmlType == "fileUpload")''#{else}undefined#end#end
+## 表单默认值只维护一份：含数组字段时用构建方法，每次返回新对象；否则用 defaultData
+#set ($formArrayDefault = false)
+#foreach ($column in $subColumns)
+#if (($column.createOperation || $column.updateOperation) && $column.htmlType == "checkbox")
+#set ($formArrayDefault = true)
+#end
+#end
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
@@ -56,21 +65,18 @@ const message = useMessage()
 const dialogVisible = ref(false)
 const title = computed(() => `#[[${]]#formData.value.id ? '编辑' : '新增'}${subTable.classComment}`)
 const formLoading = ref(false)
-const formData = ref<Partial<${subSimpleClassName}>>({
+#if ($formArrayDefault)
+const formData = ref<Partial<${subSimpleClassName}>>(buildDefaultData())
+#else
+const defaultData: Partial<${subSimpleClassName}> = {
 #foreach ($column in $subColumns)
     #if ($column.createOperation || $column.updateOperation)
-      #if ($codegenHelper.isLongCollection($column))## Long 集合：元素使用字符串，需要声明类型，避免推断为 never[]
-  $column.javaField: [] as string[],
-      #elseif ($column.htmlType == "checkbox")
-  $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## FileUpload 的 modelValue 不允许 undefined，使用空字符串
-  $column.javaField: '',
-      #else
-  $column.javaField: undefined,
-      #end
+  $column.javaField: #vue3SubFormDefaultValue($column),
     #end
 #end
-})
+}
+const formData = ref<Partial<${subSimpleClassName}>>({ ...defaultData })
+#end
 const formRules = reactive<FormRules>({
 #foreach ($column in $subColumns)
     #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
@@ -84,6 +90,19 @@ const formRules = reactive<FormRules>({
 #end
 })
 const formRef = ref<FormInstance>()
+#if ($formArrayDefault)
+
+/** 构建表单默认值，含数组字段，每次返回新对象 */
+function buildDefaultData(): Partial<${subSimpleClassName}> {
+  return {
+#foreach ($column in $subColumns)
+    #if ($column.createOperation || $column.updateOperation)
+    $column.javaField: #vue3SubFormDefaultValue($column),
+    #end
+#end
+  }
+}
+#end
 
 /** 打开表单 */
 async function open(id: number | undefined, ${subJoinColumn.javaField}: ${subJoinTsType}) {
@@ -137,20 +156,12 @@ async function submitForm() {
 
 /** 重置表单 */
 function resetForm() {
-  formData.value = {
-#foreach ($column in $subColumns)
-  #if ($column.createOperation || $column.updateOperation)
-      #if ($column.htmlType == "checkbox")
-    $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## FileUpload 的 modelValue 不允许 undefined，使用空字符串
-    $column.javaField: '',
-      #else
-    $column.javaField: undefined,
-      #end
-  #end
+#if ($formArrayDefault)
+  formData.value = buildDefaultData()
+#else
+  formData.value = { ...defaultData }
 #end
-  }
-  formRef.value?.resetFields()
+  formRef.value?.clearValidate()
 }
 
 defineExpose({ open })

@@ -5,6 +5,15 @@
 #else
 #set ($saveReqVOType = $simpleClassName)
 #end
+## 表单字段的默认值：多选框为空数组，FileUpload 的 modelValue 不允许 undefined，使用空字符串
+#macro (vue3FormDefaultValue $column)#if ($column.htmlType == "checkbox")[]#elseif ($column.htmlType == "fileUpload")''#{else}undefined#end#end
+## 表单默认值只维护一份：含数组字段时用构建方法，每次返回新对象；否则用 defaultData
+#set ($formArrayDefault = false)
+#foreach ($column in $columns)
+#if (($column.createOperation || $column.updateOperation) && $column.htmlType == "checkbox")
+#set ($formArrayDefault = true)
+#end
+#end
 import type { FormInstance, FormRules } from 'element-plus'
 import type { ${saveReqVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 只导入实际用到的字典常量与字典选项方法：与下方字段的渲染规则一致，避免生成未使用的导入
@@ -72,21 +81,18 @@ const message = useMessage()
 const dialogVisible = ref(false)
 const title = computed(() => `#[[${]]#formData.value.id ? '编辑' : '新增'}${table.classComment}`)
 const formLoading = ref(false)
-const formData = ref<Partial<${saveReqVOType}>>({
+#if ($formArrayDefault)
+const formData = ref<Partial<${saveReqVOType}>>(buildDefaultData())
+#else
+const defaultData: Partial<${saveReqVOType}> = {
 #foreach ($column in $columns)
     #if ($column.createOperation || $column.updateOperation)
-      #if ($codegenHelper.isLongCollection($column))## Long 集合：元素使用字符串，需要声明类型，避免推断为 never[]
-  $column.javaField: [] as string[],
-      #elseif ($column.htmlType == "checkbox")
-  $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## FileUpload 的 modelValue 不允许 undefined，使用空字符串
-  $column.javaField: '',
-      #else
-  $column.javaField: undefined,
-      #end
+  $column.javaField: #vue3FormDefaultValue($column),
     #end
 #end
-})
+}
+const formData = ref<Partial<${saveReqVOType}>>({ ...defaultData })
+#end
 const formRules = reactive<FormRules>({
 #foreach ($column in $columns)
     #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
@@ -115,6 +121,19 @@ const subTabsName = ref('$subClassNameVars.get(0)')
 const ${subClassNameVar}FormRef = ref<InstanceType<typeof ${subSimpleClassName}Form>>()
 #end
 #end
+#end
+#if ($formArrayDefault)
+
+/** 构建表单默认值，含数组字段，每次返回新对象 */
+function buildDefaultData(): Partial<${saveReqVOType}> {
+  return {
+#foreach ($column in $columns)
+    #if ($column.createOperation || $column.updateOperation)
+    $column.javaField: #vue3FormDefaultValue($column),
+    #end
+#end
+  }
+}
 #end
 
 /** 打开表单 */
@@ -207,20 +226,12 @@ async function submitForm() {
 
 /** 重置表单 */
 function resetForm() {
-  formData.value = {
-#foreach ($column in $columns)
-  #if ($column.createOperation || $column.updateOperation)
-      #if ($column.htmlType == "checkbox")
-    $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## FileUpload 的 modelValue 不允许 undefined，使用空字符串
-    $column.javaField: '',
-      #else
-    $column.javaField: undefined,
-      #end
-  #end
+#if ($formArrayDefault)
+  formData.value = buildDefaultData()
+#else
+  formData.value = { ...defaultData }
 #end
-  }
-  formRef.value?.resetFields()
+  formRef.value?.clearValidate()
 }
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )

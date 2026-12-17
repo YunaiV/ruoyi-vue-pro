@@ -17,7 +17,7 @@ const message = useMessage()
 const dialogVisible = ref(false)
 const title = computed(() => `${formData.value.id ? '编辑' : '新增'}学生联系人`)
 const formLoading = ref(false)
-const formData = ref<Partial<StudentContact>>({
+const defaultData: Partial<StudentContact> = {
   id: undefined,
   studentId: undefined,
   name: undefined,
@@ -28,7 +28,8 @@ const formData = ref<Partial<StudentContact>>({
   avatar: undefined,
   video: '',
   memo: undefined
-})
+}
+const formData = ref<Partial<StudentContact>>({ ...defaultData })
 const formRules = reactive<FormRules>({
   studentId: [{ required: true, message: '学生编号不能为空', trigger: 'blur' }],
   name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
@@ -86,19 +87,8 @@ async function submitForm() {
 
 /** 重置表单 */
 function resetForm() {
-  formData.value = {
-    id: undefined,
-    studentId: undefined,
-    name: undefined,
-    description: undefined,
-    birthday: undefined,
-    sex: undefined,
-    enabled: undefined,
-    avatar: undefined,
-    video: '',
-    memo: undefined
-  }
-  formRef.value?.resetFields()
+  formData.value = { ...defaultData }
+  formRef.value?.clearValidate()
 }
 
 defineExpose({ open })
