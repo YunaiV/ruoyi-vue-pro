@@ -1777,25 +1777,20 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 构建本次流式会话唯一的工具循环：工具执行都委托 {@link AiToolCallCaptureManager}，记录原始调用供提问续接；
      * OpenAI 官方 Responses 路由同时记录输出项与工具结果，供 ask_question 保存、回答后续接回放
      *
-     * 有延迟加载的工具时换成 {@link AiMcpToolSearchAdvisor}（它本身就是 ToolCallingAdvisor，二者只挂一个，工具不会执行两次），
-     * 检索工具与其它工具一样经 {@link AiToolCallbackRecorder} 包装；没有时与 ChatClient 自动注册的默认工具循环一致
+     * 普通工具与延迟加载工具的选择见 {@link AiMcpToolSearchAdvisor#buildToolCallingAdvisor}：
+     * 有延迟加载的工具时，检索工具与其它工具一样经 {@link AiToolCallbackRecorder} 包装；没有时与 ChatClient 自动注册的默认工具循环一致
      */
     private ToolCallingAdvisor buildToolCallingAdvisor(AiSessionMessagePartBuffer buffer, AiToolContext toolContext,
                                                        ChatModel chatModel, Prompt prompt) {
-        boolean responsesRoute = chatModel instanceof OpenAiResponsesDelegateChatModel;
         Set<String> deferredToolNames = toolContext.getDeferredToolNames();
-        if (deferredToolNames.isEmpty()) {
-            return ToolCallingAdvisor.builder().toolCallingManager(new AiToolCallCaptureManager(
-                    AiToolCallCaptureManager.DEFAULT_DELEGATE, toolContext, responsesRoute)).build();
-        }
         List<ToolCallback> toolCallbacks = prompt.getOptions() instanceof ToolCallingChatOptions
                 ? CollUtil.emptyIfNull(((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks()) : Collections.emptyList();
         AiToolCallCaptureManager toolCallingManager = new AiToolCallCaptureManager(
-                AiMcpToolSearchAdvisor.buildToolCallingManager(toolCallbacks, deferredToolNames), toolContext, responsesRoute);
-        int maxCallsPerReply = aiProperties.getSession().getTool().getMaxCallsPerReply();
-        return new AiMcpToolSearchAdvisor(toolCallingManager, null, deferredToolNames,
+                AiMcpToolSearchAdvisor.buildToolCallingManager(toolCallbacks, deferredToolNames), toolContext,
+                chatModel instanceof OpenAiResponsesDelegateChatModel);
+        return AiMcpToolSearchAdvisor.buildToolCallingAdvisor(toolCallingManager, null, deferredToolNames,
                 callback -> AiToolCallbackRecorder.wrap(Collections.singletonList(callback), buffer, toolContext,
-                        maxCallsPerReply, toolContext.getToolTitles()).get(0));
+                        aiProperties.getSession().getTool().getMaxCallsPerReply(), toolContext.getToolTitles()).get(0));
     }
 
     // ==================== 上下文压缩 ====================

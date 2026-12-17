@@ -74,12 +74,6 @@ import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
-import dev.langchain4j.model.chat.response.PartialResponse;
-import dev.langchain4j.model.chat.response.PartialResponseContext;
-import dev.langchain4j.model.chat.response.PartialThinking;
-import dev.langchain4j.model.chat.response.PartialThinkingContext;
-import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
-import dev.langchain4j.model.chat.response.StreamingHandle;
 import jakarta.annotation.Resource;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -103,17 +97,13 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
@@ -308,10 +298,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 工具循环的轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
      */
     private static final int TOOL_LOOP_EXTRA_ROUNDS = 8;
-    /**
-     * 等待模型流式响应时，检查停止的间隔
-     */
-    private static final long MODEL_WAIT_INTERVAL_MS = 100;
 
     private static final String FIELD_MESSAGE_ID = "messageId";
     private static final String FIELD_AGENT_ID = "agentId";
@@ -1729,8 +1715,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 // toolContext 给出的是「不使用」，让模型基于已有结果收尾
                 ChatRequestParameters parameters = AiChatUtils.applyTools(chatOptions, toolSpecifications,
                         toolContext.getToolChoiceStrategy(), toolContext.getToolChoiceName());
-                ChatResponse response = streamModel(context, buffer, chatModel,
-                        ChatRequest.builder().messages(conversation).parameters(parameters).build());
+                ChatResponse response = AiSessionStreamingCall.call(chatModel,
+                        ChatRequest.builder().messages(conversation).parameters(parameters).build(),
+                        context::checkActive, buffer::appendDelta);
                 requestLogService.setCreateReqDTO(requestLog, response, "round:" + round);
                 AiMessage aiMessage = response.aiMessage();
                 if (aiMessage == null || !aiMessage.hasToolExecutionRequests()) {
@@ -1804,106 +1791,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             return StrUtil.nullToEmpty(toolCallback.call(StrUtil.blankToDefault(toolCall.arguments(), "{}")));
         } catch (AiToolExecutionException e) {
             return AiCommonUtils.getErrorMessage(e);
-        }
-    }
-
-    /**
-     * 调用一次流式模型并等待结束：正文、思考的增量按到达顺序写入分块缓冲；等待期间检查停止，停止后取消上游的流
-     *
-     * @return 本轮的完整响应
-     */
-    private ChatResponse streamModel(RunContext context, AiSessionMessagePartBuffer buffer, StreamingChatModel chatModel,
-                                     ChatRequest request) {
-        CompletableFuture<ChatResponse> future = new CompletableFuture<>();
-        AtomicBoolean closed = new AtomicBoolean();
-        AtomicReference<StreamingHandle> streamingHandle = new AtomicReference<>();
-        chatModel.chat(request, new StreamingChatResponseHandler() {
-
-            @Override
-            public void onPartialResponse(String partialResponse) {
-                appendDelta(AiSessionMessagePartTypeEnum.TEXT.getType(), partialResponse);
-            }
-
-            @Override
-            public void onPartialThinking(PartialThinking partialThinking) {
-                appendDelta(AiSessionMessagePartTypeEnum.REASONING.getType(), partialThinking.text());
-            }
-
-            @Override
-            public void onPartialResponse(PartialResponse partialResponse, PartialResponseContext partialContext) {
-                streamingHandle.compareAndSet(null, partialContext != null ? partialContext.streamingHandle() : null);
-                appendDelta(AiSessionMessagePartTypeEnum.TEXT.getType(), partialResponse.text());
-            }
-
-            @Override
-            public void onPartialThinking(PartialThinking partialThinking, PartialThinkingContext partialContext) {
-                streamingHandle.compareAndSet(null, partialContext != null ? partialContext.streamingHandle() : null);
-                appendDelta(AiSessionMessagePartTypeEnum.REASONING.getType(), partialThinking.text());
-            }
-
-            @Override
-            public void onCompleteResponse(ChatResponse completeResponse) {
-                future.complete(completeResponse);
-            }
-
-            @Override
-            public void onError(Throwable error) {
-                future.completeExceptionally(error);
-            }
-
-            private void appendDelta(String partType, String text) {
-                // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
-                if (closed.get()) {
-                    cancelStream(streamingHandle.get());
-                    return;
-                }
-                try {
-                    context.checkActive();
-                    buffer.appendDelta(partType, text);
-                } catch (RuntimeException e) {
-                    closed.set(true);
-                    cancelStream(streamingHandle.get());
-                    future.completeExceptionally(e);
-                }
-            }
-
-        });
-        try {
-            while (true) {
-                try {
-                    return future.get(MODEL_WAIT_INTERVAL_MS, TimeUnit.MILLISECONDS);
-                } catch (TimeoutException e) {
-                    context.checkActive();
-                }
-            }
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof RuntimeException) {
-                throw (RuntimeException) e.getCause();
-            }
-            throw new IllegalStateException(e.getCause());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new CancellationException("生成已停止");
-        } finally {
-            // 结束等待后不再写入：停止、失败时上游可能仍在回调
-            closed.set(true);
-            if (!future.isDone()) {
-                cancelStream(streamingHandle.get());
-            }
-        }
-    }
-
-    /**
-     * 取消上游的流式响应：还没拿到句柄时跳过；取消失败只记日志，不覆盖原有的结束原因
-     */
-    private static void cancelStream(StreamingHandle streamingHandle) {
-        if (streamingHandle == null) {
-            return;
-        }
-        try {
-            streamingHandle.cancel();
-        } catch (RuntimeException e) {
-            log.warn("[cancelStream][取消模型流式响应异常]", e);
         }
     }
 

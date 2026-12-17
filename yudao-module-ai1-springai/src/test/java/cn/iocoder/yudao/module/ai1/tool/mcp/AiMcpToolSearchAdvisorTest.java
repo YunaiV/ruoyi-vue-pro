@@ -214,6 +214,86 @@ public class AiMcpToolSearchAdvisorTest {
         assertEquals(0, chatModel.prompts.size());
     }
 
+    // ==================== 普通工具与延迟加载工具的选择：会话（流式）与工作流（同步）共用 ====================
+
+    @Test
+    public void testCall_buildToolCallingAdvisor_normal() {
+        assertBuildToolCallingAdvisor(false, false);
+    }
+
+    @Test
+    public void testStream_buildToolCallingAdvisor_normal() {
+        assertBuildToolCallingAdvisor(true, false);
+    }
+
+    @Test
+    public void testCall_buildToolCallingAdvisor_deferred() {
+        assertBuildToolCallingAdvisor(false, true);
+    }
+
+    @Test
+    public void testStream_buildToolCallingAdvisor_deferred() {
+        assertBuildToolCallingAdvisor(true, true);
+    }
+
+    private void assertBuildToolCallingAdvisor(boolean stream, boolean deferred) {
+        // 准备参数：模型直接调用天气工具，再回答；执行经调用方包装的采集 manager
+        List<String> deferredToolNames = deferred ? DEFERRED : Collections.<String>emptyList();
+        AiToolContext toolContext = AiToolContext.builder().build();
+        ScriptedChatModel chatModel = new ScriptedChatModel(
+                toolCall("call_1", "mcp_weather", "{}"),
+                new AssistantMessage("晴"));
+        AtomicInteger wrapCount = new AtomicInteger();
+        ToolCallingAdvisor advisor = AiMcpToolSearchAdvisor.buildToolCallingAdvisor(new AiToolCallCaptureManager(
+                AiMcpToolSearchAdvisor.buildToolCallingManager(buildToolCallbacks(), deferredToolNames), toolContext),
+                null, deferredToolNames, callback -> {
+                    wrapCount.incrementAndGet();
+                    return callback;
+                });
+
+        // 调用
+        String text = run(chatModel, advisor, stream);
+        // 断言：只挂一个工具循环，工具只执行一次，执行经过传入的 manager（每批工具记一轮）
+        assertEquals("晴", text);
+        assertEquals(1, weatherCalls.get());
+        assertEquals(1, toolContext.getIteration().get());
+        assertEquals("\"天气 1\"", getLastToolResponse(chatModel.prompts.get(1)).responseData());
+        if (deferred) {
+            // 断言：有延迟加载的工具时是检索顾问，检索工具经调用方包装，第一次只发常驻工具与检索工具
+            assertInstanceOf(AiMcpToolSearchAdvisor.class, advisor);
+            assertEquals(1, wrapCount.get());
+            assertEquals(Arrays.asList("platform_tool", "toolSearchTool", "mcp_delete"), chatModel.getToolNames(0));
+        } else {
+            // 断言：没有时是普通的工具循环，不包装检索工具，每次都按装配顺序发全部工具
+            assertEquals(ToolCallingAdvisor.class, advisor.getClass());
+            assertEquals(0, wrapCount.get());
+            assertEquals(Arrays.asList("platform_tool", "mcp_order_query", "mcp_delete", "mcp_weather"), chatModel.getToolNames(0));
+            assertEquals(Arrays.asList("platform_tool", "mcp_order_query", "mcp_delete", "mcp_weather"), chatModel.getToolNames(1));
+        }
+    }
+
+    @Test
+    public void testBuildToolCallingAdvisor_eligibilityChecker() {
+        for (List<String> deferredToolNames : Arrays.asList(Collections.<String>emptyList(), DEFERRED)) {
+            // 准备参数：调用方的判断不执行本轮工具（工作流的轮数兜底）
+            ScriptedChatModel chatModel = new ScriptedChatModel(toolCall("call_1", "mcp_weather", "{}"));
+            ToolCallingAdvisor advisor = AiMcpToolSearchAdvisor.buildToolCallingAdvisor(
+                    AiMcpToolSearchAdvisor.buildToolCallingManager(buildToolCallbacks(), deferredToolNames),
+                    chatResponse -> false, deferredToolNames, UnaryOperator.identity());
+
+            // 调用，并断言：普通与延迟两种工具循环都按传入的判断结束，不执行工具、不再请求模型
+            run(chatModel, advisor, false);
+            assertEquals(1, chatModel.prompts.size(), String.valueOf(deferredToolNames));
+            assertEquals(0, weatherCalls.get(), String.valueOf(deferredToolNames));
+        }
+    }
+
+    @Test
+    public void testBuildToolCallingManager_noDeferred() {
+        assertSame(AiToolCallCaptureManager.DEFAULT_DELEGATE,
+                AiMcpToolSearchAdvisor.buildToolCallingManager(buildToolCallbacks(), Collections.<String>emptyList()));
+    }
+
     @Test
     public void testToolSearchDefinition() {
         assertEquals(AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME, AiMcpToolSearchAdvisor.TOOL_SEARCH_DEFINITION.name());
@@ -222,7 +302,7 @@ public class AiMcpToolSearchAdvisorTest {
 
     // ==================== 辅助方法 ====================
 
-    private String run(ScriptedChatModel chatModel, AiMcpToolSearchAdvisor advisor, boolean stream) {
+    private String run(ScriptedChatModel chatModel, ToolCallingAdvisor advisor, boolean stream) {
         if (!stream) {
             return ChatClient.create(chatModel).prompt(buildPrompt()).advisors(advisor).call().content();
         }

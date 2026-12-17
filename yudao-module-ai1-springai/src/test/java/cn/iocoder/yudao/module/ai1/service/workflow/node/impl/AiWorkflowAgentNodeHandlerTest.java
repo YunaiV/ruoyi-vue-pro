@@ -407,6 +407,36 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testExecute_mcpToolSearchRoundLimit() {
+        // mock 方法：工具调用上限 2 次；MCP 工具延迟加载，模型忽略「已达上限」的提示，每一轮都请求检索工具
+        useMaxCallsPerReply(2);
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        AssistantMessage searchCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME, "{\"query\":\"order\"}"))).build();
+        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(Collections.singletonList(new Generation(searchCall))));
+        ToolCallback orderTool = FunctionToolCallback.builder("mcp_order", (Function<Map<String, Object>, String>) arguments -> "订单")
+                .description("Query order").inputType(Map.class).inputSchema("{\"type\":\"object\",\"properties\":{}}").build();
+        when(mcpToolProvider.getToolCallbacks(any())).thenAnswer(invocation -> {
+            ((AiToolContext) invocation.getArgument(0)).getDeferredToolNames().add("mcp_order");
+            return Collections.singletonList(orderTool);
+        });
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：延迟加载时轮数兜底同样生效：第 2 * 2 + 8 = 12 轮结束循环，以这一轮的回复作为结果
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(12)).call(promptCaptor.capture());
+        assertEquals("", result.getOutputs().get("text"));
+        // 断言：检索工具与普通工具一样计入次数上限，超出后收到提示
+        List<Message> lastMessages = promptCaptor.getAllValues().get(11).getInstructions();
+        assertTrue(((ToolResponseMessage) lastMessages.get(lastMessages.size() - 1)).getResponses().get(0)
+                .responseData().contains("已达上限（2 次）"));
+    }
+
+    @Test
     public void testLimitedToolCallback() {
         ToolCallback delegate = mock(ToolCallback.class);
         when(delegate.call(any(), any())).thenReturn("ok");

@@ -57,6 +57,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -267,7 +268,8 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      *
      * 工具调用次数由 {@link LimitedToolCallback} 限制，超出后工具不再执行、提示模型直接回答；这里的轮数只是兜底：
      * 模型忽略提示仍请求工具时，到达轮数上限的这一轮不再执行工具、结束循环，以这一轮的回复作为结果，避免持续调用模型直到节点超时。
-     * MCP 工具较多、登记了延迟加载时，换成 {@link AiMcpToolSearchAdvisor}（二者只挂一个），检索工具同样计入调用次数
+     * 普通工具与延迟加载工具的选择见 {@link AiMcpToolSearchAdvisor#buildToolCallingAdvisor}：MCP 工具较多、登记了延迟加载时，
+     * 检索工具同样计入调用次数，轮数兜底同样生效
      *
      * @param toolContext   工具上下文：读取延迟加载的工具名
      * @param toolCallbacks 本次执行的工具（已限制次数）
@@ -280,11 +282,10 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         int maxRounds = maxCalls * 2 + TOOL_LOOP_EXTRA_ROUNDS;
         AtomicInteger round = new AtomicInteger();
         ToolExecutionEligibilityChecker eligibilityChecker = chatResponse -> chatResponse.hasToolCalls() && round.incrementAndGet() < maxRounds;
-        if (toolContext.getDeferredToolNames().isEmpty()) {
-            return ToolCallingAdvisor.builder().toolExecutionEligibilityChecker(eligibilityChecker).build();
-        }
-        return new AiMcpToolSearchAdvisor(AiMcpToolSearchAdvisor.buildToolCallingManager(toolCallbacks, toolContext.getDeferredToolNames()),
-                eligibilityChecker, toolContext.getDeferredToolNames(), callback -> new LimitedToolCallback(callback, callCount, maxCalls));
+        Set<String> deferredToolNames = toolContext.getDeferredToolNames();
+        return AiMcpToolSearchAdvisor.buildToolCallingAdvisor(
+                AiMcpToolSearchAdvisor.buildToolCallingManager(toolCallbacks, deferredToolNames), eligibilityChecker,
+                deferredToolNames, callback -> new LimitedToolCallback(callback, callCount, maxCalls));
     }
 
     /**

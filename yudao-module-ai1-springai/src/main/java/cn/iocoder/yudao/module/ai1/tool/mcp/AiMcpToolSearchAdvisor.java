@@ -3,8 +3,10 @@ package cn.iocoder.yudao.module.ai1.tool.mcp;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.ai1.tool.AiToolCallCaptureManager;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.ai.chat.client.ChatClientRequest;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
 import org.springframework.ai.chat.client.advisor.toolsearch.ToolSearchToolCallingAdvisor;
@@ -36,7 +38,8 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  * MCP 工具的按需检索：基于 Spring AI 官方的 {@link ToolSearchToolCallingAdvisor}，只延迟加载 MCP 中不需要用户确认的工具
  *
  * 1. 它本身就是工具循环，取代默认的 ToolCallingAdvisor，同一次调用只挂一个，工具不会被执行两次；
- *    执行仍交给传入的 ToolCallingManager（会话里是 AiToolCallCaptureManager），提问续接、确认门控不变
+ *    执行仍交给传入的 ToolCallingManager（会话里是 AiToolCallCaptureManager），提问续接、确认门控不变。
+ *    会话与工作流都经 {@link #buildToolCallingAdvisor} 在它与普通的 ToolCallingAdvisor 之间选择
  * 2. 只为延迟工具建索引；其余工具（平台工具、需要确认的 MCP 工具）每轮都随请求发送，顺序与装配时一致，
  *    检索工具 toolSearchTool 排在第一个延迟工具的位置，检索到的工具按装配顺序加入
  * 3. 检索工具经调用方的包装执行（会话里是 AiToolCallbackRecorder，工作流里是次数限制）：与其它工具一样登记分块、
@@ -108,13 +111,38 @@ public class AiMcpToolSearchAdvisor extends ToolSearchToolCallingAdvisor {
     }
 
     /**
-     * 构建执行工具的 manager：请求里没有的延迟工具，按名称解析到同一个包装后的工具
+     * 构建一次调用唯一的工具循环：没有延迟加载的工具时是普通的 ToolCallingAdvisor，有时是本类；二者只挂一个，工具不会执行两次。
+     * 会话与工作流共用这里的选择，各自的差异（记录原始调用、确认、次数与轮数上限）经参数传入
+     *
+     * @param toolCallingManager 执行工具的 manager：由 {@link #buildToolCallingManager} 构建，调用方可再包装
+     * @param eligibilityChecker 本轮是否执行工具；为 null 时与默认一致（有工具调用就执行）
+     * @param deferredToolNames  延迟加载的工具名；为空时用普通的 ToolCallingAdvisor
+     * @param toolSearchWrapper  检索工具的包装，与其它工具一致；没有延迟加载的工具时不使用
+     * @return 工具循环；每次调用新建，不能在各次调用之间共用
+     */
+    public static ToolCallingAdvisor buildToolCallingAdvisor(ToolCallingManager toolCallingManager,
+                                                             ToolExecutionEligibilityChecker eligibilityChecker,
+                                                             Collection<String> deferredToolNames,
+                                                             UnaryOperator<ToolCallback> toolSearchWrapper) {
+        if (deferredToolNames.isEmpty()) {
+            return ToolCallingAdvisor.builder().toolCallingManager(toolCallingManager)
+                    .toolExecutionEligibilityChecker(eligibilityChecker != null ? eligibilityChecker
+                            : DEFAULT_TOOL_EXECUTION_ELIGIBILITY_CHECKER).build();
+        }
+        return new AiMcpToolSearchAdvisor(toolCallingManager, eligibilityChecker, deferredToolNames, toolSearchWrapper);
+    }
+
+    /**
+     * 构建执行工具的 manager：没有延迟加载的工具时是默认配置；有时，请求里没有的延迟工具按名称解析到同一个包装后的工具
      *
      * @param toolCallbacks     本次调用的全部工具（已包装）
      * @param deferredToolNames 延迟加载的工具名
      * @return manager；与默认配置的区别只有解析兜底
      */
     public static ToolCallingManager buildToolCallingManager(List<ToolCallback> toolCallbacks, Collection<String> deferredToolNames) {
+        if (deferredToolNames.isEmpty()) {
+            return AiToolCallCaptureManager.DEFAULT_DELEGATE;
+        }
         List<ToolCallback> deferredCallbacks = filterList(toolCallbacks,
                 callback -> deferredToolNames.contains(callback.getToolDefinition().name()));
         return ToolCallingManager.builder().toolCallbackResolver(new StaticToolCallbackResolver(deferredCallbacks))
