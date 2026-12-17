@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai1.enums;
+package cn.iocoder.yudao.module.ai1.enums.knowledge;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

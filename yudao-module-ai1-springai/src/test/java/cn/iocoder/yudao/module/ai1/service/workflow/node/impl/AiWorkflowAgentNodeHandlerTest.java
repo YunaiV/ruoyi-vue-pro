@@ -103,7 +103,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
     @Test
     public void testExecute_success() {
         // mock 方法：Agent 有系统指令、温度，模型可用；MCP 提供一个工具
-        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus())
+        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus()).webSearchEnabled(false)
                 .systemPrompt("你是客服").providerId(2L).modelId(3L).temperature(0.3).maxTokens(512).build();
         when(agentService.validateAgentUsable(10L, 1L)).thenReturn(agent);
         AiModelDO model = AiModelDO.builder().id(3L).platform("OPENAI").model("gpt-4o-mini").maxOutputTokens(256).build();

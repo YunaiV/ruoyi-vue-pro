@@ -177,7 +177,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
 
         // 3. 工具：没有会话，只装配会按发起用户复核的提供方；单个提供方失败时跳过。联网搜索按 Agent 的联网开关提供
         AiToolContext toolContext = AiToolContext.builder().tenantId(context.getTenantId())
-                .userId(userId).agent(agent).webSearch(Boolean.TRUE.equals(agent.getWebSearchEnabled())).build();
+                .userId(userId).agent(agent).webSearch(agent.getWebSearchEnabled()).build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         List<String> skippedToolProviders = new ArrayList<>();
         List<AiToolProvider> toolProviders = Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider,

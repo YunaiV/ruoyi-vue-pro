@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.tool.websearch;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebFetchResponse;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchClient;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -85,7 +87,7 @@ public class AiWebSearchToolProviderTest {
         AiToolContext context = context();
         List<ToolCallback> callbacks = provider.getToolCallbacks(context);
         assertEquals(Arrays.asList(AiWebSearchToolProvider.NAME, AiWebSearchToolProvider.FETCH_NAME),
-                callbacks.stream().map(callback -> callback.getToolDefinition().name()).toList());
+                callbacks.stream().map(callback -> callback.getToolDefinition().name()).collect(Collectors.toList()));
         assertEquals(AiWebSearchToolProvider.TITLE, context.getToolTitles().get(AiWebSearchToolProvider.NAME));
         assertEquals(AiWebSearchToolProvider.FETCH_TITLE, context.getToolTitles().get(AiWebSearchToolProvider.FETCH_NAME));
 
@@ -103,7 +105,7 @@ public class AiWebSearchToolProviderTest {
         List<ToolCallback> callbacks = provider.getToolCallbacks(context);
 
         assertEquals(Collections.singletonList(AiWebSearchToolProvider.NAME),
-                callbacks.stream().map(callback -> callback.getToolDefinition().name()).toList());
+                callbacks.stream().map(callback -> callback.getToolDefinition().name()).collect(Collectors.toList()));
         assertEquals(AiWebSearchToolProvider.TITLE, context.getToolTitles().get(AiWebSearchToolProvider.NAME));
         assertTrue(!context.getToolTitles().containsKey(AiWebSearchToolProvider.FETCH_NAME));
     }
@@ -175,7 +177,7 @@ public class AiWebSearchToolProviderTest {
 
     @Test
     public void testFetch_contentTruncated() {
-        String content = "正".repeat(AiWebSearchToolProvider.FETCH_CONTENT_MAX_LENGTH * 2);
+        String content = StrUtil.repeat("正", AiWebSearchToolProvider.FETCH_CONTENT_MAX_LENGTH * 2);
         when(webSearchClient.fetch("http://example.com")).thenReturn(new AiWebFetchResponse().setContent(content));
 
         String result = provider.fetch(context(), "http://example.com");

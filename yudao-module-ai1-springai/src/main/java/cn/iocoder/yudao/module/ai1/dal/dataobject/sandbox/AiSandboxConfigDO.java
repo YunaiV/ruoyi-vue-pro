@@ -33,7 +33,7 @@ public class AiSandboxConfigDO extends TenantBaseDO {
     @TableId
     private Long id;
     /**
-     * 配置名称，同租户唯一
+     * 配置名称，唯一
      */
     private String name;
     /**

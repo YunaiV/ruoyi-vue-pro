@@ -5,6 +5,8 @@ import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -31,13 +33,13 @@ public class AiWorkflowConditionNodeHandlerTest {
         assertTrue(AiWorkflowConditionNodeHandler.compare("a", "NE", "b"));
         assertTrue(AiWorkflowConditionNodeHandler.compare(10, "GT", "9.5"));
         assertTrue(AiWorkflowConditionNodeHandler.compare("3", "LTE", 3));
-        assertTrue(AiWorkflowConditionNodeHandler.compare(List.of("x", "y"), "CONTAINS", "y")); // 数组按元素
-        assertFalse(AiWorkflowConditionNodeHandler.compare(List.of("xy"), "CONTAINS", "y"));
+        assertTrue(AiWorkflowConditionNodeHandler.compare(ImmutableList.of("x", "y"), "CONTAINS", "y")); // 数组按元素
+        assertFalse(AiWorkflowConditionNodeHandler.compare(ImmutableList.of("xy"), "CONTAINS", "y"));
         assertTrue(AiWorkflowConditionNodeHandler.compare("请转人工处理", "CONTAINS", "转人工"));
         assertTrue(AiWorkflowConditionNodeHandler.compare("hello", "STARTS_WITH", "he"));
-        assertTrue(AiWorkflowConditionNodeHandler.compare(Map.of(), "EMPTY", null));
+        assertTrue(AiWorkflowConditionNodeHandler.compare(ImmutableMap.of(), "EMPTY", null));
         assertTrue(AiWorkflowConditionNodeHandler.compare("", "EMPTY", null));
-        assertTrue(AiWorkflowConditionNodeHandler.compare(List.of(1), "NOT_EMPTY", null));
+        assertTrue(AiWorkflowConditionNodeHandler.compare(ImmutableList.of(1), "NOT_EMPTY", null));
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> AiWorkflowConditionNodeHandler.compare("abc", "GT", 1));
         assertEquals(WORKFLOW_EXECUTE_FAIL.getCode(), exception.getCode());
@@ -53,7 +55,7 @@ public class AiWorkflowConditionNodeHandlerTest {
                         + "{\"id\":\"named\",\"conditions\":[{\"left\":\"{{start.name}}\",\"operator\":\"NOT_EMPTY\"}]}]}"));
 
         // 第一个分支命中：OR 的第一个条件为真，短路，不再求值非数字的 level
-        AiWorkflowNodeResult result = handler.execute(context(node, Map.of("level", "", "tags", List.of("vip"), "name", "")), null);
+        AiWorkflowNodeResult result = handler.execute(context(node, ImmutableMap.of("level", "", "tags", ImmutableList.of("vip"), "name", "")), null);
         assertEquals("vip", result.getOutputs().get("branch"));
         assertEquals("case:vip", AiWorkflowRunGraph.getConditionHandle(result.getOutputs()));
         List<?> cases = (List<?>) result.getInputs().get("cases");
@@ -61,21 +63,21 @@ public class AiWorkflowConditionNodeHandlerTest {
         assertEquals(1, ((List<?>) ((Map<?, ?>) cases.get(0)).get("conditions")).size());
 
         // 第二个分支命中
-        result = handler.execute(context(node, Map.of("level", 1, "tags", List.of(), "name", "芋艿")), null);
+        result = handler.execute(context(node, ImmutableMap.of("level", 1, "tags", ImmutableList.of(), "name", "芋艿")), null);
         assertEquals("named", result.getOutputs().get("branch"));
 
         // 都不命中，走默认分支
-        result = handler.execute(context(node, Map.of("level", 1, "tags", List.of(), "name", "")), null);
+        result = handler.execute(context(node, ImmutableMap.of("level", 1, "tags", ImmutableList.of(), "name", "")), null);
         assertEquals("default", result.getOutputs().get("branch"));
         assertEquals("default", AiWorkflowRunGraph.getConditionHandle(result.getOutputs()));
 
         // 需要比较数字时不是数字：节点失败
         assertThrows(ServiceException.class,
-                () -> handler.execute(context(node, Map.of("level", "高", "tags", List.of(), "name", "")), null));
+                () -> handler.execute(context(node, ImmutableMap.of("level", "高", "tags", ImmutableList.of(), "name", "")), null));
     }
 
     private static AiWorkflowNodeContext context(AiWorkflowRunGraph.Node node, Map<String, Object> startOutput) {
-        return new AiWorkflowNodeContext(1L, 1L, 1L, node, Map.of("start", startOutput));
+        return new AiWorkflowNodeContext(1L, 1L, 1L, node, ImmutableMap.of("start", startOutput));
     }
 
 }

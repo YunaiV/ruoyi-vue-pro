@@ -38,9 +38,6 @@ public interface AiChannelMapper extends BaseMapperX<AiChannelDO> {
                 .orderByDesc(AiChannelDO::getId));
     }
 
-    /**
-     * 保存渠道：备注显式写入，允许置空
-     */
     default void updateForSave(AiChannelDO channel) {
         update(channel, new LambdaUpdateWrapper<AiChannelDO>().eq(AiChannelDO::getId, channel.getId())
                 .set(channel.getRemark() == null, AiChannelDO::getRemark, null));

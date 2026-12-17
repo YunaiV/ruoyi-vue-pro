@@ -44,7 +44,8 @@ public class AiWorkflowEndNodeHandler implements AiWorkflowNodeHandler {
         for (Object item : context.getNode().getConfig().getJSONArray(CONFIG_OUTPUTS)) {
             JSONObject output = (JSONObject) item;
             Object value = output.get(CONFIG_VALUE);
-            if (value instanceof String text) {
+            if (value instanceof String) {
+                String text = (String) value;
                 value = AiWorkflowGraphParser.evaluate(text, context.getState());
             }
             outputs.put(output.getString(CONFIG_NAME), value);

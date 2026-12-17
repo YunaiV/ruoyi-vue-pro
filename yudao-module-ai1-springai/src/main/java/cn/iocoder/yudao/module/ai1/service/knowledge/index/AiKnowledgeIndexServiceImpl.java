@@ -10,7 +10,6 @@ import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
-import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.knowledge.vo.chunk.AiKnowledgeChunkSplitReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeChunkDO;
@@ -45,6 +44,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.docling.AiKnowl
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter.AiKnowledgeSmartChunkSplitter;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
 import cn.iocoder.yudao.module.ai1.util.AiKnowledgeUtils;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -102,28 +102,22 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
      * 失败消息的最大长度
      */
     private static final int ERROR_MESSAGE_MAX_LENGTH = 500;
-    // TODO @AI：挪到 client 里？
-    /**
-     * Docling 可用状态缓存时长：略大于定时刷新间隔（60 秒），正常情况下由定时任务保持新鲜，不在请求中探测
-     */
-    private static final long STATUS_CACHE_MILLIS = 90_000L;
-    // TODO @AI：挪到 client 里？
-    /**
-     * Docling 支持的文件扩展名 → from_formats
-     */
-    private static final Map<String, String> DOCLING_FORMATS = MapUtil.<String, String>builder()
-            .put("pdf", "pdf").put("docx", "docx").put("pptx", "pptx").put("xlsx", "xlsx").put("html", "html")
-            .put("htm", "html").put("md", "md").put("markdown", "md").put("csv", "csv").put("adoc", "asciidoc")
-            .put("png", "image").put("jpg", "image").put("jpeg", "image").put("tif", "image")
-            .put("tiff", "image").put("bmp", "image").build();
 
-    // TODO @AI：注释
+    /**
+     * 向量元数据的键：知识库编号，检索时按它过滤
+     */
     public static final String VECTOR_STORE_METADATA_KNOWLEDGE_ID = "knowledgeId";
-    // TODO @AI：注释
+    /**
+     * 向量元数据的键：文档编号
+     */
     public static final String VECTOR_STORE_METADATA_DOCUMENT_ID = "documentId";
-    // TODO @AI：注释
+    /**
+     * 向量元数据的键：分段编号
+     */
     public static final String VECTOR_STORE_METADATA_CHUNK_ID = "chunkId";
-    // TODO @AI：注释
+    /**
+     * 向量元数据的类型：都按字符串写入，部分向量库不支持 Long 类型的元数据
+     */
     public static final Map<String, Class<?>> VECTOR_STORE_METADATA_TYPES = ImmutableMap.of(
             VECTOR_STORE_METADATA_KNOWLEDGE_ID, String.class,
             VECTOR_STORE_METADATA_DOCUMENT_ID, String.class,
@@ -167,19 +161,10 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     @Resource
     private YudaoAiProperties aiProperties;
 
-    // TODO @AI：注释
-    private volatile AiKnowledgeDoclingClient doclingClient;
-    // TODO @AI：doclingStatus、doclingStatusMillis、doclingCheckCount、doclingCheckLock 挪到 AiKnowledgeDoclingClient 里？其它 es 或者啥类似的，也这样搞下？
-    // TODO @AI：注释
-    private volatile AiKnowledgeDoclingStatusRespBO doclingStatus;
-    // TODO @AI：注释
-    private volatile long doclingStatusMillis;
     /**
-     * 已完成的探测次数：用于合并并发的检查
+     * Docling 客户端：首次使用时按配置创建，持有服务的可用状态缓存，见 {@link #getDoclingClient()}
      */
-    private volatile long doclingCheckCount;
-    // TODO @AI：注释
-    private final Object doclingCheckLock = new Object();
+    private volatile AiKnowledgeDoclingClient doclingClient;
 
     @PostConstruct
     public void init() {
@@ -192,7 +177,6 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     /**
      * 定时刷新 Docling 状态：保证缓存新鲜，解析时一般无需实时探测；未启用时不探测
      */
-    // TODO @AI：挪到 client 里？
     @Scheduled(initialDelay = 60, fixedDelay = 60, timeUnit = TimeUnit.SECONDS)
     public void refreshDoclingStatus() {
         if (!isDoclingEnabled()) {
@@ -603,7 +587,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         if (ex instanceof ServiceException) {
             return StrUtil.blankToDefault(ex.getMessage(), "处理失败");
         }
-        return "处理失败：" + StrUtil.blankToDefault(ex.getMessage(), ex.getClass().getSimpleName());
+        return "处理失败：" + AiCommonUtils.getErrorMessage(ex);
     }
 
     // ========== 解析：Docling 状态 ==========
@@ -618,9 +602,8 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     /**
      * 是否启用了 Docling
      */
-    // TODO @AI：挪到 client 里？其它类似的，也这样搞下？
     private boolean isDoclingEnabled() {
-        return Boolean.TRUE.equals(doclingConfig().getEnabled());
+        return getDoclingClient().isEnabled();
     }
 
     /**
@@ -641,44 +624,14 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
      * Docling 服务是否可用：已启用且最近一次健康检查通过（缓存，约 60 秒刷新），供解析前判断
      */
     public boolean isDoclingAvailable() {
-        if (!isDoclingEnabled()) {
-            return false;
-        }
-        AiKnowledgeDoclingStatusRespBO status = doclingStatus;
-        if (status == null || System.currentTimeMillis() - doclingStatusMillis > STATUS_CACHE_MILLIS) {
-            status = checkDocling();
-        }
-        return Boolean.TRUE.equals(status.getAvailable());
+        return getDoclingClient().isAvailable();
     }
 
     /**
      * 检查 Docling 连接：依次调 /health、/ready、/version，并刷新状态缓存；并发的检查合并为一次探测，未启用时不探测
      */
     public AiKnowledgeDoclingStatusRespBO checkDocling() {
-        if (!isDoclingEnabled()) {
-            return buildDisabledStatus();
-        }
-        long checkCount = doclingCheckCount;
-        synchronized (doclingCheckLock) {
-            // 等待期间其他请求（启动检查、定时刷新、解析前检查）已完成探测：直接复用，避免同一时刻重复请求 Docling
-            if (doclingCheckCount != checkCount && doclingStatus != null) {
-                return doclingStatus;
-            }
-            AiKnowledgeDoclingStatusRespBO status = getDoclingClient().checkStatus();
-            doclingStatus = status;
-            doclingStatusMillis = System.currentTimeMillis();
-            doclingCheckCount++;
-            return status;
-        }
-    }
-
-    /**
-     * 构建「Docling 未启用」的状态
-     */
-    private static AiKnowledgeDoclingStatusRespBO buildDisabledStatus() {
-        return new AiKnowledgeDoclingStatusRespBO().setEnabled(false).setAvailable(false)
-                .setFailureType(AiKnowledgeDoclingFailureTypeEnum.DISABLED.getValue()).setFailureMessage("Docling 服务未启用")
-                .setApiKeyConfigured(false);
+        return getDoclingClient().refreshStatus();
     }
 
     // ========== 解析 ==========
@@ -691,20 +644,22 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     /**
      * 实际解析，不经过缓存：下载原文件后，按 parseConfig.engine 分派到内置或 Docling
      */
-    //  TODO @AI：方法内注释；
     AiKnowledgeDocumentParseRespBO doParseDocument(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document) {
+        // 1. 下载原文件
         AiKnowledgeDO.ParseConfig parseConfig = knowledge.getParseConfig() != null
                 ? knowledge.getParseConfig() : new AiKnowledgeDO.ParseConfig();
-        String fileName = resolveFileName(document);
+        String fileName = AiKnowledgeUtils.getDocumentFileName(document);
         byte[] bytes = download(document.getUrl());
 
+        // 2. 选择解析引擎
         boolean useDocling = AiKnowledgeUtils.getParseEngine(parseConfig) == AiKnowledgeParseEngineEnum.DOCLING.getValue();
-        String doclingFormat = DOCLING_FORMATS.get(extensionOf(fileName));
+        String doclingFormat = AiKnowledgeDoclingClient.getFromFormat(extensionOf(fileName));
         if (useDocling && doclingFormat == null) {
             // Docling 不支持的类型：改走内置解析，快照里记录的是实际引擎
             log.info("[doParseDocument][documentId({}) 类型({}) Docling 不支持，改用内置解析]", document.getId(), extensionOf(fileName));
             useDocling = false;
         }
+        // 3. 解析，并补充文件大小
         AiKnowledgeDocumentParseRespBO result = useDocling ? parseByDocling(knowledge, parseConfig, fileName, bytes, doclingFormat)
                 : parseByBuiltin(knowledge, parseConfig, fileName, bytes);
         return result.setFileSize((long) bytes.length);
@@ -713,9 +668,9 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     /**
      * 使用内置解析器解析文档
      */
-    //  TODO @AI：方法内注释；
     private AiKnowledgeDocumentParseRespBO parseByBuiltin(AiKnowledgeDO knowledge, AiKnowledgeDO.ParseConfig parseConfig,
                                                     String fileName, byte[] bytes) {
+        // 1. 读取正文：读不到内容时按读取失败处理
         String text;
         try {
             text = AiKnowledgeBuiltinParser.readText(bytes);
@@ -726,10 +681,12 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         if (StrUtil.isBlank(text)) {
             throw exception(KNOWLEDGE_DOCUMENT_FILE_READ_FAIL);
         }
+        // 2. 按配置提取图片，数量、大小受部署上限约束
         boolean extractImage = isImageExtractEnabled(parseConfig);
         YudaoAiProperties.Knowledge.Image limit = aiProperties.getKnowledge().getImage();
         AiKnowledgeBuiltinParser.ExtractedImages extracted = extractImage
                 ? AiKnowledgeBuiltinParser.extractImages(fileName, bytes, limit.getMaxCount(), limit.getMaxBytes()) : null;
+        // 3. 组装结果与快照
         AiKnowledgeDocumentParseRespBO result = AiKnowledgeBuiltinParser.buildResult(text, extracted);
         result.setParseSnapshot(buildSnapshot(knowledge, parseConfig, AiKnowledgeParseEngineEnum.BUILTIN, false, false));
         // Markdown 源文件：Markdown 即原文，原样保留供预览；其他格式内置解析不产出 Markdown，不把纯文本当作 Markdown
@@ -745,8 +702,6 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     /**
      * 使用 Docling 解析文档：服务不可用时抛出
      */
-    //  TODO @AI：方法内注释；
-    // TODO @AI：序号有点多？要不要 1.1 1.2 融合一些？
     private AiKnowledgeDocumentParseRespBO parseByDocling(AiKnowledgeDO knowledge, AiKnowledgeDO.ParseConfig parseConfig,
                                                     String fileName, byte[] bytes, String doclingFormat) {
         // 1. 可用性：缓存为不可用时先实时检查一次，避免服务刚恢复仍被拒绝
@@ -758,7 +713,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
             }
         }
 
-        // 2. 请求选项：协议参数由客户端固定或由解析配置推导
+        // 2.1 请求选项：协议参数由客户端固定或由解析配置推导
         YudaoAiProperties.Knowledge.Docling config = doclingConfig();
         boolean extractImage = isImageExtractEnabled(parseConfig);
         boolean doOcr = !Boolean.FALSE.equals(parseConfig.getOcrEnabled());
@@ -766,7 +721,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         DoclingOptions options = new DoclingOptions().setFromFormat(doclingFormat).setIncludeImages(extractImage)
                 .setDoOcr(doOcr).setDoTableStructure(doTable).setOcrLang(config.getOcrLang()).setPdfBackend(config.getPdfBackend());
 
-        // 3. 调用并解析
+        // 2.2 调用并解析
         JsonNode response;
         try {
             response = getDoclingClient().convertDocument(fileName, bytes, options);
@@ -781,7 +736,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
             throw exception(KNOWLEDGE_DOCUMENT_FILE_READ_FAIL);
         }
 
-        // 4. 图片按部署上限裁剪，跳过张数记入快照
+        // 3.1 图片按部署上限裁剪，跳过张数记入快照
         YudaoAiProperties.Knowledge.Image limit = aiProperties.getKnowledge().getImage();
         int skipped = 0;
         List<AiKnowledgeDocumentParseRespBO.Image> kept = new ArrayList<>();
@@ -797,7 +752,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         }
         result.setImages(kept);
 
-        // 5. 快照
+        // 3.2 快照
         Map<String, Object> snapshot = buildSnapshot(knowledge, parseConfig, AiKnowledgeParseEngineEnum.DOCLING, doOcr, doTable);
         snapshot.put("imageExportMode", options.getImageExportMode());
         snapshot.put("pdfBackend", StrUtil.blankToDefault(config.getPdfBackend(), "服务默认"));
@@ -806,7 +761,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         snapshot.put("imageMaxCount", limit.getMaxCount());
         snapshot.put("imageMaxBytes", limit.getMaxBytes());
         snapshot.put("imageSkippedCount", skipped);
-        AiKnowledgeDoclingStatusRespBO status = doclingStatus;
+        AiKnowledgeDoclingStatusRespBO status = getDoclingClient().getStatus();
         snapshot.put("doclingVersion", status != null ? status.getVersion() : null);
         result.setParseSnapshot(snapshot);
         return result;
@@ -852,23 +807,6 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
             throw exception(KNOWLEDGE_DOCUMENT_FILE_EMPTY);
         }
         return bytes;
-    }
-
-    /**
-     * 文件名需要带扩展名（Docling 与内置提图都按扩展名判断类型）：优先文档名，其次 URL 路径，最后 fileType
-     */
-    //  TODO @AI：抽到 aiknowutils 里？简化下？
-    private static String resolveFileName(AiKnowledgeDocumentDO document) {
-        String name = StrUtil.blankToDefault(document.getName(), "document");
-        if (StrUtil.isNotBlank(extensionOf(name))) {
-            return name;
-        }
-        String urlName = StrUtil.isBlank(document.getUrl()) ? ""
-                : FileUtil.getName(HttpUtils.decodeUrlPath(HttpUtils.removeUrlPathQueryAndFragment(document.getUrl())));
-        if (StrUtil.isNotBlank(extensionOf(urlName))) {
-            return name + "." + extensionOf(urlName);
-        }
-        return StrUtil.isNotBlank(document.getFileType()) ? name + "." + document.getFileType() : name;
     }
 
     /**

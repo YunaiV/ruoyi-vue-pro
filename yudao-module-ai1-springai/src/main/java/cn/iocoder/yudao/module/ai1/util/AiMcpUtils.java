@@ -1,12 +1,15 @@
 package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.net.FormUrlencoded;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,6 +18,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MCP_PLACEHOLDER_NOT_ALLOWED;
@@ -51,7 +55,7 @@ public class AiMcpUtils {
     /**
      * 值不是秘密的公开请求头（小写）：只列已知的协商类请求头，自定义请求头一律当作秘密
      */
-    private static final Set<String> PUBLIC_HEADER_NAMES = Set.of("accept", "accept-charset", "accept-encoding",
+    private static final Set<String> PUBLIC_HEADER_NAMES = ImmutableSet.of("accept", "accept-charset", "accept-encoding",
             "accept-language", "cache-control", "connection", "content-type", "user-agent", "mcp-protocol-version");
 
     /**
@@ -130,7 +134,7 @@ public class AiMcpUtils {
         }
         validatePlaceholders(text, prefixes, notAllowed);
         Matcher matcher = PLACEHOLDER.matcher(text);
-        StringBuilder result = new StringBuilder();
+        StringBuffer result = new StringBuffer();
         while (matcher.find()) {
             String body = matcher.group(1);
             Matcher bodyMatcher = PLACEHOLDER_BODY.matcher(body);
@@ -209,7 +213,7 @@ public class AiMcpUtils {
         secrets.forEach(secret -> addSecretVariants(values, secret));
         // 2. 过短的值不参与替换，其余复用通用的秘密值替换（长的先替换）
         return AiSanitizerUtils.redactSecrets(text, values.stream()
-                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).toList());
+                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).collect(Collectors.toList()));
     }
 
     /**
@@ -221,13 +225,13 @@ public class AiMcpUtils {
             return;
         }
         Matcher matcher = AUTH_SCHEME_VALUE.matcher(secret.trim());
-        List<String> bases = matcher.matches() ? List.of(secret, matcher.group(1)) : List.of(secret);
+        List<String> bases = matcher.matches() ? ImmutableList.of(secret, matcher.group(1)) : ImmutableList.of(secret);
         for (String base : bases) {
             values.add(base);
-            values.add(URLEncoder.encode(base, StandardCharsets.UTF_8));
+            values.add(FormUrlencoded.ALL.encode(base, StandardCharsets.UTF_8));
             try {
-                values.add(URLDecoder.decode(base, StandardCharsets.UTF_8));
-            } catch (IllegalArgumentException ignore) {
+                values.add(URLDecoder.decode(base, StandardCharsets.UTF_8.name()));
+            } catch (IllegalArgumentException | UnsupportedEncodingException ignore) {
                 // 不是合法的 URL 编码（例如单独的 %），没有解码形式
             }
         }

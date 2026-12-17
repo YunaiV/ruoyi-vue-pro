@@ -21,6 +21,8 @@ import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.AiKnowledgeIndexService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.elasticsearch.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,7 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -357,7 +359,7 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDeleteKnowledgeMy_cascades() {
         AiKnowledgeDO knowledge = insertKnowledge(OWNER_ID, false, 0);
-        when(agentService.getAgentListByKnowledgeIds(Set.of(knowledge.getId()))).thenReturn(Collections.emptyList());
+        when(agentService.getAgentListByKnowledgeIds(ImmutableSet.of(knowledge.getId()))).thenReturn(Collections.emptyList());
 
         knowledgeService.deleteKnowledgeMy(knowledge.getId(), OWNER_ID);
 
@@ -370,7 +372,7 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDeleteKnowledgeMy_usedByAgentOrNotOwner() {
         AiKnowledgeDO knowledge = insertKnowledge(OWNER_ID, false, 0);
-        when(agentService.getAgentListByKnowledgeIds(Set.of(knowledge.getId()))).thenReturn(Collections.singletonList(AiAgentDO.builder().id(1L).build()));
+        when(agentService.getAgentListByKnowledgeIds(ImmutableSet.of(knowledge.getId()))).thenReturn(Collections.singletonList(AiAgentDO.builder().id(1L).build()));
 
         assertServiceException(() -> knowledgeService.deleteKnowledgeMy(knowledge.getId(), OWNER_ID), KNOWLEDGE_USED_BY_AGENT);
         assertServiceException(() -> knowledgeService.deleteKnowledgeMy(knowledge.getId(), OTHER_ID), KNOWLEDGE_NOT_OWNER);
@@ -449,24 +451,24 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDO othersPublicDisabled = insertKnowledge(OTHER_ID, true, 1);
         AiKnowledgeDO othersPrivate = insertKnowledge(OTHER_ID, false, 0);
 
-        List<Long> ids = knowledgeService.getUsableKnowledgeList(OWNER_ID).stream().map(AiKnowledgeDO::getId).toList();
-        assertEquals(Set.of(mine.getId(), othersPublic.getId()), Set.copyOf(ids));
+        List<Long> ids = knowledgeService.getUsableKnowledgeList(OWNER_ID).stream().map(AiKnowledgeDO::getId).collect(Collectors.toList());
+        assertEquals(ImmutableSet.of(mine.getId(), othersPublic.getId()), ImmutableSet.copyOf(ids));
         // 管理后台（userId 为空）：只返回已公开的
-        assertEquals(List.of(othersPublic.getId()), knowledgeService.getUsableKnowledgeList((Long) null).stream()
-                .map(AiKnowledgeDO::getId).toList());
+        assertEquals(ImmutableList.of(othersPublic.getId()), knowledgeService.getUsableKnowledgeList((Long) null).stream()
+                .map(AiKnowledgeDO::getId).collect(Collectors.toList()));
 
         // 运行时按会话用户复查：Agent 绑定了他人私有库、停用库，都不可用
         List<AiKnowledgeDO> usable = knowledgeService.getUsableKnowledgeList(
-                List.of(mine.getId(), minePrivateDisabled.getId(), othersPublic.getId(), othersPublicDisabled.getId(), othersPrivate.getId()),
+                ImmutableList.of(mine.getId(), minePrivateDisabled.getId(), othersPublic.getId(), othersPublicDisabled.getId(), othersPrivate.getId()),
                 OWNER_ID);
-        assertEquals(Set.of(mine.getId(), othersPublic.getId()), Set.copyOf(usable.stream().map(AiKnowledgeDO::getId).toList()));
+        assertEquals(ImmutableSet.of(mine.getId(), othersPublic.getId()), ImmutableSet.copyOf(usable.stream().map(AiKnowledgeDO::getId).collect(Collectors.toList())));
     }
 
     @Test
     public void testGetUsableKnowledgeList_agentBound() {
         AiKnowledgeDO mine = insertKnowledge(OWNER_ID, false, 0);
         AiKnowledgeDO othersPrivate = insertKnowledge(OTHER_ID, false, 0);
-        AiAgentDO agent = AiAgentDO.builder().userId(OWNER_ID).knowledgeBaseIds(List.of(mine.getId(), othersPrivate.getId())).build();
+        AiAgentDO agent = AiAgentDO.builder().userId(OWNER_ID).knowledgeBaseIds(ImmutableList.of(mine.getId(), othersPrivate.getId())).build();
 
         List<AiKnowledgeDO> list = knowledgeService.getUsableKnowledgeList(agent);
 
@@ -477,10 +479,10 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidateKnowledgeListUsable() {
         AiKnowledgeDO othersPrivate = insertKnowledge(OTHER_ID, false, 0);
-        assertServiceException(() -> knowledgeService.validateKnowledgeListUsable(List.of(othersPrivate.getId()), OWNER_ID),
+        assertServiceException(() -> knowledgeService.validateKnowledgeListUsable(ImmutableList.of(othersPrivate.getId()), OWNER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", othersPrivate.getName());
         // 空用户不拥有私有知识库
-        assertServiceException(() -> knowledgeService.validateKnowledgeListUsable(List.of(othersPrivate.getId()), null),
+        assertServiceException(() -> knowledgeService.validateKnowledgeListUsable(ImmutableList.of(othersPrivate.getId()), null),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", othersPrivate.getName());
     }
 
@@ -491,16 +493,16 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDO disabledPublic = insertKnowledge(OTHER_ID, true, CommonStatusEnum.DISABLE.getStatus());
 
         // 启用且公开：通过
-        knowledgeService.validateKnowledgeListPublic(List.of(publicOne.getId()));
+        knowledgeService.validateKnowledgeListPublic(ImmutableList.of(publicOne.getId()));
         // 本人私有、公开但停用、不存在：拒绝
-        assertServiceException(() -> knowledgeService.validateKnowledgeListPublic(List.of(mine.getId())),
+        assertServiceException(() -> knowledgeService.validateKnowledgeListPublic(ImmutableList.of(mine.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", mine.getName());
-        assertServiceException(() -> knowledgeService.validateKnowledgeListPublic(List.of(disabledPublic.getId())),
+        assertServiceException(() -> knowledgeService.validateKnowledgeListPublic(ImmutableList.of(disabledPublic.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", disabledPublic.getName());
-        assertServiceException(() -> knowledgeService.validateKnowledgeListPublic(List.of(-1L)),
+        assertServiceException(() -> knowledgeService.validateKnowledgeListPublic(ImmutableList.of(-1L)),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", -1L);
         // 本人私有知识库仍可被本人的私有 Agent 绑定
-        knowledgeService.validateKnowledgeListUsable(List.of(mine.getId()), OWNER_ID);
+        knowledgeService.validateKnowledgeListUsable(ImmutableList.of(mine.getId()), OWNER_ID);
     }
 
     // ========== 分页 ==========

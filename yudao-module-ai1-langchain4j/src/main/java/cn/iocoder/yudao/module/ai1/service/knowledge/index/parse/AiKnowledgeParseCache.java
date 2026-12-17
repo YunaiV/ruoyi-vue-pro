@@ -41,9 +41,9 @@ public class AiKnowledgeParseCache {
      * @param loader    未命中缓存时的实际解析
      * @return 解析结果
      */
-    // TODO @AI：方法内注释；
     public AiKnowledgeDocumentParseRespBO parse(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document, boolean useCache,
                                           Supplier<AiKnowledgeDocumentParseRespBO> loader) {
+        // 1. 使用缓存时先查缓存；重新解析时先失效旧的缓存
         String key = buildKey(knowledge, document);
         if (useCache) {
             AiKnowledgeDocumentParseRespBO cached = cache.getIfPresent(key);
@@ -53,6 +53,7 @@ public class AiKnowledgeParseCache {
         } else {
             cache.invalidate(key);
         }
+        // 2. 实际解析，图片总字节数不超过上限时才缓存
         AiKnowledgeDocumentParseRespBO result = loader.get();
         if (result != null && getImageBytes(result) <= MAX_IMAGE_BYTES) {
             cache.put(key, result);
@@ -60,7 +61,12 @@ public class AiKnowledgeParseCache {
         return result;
     }
 
-    // TODO @AI：方法内注释；
+    /**
+     * 计算解析结果中图片的总字节数
+     *
+     * @param result 解析结果
+     * @return 总字节数；只有远程地址、没有内容的图片不计
+     */
     private static long getImageBytes(AiKnowledgeDocumentParseRespBO result) {
         if (CollUtil.isEmpty(result.getImages())) {
             return 0;
@@ -72,7 +78,13 @@ public class AiKnowledgeParseCache {
         return total;
     }
 
-    // TODO @AI：方法内注释；
+    /**
+     * 构建缓存键：租户、知识库、文件（地址、名字、类型）与解析配置（解析参数、OCR 模型）任一不同都重新解析
+     *
+     * @param knowledge 知识库
+     * @param document  文档
+     * @return 缓存键
+     */
     private static String buildKey(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document) {
         return TenantContextHolder.getTenantId() + "|" + knowledge.getId() + "|" + document.getUrl() + "|"
                 + document.getName() + "|" + document.getFileType() + "|"

@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.ai1.service.skill.AiSkillFileService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.util.AiSandboxWorkspaceUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -261,7 +262,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用：本机、远程 Runner 初始化未完成的实例不再被引用，直接置为「已回收」并删除目录
         assertEquals(2, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaceList());
-        for (AiSandboxInstanceDO instance : List.of(local, remote)) {
+        for (AiSandboxInstanceDO instance : ImmutableList.of(local, remote)) {
             AiSandboxInstanceDO dbInstance = sandboxInstanceMapper.selectById(instance.getId());
             assertEquals(AiSandboxInstanceStatusEnum.RECYCLED.getStatus(), dbInstance.getStatus());
             assertNull(dbInstance.getWorkspacePath());
@@ -344,7 +345,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
      * 构建 Agent，并作为库中的当前 Agent：共享实例同步技能时按编号重读
      */
     private AiAgentDO buildAgent(AiSandboxConfigDO config) {
-        AiAgentDO agent = new AiAgentDO().setId(1L).setSandboxConfigId(config.getId());
+        AiAgentDO agent = new AiAgentDO().setId(1L).setSkillEnabled(false).setSandboxConfigId(config.getId());
         when(agentService.getAgent(1L)).thenReturn(agent);
         return agent;
     }

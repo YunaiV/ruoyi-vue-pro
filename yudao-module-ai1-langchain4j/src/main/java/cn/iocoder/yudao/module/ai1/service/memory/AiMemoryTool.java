@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.model.AiRequestLogModel;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
+import com.google.common.collect.ImmutableList;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
@@ -48,34 +49,33 @@ public class AiMemoryTool {
     /**
      * 记忆维度小节标题
      */
-    private static final List<String> MEMORY_SECTIONS = List.of("用户画像", "偏好习惯", "关键事实", "目标与意图", "近期进展");
+    private static final List<String> MEMORY_SECTIONS = ImmutableList.of("用户画像", "偏好习惯", "关键事实", "目标与意图", "近期进展");
 
     /**
      * 记忆维度与生成约束（系统指令，{maxLength} 为长度上限占位符）
      */
-    private static final String MEMORY_SYSTEM_PROMPT = """
-            你是长期记忆归档助手。请基于【历史记忆】与【最新对话】，按下列维度抽取并更新用户长期记忆。
-
-            输出格式（务必严格遵守）：
-            1. 只输出 Markdown 记忆正文，不要任何解释、前言或代码块围栏；
-            2. 每个维度标题独占一行，形如“## 维度名”（井号后有且仅有一个空格）；
-            3. 每个要点独占一行，以“- ”开头；
-            4. 标题与要点之间、要点与要点之间都必须换行，禁止把标题与内容写在同一行；
-            5. 不同维度之间空一行。
-
-            维度（无内容的维度整节省略）：
-            ## 用户画像
-            - 用户的身份、称呼、职业、所在地等基本画像
-            ## 偏好习惯
-            - 用户的沟通偏好、回答风格、常用语言与工具等
-            ## 关键事实
-            - 用户明确告知、需要长期记住的事实性信息
-            ## 目标与意图
-            - 用户的核心诉求、长期目标与待办事项
-            ## 近期进展
-            - 最近对话中已推进的事项、结论与下一步
-
-            要求：合并历史记忆与新对话信息，删除重复与已过时内容，保持精炼；总长度不超过 {maxLength} 字。""";
+    private static final String MEMORY_SYSTEM_PROMPT = "你是长期记忆归档助手。请基于【历史记忆】与【最新对话】，按下列维度抽取并更新用户长期记忆。\n"
+            + "\n"
+            + "输出格式（务必严格遵守）：\n"
+            + "1. 只输出 Markdown 记忆正文，不要任何解释、前言或代码块围栏；\n"
+            + "2. 每个维度标题独占一行，形如“## 维度名”（井号后有且仅有一个空格）；\n"
+            + "3. 每个要点独占一行，以“- ”开头；\n"
+            + "4. 标题与要点之间、要点与要点之间都必须换行，禁止把标题与内容写在同一行；\n"
+            + "5. 不同维度之间空一行。\n"
+            + "\n"
+            + "维度（无内容的维度整节省略）：\n"
+            + "## 用户画像\n"
+            + "- 用户的身份、称呼、职业、所在地等基本画像\n"
+            + "## 偏好习惯\n"
+            + "- 用户的沟通偏好、回答风格、常用语言与工具等\n"
+            + "## 关键事实\n"
+            + "- 用户明确告知、需要长期记住的事实性信息\n"
+            + "## 目标与意图\n"
+            + "- 用户的核心诉求、长期目标与待办事项\n"
+            + "## 近期进展\n"
+            + "- 最近对话中已推进的事项、结论与下一步\n"
+            + "\n"
+            + "要求：合并历史记忆与新对话信息，删除重复与已过时内容，保持精炼；总长度不超过 {maxLength} 字。";
 
     private static final String PLACEHOLDER_MAX_LENGTH = "{maxLength}";
 
@@ -140,7 +140,7 @@ public class AiMemoryTool {
         // 2. 单轮会话，聚合为完整文本；不装配历史、工具，也不开启思考
         int limit = maxLength > 0 ? maxLength : YudaoAiProperties.Memory.DEFAULT_MAX_LENGTH;
         String systemPrompt = MEMORY_SYSTEM_PROMPT.replace(PLACEHOLDER_MAX_LENGTH, String.valueOf(limit));
-        List<ChatMessage> messages = List.of(AiChatUtils.buildSystemMsg(systemPrompt),
+        List<ChatMessage> messages = ImmutableList.of(AiChatUtils.buildSystemMsg(systemPrompt),
                 AiChatUtils.buildUserMsg(buildUserPrompt(oldMemory, newMessages)));
         ChatRequestParameters options = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.validatePlatform(model.getPlatform()),
                 model.getModel(), model.getTemperature(), model.getMaxOutputTokens());

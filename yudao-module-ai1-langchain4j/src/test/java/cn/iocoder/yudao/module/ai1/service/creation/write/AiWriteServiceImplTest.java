@@ -23,6 +23,8 @@ import cn.iocoder.yudao.module.ai1.enums.creation.write.AiWriteTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogServiceImpl;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
@@ -77,11 +79,11 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
     /**
      * 字典标签：与现库 ai1_write_language / ai1_write_tone 的值一致
      */
-    private static final Map<String, Map<Integer, String>> DICT_LABELS = Map.of(
-            DictTypeConstants.AI_WRITE_LANGUAGE, Map.of(1, "自动", 2, "中文", 3, "英文", 4, "韩语", 5, "日语"),
-            DictTypeConstants.AI_WRITE_TONE, Map.of(1, "自动", 5, "专业"),
-            DictTypeConstants.AI_WRITE_FORMAT, Map.of(1, "自动"),
-            DictTypeConstants.AI_WRITE_LENGTH, Map.of(1, "自动"));
+    private static final Map<String, Map<Integer, String>> DICT_LABELS = ImmutableMap.of(
+            DictTypeConstants.AI_WRITE_LANGUAGE, ImmutableMap.of(1, "自动", 2, "中文", 3, "英文", 4, "韩语", 5, "日语"),
+            DictTypeConstants.AI_WRITE_TONE, ImmutableMap.of(1, "自动", 5, "专业"),
+            DictTypeConstants.AI_WRITE_FORMAT, ImmutableMap.of(1, "自动"),
+            DictTypeConstants.AI_WRITE_LENGTH, ImmutableMap.of(1, "自动"));
 
     @Resource
     private AiWriteServiceImpl writeService;
@@ -341,11 +343,11 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
     }
 
     private static void assertValid(AiWriteGenerateReqVO reqVO) {
-        assertEquals(Set.of(), validate(reqVO));
+        assertEquals(ImmutableSet.of(), validate(reqVO));
     }
 
     private static void assertInvalid(AiWriteGenerateReqVO reqVO, String message) {
-        assertEquals(Set.of(message), validate(reqVO));
+        assertEquals(ImmutableSet.of(message), validate(reqVO));
     }
 
     /**

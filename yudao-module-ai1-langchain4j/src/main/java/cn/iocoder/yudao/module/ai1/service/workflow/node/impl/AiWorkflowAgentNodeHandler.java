@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.websearch.AiWebSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.alibaba.fastjson2.JSONObject;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -175,7 +176,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
 
         // 3. 工具：没有会话，只装配会按发起用户复核的提供方；单个提供方失败时跳过。联网搜索按 Agent 的联网开关提供
         AiToolContext toolContext = AiToolContext.builder().tenantId(context.getTenantId())
-                .userId(userId).agent(agent).webSearch(Boolean.TRUE.equals(agent.getWebSearchEnabled())).build();
+                .userId(userId).agent(agent).webSearch(agent.getWebSearchEnabled()).build();
         List<AiToolCallback> toolCallbacks = new ArrayList<>();
         List<String> skippedToolProviders = new ArrayList<>();
         List<AiToolProvider> toolProviders = Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider,
@@ -306,7 +307,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         try {
             return StrUtil.nullToEmpty(toolCallback.call(StrUtil.blankToDefault(toolCall.arguments(), "{}")));
         } catch (AiToolExecutionException ex) {
-            return StrUtil.blankToDefault(ex.getMessage(), ex.getClass().getSimpleName());
+            return AiCommonUtils.getErrorMessage(ex);
         }
     }
 

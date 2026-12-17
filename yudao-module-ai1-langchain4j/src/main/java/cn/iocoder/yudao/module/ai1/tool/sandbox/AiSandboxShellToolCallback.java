@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecResult;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecSpec;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.tool.AiToolCallback;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.tool.AiToolDefinition;
+import com.google.common.collect.ImmutableMap;
 
 import java.util.Arrays;
 import java.util.List;
@@ -42,34 +43,31 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
      */
     private static final long KILL_WAIT_MILLIS = 500;
 
-    private static final String BASH_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "command": { "type": "string", "description": "要执行的命令" },
-                "timeout": { "type": "integer", "description": "超时时间，单位：毫秒；默认 120000，最大 600000" },
-                "description": { "type": "string", "description": "用 5 到 10 个词说明这条命令的用途" },
-                "runInBackground": { "type": "boolean", "description": "是否后台执行；后台执行时用 BashOutput 读取输出" }
-              },
-              "required": ["command"]
-            }""";
-    private static final String BASH_OUTPUT_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "bash_id": { "type": "string", "description": "后台命令的编号，由 Bash 后台执行时返回" },
-                "filter": { "type": "string", "description": "正则表达式，只返回匹配的行；不匹配的行不再保留" }
-              },
-              "required": ["bash_id"]
-            }""";
-    private static final String KILL_SHELL_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "bash_id": { "type": "string", "description": "后台命令的编号，由 Bash 后台执行时返回" }
-              },
-              "required": ["bash_id"]
-            }""";
+    private static final String BASH_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"command\": { \"type\": \"string\", \"description\": \"要执行的命令\" },\n"
+            + "    \"timeout\": { \"type\": \"integer\", \"description\": \"超时时间，单位：毫秒；默认 120000，最大 600000\" },\n"
+            + "    \"description\": { \"type\": \"string\", \"description\": \"用 5 到 10 个词说明这条命令的用途\" },\n"
+            + "    \"runInBackground\": { \"type\": \"boolean\", \"description\": \"是否后台执行；后台执行时用 BashOutput 读取输出\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"command\"]\n"
+            + "}";
+    private static final String BASH_OUTPUT_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"bash_id\": { \"type\": \"string\", \"description\": \"后台命令的编号，由 Bash 后台执行时返回\" },\n"
+            + "    \"filter\": { \"type\": \"string\", \"description\": \"正则表达式，只返回匹配的行；不匹配的行不再保留\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"bash_id\"]\n"
+            + "}";
+    private static final String KILL_SHELL_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"bash_id\": { \"type\": \"string\", \"description\": \"后台命令的编号，由 Bash 后台执行时返回\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"bash_id\"]\n"
+            + "}";
 
     /**
      * 工具名：{@link #BASH}、{@link #BASH_OUTPUT}、{@link #KILL_SHELL}
@@ -138,12 +136,15 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
         if (args == null) {
             return "Error: 参数格式不正确";
         }
-        return switch (name) {
-            case BASH -> bash(MapUtil.getStr(args, "command"), MapUtil.getLong(args, "timeout"),
-                    Boolean.TRUE.equals(MapUtil.getBool(args, "runInBackground")));
-            case BASH_OUTPUT -> bashOutput(MapUtil.getStr(args, "bash_id"), MapUtil.getStr(args, "filter"));
-            default -> killShell(MapUtil.getStr(args, "bash_id"));
-        };
+        switch (name) {
+            case BASH:
+                return bash(MapUtil.getStr(args, "command"), MapUtil.getLong(args, "timeout"),
+                        Boolean.TRUE.equals(MapUtil.getBool(args, "runInBackground")));
+            case BASH_OUTPUT:
+                return bashOutput(MapUtil.getStr(args, "bash_id"), MapUtil.getStr(args, "filter"));
+            default:
+                return killShell(MapUtil.getStr(args, "bash_id"));
+        }
     }
 
     // ========== Bash ==========
@@ -155,7 +156,7 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
         if (StrUtil.isBlank(command)) {
             return "Error: command 不能为空";
         }
-        AiExecSpec spec = new AiExecSpec(command, timeout != null ? timeout : AiExecSpec.DEFAULT_TIMEOUT_MILLIS, Map.of());
+        AiExecSpec spec = new AiExecSpec(command, timeout != null ? timeout : AiExecSpec.DEFAULT_TIMEOUT_MILLIS, ImmutableMap.of());
         // 1. 后台执行：登记句柄，返回编号
         if (runInBackground) {
             AiExecHandle handle;
@@ -169,13 +170,19 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
         }
         // 2. 前台执行：等待结束或超时
         AiExecResult result = execBackend.run(spec);
-        return switch (result.status()) {
-            case TIMED_OUT -> truncate(StrUtil.format("Error: 命令执行超过 {} 毫秒，已结束\n{}", spec.timeoutMillis(),
-                    formatOutput(result)));
-            case LAUNCH_FAILED -> "Error: 命令启动失败：" + result.stderr();
-            case INTERRUPTED -> "Error: 命令执行被中断：" + result.stderr();
-            case COMPLETED -> truncate(formatOutput(result));
-        };
+        switch (result.status()) {
+            case TIMED_OUT:
+                return truncate(StrUtil.format("Error: 命令执行超过 {} 毫秒，已结束\n{}", spec.timeoutMillis(),
+                        formatOutput(result)));
+            case LAUNCH_FAILED:
+                return "Error: 命令启动失败：" + result.stderr();
+            case INTERRUPTED:
+                return "Error: 命令执行被中断：" + result.stderr();
+            case COMPLETED:
+                return truncate(formatOutput(result));
+            default:
+                throw new IllegalStateException("未知的执行状态：" + result.status());
+        }
     }
 
     /**
@@ -189,7 +196,7 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
         if (result.status() == AiExecResult.Status.COMPLETED && result.exitCode() != 0) {
             appendLine(builder).append("Exit code: ").append(result.exitCode());
         }
-        if (builder.isEmpty() && result.status() == AiExecResult.Status.COMPLETED) {
+        if (builder.length() == 0 && result.status() == AiExecResult.Status.COMPLETED) {
             return "（命令执行完成，没有输出）";
         }
         return builder.toString();
@@ -199,7 +206,7 @@ public class AiSandboxShellToolCallback implements AiToolCallback {
      * 已有内容不以换行结尾时先补一个换行
      */
     private static StringBuilder appendLine(StringBuilder builder) {
-        if (!builder.isEmpty() && builder.charAt(builder.length() - 1) != '\n') {
+        if (builder.length() > 0 && builder.charAt(builder.length() - 1) != '\n') {
             builder.append('\n');
         }
         return builder;

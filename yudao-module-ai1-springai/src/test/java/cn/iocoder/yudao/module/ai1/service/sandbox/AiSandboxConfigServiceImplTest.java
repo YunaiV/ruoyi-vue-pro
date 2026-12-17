@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshClient;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,9 +128,9 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         assertTrue(config.getAllowedShellCommands().isEmpty());
 
         // 校验：只能填命令名，不能带路径、参数
-        assertValidateFail(buildReqVO().setAllowedShellCommands(List.of("/bin/ls")),
+        assertValidateFail(buildReqVO().setAllowedShellCommands(ImmutableList.of("/bin/ls")),
                 "允许执行的命令只能是命令名，由字母、数字、点、下划线、加号、减号组成");
-        assertValidateFail(buildReqVO().setAllowedShellCommands(List.of("ls -l")),
+        assertValidateFail(buildReqVO().setAllowedShellCommands(ImmutableList.of("ls -l")),
                 "允许执行的命令只能是命令名，由字母、数字、点、下划线、加号、减号组成");
     }
 
@@ -162,7 +163,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         // 已开启的远程 Runner：关闭服务开关后不可用，不改走本机
         assertEquals("服务未开启 Runner（远程执行）", sandboxConfigService.getSandboxConfigUnusableReason(new AiSandboxConfigDO()
                 .setBackendType(AiSandboxBackendTypeEnum.RUNNER_REMOTE.getType()).setStatus(CommonStatusEnum.ENABLE.getStatus())
-                .setUserIds(List.of(USER_ID)), USER_ID));
+                .setUserIds(ImmutableList.of(USER_ID)), USER_ID));
     }
 
     @Test
@@ -331,7 +332,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         assertDoesNotThrow(() -> ValidationUtils.validate(buildRemoteReqVO(null)));
         String remoteMessage = "远程 Runner 必须填写主机、用户名、认证方式与主机指纹";
         assertValidateFail(buildRemoteReqVO("pwd").setBackendConfig(null), remoteMessage);
-        for (Consumer<AiSandboxConfigSaveReqVO.BackendConfig> change : List.<Consumer<AiSandboxConfigSaveReqVO.BackendConfig>>of(
+        for (Consumer<AiSandboxConfigSaveReqVO.BackendConfig> change : ImmutableList.<Consumer<AiSandboxConfigSaveReqVO.BackendConfig>>of(
                 backendConfig -> backendConfig.setHost(" "), backendConfig -> backendConfig.setUsername(null),
                 backendConfig -> backendConfig.setAuthType(null), backendConfig -> backendConfig.setHostKeyFingerprint(null))) {
             AiSandboxConfigSaveReqVO reqVO = buildRemoteReqVO("pwd");
@@ -464,7 +465,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreate_workspaceRootOutOfBase() {
         // 不是基准下直属的目录：基准之外、基准本身、嵌套在其它根（或实例目录）之下
-        for (Path workspaceRoot : List.of(tempDir.getParent(), tempDir, root.resolve("1").resolve("99"), root.resolve("nested"))) {
+        for (Path workspaceRoot : ImmutableList.of(tempDir.getParent(), tempDir, root.resolve("1").resolve("99"), root.resolve("nested"))) {
             assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setWorkspaceRoot(workspaceRoot.toString())),
                     SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE, "工作目录根必须是 " + tempDir + " 下直属的目录");
         }

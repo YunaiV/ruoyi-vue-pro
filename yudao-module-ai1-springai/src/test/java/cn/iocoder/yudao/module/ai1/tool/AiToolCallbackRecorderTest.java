@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;
 import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai1.hook.AiHookContext;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionMessagePartBuffer;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ToolContext;
@@ -120,7 +121,7 @@ public class AiToolCallbackRecorderTest {
         AtomicInteger calls = new AtomicInteger();
         AiToolContext context = AiToolContext.builder().toolConfirmEnabled(true).build();
         context.getConfirmToolNames().add("test_tool");
-        context.getCurrentToolCalls().set(List.of(new AssistantMessage.ToolCall("call_1", "function", "test_tool", "{}")));
+        context.getCurrentToolCalls().set(ImmutableList.of(new AssistantMessage.ToolCall("call_1", "function", "test_tool", "{}")));
         ToolCallback callback = wrap(input -> {
             calls.incrementAndGet();
             return "结果";

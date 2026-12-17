@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.engine.AiWorkflowRunExecutor;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.impl.AiWorkflowConfirmNodeHandler;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -153,14 +154,14 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：自己的工作流；试跑结束节点
         when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(1L));
-        when(workflowRunExecutor.debugNode(eq(1L), eq(1L), argThat(node -> "end".equals(node.getId())), eq(Map.of("confirm_1", Map.of("approved", true)))))
-                .thenReturn(new AiWorkflowRunExecutor.NodeDebugResult(true, Map.of("a", 1), Map.of("approved", true), null, 12L));
+        when(workflowRunExecutor.debugNode(eq(1L), eq(1L), argThat(node -> "end".equals(node.getId())), eq(ImmutableMap.of("confirm_1", ImmutableMap.of("approved", true)))))
+                .thenReturn(new AiWorkflowRunExecutor.NodeDebugResult(true, ImmutableMap.of("a", 1), ImmutableMap.of("approved", true), null, 12L));
 
         // 调用：不创建运行
         AiWorkflowNodeDebugRespVO result = TenantUtils.execute(1L, () -> workflowRunService.debugWorkflowNode(new AiWorkflowNodeDebugReqVO()
-                .setWorkflowId(10L).setGraph(CONFIRM_GRAPH).setNodeKey("end").setState(Map.of("confirm_1", Map.of("approved", true))), 1L));
+                .setWorkflowId(10L).setGraph(CONFIRM_GRAPH).setNodeKey("end").setState(ImmutableMap.of("confirm_1", ImmutableMap.of("approved", true))), 1L));
         assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), result.getStatus());
-        assertEquals(Map.of("approved", true), result.getOutputs());
+        assertEquals(ImmutableMap.of("approved", true), result.getOutputs());
         assertEquals(12L, result.getDuration());
         verify(workflowRunMapper, never()).insert(any(AiWorkflowRunDO.class));
     }
@@ -207,18 +208,18 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：图里没有开始、结束节点和连线，另一个节点配置不完整；引用的上游节点不在图里，由手填的输出提供
         String graph = "{\"nodes\":[{\"id\":\"llm_1\",\"type\":\"llm\",\"data\":{\"config\":{\"modelId\":1,\"userPrompt\":\"{{up.text}}\"}}},"
                 + "{\"id\":\"llm_2\",\"type\":\"llm\",\"data\":{\"config\":{}}}]}";
-        Map<String, Object> state = Map.of("up", Map.of("text", "hi"));
+        Map<String, Object> state = ImmutableMap.of("up", ImmutableMap.of("text", "hi"));
         AiWorkflowNodeDebugReqVO reqVO = new AiWorkflowNodeDebugReqVO().setWorkflowId(10L).setGraph(graph)
                 .setNodeKey("llm_1").setState(state);
         // mock 方法
         when(workflowRunExecutor.debugNode(eq(1L), eq(1L), argThat(node -> "llm_1".equals(node.getId())), eq(state)))
-                .thenReturn(new AiWorkflowRunExecutor.NodeDebugResult(true, Map.of(), Map.of("text", "ok"), null, 5L));
+                .thenReturn(new AiWorkflowRunExecutor.NodeDebugResult(true, ImmutableMap.of(), ImmutableMap.of("text", "ok"), null, 5L));
 
         // 调用
         AiWorkflowNodeDebugRespVO result = TenantUtils.execute(1L, () -> workflowRunService.debugWorkflowNode(reqVO, 1L));
         // 断言
         assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), result.getStatus());
-        assertEquals(Map.of("text", "ok"), result.getOutputs());
+        assertEquals(ImmutableMap.of("text", "ok"), result.getOutputs());
     }
 
     @Test

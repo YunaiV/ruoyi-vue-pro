@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecBackend;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecHandle;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecResult;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecSpec;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.JSchException;
 import lombok.AccessLevel;
@@ -204,7 +205,7 @@ public class AiSandboxSshExecBackend implements AiExecBackend {
             }
             closeQuietly(remote, id);
             closeQuietly(client, id);
-            throw e instanceof RuntimeException runtimeException ? runtimeException
+            throw e instanceof RuntimeException ? ((RuntimeException) e)
                     : new IllegalStateException("远端命令启动失败：" + getMessage(e), e);
         }
     }
@@ -293,7 +294,7 @@ public class AiSandboxSshExecBackend implements AiExecBackend {
      * 获得异常的简短提示：遮盖其中的口令、私钥，并限制长度
      */
     private String getMessage(Exception e) {
-        String message = StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName());
+        String message = AiCommonUtils.getErrorMessage(e);
         return StrUtil.maxLength(AiSandboxSshClient.sanitize(message, config), MAX_MESSAGE_LENGTH);
     }
 

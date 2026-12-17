@@ -48,7 +48,7 @@ public class AiA2aNacosCardResolver {
                     card.setUrl(agentInterface.getUrl());
                 }
             }
-            return Utils.unmarshalFrom(JsonUtils.toJsonString(card), new TypeReference<>() {});
+            return Utils.unmarshalFrom(JsonUtils.toJsonString(card), new TypeReference<AgentCard>() {});
         } finally {
             try {
                 aiService.shutdown();

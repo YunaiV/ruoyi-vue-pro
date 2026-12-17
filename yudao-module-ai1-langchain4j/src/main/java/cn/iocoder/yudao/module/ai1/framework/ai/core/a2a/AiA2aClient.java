@@ -9,6 +9,7 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.enums.agent.AiA2aTypeEnum;
 import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
+import com.google.common.collect.ImmutableList;
 import io.a2a.A2A;
 import io.a2a.client.Client;
 import io.a2a.client.ClientEvent;
@@ -99,9 +100,9 @@ public class AiA2aClient {
         boolean success = false;
         try {
             client = Client.builder(card).withTransport(JSONRPCTransport.class, new JSONRPCTransportConfig())
-                    .clientConfig(new ClientConfig.Builder().setAcceptedOutputModes(List.of("text")).build()).build();
+                    .clientConfig(new ClientConfig.Builder().setAcceptedOutputModes(ImmutableList.of("text")).build()).build();
             client.sendMessage(A2A.createUserTextMessage(text, contextId, null),
-                    List.of((event, agentCard) -> queue.add(event)),
+                    ImmutableList.of((event, agentCard) -> queue.add(event)),
                     error -> queue.add(error != null ? error : DONE), callContext);
             if (!card.capabilities().streaming()) {
                 // 非流式：结果已经同步回调，没有结束信号
@@ -122,7 +123,8 @@ public class AiA2aClient {
                     break;
                 }
                 deadline = System.currentTimeMillis() + TIMEOUT_MILLIS;
-                if (item instanceof Throwable error) {
+                if (item instanceof Throwable) {
+                    Throwable error = (Throwable) item;
                     throw exception(AGENT_A2A_CALL_FAIL, getErrorMessage(error));
                 }
                 accept(collector, (ClientEvent) item);
@@ -181,12 +183,14 @@ public class AiA2aClient {
      */
     private static void accept(AiA2aReplyCollector collector, ClientEvent event) {
         // 情况一：远端不建任务，直接回复消息
-        if (event instanceof MessageEvent messageEvent) {
+        if (event instanceof MessageEvent) {
+            MessageEvent messageEvent = (MessageEvent) event;
             collector.onMessage(getText(messageEvent.getMessage()));
             return;
         }
         // 情况二：任务快照
-        if (event instanceof TaskEvent taskEvent) {
+        if (event instanceof TaskEvent) {
+            TaskEvent taskEvent = (TaskEvent) event;
             Task task = taskEvent.getTask();
             StringBuilder artifactText = new StringBuilder();
             CollUtil.emptyIfNull(task.getArtifacts()).forEach(artifact -> artifactText.append(getText(artifact)));
@@ -194,11 +198,14 @@ public class AiA2aClient {
             return;
         }
         // 情况三：任务的产物分块、状态更新
-        if (event instanceof TaskUpdateEvent taskUpdateEvent) {
+        if (event instanceof TaskUpdateEvent) {
+            TaskUpdateEvent taskUpdateEvent = (TaskUpdateEvent) event;
             UpdateEvent updateEvent = taskUpdateEvent.getUpdateEvent();
-            if (updateEvent instanceof TaskArtifactUpdateEvent artifactUpdateEvent) {
+            if (updateEvent instanceof TaskArtifactUpdateEvent) {
+                TaskArtifactUpdateEvent artifactUpdateEvent = (TaskArtifactUpdateEvent) updateEvent;
                 collector.onArtifactUpdate(getText(artifactUpdateEvent.getArtifact()));
-            } else if (updateEvent instanceof TaskStatusUpdateEvent statusUpdateEvent) {
+            } else if (updateEvent instanceof TaskStatusUpdateEvent) {
+                TaskStatusUpdateEvent statusUpdateEvent = (TaskStatusUpdateEvent) updateEvent;
                 collector.onStatusUpdate(getState(statusUpdateEvent.getStatus()), getStatusText(statusUpdateEvent.getStatus()));
             }
         }
@@ -238,7 +245,8 @@ public class AiA2aClient {
     private static String getText(List<Part<?>> parts) {
         StringBuilder text = new StringBuilder();
         CollUtil.emptyIfNull(parts).forEach(part -> {
-            if (part instanceof TextPart textPart && textPart.getText() != null) {
+            if (part instanceof TextPart && ((TextPart) part).getText() != null) {
+                TextPart textPart = (TextPart) part;
                 text.append(textPart.getText());
             }
         });

@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
+import com.google.common.collect.ImmutableList;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -214,7 +215,7 @@ public class AiAskQuestionUtils {
         // 2. 工具结果：同一编号、同一工具名，内容为用户的回答
         ToolResponseMessage toolResponseMessage = ToolResponseMessage.builder().responses(Collections.singletonList(
                 new ToolResponseMessage.ToolResponse(ask.getToolCallId(), ask.getToolName(), buildToolResponse(ask)))).build();
-        return List.of(assistantMessage, toolResponseMessage);
+        return ImmutableList.of(assistantMessage, toolResponseMessage);
     }
 
     // ========== OpenAI Responses 的输出项 ==========

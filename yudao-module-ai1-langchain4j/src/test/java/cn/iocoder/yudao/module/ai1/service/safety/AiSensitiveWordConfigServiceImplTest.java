@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.safety;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
@@ -13,6 +14,7 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.safety.AiSensitiveWordConfigMapper;
 import cn.iocoder.yudao.module.ai1.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.ai1.enums.safety.AiSensitiveWordActionEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
@@ -119,7 +121,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
             assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO().setWords(Collections.emptyList())));
             assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO().setWords(Arrays.asList("底价", " "))));
             assertThrows(ConstraintViolationException.class,
-                    () -> ValidationUtils.validate(buildReqVO().setWords(Collections.singletonList("词".repeat(65)))));
+                    () -> ValidationUtils.validate(buildReqVO().setWords(Collections.singletonList(StrUtil.repeat("词", 65)))));
             assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO().setAction(9)));
             // 断言：动作是替换时替换文本必填，其它动作不要求
             assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO()
@@ -316,7 +318,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
         AiSensitiveWordConfigSaveReqVO reqVO = new AiSensitiveWordConfigSaveReqVO();
         reqVO.setName("商业机密保护");
         reqVO.setCategory(CATEGORY_SECRET);
-        reqVO.setWords(List.of("底价", "成本价"));
+        reqVO.setWords(ImmutableList.of("底价", "成本价"));
         reqVO.setAction(AiSensitiveWordActionEnum.BLOCK.getAction());
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         return reqVO;

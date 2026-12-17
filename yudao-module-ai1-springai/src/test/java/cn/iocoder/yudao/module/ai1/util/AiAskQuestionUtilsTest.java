@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -39,9 +40,9 @@ public class AiAskQuestionUtilsTest {
         String arguments = "{\"questions\":[{\"question\":\"选哪个？\"},{\"question\":\"什么时候？\"}]}";
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_01AbC").setToolName("ask_question")
                 .setArguments(arguments)
-                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), true),
-                        new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false)))
-                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A", "B"), null, null),
+                .setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, ImmutableList.of(), true),
+                        new AiSessionMessageDO.AskQuestion("选哪个？", null, ImmutableList.of(), false)))
+                .setAnswers(ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A", "B"), null, null),
                         new AiSessionMessageDO.AskAnswer(null, " 下周\"一\"🚀 ", null)));
 
         List<Message> messages = AiAskQuestionUtils.buildToolCallMessages("我先确认一下", ask);
@@ -68,9 +69,9 @@ public class AiAskQuestionUtilsTest {
     public void testBuildToolCallMessages_allSkipped() {
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_01AbC").setToolName("ask_question")
                 .setArguments("{}")
-                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false),
-                        new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false)))
-                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(null, null, true),
+                .setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, ImmutableList.of(), false),
+                        new AiSessionMessageDO.AskQuestion("选哪个？", null, ImmutableList.of(), false)))
+                .setAnswers(ImmutableList.of(new AiSessionMessageDO.AskAnswer(null, null, true),
                         new AiSessionMessageDO.AskAnswer(null, null, true)));
         assertTrue(AiAskQuestionUtils.isAnswered(ask));
         assertTrue(AiAskQuestionUtils.isReplayable(ask));
@@ -90,10 +91,10 @@ public class AiAskQuestionUtilsTest {
     public void testBuildToolCallMessages_partialSkipped() {
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_02").setToolName("ask_question")
                 .setArguments("{}")
-                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false),
-                        new AiSessionMessageDO.AskQuestion("何时？", null, List.of(), false),
-                        new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false)))
-                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null),
+                .setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, ImmutableList.of(), false),
+                        new AiSessionMessageDO.AskQuestion("何时？", null, ImmutableList.of(), false),
+                        new AiSessionMessageDO.AskQuestion("选哪个？", null, ImmutableList.of(), false)))
+                .setAnswers(ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), null, null),
                         new AiSessionMessageDO.AskAnswer(null, null, true),
                         new AiSessionMessageDO.AskAnswer(null, "B", null)));
         assertTrue(AiAskQuestionUtils.isReplayable(ask));
@@ -114,12 +115,12 @@ public class AiAskQuestionUtilsTest {
 
     @Test
     public void testBuildText() {
-        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setQuestions(List.of(new AiSessionMessageDO.AskQuestion(
-                "选哪个？", null, List.of(new AiSessionMessageDO.AskOption("A", null), new AiSessionMessageDO.AskOption("B", null)), false)));
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion(
+                "选哪个？", null, ImmutableList.of(new AiSessionMessageDO.AskOption("A", null), new AiSessionMessageDO.AskOption("B", null)), false)));
         // 没回答：注明
         assertEquals("【向用户提问】\n1. 选哪个？（选项：A / B）\n（用户没有回答）", AiAskQuestionUtils.buildText(ask));
         // 已回答：附上回答
-        ask.setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("B"), null, null)));
+        ask.setAnswers(ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("B"), null, null)));
         assertEquals("【向用户提问】\n1. 选哪个？（选项：A / B）\n   回答：B", AiAskQuestionUtils.buildText(ask));
         assertEquals("", AiAskQuestionUtils.buildText(null));
     }

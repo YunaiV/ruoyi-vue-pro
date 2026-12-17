@@ -621,7 +621,7 @@ public class AiSandboxDockerClient {
 
         String getText() {
             synchronized (buffer) {
-                return buffer.toString(StandardCharsets.UTF_8);
+                return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
             }
         }
 

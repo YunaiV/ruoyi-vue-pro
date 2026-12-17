@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.util;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeDedupActionEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeDedupStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeFusionStrategyEnum;
@@ -101,6 +102,21 @@ public class AiKnowledgeUtilsTest {
                 .setStrategy(AiKnowledgeDedupStrategyEnum.NONE.getValue()).setAction(AiKnowledgeDedupActionEnum.OVERWRITE.getValue()));
         assertEquals(AiKnowledgeDedupStrategyEnum.NONE.getValue(), config.getStrategy());
         assertEquals(AiKnowledgeDedupActionEnum.OVERWRITE.getValue(), config.getAction());
+    }
+
+    @Test
+    public void testGetDocumentFileName() {
+        // 文档名带扩展名：直接使用
+        assertEquals("a.pdf", AiKnowledgeUtils.getDocumentFileName(new AiKnowledgeDocumentDO()
+                .setName("a.pdf").setUrl("https://x.com/b.docx").setFileType("txt")));
+        // 文档名不带扩展名：取 URL 路径的扩展名，忽略查询参数
+        assertEquals("a.docx", AiKnowledgeUtils.getDocumentFileName(new AiKnowledgeDocumentDO()
+                .setName("a").setUrl("https://x.com/b.DOCX?v=1.png").setFileType("txt")));
+        // URL 也没有：取 fileType
+        assertEquals("a.txt", AiKnowledgeUtils.getDocumentFileName(new AiKnowledgeDocumentDO()
+                .setName("a").setUrl("https://x.com/b").setFileType("txt")));
+        // 都没有：文档名为空时缺省 document
+        assertEquals("document", AiKnowledgeUtils.getDocumentFileName(new AiKnowledgeDocumentDO()));
     }
 
 }

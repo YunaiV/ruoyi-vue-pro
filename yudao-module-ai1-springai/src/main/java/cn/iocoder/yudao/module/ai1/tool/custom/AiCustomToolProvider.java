@@ -46,8 +46,7 @@ public class AiCustomToolProvider implements AiToolProvider {
     @Override
     public List<ToolCallback> getToolCallbacks(AiToolContext context) {
         AiAgentDO agent = context.getAgent();
-        // TODO @AI：!Boolean.TRUE.equals(agent.getToolEnabled()) 类似这种，尽量去掉；因为一般我们都有默认值的。。。不要取反这种；
-        if (!Boolean.TRUE.equals(agent.getToolEnabled()) || CollUtil.isEmpty(agent.getToolIds())) {
+        if (!agent.getToolEnabled() || CollUtil.isEmpty(agent.getToolIds())) {
             return Collections.emptyList();
         }
         List<ToolCallback> callbacks = new ArrayList<>();

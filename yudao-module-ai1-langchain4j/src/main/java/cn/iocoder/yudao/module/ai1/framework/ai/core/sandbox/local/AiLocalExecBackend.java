@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecBackend;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecHandle;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecResult;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecSpec;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -75,7 +76,7 @@ public class AiLocalExecBackend implements AiExecBackend {
         try {
             process = startProcess(spec);
         } catch (IOException e) {
-            return AiExecResult.launchFailed(StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName()));
+            return AiExecResult.launchFailed(AiCommonUtils.getErrorMessage(e));
         }
         // 2. 读取输出，等待结束或超时
         OutputReader stdout = new OutputReader(process.getInputStream());

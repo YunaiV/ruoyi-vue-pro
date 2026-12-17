@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ public class AiWorkflowStructuredOutputParserTest {
                 "{\"type\":\"object\",\"properties\":{\"a\":\"string\"}}"));
         assertEquals("的 required 必须是数组", AiWorkflowStructuredOutputParser.validateSchema(
                 "{\"type\":\"object\",\"properties\":{\"a\":{}},\"required\":\"a\"}"));
-        assertEquals("最长 8000 个字符", AiWorkflowStructuredOutputParser.validateSchema("{" + " ".repeat(8000) + "}"));
+        assertEquals("最长 8000 个字符", AiWorkflowStructuredOutputParser.validateSchema("{" + StrUtil.repeat(" ", 8000) + "}"));
     }
 
     @Test

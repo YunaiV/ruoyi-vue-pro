@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -113,7 +114,7 @@ public class AiReasoningUtilsTest {
         // HTTP 路由允许覆盖其它顶层字段、允许嵌套
         AiModelDO.ReasoningLevel off = emptyLevel("off");
         off.getOptions().put("temperature", 1.0);
-        off.getOptions().put("thinking", new HashMap<>(Map.of("type", "disabled")));
+        off.getOptions().put("thinking", new HashMap<>(ImmutableMap.of("type", "disabled")));
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.ZHIPU, config("off", off)));
     }
 
@@ -122,7 +123,7 @@ public class AiReasoningUtilsTest {
         // 允许 reasoning_effort 和追加的新字段
         AiModelDO.ReasoningLevel ok = emptyLevel("low");
         ok.getOptions().put("reasoning_effort", "low");
-        ok.getOptions().put("reasoning", new HashMap<>(Map.of("effort", "low")));
+        ok.getOptions().put("reasoning", new HashMap<>(ImmutableMap.of("effort", "low")));
         // reasoning_effort 必须是非空字符串
         AiModelDO.ReasoningLevel badEffort = emptyLevel("low");
         badEffort.getOptions().put("reasoning_effort", 1);
@@ -143,17 +144,17 @@ public class AiReasoningUtilsTest {
     @Test
     public void testValidateReasoningConfig_tongYiRules() {
         // 合法
-        AiModelDO.ReasoningLevel off = level("off", new HashMap<>(Map.of("enable_thinking", false)));
+        AiModelDO.ReasoningLevel off = level("off", new HashMap<>(ImmutableMap.of("enable_thinking", false)));
         AiModelDO.ReasoningLevel high = level("high",
-                new HashMap<>(Map.of("enable_thinking", true, "thinking_budget", 8192)));
+                new HashMap<>(ImmutableMap.of("enable_thinking", true, "thinking_budget", 8192)));
         // enable_thinking 不是布尔
-        AiModelDO.ReasoningLevel notBool = level("off", new HashMap<>(Map.of("enable_thinking", "false")));
+        AiModelDO.ReasoningLevel notBool = level("off", new HashMap<>(ImmutableMap.of("enable_thinking", "false")));
         // 其他键
         AiModelDO.ReasoningLevel otherKey = level("off",
-                new HashMap<>(Map.of("enable_thinking", false, "temperature", 1)));
+                new HashMap<>(ImmutableMap.of("enable_thinking", false, "temperature", 1)));
         // 预算非正整数
         AiModelDO.ReasoningLevel badBudget = level("high",
-                new HashMap<>(Map.of("enable_thinking", true, "thinking_budget", 0)));
+                new HashMap<>(ImmutableMap.of("enable_thinking", true, "thinking_budget", 0)));
         // 预算为 null
         Map<String, Object> nullBudgetOptions = new HashMap<>();
         nullBudgetOptions.put("enable_thinking", true);
@@ -175,9 +176,9 @@ public class AiReasoningUtilsTest {
     @Test
     public void testValidateReasoningConfig_azureUsesOpenAiRules() {
         // 合法的 reasoning_effort
-        AiModelDO.ReasoningLevel ok = level("high", new HashMap<>(Map.of("reasoning_effort", "high")));
+        AiModelDO.ReasoningLevel ok = level("high", new HashMap<>(ImmutableMap.of("reasoning_effort", "high")));
         // reasoning_effort 必须是非空字符串
-        AiModelDO.ReasoningLevel blankEffort = level("high", new HashMap<>(Map.of("reasoning_effort", " ")));
+        AiModelDO.ReasoningLevel blankEffort = level("high", new HashMap<>(ImmutableMap.of("reasoning_effort", " ")));
 
         // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.AZURE, config("high", ok)));
@@ -186,7 +187,7 @@ public class AiReasoningUtilsTest {
         assertConfigInvalid(AiPlatformEnum.AZURE, config("high", blankEffort));
         // 与 OpenAI 一样，不能覆盖强类型字段
         for (String key : Arrays.asList("temperature", "max_tokens", "max_completion_tokens")) {
-            AiModelDO.ReasoningLevel high = level("high", new HashMap<>(Map.of("reasoning_effort", "high", key, 1)));
+            AiModelDO.ReasoningLevel high = level("high", new HashMap<>(ImmutableMap.of("reasoning_effort", "high", key, 1)));
             assertConfigInvalid(AiPlatformEnum.AZURE, config("high", high));
         }
     }
@@ -195,11 +196,11 @@ public class AiReasoningUtilsTest {
     public void testValidateReasoningConfig_anthropicRules() {
         // 合法，adaptive + effort、只有 effort、旧的预算模式、关闭
         AiModelDO.ReasoningLevel adaptive = level("high", anthropic(
-                new HashMap<>(Map.of("type", "adaptive", "display", "summarized")), "high"));
+                new HashMap<>(ImmutableMap.of("type", "adaptive", "display", "summarized")), "high"));
         AiModelDO.ReasoningLevel effortOnly = level("low", anthropic(null, "low"));
         AiModelDO.ReasoningLevel budget = level("budget", anthropic(
-                new HashMap<>(Map.of("type", "enabled", "budget_tokens", 1024, "display", "omitted")), null));
-        AiModelDO.ReasoningLevel off = level("off", anthropic(new HashMap<>(Map.of("type", "disabled")), null));
+                new HashMap<>(ImmutableMap.of("type", "enabled", "budget_tokens", 1024, "display", "omitted")), null));
+        AiModelDO.ReasoningLevel off = level("off", anthropic(new HashMap<>(ImmutableMap.of("type", "disabled")), null));
 
         // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.ANTHROPIC,
@@ -212,47 +213,47 @@ public class AiReasoningUtilsTest {
         temperature.getOptions().put("temperature", 1.0);
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", temperature));
         // thinking 不是对象、type 不认识
-        AiModelDO.ReasoningLevel notMap = level("high", new HashMap<>(Map.of("thinking", "adaptive")));
+        AiModelDO.ReasoningLevel notMap = level("high", new HashMap<>(ImmutableMap.of("thinking", "adaptive")));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", notMap));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high",
-                level("high", anthropic(new HashMap<>(Map.of("type", "auto")), null))));
+                level("high", anthropic(new HashMap<>(ImmutableMap.of("type", "auto")), null))));
         // 预算模式缺 budget_tokens、小于 1024、不是整数
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget",
-                level("budget", anthropic(new HashMap<>(Map.of("type", "enabled")), null))));
+                level("budget", anthropic(new HashMap<>(ImmutableMap.of("type", "enabled")), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget", level("budget", anthropic(
-                new HashMap<>(Map.of("type", "enabled", "budget_tokens", 1023)), null))));
+                new HashMap<>(ImmutableMap.of("type", "enabled", "budget_tokens", 1023)), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget", level("budget", anthropic(
-                new HashMap<>(Map.of("type", "enabled", "budget_tokens", "2048")), null))));
+                new HashMap<>(ImmutableMap.of("type", "enabled", "budget_tokens", "2048")), null))));
         // adaptive 不能带 budget_tokens；disabled 不能带 display；display 取值不对
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(
-                new HashMap<>(Map.of("type", "adaptive", "budget_tokens", 2048)), null))));
+                new HashMap<>(ImmutableMap.of("type", "adaptive", "budget_tokens", 2048)), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("off", level("off", anthropic(
-                new HashMap<>(Map.of("type", "disabled", "display", "omitted")), null))));
+                new HashMap<>(ImmutableMap.of("type", "disabled", "display", "omitted")), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(
-                new HashMap<>(Map.of("type", "adaptive", "display", "full")), null))));
+                new HashMap<>(ImmutableMap.of("type", "adaptive", "display", "full")), null))));
         // effort 取值不对、output_config 带其他键
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(null, "adaptive"))));
         AiModelDO.ReasoningLevel format = level("high", anthropic(null, "high"));
-        format.getOptions().put("output_config", new HashMap<>(Map.of("effort", "high", "format", "json")));
+        format.getOptions().put("output_config", new HashMap<>(ImmutableMap.of("effort", "high", "format", "json")));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", format));
     }
 
     @Test
     public void testValidateReasoningConfig_ollamaRules() {
         // 合法，布尔值或 low / medium / high
-        AiModelDO.ReasoningLevel off = level("off", new HashMap<>(Map.of("think", false)));
-        AiModelDO.ReasoningLevel on = level("on", new HashMap<>(Map.of("think", true)));
-        AiModelDO.ReasoningLevel high = level("high", new HashMap<>(Map.of("think", "high")));
+        AiModelDO.ReasoningLevel off = level("off", new HashMap<>(ImmutableMap.of("think", false)));
+        AiModelDO.ReasoningLevel on = level("on", new HashMap<>(ImmutableMap.of("think", true)));
+        AiModelDO.ReasoningLevel high = level("high", new HashMap<>(ImmutableMap.of("think", "high")));
 
         // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.OLLAMA, config("high", off, on, high)));
 
         // 缺 think、think 取值不对、其他键
         assertConfigInvalid(AiPlatformEnum.OLLAMA, config("off", emptyLevel("off")));
-        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("max", level("max", new HashMap<>(Map.of("think", "max")))));
-        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("on", level("on", new HashMap<>(Map.of("think", "true")))));
+        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("max", level("max", new HashMap<>(ImmutableMap.of("think", "max")))));
+        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("on", level("on", new HashMap<>(ImmutableMap.of("think", "true")))));
         assertConfigInvalid(AiPlatformEnum.OLLAMA, config("on",
-                level("on", new HashMap<>(Map.of("think", true, "temperature", 1.0)))));
+                level("on", new HashMap<>(ImmutableMap.of("think", true, "temperature", 1.0)))));
     }
 
     @Test
@@ -419,7 +420,7 @@ public class AiReasoningUtilsTest {
 
     private static Map<String, Object> thinking(String type, String effort) {
         Map<String, Object> levelOptions = new LinkedHashMap<>();
-        levelOptions.put("thinking", new LinkedHashMap<>(Map.of("type", type)));
+        levelOptions.put("thinking", new LinkedHashMap<>(ImmutableMap.of("type", type)));
         if (effort != null) {
             levelOptions.put("reasoning_effort", effort);
         }
@@ -435,7 +436,7 @@ public class AiReasoningUtilsTest {
             levelOptions.put("thinking", new LinkedHashMap<>(thinking));
         }
         if (effort != null) {
-            levelOptions.put("output_config", new LinkedHashMap<>(Map.of("effort", effort)));
+            levelOptions.put("output_config", new LinkedHashMap<>(ImmutableMap.of("effort", effort)));
         }
         return levelOptions;
     }

@@ -16,6 +16,8 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import io.modelcontextprotocol.spec.McpSchema;
 import jakarta.annotation.Resource;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -138,7 +140,7 @@ public class AiMcpToolProvider implements AiToolProvider {
      */
     private List<McpTool> buildTools(AiToolContext context) {
         AiAgentDO agent = context.getAgent();
-        if (!Boolean.TRUE.equals(agent.getMcpEnabled()) || CollUtil.isEmpty(agent.getMcpIds())) {
+        if (!agent.getMcpEnabled() || CollUtil.isEmpty(agent.getMcpIds())) {
             return Collections.emptyList();
         }
         // 1. 按允许工具过滤；同一 MCP 重复列出的同名工具只保留一个
@@ -343,7 +345,14 @@ public class AiMcpToolProvider implements AiToolProvider {
      * @param mcp  MCP 服务
      * @param tool MCP 工具定义
      */
-    private record McpTool(String name, AiMcpDO mcp, McpSchema.Tool tool) {
+    @Value
+    @Accessors(fluent = true)
+    private static class McpTool {
+
+        String name;
+        AiMcpDO mcp;
+        McpSchema.Tool tool;
+
     }
 
     /**

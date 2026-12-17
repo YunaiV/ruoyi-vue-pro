@@ -83,7 +83,7 @@ public class AiWorkflowRunGraph {
      * @return 出口
      */
     public static String getConditionHandle(Object output) {
-        Object branch = output instanceof Map<?, ?> map ? map.get(CONDITION_OUTPUT_BRANCH_KEY) : null;
+        Object branch = output instanceof Map<?, ?> ? ((Map<?, ?>) output).get(CONDITION_OUTPUT_BRANCH_KEY) : null;
         if (branch == null || CONDITION_HANDLE_DEFAULT.equals(branch)) {
             return CONDITION_HANDLE_DEFAULT;
         }

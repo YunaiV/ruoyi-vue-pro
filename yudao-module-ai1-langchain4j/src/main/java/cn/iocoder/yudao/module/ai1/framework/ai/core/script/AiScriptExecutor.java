@@ -6,8 +6,11 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.groovy.AiGroovyScriptExecutor;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.javascript.AiJavaScriptExecutor;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -25,13 +28,14 @@ import java.util.concurrent.TimeoutException;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SCRIPT_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SCRIPT_JAVASCRIPT_DISABLED;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SCRIPT_TYPE_NOT_SUPPORTED;
 
 /**
  * AI 脚本执行器：自定义工具、自定义 Hook 的公共入口，按 {@link AiScriptTypeEnum} 分派
  *
  * 1. {@link AiScriptTypeEnum#GROOVY}：由 {@link AiGroovyScriptExecutor} 加载，调用实例的 execute(Map) 方法；在独立线程执行，超时后中断
- * 2. {@link AiScriptTypeEnum#JAVASCRIPT}：由 {@link AiJavaScriptExecutor} 执行 main(input)，指令上限、栈深、返回值长度沿用 yudao.ai1.workflow.code
+ * 2. {@link AiScriptTypeEnum#JAVASCRIPT}：平台开启 javascript-enabled 后可用，由 {@link AiJavaScriptExecutor} 执行 main(input)，指令上限、栈深、返回值长度沿用 yudao.ai1.workflow.code
  * 3. {@link AiScriptTypeEnum#BEAN} 和未知类型：不是脚本，拒绝
  *
  * 超时时间取 yudao.ai1.custom-tool.timeout-seconds；不依赖具体的 AI 框架
@@ -78,6 +82,7 @@ public class AiScriptExecutor {
         if (!AiScriptTypeEnum.isJavaScript(type)) {
             throw exception(SCRIPT_TYPE_NOT_SUPPORTED, type);
         }
+        validateJavaScriptEnabled();
     }
 
     /**
@@ -98,11 +103,21 @@ public class AiScriptExecutor {
         }
         // 2. JavaScript：Rhino 解释执行，返回 main 返回值的 JSON 文本
         if (AiScriptTypeEnum.isJavaScript(type)) {
+            validateJavaScriptEnabled();
             YudaoAiProperties.Workflow.Code limits = aiProperties.getWorkflow().getCode();
             return AiJavaScriptExecutor.execute(code, JsonUtils.toJsonString(arguments), timeoutMillis,
                     limits.getMaxInstructions(), limits.getMaxStackDepth(), limits.getMaxResultLength());
         }
         throw exception(SCRIPT_TYPE_NOT_SUPPORTED, type);
+    }
+
+    /**
+     * 校验平台已开启 JavaScript 脚本
+     */
+    private void validateJavaScriptEnabled() {
+        if (!aiProperties.getCustomTool().getJavascriptEnabled()) {
+            throw exception(SCRIPT_JAVASCRIPT_DISABLED);
+        }
     }
 
     /**
@@ -141,7 +156,7 @@ public class AiScriptExecutor {
             }
             log.warn("[invoke][脚本执行失败]", cause);
             throw exception(SCRIPT_EXECUTE_FAIL, StrUtil.maxLength(
-                    StrUtil.blankToDefault(cause.getMessage(), cause.getClass().getSimpleName()), 500));
+                    AiCommonUtils.getErrorMessage(cause), 500));
         }
     }
 

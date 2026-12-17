@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baichuan.BaiChuanStreamingChatModel;
@@ -20,6 +21,8 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.zhipu.ZhiPuStreamingC
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -30,6 +33,8 @@ import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.request.DefaultChatRequestParameters;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -38,7 +43,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -55,7 +59,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class AiModelFactoryImplChatModelTest {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final List<ChatMessage> MESSAGES = List.of(UserMessage.from("你好"));
+    private static final List<ChatMessage> MESSAGES = ImmutableList.of(UserMessage.from("你好"));
     /**
      * 固定使用官方地址的平台：传入该地址时应被忽略
      */
@@ -66,7 +70,7 @@ public class AiModelFactoryImplChatModelTest {
     @Test
     public void testGetOrCreateChatModel_providerDefaultModel() {
         // 准备参数：平台、地址（固定地址的平台传入应被忽略的地址）、期望的模型类、默认型号
-        List<ProviderCase> cases = List.of(
+        List<ProviderCase> cases = ImmutableList.of(
                 new ProviderCase(AiPlatformEnum.BAICHUAN, IGNORED_URL, BaiChuanStreamingChatModel.class,
                         BaiChuanStreamingChatModel.MODEL_DEFAULT),
                 new ProviderCase(AiPlatformEnum.BYTEDANCE, IGNORED_URL, DouBaoStreamingChatModel.class,
@@ -265,7 +269,7 @@ public class AiModelFactoryImplChatModelTest {
     public void testGetOrCreateChatModel_headersNotSupported() {
         // 调用，并断言：不支持自定义 Header 的平台仍直接拒绝
         assertThrows(RuntimeException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.ZHIPU,
-                fakeApiKey(), null, Map.of("X-Trace", "trace"), null));
+                fakeApiKey(), null, ImmutableMap.of("X-Trace", "trace"), null));
     }
 
     // ========== 工具方法 ==========
@@ -285,7 +289,7 @@ public class AiModelFactoryImplChatModelTest {
     private static HttpServer startChatCompletionsServer(List<RecordedRequest> requests) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
-            byte[] body = exchange.getRequestBody().readAllBytes();
+            byte[] body = IoUtil.readBytes(exchange.getRequestBody(), false);
             requests.add(new RecordedRequest(exchange.getRequestURI().getPath(),
                     OBJECT_MAPPER.readTree(new String(body, StandardCharsets.UTF_8))));
             String sse = "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"stub\","
@@ -312,8 +316,15 @@ public class AiModelFactoryImplChatModelTest {
      * @param modelClass 期望的模型类
      * @param model      期望的默认型号
      */
-    private record ProviderCase(AiPlatformEnum platform, String url, Class<? extends StreamingChatModel> modelClass,
-                                String model) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ProviderCase {
+
+        AiPlatformEnum platform;
+        String url;
+        Class<? extends StreamingChatModel> modelClass;
+        String model;
+
     }
 
     /**
@@ -322,7 +333,13 @@ public class AiModelFactoryImplChatModelTest {
      * @param path 请求路径
      * @param body 请求体
      */
-    private record RecordedRequest(String path, JsonNode body) {
+    @Value
+    @Accessors(fluent = true)
+    private static class RecordedRequest {
+
+        String path;
+        JsonNode body;
+
     }
 
     /**

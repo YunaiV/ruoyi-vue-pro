@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolDefinition;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.ask.AiAskQuestionToolProvider;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
@@ -196,7 +197,7 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
             aiProperties.getSession().getTool().setMaxCallsPerReply(scenario.getMaxToolCalls());
         }
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
-        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(newAgent().setId(AGENT_ID)
                 .setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setName("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
@@ -308,10 +309,10 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
     private static Flux<ChatResponse> buildRound(Round round) {
         List<ChatResponse> chunks = new ArrayList<>();
         for (String reasoning : round.getReasoning()) {
-            chunks.add(ChatResponse.builder().content(List.of(ThinkingBlock.builder().thinking(reasoning).build())).build());
+            chunks.add(ChatResponse.builder().content(ImmutableList.of(ThinkingBlock.builder().thinking(reasoning).build())).build());
         }
         for (String text : round.getText()) {
-            chunks.add(ChatResponse.builder().content(List.of(TextBlock.builder().text(text).build())).build());
+            chunks.add(ChatResponse.builder().content(ImmutableList.of(TextBlock.builder().text(text).build())).build());
         }
         // 最后一个 chunk：工具调用与用量
         List<ContentBlock> toolCalls = new ArrayList<>();
@@ -359,7 +360,8 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
         StringBuilder text = new StringBuilder();
         if (blocks != null) {
             blocks.forEach(block -> {
-                if (block instanceof TextBlock textBlock) {
+                if (block instanceof TextBlock) {
+                    TextBlock textBlock = (TextBlock) block;
                     text.append(textBlock.getText());
                 }
             });
@@ -408,6 +410,16 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
         actual.getRequestLog().put("inputTokens", requestLog.getInputTokens());
         actual.getRequestLog().put("outputTokens", requestLog.getOutputTokens());
         actual.getRequestLog().put("totalTokens", requestLog.getTotalTokens());
+    }
+
+    /**
+     * 新建 Agent：运行时直接读取的能力开关取建表默认值，与从数据库读出的 Agent 一致
+     */
+    private static AiAgentDO newAgent() {
+        return new AiAgentDO().setSkillEnabled(false).setMcpEnabled(false).setToolEnabled(false)
+                .setWorkflowEnabled(false).setKnowledgeEnabled(false).setWebSearchEnabled(false)
+                .setMemoryEnabled(false).setSubAgentEnabled(false).setSensitiveFilterEnabled(false)
+                .setCompactionEnabled(true);
     }
 
 }

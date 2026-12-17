@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -18,7 +20,6 @@ import org.mockito.Mock;
 
 import java.math.BigDecimal;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -76,9 +77,9 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         Map<String, Object> inputs = mcpNodeHandler.buildInputs(context);
         assertEquals(5L, inputs.get("mcpId"));
         assertEquals("query_order", inputs.get("toolName"));
-        assertEquals(Map.of("orderId", 1001, "note", "订单 1001"), inputs.get("arguments"));
+        assertEquals(ImmutableMap.of("orderId", 1001, "note", "订单 1001"), inputs.get("arguments"));
         // mock 方法：列举不到工具时不转换入参
-        AiMcpDO mcp = new AiMcpDO().setId(5L).setAllowedTools(List.of("query_order"));
+        AiMcpDO mcp = new AiMcpDO().setId(5L).setAllowedTools(ImmutableList.of("query_order"));
         when(mcpService.getMcp(5L)).thenReturn(mcp);
         when(mcpService.getMcpToolList(same(mcp))).thenReturn(Collections.emptyList());
         when(mcpService.callMcpToolOrThrow(same(mcp), eq("query_order"), anyMap())).thenReturn("{\"status\":\"已发货\"}");
@@ -87,7 +88,7 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         AiWorkflowNodeResult result = mcpNodeHandler.execute(context, inputs);
         // 断言
         verify(mcpService).validateMcpListUsable(Collections.singleton(5L), USER_ID);
-        verify(mcpService).callMcpToolOrThrow(same(mcp), eq("query_order"), eq(Map.of("orderId", 1001, "note", "订单 1001")));
+        verify(mcpService).callMcpToolOrThrow(same(mcp), eq("query_order"), eq(ImmutableMap.of("orderId", 1001, "note", "订单 1001")));
         assertEquals("{\"status\":\"已发货\"}", result.getOutputs().get("text"));
         assertEquals("已发货", ((JSONObject) result.getOutputs().get("json")).getString("status"));
         assertEquals(inputs.get("arguments"), result.getInputs().get("arguments"));
@@ -112,7 +113,7 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
     public void testMcp_toolNotAllowedAndCallFail() {
         AiWorkflowNodeContext context = context("mcp", "{\"mcpId\":5,\"toolName\":\"delete_order\"}", USER_ID);
         Map<String, Object> inputs = mcpNodeHandler.buildInputs(context);
-        AiMcpDO mcp = new AiMcpDO().setId(5L).setAllowedTools(List.of("query_order"));
+        AiMcpDO mcp = new AiMcpDO().setId(5L).setAllowedTools(ImmutableList.of("query_order"));
         when(mcpService.getMcp(5L)).thenReturn(mcp);
 
         // 工具不在允许清单内
@@ -120,7 +121,7 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         verify(mcpService, never()).callMcpToolOrThrow(any(), anyString(), anyMap());
 
         // 调用失败：使用脱敏后的失败描述；结果不是 JSON 时 json 为 null
-        mcp.setAllowedTools(List.of("delete_order"));
+        mcp.setAllowedTools(ImmutableList.of("delete_order"));
         RuntimeException error = new IllegalStateException("token=abc");
         when(mcpService.callMcpToolOrThrow(same(mcp), eq("delete_order"), anyMap())).thenThrow(error).thenReturn("已删除");
         when(mcpService.describeMcpFailure(mcp, error)).thenReturn("IllegalStateException: token=***");
@@ -143,8 +144,8 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         AiWorkflowNodeContext context = context("mcp", "{\"mcpId\":5,\"toolName\":\"delete_order\"}", USER_ID);
         Map<String, Object> inputs = mcpNodeHandler.buildInputs(context);
         // mock 方法：工具在允许清单内，但调用前需要用户确认
-        AiMcpDO mcp = new AiMcpDO().setId(5L).setAllowedTools(List.of("query_order", "delete_order"))
-                .setConfirmTools(List.of("delete_order"));
+        AiMcpDO mcp = new AiMcpDO().setId(5L).setAllowedTools(ImmutableList.of("query_order", "delete_order"))
+                .setConfirmTools(ImmutableList.of("delete_order"));
         when(mcpService.getMcp(5L)).thenReturn(mcp);
 
         // 调用，并断言异常
@@ -183,12 +184,12 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals(3, arguments.get("count"));
         assertEquals(new BigDecimal("9.5"), arguments.getBigDecimal("price"));
         assertEquals(true, arguments.get("vip"));
-        assertEquals(List.of("a"), arguments.getJSONArray("tags"));
+        assertEquals(ImmutableList.of("a"), arguments.getJSONArray("tags"));
         assertEquals(1, arguments.getJSONObject("extra").get("k"));
         assertEquals(1001, arguments.get("orderId")); // 引用保留原始类型
         assertEquals("5", arguments.get("note")); // string 不转换
         assertEquals("[1,2]", result.getOutputs().get("text"));
-        assertEquals(List.of(1, 2), result.getOutputs().get("json"));
+        assertEquals(ImmutableList.of(1, 2), result.getOutputs().get("json"));
     }
 
     @Test
@@ -229,7 +230,7 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         // 推送成功
         AiWorkflowNodeResult result = channelNodeHandler.execute(context, inputs);
         verify(channelService).sendChannelMessage(9L, USER_ID, null, "订单 1001 已发货");
-        assertEquals(Map.of("success", true), result.getOutputs());
+        assertEquals(ImmutableMap.of("success", true), result.getOutputs());
 
         // 推送失败：节点失败
         doThrow(exception(CHANNEL_SEND_FAIL, "值班群", "HTTP 500")).when(channelService)
@@ -265,7 +266,7 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     private static AiWorkflowNodeContext context(String type, String config, Long userId) {
-        return new AiWorkflowNodeContext(1L, 1L, userId, node(type, config), Map.of("start", Map.of("orderId", 1001)));
+        return new AiWorkflowNodeContext(1L, 1L, userId, node(type, config), ImmutableMap.of("start", ImmutableMap.of("orderId", 1001)));
     }
 
 }

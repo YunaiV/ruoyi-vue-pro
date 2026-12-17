@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.search;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.StrUtil;
@@ -46,6 +45,7 @@ import java.util.concurrent.*;
 import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.ai1.util.AiCommonUtils.getErrorMessage;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -180,16 +180,16 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
             if (vectorError != null && keywordError != null) {
                 log.warn("[searchKnowledgeChunk][知识库({}) 混合检索两路均失败，向量：{}，全文：{}]", knowledge.getId(),
                         vectorError.getMessage(), keywordError.getMessage());
-                throw exception(KNOWLEDGE_SEARCH_FAIL, "向量检索与全文检索均失败（向量：" + errorMessage(vectorError)
-                        + "；全文：" + errorMessage(keywordError) + "）");
+                throw exception(KNOWLEDGE_SEARCH_FAIL, "向量检索与全文检索均失败（向量：" + getErrorMessage(vectorError)
+                        + "；全文：" + getErrorMessage(keywordError) + "）");
             }
             if (vectorError != null) {
                 log.warn("[searchKnowledgeChunk][知识库({}) 混合检索的向量路失败，仅返回全文结果]", knowledge.getId(), vectorError);
-                markDegraded(respVO, "向量检索失败，本次仅返回全文检索结果：" + errorMessage(vectorError));
+                markDegraded(respVO, "向量检索失败，本次仅返回全文检索结果：" + getErrorMessage(vectorError));
             }
             if (keywordError != null) {
                 log.warn("[searchKnowledgeChunk][知识库({}) 混合检索的全文路失败，仅返回向量结果]", knowledge.getId(), keywordError);
-                markDegraded(respVO, "全文检索失败，本次仅返回向量检索结果：" + errorMessage(keywordError));
+                markDegraded(respVO, "全文检索失败，本次仅返回向量检索结果：" + getErrorMessage(keywordError));
             }
         }
         // 2.4 实际执行的模式：混合模式单路失败时，为另一路的模式
@@ -288,13 +288,6 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
     private static void markDegraded(AiKnowledgeChunkSearchRespVO respVO, String reason) {
         respVO.setDegraded(true);
         respVO.getDegradeReasons().add(reason);
-    }
-
-    /**
-     * 展示给用户的异常消息：有消息时用消息本身（不带类名），没有消息时用异常的类名
-     */
-    private static String errorMessage(Exception ex) {
-        return StrUtil.blankToDefault(ExceptionUtil.getSimpleMessage(ex), ex.getClass().getSimpleName());
     }
 
     /**

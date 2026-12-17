@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogServiceImpl;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.message.TextBlock;
@@ -315,7 +316,7 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
     }
 
     private static ChatResponse chunk(String text, ChatUsage usage) {
-        return ChatResponse.builder().id("ut-response").content(List.of(TextBlock.builder().text(text).build()))
+        return ChatResponse.builder().id("ut-response").content(ImmutableList.of(TextBlock.builder().text(text).build()))
                 .usage(usage).build();
     }
 

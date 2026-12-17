@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.iocoder.yudao.module.ai1.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.ToolChoice;
 import io.agentscope.core.model.ToolSchema;
@@ -22,7 +24,7 @@ public class AiChatUtilsTest {
 
     @Test
     public void testApplyToolChoice() {
-        List<ToolSchema> tools = List.of(ToolSchema.builder().name("order_query").description("测试").build());
+        List<ToolSchema> tools = ImmutableList.of(ToolSchema.builder().name("order_query").description("测试").build());
         GenerateOptions options = GenerateOptions.builder().temperature(0.7).build();
 
         // 自动、未配置、没有工具、指定的工具不在本次下发的工具里：不设置，返回原对象
@@ -53,7 +55,7 @@ public class AiChatUtilsTest {
     public void testBuildGenerateOptions_alibaba() {
         // 开启思考：预算写 thinkingBudget，enable_thinking 追加到请求体
         GenerateOptions enabled = AiChatUtils.buildGenerateOptions(AiPlatformEnum.ALIBABA, "qwen-plus", 0.3, 1024,
-                Map.of(AiReasoningUtils.ALIBABA_ENABLE_THINKING, true, AiReasoningUtils.ALIBABA_THINKING_BUDGET, 2048), 0.8, 40);
+                ImmutableMap.of(AiReasoningUtils.ALIBABA_ENABLE_THINKING, true, AiReasoningUtils.ALIBABA_THINKING_BUDGET, 2048), 0.8, 40);
         assertEquals("qwen-plus", enabled.getModelName());
         assertEquals(2048, enabled.getThinkingBudget());
         assertEquals(Boolean.TRUE, enabled.getAdditionalBodyParams().get(AiReasoningUtils.ALIBABA_ENABLE_THINKING));
@@ -62,7 +64,7 @@ public class AiChatUtilsTest {
 
         // 关闭思考：不写 thinkingBudget（扩展会在本地抛异常），预算原样追加到请求体
         GenerateOptions disabled = AiChatUtils.buildGenerateOptions(AiPlatformEnum.ALIBABA, "qwen-plus", 0.3, 1024,
-                Map.of(AiReasoningUtils.ALIBABA_ENABLE_THINKING, false, AiReasoningUtils.ALIBABA_THINKING_BUDGET, 512), null, null);
+                ImmutableMap.of(AiReasoningUtils.ALIBABA_ENABLE_THINKING, false, AiReasoningUtils.ALIBABA_THINKING_BUDGET, 512), null, null);
         assertNull(disabled.getThinkingBudget());
         assertEquals(Boolean.FALSE, disabled.getAdditionalBodyParams().get(AiReasoningUtils.ALIBABA_ENABLE_THINKING));
         assertEquals(512, disabled.getAdditionalBodyParams().get(AiReasoningUtils.ALIBABA_THINKING_BUDGET));
@@ -71,10 +73,10 @@ public class AiChatUtilsTest {
     @Test
     public void testBuildGenerateOptions_anthropic() {
         // 已配置思考：thinking 整体追加到请求体，不传采样参数
-        Map<String, Object> thinking = Map.of(AiReasoningUtils.ANTHROPIC_THINKING_TYPE, AiReasoningUtils.ANTHROPIC_THINKING_ENABLED,
+        Map<String, Object> thinking = ImmutableMap.of(AiReasoningUtils.ANTHROPIC_THINKING_TYPE, AiReasoningUtils.ANTHROPIC_THINKING_ENABLED,
                 AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS, 1024);
         GenerateOptions reasoning = AiChatUtils.buildGenerateOptions(AiPlatformEnum.ANTHROPIC, "claude-test", 0.7, 2048,
-                Map.of(AiReasoningUtils.ANTHROPIC_THINKING, thinking), 0.9, 40);
+                ImmutableMap.of(AiReasoningUtils.ANTHROPIC_THINKING, thinking), 0.9, 40);
         assertEquals(thinking, reasoning.getAdditionalBodyParams().get(AiReasoningUtils.ANTHROPIC_THINKING));
         assertNull(reasoning.getThinkingBudget());
         assertNull(reasoning.getTemperature());

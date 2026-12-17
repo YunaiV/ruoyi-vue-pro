@@ -54,9 +54,10 @@ public class AiWorkflowStructuredOutputParser {
      * @return 错误信息；通过时为 null
      */
     public static String validateSchema(Object schema) {
-        if (!(schema instanceof String schemaText) || StrUtil.isBlank(schemaText)) {
+        if (!(schema instanceof String) || StrUtil.isBlank(((String) schema))) {
             return "不能为空";
         }
+        String schemaText = (String) schema;
         if (schemaText.length() > SCHEMA_MAX_LENGTH) {
             return "最长 " + SCHEMA_MAX_LENGTH + " 个字符";
         }
@@ -67,9 +68,10 @@ public class AiWorkflowStructuredOutputParser {
         if (!TYPE_OBJECT.equals(schemaObj.get(KEY_TYPE))) {
             return "顶层的 type 必须是 object";
         }
-        if (!(schemaObj.get(KEY_PROPERTIES) instanceof JSONObject properties) || properties.isEmpty()) {
+        if (!(schemaObj.get(KEY_PROPERTIES) instanceof JSONObject) || ((JSONObject) schemaObj.get(KEY_PROPERTIES)).isEmpty()) {
             return "的 properties 至少需要一个属性";
         }
+        JSONObject properties = (JSONObject) schemaObj.get(KEY_PROPERTIES);
         for (String name : properties.keySet()) {
             if (!(properties.get(name) instanceof JSONObject)) {
                 return "的属性(" + name + ")必须是对象";
@@ -79,9 +81,10 @@ public class AiWorkflowStructuredOutputParser {
         if (required == null) {
             return null;
         }
-        if (!(required instanceof JSONArray requiredNames)) {
+        if (!(required instanceof JSONArray)) {
             return "的 required 必须是数组";
         }
+        JSONArray requiredNames = (JSONArray) required;
         for (Object name : requiredNames) {
             if (!(name instanceof String) || !properties.containsKey(name)) {
                 return "的 required 里的属性(" + name + ")没有在 properties 定义";
@@ -95,10 +98,11 @@ public class AiWorkflowStructuredOutputParser {
      * @return 开启结构化输出时的 JSON Schema 文本；没有开启时为 null
      */
     public static String getSchema(JSONObject config) {
-        if (!(config.get(CONFIG_STRUCTURED_OUTPUT) instanceof JSONObject structuredOutput)
-                || !Boolean.TRUE.equals(structuredOutput.get(CONFIG_ENABLED))) {
+        if (!(config.get(CONFIG_STRUCTURED_OUTPUT) instanceof JSONObject)
+                || !Boolean.TRUE.equals(((JSONObject) config.get(CONFIG_STRUCTURED_OUTPUT)).get(CONFIG_ENABLED))) {
             return null;
         }
+        JSONObject structuredOutput = (JSONObject) config.get(CONFIG_STRUCTURED_OUTPUT);
         return structuredOutput.getString(CONFIG_SCHEMA);
     }
 
@@ -149,18 +153,21 @@ public class AiWorkflowStructuredOutputParser {
         if (schemaObj == null) {
             return result;
         }
-        if (schemaObj.get(KEY_REQUIRED) instanceof JSONArray requiredNames) {
+        if (schemaObj.get(KEY_REQUIRED) instanceof JSONArray) {
+            JSONArray requiredNames = (JSONArray) schemaObj.get(KEY_REQUIRED);
             for (Object name : requiredNames) {
                 if (result.get(String.valueOf(name)) == null) {
                     throw exception0(WORKFLOW_NODE_OUTPUT_INVALID.getCode(), "结构化输出缺少必填属性(" + name + ")");
                 }
             }
         }
-        if (schemaObj.get(KEY_PROPERTIES) instanceof JSONObject properties) {
+        if (schemaObj.get(KEY_PROPERTIES) instanceof JSONObject) {
+            JSONObject properties = (JSONObject) schemaObj.get(KEY_PROPERTIES);
             for (String name : properties.keySet()) {
                 Object value = result.get(name);
-                Object type = properties.get(name) instanceof JSONObject property ? property.get(KEY_TYPE) : null;
-                if (value != null && type instanceof String typeText && TYPES.contains(typeText) && !isType(value, typeText)) {
+                Object type = properties.get(name) instanceof JSONObject ? ((JSONObject) properties.get(name)).get(KEY_TYPE) : null;
+                if (value != null && type instanceof String && TYPES.contains(((String) type)) && !isType(value, ((String) type))) {
+                    String typeText = (String) type;
                     throw exception0(WORKFLOW_NODE_OUTPUT_INVALID.getCode(), "结构化输出的属性(" + name + ")应为 " + typeText);
                 }
             }
@@ -208,15 +215,22 @@ public class AiWorkflowStructuredOutputParser {
      * @return 值是否是该类型
      */
     private static boolean isType(Object value, String type) {
-        return switch (type) {
-            case TYPE_OBJECT -> value instanceof JSONObject;
-            case TYPE_ARRAY -> value instanceof JSONArray;
-            case TYPE_STRING -> value instanceof String;
-            case TYPE_NUMBER -> value instanceof Number;
-            case TYPE_INTEGER -> value instanceof Number number && new BigDecimal(number.toString()).stripTrailingZeros().scale() <= 0;
-            case TYPE_BOOLEAN -> value instanceof Boolean;
-            default -> true;
-        };
+        switch (type) {
+            case TYPE_OBJECT:
+                return value instanceof JSONObject;
+            case TYPE_ARRAY:
+                return value instanceof JSONArray;
+            case TYPE_STRING:
+                return value instanceof String;
+            case TYPE_NUMBER:
+                return value instanceof Number;
+            case TYPE_INTEGER:
+                return value instanceof Number && new BigDecimal(((Number) value).toString()).stripTrailingZeros().scale() <= 0;
+            case TYPE_BOOLEAN:
+                return value instanceof Boolean;
+            default:
+                return true;
+        }
     }
 
 }

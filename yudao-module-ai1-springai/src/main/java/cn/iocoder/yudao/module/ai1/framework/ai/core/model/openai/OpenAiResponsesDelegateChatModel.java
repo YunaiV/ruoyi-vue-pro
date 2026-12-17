@@ -5,6 +5,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import com.google.common.collect.ImmutableSet;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -59,7 +60,7 @@ public class OpenAiResponsesDelegateChatModel implements ChatModel {
      * 无状态调用相关的请求字段：由 SDK 固定发送（store=false、include reasoning.encrypted_content），
      * 不使用服务端存储的会话与上一次响应；extraBody 中的同名字段丢弃，避免改为有状态调用或不再回传加密 reasoning
      */
-    private static final Set<String> STATELESS_FIELDS = Set.of("store", "include", "previous_response_id",
+    private static final Set<String> STATELESS_FIELDS = ImmutableSet.of("store", "include", "previous_response_id",
             "conversation", "background");
 
     /**

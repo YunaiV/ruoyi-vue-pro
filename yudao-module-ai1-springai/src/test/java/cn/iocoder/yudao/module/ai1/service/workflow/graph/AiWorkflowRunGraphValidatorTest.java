@@ -1,11 +1,14 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,7 +34,7 @@ public class AiWorkflowRunGraphValidatorTest {
      * 开始 → 知识检索 → 大模型 → 条件（c1 → 模板 → 结束；默认 → 结束）
      */
     private static String validGraph(String end) {
-        return graph(List.of(START, KB, LLM, COND, TPL, end), List.of(
+        return graph(ImmutableList.of(START, KB, LLM, COND, TPL, end), ImmutableList.of(
                 edge("e1", "start", "kb_1", null), edge("e2", "kb_1", "llm_1", null),
                 edge("e3", "llm_1", "cond_1", null), edge("e4", "cond_1", "tpl_1", "case:c1"),
                 edge("e5", "cond_1", "end", "default"), edge("e6", "tpl_1", "end", null)));
@@ -42,11 +45,11 @@ public class AiWorkflowRunGraphValidatorTest {
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"answer\",\"value\":\"{{llm_1.text}}\"},"
                 + "{\"name\":\"branch\",\"value\":\"{{cond_1.branch}}\"}]}");
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(validGraph(end));
-        assertEquals(List.of(), result.getErrors());
+        assertEquals(ImmutableList.of(), result.getErrors());
         assertNotNull(result.getGraph());
         assertEquals("start", result.getGraph().getStartNodeId());
         assertEquals("end", result.getGraph().getEndNodeId());
-        assertEquals(List.of("start", "kb_1", "llm_1", "cond_1", "tpl_1", "end"), List.copyOf(result.getGraph().getNodeMap().keySet()));
+        assertEquals(ImmutableList.of("start", "kb_1", "llm_1", "cond_1", "tpl_1", "end"), ImmutableList.copyOf(result.getGraph().getNodeMap().keySet()));
     }
 
     @Test
@@ -71,7 +74,7 @@ public class AiWorkflowRunGraphValidatorTest {
     @Test
     public void testValidate_conditionDefaultNotConnected() {
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{llm_1.text}}\"}]}");
-        String graph = graph(List.of(START, KB, LLM, COND, TPL, end), List.of(
+        String graph = graph(ImmutableList.of(START, KB, LLM, COND, TPL, end), ImmutableList.of(
                 edge("e1", "start", "kb_1", null), edge("e2", "kb_1", "llm_1", null),
                 edge("e3", "llm_1", "cond_1", null), edge("e4", "cond_1", "tpl_1", "case:c1"),
                 edge("e6", "tpl_1", "end", null)));
@@ -84,7 +87,7 @@ public class AiWorkflowRunGraphValidatorTest {
     @Test
     public void testValidate_conditionUnknownHandle() {
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"x\"}]}");
-        String graph = graph(List.of(START, KB, LLM, COND, TPL, end), List.of(
+        String graph = graph(ImmutableList.of(START, KB, LLM, COND, TPL, end), ImmutableList.of(
                 edge("e1", "start", "kb_1", null), edge("e2", "kb_1", "llm_1", null),
                 edge("e3", "llm_1", "cond_1", null), edge("e4", "cond_1", "tpl_1", "case:c1"),
                 edge("e5", "cond_1", "end", "default"), edge("e7", "cond_1", "end", "case:c9"),
@@ -99,8 +102,8 @@ public class AiWorkflowRunGraphValidatorTest {
      */
     private static String parallelGraph(String b2Template, String joinTemplate) {
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{join.output}}\"}]}");
-        return graph(List.of(START, tpl("a", "A:{{start.question}}"), tpl("b1", "B1"), tpl("b2", b2Template),
-                tpl("join", joinTemplate), end), List.of(
+        return graph(ImmutableList.of(START, tpl("a", "A:{{start.question}}"), tpl("b1", "B1"), tpl("b2", b2Template),
+                tpl("join", joinTemplate), end), ImmutableList.of(
                 edge("e1", "start", "a", null), edge("e2", "start", "b1", null), edge("e3", "b1", "b2", null),
                 edge("e4", "a", "join", null), edge("e5", "b2", "join", null), edge("e6", "join", "end", null)));
     }
@@ -110,11 +113,11 @@ public class AiWorkflowRunGraphValidatorTest {
         // 分支内引用分叉前、本分支前序节点；汇合节点引用全部分支
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(
                 parallelGraph("{{b1.output}}{{start.question}}", "{{a.output}}|{{b2.output}}|{{b1.output}}"));
-        assertEquals(List.of(), result.getErrors());
+        assertEquals(ImmutableList.of(), result.getErrors());
         AiWorkflowRunGraph.Fork fork = result.getGraph().getForkMap().get("start");
-        assertEquals(List.of(List.of("a"), List.of("b1", "b2")), fork.getBranches());
+        assertEquals(ImmutableList.of(ImmutableList.of("a"), ImmutableList.of("b1", "b2")), fork.getBranches());
         assertEquals("join", fork.getJoinNodeId());
-        assertEquals(List.of("b1", "b2"), result.getGraph().getBranchMap().get("b2"));
+        assertEquals(ImmutableList.of("b1", "b2"), result.getGraph().getBranchMap().get("b2"));
     }
 
     @Test
@@ -129,7 +132,7 @@ public class AiWorkflowRunGraphValidatorTest {
     @Test
     public void testValidate_parallelForkDirectToJoin() {
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"x\"}]}");
-        String graph = graph(List.of(START, tpl("a", "A"), end), List.of(
+        String graph = graph(ImmutableList.of(START, tpl("a", "A"), end), ImmutableList.of(
                 edge("e1", "start", "a", null), edge("e2", "start", "end", null), edge("e3", "a", "end", null)));
         List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph).getErrors();
         assertEquals(1, errors.size());
@@ -141,8 +144,8 @@ public class AiWorkflowRunGraphValidatorTest {
     public void testValidate_parallelInvalidShape() {
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"x\"}]}");
         // 1. 分支内再分叉
-        String nested = graph(List.of(START, tpl("a", "A"), tpl("b", "B"), tpl("c", "C"), tpl("d", "D"), tpl("j", "J"), end),
-                List.of(edge("e1", "start", "a", null), edge("e2", "start", "b", null), edge("e3", "a", "c", null),
+        String nested = graph(ImmutableList.of(START, tpl("a", "A"), tpl("b", "B"), tpl("c", "C"), tpl("d", "D"), tpl("j", "J"), end),
+                ImmutableList.of(edge("e1", "start", "a", null), edge("e2", "start", "b", null), edge("e3", "a", "c", null),
                         edge("e4", "a", "d", null), edge("e5", "c", "j", null), edge("e6", "d", "j", null),
                         edge("e7", "b", "j", null), edge("e8", "j", "end", null)));
         List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(nested).getErrors();
@@ -151,8 +154,8 @@ public class AiWorkflowRunGraphValidatorTest {
         // 2. 条件分支不能放进并行分支
         String cond = node("cond_1", "condition", "{\"cases\":[{\"id\":\"c1\",\"conditions\":"
                 + "[{\"left\":\"{{start.question}}\",\"operator\":\"NOT_EMPTY\"}]}]}");
-        String withCondition = graph(List.of(START, tpl("a", "A"), cond, tpl("j", "J"), end),
-                List.of(edge("e1", "start", "a", null), edge("e2", "start", "cond_1", null),
+        String withCondition = graph(ImmutableList.of(START, tpl("a", "A"), cond, tpl("j", "J"), end),
+                ImmutableList.of(edge("e1", "start", "a", null), edge("e2", "start", "cond_1", null),
                         edge("e3", "a", "j", null), edge("e4", "cond_1", "j", "case:c1"),
                         edge("e5", "cond_1", "j", "default"), edge("e6", "j", "end", null)));
         errors = AiWorkflowRunGraphValidator.validate(withCondition).getErrors();
@@ -161,9 +164,9 @@ public class AiWorkflowRunGraphValidatorTest {
         assertTrue(errors.get(0).getMessage().contains("不能放进并行分支"));
 
         // 3. 汇合节点还连接了分叉外的节点（条件默认出口）
-        String extraJoinInput = graph(List.of(START, cond.replace("cond_1", "cond_2"), tpl("f", "F"), tpl("a", "A"),
+        String extraJoinInput = graph(ImmutableList.of(START, cond.replace("cond_1", "cond_2"), tpl("f", "F"), tpl("a", "A"),
                         tpl("b", "B"), tpl("j", "J"), end),
-                List.of(edge("e1", "start", "cond_2", null), edge("e2", "cond_2", "f", "case:c1"),
+                ImmutableList.of(edge("e1", "start", "cond_2", null), edge("e2", "cond_2", "f", "case:c1"),
                         edge("e3", "cond_2", "j", "default"), edge("e4", "f", "a", null), edge("e5", "f", "b", null),
                         edge("e6", "a", "j", null), edge("e7", "b", "j", null), edge("e8", "j", "end", null)));
         errors = AiWorkflowRunGraphValidator.validate(extraJoinInput).getErrors();
@@ -172,7 +175,7 @@ public class AiWorkflowRunGraphValidatorTest {
         assertTrue(errors.get(0).getMessage().contains("汇合节点(j)只能连接分叉节点(f)的 2 个分支"));
 
         // 4. 重复连线
-        String duplicate = graph(List.of(START, tpl("a", "A"), end), List.of(edge("e1", "start", "a", null),
+        String duplicate = graph(ImmutableList.of(START, tpl("a", "A"), end), ImmutableList.of(edge("e1", "start", "a", null),
                 edge("e2", "start", "a", null), edge("e3", "a", "end", null)));
         errors = AiWorkflowRunGraphValidator.validate(duplicate).getErrors();
         assertEquals(1, errors.size());
@@ -184,7 +187,7 @@ public class AiWorkflowRunGraphValidatorTest {
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"x\"}]}");
         String a = node("a", "template", "{\"template\":\"\"}");
         String b = node("b", "template", "{\"template\":\"\"}");
-        String graph = graph(List.of(START, a, b, end), List.of(
+        String graph = graph(ImmutableList.of(START, a, b, end), ImmutableList.of(
                 edge("e1", "start", "end", null), edge("e2", "a", "b", null), edge("e3", "b", "a", null)));
         List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph).getErrors();
         assertEquals(1, errors.size());
@@ -196,17 +199,17 @@ public class AiWorkflowRunGraphValidatorTest {
         String llm = node("llm_1", "llm", "{\"modelId\":0,\"userPrompt\":\" \",\"temperature\":3,\"maxRetries\":1.5}");
         String knowledge = node("kb_1", "knowledge", "{\"query\":\"q\",\"topK\":21,\"retrievalMode\":\"BAD\"}");
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"a\",\"value\":\"1\"},{\"name\":\"a\",\"value\":\"2\"}]}");
-        String graph = graph(List.of(START, knowledge, llm, end), List.of(edge("e1", "start", "kb_1", null),
+        String graph = graph(ImmutableList.of(START, knowledge, llm, end), ImmutableList.of(edge("e1", "start", "kb_1", null),
                 edge("e2", "kb_1", "llm_1", null), edge("e3", "llm_1", "end", null)));
         List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph).getErrors();
-        assertEquals(List.of("knowledgeId", "topK", "retrievalMode", "modelId", "userPrompt", "temperature", "maxRetries",
-                "outputs[1].name"), errors.stream().map(AiWorkflowGraphError::getField).toList());
+        assertEquals(ImmutableList.of("knowledgeId", "topK", "retrievalMode", "modelId", "userPrompt", "temperature", "maxRetries",
+                "outputs[1].name"), errors.stream().map(AiWorkflowGraphError::getField).collect(Collectors.toList()));
     }
 
     @Test
     public void testValidate_unsupportedType() {
         // loop、video 已支持，改用不存在的类型
-        String graph = graph(List.of(START, node("x", "ppt", "{}"), node("end", "end", "{\"outputs\":[]}")), List.of());
+        String graph = graph(ImmutableList.of(START, node("x", "ppt", "{}"), node("end", "end", "{\"outputs\":[]}")), ImmutableList.of());
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph);
         assertNull(result.getGraph());
         assertEquals("type", result.getErrors().get(0).getField());
@@ -215,9 +218,9 @@ public class AiWorkflowRunGraphValidatorTest {
     @Test
     public void testValidate_reservedIdPrefix() {
         // 准备参数：合法的三节点图，把模板节点编号（含边与引用）改为 "__" 开头
-        String graph = graph(List.of(START, tpl("__draft", "{{start.question}}"),
+        String graph = graph(ImmutableList.of(START, tpl("__draft", "{{start.question}}"),
                         node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{__draft.output}}\"}]}")),
-                List.of(edge("e1", "start", "__draft", null), edge("e2", "__draft", "end", null)));
+                ImmutableList.of(edge("e1", "start", "__draft", null), edge("e2", "__draft", "end", null)));
 
         // 调用：完整校验与保存用的结构校验都拒绝
         List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph).getErrors();
@@ -225,23 +228,23 @@ public class AiWorkflowRunGraphValidatorTest {
         assertEquals("__draft", errors.get(0).getNodeId());
         assertEquals("id", errors.get(0).getField());
         assertTrue(errors.get(0).getMessage().contains("__"));
-        assertEquals(List.of("e1:target", "e2:source"), errors.subList(1, errors.size()).stream()
-                .map(error -> error.getEdgeId() + ":" + error.getField()).toList());
+        assertEquals(ImmutableList.of("e1:target", "e2:source"), errors.subList(1, errors.size()).stream()
+                .map(error -> error.getEdgeId() + ":" + error.getField()).collect(Collectors.toList()));
         assertEquals(errors, AiWorkflowRunGraphValidator.validateStructure(graph));
     }
 
     @Test
     public void testValidateStructure_draftAndNotJson() {
         // 空图草稿：结构校验通过（允许保存），完整校验仍报缺少节点
-        assertEquals(List.of(), AiWorkflowRunGraphValidator.validateStructure("{}"));
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")), AiWorkflowRunGraphValidator.validate("{}").getErrors());
+        assertEquals(ImmutableList.of(), AiWorkflowRunGraphValidator.validateStructure("{}"));
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")), AiWorkflowRunGraphValidator.validate("{}").getErrors());
         // 只有开始节点的未完成图：结构校验通过，完整校验报缺少结束节点
-        String unfinished = graph(List.of(START), List.of());
-        assertEquals(List.of(), AiWorkflowRunGraphValidator.validateStructure(unfinished));
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
+        String unfinished = graph(ImmutableList.of(START), ImmutableList.of());
+        assertEquals(ImmutableList.of(), AiWorkflowRunGraphValidator.validateStructure(unfinished));
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
                 AiWorkflowRunGraphValidator.validate(unfinished).getErrors());
         // 不是 JSON 对象：两种校验返回同一个整图错误
-        List<AiWorkflowGraphError> notJson = List.of(AiWorkflowGraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象"));
+        List<AiWorkflowGraphError> notJson = ImmutableList.of(AiWorkflowGraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象"));
         assertEquals(notJson, AiWorkflowRunGraphValidator.validateStructure("abc"));
         assertEquals(notJson, AiWorkflowRunGraphValidator.validate("abc").getErrors());
         assertNull(AiWorkflowRunGraphValidator.validate("abc").getGraph());
@@ -249,8 +252,8 @@ public class AiWorkflowRunGraphValidatorTest {
 
     @Test
     public void testParserReference() {
-        Map<String, Object> outputs = Map.of("start", Map.of("name", "{{start.age}}", "age", 18,
-                "profile", Map.of("city", "上海")));
+        Map<String, Object> outputs = ImmutableMap.of("start", ImmutableMap.of("name", "{{start.age}}", "age", 18,
+                "profile", ImmutableMap.of("city", "上海")));
         // 只替换一次；对象渲染为 JSON；路径不存在渲染为空串
         assertEquals("{{start.age}}/18/{\"city\":\"上海\"}/", AiWorkflowGraphParser.render(
                 "{{start.name}}/{{ start.age }}/{{start.profile}}/{{start.none}}", outputs));
@@ -264,31 +267,31 @@ public class AiWorkflowRunGraphValidatorTest {
     @Test
     public void testValidate_scriptAndAgentNodes() {
         // 开始 → HTTP → JS 代码 → Agent → 结束：引用 HTTP 响应体的下级字段、JS 代码的任意输出字段
-        String http = node("http_1", "http", JSONObject.toJSONString(Map.of("method", "POST",
+        String http = node("http_1", "http", JSONObject.toJSONString(ImmutableMap.of("method", "POST",
                 "url", "https://api.example.com/v1/{{start.question}}",
-                "params", List.of(Map.of("name", "q", "value", "{{start.question}}")),
-                "headers", List.of(Map.of("name", "X-Trace", "value", "1")),
+                "params", ImmutableList.of(ImmutableMap.of("name", "q", "value", "{{start.question}}")),
+                "headers", ImmutableList.of(ImmutableMap.of("name", "X-Trace", "value", "1")),
                 "bodyType", "json", "body", "{\"q\": {{start.question}}, \"n\": 1}", "timeoutSeconds", 30)));
-        String code = node("code_1", "code", JSONObject.toJSONString(Map.of(
-                "inputs", List.of(Map.of("name", "data", "value", "{{http_1.body.items}}")),
+        String code = node("code_1", "code", JSONObject.toJSONString(ImmutableMap.of(
+                "inputs", ImmutableList.of(ImmutableMap.of("name", "data", "value", "{{http_1.body.items}}")),
                 "code", "function main(input) { return { size: input.data.length } }", "timeoutSeconds", 5)));
-        String agent = node("agent_1", "agent", JSONObject.toJSONString(Map.of("agentId", 10,
+        String agent = node("agent_1", "agent", JSONObject.toJSONString(ImmutableMap.of("agentId", 10,
                 "prompt", "共 {{code_1.size}} 条，状态 {{http_1.statusCode}}")));
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{agent_1.text}}\"}]}");
-        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http, code, agent, end),
-                List.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "code_1", null),
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph(ImmutableList.of(START, http, code, agent, end),
+                ImmutableList.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "code_1", null),
                         edge("e3", "code_1", "agent_1", null), edge("e4", "agent_1", "end", null))));
-        assertEquals(List.of(), result.getErrors());
+        assertEquals(ImmutableList.of(), result.getErrors());
 
         // 并行分支内可以放 HTTP、JS 代码、Agent
         String join = tpl("join", "{{http_1.body}}{{code_1.size}}");
         String end2 = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{join.output}}\"}]}");
         String code2 = node("code_1", "code", "{\"code\":\"function main(input) { return { size: 1 } }\"}");
         String http2 = node("http_1", "http", "{\"method\":\"GET\",\"url\":\"https://api.example.com\",\"maxRetries\":2}");
-        result = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http2, code2, join, end2),
-                List.of(edge("e1", "start", "http_1", null), edge("e2", "start", "code_1", null),
+        result = AiWorkflowRunGraphValidator.validate(graph(ImmutableList.of(START, http2, code2, join, end2),
+                ImmutableList.of(edge("e1", "start", "http_1", null), edge("e2", "start", "code_1", null),
                         edge("e3", "http_1", "join", null), edge("e4", "code_1", "join", null), edge("e5", "join", "end", null))));
-        assertEquals(List.of(), result.getErrors());
+        assertEquals(ImmutableList.of(), result.getErrors());
     }
 
     @Test
@@ -297,9 +300,9 @@ public class AiWorkflowRunGraphValidatorTest {
         String http = node("http_1", "http", "{\"method\":\"GET\",\"url\":\"https://api.example.com\","
                 + "\"headers\":[{\"name\":\"Authorization\",\"value\":\"Bearer x\"},{\"name\":\"X-Api-Key\",\"value\":\"{{start.question}}\"}]}");
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{http_1.body}}\"}]}");
-        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http, end),
-                List.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "end", null))));
-        assertEquals(List.of(), result.getErrors());
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph(ImmutableList.of(START, http, end),
+                ImmutableList.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "end", null))));
+        assertEquals(ImmutableList.of(), result.getErrors());
     }
 
     @Test
@@ -322,8 +325,8 @@ public class AiWorkflowRunGraphValidatorTest {
         // 引用 HTTP 不输出的字段（响应头）
         String http = node("http_1", "http", "{\"method\":\"GET\",\"url\":\"https://a.com\"}");
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{http_1.headers}}\"}]}");
-        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http, end),
-                List.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "end", null)))).getErrors();
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph(ImmutableList.of(START, http, end),
+                ImmutableList.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "end", null)))).getErrors();
         assertEquals(1, errors.size());
         assertTrue(errors.get(0).getMessage().contains("字段不存在"), errors.get(0).getMessage());
     }
@@ -412,7 +415,7 @@ public class AiWorkflowRunGraphValidatorTest {
     public void testRenderJson() {
         // JSON 模板：引用按 JSON 值替换
         assertEquals("{\"q\": \"a\\\"b\", \"n\": null}", AiWorkflowGraphParser.renderJson("{\"q\": {{start.q}}, \"n\": {{start.none}}}",
-                Map.of("start", Map.of("q", "a\"b"))));
+                ImmutableMap.of("start", ImmutableMap.of("q", "a\"b"))));
     }
 
     /**
@@ -421,8 +424,8 @@ public class AiWorkflowRunGraphValidatorTest {
     private static void assertNodeError(String type, String config, String messagePart) {
         String target = node("n_1", type, config);
         String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"x\"}]}");
-        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph(List.of(START, target, end),
-                List.of(edge("e1", "start", "n_1", null), edge("e2", "n_1", "end", null)))).getErrors();
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph(ImmutableList.of(START, target, end),
+                ImmutableList.of(edge("e1", "start", "n_1", null), edge("e2", "n_1", "end", null)))).getErrors();
         assertTrue(errors.stream().anyMatch(error -> "n_1".equals(error.getNodeId()) && error.getMessage().contains(messagePart)),
                 config + " → " + errors);
     }

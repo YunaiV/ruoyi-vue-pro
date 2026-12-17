@@ -45,7 +45,7 @@ public class AiCustomToolProvider implements AiToolProvider {
     @Override
     public List<AiToolCallback> getToolCallbacks(AiToolContext context) {
         AiAgentDO agent = context.getAgent();
-        if (!Boolean.TRUE.equals(agent.getToolEnabled()) || CollUtil.isEmpty(agent.getToolIds())) {
+        if (!agent.getToolEnabled() || CollUtil.isEmpty(agent.getToolIds())) {
             return Collections.emptyList();
         }
         List<AiToolCallback> callbacks = new ArrayList<>();

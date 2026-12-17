@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.zhipu.ZhiPuChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.OpenAiImageModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.StabilityAiImageModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.TongYiImageModel;
+import com.google.common.collect.ImmutableMap;
 import com.volcengine.ark.runtime.service.ArkService;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
@@ -665,7 +666,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
         HeadersHttpTransport(HttpTransport delegate, Map<String, String> headers) {
             this.delegate = delegate;
-            this.headers = Map.copyOf(headers);
+            this.headers = ImmutableMap.copyOf(headers);
         }
 
         @Override

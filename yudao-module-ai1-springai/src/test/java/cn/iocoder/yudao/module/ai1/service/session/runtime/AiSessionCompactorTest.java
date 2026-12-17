@@ -18,6 +18,8 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqD
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,8 +46,8 @@ import reactor.core.publisher.Flux;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -97,7 +99,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
 
         assertEquals(80L, view.getCoveredThroughMessageId());
         // 末尾的当前提问被移除，由调用方另行追加
-        assertEquals(List.of(81L, 82L), view.getMessages().stream().map(AiSessionMessageDO::getId).toList());
+        assertEquals(ImmutableList.of(81L, 82L), view.getMessages().stream().map(AiSessionMessageDO::getId).collect(Collectors.toList()));
         List<Message> messages = compactor.buildHistoryMessages(view);
         assertEquals(3, messages.size());
         assertEquals(AiSessionCompactor.SUMMARY_MESSAGE_PREFIX + "此前的摘要", messages.get(0).getText());
@@ -109,7 +111,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         // 续接：原提问 + 已回答的提问在视图末尾，按原 tool call 回放为相邻的一对；没回答的旧提问只按文本回放
         AiSessionMessageDO.Ask abandoned = buildAsk("call_old", null);
         AiSessionMessageDO.Ask answered = buildAsk("call_1",
-                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), "尽快", null)));
+                ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), "尽快", null)));
         mockMessages(0L, buildMessage(1L, AiSessionMessageRoleEnum.USER, "旧问题"),
                 buildAskMessage(2L, "", abandoned),
                 buildMessage(3L, AiSessionMessageRoleEnum.USER, "选方案"),
@@ -166,7 +168,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     public void testBuildHistoryMessages_noticeBeforeAsk() {
         // 续轮开头读到通知，之后提问并已回答：通知在前，提问的 tool call 与回答仍相邻
         AiSessionMessageDO.Ask answered = buildAsk("call_1",
-                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)));
+                ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), null, null)));
         AiSessionMessageDO askMessage = buildAskMessage(2L, "我先确认一下", answered);
         List<AiSessionMessageDO.Part> parts = new ArrayList<>();
         parts.add(buildNoticePart(3001L, "后台结果"));
@@ -194,8 +196,8 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     private static AiSessionMessageDO.Ask buildAsk(String toolCallId, List<AiSessionMessageDO.AskAnswer> answers) {
         return new AiSessionMessageDO.Ask().setToolCallId(toolCallId).setToolName("ask_question")
                 .setArguments("{\"questions\":[]}").setAnswers(answers)
-                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个方案？", "方案",
-                        List.of(new AiSessionMessageDO.AskOption("A", "快"), new AiSessionMessageDO.AskOption("B", "稳")), false)));
+                .setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion("选哪个方案？", "方案",
+                        ImmutableList.of(new AiSessionMessageDO.AskOption("A", "快"), new AiSessionMessageDO.AskOption("B", "稳")), false)));
     }
 
     private static AiSessionMessageDO buildAskMessage(Long id, String text, AiSessionMessageDO.Ask ask) {
@@ -209,10 +211,10 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     @Test
     public void testBuildHistoryMessages_responsesReplay() {
         // 同一模型、视图最后一条的已回答提问：按保存的 Responses 输出项回放，正文不重复，加密 reasoning、原 call_id 与 item 属性在前
-        AiSessionMessageDO.Ask ask = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+        AiSessionMessageDO.Ask ask = buildAsk("call_ask", ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), null, null)))
                 .setResponsesItems(buildResponsesItems("call_ask"));
         AiSessionMessageDO askMessage = buildAskMessage(2L, "之前的话\n我先确认一下", ask).setModelId(7L);
-        AiSessionCompactor.View view = buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage));
+        AiSessionCompactor.View view = buildView(ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage));
 
         List<Message> messages = compactor.buildHistoryMessages(view, 7L);
 
@@ -235,34 +237,34 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
 
     @Test
     public void testBuildHistoryMessages_responsesReplayFallback() {
-        AiSessionMessageDO.Ask ask = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+        AiSessionMessageDO.Ask ask = buildAsk("call_ask", ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), null, null)))
                 .setResponsesItems(buildResponsesItems("call_ask"));
         AiSessionMessageDO askMessage = buildAskMessage(2L, "我先确认一下", ask).setModelId(7L);
-        AiSessionCompactor.View view = buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage));
+        AiSessionCompactor.View view = buildView(ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage));
         // 1. 非 Responses 路由（未传模型）、跨模型：按原 tool call 回放，不带密文
         assertNoResponsesPayload(compactor.buildHistoryMessages(view), "call_ask");
         assertNoResponsesPayload(compactor.buildHistoryMessages(view, 8L), "call_ask");
         // 2. 不是视图最后一条（之后又有新一轮）：按原 tool call 回放
-        AiSessionCompactor.View laterView = buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage),
+        AiSessionCompactor.View laterView = buildView(ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage),
                 buildTurn(3L, "新问题", "新回答"));
         assertNoResponsesPayload(compactor.buildHistoryMessages(laterView, 7L), "call_ask");
         // 3. 输出项的调用编号与提问不一致：按原 tool call 回放
-        AiSessionMessageDO.Ask mismatched = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+        AiSessionMessageDO.Ask mismatched = buildAsk("call_ask", ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), null, null)))
                 .setResponsesItems(buildResponsesItems("call_other"));
-        assertNoResponsesPayload(compactor.buildHistoryMessages(buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
+        assertNoResponsesPayload(compactor.buildHistoryMessages(buildView(ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
                 buildAskMessage(2L, "我先确认一下", mismatched).setModelId(7L))), 7L), "call_ask");
         // 3.1 之前的工具批次缺少对应的结果（编号不一致）：按原 tool call 回放
-        List<AiSessionMessageDO.ResponsesItem> brokenItems = new ArrayList<>(List.of(
+        List<AiSessionMessageDO.ResponsesItem> brokenItems = new ArrayList<>(ImmutableList.of(
                 new AiSessionMessageDO.ResponsesItem().setType("tool_call").setToolCallId("call_weather").setToolName("weather"),
                 new AiSessionMessageDO.ResponsesItem().setType("tool_result").setToolCallId("call_other").setToolName("weather")));
         brokenItems.addAll(buildResponsesItems("call_ask"));
-        AiSessionMessageDO.Ask broken = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+        AiSessionMessageDO.Ask broken = buildAsk("call_ask", ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), null, null)))
                 .setResponsesItems(brokenItems);
-        assertNoResponsesPayload(compactor.buildHistoryMessages(buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
+        assertNoResponsesPayload(compactor.buildHistoryMessages(buildView(ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
                 buildAskMessage(2L, "我先确认一下", broken).setModelId(7L))), 7L), "call_ask");
         // 4. 未回答（跳过、直接发下一条消息）：只按文本回放
         AiSessionMessageDO.Ask unanswered = buildAsk("call_ask", null).setResponsesItems(buildResponsesItems("call_ask"));
-        List<Message> messages = compactor.buildHistoryMessages(buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
+        List<Message> messages = compactor.buildHistoryMessages(buildView(ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
                 buildAskMessage(2L, "我先确认一下", unanswered).setModelId(7L))), 7L);
         assertEquals(2, messages.size());
         assertTrue(assertInstanceOf(AssistantMessage.class, messages.get(1)).getToolCalls().isEmpty());
@@ -270,19 +272,19 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     }
 
     private static List<AiSessionMessageDO.ResponsesItem> buildResponsesItems(String toolCallId) {
-        return List.of(new AiSessionMessageDO.ResponsesItem().setType("reasoning").setSummary("确认摘要")
-                        .setEncryptedContent("ENC_ASK").setAttributes(Map.of("itemId", "rs_1")),
+        return ImmutableList.of(new AiSessionMessageDO.ResponsesItem().setType("reasoning").setSummary("确认摘要")
+                        .setEncryptedContent("ENC_ASK").setAttributes(ImmutableMap.of("itemId", "rs_1")),
                 new AiSessionMessageDO.ResponsesItem().setType("text").setText("我先确认一下")
-                        .setAttributes(Map.of("itemId", "msg_1")),
+                        .setAttributes(ImmutableMap.of("itemId", "msg_1")),
                 new AiSessionMessageDO.ResponsesItem().setType("tool_call").setToolCallId(toolCallId)
                         .setToolName("ask_question").setArguments("{\"questions\":[]}")
-                        .setAttributes(Map.of("itemId", "fc_1", "itemStatus", "completed")));
+                        .setAttributes(ImmutableMap.of("itemId", "fc_1", "itemStatus", "completed")));
     }
 
     private static void assertNoResponsesPayload(List<Message> messages, String toolCallId) {
         AssistantMessage assistantMessage = (AssistantMessage) messages.stream()
                 .filter(message -> message instanceof AssistantMessage && !((AssistantMessage) message).getToolCalls().isEmpty())
-                .findFirst().orElseThrow();
+                .findFirst().get();
         assertEquals(toolCallId, assistantMessage.getToolCalls().get(0).id());
         assertTrue(assistantMessage.getReasoning().isEmpty());
         assertTrue(assistantMessage.getParts().stream().allMatch(part -> part.payload() == null
@@ -445,7 +447,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
 
         // 保留预算 8 个字符：最近两轮（各 4 个字符）保留，前两轮被覆盖
         assertEquals(4L, plan.getCoveredThroughMessageId());
-        assertEquals(List.of(1L, 2L, 3L, 4L), plan.getCoveredMessages().stream().map(AiSessionMessageDO::getId).toList());
+        assertEquals(ImmutableList.of(1L, 2L, 3L, 4L), plan.getCoveredMessages().stream().map(AiSessionMessageDO::getId).collect(Collectors.toList()));
     }
 
     @Test
@@ -540,14 +542,14 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         mockCompact(model);
         // 被整理的助手消息：[正文, 通知, 正文, 已回答的提问]
         AiSessionMessageDO.Ask answered = buildAsk("call_1",
-                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)));
+                ImmutableList.of(new AiSessionMessageDO.AskAnswer(ImmutableList.of("A"), null, null)));
         AiSessionMessageDO assistant = buildAskMessage(2L, "先说", answered);
         List<AiSessionMessageDO.Part> parts = new ArrayList<>();
         parts.add(assistant.getParts().get(0));
         parts.add(buildNoticePart(3001L, "第一个结果"));
         parts.addAll(AiSessionUtils.buildTextParts("再说"));
         parts.add(assistant.getParts().get(1));
-        List<AiSessionMessageDO> covered = List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "一问"),
+        List<AiSessionMessageDO> covered = ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "一问"),
                 assistant.setParts(parts));
 
         compactor.compact(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID), new AiAgentDO().setId(1L), model, MESSAGE_ID,
@@ -655,7 +657,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     }
 
     private static ChatResponse buildChunk(String text) {
-        return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
+        return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage(text))));
     }
 
     /**
@@ -663,7 +665,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
      */
     private void mockMessages(long minId, AiSessionMessageDO... messages) {
         when(sessionMessageService.getNormalSessionMessageList(SESSION_ID, minId, MESSAGE_ID))
-                .thenReturn(new ArrayList<>(List.of(messages)));
+                .thenReturn(new ArrayList<>(ImmutableList.copyOf(messages)));
     }
 
     @SafeVarargs
@@ -676,7 +678,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     }
 
     private static List<AiSessionMessageDO> buildTurn(Long userMessageId, String question, String answer) {
-        return List.of(buildMessage(userMessageId, AiSessionMessageRoleEnum.USER, question),
+        return ImmutableList.of(buildMessage(userMessageId, AiSessionMessageRoleEnum.USER, question),
                 buildMessage(userMessageId + 1, AiSessionMessageRoleEnum.ASSISTANT, answer));
     }
 

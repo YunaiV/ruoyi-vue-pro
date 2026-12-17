@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.ai1.dal.dataobject.hook;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
 import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -31,7 +31,7 @@ public class AiHookDO extends TenantBaseDO {
     @TableId
     private Long id;
     /**
-     * Hook 名称，同租户唯一；内置 Hook 取类的简单名
+     * Hook 名称，唯一；内置 Hook 取类的简单名
      */
     private String name;
     // TODO @AI：也要支持 JS；都支持！

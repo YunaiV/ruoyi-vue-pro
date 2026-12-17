@@ -42,9 +42,6 @@ public interface AiHookMapper extends BaseMapperX<AiHookDO> {
                 .orderByDesc(AiHookDO::getId));
     }
 
-    /**
-     * 保存 Hook：说明显式写入，允许置空
-     */
     default void updateForSave(AiHookDO hook) {
         update(hook, new LambdaUpdateWrapper<AiHookDO>().eq(AiHookDO::getId, hook.getId())
                 .set(hook.getDescription() == null, AiHookDO::getDescription, null));

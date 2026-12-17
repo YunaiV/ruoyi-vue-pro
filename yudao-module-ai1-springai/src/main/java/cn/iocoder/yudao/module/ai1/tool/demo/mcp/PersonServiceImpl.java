@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.tool.demo.mcp;
 
 import cn.hutool.core.util.StrUtil;
+import com.google.common.collect.ImmutableList;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
@@ -22,7 +23,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Component
 public class PersonServiceImpl implements PersonService {
 
-    private static final List<Person> PERSONS = List.of(
+    private static final List<Person> PERSONS = ImmutableList.of(
             new Person(1, "张三", "zhangsan@example.com", "Java 开发工程师", 28),
             new Person(2, "李四", "lisi@example.com", "产品经理", 32),
             new Person(3, "王五", "wangwu@example.com", "测试工程师", 26));

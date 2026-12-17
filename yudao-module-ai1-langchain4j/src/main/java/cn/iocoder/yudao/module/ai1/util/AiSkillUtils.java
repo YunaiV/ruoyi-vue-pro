@@ -741,7 +741,7 @@ public final class AiSkillUtils {
         private static long sizeOf(Path directory) {
             long[] size = {0};
             try {
-                Files.walkFileTree(directory, new SimpleFileVisitor<>() {
+                Files.walkFileTree(directory, new SimpleFileVisitor<Path>() {
 
                     @Override
                     public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {

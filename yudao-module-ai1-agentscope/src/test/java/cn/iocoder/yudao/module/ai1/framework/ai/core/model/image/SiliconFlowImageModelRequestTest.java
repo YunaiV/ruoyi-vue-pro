@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model.image;
 
+import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageRequest;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowImageModel;
@@ -40,7 +41,7 @@ public class SiliconFlowImageModelRequestTest {
         server.createContext("/", exchange -> {
             requestMethod.set(exchange.getRequestMethod());
             requestPath.set(exchange.getRequestURI().getPath());
-            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            requestBody.set(new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8));
             byte[] body = "{\"created\":1,\"data\":[{\"url\":\"https://example.com/1.png\"}]}".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);

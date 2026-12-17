@@ -12,6 +12,8 @@ import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntim
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,7 +27,6 @@ import org.springframework.ai.tool.execution.ToolExecutionException;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CancellationException;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,9 +61,9 @@ public class AiSubAgentToolProviderTest {
     public void testGetToolCallbacks_notProvided() {
         // 未开启、未选择：不提供
         assertTrue(provider.getToolCallbacks(buildContext(new AiAgentDO().setId(1L).setSubAgentEnabled(false)
-                .setSubAgentIds(List.of(2L)), 0)).isEmpty());
+                .setSubAgentIds(ImmutableList.of(2L)), 0)).isEmpty());
         assertTrue(provider.getToolCallbacks(buildContext(new AiAgentDO().setId(1L).setSubAgentEnabled(true)
-                .setSubAgentIds(List.of()), 0)).isEmpty());
+                .setSubAgentIds(ImmutableList.of()), 0)).isEmpty());
         // 已达最大嵌套深度：不提供
         int maxDepth = aiProperties.getSession().getSubAgent().getMaxDepth();
         assertTrue(provider.getToolCallbacks(buildContext(buildParentAgent(2L), maxDepth)).isEmpty());
@@ -74,7 +75,7 @@ public class AiSubAgentToolProviderTest {
         // 委派自己：未达最大深度时提供，候选是自己
         int maxDepth = aiProperties.getSession().getSubAgent().getMaxDepth();
         AiAgentDO self = buildParentAgent(1L);
-        when(agentService.getAgentMap(self.getSubAgentIds())).thenReturn(Map.of(1L, buildAgent(1L, "自己")));
+        when(agentService.getAgentMap(self.getSubAgentIds())).thenReturn(ImmutableMap.of(1L, buildAgent(1L, "自己")));
         when(agentService.isAgentVisible(any(), eq(USER_ID))).thenReturn(true);
         List<ToolCallback> callbacks = provider.getToolCallbacks(buildContext(self, maxDepth - 1));
         assertEquals(1, callbacks.size());
@@ -93,7 +94,7 @@ public class AiSubAgentToolProviderTest {
         AiAgentDO disabled = buildAgent(3L, "停用").setStatus(CommonStatusEnum.DISABLE.getStatus());
         AiAgentDO invisible = buildAgent(4L, "私有");
         AiAgentDO sameName = buildAgent(6L, "调研");
-        when(agentService.getAgentMap(parent.getSubAgentIds())).thenReturn(Map.of(1L, buildAgent(1L, "自己"),
+        when(agentService.getAgentMap(parent.getSubAgentIds())).thenReturn(ImmutableMap.of(1L, buildAgent(1L, "自己"),
                 5L, writer, 2L, researcher, 3L, disabled, 4L, invisible, 6L, sameName));
         when(agentService.isAgentVisible(any(), eq(USER_ID))).thenAnswer(invocation ->
                 !invisible.getId().equals(((AiAgentDO) invocation.getArgument(0)).getId()));
@@ -107,7 +108,7 @@ public class AiSubAgentToolProviderTest {
         JsonNode schema = JsonUtils.parseTree(callbacks.get(0).getToolDefinition().inputSchema());
         List<String> keys = new ArrayList<>();
         schema.at("/properties/subagent_type/enum").forEach(item -> keys.add(item.asText()));
-        assertEquals(List.of("自己", "写作", "调研#2", "调研#6"), keys);
+        assertEquals(ImmutableList.of("自己", "写作", "调研#2", "调研#6"), keys);
         assertFalse(schema.get("additionalProperties").asBoolean());
         assertTrue(callbacks.get(0).getToolDefinition().description().contains("- 调研#2"));
     }
@@ -117,7 +118,7 @@ public class AiSubAgentToolProviderTest {
         AiToolContext context = mockCandidate();
         ToolCallback callback = provider.getToolCallbacks(context).get(0);
         String arguments = buildArguments(false);
-        context.getCurrentToolCalls().set(List.of(new AssistantMessage.ToolCall("call_1", "function",
+        context.getCurrentToolCalls().set(ImmutableList.of(new AssistantMessage.ToolCall("call_1", "function",
                 AiSubAgentToolProvider.NAME, arguments)));
         context.getCurrentPartId().set("p1");
         AiSessionMessageDO child = mockCreate(context, "call_1", false);
@@ -203,7 +204,7 @@ public class AiSubAgentToolProviderTest {
 
     private AiToolContext mockCandidate() {
         AiAgentDO parent = buildParentAgent(2L);
-        when(agentService.getAgentMap(parent.getSubAgentIds())).thenReturn(Map.of(2L, buildAgent(2L, "调研")));
+        when(agentService.getAgentMap(parent.getSubAgentIds())).thenReturn(ImmutableMap.of(2L, buildAgent(2L, "调研")));
         when(agentService.isAgentVisible(any(), eq(USER_ID))).thenReturn(true);
         return buildContext(parent, 0);
     }
@@ -229,7 +230,7 @@ public class AiSubAgentToolProviderTest {
     }
 
     private static AiAgentDO buildParentAgent(Long... subAgentIds) {
-        return new AiAgentDO().setId(1L).setName("主 Agent").setSubAgentEnabled(true).setSubAgentIds(List.of(subAgentIds));
+        return new AiAgentDO().setId(1L).setName("主 Agent").setSubAgentEnabled(true).setSubAgentIds(ImmutableList.copyOf(subAgentIds));
     }
 
     private static AiAgentDO buildAgent(Long id, String name) {

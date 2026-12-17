@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.enums.agent.AiA2aTypeEnum;
 import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
+import com.google.common.collect.ImmutableList;
 import io.agentscope.core.a2a.agent.A2aAgent;
 import io.agentscope.core.a2a.agent.A2aAgentConfig;
 import io.agentscope.core.a2a.agent.card.AgentCardResolver;
@@ -31,7 +32,6 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
@@ -93,18 +93,20 @@ public class AiA2aClient {
             // 2. 发送消息：contextId 经运行上下文的会话编号传给远端；事件在调用线程消费，便于响应停止。
             // 停止生成时线程被中断，订阅随之取消，A2aAgent 会通知远端取消任务
             Msg message = Msg.builder().role(MsgRole.USER).name("user")
-                    .content(List.of(TextBlock.builder().text(text).build())).build();
+                    .content(ImmutableList.of(TextBlock.builder().text(text).build())).build();
             RuntimeContext runtimeContext = RuntimeContext.builder().sessionId(contextId).build();
             StringBuilder reply = new StringBuilder();
-            for (AgentEvent event : agent.streamEvents(List.of(message), runtimeContext).timeout(TIMEOUT).toIterable()) {
+            for (AgentEvent event : agent.streamEvents(ImmutableList.of(message), runtimeContext).timeout(TIMEOUT).toIterable()) {
                 activeChecker.run();
                 // 情况一：正文增量（产物分块、执行中的状态消息）
-                if (event instanceof TextBlockDeltaEvent deltaEvent) {
+                if (event instanceof TextBlockDeltaEvent) {
+                    TextBlockDeltaEvent deltaEvent = (TextBlockDeltaEvent) event;
                     append(reply, deltaEvent.getDelta(), deltaConsumer);
                     continue;
                 }
                 // 情况二：最终结果
-                if (event instanceof AgentResultEvent resultEvent && resultEvent.getResult() != null) {
+                if (event instanceof AgentResultEvent && ((AgentResultEvent) event).getResult() != null) {
+                    AgentResultEvent resultEvent = (AgentResultEvent) event;
                     String result = resultEvent.getResult().getTextContent();
                     // 远端任务失败：已下发的内容保留，本次调用按失败处理
                     if (StrUtil.startWith(result, TASK_FAILED_PREFIX)) {
@@ -131,7 +133,8 @@ public class AiA2aClient {
             throw exception(AGENT_A2A_CALL_FAIL, getErrorMessage(e));
         } finally {
             // Nacos 的解析器持有客户端连接，用完关闭
-            if (cardResolver instanceof AutoCloseable closeable) {
+            if (cardResolver instanceof AutoCloseable) {
+                AutoCloseable closeable = (AutoCloseable) cardResolver;
                 try {
                     closeable.close();
                 } catch (Exception e) {

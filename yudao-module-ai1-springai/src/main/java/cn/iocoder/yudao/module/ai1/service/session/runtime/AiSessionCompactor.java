@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -498,7 +499,7 @@ public class AiSessionCompactor {
         YudaoAiProperties.Session.Compaction compaction = aiProperties.getSession().getCompaction();
         Map<String, Object> reasoningOptions = resolveReasoningOffOptions(model);
         ChatModel chatModel = modelService.getChatModel(model.getId(), session.getId());
-        List<Message> messages = List.of(new SystemMessage(buildSystemPrompt()),
+        List<Message> messages = ImmutableList.of(new SystemMessage(buildSystemPrompt()),
                 new UserMessage(buildUserPrompt(view.getSummaryText(), plan.getCoveredMessages())));
         Prompt prompt = new Prompt(messages, AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
                 model.getModel(), model.getTemperature(), getOutputMaxTokens(model), null, null, false, reasoningOptions));

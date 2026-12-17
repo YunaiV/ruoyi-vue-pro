@@ -46,7 +46,7 @@ public class AiHookController {
     private AiAgentService agentService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建自定义 Hook", description = "Groovy 脚本，需要平台开启 java-enabled；保存时预编译")
+    @Operation(summary = "创建自定义 Hook", description = "Groovy 脚本，需要平台开启 groovy-enabled；保存时预编译")
     @PreAuthorize("@ss.hasPermission('ai1:hook:create')")
     public CommonResult<Long> createHook(@Valid @RequestBody AiHookSaveReqVO createReqVO) {
         return success(hookService.createHook(createReqVO));

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.tool;
 
 import lombok.Builder;
+import lombok.Value;
+import lombok.experimental.Accessors;
 
 /**
  * AI 工具定义：对模型暴露的工具名、描述、入参 JSON Schema
@@ -11,5 +13,12 @@ import lombok.Builder;
  * @author 芋道源码
  */
 @Builder
-public record AiToolDefinition(String name, String description, String inputSchema) {
+@Value
+@Accessors(fluent = true)
+public class AiToolDefinition {
+
+    String name;
+    String description;
+    String inputSchema;
+
 }

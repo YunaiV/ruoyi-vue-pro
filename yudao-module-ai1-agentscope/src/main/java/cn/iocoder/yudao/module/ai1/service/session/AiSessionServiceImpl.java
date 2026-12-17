@@ -490,7 +490,7 @@ public class AiSessionServiceImpl implements AiSessionService {
         // 2. 子会话：只读，属于同一用户；后台执行时等待通知，同步执行的结果就是原工具结果
         AiSessionDO session = new AiSessionDO().setAgentId(agent.getId()).setUserId(parent.getUserId())
                 .setTitle(StrUtil.maxLength(StrUtil.cleanBlank(description), AiSessionDO.TITLE_MAX_LENGTH - 3))
-                .setPinned(false).setWebSearch(parent.isWebSearch() && Boolean.TRUE.equals(agent.getWebSearchEnabled()))
+                .setPinned(false).setWebSearch(parent.isWebSearch() && agent.getWebSearchEnabled())
                 .setParentSessionId(parent.getSessionId()).setParentMessageId(parent.getMessageId())
                 .setParentToolCallId(toolCallId)
                 .setNoticeStatus(background ? AiSessionNoticeStatusEnum.PENDING.getStatus() : null);

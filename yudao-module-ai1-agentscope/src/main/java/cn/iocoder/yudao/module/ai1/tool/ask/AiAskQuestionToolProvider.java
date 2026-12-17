@@ -75,26 +75,17 @@ public class AiAskQuestionToolProvider implements AiToolProvider {
      */
     static final String PENDING_RESULT = "已向用户提问，等待用户回答。";
 
-    private static final String DESCRIPTION = """
-            向用户提问，并在用户回答后继续。用于：了解用户的偏好或需求、澄清含糊的指令、在多个方案之间做决定、让用户选择接下来的方向。
-            使用说明：
-            - 每次 1-4 个问题；每题 2-4 个互斥的选项，multiSelect 为 true 时可多选
-            - 用户总能输入自定义的回答，不需要提供“其他”选项
-            - 推荐某个选项时，把它放在第一位，并在选项文字末尾加上“（推荐）”
-            - 必须单独调用，不能与其他工具同时调用；调用后本轮回复结束，等用户回答后再继续""";
+    private static final String DESCRIPTION = "向用户提问，并在用户回答后继续。用于：了解用户的偏好或需求、澄清含糊的指令、在多个方案之间做决定、让用户选择接下来的方向。\n"
+            + "使用说明：\n"
+            + "- 每次 1-4 个问题；每题 2-4 个互斥的选项，multiSelect 为 true 时可多选\n"
+            + "- 用户总能输入自定义的回答，不需要提供“其他”选项\n"
+            + "- 推荐某个选项时，把它放在第一位，并在选项文字末尾加上“（推荐）”\n"
+            + "- 必须单独调用，不能与其他工具同时调用；调用后本轮回复结束，等用户回答后再继续";
 
     /**
      * 入参 schema：答案由用户提交，不由模型填写，所以没有 answers 参数
      */
-    static final String INPUT_SCHEMA = """
-            {"type":"object","properties":{"questions":{"type":"array","minItems":1,"maxItems":4,\
-            "items":{"type":"object","properties":{"question":{"type":"string"},"header":{"type":"string"},\
-            "options":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"object","properties":{\
-            "label":{"type":"string"},"description":{"type":"string"}},\
-            "required":["label","description"],"additionalProperties":false}},\
-            "multiSelect":{"type":"boolean"}},\
-            "required":["question","header","options","multiSelect"],"additionalProperties":false}}},\
-            "required":["questions"],"additionalProperties":false}""";
+    static final String INPUT_SCHEMA = "{\"type\":\"object\",\"properties\":{\"questions\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":4,\"items\":{\"type\":\"object\",\"properties\":{\"question\":{\"type\":\"string\"},\"header\":{\"type\":\"string\"},\"options\":{\"type\":\"array\",\"minItems\":2,\"maxItems\":4,\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"description\":{\"type\":\"string\"}},\"required\":[\"label\",\"description\"],\"additionalProperties\":false}},\"multiSelect\":{\"type\":\"boolean\"}},\"required\":[\"question\",\"header\",\"options\",\"multiSelect\"],\"additionalProperties\":false}}},\"required\":[\"questions\"],\"additionalProperties\":false}";
 
     @Resource
     private YudaoAiProperties aiProperties;

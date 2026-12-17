@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.image;
 
+import cn.hutool.core.io.IoUtil;
 import com.sun.net.httpserver.HttpServer;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -35,7 +36,7 @@ public class ImageStubServer implements AutoCloseable {
                     exchange.getRequestHeaders().getFirst("Authorization"),
                     exchange.getRequestHeaders().getFirst("Accept"),
                     exchange.getRequestHeaders().getFirst("X-DashScope-Async"),
-                    new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
+                    new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8)));
             StubResponse stub = responses.poll();
             if (stub == null) {
                 stub = new StubResponse(500, "{\"message\":\"没有预置的响应\"}");

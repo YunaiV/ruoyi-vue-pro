@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.model;
 
+import com.google.common.collect.ImmutableList;
 import com.volcengine.ark.runtime.service.ArkService;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.midjourney.api.MidjourneyApi;
@@ -36,9 +37,12 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.model.AiModelMapper;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
 import jakarta.annotation.Resource;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -302,7 +306,13 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 模型及其供应商
      */
-    private record ModelWithProvider(AiModelDO model, AiModelProviderDO provider) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ModelWithProvider {
+
+        AiModelDO model;
+        AiModelProviderDO provider;
+
     }
 
     @Override
@@ -353,7 +363,7 @@ public class AiModelServiceImpl implements AiModelService {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         Model chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
                 provider.getHeaders(), null);
-        ChatResponse response = AiChatUtils.call(chatModel, List.of(AiChatUtils.buildUserMsg(TEST_TEXT)),
+        ChatResponse response = AiChatUtils.call(chatModel, ImmutableList.of(AiChatUtils.buildUserMsg(TEST_TEXT)),
                 AiChatUtils.buildGenerateOptions(platform, model.getModel(), null, TEST_MAX_TOKENS));
         String content = AiChatUtils.getChatResponseContent(response);
         respVO.setSuccess(true).setMessage(StrUtil.isBlank(content) ? "对话调用成功，模型未返回文本"
@@ -401,7 +411,7 @@ public class AiModelServiceImpl implements AiModelService {
         while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
         }
-        String message = StrUtil.blankToDefault(root.getMessage(), root.getClass().getSimpleName());
+        String message = AiCommonUtils.getErrorMessage(root);
         String apiKey;
         try {
             apiKey = resolveSpringPlaceholders(provider.getApiKey());

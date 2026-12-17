@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai1.framework.ai.core.script;
+package cn.iocoder.yudao.module.ai1.framework.ai.core.script.groovy;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
@@ -19,7 +19,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SCRIPT_GROOVY
 /**
  * AI Groovy 脚本执行器：由 GroovyClassLoader 加载一个类（Groovy 兼容绝大多数 Java 语法），按源码摘要缓存编译结果
  *
- * 与宿主同一个 JVM、没有隔离，只在平台开启 yudao.ai1.custom-tool.java-enabled 后可用；编译、创建实例前都会校验
+ * 与宿主同一个 JVM、没有隔离，只在平台开启 yudao.ai1.custom-tool.groovy-enabled 后可用；编译、创建实例前都会校验
  *
  * @author 芋道源码
  */
@@ -43,7 +43,7 @@ public class AiGroovyScriptExecutor {
      * 校验平台已开启 Groovy 脚本
      */
     public void validateEnabled() {
-        if (!Boolean.TRUE.equals(aiProperties.getCustomTool().getJavaEnabled())) {
+        if (!aiProperties.getCustomTool().getGroovyEnabled()) {
             throw exception(SCRIPT_GROOVY_DISABLED);
         }
     }

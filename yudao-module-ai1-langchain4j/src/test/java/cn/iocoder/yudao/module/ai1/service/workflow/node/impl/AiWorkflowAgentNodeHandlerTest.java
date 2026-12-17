@@ -79,7 +79,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
     public void testExecute_confirmToolNotProvided() {
         // mock 方法：Agent 与模型可用；模型调用普通工具一次后回答
         when(aiProperties.getSession()).thenReturn(new YudaoAiProperties.Session());
-        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus())
+        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus()).webSearchEnabled(false)
                 .systemPrompt("你是客服").providerId(2L).modelId(3L).build();
         when(agentService.validateAgentUsable(10L, 1L)).thenReturn(agent);
         AiModelDO model = AiModelDO.builder().id(3L).platform("OPENAI").model("gpt-4o-mini").build();

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionStreamEventEnum;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionMessagePartBuffer;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 
@@ -70,7 +71,7 @@ public class AiToolConfirmGateTest {
     @Test
     public void testCheck_pending() {
         // 准备参数：用户会话，本批只有这一次调用
-        AiToolContext context = buildContext(List.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
+        AiToolContext context = buildContext(ImmutableList.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
 
         // 调用
         AiToolConfirmGate.Result result = AiToolConfirmGate.check(context, buffer, TOOL_NAME, "通知", TOOL_INPUT);
@@ -103,7 +104,7 @@ public class AiToolConfirmGateTest {
     @Test
     public void testCheck_pendingThenStopped() {
         // 准备参数：登记待确认后，本轮被停止
-        AiToolContext context = buildContext(List.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
+        AiToolContext context = buildContext(ImmutableList.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
         AiToolConfirmGate.check(context, buffer, TOOL_NAME, null, TOOL_INPUT);
 
         // 调用
@@ -117,7 +118,7 @@ public class AiToolConfirmGateTest {
     @Test
     public void testCheck_batchWithOtherCalls() {
         // 准备参数：同一批还有其他工具调用
-        AiToolContext context = buildContext(List.of(
+        AiToolContext context = buildContext(ImmutableList.of(
                 new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT),
                 new AssistantMessage.ToolCall("call_2", "function", "get_weather", "{}")));
 
@@ -133,7 +134,7 @@ public class AiToolConfirmGateTest {
     @Test
     public void testCheck_askAlreadyPending() {
         // 准备参数：本轮已登记过提问
-        AiToolContext context = buildContext(List.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
+        AiToolContext context = buildContext(ImmutableList.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
         context.getAskPending().set(true);
 
         // 调用
@@ -146,7 +147,7 @@ public class AiToolConfirmGateTest {
     @Test
     public void testCheck_approved() {
         // 准备参数：续接时用户已允许
-        AiToolContext context = buildContext(List.of());
+        AiToolContext context = buildContext(ImmutableList.of());
         context.getApprovedToolName().set(new String(TOOL_NAME)); // 不同的字符串实例：续接时工具名来自库里的 JSON
 
         // 调用
@@ -169,7 +170,7 @@ public class AiToolConfirmGateTest {
     @Test
     public void testCheck_frozen() {
         // 准备参数：已停止
-        AiToolContext context = buildContext(List.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
+        AiToolContext context = buildContext(ImmutableList.of(new AssistantMessage.ToolCall(TOOL_CALL_ID, "function", TOOL_NAME, TOOL_INPUT)));
         buffer.freeze();
 
         // 调用，并断言异常

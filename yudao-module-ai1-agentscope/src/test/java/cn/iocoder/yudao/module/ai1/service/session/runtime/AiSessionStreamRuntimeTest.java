@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolDefinition;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
@@ -196,7 +197,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 调用
         runtime.handleTask(RECORD_ID, buildContinuationFields());
         // 断言：工具按原始入参执行一次；先登记开始执行，再保存结果
-        assertEquals(List.of(arguments), toolInputs);
+        assertEquals(ImmutableList.of(arguments), toolInputs);
         verify(sessionMessageService, times(2)).updateSuccessAssistantMessageParts(eq(asked.getId()), any());
         assertNotNull(ask.getExecuteTime());
         assertEquals("已发送给法务部", ask.getResult());
@@ -268,7 +269,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     public void testHandleTask_continuationImageUrlNotSupported() {
         // mock 方法：本轮原提问（修复前写入的历史提问）带图片附件，模型是 Ollama
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
-        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(newAgent().setId(AGENT_ID)
                 .setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("qwen2.5vl").setName("qwen2.5vl").setPlatform(AiPlatformEnum.OLLAMA.getPlatform())
@@ -276,7 +277,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(new AiSessionMessageDO()
                 .setId(MESSAGE_ID - 2).setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.USER.getRole())
                 .setParts(AiSessionUtils.buildTextParts("看看这张图"))
-                .setAttachmentUrls(List.of("http://127.0.0.1:48421/img/legacy.png?token=secret")));
+                .setAttachmentUrls(ImmutableList.of("http://127.0.0.1:48421/img/legacy.png?token=secret")));
 
         // 调用：回答提问后的续接
         runtime.handleTask(RECORD_ID, buildContinuationFields());
@@ -295,7 +296,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // mock 方法：没有工具；模型调用失败，异常信息里带地址
         ReflectionTestUtils.setField(runtime, "toolProviders", Collections.<AiToolProvider>emptyList());
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
-        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(newAgent().setId(AGENT_ID)
                 .setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setName("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
@@ -379,7 +380,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
      */
     private void mockGenerate(String text) {
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
-        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(newAgent().setId(AGENT_ID)
                 .setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setName("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
@@ -390,7 +391,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
             public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
                 return Flux.defer(() -> {
                     requests.add(new ArrayList<>(messages));
-                    return Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text(text).build())).build());
+                    return Flux.just(ChatResponse.builder().content(ImmutableList.of(TextBlock.builder().text(text).build())).build());
                 });
             }
 
@@ -424,9 +425,9 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         };
         AiToolProvider provider = context -> {
             context.getConfirmToolNames().add("send_notice");
-            return List.of(tool);
+            return ImmutableList.of(tool);
         };
-        ReflectionTestUtils.setField(runtime, "toolProviders", List.of(provider));
+        ReflectionTestUtils.setField(runtime, "toolProviders", ImmutableList.of(provider));
     }
 
     /**
@@ -435,14 +436,14 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private AiSessionMessageDO mockConfirmMessages(AiSessionMessageDO.Ask ask) {
         AiSessionMessageDO asked = new AiSessionMessageDO().setId(MESSAGE_ID - 1).setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
-                .setParts(List.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
+                .setParts(ImmutableList.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
                         .setToolCall(new AiSessionMessageDO.ToolCall().setName("send_notice").setAsk(ask))));
         AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
                 .setParts(AiSessionUtils.buildTextParts("通知法务部"));
         lenient().when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(question);
         when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
-                .thenReturn(new ArrayList<>(List.of(question, asked)));
+                .thenReturn(new ArrayList<>(ImmutableList.of(question, asked)));
         return asked;
     }
 
@@ -484,12 +485,23 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         StringBuilder text = new StringBuilder();
         if (blocks != null) {
             blocks.forEach(block -> {
-                if (block instanceof TextBlock textBlock) {
+                if (block instanceof TextBlock) {
+                    TextBlock textBlock = (TextBlock) block;
                     text.append(textBlock.getText());
                 }
             });
         }
         return text.toString();
+    }
+
+    /**
+     * 新建 Agent：运行时直接读取的能力开关取建表默认值，与从数据库读出的 Agent 一致
+     */
+    private static AiAgentDO newAgent() {
+        return new AiAgentDO().setSkillEnabled(false).setMcpEnabled(false).setToolEnabled(false)
+                .setWorkflowEnabled(false).setKnowledgeEnabled(false).setWebSearchEnabled(false)
+                .setMemoryEnabled(false).setSubAgentEnabled(false).setSensitiveFilterEnabled(false)
+                .setCompactionEnabled(true);
     }
 
 }

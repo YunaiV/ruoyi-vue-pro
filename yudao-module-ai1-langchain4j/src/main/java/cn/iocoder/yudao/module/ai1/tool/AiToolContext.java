@@ -8,8 +8,11 @@ import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.ChatMessage;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Data;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.util.Collections;
 import java.util.List;
@@ -20,7 +23,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-// TODO @AI：jdk8 兼容性；
 /**
  * AI 工具上下文：一次回复内所有工具共享
  *
@@ -284,8 +286,18 @@ public class AiToolContext {
      * @param content      分块内容
      * @param score        相似度
      */
-    public record ChunkRef(Long id, Long knowledgeId, Long documentId, String documentName,
-                            String content, Double score) {
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ChunkRef {
+
+        private Long id;
+        private Long knowledgeId;
+        private Long documentId;
+        private String documentName;
+        private String content;
+        private Double score;
+
     }
 
 }

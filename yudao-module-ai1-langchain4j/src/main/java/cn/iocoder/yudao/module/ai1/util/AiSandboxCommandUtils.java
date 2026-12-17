@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import com.google.common.collect.ImmutableSet;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -27,12 +28,12 @@ public class AiSandboxCommandUtils {
     /**
      * 段首可以跳过的 Shell 关键字：其后才是命令名
      */
-    private static final Set<String> SKIP_KEYWORDS = Set.of("if", "then", "else", "elif", "fi", "do", "done", "while", "until",
+    private static final Set<String> SKIP_KEYWORDS = ImmutableSet.of("if", "then", "else", "elif", "fi", "do", "done", "while", "until",
             "time", "!", "{", "}");
     /**
      * 整段都不执行命令的 Shell 关键字：for / select 的循环变量、case 的匹配值、条件测试（[ ... ]、[[ ... ]]）
      */
-    private static final Set<String> SKIP_SEGMENT_KEYWORDS = Set.of("for", "select", "case", "esac", "in", "[", "[[");
+    private static final Set<String> SKIP_SEGMENT_KEYWORDS = ImmutableSet.of("for", "select", "case", "esac", "in", "[", "[[");
     /**
      * 环境变量赋值，例如说 LANG=C
      */

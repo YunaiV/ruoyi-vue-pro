@@ -9,6 +9,8 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.drama.AiDramaCanvasDO
 import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.drama.AiDramaDirectorDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.creation.drama.AiDramaCanvasMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.creation.drama.AiDramaDirectorMapper;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,7 +21,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -72,10 +73,10 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testValidateCanvasDocument_cycle() {
-        Map<String, Object> document = Map.of("schema", 1,
-                "nodes", List.of(node("a", "text"), node("b", "image")),
-                "edges", List.of(Map.of("id", "e1", "source", "a", "target", "b"),
-                        Map.of("id", "e2", "source", "b", "target", "a")));
+        Map<String, Object> document = ImmutableMap.of("schema", 1,
+                "nodes", ImmutableList.of(node("a", "text"), node("b", "image")),
+                "edges", ImmutableList.of(ImmutableMap.of("id", "e1", "source", "a", "target", "b"),
+                        ImmutableMap.of("id", "e2", "source", "b", "target", "a")));
 
         assertServiceException(() -> AiDramaCanvasServiceImpl.validateCanvasDocument(JsonUtils.parseTree(
                 JsonUtils.toJsonString(document))), DRAMA_CANVAS_INVALID, "连线不能形成循环");
@@ -83,9 +84,9 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testValidateCanvasDocument_edgeToGroup() {
-        Map<String, Object> document = Map.of("schema", 1,
-                "nodes", List.of(node("a", "text"), node("g", "group")),
-                "edges", List.of(Map.of("id", "e1", "source", "a", "target", "g")));
+        Map<String, Object> document = ImmutableMap.of("schema", 1,
+                "nodes", ImmutableList.of(node("a", "text"), node("g", "group")),
+                "edges", ImmutableList.of(ImmutableMap.of("id", "e1", "source", "a", "target", "g")));
 
         assertServiceException(() -> AiDramaCanvasServiceImpl.validateCanvasDocument(JsonUtils.parseTree(
                 JsonUtils.toJsonString(document))), DRAMA_CANVAS_INVALID, "连线端点无效");
@@ -102,7 +103,7 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setProjectId(PROJECT_ID);
         reqVO.setNodeId("a");
         reqVO.setRevision(0L);
-        reqVO.setDocument(Map.of("schema", 1));
+        reqVO.setDocument(ImmutableMap.of("schema", 1));
 
         assertServiceException(() -> canvasService.saveDirectorMy(USER_ID, reqVO), DRAMA_DIRECTOR_INVALID,
                 "预演节点不在画布中，请先保存画布");
@@ -136,8 +137,8 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
         public void testSaveCanvasMy() {
             // 准备参数：首次保存、再次保存的文档
             Map<String, Object> firstDocument = document();
-            Map<String, Object> secondDocument = Map.of("schema", 1,
-                    "nodes", List.of(node("a", "text"), node("b", "previs"), node("c", "image")), "edges", List.of());
+            Map<String, Object> secondDocument = ImmutableMap.of("schema", 1,
+                    "nodes", ImmutableList.of(node("a", "text"), node("b", "previs"), node("c", "image")), "edges", ImmutableList.of());
 
             // 调用：首次保存
             Long firstRevision = canvasService.saveCanvasMy(USER_ID, canvasReqVO(0L, firstDocument));
@@ -206,12 +207,12 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
     // ========== 工具 ==========
 
     private static Map<String, Object> document() {
-        return Map.of("schema", 1, "nodes", List.of(node("a", "text"), node("b", "previs")),
-                "edges", List.of(Map.of("id", "e1", "source", "a", "target", "b")));
+        return ImmutableMap.of("schema", 1, "nodes", ImmutableList.of(node("a", "text"), node("b", "previs")),
+                "edges", ImmutableList.of(ImmutableMap.of("id", "e1", "source", "a", "target", "b")));
     }
 
     private static Map<String, Object> node(String id, String kind) {
-        return Map.of("id", id, "kind", kind, "data", Map.of(), "position", Map.of("x", 0, "y", 0));
+        return ImmutableMap.of("id", id, "kind", kind, "data", ImmutableMap.of(), "position", ImmutableMap.of("x", 0, "y", 0));
     }
 
     private static AiDramaCanvasSaveReqVO canvasReqVO(Long revision, Map<String, Object> document) {
@@ -238,10 +239,10 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
      * 构建最小的有效导演台文档：没有场景对象，只有第 0 帧的机位
      */
     private static Map<String, Object> directorDocument(int duration) {
-        Map<String, Object> cameraKey = Map.of("frame", 0, "position", List.of(0, 1, 5), "target", List.of(0, 1, 0),
+        Map<String, Object> cameraKey = ImmutableMap.of("frame", 0, "position", ImmutableList.of(0, 1, 5), "target", ImmutableList.of(0, 1, 0),
                 "fov", 50, "roll", 0);
-        return Map.of("schema", 1, "fps", 24, "duration", duration, "aspect", "16:9", "objects", List.of(),
-                "camera", Map.of("keys", List.of(cameraKey)));
+        return ImmutableMap.of("schema", 1, "fps", 24, "duration", duration, "aspect", "16:9", "objects", ImmutableList.of(),
+                "camera", ImmutableMap.of("keys", ImmutableList.of(cameraKey)));
     }
 
 }

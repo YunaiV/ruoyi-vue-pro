@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.tool.knowledge;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.controller.admin.knowledge.vo.chunk.AiKnowledgeChunkSearchRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
@@ -8,6 +9,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.AiKnowledgeSearchService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,9 +67,9 @@ public class AiKnowledgeSearchToolProviderTest {
 
         kb1 = new AiKnowledgeDO().setId(1L).setName("产品手册").setDescription("产品使用说明").setStatus(0);
         kb2 = new AiKnowledgeDO().setId(2L).setName("运维手册").setStatus(0);
-        agent = AiAgentDO.builder().userId(USER_ID).knowledgeEnabled(true).knowledgeBaseIds(List.of(1L, 2L)).build();
+        agent = AiAgentDO.builder().userId(USER_ID).knowledgeEnabled(true).knowledgeBaseIds(ImmutableList.of(1L, 2L)).build();
         context = buildContext(agent);
-        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(List.of(kb1, kb2));
+        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(ImmutableList.of(kb1, kb2));
         when(searchService.resolveSearchConfig(any(), any())).thenReturn(new AiKnowledgeDO.SearchConfig().setTopK(5));
     }
 
@@ -91,7 +93,7 @@ public class AiKnowledgeSearchToolProviderTest {
     }
 
     private void mockSearch(Long knowledgeId, AiKnowledgeChunkSearchRespVO.Item... items) {
-        AiKnowledgeChunkSearchRespVO resp = new AiKnowledgeChunkSearchRespVO().setList(List.of(items));
+        AiKnowledgeChunkSearchRespVO resp = new AiKnowledgeChunkSearchRespVO().setList(ImmutableList.copyOf(items));
         when(searchService.searchKnowledgeChunk(argThatKnowledge(knowledgeId))).thenReturn(resp);
     }
 
@@ -112,7 +114,7 @@ public class AiKnowledgeSearchToolProviderTest {
         agent.setKnowledgeEnabled(false);
         assertTrue(provider.getToolCallbacks(context).isEmpty());
 
-        agent.setKnowledgeEnabled(true).setKnowledgeBaseIds(List.of());
+        agent.setKnowledgeEnabled(true).setKnowledgeBaseIds(ImmutableList.of());
         assertTrue(provider.getToolCallbacks(context).isEmpty());
 
         agent.setKnowledgeBaseIds(null);
@@ -123,7 +125,7 @@ public class AiKnowledgeSearchToolProviderTest {
     @Test
     public void testRegister_notRegisteredWhenIntersectionEmpty() {
         // 绑定的库都已停用、下架或不可读：交集为空，不注册
-        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(List.of());
+        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(ImmutableList.of());
         assertTrue(provider.getToolCallbacks(context).isEmpty());
     }
 
@@ -139,7 +141,7 @@ public class AiKnowledgeSearchToolProviderTest {
         assertTrue(callback.getToolDefinition().inputSchema().contains("knowledge_ids"));
         assertTrue(callback.getToolDefinition().inputSchema().contains("top_k"));
         // 授权按会话用户计算
-        verify(knowledgeService, atLeastOnce()).getUsableKnowledgeList(eq(List.of(1L, 2L)), eq(USER_ID));
+        verify(knowledgeService, atLeastOnce()).getUsableKnowledgeList(eq(ImmutableList.of(1L, 2L)), eq(USER_ID));
     }
 
     // ========== 参数与范围 ==========
@@ -265,8 +267,8 @@ public class AiKnowledgeSearchToolProviderTest {
         assertTrue(second.contains("丙内容"));
         // 引用只登记新分段
         assertEquals(3, collected.size());
-        assertEquals(13L, collected.get(2).id());
-        assertEquals("手册.pdf", collected.get(2).documentName());
+        assertEquals(13L, collected.get(2).getId());
+        assertEquals("手册.pdf", collected.get(2).getDocumentName());
     }
 
     @Test
@@ -290,7 +292,7 @@ public class AiKnowledgeSearchToolProviderTest {
         String result = register().call("{\"query\":\"问题\",\"knowledge_ids\":[1]}");
 
         assertTrue(result.indexOf("前文") < result.indexOf("命中") && result.indexOf("命中") < result.indexOf("后文"));
-        assertEquals("命中", collected.get(0).content()); // 引用记命中分段，不含扩展内容
+        assertEquals("命中", collected.get(0).getContent()); // 引用记命中分段，不含扩展内容
     }
 
     @Test
@@ -301,7 +303,7 @@ public class AiKnowledgeSearchToolProviderTest {
 
         // 结果是纯文本，文档名原样返回，不需要转义；字符串形式的编号同样可用
         assertTrue(result.contains("- [1] a\"<b>.pdf（产品手册）\n"), result);
-        assertEquals("a\"<b>.pdf", collected.get(0).documentName()); // 引用登记保留原始名称
+        assertEquals("a\"<b>.pdf", collected.get(0).getDocumentName()); // 引用登记保留原始名称
     }
 
     // ========== 截断 ==========
@@ -310,7 +312,7 @@ public class AiKnowledgeSearchToolProviderTest {
     public void testCall_truncatesLongResultsWithNotice() {
         List<AiKnowledgeChunkSearchRespVO.Item> items = new ArrayList<>();
         for (int i = 1; i <= 5; i++) {
-            items.add(item(100L + i, 1L, ("内容" + i).repeat(400), 0.9 - i * 0.01)); // 每条约 2400 字
+            items.add(item(100L + i, 1L, StrUtil.repeat(("内容" + i), 400), 0.9 - i * 0.01)); // 每条约 2400 字
         }
         mockSearch(1L, items.toArray(new AiKnowledgeChunkSearchRespVO.Item[0]));
 
@@ -324,7 +326,7 @@ public class AiKnowledgeSearchToolProviderTest {
 
     @Test
     public void testCall_singleHugeChunkTruncated() {
-        mockSearch(1L, item(11L, 1L, "字".repeat(20000), 0.9));
+        mockSearch(1L, item(11L, 1L, StrUtil.repeat("字", 20000), 0.9));
         String result = register().call("{\"query\":\"问题\",\"knowledge_ids\":[1]}");
         assertTrue(result.contains("内容过长已截断"));
         assertTrue(result.length() < 7000);
@@ -369,20 +371,20 @@ public class AiKnowledgeSearchToolProviderTest {
         ToolCallback callback = register();
 
         // 注册后，库 2 被停用 / 下架：调用时重新计算范围，即时生效
-        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(List.of(kb1));
+        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(ImmutableList.of(kb1));
         String result = callback.call("{\"query\":\"问题\"}");
         assertTrue(result.contains("产品内容"));
         assertFalse(result.contains("运维内容"));
         assertTrue(callback.call("{\"query\":\"问题\",\"knowledge_ids\":[2]}").contains("不在可检索的范围内"));
 
         // 全部失去授权
-        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(List.of());
+        when(knowledgeService.getUsableKnowledgeList(anyCollection(), eq(USER_ID))).thenReturn(ImmutableList.of());
         assertTrue(callback.call("{\"query\":\"问题\"}").contains("当前没有可检索的知识库"));
     }
 
     @Test
     public void testSystemPrompt() {
-        assertNull(provider.getSystemPrompt(context, List.of()));
+        assertNull(provider.getSystemPrompt(context, ImmutableList.of()));
         assertTrue(provider.getSystemPrompt(context, provider.getToolCallbacks(context)).contains("knowledge_search"));
     }
 

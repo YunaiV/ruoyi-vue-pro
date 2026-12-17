@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.channel.sender;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiWebhookChannelConfig;
@@ -58,7 +59,7 @@ public class AiWebhookChannelSenderTest {
         server.createContext("/", exchange -> {
             requestCount.incrementAndGet();
             requestUri.set(exchange.getRequestURI().toString());
-            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            requestBody.set(new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8));
             if (responseLocation != null) {
                 exchange.getResponseHeaders().add("Location", responseLocation);
             }
@@ -102,7 +103,7 @@ public class AiWebhookChannelSenderTest {
 
         assertServiceException(() -> feishuSender.buildConfig(config(null, null)),
                 CHANNEL_CONFIG_INVALID, "Webhook 地址不能为空");
-        assertServiceException(() -> feishuSender.buildConfig(config(baseUrl + "/hook", "s".repeat(256))),
+        assertServiceException(() -> feishuSender.buildConfig(config(baseUrl + "/hook", StrUtil.repeat("s", 256))),
                 CHANNEL_CONFIG_INVALID, "加签密钥长度不能超过 255 个字符");
     }
 
@@ -213,7 +214,7 @@ public class AiWebhookChannelSenderTest {
     @Test
     public void testWeCom_truncate() {
         // 企业微信文本不超过 2048 字节：超出时截断
-        weComSender.send(config(baseUrl + "/send?key=key-1", null), null, "芋".repeat(2000));
+        weComSender.send(config(baseUrl + "/send?key=key-1", null), null, StrUtil.repeat("芋", 2000));
 
         String content = JsonUtils.parseTree(requestBody.get()).get("text").get("content").asText();
         assertTrue(content.getBytes(StandardCharsets.UTF_8).length <= 2048);

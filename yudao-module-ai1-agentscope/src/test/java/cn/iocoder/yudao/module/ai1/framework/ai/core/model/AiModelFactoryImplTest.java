@@ -1,11 +1,14 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpServer;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.GenerateOptions;
@@ -14,6 +17,8 @@ import io.agentscope.core.model.transport.HttpRequest;
 import io.agentscope.core.model.transport.HttpResponse;
 import io.agentscope.core.model.transport.HttpTransport;
 import io.agentscope.core.model.transport.HttpTransportFactory;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class AiModelFactoryImplTest {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final List<Msg> MESSAGES = List.of(AiChatUtils.buildUserMsg("你好"));
+    private static final List<Msg> MESSAGES = ImmutableList.of(AiChatUtils.buildUserMsg("你好"));
 
     private final AiModelFactoryImpl modelFactory = new AiModelFactoryImpl();
 
@@ -154,9 +159,9 @@ public class AiModelFactoryImplTest {
             String url = "http://127.0.0.1:" + server.getAddress().getPort();
             String apiKey = "fake-" + IdUtil.fastSimpleUUID();
             Model defaultVersion = modelFactory.getOrCreateChatModel(AiPlatformEnum.ANTHROPIC, apiKey, url,
-                    Map.of("X-Trace", "trace-{session}"), 5L);
+                    ImmutableMap.of("X-Trace", "trace-{session}"), 5L);
             Model customVersion = modelFactory.getOrCreateChatModel(AiPlatformEnum.ANTHROPIC, apiKey, url,
-                    Map.of("anthropic-version", "2023-06-01"), null);
+                    ImmutableMap.of("anthropic-version", "2023-06-01"), null);
             Map<String, Object> thinking = new LinkedHashMap<>();
             thinking.put(AiReasoningUtils.ANTHROPIC_THINKING_TYPE, AiReasoningUtils.ANTHROPIC_THINKING_ENABLED);
             thinking.put(AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS, 1024);
@@ -210,7 +215,7 @@ public class AiModelFactoryImplTest {
             String url = "http://127.0.0.1:" + server.getAddress().getPort();
             Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.ANTHROPIC, "fake-" + IdUtil.fastSimpleUUID(),
                     url, null, null);
-            List<String> models = List.of("claude-a", "claude-b", "claude-c", "claude-a", "claude-b", "claude-c");
+            List<String> models = ImmutableList.of("claude-a", "claude-b", "claude-c", "claude-a", "claude-b", "claude-c");
 
             // 调用：并发发送
             List<String> texts = Flux.fromIterable(models)
@@ -223,7 +228,7 @@ public class AiModelFactoryImplTest {
             assertEquals(6, requests.size());
             Map<String, Integer> counts = new TreeMap<>();
             requests.forEach(request -> counts.merge(request.body().path("model").asText(), 1, Integer::sum));
-            assertEquals(Map.of("claude-a", 2, "claude-b", 2, "claude-c", 2), counts);
+            assertEquals(ImmutableMap.of("claude-a", 2, "claude-b", 2, "claude-c", 2), counts);
         } finally {
             server.stop(0);
         }
@@ -264,7 +269,7 @@ public class AiModelFactoryImplTest {
     private static HttpServer startAnthropicServer(List<RecordedRequest> requests) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
-            byte[] body = exchange.getRequestBody().readAllBytes();
+            byte[] body = IoUtil.readBytes(exchange.getRequestBody(), false);
             Map<String, String> headers = new HashMap<>();
             exchange.getRequestHeaders().forEach((name, values) -> headers.put(name.toLowerCase(Locale.ROOT), values.get(0)));
             requests.add(new RecordedRequest(exchange.getRequestURI().getPath(), headers,
@@ -305,7 +310,13 @@ public class AiModelFactoryImplTest {
      * @param headers 请求 Header，名称小写
      * @param body    请求体
      */
-    private record RecordedRequest(String path, Map<String, String> headers, JsonNode body) {
+    @Value
+    @Accessors(fluent = true)
+    private static class RecordedRequest {
+
+        String path;
+        Map<String, String> headers;
+        JsonNode body;
 
         String header(String name) {
             return headers.get(name);

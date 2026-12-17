@@ -7,6 +7,8 @@ import io.agentscope.core.model.ChatResponse;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
 import io.agentscope.core.model.ToolSchema;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -69,7 +71,13 @@ public class ModelRoutingChatModel extends DelegatingChatModel {
      * @param modelName 型号
      * @param thinking  是否开启思考：只有通义区分，其余平台为 false
      */
-    public record ClientKey(String modelName, boolean thinking) {
+    @Value
+    @Accessors(fluent = true)
+    public static class ClientKey {
+
+        String modelName;
+        boolean thinking;
+
     }
 
 }

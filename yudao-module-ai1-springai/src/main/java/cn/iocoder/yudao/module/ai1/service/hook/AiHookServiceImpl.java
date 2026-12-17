@@ -11,8 +11,8 @@ import cn.iocoder.yudao.module.ai1.controller.admin.hook.vo.AiHookSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.hook.AiHookDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.hook.AiHookMapper;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiGroovyScriptExecutor;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.groovy.AiGroovyScriptExecutor;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiScriptExecutor;
 import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;
 import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
@@ -44,7 +44,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
  * 1. 内置 Hook：类型为 {@link AiScriptTypeEnum#BEAN}，实现 {@link AiAgentHook} 的 Spring Bean。表是按租户隔离的，所以不在启动时同步，
  *    而是在查询分页、可选列表时把当前租户缺少的内置 Hook 补进表里；只能开启、停用
  * 2. 自定义 Hook：类型为 {@link AiScriptTypeEnum#GROOVY}，一个实现 {@link AiAgentHook} 的 Groovy 脚本，与自定义工具共用 {@link AiGroovyScriptExecutor}，
- *    与宿主同一个 JVM、没有隔离；需要平台开启 yudao.ai1.custom-tool.java-enabled
+ *    与宿主同一个 JVM、没有隔离；需要平台开启 yudao.ai1.custom-tool.groovy-enabled
  * 3. 执行：每个 Hook 的每次调用都在 {@link AiScriptExecutor} 的执行线程里进行，沿用自定义工具的超时时间；其它类型拒绝加载
  *
  * @author 芋道源码
@@ -74,11 +74,12 @@ public class AiHookServiceImpl implements AiHookService {
 
     @Override
     public Long createHook(AiHookSaveReqVO createReqVO) {
-        // 1. 校验
-        // TODO @AI：拆散 1.1 1.2 1.3
+        // 1.1 校验平台已开启 Groovy 脚本
         groovyScriptExecutor.validateEnabled();
+        // 1.2 校验名称唯一
         AiHookDO hook = buildCustomHook(createReqVO).setId(null);
         validateHookNameUnique(null, hook.getName());
+        // 1.3 校验脚本可编译，并实现 AiAgentHook
         validateScript(hook.getScriptCode());
 
         // 2. 插入
@@ -88,12 +89,14 @@ public class AiHookServiceImpl implements AiHookService {
 
     @Override
     public void updateHook(AiHookSaveReqVO updateReqVO) {
-        // 1. 校验：内置 Hook 由系统同步，不能修改
-        // TODO @AI：拆散 1.1 1.2 1.3
+        // 1.1 校验存在：内置 Hook 由系统同步，不能修改
         validateCustomHookExists(updateReqVO.getId());
+        // 1.2 校验平台已开启 Groovy 脚本
         groovyScriptExecutor.validateEnabled();
+        // 1.3 校验名称唯一
         AiHookDO updateObj = buildCustomHook(updateReqVO);
         validateHookNameUnique(updateReqVO.getId(), updateObj.getName());
+        // 1.4 校验脚本可编译，并实现 AiAgentHook
         validateScript(updateObj.getScriptCode());
 
         // 2. 更新：说明显式写入，允许置空
@@ -216,9 +219,8 @@ public class AiHookServiceImpl implements AiHookService {
             if (classNames.contains(clazz.getName())) {
                 continue;
             }
-            // TODO @AI：不考虑最大长度，简单点；不会超过的；
             hookMapper.insert(new AiHookDO().setName(clazz.getSimpleName()).setType(AiScriptTypeEnum.BEAN.getType())
-                    .setDescription(StrUtil.maxLength(builtinHook.getDescription(), 500)).setClassName(clazz.getName())
+                    .setDescription(builtinHook.getDescription()).setClassName(clazz.getName())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
         }
     }

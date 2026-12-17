@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
@@ -216,7 +217,7 @@ public class AiAskQuestionUtils {
         Msg toolResponseMessage = Msg.builder().role(MsgRole.TOOL).name(ask.getToolName())
                 .content(ToolResultBlock.of(ask.getToolCallId(), ask.getToolName(),
                         TextBlock.builder().text(buildToolResponse(ask)).build())).build();
-        return List.of(assistantMessage, toolResponseMessage);
+        return ImmutableList.of(assistantMessage, toolResponseMessage);
     }
 
     /**

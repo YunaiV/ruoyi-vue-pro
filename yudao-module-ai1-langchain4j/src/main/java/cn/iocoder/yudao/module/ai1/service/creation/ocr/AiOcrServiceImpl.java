@@ -17,7 +17,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrImage;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrPrompt;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
-import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
+import cn.iocoder.yudao.module.ai1.util.AiFileTypeUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -53,7 +53,7 @@ public class AiOcrServiceImpl implements AiOcrService {
     public AiOcrDO recognizeOcr(Long userId, AiOcrRecognizeReqVO reqVO) {
         // 1.1 下载图片：私有存储时使用预签名地址下载；不限制大小、类型，由识别服务判断
         byte[] content = HttpUtil.downloadBytes(fileApi.presignGetUrlQuietly(reqVO.getFileUrl()));
-        String mimeType = FileTypeUtils.getMineType(content);
+        String mimeType = AiFileTypeUtils.getMineType(content);
         // 1.2 校验模型：模型、密钥的状态、类型、平台，以及密钥格式
         AiModelDO model = modelService.validateModel(reqVO.getModelId());
         OcrModel ocrModel = modelService.getOcrModel(model.getId());

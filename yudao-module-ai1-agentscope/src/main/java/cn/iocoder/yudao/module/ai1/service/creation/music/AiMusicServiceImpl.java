@@ -29,7 +29,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
-import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
+import cn.iocoder.yudao.module.ai1.util.AiFileTypeUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
@@ -184,7 +184,7 @@ public class AiMusicServiceImpl implements AiMusicService {
         // 1.1 校验音频：按文件内容识别类型，只接受 mp3、wav；私有存储时使用预签名地址
         String accessUrl = fileApi.presignGetUrlQuietly(reqVO.getFileUrl());
         byte[] content = HttpUtil.downloadBytes(accessUrl);
-        if (!UPLOAD_AUDIO_TYPES.contains(FileTypeUtils.getMineType(content))) {
+        if (!UPLOAD_AUDIO_TYPES.contains(AiFileTypeUtils.getMineType(content))) {
             throw exception(MUSIC_UPLOAD_FILE_INVALID);
         }
         // 1.2 校验模型与其当前密钥

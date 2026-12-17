@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph.Nod
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableList;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Value;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
@@ -549,7 +551,7 @@ public class AiWorkflowRunGraphValidator {
                                              List<AiWorkflowGraphError> errors) {
         // 1. 唯一时返回
         List<String> ids = nodeMap.values().stream().filter(node -> type.getType().equals(node.getType()))
-                .map(Node::getId).toList();
+                .map(Node::getId).collect(Collectors.toList());
         if (ids.size() == 1) {
             return ids.get(0);
         }
@@ -602,7 +604,7 @@ public class AiWorkflowRunGraphValidator {
         }
 
         // 4. 所有节点从开始节点可达，并且能到达结束节点
-        Set<String> reachableIds = traverse(startId, id -> outgoingMap.get(id).stream().map(Edge::getTarget).toList());
+        Set<String> reachableIds = traverse(startId, id -> outgoingMap.get(id).stream().map(Edge::getTarget).collect(Collectors.toList()));
         Set<String> toEndIds = traverse(endId, incomingMap::get);
         for (String id : nodeMap.keySet()) {
             if (!reachableIds.contains(id)) {
@@ -657,7 +659,7 @@ public class AiWorkflowRunGraphValidator {
     private static Set<String> traverse(String fromId, Function<String, List<String>> nextFunction) {
         // 每个节点只访问一次
         Set<String> visitedIds = new HashSet<>();
-        Deque<String> queue = new ArrayDeque<>(List.of(fromId));
+        Deque<String> queue = new ArrayDeque<>(ImmutableList.of(fromId));
         while (!queue.isEmpty()) {
             String id = queue.poll();
             if (visitedIds.add(id)) {
@@ -806,10 +808,16 @@ public class AiWorkflowRunGraphValidator {
                                            Map<String, Node> nodeMap, List<AiWorkflowGraphError> errors) {
         ConfigChecker checker = new ConfigChecker(node, referableIds, nodeMap, errors);
         switch (AiWorkflowNodeTypeEnum.valueOfType(node.getType())) {
-            case START -> validateStartConfig(checker);
-            case END -> validateEndConfig(checker);
-            case TEMPLATE -> checker.requireReferences(CONFIG_TEMPLATE, "模板内容", true);
-            case LLM -> {
+            case START:
+                validateStartConfig(checker);
+                break;
+            case END:
+                validateEndConfig(checker);
+                break;
+            case TEMPLATE:
+                checker.requireReferences(CONFIG_TEMPLATE, "模板内容", true);
+                break;
+            case LLM:
                 checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
                         .optionalReferences(CONFIG_SYSTEM_PROMPT, "系统提示词")
                         .requireReferences(CONFIG_USER_PROMPT, "用户提示词", false)
@@ -818,8 +826,8 @@ public class AiWorkflowRunGraphValidator {
                         .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(LLM_MAX_TIMEOUT_SECONDS), true)
                         .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
                 validateStructuredOutputConfig(checker);
-            }
-            case KNOWLEDGE -> {
+                break;
+            case KNOWLEDGE: {
                 checker.requirePositiveLong(CONFIG_KNOWLEDGE_ID, "知识库")
                         .requireReferences(CONFIG_QUERY, "检索内容", false)
                         .optionalNumber(CONFIG_TOP_K, "Top K", BigDecimal.ONE, BigDecimal.valueOf(20), true)
@@ -830,9 +838,14 @@ public class AiWorkflowRunGraphValidator {
                 }
                 checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(KNOWLEDGE_MAX_TIMEOUT_SECONDS), true)
                         .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
+                break;
             }
-            case CONDITION -> validateConditionConfig(checker, outgoing);
-            case INTENT -> validateIntentConfig(checker, outgoing);
+            case CONDITION:
+                validateConditionConfig(checker, outgoing);
+                break;
+            case INTENT:
+                validateIntentConfig(checker, outgoing);
+                break;
         }
         // HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图，创作类节点，以及 MCP 工具、工具、消息推送
         validateExtNodeConfig(checker);
@@ -930,10 +943,11 @@ public class AiWorkflowRunGraphValidator {
         if (value == null) {
             return;
         }
-        if (!(value instanceof JSONObject structuredOutput)) {
+        if (!(value instanceof JSONObject)) {
             checker.error(CONFIG_STRUCTURED_OUTPUT, "结构化输出格式不正确");
             return;
         }
+        JSONObject structuredOutput = (JSONObject) value;
         Object enabled = structuredOutput.get(CONFIG_ENABLED);
         if (enabled != null && !(enabled instanceof Boolean)) {
             checker.error(CONFIG_STRUCTURED_OUTPUT + "." + CONFIG_ENABLED, "结构化输出的开关必须是布尔值");
@@ -962,10 +976,11 @@ public class AiWorkflowRunGraphValidator {
                 .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(INTENT_MAX_TIMEOUT_SECONDS), true)
                 .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
         // 2.1 至少一个意图
-        if (!(checker.getConfig().get(CONFIG_INTENTS) instanceof JSONArray intents) || intents.isEmpty()) {
+        if (!(checker.getConfig().get(CONFIG_INTENTS) instanceof JSONArray) || ((JSONArray) checker.getConfig().get(CONFIG_INTENTS)).isEmpty()) {
             checker.error(CONFIG_INTENTS, "至少需要一个意图");
             return;
         }
+        JSONArray intents = (JSONArray) checker.getConfig().get(CONFIG_INTENTS);
         if (intents.size() > INTENT_MAX_COUNT) {
             checker.error(CONFIG_INTENTS, "意图最多 " + INTENT_MAX_COUNT + " 个");
             return;
@@ -974,12 +989,13 @@ public class AiWorkflowRunGraphValidator {
         Set<String> names = new HashSet<>();
         for (int i = 0; i < intents.size(); i++) {
             String intentPath = CONFIG_INTENTS + "[" + i + "]";
-            if (!(intents.get(i) instanceof JSONObject intent)) {
+            if (!(intents.get(i) instanceof JSONObject)) {
                 checker.error(intentPath, "意图格式不正确");
                 continue;
             }
+            JSONObject intent = (JSONObject) intents.get(i);
             // 2.2 意图编号：格式合法、不是 default、不重复；每个意图对应一个出口 case:意图编号
-            String intentId = intent.get(CONFIG_CASE_ID) instanceof String idText ? idText : null;
+            String intentId = intent.get(CONFIG_CASE_ID) instanceof String ? ((String) intent.get(CONFIG_CASE_ID)) : null;
             if (StrUtil.isBlank(intentId) || !ID_PATTERN.matcher(intentId).matches()
                     || AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT.equals(intentId)) {
                 checker.error(intentPath + "." + CONFIG_CASE_ID, "意图编号只能包含字母、数字、下划线、中划线，且不能是 default");
@@ -987,7 +1003,7 @@ public class AiWorkflowRunGraphValidator {
                 checker.error(intentPath + "." + CONFIG_CASE_ID, "意图编号(" + intentId + ")重复");
             }
             // 2.3 意图名称：非空、不超长、不重复
-            String name = intent.get(CONFIG_NAME) instanceof String nameText ? nameText.trim() : null;
+            String name = intent.get(CONFIG_NAME) instanceof String ? ((String) intent.get(CONFIG_NAME)).trim() : null;
             if (StrUtil.isEmpty(name)) {
                 checker.error(intentPath + "." + CONFIG_NAME, "意图名称不能为空");
             } else if (name.length() > INTENT_NAME_MAX_LENGTH) {
@@ -1131,15 +1147,17 @@ public class AiWorkflowRunGraphValidator {
     private static void validateLoopOutputs(ConfigChecker checker) {
         validateNameValueList(checker, CONFIG_OUTPUTS, "输出", AiWorkflowRunGraphValidator::validateLoopOutputName);
         // 值必填：值为空时每轮只会收集到 null，下游拿到全是 null 的数组；名称为空、值不是文本的已在上面报错
-        if (!(checker.getConfig().get(CONFIG_OUTPUTS) instanceof JSONArray outputs)) {
+        if (!(checker.getConfig().get(CONFIG_OUTPUTS) instanceof JSONArray)) {
             return;
         }
+        JSONArray outputs = (JSONArray) checker.getConfig().get(CONFIG_OUTPUTS);
         for (int i = 0; i < outputs.size(); i++) {
-            if (!(outputs.get(i) instanceof JSONObject output) || StrUtil.isBlank(output.getString(CONFIG_NAME))) {
+            if (!(outputs.get(i) instanceof JSONObject) || StrUtil.isBlank(((JSONObject) outputs.get(i)).getString(CONFIG_NAME))) {
                 continue;
             }
+            JSONObject output = (JSONObject) outputs.get(i);
             Object value = output.get(CONFIG_VALUE);
-            if (value == null || (value instanceof String text && StrUtil.isBlank(text))) {
+            if (value == null || (value instanceof String && StrUtil.isBlank(((String) value)))) {
                 checker.error(CONFIG_OUTPUTS + "[" + i + "]." + CONFIG_VALUE, "输出(" + output.getString(CONFIG_NAME) + ")的值不能为空");
             }
         }
@@ -1423,22 +1441,25 @@ public class AiWorkflowRunGraphValidator {
      */
     private static void validateEndConfig(ConfigChecker checker) {
         // 1. 至少一个输出
-        if (!(checker.getConfig().get(CONFIG_OUTPUTS) instanceof JSONArray outputs) || outputs.isEmpty()) {
+        if (!(checker.getConfig().get(CONFIG_OUTPUTS) instanceof JSONArray) || ((JSONArray) checker.getConfig().get(CONFIG_OUTPUTS)).isEmpty()) {
             checker.error(CONFIG_OUTPUTS, "至少需要一个输出");
             return;
         }
+        JSONArray outputs = (JSONArray) checker.getConfig().get(CONFIG_OUTPUTS);
         // 2. 逐个输出：名称非空、不重复，值中的引用合法
         Set<String> names = new HashSet<>();
         for (int i = 0; i < outputs.size(); i++) {
             String outputPath = CONFIG_OUTPUTS + "[" + i + "]";
-            if (!(outputs.get(i) instanceof JSONObject output) || StrUtil.isBlank(output.getString(CONFIG_NAME))) {
+            if (!(outputs.get(i) instanceof JSONObject) || StrUtil.isBlank(((JSONObject) outputs.get(i)).getString(CONFIG_NAME))) {
                 checker.error(outputPath + "." + CONFIG_NAME, "输出缺少名称");
                 continue;
             }
+            JSONObject output = (JSONObject) outputs.get(i);
             if (!names.add(output.getString(CONFIG_NAME))) {
                 checker.error(outputPath + "." + CONFIG_NAME, "输出名称(" + output.getString(CONFIG_NAME) + ")重复");
             }
-            if (output.get(CONFIG_VALUE) instanceof String value) {
+            if (output.get(CONFIG_VALUE) instanceof String) {
+                String value = (String) output.get(CONFIG_VALUE);
                 checker.references(outputPath + "." + CONFIG_VALUE, value);
             }
         }
@@ -1452,17 +1473,19 @@ public class AiWorkflowRunGraphValidator {
      */
     private static void validateConditionConfig(ConfigChecker checker, List<Edge> outgoing) {
         // 1.1 至少一个分支
-        if (!(checker.getConfig().get(CONFIG_CASES) instanceof JSONArray cases) || cases.isEmpty()) {
+        if (!(checker.getConfig().get(CONFIG_CASES) instanceof JSONArray) || ((JSONArray) checker.getConfig().get(CONFIG_CASES)).isEmpty()) {
             checker.error(CONFIG_CASES, "至少需要一个分支");
             return;
         }
+        JSONArray cases = (JSONArray) checker.getConfig().get(CONFIG_CASES);
         Set<String> handles = new LinkedHashSet<>();
         for (int i = 0; i < cases.size(); i++) {
             String casePath = CONFIG_CASES + "[" + i + "]";
-            if (!(cases.get(i) instanceof JSONObject caseObj)) {
+            if (!(cases.get(i) instanceof JSONObject)) {
                 checker.error(casePath, "分支格式不正确");
                 continue;
             }
+            JSONObject caseObj = (JSONObject) cases.get(i);
             // 1.2 分支编号：格式合法、不是 default、不重复；每个分支对应一个出口 case:分支编号
             String caseId = caseObj.getString(CONFIG_CASE_ID);
             if (StrUtil.isBlank(caseId) || !ID_PATTERN.matcher(caseId).matches()
@@ -1477,18 +1500,20 @@ public class AiWorkflowRunGraphValidator {
                 checker.error(casePath + "." + CONFIG_CASE_LOGIC, "逻辑只能是 AND 或 OR");
             }
             // 2.1 至少一个条件
-            if (!(caseObj.get(CONFIG_CASE_CONDITIONS) instanceof JSONArray conditions) || conditions.isEmpty()) {
+            if (!(caseObj.get(CONFIG_CASE_CONDITIONS) instanceof JSONArray) || ((JSONArray) caseObj.get(CONFIG_CASE_CONDITIONS)).isEmpty()) {
                 checker.error(casePath + "." + CONFIG_CASE_CONDITIONS, "分支至少需要一个条件");
                 continue;
             }
+            JSONArray conditions = (JSONArray) caseObj.get(CONFIG_CASE_CONDITIONS);
             for (int j = 0; j < conditions.size(); j++) {
                 String conditionPath = casePath + "." + CONFIG_CASE_CONDITIONS + "[" + j + "]";
-                if (!(conditions.get(j) instanceof JSONObject condition)) {
+                if (!(conditions.get(j) instanceof JSONObject)) {
                     checker.error(conditionPath, "条件格式不正确");
                     continue;
                 }
+                JSONObject condition = (JSONObject) conditions.get(j);
                 // 2.2 左值：非空，引用合法
-                String left = condition.get(CONFIG_CONDITION_LEFT) instanceof String leftStr ? leftStr : null;
+                String left = condition.get(CONFIG_CONDITION_LEFT) instanceof String ? ((String) condition.get(CONFIG_CONDITION_LEFT)) : null;
                 if (StrUtil.isBlank(left)) {
                     checker.error(conditionPath + "." + CONFIG_CONDITION_LEFT, "条件的左值不能为空");
                 }
@@ -1502,7 +1527,8 @@ public class AiWorkflowRunGraphValidator {
                     checker.error(conditionPath + "." + CONFIG_CONDITION_RIGHT, "条件的右值不能为空");
                 }
                 // 2.4 右值：引用合法
-                if (condition.get(CONFIG_CONDITION_RIGHT) instanceof String right) {
+                if (condition.get(CONFIG_CONDITION_RIGHT) instanceof String) {
+                    String right = (String) condition.get(CONFIG_CONDITION_RIGHT);
                     checker.references(conditionPath + "." + CONFIG_CONDITION_RIGHT, right);
                 }
             }
@@ -1598,10 +1624,11 @@ public class AiWorkflowRunGraphValidator {
          */
         String requireString(String field, String fieldName, boolean allowBlank) {
             Object value = getConfig().get(field);
-            if (!(value instanceof String text) || (!allowBlank && StrUtil.isBlank(text))) {
+            if (!(value instanceof String) || (!allowBlank && StrUtil.isBlank(((String) value)))) {
                 error(field, fieldName + "不能为空");
                 return null;
             }
+            String text = (String) value;
             return text;
         }
 
@@ -1645,8 +1672,8 @@ public class AiWorkflowRunGraphValidator {
          */
         ConfigChecker requirePositiveLong(String field, String fieldName) {
             Object value = getConfig().get(field);
-            if (!(value instanceof Number number) || new BigDecimal(number.toString()).signum() <= 0
-                    || new BigDecimal(number.toString()).stripTrailingZeros().scale() > 0) {
+            if (!(value instanceof Number) || new BigDecimal(((Number) value).toString()).signum() <= 0
+                    || new BigDecimal(((Number) value).toString()).stripTrailingZeros().scale() > 0) {
                 error(field, fieldName + "不能为空");
             }
             return this;
@@ -1660,10 +1687,11 @@ public class AiWorkflowRunGraphValidator {
             if (value == null) {
                 return this;
             }
-            if (!(value instanceof Number number)) {
+            if (!(value instanceof Number)) {
                 error(field, fieldName + "必须是数字");
                 return this;
             }
+            Number number = (Number) value;
             BigDecimal decimal = new BigDecimal(number.toString());
             if (integer && decimal.stripTrailingZeros().scale() > 0) {
                 error(field, fieldName + "必须是整数");

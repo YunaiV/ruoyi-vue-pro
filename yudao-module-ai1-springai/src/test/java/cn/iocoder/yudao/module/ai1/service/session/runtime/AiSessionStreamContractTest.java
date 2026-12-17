@@ -34,6 +34,8 @@ import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamContra
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.ask.AiAskQuestionToolProvider;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -201,7 +203,7 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
             aiProperties.getSession().getTool().setMaxCallsPerReply(scenario.getMaxToolCalls());
         }
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
-        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(newAgent().setId(AGENT_ID)
                 .setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setName("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
@@ -295,11 +297,11 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
     private static Flux<ChatResponse> buildRound(Round round) {
         List<ChatResponse> chunks = new ArrayList<>();
         for (String reasoning : round.getReasoning()) {
-            chunks.add(new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("")
-                    .properties(Map.of(OpenAiDelegateChatModel.REASONING_CONTENT_DELTA, reasoning)).build()))));
+            chunks.add(new ChatResponse(ImmutableList.of(new Generation(AssistantMessage.builder().content("")
+                    .properties(ImmutableMap.of(OpenAiDelegateChatModel.REASONING_CONTENT_DELTA, reasoning)).build()))));
         }
         for (String text : round.getText()) {
-            chunks.add(new ChatResponse(List.of(new Generation(new AssistantMessage(text)))));
+            chunks.add(new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage(text)))));
         }
         // 最后一个 chunk：工具调用与用量
         List<AssistantMessage.ToolCall> toolCalls = new ArrayList<>();
@@ -310,7 +312,7 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
             metadata.usage(new DefaultUsage(round.getInputTokens() != null ? round.getInputTokens().intValue() : null,
                     round.getOutputTokens() != null ? round.getOutputTokens().intValue() : null));
         }
-        chunks.add(new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("")
+        chunks.add(new ChatResponse(ImmutableList.of(new Generation(AssistantMessage.builder().content("")
                 .toolCalls(toolCalls).build())), metadata.build()));
         Flux<ChatResponse> flux = Flux.fromIterable(chunks);
         return round.getError() != null ? flux.concatWith(Flux.error(new IllegalStateException(round.getError()))) : flux;
@@ -323,7 +325,8 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
                 messages.add(new RequestMessage().setRole("system").setText(message.getText()));
             } else if (message instanceof UserMessage) {
                 messages.add(new RequestMessage().setRole("user").setText(message.getText()));
-            } else if (message instanceof AssistantMessage assistantMessage) {
+            } else if (message instanceof AssistantMessage) {
+                AssistantMessage assistantMessage = (AssistantMessage) message;
                 RequestMessage item = new RequestMessage().setRole("assistant")
                         .setText(StrUtil.emptyToNull(assistantMessage.getText()));
                 if (CollUtil.isNotEmpty(assistantMessage.getToolCalls())) {
@@ -333,7 +336,8 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
                     item.setToolCalls(toolCalls);
                 }
                 messages.add(item);
-            } else if (message instanceof ToolResponseMessage toolResponseMessage) {
+            } else if (message instanceof ToolResponseMessage) {
+                ToolResponseMessage toolResponseMessage = (ToolResponseMessage) message;
                 // 一条 tool 消息可能带多个结果：按结果拆成多条，与其它制品「一个结果一条消息」的形态对齐
                 toolResponseMessage.getResponses().forEach(response -> messages.add(new RequestMessage().setRole("tool")
                         .setToolCallId(response.id()).setToolName(response.name()).setText(response.responseData())));
@@ -344,7 +348,8 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
 
     private static List<String> buildRequestTools(Prompt prompt) {
         List<String> names = new ArrayList<>();
-        if (prompt.getOptions() instanceof ToolCallingChatOptions options && options.getToolCallbacks() != null) {
+        if (prompt.getOptions() instanceof ToolCallingChatOptions && ((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks() != null) {
+            ToolCallingChatOptions options = (ToolCallingChatOptions) prompt.getOptions();
             options.getToolCallbacks().forEach(callback -> names.add(callback.getToolDefinition().name()));
         }
         Collections.sort(names);
@@ -383,6 +388,16 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
         actual.getRequestLog().put("inputTokens", requestLog.getInputTokens());
         actual.getRequestLog().put("outputTokens", requestLog.getOutputTokens());
         actual.getRequestLog().put("totalTokens", requestLog.getTotalTokens());
+    }
+
+    /**
+     * 新建 Agent：运行时直接读取的能力开关取建表默认值，与从数据库读出的 Agent 一致
+     */
+    private static AiAgentDO newAgent() {
+        return new AiAgentDO().setSkillEnabled(false).setMcpEnabled(false).setToolEnabled(false)
+                .setWorkflowEnabled(false).setKnowledgeEnabled(false).setWebSearchEnabled(false)
+                .setMemoryEnabled(false).setSubAgentEnabled(false).setSensitiveFilterEnabled(false)
+                .setCompactionEnabled(true);
     }
 
 }

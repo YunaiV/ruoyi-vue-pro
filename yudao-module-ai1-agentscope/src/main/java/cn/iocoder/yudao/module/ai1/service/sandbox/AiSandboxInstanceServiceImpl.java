@@ -1031,7 +1031,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         }
         // 3. 递归删除，不跟随符号链接：链接本身按文件删除
         try {
-            Files.walkFileTree(directory, new SimpleFileVisitor<>() {
+            Files.walkFileTree(directory, new SimpleFileVisitor<Path>() {
 
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {

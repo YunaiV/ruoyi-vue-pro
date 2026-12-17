@@ -46,7 +46,13 @@
             "questions" : [ {
               "question" : "选哪个方案？",
               "header" : "方案",
-              "options" : "…",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
               "multiSelect" : false
             } ]
           }
@@ -65,7 +71,13 @@
             "questions" : [ {
               "question" : "选哪个方案？",
               "header" : "方案",
-              "options" : "…",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
               "multiSelect" : false
             } ]
           },
@@ -122,7 +134,13 @@
             "questions" : [ {
               "question" : "选哪个方案？",
               "header" : "方案",
-              "options" : "…",
+              "options" : [ {
+                "label" : "A",
+                "description" : "快"
+              }, {
+                "label" : "B",
+                "description" : "稳"
+              } ],
               "multiSelect" : false
             } ]
           },

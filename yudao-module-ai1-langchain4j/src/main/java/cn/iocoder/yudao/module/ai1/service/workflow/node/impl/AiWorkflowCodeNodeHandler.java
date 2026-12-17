@@ -4,7 +4,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiJavaScriptExecutor;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.javascript.AiJavaScriptExecutor;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;

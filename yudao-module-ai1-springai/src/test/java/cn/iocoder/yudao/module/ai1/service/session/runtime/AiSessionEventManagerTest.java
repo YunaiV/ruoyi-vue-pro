@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -68,7 +69,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
             verify(first, never()).onCompletion(any());
 
             // 调用：会话 1 的子 Agent 结束（发布的内容经 Redis 原样送到各节点）
-            manager.publishSubAgent(1L, Map.of("sessionId", 11, "status", 20));
+            manager.publishSubAgent(1L, ImmutableMap.of("sessionId", 11, "status", 20));
             ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
             verify(topic).publish(payload.capture());
             listener.getValue().onMessage(SESSION_EVENT_TOPIC, payload.getValue());
@@ -193,7 +194,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
         when(redissonClient.getTopic(SESSION_EVENT_TOPIC, StringCodec.INSTANCE)).thenReturn(topic);
         when(topic.publish(anyString())).thenThrow(new IllegalStateException("Redis 不可用"));
         assertDoesNotThrow(() -> manager.publish(1L));
-        assertDoesNotThrow(() -> manager.publishSubAgent(1L, Map.of("sessionId", 11)));
+        assertDoesNotThrow(() -> manager.publishSubAgent(1L, ImmutableMap.of("sessionId", 11)));
     }
 
     @Test
@@ -216,7 +217,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
             first.addSubscriber(2L, other, otherTrigger);
 
             // 调用：节点 2 发布（例如子 Agent 在节点 2 结束）
-            second.publishSubAgent(1L, Map.of("sessionId", 11));
+            second.publishSubAgent(1L, ImmutableMap.of("sessionId", 11));
             // 断言：经 Redis 送达节点 1 的连接；其他会话不收到
             verify(trigger, timeout(5000)).run();
             verify(emitter).send(event("subagent_done"));

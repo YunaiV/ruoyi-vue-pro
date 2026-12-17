@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.skill.AiSkillFileMapper;
 import cn.iocoder.yudao.module.ai1.enums.skill.AiSkillFileTypeEnum;
 import cn.iocoder.yudao.module.ai1.util.AiSkillUtils;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -305,7 +307,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言
         List<AiSkillFileDO> files = skillFileMapper.selectListBySkillId(SKILL_ID);
         assertEquals(2, files.size());
-        assertTrue(files.stream().map(AiSkillFileDO::getId).toList().containsAll(asList(d.getId(), newId)));
+        assertTrue(files.stream().map(AiSkillFileDO::getId).collect(Collectors.toList()).containsAll(asList(d.getId(), newId)));
     }
 
     @Test
@@ -328,8 +330,8 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         skillFileService.deleteSkillFile(a.getId());
         // 断言：最深处的后代也被删除，同级节点不受影响
         assertNull(skillFileMapper.selectById(c.getId()));
-        assertEquals(List.of(d.getId()), skillFileMapper.selectListBySkillId(SKILL_ID).stream()
-                .map(AiSkillFileDO::getId).toList());
+        assertEquals(ImmutableList.of(d.getId()), skillFileMapper.selectListBySkillId(SKILL_ID).stream()
+                .map(AiSkillFileDO::getId).collect(Collectors.toList()));
     }
 
     @Test
@@ -456,7 +458,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 调用：文件路径列表
         List<String> skillFilePathList = skillFileService.getSkillFilePathList(SKILL_ID);
         // 断言
-        assertEquals(List.of("reference/guide.md"), skillFilePathList);
+        assertEquals(ImmutableList.of("reference/guide.md"), skillFilePathList);
     }
 
     @Test
@@ -512,7 +514,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言：根级的其它节点接在固定节点之后排序，不与固定节点重号
         Map<String, Integer> rootSorts = files.stream().filter(f -> AiSkillFileDO.PARENT_ID_ROOT.equals(f.getParentId()))
                 .collect(Collectors.toMap(AiSkillFileDO::getName, AiSkillFileDO::getSort));
-        assertEquals(Map.of("SKILL.md", 1, "scripts", 2, "reference", 3, "docs", 4, "notes.md", 5), rootSorts);
+        assertEquals(ImmutableMap.of("SKILL.md", 1, "scripts", 2, "reference", 3, "docs", 4, "notes.md", 5), rootSorts);
         assertEquals(StrUtil.utf8Bytes(skillMd).length, files.stream()
                 .filter(f -> "SKILL.md".equals(f.getName())).findFirst().get().getFileSize());
         assertTrue(skillFileService.getSkillFilePathList(SKILL_ID).containsAll(

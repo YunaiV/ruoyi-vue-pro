@@ -1,9 +1,8 @@
-package cn.iocoder.yudao.module.ai1.enums;
+package cn.iocoder.yudao.module.ai1.enums.knowledge;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-// TODO @AI：应该拿到 knowledge？
 /**
  * AI 知识库文档切片策略枚举
  *

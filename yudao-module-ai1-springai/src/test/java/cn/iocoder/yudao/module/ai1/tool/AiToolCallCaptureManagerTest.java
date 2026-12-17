@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.tool;
 
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -23,9 +24,9 @@ public class AiToolCallCaptureManagerTest {
 
     private final UserMessage question = new UserMessage("调研 A 与 B");
     private final AssistantMessage toolCallMessage = AssistantMessage.builder().content("")
-            .toolCalls(List.of(new AssistantMessage.ToolCall("call_1", "function", "call_agent", "{}"))).build();
+            .toolCalls(ImmutableList.of(new AssistantMessage.ToolCall("call_1", "function", "call_agent", "{}"))).build();
     private final ToolResponseMessage toolResponse = ToolResponseMessage.builder()
-            .responses(List.of(new ToolResponseMessage.ToolResponse("call_1", "call_agent", "已在后台启动"))).build();
+            .responses(ImmutableList.of(new ToolResponseMessage.ToolResponse("call_1", "call_agent", "已在后台启动"))).build();
 
     @Test
     public void testExecuteToolCalls_appendNotice() {
@@ -39,7 +40,7 @@ public class AiToolCallCaptureManagerTest {
 
         // 原 tool call 与同编号的工具结果相邻、原样保留，通知排在其后
         List<Message> history = result.conversationHistory();
-        assertEquals(List.of(question, toolCallMessage, toolResponse, notice), history);
+        assertEquals(ImmutableList.of(question, toolCallMessage, toolResponse, notice), history);
         assertFalse(result.returnDirect());
     }
 
@@ -70,7 +71,7 @@ public class AiToolCallCaptureManagerTest {
 
     private ToolCallingManager mockDelegate() {
         return mockDelegate(ToolExecutionResult.builder()
-                .conversationHistory(List.of(question, toolCallMessage, toolResponse)).build());
+                .conversationHistory(ImmutableList.of(question, toolCallMessage, toolResponse)).build());
     }
 
     private static ToolCallingManager mockDelegate(ToolExecutionResult result) {

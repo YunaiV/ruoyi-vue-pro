@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -164,9 +165,10 @@ public class AiSessionController {
     public void downloadSessionWorkspaceZipMy(@Valid @RequestBody AiSessionWorkspacePathsReqVO reqVO,
                                               HttpServletResponse response) throws IOException {
         try {
-            // TODO  @AI：是不是先搞出一个变量，再进行搞噢。不然太长了。。
-            sessionService.writeSessionWorkspaceZipMy(getLoginUserId(), reqVO.getSessionId(), reqVO.getPaths(),
-                    ServletUtils.getAttachmentOutputStream(response, StrUtil.format("workspace-{}.zip", reqVO.getSessionId()), MediaType.APPLICATION_OCTET_STREAM_VALUE));
+            String fileName = StrUtil.format("workspace-{}.zip", reqVO.getSessionId());
+            OutputStream outputStream = ServletUtils.getAttachmentOutputStream(response, fileName,
+                    MediaType.APPLICATION_OCTET_STREAM_VALUE);
+            sessionService.writeSessionWorkspaceZipMy(getLoginUserId(), reqVO.getSessionId(), reqVO.getPaths(), outputStream);
         } catch (ServiceException e) {
             // 会话、路径不正确时还没有开始输出：去掉附件的响应头，按普通的错误响应返回
             if (!response.isCommitted()) {

@@ -39,15 +39,14 @@ public class AiSkillToolCallback extends AiAgentTool {
      */
     public static final int SKILL_PROMPT_MAX_LENGTH = 2000;
 
-    private static final String INPUT_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "name": { "type": "string", "description": "技能名称，取自系统设定中的“可用技能”清单" },
-                "path": { "type": "string", "description": "技能内文件的相对路径，例如 reference/guide.md；不传时读取 SKILL.md 与文件列表" }
-              },
-              "required": ["name"]
-            }""";
+    private static final String INPUT_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"name\": { \"type\": \"string\", \"description\": \"技能名称，取自系统设定中的“可用技能”清单\" },\n"
+            + "    \"path\": { \"type\": \"string\", \"description\": \"技能内文件的相对路径，例如 reference/guide.md；不传时读取 SKILL.md 与文件列表\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"name\"]\n"
+            + "}";
 
     private final AiToolDefinition toolDefinition = AiToolDefinition.builder().name(NAME)
             .description("读取技能：不传 path 时返回 SKILL.md 正文与技能内的文件列表；传 path 时读取技能内的文本文件。"

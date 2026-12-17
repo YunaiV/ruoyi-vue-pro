@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiMailChannelConfig;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiWebhookChannelConfig;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ public class AiChannelUtilsTest {
                 CHANNEL_CONFIG_INVALID, "Webhook 地址不允许携带用户名、密码");
         assertServiceException(() -> AiChannelUtils.validateWebhookUrl("https://exa mple.com/hook"),
                 CHANNEL_CONFIG_INVALID, "Webhook 地址格式不正确");
-        assertServiceException(() -> AiChannelUtils.validateWebhookUrl("https://example.com/" + "a".repeat(1024)),
+        assertServiceException(() -> AiChannelUtils.validateWebhookUrl("https://example.com/" + StrUtil.repeat("a", 1024)),
                 CHANNEL_CONFIG_INVALID, "Webhook 地址长度不能超过 1024 个字符");
     }
 
@@ -64,14 +65,14 @@ public class AiChannelUtilsTest {
         assertNull(AiChannelUtils.truncateUtf8(null, 3));
 
         // 超出时截断并补说明，总长度不超过上限；不会截断在一个字符中间
-        String text = "芋道".repeat(100) + "😀".repeat(100);
+        String text = StrUtil.repeat("芋道", 100) + StrUtil.repeat("😀", 100);
         String truncated = AiChannelUtils.truncateUtf8(text, 100);
         assertTrue(truncated.getBytes(StandardCharsets.UTF_8).length <= 100);
         assertTrue(truncated.endsWith("…（内容过长，已截断）"));
         assertTrue(truncated.startsWith("芋道芋道"));
         assertEquals(truncated, new String(truncated.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
 
-        String emoji = AiChannelUtils.truncateUtf8("😀".repeat(100), 50);
+        String emoji = AiChannelUtils.truncateUtf8(StrUtil.repeat("😀", 100), 50);
         assertTrue(emoji.getBytes(StandardCharsets.UTF_8).length <= 50);
         assertFalse(emoji.contains("�"));
         assertEquals(0, emoji.replace("…（内容过长，已截断）", "").length() % 2);
@@ -94,8 +95,8 @@ public class AiChannelUtilsTest {
         mailConfig.setPassword("mail-password-1");
         assertFalse(AiChannelUtils.buildMessage("535 认证失败 mail-password-1", mailConfig).contains("mail-password-1"));
         // 限制长度：超出时保留前 200 个字符，并以 ... 结尾
-        assertEquals("a".repeat(200) + "...", AiChannelUtils.buildMessage("a".repeat(500), config));
-        assertEquals("a".repeat(200), AiChannelUtils.buildMessage("a".repeat(200), config));
+        assertEquals(StrUtil.repeat("a", 200) + "...", AiChannelUtils.buildMessage(StrUtil.repeat("a", 500), config));
+        assertEquals(StrUtil.repeat("a", 200), AiChannelUtils.buildMessage(StrUtil.repeat("a", 200), config));
         assertEquals("", AiChannelUtils.buildMessage(null, null));
     }
 

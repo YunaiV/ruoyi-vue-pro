@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecHandle;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecResult;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiExecSpec;
 import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
+import com.google.common.collect.ImmutableMap;
 import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.JSchException;
 import org.junit.jupiter.api.AfterEach;
@@ -18,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -97,7 +97,7 @@ public class AiSandboxSshExecBackendTest {
     public void testRun_success() throws Exception {
         // 准备参数
         AiExecSpec spec = new AiExecSpec("cat " + workspace + "/a.txt && ls " + skills + " " + workspace + "0",
-                10_000, Map.of("NAME", "it's " + workspace + "/b"));
+                10_000, ImmutableMap.of("NAME", "it's " + workspace + "/b"));
         // mock 方法（远端输出带远端路径，退出码 3）
         mockChannelFinishOnConnect("pwd: " + REMOTE_DIR + "\n", "warn\n", 3);
 
@@ -129,7 +129,7 @@ public class AiSandboxSshExecBackendTest {
     @Test
     public void testRun_timeout() {
         // 准备参数
-        AiExecSpec spec = new AiExecSpec("sleep 100", 200, Map.of());
+        AiExecSpec spec = new AiExecSpec("sleep 100", 200, ImmutableMap.of());
 
         // 调用
         AiExecResult result = backend.run(spec);
@@ -186,7 +186,7 @@ public class AiSandboxSshExecBackendTest {
         doThrow(new RuntimeException("远程工作目录回写失败")).when(remote).syncBack();
 
         // 调用
-        AiExecResult result = backend.run(new AiExecSpec("sleep 100", 200, Map.of()));
+        AiExecResult result = backend.run(new AiExecSpec("sleep 100", 200, ImmutableMap.of()));
         // 断言：保留超时状态，并提示回写失败
         assertEquals(AiExecResult.Status.TIMED_OUT, result.status());
         assertTrue(result.stderr().contains("工作目录回写失败"), result.stderr());
@@ -208,7 +208,7 @@ public class AiSandboxSshExecBackendTest {
     @Test
     public void testRun_invalidEnvName() {
         // 调用
-        AiExecResult result = backend.run(new AiExecSpec("ls", 0, Map.of("A;rm", "1")));
+        AiExecResult result = backend.run(new AiExecSpec("ls", 0, ImmutableMap.of("A;rm", "1")));
         // 断言：启动前拒绝，不连接远端
         assertEquals(AiExecResult.Status.LAUNCH_FAILED, result.status());
         assertTrue(result.stderr().contains("环境变量名不合法"), result.stderr());

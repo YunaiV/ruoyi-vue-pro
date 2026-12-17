@@ -2,12 +2,13 @@ package cn.iocoder.yudao.module.ai1.service.channel.sender.mail;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiMailChannelConfig;
 import cn.iocoder.yudao.module.ai1.service.channel.sender.AiChannelSendResult;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 
 import java.net.ServerSocket;
 import java.util.Arrays;
-import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -30,7 +31,7 @@ public class AiMailChannelSenderTest {
         config.setUsername("bot@example.com");
         config.setPassword("mail-password-1");
         config.setSslEnable(true);
-        config.setReceivers(List.of("a@example.com"));
+        config.setReceivers(ImmutableList.of("a@example.com"));
         consumer.accept(config);
         return config;
     }
@@ -50,7 +51,7 @@ public class AiMailChannelSenderTest {
         assertTrue(config.getSslEnable());
         assertEquals("notice@example.com", config.getFrom());
         // 收件人去空白、去重
-        assertEquals(List.of("a@example.com", "b@example.com"), config.getReceivers());
+        assertEquals(ImmutableList.of("a@example.com", "b@example.com"), config.getReceivers());
 
         // 没有填写是否开启 SSL 时按不开启
         assertFalse(sender.buildConfig(config(item -> item.setSslEnable(null))).getSslEnable());
@@ -76,10 +77,10 @@ public class AiMailChannelSenderTest {
                 CHANNEL_CONFIG_INVALID, "发件人邮箱格式不正确：not-mail");
         assertServiceException(() -> sender.buildConfig(config(item -> item.setReceivers(null))),
                 CHANNEL_CONFIG_INVALID, "收件人邮箱不能为空");
-        assertServiceException(() -> sender.buildConfig(config(item -> item.setReceivers(List.of("a@example.com", "bad")))),
+        assertServiceException(() -> sender.buildConfig(config(item -> item.setReceivers(ImmutableList.of("a@example.com", "bad")))),
                 CHANNEL_CONFIG_INVALID, "收件人邮箱格式不正确：bad");
         assertServiceException(() -> sender.buildConfig(config(item -> item.setReceivers(
-                        IntStream.range(0, 21).mapToObj(i -> "u" + i + "@example.com").toList()))),
+                        IntStream.range(0, 21).mapToObj(i -> "u" + i + "@example.com").collect(Collectors.toList())))),
                 CHANNEL_CONFIG_INVALID, "收件人邮箱不能超过 20 个");
 
         // SMTP 账号不是邮箱，但填写了发件人：允许

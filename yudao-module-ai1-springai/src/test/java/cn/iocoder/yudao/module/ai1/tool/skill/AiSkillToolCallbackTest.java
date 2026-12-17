@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.ai1.tool.skill;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -22,8 +24,8 @@ public class AiSkillToolCallbackTest {
     @Test
     public void testBuildSkillPrompt_usesFrontmatterDescription() {
         // 准备参数：模型说明取自 SKILL.md 头信息，缺失时回退到简介
-        List<AiSkillDO> skills = List.of(skill(1L, "a-skill", "简介 A"), skill(2L, "b-skill", "简介 B"));
-        Map<Long, String> descriptions = Map.of(1L, "模型说明 A");
+        List<AiSkillDO> skills = ImmutableList.of(skill(1L, "a-skill", "简介 A"), skill(2L, "b-skill", "简介 B"));
+        Map<Long, String> descriptions = ImmutableMap.of(1L, "模型说明 A");
 
         // 调用
         String prompt = AiSkillToolCallback.buildSkillPrompt(skills, descriptions);

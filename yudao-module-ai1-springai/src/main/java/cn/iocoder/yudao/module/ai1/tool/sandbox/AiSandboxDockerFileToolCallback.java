@@ -4,6 +4,9 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
+import com.google.common.collect.ImmutableList;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
@@ -183,7 +186,7 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
      */
     public static List<ToolCallback> build(AiSandboxDockerClient dockerClient, String containerId,
                                            String workingDirectory, String skillsPath) {
-        List<String> readRoots = new ArrayList<>(List.of(workingDirectory));
+        List<String> readRoots = new ArrayList<>(ImmutableList.of(workingDirectory));
         if (skillsPath != null) {
             readRoots.add(skillsPath);
         }
@@ -229,12 +232,15 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
             return StrUtil.format("Error: 路径({})不合法：不能为空，不能包含换行等控制字符", rawPath);
         }
         // 3. 按工具名分派
-        return switch (name) {
-            case READ -> read(path, MapUtil.getInt(args, "offset"), MapUtil.getInt(args, "limit"));
-            case WRITE -> write(path, StrUtil.nullToEmpty(MapUtil.getStr(args, "content")));
-            default -> edit(path, MapUtil.getStr(args, "old_string"), MapUtil.getStr(args, "new_string"),
+        switch (name) {
+            case READ:
+                return read(path, MapUtil.getInt(args, "offset"), MapUtil.getInt(args, "limit"));
+            case WRITE:
+                return write(path, StrUtil.nullToEmpty(MapUtil.getStr(args, "content")));
+            default:
+                return edit(path, MapUtil.getStr(args, "old_string"), MapUtil.getStr(args, "new_string"),
                     Boolean.TRUE.equals(MapUtil.getBool(args, "replace_all")));
-        };
+        }
     }
 
     // ========== Read ==========
@@ -394,7 +400,7 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
             return error;
         }
         // 2. 读取全文：只编辑完整读出的 UTF-8 文本
-        ReadResult read = readBytes(path, List.of(workingDirectory), WRITE_MAX_BYTES);
+        ReadResult read = readBytes(path, ImmutableList.of(workingDirectory), WRITE_MAX_BYTES);
         if (read.error != null) {
             return read.error;
         }
@@ -452,14 +458,20 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         if (result.isTimedOut()) {
             return "Error: 写入超时或被中断，文件可能未更新：" + result.getStderr();
         }
-        return switch (result.getExitCode()) {
-            case 0 -> null;
-            case 3 -> StrUtil.format("Error: 无法创建上级目录：{}", path);
-            case 4 -> StrUtil.format("Error: 路径解析符号链接后不在本会话工作目录内，拒绝写入：{}", path);
-            case 5 -> StrUtil.format("Error: 目标是符号链接、目录或特殊文件，拒绝写入：{}", path);
-            case 7 -> StrUtil.format("Error: 写入失败：{}", StrUtil.blankToDefault(StrUtil.trim(result.getStderr()), path));
-            default -> execError(result);
-        };
+        switch (result.getExitCode()) {
+            case 0:
+                return null;
+            case 3:
+                return StrUtil.format("Error: 无法创建上级目录：{}", path);
+            case 4:
+                return StrUtil.format("Error: 路径解析符号链接后不在本会话工作目录内，拒绝写入：{}", path);
+            case 5:
+                return StrUtil.format("Error: 目标是符号链接、目录或特殊文件，拒绝写入：{}", path);
+            case 7:
+                return StrUtil.format("Error: 写入失败：{}", StrUtil.blankToDefault(StrUtil.trim(result.getStderr()), path));
+            default:
+                return execError(result);
+        }
     }
 
     // ========== 公共 ==========
@@ -536,7 +548,13 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
      * @param truncated 文件是否超出上限而被截断
      * @param error     错误说明；成功时为 null
      */
-    private record ReadResult(byte[] bytes, boolean truncated, String error) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ReadResult {
+
+        byte[] bytes;
+        boolean truncated;
+        String error;
 
         static ReadResult error(String error) {
             return new ReadResult(null, false, error);

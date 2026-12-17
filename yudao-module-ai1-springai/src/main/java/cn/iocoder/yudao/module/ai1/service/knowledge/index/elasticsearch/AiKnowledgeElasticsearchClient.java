@@ -13,6 +13,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,10 +45,6 @@ public class AiKnowledgeElasticsearchClient {
      * 索引名后缀：索引里存的是知识库分段
      */
     private static final String INDEX_SUFFIX = "_chunk";
-    // TODO @AI：spring ai 有对应枚举么？
-    private static final String CONTENT_TYPE_JSON = "application/json";
-    // TODO @AI：spring ai 有对应枚举么？
-    private static final String CONTENT_TYPE_NDJSON = "application/x-ndjson";
 
     /**
      * 配置
@@ -135,7 +132,7 @@ public class AiKnowledgeElasticsearchClient {
                         .put("number_of_shards", config.getShards())
                         .put("number_of_replicas", config.getReplicas()).build())
                 .put("mappings", Collections.singletonMap("properties", properties)).build();
-        Response createResponse = request(Method.PUT, "/" + index, JsonUtils.toJsonString(body), CONTENT_TYPE_JSON);
+        Response createResponse = request(Method.PUT, "/" + index, JsonUtils.toJsonString(body), MediaType.APPLICATION_JSON_VALUE);
         // 并发创建时另一个实例已建好：视为成功
         if (!createResponse.isSuccess() && !StrUtil.contains(createResponse.body, "resource_already_exists_exception")) {
             throw new ElasticsearchException("创建索引失败: " + createResponse.briefError());
@@ -209,7 +206,7 @@ public class AiKnowledgeElasticsearchClient {
         }
         // 1. 发起请求：NDJSON 每行以换行结尾
         String body = String.join("\n", lines) + "\n";
-        Response response = request(Method.POST, "/_bulk" + (refresh ? "?refresh=wait_for" : ""), body, CONTENT_TYPE_NDJSON);
+        Response response = request(Method.POST, "/_bulk" + (refresh ? "?refresh=wait_for" : ""), body, MediaType.APPLICATION_NDJSON_VALUE);
         if (!response.isSuccess()) {
             throw new ElasticsearchException("bulk 失败: " + response.briefError());
         }
@@ -253,7 +250,7 @@ public class AiKnowledgeElasticsearchClient {
     public void deleteByQuery(Map<String, Object> query) {
         // 版本冲突时继续删除其余文档，删除后立即刷新
         Response response = request(Method.POST, "/" + index + "/_delete_by_query?conflicts=proceed&refresh=true",
-                JsonUtils.toJsonString(Collections.singletonMap("query", query)), CONTENT_TYPE_JSON);
+                JsonUtils.toJsonString(Collections.singletonMap("query", query)), MediaType.APPLICATION_JSON_VALUE);
         if (response.status == HttpStatus.NOT_FOUND.value()) {
             return; // 索引不存在，无需删除
         }
@@ -269,7 +266,7 @@ public class AiKnowledgeElasticsearchClient {
      * @return 命中列表；索引不存在时为空数组
      */
     public JsonNode search(Map<String, Object> body) {
-        Response response = request(Method.POST, "/" + index + "/_search", JsonUtils.toJsonString(body), CONTENT_TYPE_JSON);
+        Response response = request(Method.POST, "/" + index + "/_search", JsonUtils.toJsonString(body), MediaType.APPLICATION_JSON_VALUE);
         // 索引不存在（被外部删除等）：按无命中处理，并让下次写入重新建索引
         if (response.status == HttpStatus.NOT_FOUND.value()) {
             resetIndexReady();
@@ -304,7 +301,7 @@ public class AiKnowledgeElasticsearchClient {
         HttpRequest request = HttpRequest.of(baseUrl + path).method(method)
                 .setConnectionTimeout((int) config.getConnectTimeout().toMillis())
                 .setReadTimeout((int) config.getReadTimeout().toMillis())
-                .header("Accept", CONTENT_TYPE_JSON);
+                .header("Accept", MediaType.APPLICATION_JSON_VALUE);
         // 1.2 认证：配置了用户名时使用 Basic 认证
         if (StrUtil.isNotEmpty(config.getUsername())) {
             request.basicAuth(config.getUsername(), StrUtil.nullToEmpty(config.getPassword()));

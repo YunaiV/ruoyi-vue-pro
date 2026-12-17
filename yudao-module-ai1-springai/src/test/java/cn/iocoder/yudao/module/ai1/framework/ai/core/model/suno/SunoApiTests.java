@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno;
 
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -73,7 +74,7 @@ public class SunoApiTests {
     @Test
     @Disabled
     public void testFetchTasks() {
-        List<SunoApi.Task> tasks = sunoApi.fetchTasks(List.of("task-id"));
+        List<SunoApi.Task> tasks = sunoApi.fetchTasks(ImmutableList.of("task-id"));
         System.out.println(tasks);
     }
 

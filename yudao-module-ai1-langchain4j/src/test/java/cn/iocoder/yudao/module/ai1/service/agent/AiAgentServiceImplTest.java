@@ -24,6 +24,9 @@ import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
 import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationService;
 import cn.iocoder.yudao.module.ai1.service.tool.AiToolService;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -33,8 +36,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -159,7 +160,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         insertAgent(OWNER_ID, true, CommonStatusEnum.DISABLE.getStatus()); // 停用
 
         List<AiAgentDO> list = agentService.getUsableAgentList(OWNER_ID);
-        assertEquals(Set.of(publicAgent.getId(), ownAgent.getId()), convertSet(list, AiAgentDO::getId));
+        assertEquals(ImmutableSet.of(publicAgent.getId(), ownAgent.getId()), convertSet(list, AiAgentDO::getId));
     }
 
     @Test
@@ -172,7 +173,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
 
         // 用户侧列表不因 ai1:agent:update 返回他人的私有 Agent；控制台走分页查询
         List<AiAgentDO> list = agentService.getUsableAgentList(MANAGER_ID);
-        assertEquals(Set.of(publicAgent.getId()), convertSet(list, AiAgentDO::getId));
+        assertEquals(ImmutableSet.of(publicAgent.getId()), convertSet(list, AiAgentDO::getId));
         assertFalse(convertSet(list, AiAgentDO::getId).contains(otherAgent.getId()));
         assertFalse(convertSet(list, AiAgentDO::getId).contains(ownerAgent.getId()));
     }
@@ -236,14 +237,14 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateAgentMy_keepDisabledCapabilityBinding() {
         // 能力关闭时保留绑定（HTML：关闭时保留已选绑定），新增的绑定仍须是本人或已公开的资源
-        Long id = agentService.createAgentMy(buildSaveReqVO().setSkillEnabled(false).setSkillIds(List.of(1L, 2L))
-                .setKnowledgeEnabled(false).setKnowledgeBaseIds(List.of(3L)), OWNER_ID);
+        Long id = agentService.createAgentMy(buildSaveReqVO().setSkillEnabled(false).setSkillIds(ImmutableList.of(1L, 2L))
+                .setKnowledgeEnabled(false).setKnowledgeBaseIds(ImmutableList.of(3L)), OWNER_ID);
         AiAgentDO agent = agentMapper.selectById(id);
         assertFalse(agent.getSkillEnabled());
-        assertEquals(List.of(1L, 2L), agent.getSkillIds());
-        assertEquals(List.of(3L), agent.getKnowledgeBaseIds());
-        verify(skillService).validateSkillListUsable(eq(List.of(1L, 2L)), eq(OWNER_ID));
-        verify(knowledgeService).validateKnowledgeListUsable(eq(List.of(3L)), eq(OWNER_ID));
+        assertEquals(ImmutableList.of(1L, 2L), agent.getSkillIds());
+        assertEquals(ImmutableList.of(3L), agent.getKnowledgeBaseIds());
+        verify(skillService).validateSkillListUsable(eq(ImmutableList.of(1L, 2L)), eq(OWNER_ID));
+        verify(knowledgeService).validateKnowledgeListUsable(eq(ImmutableList.of(3L)), eq(OWNER_ID));
     }
 
     @Test
@@ -252,19 +253,19 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         doThrow(exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", 3L)).when(knowledgeService)
                 .validateKnowledgeListUsable(any(), eq(OWNER_ID));
         assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setKnowledgeEnabled(true)
-                .setKnowledgeBaseIds(List.of(3L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", 3L);
+                .setKnowledgeBaseIds(ImmutableList.of(3L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", 3L);
     }
 
     @Test
     public void testUpdateAgentMy_disableCapabilityKeepsBinding() {
         // 关闭能力后保存：绑定列表原样保留，已有绑定不再校验
         AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setMcpEnabled(true).setMcpIds(List.of(5L)));
-        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setMcpEnabled(false).setMcpIds(List.of(5L)), OWNER_ID);
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setMcpEnabled(true).setMcpIds(ImmutableList.of(5L)));
+        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setMcpEnabled(false).setMcpIds(ImmutableList.of(5L)), OWNER_ID);
 
         AiAgentDO dbAgent = agentMapper.selectById(agent.getId());
         assertFalse(dbAgent.getMcpEnabled());
-        assertEquals(List.of(5L), dbAgent.getMcpIds());
+        assertEquals(ImmutableList.of(5L), dbAgent.getMcpIds());
         verify(mcpService).validateMcpListUsable(eq(Collections.emptyList()), eq(OWNER_ID));
     }
 
@@ -272,32 +273,32 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     public void testUpdateAgentMy_publicNewBindingMustBePublic() {
         // 公开 Agent 编辑：新增的绑定只允许公开资源，旧引用按原资格保留
         AiAgentDO agent = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(List.of(1L)));
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(ImmutableList.of(1L)));
         doThrow(exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 2L)).when(skillService)
-                .validateSkillListPublic(eq(List.of(2L)));
+                .validateSkillListPublic(eq(ImmutableList.of(2L)));
 
         assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId())
-                .setSkillEnabled(true).setSkillIds(List.of(1L, 2L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 2L);
+                .setSkillEnabled(true).setSkillIds(ImmutableList.of(1L, 2L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 2L);
         // 旧引用 1 不再按仅公开校验
-        verify(skillService, never()).validateSkillListPublic(eq(List.of(1L)));
+        verify(skillService, never()).validateSkillListPublic(eq(ImmutableList.of(1L)));
     }
 
     @Test
     public void testUpdateAgentMy_publicCapabilityEnabledRevalidatesUnchangedBinding() {
         // 公开 Agent：能力关闭期间保留的旧绑定，false -> true 时即使绑定 ID 未变，也要重新校验全部绑定都是公开资源
         AiAgentDO agent = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(false).setSkillIds(List.of(1L))
-                .setMcpEnabled(false).setMcpIds(List.of(2L)).setKnowledgeEnabled(false).setKnowledgeBaseIds(List.of(3L)));
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(false).setSkillIds(ImmutableList.of(1L))
+                .setMcpEnabled(false).setMcpIds(ImmutableList.of(2L)).setKnowledgeEnabled(false).setKnowledgeBaseIds(ImmutableList.of(3L)));
         doThrow(exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", 3L)).when(knowledgeService)
-                .validateKnowledgeListPublic(eq(List.of(3L)));
+                .validateKnowledgeListPublic(eq(ImmutableList.of(3L)));
 
         assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId())
-                .setSkillEnabled(true).setSkillIds(List.of(1L)).setMcpEnabled(true).setMcpIds(List.of(2L))
-                .setKnowledgeEnabled(true).setKnowledgeBaseIds(List.of(3L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", 3L);
+                .setSkillEnabled(true).setSkillIds(ImmutableList.of(1L)).setMcpEnabled(true).setMcpIds(ImmutableList.of(2L))
+                .setKnowledgeEnabled(true).setKnowledgeBaseIds(ImmutableList.of(3L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", 3L);
         // 三类绑定都按「仅公开」重新校验
-        verify(skillService).validateSkillListPublic(eq(List.of(1L)));
-        verify(mcpService).validateMcpListPublic(eq(List.of(2L)));
-        verify(knowledgeService).validateKnowledgeListPublic(eq(List.of(3L)));
+        verify(skillService).validateSkillListPublic(eq(ImmutableList.of(1L)));
+        verify(mcpService).validateMcpListPublic(eq(ImmutableList.of(2L)));
+        verify(knowledgeService).validateKnowledgeListPublic(eq(ImmutableList.of(3L)));
         // 校验失败：不保存
         assertFalse(agentMapper.selectById(agent.getId()).getKnowledgeEnabled());
     }
@@ -306,9 +307,9 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     public void testUpdateAgentMy_publicCapabilityAlreadyEnabledOnlyChecksNewBinding() {
         // 能力本来就开启：不重复校验未变的旧绑定
         AiAgentDO agent = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(List.of(1L)));
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(ImmutableList.of(1L)));
 
-        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(List.of(1L)), OWNER_ID);
+        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(ImmutableList.of(1L)), OWNER_ID);
         verify(skillService, never()).validateSkillListPublic(any());
     }
 
@@ -316,9 +317,9 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     public void testUpdateAgentPublicStatus_privateBindingRejected() {
         // 上架时绑定的资源必须是公开资源：所有者的私有资源不能随公开 Agent 暴露
         AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(List.of(1L)));
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(true).setSkillIds(ImmutableList.of(1L)));
         doThrow(exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 1L)).when(skillService)
-                .validateSkillListPublic(eq(List.of(1L)));
+                .validateSkillListPublic(eq(ImmutableList.of(1L)));
 
         assertServiceException(() -> agentService.updateAgentPublicStatus(agent.getId(), true),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 1L);
@@ -329,7 +330,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     public void testUpdateAgentPublicStatus_disabledCapabilityBindingNotChecked() {
         // 能力关闭的绑定不参与上架校验
         AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(false).setSkillIds(List.of(1L)));
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSkillEnabled(false).setSkillIds(ImmutableList.of(1L)));
 
         agentService.updateAgentPublicStatus(agent.getId(), true);
         assertTrue(agentMapper.selectById(agent.getId()).getPublicStatus());
@@ -351,11 +352,11 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateAgentMy_knowledgeBound() {
         Long id = agentService.createAgentMy(buildSaveReqVO().setKnowledgeEnabled(true)
-                .setKnowledgeBaseIds(List.of(3L, 4L)), OWNER_ID);
+                .setKnowledgeBaseIds(ImmutableList.of(3L, 4L)), OWNER_ID);
         AiAgentDO agent = agentMapper.selectById(id);
         assertTrue(agent.getKnowledgeEnabled());
-        assertEquals(List.of(3L, 4L), agent.getKnowledgeBaseIds());
-        verify(knowledgeService).validateKnowledgeListUsable(eq(List.of(3L, 4L)), eq(OWNER_ID));
+        assertEquals(ImmutableList.of(3L, 4L), agent.getKnowledgeBaseIds());
+        verify(knowledgeService).validateKnowledgeListUsable(eq(ImmutableList.of(3L, 4L)), eq(OWNER_ID));
     }
 
     @Test
@@ -365,23 +366,23 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
                 .setWorkflowIds(Collections.emptyList()), OWNER_ID), AGENT_WORKFLOW_REQUIRED);
         // 挂载：按创建者校验可用，重复的编号只保留一个
         Long id = agentService.createAgentMy(buildSaveReqVO().setWorkflowEnabled(true)
-                .setWorkflowIds(List.of(5L, 6L, 5L)), OWNER_ID);
+                .setWorkflowIds(ImmutableList.of(5L, 6L, 5L)), OWNER_ID);
         AiAgentDO agent = agentMapper.selectById(id);
         assertTrue(agent.getWorkflowEnabled());
-        assertEquals(List.of(5L, 6L), agent.getWorkflowIds());
-        verify(workflowService).validateWorkflowListUsable(eq(List.of(5L, 6L)), eq(OWNER_ID));
+        assertEquals(ImmutableList.of(5L, 6L), agent.getWorkflowIds());
+        verify(workflowService).validateWorkflowListUsable(eq(ImmutableList.of(5L, 6L)), eq(OWNER_ID));
     }
 
     @Test
     public void testUpdateAgentMy_publicNewWorkflowMustBePublic() {
         // mock 数据：已公开的 Agent，已挂载工作流 5
         AiAgentDO agent = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setWorkflowEnabled(true).setWorkflowIds(List.of(5L)));
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setWorkflowEnabled(true).setWorkflowIds(ImmutableList.of(5L)));
 
         // 调用：新增挂载工作流 6，只校验新增的是否已公开
         agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setWorkflowEnabled(true)
-                .setWorkflowIds(List.of(5L, 6L)), OWNER_ID);
-        verify(workflowService).validateWorkflowListPublic(eq(List.of(6L)));
+                .setWorkflowIds(ImmutableList.of(5L, 6L)), OWNER_ID);
+        verify(workflowService).validateWorkflowListPublic(eq(ImmutableList.of(6L)));
     }
 
     @Test
@@ -392,22 +393,22 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         // 不能选择他人的私有 Agent
         AiAgentDO others = insertAgent(OTHER_ID, false, CommonStatusEnum.ENABLE.getStatus());
         assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
-                .setSubAgentIds(List.of(others.getId())), OWNER_ID), AGENT_NOT_ACCESSIBLE, others.getName());
+                .setSubAgentIds(ImmutableList.of(others.getId())), OWNER_ID), AGENT_NOT_ACCESSIBLE, others.getName());
         // 可以选择本人的 Agent
         AiAgentDO mine = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
         Long id = agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
-                .setSubAgentIds(List.of(mine.getId())), OWNER_ID);
+                .setSubAgentIds(ImmutableList.of(mine.getId())), OWNER_ID);
         AiAgentDO agent = agentMapper.selectById(id);
         assertTrue(agent.getSubAgentEnabled());
-        assertEquals(List.of(mine.getId()), agent.getSubAgentIds());
+        assertEquals(ImmutableList.of(mine.getId()), agent.getSubAgentIds());
         // 可以选择自己：与选择其他 Agent 同样校验可用
         agentService.updateAgentMy(buildSaveReqVO().setId(id).setSubAgentEnabled(true)
-                .setSubAgentIds(List.of(id, mine.getId())), OWNER_ID);
-        assertEquals(List.of(id, mine.getId()), agentMapper.selectById(id).getSubAgentIds());
+                .setSubAgentIds(ImmutableList.of(id, mine.getId())), OWNER_ID);
+        assertEquals(ImmutableList.of(id, mine.getId()), agentMapper.selectById(id).getSubAgentIds());
         // 自己已停用：与选择停用的其他 Agent 一致，开启子 Agent 时保存失败
         agentMapper.updateById(new AiAgentDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
         assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(id).setSubAgentEnabled(true)
-                .setSubAgentIds(List.of(id)), OWNER_ID), AGENT_DISABLE, agentMapper.selectById(id).getName());
+                .setSubAgentIds(ImmutableList.of(id)), OWNER_ID), AGENT_DISABLE, agentMapper.selectById(id).getName());
     }
 
     @Test
@@ -445,7 +446,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateAgentPublicStatus_revalidateResources() {
         AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
-        AiAgentDO updateObj = new AiAgentDO().setId(agent.getId()).setMcpEnabled(true).setMcpIds(List.of(5L));
+        AiAgentDO updateObj = new AiAgentDO().setId(agent.getId()).setMcpEnabled(true).setMcpIds(ImmutableList.of(5L));
         updateObj.setCreator(String.valueOf(OWNER_ID));
         agentMapper.updateById(updateObj);
 
@@ -456,8 +457,8 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals(OWNER_ID, dbAgent.getUserId());
         assertEquals(String.valueOf(OWNER_ID), dbAgent.getCreator());
         // 所有者校验传真实 userId；公开 Agent 的绑定只能是公开资源
-        verify(mcpService).validateMcpListUsable(eq(List.of(5L)), eq(OWNER_ID));
-        verify(mcpService).validateMcpListPublic(eq(List.of(5L)));
+        verify(mcpService).validateMcpListUsable(eq(ImmutableList.of(5L)), eq(OWNER_ID));
+        verify(mcpService).validateMcpListPublic(eq(ImmutableList.of(5L)));
     }
 
     @Test
@@ -486,13 +487,13 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     public void testGetAgentCountBySkillIdsAndMcpIds() {
         // mock 数据：两个 Agent 分别引用不同的技能、MCP
         AiAgentDO first = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(first.getId()).setSkillIds(List.of(1L, 12L)).setMcpIds(List.of(5L)));
+        agentMapper.updateById(new AiAgentDO().setId(first.getId()).setSkillIds(ImmutableList.of(1L, 12L)).setMcpIds(ImmutableList.of(5L)));
         AiAgentDO second = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(second.getId()).setSkillIds(List.of(2L)).setMcpIds(List.of(5L, 6L)));
+        agentMapper.updateById(new AiAgentDO().setId(second.getId()).setSkillIds(ImmutableList.of(2L)).setMcpIds(ImmutableList.of(5L, 6L)));
 
         // 技能：按编号精确匹配，多个编号命中任意一个即计数
         assertEquals(1L, agentService.getAgentCountBySkillIds(Collections.singleton(12L)));
-        assertEquals(2L, agentService.getAgentCountBySkillIds(List.of(1L, 2L)));
+        assertEquals(2L, agentService.getAgentCountBySkillIds(ImmutableList.of(1L, 2L)));
         assertEquals(0L, agentService.getAgentCountBySkillIds(Collections.singleton(120L))); // 不是前缀匹配
         assertEquals(0L, agentService.getAgentCountBySkillIds(Collections.emptyList()));
         // MCP
@@ -699,7 +700,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         // 远端 A2A：不需要、也不校验本地模型；连接配置整理后保存
         Long id = agentService.createAgentMy(buildA2aSaveReqVO(new AiAgentDO.A2aConfig()
                 .setType(AiA2aTypeEnum.WELLKNOWN.getType()).setAgentName(" 远端助手 ").setBaseUrl("http://127.0.0.1:8080/")
-                .setAuthHeaders(Map.of("Authorization", "Bearer token"))), OWNER_ID);
+                .setAuthHeaders(ImmutableMap.of("Authorization", "Bearer token"))), OWNER_ID);
         AiAgentDO agent = agentMapper.selectById(id);
         assertEquals(AiAgentModeEnum.A2A.getMode(), agent.getAgentMode());
         assertNull(agent.getProviderId());
@@ -707,19 +708,19 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals("远端助手", agent.getA2aConfig().getAgentName());
         assertEquals("http://127.0.0.1:8080", agent.getA2aConfig().getBaseUrl());
         assertEquals(AiAgentDO.A2aConfig.RELATIVE_CARD_PATH_DEFAULT, agent.getA2aConfig().getRelativeCardPath());
-        assertEquals(Map.of("Authorization", "Bearer token"), agent.getA2aConfig().getAuthHeaders());
+        assertEquals(ImmutableMap.of("Authorization", "Bearer token"), agent.getA2aConfig().getAuthHeaders());
         verify(modelService, never()).validateChatModel(any(), any());
 
         // 类型不变时可改连接方式（Nacos 注册中心）：仍是远端 A2A，模型保持为空
         AiAgentSaveReqVO nacosReqVO = buildA2aSaveReqVO(new AiAgentDO.A2aConfig().setType(AiA2aTypeEnum.NACOS.getType())
-                .setAgentName("远端助手").setNacosProperties(Map.of("serverAddr", "127.0.0.1:8848")));
+                .setAgentName("远端助手").setNacosProperties(ImmutableMap.of("serverAddr", "127.0.0.1:8848")));
         nacosReqVO.setId(id);
         agentService.updateAgentMy(nacosReqVO, OWNER_ID);
         agent = agentMapper.selectById(id);
         assertEquals(AiAgentModeEnum.A2A.getMode(), agent.getAgentMode());
         assertNull(agent.getProviderId());
         assertNull(agent.getModelId());
-        assertEquals(Map.of("serverAddr", "127.0.0.1:8848"), agent.getA2aConfig().getNacosProperties());
+        assertEquals(ImmutableMap.of("serverAddr", "127.0.0.1:8848"), agent.getA2aConfig().getNacosProperties());
     }
 
     @Test
@@ -731,7 +732,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
                 .setAgentMode(AiAgentModeEnum.A2A.getMode()));
 
         // 远端 A2A 的 Agent 不参与本地长期记忆的归档
-        assertEquals(Set.of(local.getId()), convertSet(agentService.getAgentListByMemoryEnabled(), AiAgentDO::getId));
+        assertEquals(ImmutableSet.of(local.getId()), convertSet(agentService.getAgentListByMemoryEnabled(), AiAgentDO::getId));
     }
 
     @Test

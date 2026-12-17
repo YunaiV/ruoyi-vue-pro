@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxInstanceDO;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import com.google.common.collect.ImmutableList;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -115,7 +116,7 @@ public class AiSandboxController {
                 sandboxInstanceService.getUnrecycledSandboxInstanceList(ids), AiSandboxInstanceDO::getSandboxConfigId);
         return success(new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiSandboxConfigRespVO.class, config -> clearCredential(config)
                 .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> config.getId().equals(agent.getSandboxConfigId())))
-                .setActiveInstanceCount((long) activeInstanceMap.getOrDefault(config.getId(), List.of()).size())),
+                .setActiveInstanceCount((long) activeInstanceMap.getOrDefault(config.getId(), ImmutableList.of()).size())),
                 pageResult.getTotal()));
     }
 

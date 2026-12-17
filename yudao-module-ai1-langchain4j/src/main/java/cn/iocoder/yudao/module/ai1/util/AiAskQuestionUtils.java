@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import com.google.common.collect.ImmutableList;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -209,7 +210,7 @@ public class AiAskQuestionUtils {
         // 2. 工具结果：同一编号、同一工具名，内容为用户的回答
         ToolExecutionResultMessage toolResultMessage = ToolExecutionResultMessage.from(ask.getToolCallId(),
                 ask.getToolName(), buildToolResponse(ask));
-        return List.of(assistantMessage.build(), toolResultMessage);
+        return ImmutableList.of(assistantMessage.build(), toolResultMessage);
     }
 
     // ========== OpenAI Responses 的输出项 ==========

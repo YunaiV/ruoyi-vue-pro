@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.ai1.tool.demo.mcp;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -25,7 +27,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  */
 public class PersonServiceImpl implements PersonService {
 
-    private static final List<Person> PERSONS = List.of(
+    private static final List<Person> PERSONS = ImmutableList.of(
             new Person(1, "张三", "zhangsan@example.com", "Java 开发工程师", 28),
             new Person(2, "李四", "lisi@example.com", "产品经理", 32),
             new Person(3, "王五", "wangwu@example.com", "测试工程师", 26));
@@ -49,7 +51,7 @@ public class PersonServiceImpl implements PersonService {
      * @return 工具列表
      */
     public List<SyncToolSpecification> buildToolSpecifications() {
-        return List.of(
+        return ImmutableList.of(
                 buildTool("ps_get_person_by_id", "根据编号，查询人员信息",
                         "id", "integer", "人员编号，例如说：1",
                         arguments -> getPersonById(MapUtil.getInt(arguments, "id"))),
@@ -64,9 +66,9 @@ public class PersonServiceImpl implements PersonService {
     private static SyncToolSpecification buildTool(String name, String description,
                                                    String paramName, String paramType, String paramDescription,
                                                    Function<Map<String, Object>, Object> handler) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, Map.of("type", "object",
-                        "properties", Map.of(paramName, Map.of("type", paramType, "description", paramDescription)),
-                        "required", List.of(paramName)))
+        McpSchema.Tool tool = McpSchema.Tool.builder(name, ImmutableMap.of("type", "object",
+                        "properties", ImmutableMap.of(paramName, ImmutableMap.of("type", paramType, "description", paramDescription)),
+                        "required", ImmutableList.of(paramName)))
                 .description(description).build();
         return SyncToolSpecification.builder().tool(tool)
                 .callHandler((exchange, request) -> McpSchema.CallToolResult.builder()

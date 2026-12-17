@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolCallback;
 import cn.iocoder.yudao.module.ai1.util.AiSandboxCommandUtils;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.springaicommunity.agent.common.exec.ExecBackend;
 import org.springaicommunity.agent.exec.docker.DockerCliExecBackend;
@@ -79,11 +80,11 @@ public class AiSandboxToolProvider implements AiToolProvider {
     /**
      * 命令执行类工具：由沙箱配置的「命令执行」开关控制
      */
-    private static final Set<String> SHELL_TOOLS = Set.of(BASH, "BashOutput", "KillShell");
+    private static final Set<String> SHELL_TOOLS = ImmutableSet.of(BASH, "BashOutput", "KillShell");
     /**
      * 文件写入类工具：由沙箱配置的「文件写入」开关控制。Runner 的 Write、Edit 来自只允许会话目录的 FileSystemTools 实例
      */
-    private static final Set<String> WRITE_TOOLS = Set.of(AiSandboxDockerFileToolCallback.WRITE, AiSandboxDockerFileToolCallback.EDIT);
+    private static final Set<String> WRITE_TOOLS = ImmutableSet.of(AiSandboxDockerFileToolCallback.WRITE, AiSandboxDockerFileToolCallback.EDIT);
 
     // ========== 系统指令：独立实例 ==========
 

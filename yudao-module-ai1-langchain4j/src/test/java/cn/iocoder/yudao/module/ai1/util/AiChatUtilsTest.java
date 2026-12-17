@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.iocoder.yudao.module.ai1.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
+import com.google.common.collect.ImmutableList;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.request.ToolChoice;
@@ -21,7 +22,7 @@ public class AiChatUtilsTest {
 
     @Test
     public void testApplyTools() {
-        List<ToolSpecification> tools = List.of(ToolSpecification.builder().name("order_query").description("测试").build(),
+        List<ToolSpecification> tools = ImmutableList.of(ToolSpecification.builder().name("order_query").description("测试").build(),
                 ToolSpecification.builder().name("todo_write").description("测试").build());
         ChatRequestParameters options = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.OPENAI, "gpt-4o", 0.7, 1024);
 
@@ -56,7 +57,7 @@ public class AiChatUtilsTest {
     @Test
     public void testApplyTools_ollama() {
         // Ollama 没有 tool_choice：不使用时不下发工具定义；必须使用、指定工具时只下发工具定义
-        List<ToolSpecification> tools = List.of(ToolSpecification.builder().name("order_query").description("测试").build());
+        List<ToolSpecification> tools = ImmutableList.of(ToolSpecification.builder().name("order_query").description("测试").build());
         ChatRequestParameters options = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.OLLAMA, "qwen3", 0.7, 1024);
         assertSame(options, AiChatUtils.applyTools(options, tools, AiToolChoiceStrategyEnum.NONE.getStrategy(), null));
         ChatRequestParameters required = AiChatUtils.applyTools(options, tools, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null);

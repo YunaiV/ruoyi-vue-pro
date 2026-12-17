@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowVersionMapper;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
@@ -341,20 +343,20 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowDO draft = insertWorkflow("mine_draft", "我的草稿", CommonStatusEnum.ENABLE.getStatus(), null);
 
         // 所有者可以挂载已发布的；未发布、不存在的不行；他人不能挂载未公开的
-        workflowService.validateWorkflowListUsable(List.of(published.getId()), USER_ID);
+        workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), USER_ID);
         workflowService.validateWorkflowListUsable(Collections.emptyList(), USER_ID);
-        assertServiceException(() -> workflowService.validateWorkflowListUsable(List.of(published.getId(), draft.getId()), USER_ID),
+        assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId(), draft.getId()), USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", draft.getId());
-        assertServiceException(() -> workflowService.validateWorkflowListUsable(List.of(1024L), USER_ID),
+        assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(1024L), USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", 1024L);
-        assertServiceException(() -> workflowService.validateWorkflowListUsable(List.of(published.getId()), OTHER_USER_ID),
+        assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), OTHER_USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", published.getId());
         // 公开 Agent 只能挂载已公开的
-        assertServiceException(() -> workflowService.validateWorkflowListPublic(List.of(published.getId())),
+        assertServiceException(() -> workflowService.validateWorkflowListPublic(ImmutableList.of(published.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", published.getId());
         workflowService.updateWorkflowPublicStatus(published.getId(), true, USER_ID, false);
-        workflowService.validateWorkflowListPublic(List.of(published.getId()));
-        workflowService.validateWorkflowListUsable(List.of(published.getId()), OTHER_USER_ID);
+        workflowService.validateWorkflowListPublic(ImmutableList.of(published.getId()));
+        workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), OTHER_USER_ID);
     }
 
     @Test
@@ -403,27 +405,27 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertTrue(workflowService.validateWorkflowGraph(unlinkedDefault).contains(
                 AiWorkflowGraphError.ofNode("branch", "default", "节点(branch)的默认分支未连线")));
         // 未完成：完整校验不通过
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
                 workflowService.validateWorkflowGraph(VUE_FLOW_INCOMPLETE_GRAPH));
         // 结束节点的输出缺少名称：定位到节点与配置字段
         String unnamedOutput = VUE_FLOW_GRAPH.replace("{\"name\":\"text\",", "{\"name\":\"\",");
-        assertEquals(List.of(AiWorkflowGraphError.ofNode("end", "outputs[0].name", "节点(end)的输出缺少名称")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofNode("end", "outputs[0].name", "节点(end)的输出缺少名称")),
                 workflowService.validateWorkflowGraph(unnamedOutput));
         // 边连接了不存在的节点：定位到边与端点字段
         assertTrue(workflowService.validateWorkflowGraph(VUE_FLOW_BROKEN_GRAPH).contains(
                 AiWorkflowGraphError.ofEdge("e1", "target", "边(start -> ghost)连接了不存在的节点")));
         // 不是 JSON 对象
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象")),
                 workflowService.validateWorkflowGraph("abc"));
         // 节点都没有 data.config 的图：按结构校验
-        assertEquals(List.of(AiWorkflowGraphError.ofNode("1", "type", "节点(1)的类型(startNode)暂不支持"),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofNode("1", "type", "节点(1)的类型(startNode)暂不支持"),
                         AiWorkflowGraphError.ofNode("2", "type", "节点(2)的类型(llmNode)暂不支持")),
                 workflowService.validateWorkflowGraph(NOT_VUE_FLOW_GRAPH));
         // nodes 类型非法
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
                 workflowService.validateWorkflowGraph("{\"nodes\":\"bad\",\"edges\":[]}"));
         // 空图
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
                 workflowService.validateWorkflowGraph("{\"nodes\":[],\"edges\":[]}"));
     }
 
@@ -496,9 +498,9 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
         assertEquals(VUE_FLOW_CONDITION_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 2).getGraph());
         List<AiWorkflowVersionDO> versions = workflowService.getWorkflowVersionList(dbWorkflow.getId());
-        assertEquals(List.of(2, 1), versions.stream().map(AiWorkflowVersionDO::getVersion).toList());
-        assertEquals(List.of(VUE_FLOW_CONDITION_GRAPH, VUE_FLOW_GRAPH),
-                versions.stream().map(AiWorkflowVersionDO::getGraph).toList());
+        assertEquals(ImmutableList.of(2, 1), versions.stream().map(AiWorkflowVersionDO::getVersion).collect(Collectors.toList()));
+        assertEquals(ImmutableList.of(VUE_FLOW_CONDITION_GRAPH, VUE_FLOW_GRAPH),
+                versions.stream().map(AiWorkflowVersionDO::getGraph).collect(Collectors.toList()));
     }
 
     @Test
@@ -652,7 +654,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<AiWorkflowVersionDO> list = workflowService.getWorkflowOnlineVersionList(
-                workflowMapper.selectByIds(List.of(a.getId(), b.getId(), c.getId())));
+                workflowMapper.selectByIds(ImmutableList.of(a.getId(), b.getId(), c.getId())));
         // 断言：只返回 a 的 v2、b 的 v1（线上版本的图，不是草稿），不含 a 的 v1，跳过未发布的 c
         assertEquals(2, list.size());
         Map<Long, AiWorkflowVersionDO> versionMap = convertMap(list, AiWorkflowVersionDO::getWorkflowId);
@@ -661,7 +663,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, versionMap.get(b.getId()).getVersion());
         assertEquals(VUE_FLOW_GRAPH, versionMap.get(b.getId()).getGraph());
         // 断言：没有已发布的工作流时返回空
-        assertTrue(workflowService.getWorkflowOnlineVersionList(List.of(workflowMapper.selectById(c.getId()))).isEmpty());
+        assertTrue(workflowService.getWorkflowOnlineVersionList(ImmutableList.of(workflowMapper.selectById(c.getId()))).isEmpty());
         assertTrue(workflowService.getWorkflowOnlineVersionList(Collections.emptyList()).isEmpty());
     }
 

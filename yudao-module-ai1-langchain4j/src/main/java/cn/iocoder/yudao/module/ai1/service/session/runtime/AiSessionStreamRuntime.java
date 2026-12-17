@@ -53,11 +53,13 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
-import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
+import cn.iocoder.yudao.module.ai1.util.AiFileTypeUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
+import com.google.common.collect.ImmutableList;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
@@ -1429,10 +1431,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         AiAgentHookChain hookChain = hookService.buildAgentHookChain(agent, session.getUserId(), sessionId, messageId);
         AiToolContext toolContext = AiToolContext.builder().tenantId(tenantId)
                 .userId(session.getUserId()).agent(agent).sessionId(sessionId).messageId(messageId)
-                .webSearch(webSearch && Boolean.TRUE.equals(agent.getWebSearchEnabled()))
+                .webSearch(webSearch && agent.getWebSearchEnabled())
                 .refCollector(buffer).partUpdater(buffer)
                 .depth(chain.getDepth()).rootSessionId(chain.getRootSessionId())
-                .noticeSource(Boolean.TRUE.equals(agent.getSubAgentEnabled())
+                .noticeSource(agent.getSubAgentEnabled()
                         ? () -> pollNotices(buffer, sessionId, messageId, tenantId) : null)
                 .sandbox(sandbox)
                 .hookChain(hookChain)
@@ -1475,7 +1477,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 同一轮合计最多发起一次摘要调用，由运行上下文记录：没有真正发起调用的不算（没有进入压缩阶段、调用前的准备失败），之后仍可补救
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
         boolean compactionEnabled = Boolean.TRUE.equals(aiProperties.getSession().getCompaction().getEnabled())
-                && !Boolean.FALSE.equals(agent.getCompactionEnabled());
+                && agent.getCompactionEnabled();
         // 本轮的输出预留：对话请求的最大 Token 数。上下文窗口是输入、输出共用的，输入预算要把它扣掉
         Integer maxTokens = resolveMaxTokens(agent, model);
         long noticeChars = noticeMessage != null ? StrUtil.length(AiChatUtils.getText(noticeMessage)) : 0;
@@ -1800,7 +1802,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         try {
             return StrUtil.nullToEmpty(toolCallback.call(StrUtil.blankToDefault(toolCall.arguments(), "{}")));
         } catch (AiToolExecutionException e) {
-            return StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName());
+            return AiCommonUtils.getErrorMessage(e);
         }
     }
 
@@ -2030,7 +2032,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private boolean compareAndSetStopValue(Long messageId, String expected, String value, Duration ttl) {
         Boolean updated = redissonClient.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE,
                 STOP_VALUE_COMPARE_AND_SET_SCRIPT, RScript.ReturnType.BOOLEAN,
-                List.of(String.format(RedisKeyConstants.SESSION_STOP, messageId)), expected, value, String.valueOf(ttl.toMillis()));
+                ImmutableList.of(String.format(RedisKeyConstants.SESSION_STOP, messageId)), expected, value, String.valueOf(ttl.toMillis()));
         return Boolean.TRUE.equals(updated);
     }
 
@@ -2193,14 +2195,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             try {
                 String content = AiDocumentUtils.readUrl(url);
                 if (StrUtil.isNotEmpty(content)) {
-                    attachments.append(attachments.isEmpty() ? "" : "\n\n")
+                    attachments.append(attachments.length() == 0 ? "" : "\n\n")
                             .append("<Attachment name=\"").append(name).append("\">").append(content).append("</Attachment>");
                 }
             } catch (Exception e) {
                 log.error("[buildAttachmentUserMessage][读取附件({}) 发生异常]", name, e);
             }
         }
-        if (attachments.isEmpty()) {
+        if (attachments.length() == 0) {
             return null;
         }
         return AiChatUtils.buildUserMsg(String.format(ATTACHMENT_USER_MESSAGE_TEMPLATE, attachments));
@@ -2210,7 +2212,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 附件是否为图片：按文件名推断类型
      */
     private static boolean isImageAttachment(String url) {
-        return FileTypeUtils.isImage(FileTypeUtils.getMineType(getAttachmentFileName(url)));
+        return AiFileTypeUtils.isImage(AiFileTypeUtils.getMineType(getAttachmentFileName(url)));
     }
 
     /**
@@ -2226,7 +2228,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 查询失败时降级为原系统指令，保证对话可用
      */
     private String injectMemory(AiAgentDO agent, AiSessionDO session, String systemPrompt) {
-        if (!Boolean.TRUE.equals(agent.getMemoryEnabled())) {
+        if (!agent.getMemoryEnabled()) {
             return systemPrompt;
         }
         try {
@@ -2743,14 +2745,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 output = StrUtil.nullToEmpty(callback.call(StrUtil.blankToDefault(ask.getArguments(), "{}")));
             } catch (AiToolExecutionException e) {
                 // 预期内的错误：与工具循环一致，把原因作为结果
-                output = StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName());
+                output = AiCommonUtils.getErrorMessage(e);
             } catch (RuntimeException e) {
                 if (context.isStopped()) {
                     throw e;
                 }
                 log.warn("[executeApprovedTool][助手消息({}) 已允许的工具({}) 执行失败]", messageId, ask.getToolName(), e);
                 output = StrUtil.format(TOOL_CONFIRM_FAILED_RESULT, ask.getToolName(),
-                        StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName()));
+                        AiCommonUtils.getErrorMessage(e));
             } finally {
                 toolContext.getApprovedToolName().set(null);
             }

@@ -367,7 +367,7 @@ public class AiSkillServiceImpl implements AiSkillService {
         // 1.2 校验技能：Agent 仍开启并绑定该技能，技能仍对会话用户可用；名称按获准的技能解析
         AiAgentDO agent = agentService.getAgent(agentId);
         AiSkillDO skill = null;
-        if (agent != null && CommonStatusEnum.isEnable(agent.getStatus()) && Boolean.TRUE.equals(agent.getSkillEnabled())) {
+        if (agent != null && CommonStatusEnum.isEnable(agent.getStatus()) && agent.getSkillEnabled()) {
             skill = CollUtil.findOne(getUsableSkillList(agent, userId),
                     item -> item.getName().equals(skillName.trim()));
         }

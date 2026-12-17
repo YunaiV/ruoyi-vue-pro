@@ -44,6 +44,7 @@ import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.websearch.AiWebSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.alibaba.fastjson2.JSONObject;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -187,7 +188,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         AtomicBoolean stopped = new AtomicBoolean();
         int maxCalls = aiProperties.getSession().getTool().getMaxCallsPerReply();
         AiToolContext toolContext = AiToolContext.builder().tenantId(context.getTenantId())
-                .userId(userId).agent(agent).webSearch(Boolean.TRUE.equals(agent.getWebSearchEnabled()))
+                .userId(userId).agent(agent).webSearch(agent.getWebSearchEnabled())
                 .toolBudgetExhausted(() -> callCount.get() >= maxCalls).build();
         List<AgentTool> toolCallbacks = new ArrayList<>();
         List<String> skippedToolProviders = new ArrayList<>();
@@ -408,7 +409,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                 return delegate.callAsync(param).onErrorResume(error -> {
                     if (error instanceof AiToolExecutionException) {
                         return Mono.just(ToolResultBlock.text(
-                                StrUtil.blankToDefault(error.getMessage(), error.getClass().getSimpleName())));
+                                AiCommonUtils.getErrorMessage(error)));
                     }
                     toolContext.getFatalError().compareAndSet(null, error);
                     return Mono.error(error);

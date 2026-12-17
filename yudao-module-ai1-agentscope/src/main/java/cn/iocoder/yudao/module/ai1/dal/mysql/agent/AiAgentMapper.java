@@ -115,9 +115,6 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
         return selectListByListColumn("hook_ids", hookIds);
     }
 
-    /**
-     * 保存 Agent：沙箱配置编号、敏感词配置编号、指定的工具名称、上下文压缩参数、温度、最大 Token 数显式写入，清空时置空
-     */
     default void updateForSave(AiAgentDO agent) {
         update(agent, new LambdaUpdateWrapper<AiAgentDO>().eq(AiAgentDO::getId, agent.getId())
                 .set(agent.getSandboxConfigId() == null, AiAgentDO::getSandboxConfigId, null)

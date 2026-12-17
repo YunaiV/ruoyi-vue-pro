@@ -24,6 +24,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import lombok.Value;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.bsc.async.AsyncGenerator;
 import org.bsc.langgraph4j.CompileConfig;
@@ -1428,8 +1429,16 @@ public class AiWorkflowRunExecutor {
      * @param errorMessage 失败原因；成功时为 null
      * @param duration     耗时（毫秒）
      */
-    public record NodeDebugResult(boolean success, Map<String, Object> inputs, Map<String, Object> outputs,
-                                  String errorMessage, long duration) {
+    @Value
+    @Accessors(fluent = true)
+    public static class NodeDebugResult {
+
+        boolean success;
+        Map<String, Object> inputs;
+        Map<String, Object> outputs;
+        String errorMessage;
+        long duration;
+
     }
 
     /**
@@ -1437,7 +1446,8 @@ public class AiWorkflowRunExecutor {
      */
     private static String buildErrorMessage(Throwable ex) {
         // 1. 业务异常：直接取提示
-        if (ex instanceof ServiceException serviceException) {
+        if (ex instanceof ServiceException) {
+            ServiceException serviceException = (ServiceException) ex;
             return serviceException.getMessage();
         }
         // 2. 被包装的业务异常（例如说 ExecutionException、LangGraph4j 的 CompletionException）

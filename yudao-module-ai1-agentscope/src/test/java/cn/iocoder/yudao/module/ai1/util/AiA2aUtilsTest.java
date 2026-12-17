@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.util;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.enums.agent.AiA2aTypeEnum;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -36,7 +37,7 @@ public class AiA2aUtilsTest {
         // 合法：内网地址、带路径前缀、带鉴权请求头
         AiA2aUtils.validateConfig(wellKnown());
         AiA2aUtils.validateConfig(wellKnown().setBaseUrl("https://agent.example.com/team-a")
-                .setRelativeCardPath("/card.json").setAuthHeaders(Map.of("Authorization", "Bearer token")));
+                .setRelativeCardPath("/card.json").setAuthHeaders(ImmutableMap.of("Authorization", "Bearer token")));
         // 服务地址
         assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setBaseUrl(null)),
                 AGENT_A2A_CONFIG_INVALID, "服务地址不能为空，且不超过 500 个字符");
@@ -52,11 +53,11 @@ public class AiA2aUtilsTest {
         assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setRelativeCardPath("card.json")),
                 AGENT_A2A_CONFIG_INVALID, "Agent Card 路径必须以 / 开头，且不超过 200 个字符");
         // 鉴权请求头
-        assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setAuthHeaders(Map.of("X Token", "1"))),
+        assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setAuthHeaders(ImmutableMap.of("X Token", "1"))),
                 AGENT_A2A_CONFIG_INVALID, "鉴权请求头的名称不能为空，不能包含空白字符、冒号，且不超过 100 个字符");
-        assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setAuthHeaders(Map.of("X-Token\t", "1"))),
+        assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setAuthHeaders(ImmutableMap.of("X-Token\t", "1"))),
                 AGENT_A2A_CONFIG_INVALID, "鉴权请求头的名称不能为空，不能包含空白字符、冒号，且不超过 100 个字符");
-        assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setAuthHeaders(Map.of("X-Token", "a\nb"))),
+        assertServiceException(() -> AiA2aUtils.validateConfig(wellKnown().setAuthHeaders(ImmutableMap.of("X-Token", "a\nb"))),
                 AGENT_A2A_CONFIG_INVALID, "鉴权请求头(X-Token)的值不能为空，不能包含换行，且不超过 2000 个字符");
         Map<String, String> headers = new HashMap<>();
         for (int i = 0; i < 21; i++) {
@@ -68,13 +69,13 @@ public class AiA2aUtilsTest {
 
     @Test
     public void testValidateConfig_nacos() {
-        AiA2aUtils.validateConfig(nacos(Map.of("serverAddr", "127.0.0.1:8848", "namespace", "public")));
+        AiA2aUtils.validateConfig(nacos(ImmutableMap.of("serverAddr", "127.0.0.1:8848", "namespace", "public")));
         assertServiceException(() -> AiA2aUtils.validateConfig(nacos(null)),
                 AGENT_A2A_CONFIG_INVALID, "Nacos 连接参数缺少 serverAddr");
-        assertServiceException(() -> AiA2aUtils.validateConfig(nacos(Map.of("namespace", "public"))),
+        assertServiceException(() -> AiA2aUtils.validateConfig(nacos(ImmutableMap.of("namespace", "public"))),
                 AGENT_A2A_CONFIG_INVALID, "Nacos 连接参数缺少 serverAddr");
         // 只接受连接与鉴权相关的参数
-        assertServiceException(() -> AiA2aUtils.validateConfig(nacos(Map.of("serverAddr", "127.0.0.1:8848", "logPath", "/tmp"))),
+        assertServiceException(() -> AiA2aUtils.validateConfig(nacos(ImmutableMap.of("serverAddr", "127.0.0.1:8848", "logPath", "/tmp"))),
                 AGENT_A2A_CONFIG_INVALID, "不支持的 Nacos 连接参数 logPath，可填写：accessKey、clusterName、contextPath、endpoint、"
                         + "endpointPort、namespace、password、secretKey、serverAddr、username");
     }
@@ -85,16 +86,16 @@ public class AiA2aUtilsTest {
         // Well-Known 地址：去掉首尾空白与结尾的 /，补默认路径，鉴权请求头的值原样保留，丢弃 Nacos 的项
         AiAgentDO.A2aConfig wellKnown = AiA2aUtils.normalizeConfig(wellKnown().setAgentName(" 远端助手 ")
                 .setBaseUrl(" http://127.0.0.1:8080/ ").setRelativeCardPath(" ")
-                .setAuthHeaders(Map.of("Authorization", " Bearer token ")).setNacosProperties(Map.of("serverAddr", "x")));
+                .setAuthHeaders(ImmutableMap.of("Authorization", " Bearer token ")).setNacosProperties(ImmutableMap.of("serverAddr", "x")));
         assertEquals("远端助手", wellKnown.getAgentName());
         assertEquals("http://127.0.0.1:8080", wellKnown.getBaseUrl());
         assertEquals("/.well-known/agent-card.json", wellKnown.getRelativeCardPath());
-        assertEquals(Map.of("Authorization", " Bearer token "), wellKnown.getAuthHeaders());
+        assertEquals(ImmutableMap.of("Authorization", " Bearer token "), wellKnown.getAuthHeaders());
         assertNull(wellKnown.getNacosProperties());
         // Nacos 注册中心：密码、secretKey 原样保留，丢弃 Well-Known 地址的项
-        Map<String, String> properties = Map.of("serverAddr", "127.0.0.1:8848", "password", " p@ss ", "secretKey", "sk ");
+        Map<String, String> properties = ImmutableMap.of("serverAddr", "127.0.0.1:8848", "password", " p@ss ", "secretKey", "sk ");
         AiAgentDO.A2aConfig nacos = AiA2aUtils.normalizeConfig(nacos(properties)
-                .setBaseUrl("http://127.0.0.1:8080").setAuthHeaders(Map.of("A", "b")));
+                .setBaseUrl("http://127.0.0.1:8080").setAuthHeaders(ImmutableMap.of("A", "b")));
         assertEquals(properties, nacos.getNacosProperties());
         assertNull(nacos.getBaseUrl());
         assertNull(nacos.getRelativeCardPath());
@@ -112,7 +113,7 @@ public class AiA2aUtilsTest {
         assertServiceException(() -> AiA2aUtils.validateConfig(config),
                 AGENT_A2A_CONFIG_INVALID, "鉴权请求头的名称不能为空，不能包含空白字符、冒号，且不超过 100 个字符");
         // Nacos 连接参数同样拒绝
-        AiAgentDO.A2aConfig nacos = AiA2aUtils.normalizeConfig(nacos(Map.of("serverAddr", "127.0.0.1:8848", " password", "x")));
+        AiAgentDO.A2aConfig nacos = AiA2aUtils.normalizeConfig(nacos(ImmutableMap.of("serverAddr", "127.0.0.1:8848", " password", "x")));
         assertServiceException(() -> AiA2aUtils.validateConfig(nacos),
                 AGENT_A2A_CONFIG_INVALID, "Nacos 连接参数的名称不能为空，不能包含空白字符、冒号，且不超过 100 个字符");
     }

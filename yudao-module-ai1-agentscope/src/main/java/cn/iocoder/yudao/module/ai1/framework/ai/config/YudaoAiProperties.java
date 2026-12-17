@@ -749,7 +749,12 @@ public class YudaoAiProperties {
          * 是否允许 Groovy 脚本（自定义工具、自定义 Hook）；默认关闭，仅平台管理员开启。
          * Groovy 脚本与宿主同一个 JVM、没有隔离
          */
-        private Boolean javaEnabled = false;
+        private Boolean groovyEnabled = false;
+        /**
+         * 是否允许 JavaScript 脚本（自定义工具）；默认开启。
+         * JavaScript 在 Rhino 中解释执行，只做 JSON 数据转换，不能访问 Java 类、文件、网络
+         */
+        private Boolean javascriptEnabled = true;
         /**
          * 单次脚本执行的超时时间，单位：秒
          */

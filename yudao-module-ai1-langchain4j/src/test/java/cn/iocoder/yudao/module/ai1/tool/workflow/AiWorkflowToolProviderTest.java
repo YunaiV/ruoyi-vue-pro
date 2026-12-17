@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -71,9 +74,9 @@ public class AiWorkflowToolProviderTest {
         mine = workflow(1L, "出行规划", USER_ID, false, 3);
         mine.setRemark("按城市和天数生成行程");
         publicOther = workflow(2L, "报销审批", OTHER_USER_ID, true, 1);
-        AiAgentDO agent = AiAgentDO.builder().userId(USER_ID).workflowEnabled(true).workflowIds(List.of(2L, 1L, 2L)).build();
+        AiAgentDO agent = AiAgentDO.builder().userId(USER_ID).workflowEnabled(true).workflowIds(ImmutableList.of(2L, 1L, 2L)).build();
         context = AiToolContext.builder().userId(USER_ID).agent(agent).build();
-        when(workflowService.getWorkflowMap(anyCollection())).thenReturn(Map.of(1L, mine, 2L, publicOther));
+        when(workflowService.getWorkflowMap(anyCollection())).thenReturn(ImmutableMap.of(1L, mine, 2L, publicOther));
         when(workflowService.getWorkflow(1L)).thenReturn(mine);
         when(workflowService.getWorkflowVersion(anyLong(), anyInt())).thenAnswer(invocation -> new AiWorkflowVersionDO()
                 .setWorkflowId(invocation.getArgument(0)).setVersion(invocation.getArgument(1)).setGraph(GRAPH));
@@ -103,7 +106,7 @@ public class AiWorkflowToolProviderTest {
         // 按挂载顺序、去重；标题登记为「工作流 · 名称」
         List<AiWorkflowToolProvider.WorkflowTool> tools = provider.getWorkflowTools(context);
         assertEquals(2, callbacks.size());
-        assertEquals(List.of("workflow_2", "workflow_1"), tools.stream().map(AiWorkflowToolProvider.WorkflowTool::getName).toList());
+        assertEquals(ImmutableList.of("workflow_2", "workflow_1"), tools.stream().map(AiWorkflowToolProvider.WorkflowTool::getName).collect(Collectors.toList()));
         assertEquals("工作流 · 出行规划", context.getToolTitles().get("workflow_1"));
         assertEquals("工作流 · 报销审批", context.getToolTitles().get("workflow_2"));
     }
@@ -116,14 +119,14 @@ public class AiWorkflowToolProviderTest {
         disabled.setStatus(1);
         AiWorkflowDO unpublished = workflow(4L, "未发布", USER_ID, false, null);
         AiWorkflowDO noVersion = workflow(5L, "缺版本", USER_ID, false, 9);
-        when(workflowService.getWorkflowMap(anyCollection())).thenReturn(Map.of(1L, mine, 2L, publicOther, 3L, disabled,
+        when(workflowService.getWorkflowMap(anyCollection())).thenReturn(ImmutableMap.of(1L, mine, 2L, publicOther, 3L, disabled,
                 4L, unpublished, 5L, noVersion));
         when(workflowService.getWorkflowVersion(5L, 9)).thenReturn(null);
-        context.getAgent().setWorkflowIds(List.of(1L, 2L, 3L, 4L, 5L));
+        context.getAgent().setWorkflowIds(ImmutableList.of(1L, 2L, 3L, 4L, 5L));
 
         List<AiWorkflowToolProvider.WorkflowTool> tools = provider.getWorkflowTools(context);
 
-        assertEquals(List.of("workflow_1"), tools.stream().map(AiWorkflowToolProvider.WorkflowTool::getName).toList());
+        assertEquals(ImmutableList.of("workflow_1"), tools.stream().map(AiWorkflowToolProvider.WorkflowTool::getName).collect(Collectors.toList()));
     }
 
     @Test
@@ -139,11 +142,11 @@ public class AiWorkflowToolProviderTest {
         AiWorkflowToolProvider.WorkflowTool tool = tool();
 
         // 参数名去掉首尾空格，空名、重复的跳过；必填的列入 required
-        assertEquals(List.of("city", "days"), tool.getParameterNames());
+        assertEquals(ImmutableList.of("city", "days"), tool.getParameterNames());
         Map<String, Object> schema = JsonUtils.parseMap(tool.getInputSchema());
         assertEquals("object", schema.get("type"));
-        assertEquals(List.of("city", "days"), List.copyOf(((Map<?, ?>) schema.get("properties")).keySet()));
-        assertEquals(List.of("city"), schema.get("required"));
+        assertEquals(ImmutableList.of("city", "days"), ImmutableList.copyOf(((Map<?, ?>) schema.get("properties")).keySet()));
+        assertEquals(ImmutableList.of("city"), schema.get("required"));
         assertEquals("运行工作流「出行规划」：按城市和天数生成行程。按参数调用，等待运行结束后返回工作流的输出", tool.getDescription());
         // 没有开始节点：空的 object Schema
         AiWorkflowToolProvider.WorkflowTool empty = AiWorkflowToolProvider.buildWorkflowTool(mine, "{\"nodes\":[],\"edges\":[]}");
@@ -158,15 +161,15 @@ public class AiWorkflowToolProviderTest {
         when(workflowRunService.getWorkflowRunStatus(91L)).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus(),
                 AiWorkflowRunStatusEnum.SUCCESS.getStatus());
         when(workflowRunService.validateWorkflowRunExists(91L)).thenReturn(new AiWorkflowRunDO().setId(91L)
-                .setStatus(AiWorkflowRunStatusEnum.SUCCESS.getStatus()).setOutputs(Map.of("plan", "三天行程")));
+                .setStatus(AiWorkflowRunStatusEnum.SUCCESS.getStatus()).setOutputs(ImmutableMap.of("plan", "三天行程")));
 
-        String result = provider.execute(context, tool(), Map.of("city", "杭州", "days", "3", "extra", "x"));
+        String result = provider.execute(context, tool(), ImmutableMap.of("city", "杭州", "days", "3", "extra", "x"));
 
         // 只传开始节点声明的参数；等到运行结束后返回输出
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> inputs = ArgumentCaptor.forClass(Map.class);
         verify(workflowRunService).executeWorkflow(eq(1L), inputs.capture(), eq(USER_ID));
-        assertEquals(Map.of("city", "杭州", "days", "3"), inputs.getValue());
+        assertEquals(ImmutableMap.of("city", "杭州", "days", "3"), inputs.getValue());
         verify(workflowRunService, times(2)).getWorkflowRunStatus(91L);
         assertEquals("工作流运行成功（运行编号 91），输出：{\"plan\":\"三天行程\"}", result);
     }
@@ -175,7 +178,7 @@ public class AiWorkflowToolProviderTest {
     public void testExecute_failed() {
         mockFinishedRun(AiWorkflowRunStatusEnum.FAILED.getStatus(), "缺少必填参数(city)");
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), Map.of()));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
 
         assertEquals("工作流运行失败（运行编号 91）：缺少必填参数(city)", ex.getMessage());
     }
@@ -193,7 +196,7 @@ public class AiWorkflowToolProviderTest {
     public void testExecute_waiting() {
         mockFinishedRun(AiWorkflowRunStatusEnum.WAITING.getStatus(), null);
 
-        String result = provider.execute(context, tool(), Map.of("city", "杭州"));
+        String result = provider.execute(context, tool(), ImmutableMap.of("city", "杭州"));
 
         // 运行到人工确认节点：不再等待，也不停止
         assertTrue(result.startsWith("工作流运行到人工确认节点，正在等待确认（运行编号 91）"), result);
@@ -206,7 +209,7 @@ public class AiWorkflowToolProviderTest {
         when(workflowRunService.executeWorkflow(eq(1L), anyMap(), eq(USER_ID))).thenReturn(91L);
         when(workflowRunService.getWorkflowRunStatus(91L)).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus());
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), Map.of()));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
 
         // 超时：停止这次运行，作为工具错误返回
         assertEquals("工作流运行超过 0 秒没有结束，已停止（运行编号 91）", ex.getMessage());
@@ -222,7 +225,7 @@ public class AiWorkflowToolProviderTest {
         doThrow(new ServiceException(1_040_011_102, "运行已结束")).when(workflowRunService).stopWorkflowRun(91L);
 
         // 调用，并断言异常：没有停止成功时不说已停止
-        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), Map.of()));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
         assertEquals("工作流运行超过 0 秒没有结束，停止未成功，请到「工作流 → 运行记录」中查看（运行编号 91）", ex.getMessage());
     }
 
@@ -243,7 +246,7 @@ public class AiWorkflowToolProviderTest {
         }).when(workflowRunService).stopWorkflowRun(91L);
 
         try {
-            IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), Map.of()));
+            IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
 
             assertEquals("回复已停止，已请求停止工作流运行，结果以运行记录为准（运行编号 91）", ex.getMessage());
             assertTrue(Thread.currentThread().isInterrupted());
@@ -262,7 +265,7 @@ public class AiWorkflowToolProviderTest {
         // 调用时按会话用户复核：已停用
         mine.setStatus(1);
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), Map.of()));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
 
         assertEquals("工作流已删除、停用、取消公开或还没有发布，不能运行", ex.getMessage());
         verify(workflowRunService, never()).executeWorkflow(anyLong(), anyMap(), anyLong());
@@ -274,7 +277,7 @@ public class AiWorkflowToolProviderTest {
         when(workflowRunService.executeWorkflow(eq(1L), anyMap(), eq(USER_ID)))
                 .thenThrow(new ServiceException(1_040_011_003, "工作流图不合法：缺少结束节点"));
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), Map.of()));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
 
         assertEquals("工作流图不合法：缺少结束节点", ex.getMessage());
     }

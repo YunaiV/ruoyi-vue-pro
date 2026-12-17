@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionMessagePartBuffer;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.message.ToolResultBlock;
@@ -146,14 +147,14 @@ public class AiToolCallbackRecorder implements AgentTool {
         // 超出最大迭代轮数：登记失败，提示模型直接回答，不执行原工具
         if (context.isIterationExceeded()) {
             String message = StrUtil.format("本条回复的工具调用轮数已达上限（{} 轮），请基于已有信息直接回答", context.getMaxIterations());
-            String partId = buffer.startTool(name, title, AiSessionUtils.sanitizeToolInput(toolInput));
+            String partId = buffer.startTool(name, title, AiSessionUtils.parseToolInput(toolInput));
             buffer.finishTool(partId, false, null, message);
             return message;
         }
         // 1.3 超出每条回复的调用上限：登记失败，提示模型直接回答，不执行原工具
         if (context.incrementCallCount(TOTAL_CALL_COUNT_KEY) > maxCallsPerReply) {
             String message = StrUtil.format("本条回复的工具调用次数已达上限（{} 次），请基于已有信息直接回答", maxCallsPerReply);
-            String partId = buffer.startTool(name, title, AiSessionUtils.sanitizeToolInput(toolInput));
+            String partId = buffer.startTool(name, title, AiSessionUtils.parseToolInput(toolInput));
             buffer.finishTool(partId, false, null, message);
             return message;
         }
@@ -168,7 +169,7 @@ public class AiToolCallbackRecorder implements AgentTool {
         }
         // 已确认的工具沿用「待确认」时登记的分块，其它工具新建
         String partId = confirm != null ? confirm.getPartId()
-                : buffer.startTool(name, title, AiSessionUtils.sanitizeToolInput(toolInput));
+                : buffer.startTool(name, title, AiSessionUtils.parseToolInput(toolInput));
         if (partId == null) {
             throw new CancellationException("生成已停止");
         }
@@ -191,7 +192,7 @@ public class AiToolCallbackRecorder implements AgentTool {
             // 3.1 失败时丢弃工具已写入的结构化数据
             context.getToolCallData().remove();
             // 3.2 失败登记自身出错时，不能覆盖原异常：挂到 suppressed 上并记录日志
-            String message = StrUtil.blankToDefault(exception.getMessage(), exception.getClass().getSimpleName());
+            String message = AiCommonUtils.getErrorMessage(exception);
             try {
                 buffer.finishTool(partId, false, null, message);
             } catch (RuntimeException recordException) {

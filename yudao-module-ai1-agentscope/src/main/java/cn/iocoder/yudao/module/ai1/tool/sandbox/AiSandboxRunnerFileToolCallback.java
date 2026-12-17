@@ -1,11 +1,15 @@
 package cn.iocoder.yudao.module.ai1.tool.sandbox;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.tool.AiAgentTool;
 import cn.iocoder.yudao.module.ai1.tool.AiToolDefinition;
+import com.google.common.collect.ImmutableList;
+import lombok.Value;
+import lombok.experimental.Accessors;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -71,7 +75,7 @@ public class AiSandboxRunnerFileToolCallback extends AiAgentTool {
      */
     public static List<AiAgentTool> build(Path workingDirectory, Path skillsPath) {
         Path directory = workingDirectory.toAbsolutePath().normalize();
-        List<Path> readRoots = new ArrayList<>(List.of(directory));
+        List<Path> readRoots = new ArrayList<>(ImmutableList.of(directory));
         if (skillsPath != null) {
             readRoots.add(skillsPath.toAbsolutePath().normalize());
         }
@@ -119,12 +123,15 @@ public class AiSandboxRunnerFileToolCallback extends AiAgentTool {
             return StrUtil.format("Error: 路径({})不合法：不能为空，不能包含换行等控制字符", rawPath);
         }
         // 3. 按工具名分派
-        return switch (name) {
-            case AiSandboxDockerFileToolCallback.READ -> read(path, MapUtil.getInt(args, "offset"), MapUtil.getInt(args, "limit"));
-            case AiSandboxDockerFileToolCallback.WRITE -> write(path, StrUtil.nullToEmpty(MapUtil.getStr(args, "content")));
-            default -> edit(path, MapUtil.getStr(args, "old_string"), MapUtil.getStr(args, "new_string"),
+        switch (name) {
+            case AiSandboxDockerFileToolCallback.READ:
+                return read(path, MapUtil.getInt(args, "offset"), MapUtil.getInt(args, "limit"));
+            case AiSandboxDockerFileToolCallback.WRITE:
+                return write(path, StrUtil.nullToEmpty(MapUtil.getStr(args, "content")));
+            default:
+                return edit(path, MapUtil.getStr(args, "old_string"), MapUtil.getStr(args, "new_string"),
                     Boolean.TRUE.equals(MapUtil.getBool(args, "replace_all")));
-        };
+        }
     }
 
     // ========== Read ==========
@@ -178,7 +185,7 @@ public class AiSandboxRunnerFileToolCallback extends AiAgentTool {
         // 2. 读取，超出上限时截断到 maxBytes
         byte[] bytes;
         try (InputStream stream = Files.newInputStream(real)) {
-            bytes = stream.readNBytes(maxBytes + 1);
+            bytes = IoUtil.readBytes(stream, maxBytes + 1);
         } catch (IOException | RuntimeException e) {
             return ReadResult.error(StrUtil.format("Error: 读取失败：{}", StrUtil.blankToDefault(e.getMessage(), path.toString())));
         }
@@ -224,7 +231,7 @@ public class AiSandboxRunnerFileToolCallback extends AiAgentTool {
         }
         // 2. 读取全文：只编辑完整读出的 UTF-8 文本
         int maxBytes = AiSandboxDockerFileToolCallback.WRITE_MAX_BYTES;
-        ReadResult read = readBytes(path, List.of(workingDirectory), maxBytes);
+        ReadResult read = readBytes(path, ImmutableList.of(workingDirectory), maxBytes);
         if (read.error != null) {
             return read.error;
         }
@@ -367,7 +374,13 @@ public class AiSandboxRunnerFileToolCallback extends AiAgentTool {
      * @param truncated 文件是否超出上限而被截断
      * @param error     错误说明；成功时为 null
      */
-    private record ReadResult(byte[] bytes, boolean truncated, String error) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ReadResult {
+
+        byte[] bytes;
+        boolean truncated;
+        String error;
 
         static ReadResult error(String error) {
             return new ReadResult(null, false, error);

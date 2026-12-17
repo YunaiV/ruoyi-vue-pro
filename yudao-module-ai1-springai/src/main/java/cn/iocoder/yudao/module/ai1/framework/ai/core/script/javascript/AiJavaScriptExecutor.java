@@ -1,6 +1,8 @@
-package cn.iocoder.yudao.module.ai1.framework.ai.core.script;
+package cn.iocoder.yudao.module.ai1.framework.ai.core.script.javascript;
 
 import cn.hutool.core.util.StrUtil;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.Function;
@@ -28,6 +30,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SCRIPT_EXECUT
  *
  * @author 芋道源码
  */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class AiJavaScriptExecutor {
 
     /**
@@ -40,9 +43,6 @@ public class AiJavaScriptExecutor {
     static final String MAIN_FUNCTION = "main";
 
     private static final ScriptContextFactory FACTORY = new ScriptContextFactory();
-
-    private AiJavaScriptExecutor() {
-    }
 
     /**
      * 执行一次：执行脚本顶层（定义 main），再调用 main(input)

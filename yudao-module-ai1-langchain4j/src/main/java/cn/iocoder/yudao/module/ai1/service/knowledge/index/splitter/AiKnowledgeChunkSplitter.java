@@ -5,7 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
-import cn.iocoder.yudao.module.ai1.enums.AiDocumentSplitStrategyEnum;
+import cn.iocoder.yudao.module.ai1.enums.knowledge.AiDocumentSplitStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeChunkStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.splitter.AiTextSplitter;
@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.splitter.AiTokenTextSplitte
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeChunkSplitRespBO;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -297,7 +298,7 @@ public class AiKnowledgeChunkSplitter {
                 throw ex;
             }
             log.warn("[splitBySmart][文档({}) 模型({}) 调用失败]", document.getId(), model.getId(), ex);
-            throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, "模型调用失败：" + StrUtil.blankToDefault(ex.getMessage(), ex.getClass().getSimpleName()));
+            throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, "模型调用失败：" + AiCommonUtils.getErrorMessage(ex));
         }
 
         // 3. 从原文截取并校验可还原全文；每段仍按最大 Token 数继续切分

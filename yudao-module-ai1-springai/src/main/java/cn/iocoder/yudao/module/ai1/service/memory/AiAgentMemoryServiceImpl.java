@@ -186,7 +186,7 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
      */
     private void validateMemoryAgent(Long userId, Long agentId) {
         AiAgentDO agent = agentService.validateAgentUsable(agentId, userId);
-        if (!Boolean.TRUE.equals(agent.getMemoryEnabled())) {
+        if (!agent.getMemoryEnabled()) {
             throw exception(MEMORY_DISABLED);
         }
     }

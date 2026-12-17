@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.ai1.controller.admin.tool.vo;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;

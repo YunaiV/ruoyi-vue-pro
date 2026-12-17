@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.tool;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
+import com.google.common.collect.ImmutableList;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -129,8 +130,8 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
         if (chatResponse != null && chatResponse.getResults() != null) {
             for (Generation generation : chatResponse.getResults()) {
                 if (generation != null && generation.getOutput() != null && generation.getOutput().hasToolCalls()) {
-                    toolCalls = List.copyOf(generation.getOutput().getToolCalls());
-                    outputParts = responsesRoute ? List.copyOf(generation.getOutput().getParts()) : Collections.emptyList();
+                    toolCalls = ImmutableList.copyOf(generation.getOutput().getToolCalls());
+                    outputParts = responsesRoute ? ImmutableList.copyOf(generation.getOutput().getParts()) : Collections.emptyList();
                     break;
                 }
             }

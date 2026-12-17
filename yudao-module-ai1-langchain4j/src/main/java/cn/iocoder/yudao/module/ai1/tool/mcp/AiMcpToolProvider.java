@@ -19,6 +19,8 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolExecutionException;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import io.modelcontextprotocol.spec.McpSchema;
 import jakarta.annotation.Resource;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -137,7 +139,7 @@ public class AiMcpToolProvider implements AiToolProvider {
      */
     private List<McpTool> buildTools(AiToolContext context) {
         AiAgentDO agent = context.getAgent();
-        if (!Boolean.TRUE.equals(agent.getMcpEnabled()) || CollUtil.isEmpty(agent.getMcpIds())) {
+        if (!agent.getMcpEnabled() || CollUtil.isEmpty(agent.getMcpIds())) {
             return Collections.emptyList();
         }
         // 1. 按允许工具过滤；同一 MCP 重复列出的同名工具只保留一个
@@ -328,7 +330,14 @@ public class AiMcpToolProvider implements AiToolProvider {
      * @param mcp  MCP 服务
      * @param tool MCP 工具定义
      */
-    private record McpTool(String name, AiMcpDO mcp, McpSchema.Tool tool) {
+    @Value
+    @Accessors(fluent = true)
+    private static class McpTool {
+
+        String name;
+        AiMcpDO mcp;
+        McpSchema.Tool tool;
+
     }
 
     /**
@@ -338,14 +347,13 @@ public class AiMcpToolProvider implements AiToolProvider {
 
         private static final AiToolDefinition DEFINITION = AiToolDefinition.builder().name(NAME_TOOL_SEARCH)
                 .description("按关键词检索可用的外部（MCP）工具，返回工具名、描述与入参 JSON Schema。")
-                .inputSchema("""
-                        {
-                          "type": "object",
-                          "properties": {
-                            "query": { "type": "string", "description": "关键词，多个关键词用空格分隔" }
-                          },
-                          "required": ["query"]
-                        }""").build();
+                .inputSchema("{\n"
+                        + "  \"type\": \"object\",\n"
+                        + "  \"properties\": {\n"
+                        + "    \"query\": { \"type\": \"string\", \"description\": \"关键词，多个关键词用空格分隔\" }\n"
+                        + "  },\n"
+                        + "  \"required\": [\"query\"]\n"
+                        + "}").build();
 
         private final Map<String, McpTool> toolMap;
 
@@ -399,15 +407,14 @@ public class AiMcpToolProvider implements AiToolProvider {
 
         private final AiToolDefinition definition = AiToolDefinition.builder().name(NAME_TOOL_CALL)
                 .description("调用外部（MCP）工具：name 为 " + NAME_TOOL_SEARCH + " 返回的工具名，arguments 为符合其入参 Schema 的对象。")
-                .inputSchema("""
-                        {
-                          "type": "object",
-                          "properties": {
-                            "name": { "type": "string", "description": "工具名" },
-                            "arguments": { "type": "object", "description": "工具参数" }
-                          },
-                          "required": ["name"]
-                        }""").build();
+                .inputSchema("{\n"
+                        + "  \"type\": \"object\",\n"
+                        + "  \"properties\": {\n"
+                        + "    \"name\": { \"type\": \"string\", \"description\": \"工具名\" },\n"
+                        + "    \"arguments\": { \"type\": \"object\", \"description\": \"工具参数\" }\n"
+                        + "  },\n"
+                        + "  \"required\": [\"name\"]\n"
+                        + "}").build();
 
         private final AiToolContext context;
         private final Map<String, McpTool> toolMap;

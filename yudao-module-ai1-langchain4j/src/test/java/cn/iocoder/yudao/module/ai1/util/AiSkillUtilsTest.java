@@ -20,6 +20,7 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -516,7 +517,7 @@ public class AiSkillUtilsTest {
         write("skills/sql-daily-report/scripts/run_sql.py", "print(1)");
         write("skills/sql-daily-report/assets/logo.png", "PNG");
         write("skills/sql-daily-report/.github/workflow.yml", "on: push");
-        Files.createSymbolicLink(tempDir.resolve("skills/sql-daily-report/link.md"), Path.of("SKILL.md"));
+        Files.createSymbolicLink(tempDir.resolve("skills/sql-daily-report/link.md"), Paths.get("SKILL.md"));
         commit(git);
         return git;
     }
@@ -524,7 +525,7 @@ public class AiSkillUtilsTest {
     private void write(String path, String content) throws IOException {
         Path file = tempDir.resolve(path);
         Files.createDirectories(file.getParent());
-        Files.writeString(file, content);
+        Files.write(file, content.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void commit(Git git) throws Exception {

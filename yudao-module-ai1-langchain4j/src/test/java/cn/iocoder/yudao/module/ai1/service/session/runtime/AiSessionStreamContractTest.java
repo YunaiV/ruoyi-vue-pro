@@ -197,7 +197,7 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
             aiProperties.getSession().getTool().setMaxCallsPerReply(scenario.getMaxToolCalls());
         }
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
-        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(newAgent().setId(AGENT_ID)
                 .setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setName("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform())
@@ -327,11 +327,14 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
     private static List<RequestMessage> buildRequestMessages(List<ChatMessage> requestMessages) {
         List<RequestMessage> messages = new ArrayList<>();
         for (ChatMessage message : requestMessages) {
-            if (message instanceof SystemMessage systemMessage) {
+            if (message instanceof SystemMessage) {
+                SystemMessage systemMessage = (SystemMessage) message;
                 messages.add(new RequestMessage().setRole("system").setText(systemMessage.text()));
-            } else if (message instanceof UserMessage userMessage) {
+            } else if (message instanceof UserMessage) {
+                UserMessage userMessage = (UserMessage) message;
                 messages.add(new RequestMessage().setRole("user").setText(getText(userMessage.contents())));
-            } else if (message instanceof AiMessage aiMessage) {
+            } else if (message instanceof AiMessage) {
+                AiMessage aiMessage = (AiMessage) message;
                 RequestMessage item = new RequestMessage().setRole("assistant")
                         .setText(StrUtil.emptyToNull(aiMessage.text()));
                 if (aiMessage.hasToolExecutionRequests()) {
@@ -341,7 +344,8 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
                     item.setToolCalls(toolCalls);
                 }
                 messages.add(item);
-            } else if (message instanceof ToolExecutionResultMessage toolResult) {
+            } else if (message instanceof ToolExecutionResultMessage) {
+                ToolExecutionResultMessage toolResult = (ToolExecutionResultMessage) message;
                 messages.add(new RequestMessage().setRole("tool").setToolCallId(toolResult.id())
                         .setToolName(toolResult.toolName()).setText(toolResult.text()));
             }
@@ -353,7 +357,8 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
         StringBuilder text = new StringBuilder();
         if (contents != null) {
             contents.forEach(content -> {
-                if (content instanceof TextContent textContent) {
+                if (content instanceof TextContent) {
+                    TextContent textContent = (TextContent) content;
                     text.append(textContent.text());
                 }
             });
@@ -402,6 +407,16 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
         actual.getRequestLog().put("inputTokens", requestLog.getInputTokens());
         actual.getRequestLog().put("outputTokens", requestLog.getOutputTokens());
         actual.getRequestLog().put("totalTokens", requestLog.getTotalTokens());
+    }
+
+    /**
+     * 新建 Agent：运行时直接读取的能力开关取建表默认值，与从数据库读出的 Agent 一致
+     */
+    private static AiAgentDO newAgent() {
+        return new AiAgentDO().setSkillEnabled(false).setMcpEnabled(false).setToolEnabled(false)
+                .setWorkflowEnabled(false).setKnowledgeEnabled(false).setWebSearchEnabled(false)
+                .setMemoryEnabled(false).setSubAgentEnabled(false).setSensitiveFilterEnabled(false)
+                .setCompactionEnabled(true);
     }
 
 }

@@ -342,7 +342,7 @@ public class AiMcpServiceImpl implements AiMcpService {
     public AiMcpDO validateToolCallable(AiAgentDO agent, Long userId, Long mcpId, String toolName) {
         // 1. 校验 Agent 仍绑定该 MCP：每次调用都以库中最新状态复查，会话期间解绑、关闭 MCP 能力立即生效
         AiAgentDO latestAgent = agent != null && agent.getId() != null ? agentService.getAgent(agent.getId()) : agent;
-        if (latestAgent == null || !Boolean.TRUE.equals(latestAgent.getMcpEnabled())
+        if (latestAgent == null || !latestAgent.getMcpEnabled()
                 || !CollUtil.contains(latestAgent.getMcpIds(), mcpId)) {
             throw exception(MCP_TOOL_NOT_CALLABLE, toolName, "Agent 已不再绑定该 MCP");
         }
@@ -411,7 +411,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         Map<String, String> headers = mcp.getHeaders();
         if (AiMcpTransportEnum.isStdio(mcp.getTransport())) {
             // 本地进程会在服务器上启动命令：平台开关默认关闭，开启后还需要单列的 ai1:mcp:stdio 权限（服务端校验）
-            if (!Boolean.TRUE.equals(aiProperties.getMcp().getStdioEnabled())) {
+            if (!aiProperties.getMcp().getStdioEnabled()) {
                 throw exception(MCP_STDIO_DISABLED);
             }
             if (!securityFrameworkService.hasPermission(AiPermissionConstants.MCP_STDIO)) {
@@ -812,7 +812,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 1. 解析配置：连接时才解析 ${NAME} 占位符
         McpConfig config = resolveConfig(parseConfig(mcp));
         // 2. 校验 stdio 开关：stdio 会在服务器上启动本地进程，默认关闭，需平台显式开启
-        if (AiMcpTransportEnum.isStdio(config.getTransport()) && !Boolean.TRUE.equals(aiProperties.getMcp().getStdioEnabled())) {
+        if (AiMcpTransportEnum.isStdio(config.getTransport()) && !aiProperties.getMcp().getStdioEnabled()) {
             throw exception(MCP_STDIO_DISABLED);
         }
         // 3. 按传输方式构建：业务异常直接抛出；其它异常写脱敏日志后返回 null，由调用方按「配置不完整」处理
@@ -1011,12 +1011,15 @@ public class AiMcpServiceImpl implements AiMcpService {
      * 读取单段内容的文本：文本内容、内嵌的文本资源；其它类型返回 null
      */
     private static String readContentText(McpSchema.Content content) {
-        if (content instanceof McpSchema.TextContent text) {
+        if (content instanceof McpSchema.TextContent) {
+            McpSchema.TextContent text = (McpSchema.TextContent) content;
             return text.text();
         }
-        if (content instanceof McpSchema.EmbeddedResource resource
-                && resource.resource() instanceof McpSchema.TextResourceContents text) {
-            return text.text();
+        if (content instanceof McpSchema.EmbeddedResource) {
+            McpSchema.ResourceContents resource = ((McpSchema.EmbeddedResource) content).resource();
+            if (resource instanceof McpSchema.TextResourceContents) {
+                return ((McpSchema.TextResourceContents) resource).text();
+            }
         }
         return null;
     }
@@ -1025,17 +1028,23 @@ public class AiMcpServiceImpl implements AiMcpService {
      * 描述单段非文本内容：图片、音频、二进制资源只说明类型，资源链接给出名称与地址；文本类返回 null
      */
     private static String describeContent(McpSchema.Content content) {
-        if (content instanceof McpSchema.ImageContent image) {
+        if (content instanceof McpSchema.ImageContent) {
+            McpSchema.ImageContent image = (McpSchema.ImageContent) content;
             return "[图片：" + StrUtil.nullToDefault(image.mimeType(), "未知类型") + "]";
         }
-        if (content instanceof McpSchema.AudioContent audio) {
+        if (content instanceof McpSchema.AudioContent) {
+            McpSchema.AudioContent audio = (McpSchema.AudioContent) content;
             return "[音频：" + StrUtil.nullToDefault(audio.mimeType(), "未知类型") + "]";
         }
-        if (content instanceof McpSchema.EmbeddedResource resource
-                && resource.resource() instanceof McpSchema.BlobResourceContents blob) {
-            return "[二进制资源：" + blob.uri() + "，" + StrUtil.nullToDefault(blob.mimeType(), "未知类型") + "]";
+        if (content instanceof McpSchema.EmbeddedResource) {
+            McpSchema.ResourceContents resource = ((McpSchema.EmbeddedResource) content).resource();
+            if (resource instanceof McpSchema.BlobResourceContents) {
+                McpSchema.BlobResourceContents blob = (McpSchema.BlobResourceContents) resource;
+                return "[二进制资源：" + blob.uri() + "，" + StrUtil.nullToDefault(blob.mimeType(), "未知类型") + "]";
+            }
         }
-        if (content instanceof McpSchema.ResourceLink link) {
+        if (content instanceof McpSchema.ResourceLink) {
+            McpSchema.ResourceLink link = (McpSchema.ResourceLink) content;
             return "[资源链接：" + link.name() + " " + link.uri() + "]";
         }
         return null;

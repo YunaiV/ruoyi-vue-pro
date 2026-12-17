@@ -6,6 +6,9 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.tool.AiAgentTool;
 import cn.iocoder.yudao.module.ai1.tool.AiToolDefinition;
+import com.google.common.collect.ImmutableList;
+import lombok.Value;
+import lombok.experimental.Accessors;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -108,36 +111,33 @@ public class AiSandboxDockerFileToolCallback extends AiAgentTool {
             "if mv -f \"$tmp\" \"$t\"; then exit 0; fi",
             "rm -f \"$tmp\"; exit 7");
 
-    static final String READ_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "file_path": { "type": "string", "description": "文件路径：绝对路径，或相对当前工作目录的路径" },
-                "offset": { "type": "integer", "description": "从第几行开始读取，从 1 开始；文件较大时才需要" },
-                "limit": { "type": "integer", "description": "最多读取的行数，默认 2000；文件较大时才需要" }
-              },
-              "required": ["file_path"]
-            }""";
-    static final String WRITE_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "file_path": { "type": "string", "description": "文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内" },
-                "content": { "type": "string", "description": "要写入的完整内容（UTF-8 文本）" }
-              },
-              "required": ["file_path", "content"]
-            }""";
-    static final String EDIT_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "file_path": { "type": "string", "description": "文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内" },
-                "old_string": { "type": "string", "description": "要替换的原文，须与文件内容完全一致" },
-                "new_string": { "type": "string", "description": "替换后的内容，须与原文不同" },
-                "replace_all": { "type": "boolean", "description": "是否替换全部匹配，默认 false（此时原文须只出现一次）" }
-              },
-              "required": ["file_path", "old_string", "new_string"]
-            }""";
+    static final String READ_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"file_path\": { \"type\": \"string\", \"description\": \"文件路径：绝对路径，或相对当前工作目录的路径\" },\n"
+            + "    \"offset\": { \"type\": \"integer\", \"description\": \"从第几行开始读取，从 1 开始；文件较大时才需要\" },\n"
+            + "    \"limit\": { \"type\": \"integer\", \"description\": \"最多读取的行数，默认 2000；文件较大时才需要\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"file_path\"]\n"
+            + "}";
+    static final String WRITE_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"file_path\": { \"type\": \"string\", \"description\": \"文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内\" },\n"
+            + "    \"content\": { \"type\": \"string\", \"description\": \"要写入的完整内容（UTF-8 文本）\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"file_path\", \"content\"]\n"
+            + "}";
+    static final String EDIT_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"file_path\": { \"type\": \"string\", \"description\": \"文件路径：绝对路径，或相对当前工作目录的路径，须位于本会话工作目录内\" },\n"
+            + "    \"old_string\": { \"type\": \"string\", \"description\": \"要替换的原文，须与文件内容完全一致\" },\n"
+            + "    \"new_string\": { \"type\": \"string\", \"description\": \"替换后的内容，须与原文不同\" },\n"
+            + "    \"replace_all\": { \"type\": \"boolean\", \"description\": \"是否替换全部匹配，默认 false（此时原文须只出现一次）\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"file_path\", \"old_string\", \"new_string\"]\n"
+            + "}";
 
     /**
      * 工具名：{@link #READ}、{@link #WRITE}、{@link #EDIT}
@@ -185,7 +185,7 @@ public class AiSandboxDockerFileToolCallback extends AiAgentTool {
      */
     public static List<AiAgentTool> build(AiSandboxDockerClient dockerClient, String containerId,
                                            String workingDirectory, String skillsPath) {
-        List<String> readRoots = new ArrayList<>(List.of(workingDirectory));
+        List<String> readRoots = new ArrayList<>(ImmutableList.of(workingDirectory));
         if (skillsPath != null) {
             readRoots.add(skillsPath);
         }
@@ -226,12 +226,15 @@ public class AiSandboxDockerFileToolCallback extends AiAgentTool {
             return StrUtil.format("Error: 路径({})不合法：不能为空，不能包含换行等控制字符", rawPath);
         }
         // 3. 按工具名分派
-        return switch (name) {
-            case READ -> read(path, MapUtil.getInt(args, "offset"), MapUtil.getInt(args, "limit"));
-            case WRITE -> write(path, StrUtil.nullToEmpty(MapUtil.getStr(args, "content")));
-            default -> edit(path, MapUtil.getStr(args, "old_string"), MapUtil.getStr(args, "new_string"),
+        switch (name) {
+            case READ:
+                return read(path, MapUtil.getInt(args, "offset"), MapUtil.getInt(args, "limit"));
+            case WRITE:
+                return write(path, StrUtil.nullToEmpty(MapUtil.getStr(args, "content")));
+            default:
+                return edit(path, MapUtil.getStr(args, "old_string"), MapUtil.getStr(args, "new_string"),
                     Boolean.TRUE.equals(MapUtil.getBool(args, "replace_all")));
-        };
+        }
     }
 
     // ========== Read ==========
@@ -391,7 +394,7 @@ public class AiSandboxDockerFileToolCallback extends AiAgentTool {
             return error;
         }
         // 2. 读取全文：只编辑完整读出的 UTF-8 文本
-        ReadResult read = readBytes(path, List.of(workingDirectory), WRITE_MAX_BYTES);
+        ReadResult read = readBytes(path, ImmutableList.of(workingDirectory), WRITE_MAX_BYTES);
         if (read.error != null) {
             return read.error;
         }
@@ -449,14 +452,20 @@ public class AiSandboxDockerFileToolCallback extends AiAgentTool {
         if (result.isTimedOut()) {
             return "Error: 写入超时或被中断，文件可能未更新：" + result.getStderr();
         }
-        return switch (result.getExitCode()) {
-            case 0 -> null;
-            case 3 -> StrUtil.format("Error: 无法创建上级目录：{}", path);
-            case 4 -> StrUtil.format("Error: 路径解析符号链接后不在本会话工作目录内，拒绝写入：{}", path);
-            case 5 -> StrUtil.format("Error: 目标是符号链接、目录或特殊文件，拒绝写入：{}", path);
-            case 7 -> StrUtil.format("Error: 写入失败：{}", StrUtil.blankToDefault(StrUtil.trim(result.getStderr()), path));
-            default -> execError(result);
-        };
+        switch (result.getExitCode()) {
+            case 0:
+                return null;
+            case 3:
+                return StrUtil.format("Error: 无法创建上级目录：{}", path);
+            case 4:
+                return StrUtil.format("Error: 路径解析符号链接后不在本会话工作目录内，拒绝写入：{}", path);
+            case 5:
+                return StrUtil.format("Error: 目标是符号链接、目录或特殊文件，拒绝写入：{}", path);
+            case 7:
+                return StrUtil.format("Error: 写入失败：{}", StrUtil.blankToDefault(StrUtil.trim(result.getStderr()), path));
+            default:
+                return execError(result);
+        }
     }
 
     // ========== 公共 ==========
@@ -533,7 +542,13 @@ public class AiSandboxDockerFileToolCallback extends AiAgentTool {
      * @param truncated 文件是否超出上限而被截断
      * @param error     错误说明；成功时为 null
      */
-    private record ReadResult(byte[] bytes, boolean truncated, String error) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ReadResult {
+
+        byte[] bytes;
+        boolean truncated;
+        String error;
 
         static ReadResult error(String error) {
             return new ReadResult(null, false, error);

@@ -10,13 +10,14 @@ import cn.iocoder.yudao.module.ai1.controller.admin.hook.vo.AiHookSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.hook.AiHookDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.hook.AiHookMapper;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiGroovyScriptExecutor;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.groovy.AiGroovyScriptExecutor;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiScriptExecutor;
 import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai1.hook.builtin.AiLogAgentHook;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +27,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -44,44 +44,38 @@ import static org.mockito.Mockito.when;
         YudaoAiProperties.class})
 public class AiHookServiceImplTest extends BaseDbUnitTest {
 
-    private static final String HOOK_CODE = """
-            import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;
-            import cn.iocoder.yudao.module.ai1.hook.AiHookContext;
-            public class DemoHook implements AiAgentHook {
-                @Override
-                public void beforeModel(AiHookContext context) {
-                    context.setSystemPrompt(context.getSystemPrompt() + "|请用中文回答");
-                }
-                @Override
-                public void beforeTool(AiHookContext context) {
-                    if ("delete_file".equals(context.getToolName())) {
-                        context.reject("不允许删除");
-                    }
-                }
-                @Override
-                public void afterTool(AiHookContext context) {
-                    context.setToolResult(context.getToolResult() + "（已审计）");
-                }
-            }
-            """;
-    private static final String SLOW_HOOK_CODE = """
-            import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;
-            import cn.iocoder.yudao.module.ai1.hook.AiHookContext;
-            public class SlowHook implements AiAgentHook {
-                @Override
-                public void beforeModel(AiHookContext context) {
-                    Thread.sleep(10000);
-                    context.setSystemPrompt("超时之后的改写");
-                }
-            }
-            """;
-    private static final String NOT_HOOK_CODE = """
-            public class NotHook {
-                public Object execute(java.util.Map<String, Object> args) {
-                    return "ok";
-                }
-            }
-            """;
+    private static final String HOOK_CODE = "import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;\n"
+            + "import cn.iocoder.yudao.module.ai1.hook.AiHookContext;\n"
+            + "public class DemoHook implements AiAgentHook {\n"
+            + "    @Override\n"
+            + "    public void beforeModel(AiHookContext context) {\n"
+            + "        context.setSystemPrompt(context.getSystemPrompt() + \"|请用中文回答\");\n"
+            + "    }\n"
+            + "    @Override\n"
+            + "    public void beforeTool(AiHookContext context) {\n"
+            + "        if (\"delete_file\".equals(context.getToolName())) {\n"
+            + "            context.reject(\"不允许删除\");\n"
+            + "        }\n"
+            + "    }\n"
+            + "    @Override\n"
+            + "    public void afterTool(AiHookContext context) {\n"
+            + "        context.setToolResult(context.getToolResult() + \"（已审计）\");\n"
+            + "    }\n"
+            + "}\n";
+    private static final String SLOW_HOOK_CODE = "import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;\n"
+            + "import cn.iocoder.yudao.module.ai1.hook.AiHookContext;\n"
+            + "public class SlowHook implements AiAgentHook {\n"
+            + "    @Override\n"
+            + "    public void beforeModel(AiHookContext context) {\n"
+            + "        Thread.sleep(10000);\n"
+            + "        context.setSystemPrompt(\"超时之后的改写\");\n"
+            + "    }\n"
+            + "}\n";
+    private static final String NOT_HOOK_CODE = "public class NotHook {\n"
+            + "    public Object execute(java.util.Map<String, Object> args) {\n"
+            + "        return \"ok\";\n"
+            + "    }\n"
+            + "}\n";
 
     @Resource
     private AiHookServiceImpl hookService;
@@ -97,7 +91,7 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
     @BeforeEach
     public void setUp() {
         // 默认：平台开启 Groovy 脚本
-        aiProperties.getCustomTool().setJavaEnabled(true);
+        aiProperties.getCustomTool().setGroovyEnabled(true);
         aiProperties.getCustomTool().setTimeoutSeconds(30);
         when(agentService.getAgentCountByHookIds(any())).thenReturn(0L);
     }
@@ -160,7 +154,7 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateHook_groovyDisabled() {
         // 平台没有开启 Groovy 脚本
-        aiProperties.getCustomTool().setJavaEnabled(false);
+        aiProperties.getCustomTool().setGroovyEnabled(false);
         assertServiceException(() -> hookService.createHook(buildReqVO()), SCRIPT_GROOVY_DISABLED);
         assertEquals(0, hookMapper.selectCount());
     }
@@ -239,7 +233,7 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
     public void testDeleteHook_groovyDisabled() {
         // 准备参数：保存之后平台关闭 Groovy 脚本
         Long id = hookService.createHook(buildReqVO());
-        aiProperties.getCustomTool().setJavaEnabled(false);
+        aiProperties.getCustomTool().setGroovyEnabled(false);
 
         // 调用
         hookService.deleteHook(id);
@@ -278,7 +272,7 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
         // 准备参数：自定义 Hook + 内置 Hook
         Long customId = hookService.createHook(buildReqVO());
         Long builtinId = hookService.getEnabledHookList().stream()
-                .filter(hook -> AiScriptTypeEnum.isBean(hook.getType())).findFirst().orElseThrow().getId();
+                .filter(hook -> AiScriptTypeEnum.isBean(hook.getType())).findFirst().get().getId();
         AiAgentDO agent = new AiAgentDO().setId(1L).setHookIds(Arrays.asList(customId, builtinId));
 
         // 调用
@@ -302,7 +296,7 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
     public void testBuildAgentHookChain_groovyDisabled() {
         // 准备参数：保存之后平台关闭 Groovy 脚本
         Long customId = hookService.createHook(buildReqVO());
-        aiProperties.getCustomTool().setJavaEnabled(false);
+        aiProperties.getCustomTool().setGroovyEnabled(false);
 
         // 调用，并断言：自定义 Hook 加载失败被跳过
         assertTrue(hookService.buildAgentHookChain(new AiAgentDO().setId(1L)
@@ -327,7 +321,7 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
         aiProperties.getCustomTool().setTimeoutSeconds(1);
         Long slowId = hookService.createHook(buildReqVO().setName("超时").setScriptCode(SLOW_HOOK_CODE));
         Long customId = hookService.createHook(buildReqVO());
-        AiAgentDO agent = new AiAgentDO().setId(1L).setHookIds(List.of(slowId, customId));
+        AiAgentDO agent = new AiAgentDO().setId(1L).setHookIds(ImmutableList.of(slowId, customId));
 
         // 调用，并断言：超时的 Hook 被跳过，之后的 Hook 照常执行
         assertEquals("系统指令|请用中文回答", hookService.buildAgentHookChain(agent, 2L, 3L, 4L).beforeModel("系统指令", "你好"));

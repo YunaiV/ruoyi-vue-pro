@@ -40,6 +40,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * AI 对话的工具类
@@ -312,7 +313,7 @@ public class AiChatUtils {
         }
         if (toolChoiceSupported && AiToolChoiceStrategyEnum.isSpecific(toolChoiceStrategy)) {
             List<ToolSpecification> specific = toolSpecifications.stream()
-                    .filter(toolSpecification -> toolSpecification.name().equals(toolChoiceName)).toList();
+                    .filter(toolSpecification -> toolSpecification.name().equals(toolChoiceName)).collect(Collectors.toList());
             if (!specific.isEmpty()) {
                 return options.overrideWith(ChatRequestParameters.builder()
                         .toolSpecifications(specific).toolChoice(ToolChoice.REQUIRED).build());

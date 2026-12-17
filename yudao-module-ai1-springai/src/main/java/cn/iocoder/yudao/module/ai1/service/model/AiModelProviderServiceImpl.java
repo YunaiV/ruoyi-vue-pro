@@ -329,13 +329,16 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
      */
     static Integer getHttpCode(Throwable ex) {
         for (Throwable cause = ex; cause != null; cause = cause.getCause() != cause ? cause.getCause() : null) {
-            if (cause instanceof OpenAIServiceException openAiEx) {
+            if (cause instanceof OpenAIServiceException) {
+                OpenAIServiceException openAiEx = (OpenAIServiceException) cause;
                 return openAiEx.statusCode();
             }
-            if (cause instanceof AnthropicServiceException anthropicEx) {
+            if (cause instanceof AnthropicServiceException) {
+                AnthropicServiceException anthropicEx = (AnthropicServiceException) cause;
                 return anthropicEx.statusCode();
             }
-            if (cause instanceof RestClientResponseException responseEx) {
+            if (cause instanceof RestClientResponseException) {
+                RestClientResponseException responseEx = (RestClientResponseException) cause;
                 return responseEx.getStatusCode().value();
             }
             if (cause instanceof NonTransientAiException || cause instanceof TransientAiException) {

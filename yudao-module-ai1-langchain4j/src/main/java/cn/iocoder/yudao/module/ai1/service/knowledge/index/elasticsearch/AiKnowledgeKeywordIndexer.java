@@ -84,11 +84,17 @@ public class AiKnowledgeKeywordIndexer {
     @Resource
     private YudaoAiProperties aiProperties;
 
-    // TODO @AI：注释
+    /**
+     * Elasticsearch 客户端：首次使用时按配置创建，见 {@link #getClient()}
+     */
     private volatile AiKnowledgeElasticsearchClient elasticsearchClient;
-    // TODO @AI：注释
+    /**
+     * 最近一次连通检查的结果；写入、检索成功时置为 true，失败时置为 false
+     */
     private volatile boolean elasticsearchAvailable;
-    // TODO @AI：注释
+    /**
+     * 最近一次连通检查（或标记不可用）的时间戳，单位：毫秒
+     */
     private volatile long elasticsearchCheckMillis;
 
     // ========== 状态 ==========
@@ -121,11 +127,12 @@ public class AiKnowledgeKeywordIndexer {
      *
      * @return 是否可用
      */
-    // TODO @AI：方法内注释；
     public boolean isAvailable() {
+        // 1. 未启用时直接不可用
         if (!isEsEnabled()) {
             return false;
         }
+        // 2. 缓存过期才重新 ping，避免每次写入、检索都访问 ES
         long now = System.currentTimeMillis();
         if (now - elasticsearchCheckMillis > AVAILABLE_CACHE_MILLIS) {
             elasticsearchAvailable = getClient().ping();
@@ -134,7 +141,9 @@ public class AiKnowledgeKeywordIndexer {
         return elasticsearchAvailable;
     }
 
-    // TODO @AI：注释
+    /**
+     * 标记 ES 不可用：写入、检索失败后调用，在连通状态缓存时长内不再访问 ES
+     */
     private void markUnavailable() {
         elasticsearchAvailable = false;
         elasticsearchCheckMillis = System.currentTimeMillis();
@@ -163,36 +172,44 @@ public class AiKnowledgeKeywordIndexer {
      *         2. 立即写入时返回实际结果：全部写入成功为 true，失败为 false；
      *         3. 登记到事务提交后写入时返回 true：只表示已登记，实际结果以提交后的回调及库的索引状态为准
      */
-    // TODO @AI：方法内注释；
     public boolean indexChunks(AiKnowledgeDO knowledge, List<AiKnowledgeChunkDO> chunks) {
-        // 只有全文、混合模式的知识库才维护索引；向量模式切换到全文 / 混合时，由 rebuild 全量构建
+        // 1.1 只有全文、混合模式的知识库才维护索引；向量模式切换到全文 / 混合时，由 rebuild 全量构建
         if (!isEsEnabled() || CollUtil.isEmpty(chunks) || !needIndex(knowledge)) {
             return false;
         }
+        // 1.2 只按编号写入，写入时再重新读取分段内容
         Set<Long> chunkIds = convertSet(chunks, AiKnowledgeChunkDO::getId);
         chunkIds.remove(null);
         if (CollUtil.isEmpty(chunkIds)) {
             return false;
         }
-        // 在事务提交后写入：写入时读取的是已提交的数据，回滚的修改不会进入索引
+        // 2. 在事务提交后写入：写入时读取的是已提交的数据，回滚的修改不会进入索引
         boolean[] result = {true};
         JdbcUtils.executeAfterCommit(() -> result[0] = doIndexChunks(knowledge, chunkIds));
         return result[0];
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 在知识库的写入锁内写入分段
+     *
+     * @param knowledge 知识库
+     * @param chunkIds  分段编号
+     * @return 是否写入成功；失败时标记不可用，并把库的索引状态置为失败
+     */
     private boolean doIndexChunks(AiKnowledgeDO knowledge, Set<Long> chunkIds) {
         ReentrantLock lock = lockOf(knowledge.getId());
         lock.lock();
         try {
+            // 1. 确保索引存在
             AiKnowledgeElasticsearchClient client = getClient();
             client.ensureIndex();
-            // 锁内重新读取已提交的分段：同一个库的写入串行，后写入的一定是更新的数据
+            // 2. 锁内重新读取已提交的分段：同一个库的写入串行，后写入的一定是更新的数据
             List<AiKnowledgeChunkDO> latest = chunkMapper.selectByIds(chunkIds);
             writeChunks(client, knowledge.getTenantId(), latest, System.currentTimeMillis(), true);
             elasticsearchAvailable = true;
             return true;
         } catch (Exception ex) {
+            // 3. 失败：下次写入前重新确认索引，并把库置为失败，等待重建
             log.warn("[doIndexChunks][knowledgeId({}) 写入全文索引失败: {}]", knowledge.getId(), ex.getMessage());
             getClient().resetIndexReady();
             markUnavailable();
@@ -203,20 +220,35 @@ public class AiKnowledgeKeywordIndexer {
         }
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 知识库是否需要维护全文索引：只有全文、混合模式需要
+     *
+     * @param knowledge 知识库
+     * @return 是否需要
+     */
     private static boolean needIndex(AiKnowledgeDO knowledge) {
         return ObjectUtils.equalsAny(knowledge.getRetrievalMode(),
                 AiKnowledgeRetrievalModeEnum.KEYWORD.getValue(), AiKnowledgeRetrievalModeEnum.HYBRID.getValue());
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 按 bulk 格式批量写入分段：每个分段一行 index 动作、一行文档；没有编号或内容为空的分段跳过
+     *
+     * @param client     ES 客户端
+     * @param tenantId   租户编号；为空时取分段自己的租户
+     * @param chunks     分段列表
+     * @param buildStamp 写入时间，重建时用于清理未覆盖的旧文档
+     * @param refresh    是否等待刷新后返回，使写入立即可检索
+     */
     private void writeChunks(AiKnowledgeElasticsearchClient client, Long tenantId, List<AiKnowledgeChunkDO> chunks,
                              long buildStamp, boolean refresh) {
+        // 1. 拼接 bulk 请求体
         List<String> lines = new ArrayList<>(chunks.size() * 2);
         for (AiKnowledgeChunkDO chunk : chunks) {
             if (chunk.getId() == null || StrUtil.isBlank(chunk.getContent())) {
                 continue;
             }
+            // 1.1 index 动作：外部版本号取分段更新时间，旧版本的写入被 ES 忽略
             Map<String, Object> action = new LinkedHashMap<>();
             action.put("_index", client.getIndex());
             action.put("_id", String.valueOf(chunk.getId()));
@@ -224,7 +256,7 @@ public class AiKnowledgeKeywordIndexer {
             action.put("version_type", "external_gte");
             lines.add(JsonUtils.toJsonString(Collections.singletonMap("index", action)));
 
-            // TODO @AI：方法注释？
+            // 1.2 文档：tenant_id、knowledge_id 用于隔离过滤，status 用于过滤停用的分段
             Map<String, Object> doc = new LinkedHashMap<>();
             doc.put("tenant_id", tenantId != null ? tenantId : chunk.getTenantId());
             doc.put("knowledge_id", chunk.getKnowledgeId());
@@ -236,13 +268,19 @@ public class AiKnowledgeKeywordIndexer {
             doc.put("content", chunk.getContent());
             lines.add(JsonUtils.toJsonString(doc));
         }
+        // 2. 写入；版本冲突只记录，不算失败
         int conflicts = client.bulk(lines, refresh);
         if (conflicts > 0) {
             log.warn("[writeChunks][{} 条分段因版本过期被忽略]", conflicts);
         }
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 把分段的更新时间转换为 ES 的外部版本号
+     *
+     * @param updateTime 更新时间
+     * @return 毫秒时间戳；更新时间为空时取当前时间
+     */
     private static long toVersion(LocalDateTime updateTime) {
         if (updateTime == null) {
             return System.currentTimeMillis();
@@ -250,7 +288,6 @@ public class AiKnowledgeKeywordIndexer {
         return updateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
-    // TODO @AI：方法内注释；方法注释；
     /**
      * 删除分段的全文索引：实际事务与事务同步同时启用时，登记到事务提交后删除（回滚则不删）；否则立即删除
      *
@@ -266,11 +303,17 @@ public class AiKnowledgeKeywordIndexer {
         JdbcUtils.executeAfterCommit(() -> doDeleteChunks(knowledgeId, ids));
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 在知识库的写入锁内删除分段的全文索引
+     *
+     * @param knowledgeId 知识库编号
+     * @param chunkIds    分段编号
+     */
     private void doDeleteChunks(Long knowledgeId, List<Long> chunkIds) {
         ReentrantLock lock = lockOf(knowledgeId);
         lock.lock();
         try {
+            // 按知识库 + 分段编号删除，失败时标记不可用，并把库置为失败，等待重建
             getClient().deleteByQuery(buildBoolFilterQuery(Arrays.asList(
                     buildClause("term", "knowledge_id", knowledgeId),
                     buildClause("terms", "chunk_id", chunkIds))));
@@ -288,11 +331,11 @@ public class AiKnowledgeKeywordIndexer {
      *
      * @param knowledgeId 知识库编号
      */
-    // TODO @AI：方法内注释；方法注释；
     public void deleteKnowledge(Long knowledgeId) {
         if (!isEsEnabled()) {
             return;
         }
+        // 在事务提交后，按知识库编号删除全部文档；知识库已删除，失败时不再回写索引状态
         JdbcUtils.executeAfterCommit(() -> {
             ReentrantLock lock = lockOf(knowledgeId);
             lock.lock();
@@ -318,8 +361,8 @@ public class AiKnowledgeKeywordIndexer {
      * @param topN      最多返回条数
      * @return 命中，按分数降序
      */
-    // TODO @AI：方法内注释；方法注释；
     public List<AiKnowledgeKeywordHitBO> search(AiKnowledgeDO knowledge, String query, int topN) {
+        // 1. 校验：查询为空时不检索，ES 不可用时抛出业务异常
         if (StrUtil.isBlank(query) || topN <= 0) {
             return Collections.emptyList();
         }
@@ -328,8 +371,10 @@ public class AiKnowledgeKeywordIndexer {
         }
         AiKnowledgeElasticsearchClient client = getClient();
         try {
+            // 2. 检索
             client.ensureIndex();
             JsonNode hits = client.search(buildSearchBody(client, knowledge, query, topN));
+            // 3. 转换命中：只取分段编号、文档编号与分数
             List<AiKnowledgeKeywordHitBO> result = new ArrayList<>();
             for (JsonNode hit : hits) {
                 JsonNode source = hit.path("_source");
@@ -345,9 +390,18 @@ public class AiKnowledgeKeywordIndexer {
         }
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 构建 BM25 检索的请求体：按租户、知识库、启用状态过滤，match 召回，match_phrase 命中整句时加分
+     *
+     * @param client    ES 客户端，用于判断实际生效的分词器
+     * @param knowledge 知识库
+     * @param query     查询语句
+     * @param topN      最多返回条数，不超过 1000
+     * @return 请求体
+     */
     private static Map<String, Object> buildSearchBody(AiKnowledgeElasticsearchClient client, AiKnowledgeDO knowledge,
                                                        String query, int topN) {
+        // 1.1 过滤条件
         List<Object> filter = new ArrayList<>();
         if (knowledge.getTenantId() != null) {
             filter.add(buildClause("term", "tenant_id", knowledge.getTenantId()));
@@ -355,6 +409,7 @@ public class AiKnowledgeKeywordIndexer {
         filter.add(buildClause("term", "knowledge_id", knowledge.getId()));
         filter.add(buildClause("term", "status", CommonStatusEnum.ENABLE.getStatus()));
 
+        // 1.2 召回条件
         Map<String, Object> match = new LinkedHashMap<>();
         match.put("query", query);
         match.put("operator", "or");
@@ -367,7 +422,7 @@ public class AiKnowledgeKeywordIndexer {
         bool.put("should", Collections.singletonList(buildClause("match_phrase", "content",
                 MapUtil.<String, Object>builder().put("query", query).put("boost", 2).build())));
 
-        // TODO @AI：方法注释？
+        // 2. 请求体：只返回分段编号、文档编号
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("size", Math.min(topN, 1000));
         body.put("_source", Arrays.asList("chunk_id", "document_id"));
@@ -385,21 +440,24 @@ public class AiKnowledgeKeywordIndexer {
      *
      * @param knowledgeId 知识库编号
      */
-    // TODO @AI：方法内注释；方法注释；
     public void rebuild(Long knowledgeId) {
+        // 1.1 校验知识库存在
         AiKnowledgeDO knowledge = knowledgeMapper.selectById(knowledgeId);
         if (knowledge == null) {
             return;
         }
+        // 1.2 同一个库正在重建时忽略
         if (!rebuilding.add(knowledgeId)) {
             log.info("[rebuild][knowledgeId({}) 正在重建中，忽略本次请求]", knowledgeId);
             return;
         }
         try {
+            // 2. ES 不可用时直接置为失败
             if (!isAvailable()) {
                 updateIndexStatus(knowledgeId, AiKnowledgeSearchIndexStatusEnum.FAILED);
                 return;
             }
+            // 3. 置为构建中，在库的租户上下文里重建，成功置为就绪
             updateIndexStatus(knowledgeId, AiKnowledgeSearchIndexStatusEnum.BUILDING);
             try {
                 TenantUtils.execute(knowledge.getTenantId(), () -> doRebuild(knowledge));
@@ -416,7 +474,11 @@ public class AiKnowledgeKeywordIndexer {
         }
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 重建知识库的全文索引：按分段编号分批覆盖写入，再删除本次没有覆盖到的旧文档
+     *
+     * @param knowledge 知识库
+     */
     private void doRebuild(AiKnowledgeDO knowledge) {
         AiKnowledgeElasticsearchClient client = getClient();
         client.ensureIndex();
@@ -482,7 +544,12 @@ public class AiKnowledgeKeywordIndexer {
         return Collections.singletonMap("bool", Collections.singletonMap("filter", filter));
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 更新知识库的全文索引状态：失败只记录日志，不影响调用方
+     *
+     * @param knowledgeId 知识库编号
+     * @param status      索引状态
+     */
     private void updateIndexStatus(Long knowledgeId, AiKnowledgeSearchIndexStatusEnum status) {
         try {
             knowledgeMapper.updateById(new AiKnowledgeDO().setId(knowledgeId).setSearchIndexStatus(status.getValue()));

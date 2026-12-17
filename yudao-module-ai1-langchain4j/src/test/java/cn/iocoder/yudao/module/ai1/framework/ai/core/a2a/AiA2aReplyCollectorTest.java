@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.a2a;
 
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ public class AiA2aReplyCollectorTest {
         assertTrue(collector.isFinished());
         assertEquals("task-1", collector.getTaskId());
         // 已有产物时，完成的状态消息不再重复下发
-        assertEquals(List.of("你好，", "世界"), deltas);
+        assertEquals(ImmutableList.of("你好，", "世界"), deltas);
         assertEquals("你好，世界", collector.getReply());
     }
 
@@ -40,7 +41,7 @@ public class AiA2aReplyCollectorTest {
     public void testStream_workingStatusMessageAndCompletedWithoutArtifact() {
         // 执行中的状态消息按进度下发
         collector.onTask("task-1", "working", "处理中…", null);
-        assertEquals(List.of("处理中…"), deltas);
+        assertEquals(ImmutableList.of("处理中…"), deltas);
         assertFalse(collector.isFinished());
 
         // 没有任何内容时，完成的状态消息就是回复
@@ -55,7 +56,7 @@ public class AiA2aReplyCollectorTest {
         // 非流式：一次返回带终态与全部产物的任务
         collector.onTask("task-1", "completed", null, "完整的回复");
         assertTrue(collector.isFinished());
-        assertEquals(List.of("完整的回复"), deltas);
+        assertEquals(ImmutableList.of("完整的回复"), deltas);
     }
 
     @Test
@@ -63,7 +64,7 @@ public class AiA2aReplyCollectorTest {
         // 任务快照里的产物：已经下发过的部分不重复
         collector.onArtifactUpdate("前半段");
         collector.onTask("task-1", "completed", null, "前半段后半段");
-        assertEquals(List.of("前半段", "后半段"), deltas);
+        assertEquals(ImmutableList.of("前半段", "后半段"), deltas);
         assertEquals("前半段后半段", collector.getReply());
     }
 
@@ -121,7 +122,7 @@ public class AiA2aReplyCollectorTest {
         collector.onStatusUpdate("working", "处理中…");
         collector.onStatusUpdate("working", "处理中…");
         // 断言
-        assertEquals(List.of("处理中…", "处理中…"), deltas);
+        assertEquals(ImmutableList.of("处理中…", "处理中…"), deltas);
         assertEquals("处理中…处理中…", collector.getReply());
         assertFalse(collector.isFinished());
     }
@@ -134,7 +135,7 @@ public class AiA2aReplyCollectorTest {
         collector.onStatusUpdate("completed", "库存充足，共 12 件");
         // 断言：进度保留，最终正文空一行后完整下发
         assertTrue(collector.isFinished());
-        assertEquals(List.of("正在查询库存…", "\n\n", "库存充足，共 12 件"), deltas);
+        assertEquals(ImmutableList.of("正在查询库存…", "\n\n", "库存充足，共 12 件"), deltas);
         assertEquals("正在查询库存…\n\n库存充足，共 12 件", collector.getReply());
         assertDoesNotThrow(collector::validateFinished);
     }
@@ -146,7 +147,7 @@ public class AiA2aReplyCollectorTest {
         collector.onTask("task-1", "completed", null, "库存充足");
         // 断言：产物不和进度比对，完整下发
         assertTrue(collector.isFinished());
-        assertEquals(List.of("正在查询库存…", "\n\n", "库存充足"), deltas);
+        assertEquals(ImmutableList.of("正在查询库存…", "\n\n", "库存充足"), deltas);
         assertEquals("正在查询库存…\n\n库存充足", collector.getReply());
     }
 
@@ -158,7 +159,7 @@ public class AiA2aReplyCollectorTest {
         collector.onArtifactUpdate("充足");
         collector.onTask("task-1", "completed", "完成了", "库存充足，共 12 件");
         // 断言：快照只补发还没下发的产物；已有产物时状态消息不再下发
-        assertEquals(List.of("正在查询库存…", "\n\n", "库存", "充足", "，共 12 件"), deltas);
+        assertEquals(ImmutableList.of("正在查询库存…", "\n\n", "库存", "充足", "，共 12 件"), deltas);
         assertEquals("正在查询库存…\n\n库存充足，共 12 件", collector.getReply());
         assertTrue(collector.isFinished());
     }
@@ -170,7 +171,7 @@ public class AiA2aReplyCollectorTest {
         collector.onStatusUpdate("working", "充足");
         collector.onStatusUpdate("completed", "库存充足，共 12 件");
         // 断言：只补发进度之外的部分
-        assertEquals(List.of("库存", "充足", "，共 12 件"), deltas);
+        assertEquals(ImmutableList.of("库存", "充足", "，共 12 件"), deltas);
         assertEquals("库存充足，共 12 件", collector.getReply());
 
         // 调用：完成的状态消息与进度相同

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.tongyi;
 
+import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankException;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankOptions;
@@ -19,6 +20,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -62,7 +64,7 @@ public class TongYiRerankModelTest {
         lastPath = exchange.getRequestURI().getPath();
         lastAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
         lastCustomHeader = exchange.getRequestHeaders().getFirst("X-Provider");
-        lastBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        lastBody = new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8);
         if (responseDelayMillis > 0) {
             try {
                 Thread.sleep(responseDelayMillis);
@@ -81,7 +83,7 @@ public class TongYiRerankModelTest {
     }
 
     private static List<String> texts(List<DocumentWithScore> results) {
-        return results.stream().map(result -> result.getOutput().getText()).toList();
+        return results.stream().map(result -> result.getOutput().getText()).collect(Collectors.toList());
     }
 
     @SuppressWarnings("unchecked")

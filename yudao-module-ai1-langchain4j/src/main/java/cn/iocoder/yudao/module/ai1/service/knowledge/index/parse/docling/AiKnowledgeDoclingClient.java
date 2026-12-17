@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.docling;
 
 import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.exceptions.ExceptionUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
@@ -28,6 +29,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -46,6 +48,19 @@ import java.util.concurrent.TimeUnit;
 public class AiKnowledgeDoclingClient {
 
     /**
+     * 可用状态的缓存时长：略大于定时刷新间隔（60 秒），正常情况下由定时任务保持新鲜，不在请求中探测
+     */
+    private static final long STATUS_CACHE_MILLIS = 90_000L;
+    /**
+     * 支持的文件扩展名 → from_formats
+     */
+    private static final Map<String, String> FROM_FORMATS = MapUtil.<String, String>builder()
+            .put("pdf", "pdf").put("docx", "docx").put("pptx", "pptx").put("xlsx", "xlsx").put("html", "html")
+            .put("htm", "html").put("md", "md").put("markdown", "md").put("csv", "csv").put("adoc", "asciidoc")
+            .put("png", "image").put("jpg", "image").put("jpeg", "image").put("tif", "image")
+            .put("tiff", "image").put("bmp", "image").build();
+
+    /**
      * Docling 配置
      */
     private final YudaoAiProperties.Knowledge.Docling config;
@@ -62,6 +77,24 @@ public class AiKnowledgeDoclingClient {
      */
     private final long pollIntervalMillis;
 
+    /**
+     * 最近一次检查的状态；还没有检查过时为 null
+     */
+    @Getter
+    private volatile AiKnowledgeDoclingStatusRespBO status;
+    /**
+     * 最近一次检查的时间，单位：毫秒
+     */
+    private volatile long statusMillis;
+    /**
+     * 已完成的检查次数：用于合并并发的检查
+     */
+    private volatile long checkCount;
+    /**
+     * 检查锁：并发的检查排队，只有第一个真正发起探测
+     */
+    private final Object checkLock = new Object();
+
     public AiKnowledgeDoclingClient(YudaoAiProperties.Knowledge.Docling config) {
         this(config, 2000L);
     }
@@ -73,7 +106,74 @@ public class AiKnowledgeDoclingClient {
         this.pollIntervalMillis = pollIntervalMillis;
     }
 
+    /**
+     * 获得文件扩展名对应的 from_formats
+     *
+     * @param extension 小写的文件扩展名
+     * @return from_formats；Docling 不支持该类型时返回 null
+     */
+    public static String getFromFormat(String extension) {
+        return FROM_FORMATS.get(extension);
+    }
+
     // ========== 健康检查 ==========
+
+    /**
+     * 是否启用：读取实时配置
+     *
+     * @return 是否启用
+     */
+    public boolean isEnabled() {
+        return Boolean.TRUE.equals(config.getEnabled());
+    }
+
+    /**
+     * 服务是否可用：已启用且最近一次检查通过；缓存过期或还没有检查过时，先检查一次
+     *
+     * @return 是否可用
+     */
+    public boolean isAvailable() {
+        if (!isEnabled()) {
+            return false;
+        }
+        AiKnowledgeDoclingStatusRespBO current = status;
+        if (current == null || System.currentTimeMillis() - statusMillis > STATUS_CACHE_MILLIS) {
+            current = refreshStatus();
+        }
+        return Boolean.TRUE.equals(current.getAvailable());
+    }
+
+    /**
+     * 检查连接并刷新状态缓存：并发的检查合并为一次探测；未启用时不探测
+     *
+     * @return 最新的状态
+     */
+    public AiKnowledgeDoclingStatusRespBO refreshStatus() {
+        if (!isEnabled()) {
+            return buildDisabledStatus();
+        }
+        long count = checkCount;
+        synchronized (checkLock) {
+            // 等待期间其他请求（启动检查、定时刷新、解析前检查）已完成探测：直接复用，避免同一时刻重复请求 Docling
+            if (checkCount != count && status != null) {
+                return status;
+            }
+            AiKnowledgeDoclingStatusRespBO result = checkStatus();
+            status = result;
+            statusMillis = System.currentTimeMillis();
+            checkCount++;
+            return result;
+        }
+    }
+
+    /**
+     * 构建未启用的状态
+     */
+    private static AiKnowledgeDoclingStatusRespBO buildDisabledStatus() {
+        return new AiKnowledgeDoclingStatusRespBO().setEnabled(false).setAvailable(false)
+                .setFailureType(AiKnowledgeDoclingFailureTypeEnum.DISABLED.getValue()).setFailureMessage("Docling 服务未启用")
+                .setApiKeyConfigured(false);
+    }
 
     /**
      * 检查连接：依次 /health、/ready（404 视为版本不支持，跳过）、/version；结果不含 Key 和请求头

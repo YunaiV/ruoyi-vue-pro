@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrPrompt;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeImageChunkRespBO;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
-import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
+import cn.iocoder.yudao.module.ai1.util.AiFileTypeUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +29,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * AI 知识库文档图片 Service 实现类
@@ -47,13 +46,6 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
      * 图片派生分段内容的最大长度（字符）
      */
     static final int IMAGE_CHUNK_MAX_LENGTH = 1000;
-    /**
-     * 图片 MIME 类型 → 文件扩展名
-     */
-    private static final Map<String, String> EXTENSIONS = MapUtil.<String, String>builder()
-            .put("image/png", "png").put("image/jpeg", "jpg").put("image/gif", "gif").put("image/webp", "webp")
-            .put("image/bmp", "bmp").put("image/tiff", "tiff").build();
-
     @Resource
     private AiKnowledgeDocumentImageMapper imageMapper;
 
@@ -133,16 +125,16 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
         }
         // 3. 校验类型：声明的类型不是图片时，按实际内容再判断一次
         String mimeType = StrUtil.isNotBlank(declaredMimeType) ? declaredMimeType.toLowerCase(Locale.ROOT)
-                : FileTypeUtils.getMineType(bytes);
+                : AiFileTypeUtils.getMineType(bytes);
         if (!StrUtil.startWith(mimeType, "image/")) {
-            mimeType = FileTypeUtils.getMineType(bytes);
+            mimeType = AiFileTypeUtils.getMineType(bytes);
         }
         if (!StrUtil.startWith(mimeType, "image/")) {
             log.warn("[resolveUrl][documentId({}) 第 {} 张不是图片内容，已跳过]", document.getId(), sort);
             return null;
         }
         // 4. 上传到文件服务的默认目录
-        String extension = EXTENSIONS.getOrDefault(mimeType, "png");
+        String extension = ObjUtil.defaultIfNull(AiFileTypeUtils.getExtension(mimeType), "png");
         try {
             return fileApi.createFile(bytes, "doc" + document.getId() + "-" + sort + "." + extension,
                     null, mimeType);
@@ -211,7 +203,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
     private void recognizeQuietly(OcrModel ocrModel, AiKnowledgeDocumentImageDO image) {
         try {
             byte[] bytes = HttpUtil.downloadBytes(image.getUrl());
-            String mimeType = FileTypeUtils.getMineType(bytes);
+            String mimeType = AiFileTypeUtils.getMineType(bytes);
             String text = ocrModel.call(new OcrPrompt(new OcrImage(MimeType.valueOf(mimeType), bytes))).getResult().getOutput();
             image.setOcrText(StrUtil.trim(text)); // 无文字时为空串，表示已识别过
             imageMapper.updateById(new AiKnowledgeDocumentImageDO().setId(image.getId()).setOcrText(image.getOcrText()));

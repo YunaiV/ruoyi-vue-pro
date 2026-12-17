@@ -20,14 +20,13 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AiWebFetchToolCallback extends AiAgentTool {
 
-    private static final String INPUT_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "url": { "type": "string", "description": "网页地址，必须是 http 或 https 开头的完整地址" }
-              },
-              "required": ["url"]
-            }""";
+    private static final String INPUT_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"url\": { \"type\": \"string\", \"description\": \"网页地址，必须是 http 或 https 开头的完整地址\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"url\"]\n"
+            + "}";
 
     private static final AiToolDefinition TOOL_DEFINITION = AiToolDefinition.builder().name(AiWebSearchToolProvider.FETCH_NAME)
             .description("读取指定网址的网页正文（只读，正文过长时截断）。用户给出网址，或需要查看某个搜索结果的完整内容时调用；"

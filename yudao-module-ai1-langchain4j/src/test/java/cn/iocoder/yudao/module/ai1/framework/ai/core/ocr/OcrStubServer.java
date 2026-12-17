@@ -1,7 +1,11 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.ocr;
 
+import cn.hutool.core.io.IoUtil;
+import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import lombok.Value;
+import lombok.experimental.Accessors;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -29,8 +33,15 @@ public class OcrStubServer implements AutoCloseable {
     /**
      * 收到的请求
      */
-    public record Request(String method, String path, String rawQuery,
-                          Map<String, List<String>> headers, String body) {
+    @Value
+    @Accessors(fluent = true)
+    public static class Request {
+
+        String method;
+        String path;
+        String rawQuery;
+        Map<String, List<String>> headers;
+        String body;
 
         public String header(String name) {
             for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
@@ -48,7 +59,14 @@ public class OcrStubServer implements AutoCloseable {
      *
      * @param delayMillis 返回前等待的毫秒数，用于模拟超时
      */
-    public record Response(int status, String contentType, String body, long delayMillis) {
+    @Value
+    @Accessors(fluent = true)
+    public static class Response {
+
+        int status;
+        String contentType;
+        String body;
+        long delayMillis;
 
         public static Response json(int status, String body) {
             return new Response(status, "application/json", body, 0);
@@ -104,10 +122,10 @@ public class OcrStubServer implements AutoCloseable {
     }
 
     private void handle(HttpExchange exchange) throws IOException {
-        try (exchange) {
-            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        try {
+            String body = new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8);
             Request request = new Request(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
-                    exchange.getRequestURI().getRawQuery(), Map.copyOf(exchange.getRequestHeaders()), body);
+                    exchange.getRequestURI().getRawQuery(), ImmutableMap.copyOf(exchange.getRequestHeaders()), body);
             requests.add(request);
             Function<Request, Response> responder = responses.poll();
             Response response = responder != null ? responder.apply(request)
@@ -127,6 +145,8 @@ public class OcrStubServer implements AutoCloseable {
             } catch (IOException ignored) {
                 // 客户端已超时断开
             }
+        } finally {
+            exchange.close();
         }
     }
 

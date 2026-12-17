@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,13 +37,21 @@ import java.util.regex.Pattern;
  */
 public class AiKnowledgeDoclingResultParser {
 
-    // TODO @AI：变量注释；
+    /**
+     * Markdown 中内嵌的 base64 图片：![xxx](data:...)
+     */
     private static final Pattern EMBEDDED_IMAGE = Pattern.compile("!\\[[^\\]]*]\\(data:[^)]*\\)");
-    // TODO @AI：变量注释；
+    /**
+     * Markdown 中的图片占位注释：<!-- image -->
+     */
     private static final Pattern IMAGE_PLACEHOLDER = Pattern.compile("<!--\\s*image\\s*-->");
-    // TODO @AI：变量注释；
+    /**
+     * 从页面图裁剪出的图片类型
+     */
     private static final String PNG_MIME_TYPE = "image/png";
-    // TODO @AI：变量注释；
+    /**
+     * data URI：分组 1 为 MIME 类型，分组 2 为 base64 内容
+     */
     private static final Pattern DATA_URI = Pattern.compile("^data:([\\w./+-]+);base64,(.+)$", Pattern.DOTALL);
     /**
      * 图注：「图 5 合格证列表」「图5：xxx」「Figure 2-1. xxx」
@@ -61,8 +70,8 @@ public class AiKnowledgeDoclingResultParser {
      * @param result /v1/result/{task_id} 的根节点
      * @return 解析结果，parseSnapshot 由调用方补充
      */
-    // TODO @AI：方法内注释？
     public static AiKnowledgeDocumentParseRespBO parse(JsonNode result) {
+        // 1. 正文：优先纯文本，没有时用清理后的 Markdown
         JsonNode document = result.path("document");
         String md = cleanMarkdown(document.path("md_content").asText(""));
         JsonNode json = readJson(document.path("json_content"));
@@ -72,18 +81,19 @@ public class AiKnowledgeDoclingResultParser {
         String text = document.path("text_content").asText("");
         bo.setContent(StrUtil.isNotBlank(text) ? text : md);
 
+        // 2. 引擎元数据：只保留有值的项
         Map<String, Object> metadata = new LinkedHashMap<>();
-        putIfPresent(metadata, "filename", document.path("filename").asText(null));
-        putIfPresent(metadata, "status", result.path("status").asText(null));
+        metadata.put("filename", document.path("filename").asText(null));
+        metadata.put("status", result.path("status").asText(null));
         if (result.hasNonNull("processing_time")) {
             metadata.put("processingTime", result.get("processing_time").asDouble());
         }
+        // 3. DoclingDocument：版本信息、页数、元素数与图片
         if (json != null) {
-            putIfPresent(metadata, "name", json.path("name").asText(null));
-            putIfPresent(metadata, "schemaName", json.path("schema_name").asText(null));
-            putIfPresent(metadata, "version", json.path("version").asText(null));
-            JsonNode origin = json.path("origin");
-            putIfPresent(metadata, "mimetype", origin.path("mimetype").asText(null));
+            metadata.put("name", json.path("name").asText(null));
+            metadata.put("schemaName", json.path("schema_name").asText(null));
+            metadata.put("version", json.path("version").asText(null));
+            metadata.put("mimetype", json.path("origin").path("mimetype").asText(null));
             bo.setPageCount(json.path("pages").isObject() ? json.path("pages").size() : null);
             JsonNode texts = json.path("texts");
             JsonNode tables = json.path("tables");
@@ -92,17 +102,9 @@ public class AiKnowledgeDoclingResultParser {
             bo.setElementCount(texts.size() + tables.size() + pictures.size());
             bo.setImages(extractImages(json));
         }
+        metadata.values().removeIf(StrUtil::isBlankIfStr);
         bo.setEngineMetadata(metadata);
         return bo;
-    }
-
-    // TODO @AI：方法内注释？
-    // TODO @AI：hutool 是不是有类似方法噢？
-    // TODO @AI：maputils覆盖掉，是不是可以呀；
-    private static void putIfPresent(Map<String, Object> map, String key, String value) {
-        if (StrUtil.isNotBlank(value)) {
-            map.put(key, value);
-        }
     }
 
     /**
@@ -114,45 +116,64 @@ public class AiKnowledgeDoclingResultParser {
         return cleaned.replaceAll("\n{3,}", "\n\n").trim();
     }
 
-    // TODO @AI：方法注释。
-    // TODO @AI：jsonutils 覆盖掉，是不是合理噢？
+    /**
+     * 读取 json_content：docling-serve 可能直接返回对象，也可能返回 JSON 字符串
+     *
+     * @param node json_content 节点
+     * @return DoclingDocument；缺失、为空或不是合法的 JSON 时返回 null
+     */
     private static JsonNode readJson(JsonNode node) {
-        if (node == null || node.isMissingNode() || node.isNull()) {
-            return null;
-        }
         if (node.isTextual()) {
-            return StrUtil.isBlank(node.asText()) ? null : JsonUtils.parseTree(node.asText());
+            return JsonUtils.parseTreeQuietly(StrUtil.trim(node.asText()));
         }
-        return node;
+        return node.isObject() ? node : null;
     }
 
     // ========== 图片 ==========
 
-    // TODO @AI：方法注释；方法内注释；
+    /**
+     * 按文档阅读顺序提取图片，并按提取顺序从 1 开始编排序号
+     *
+     * @param json DoclingDocument
+     * @return 图片列表；无法取到图片数据的图元会被跳过
+     */
     static List<AiKnowledgeDocumentParseRespBO.Image> extractImages(JsonNode json) {
         JsonNode pictures = json.path("pictures");
         List<AiKnowledgeDocumentParseRespBO.Image> images = new ArrayList<>();
         if (!pictures.isArray() || pictures.isEmpty()) {
             return images;
         }
+        // 1. 遍历 body，按阅读顺序取图片，并记录所属章节
         Set<Integer> visited = new HashSet<>();
         String[] section = new String[1];
         PageImageCache pageImages = new PageImageCache();
         walk(json, json.path("body"), section, visited, new HashSet<>(), 0, images, pageImages);
-        // body 没有引用到的图片，按数组顺序补在最后
+        // 2. body 没有引用到的图片，按数组顺序补在最后
         for (int i = 0; i < pictures.size(); i++) {
             if (!visited.contains(i)) {
                 images.add(toImage(json, pictures.get(i), null, pageImages));
             }
         }
-        images.removeIf(image -> image == null);
+        // 3. 去掉取不到数据的图片，再编排序号
+        images.removeIf(Objects::isNull);
         for (int i = 0; i < images.size(); i++) {
             images.get(i).setSort(i + 1);
         }
         return images;
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    /**
+     * 递归遍历节点的 children，按阅读顺序收集图片
+     *
+     * @param json          DoclingDocument，用于解析 $ref
+     * @param node          当前节点：body 或 groups 等容器
+     * @param section       当前所属的章节标题，遇到标题时更新；用数组以便递归中修改
+     * @param visited       已收集的图片下标
+     * @param visitedGroups 已进入的容器引用，防止自引用、环引用
+     * @param depth         当前的嵌套深度
+     * @param images        收集到的图片
+     * @param pageImages    页面图缓存
+     */
     private static void walk(JsonNode json, JsonNode node, String[] section, Set<Integer> visited,
                              Set<String> visitedGroups, int depth, List<AiKnowledgeDocumentParseRespBO.Image> images,
                              PageImageCache pageImages) {
@@ -165,11 +186,13 @@ public class AiKnowledgeDoclingResultParser {
             if (target == null) {
                 continue;
             }
+            // 情况一：文本，标题类更新当前章节
             if (ref.startsWith("#/texts/")) {
                 String label = target.path("label").asText("");
                 if ("section_header".equals(label) || "title".equals(label)) {
                     section[0] = StrUtil.trimToNull(target.path("text").asText(null));
                 }
+            // 情况二：图片，同一张只收集一次
             } else if (ref.startsWith("#/pictures/")) {
                 String indexStr = ref.substring("#/pictures/".length());
                 if (!indexStr.matches("\\d{1,9}")) {
@@ -179,17 +202,25 @@ public class AiKnowledgeDoclingResultParser {
                 if (visited.add(index)) {
                     images.add(toImage(json, target, section[0], pageImages));
                 }
+            // 情况三：其它容器，递归进入
             } else if (visitedGroups.add(ref)) { // 每个容器只进入一次，自引用/环引用直接跳过
                 walk(json, target, section, visited, visitedGroups, depth + 1, images, pageImages); // groups 等容器
             }
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    /**
+     * 解析 DoclingDocument 内部的 JSON 指针引用，例如说 #/texts/3、#/pictures/0
+     *
+     * @param json DoclingDocument
+     * @param ref  引用
+     * @return 引用的节点；不是内部引用或路径不存在时返回 null
+     */
     private static JsonNode resolve(JsonNode json, String ref) {
         if (!ref.startsWith("#/")) {
             return null;
         }
+        // 逐段下钻：数组按下标，对象按字段名
         JsonNode current = json;
         for (String part : ref.substring(2).split("/")) {
             current = current.isArray() && part.matches("\\d+") ? current.get(Integer.parseInt(part)) : current.get(part);
@@ -200,9 +231,18 @@ public class AiKnowledgeDoclingResultParser {
         return current;
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    /**
+     * 把图元转换为图片：取图片数据，并补充页码、图注与所属章节
+     *
+     * @param json       DoclingDocument
+     * @param picture    图元
+     * @param section    所属的章节标题
+     * @param pageImages 页面图缓存
+     * @return 图片；取不到图片数据时返回 null
+     */
     private static AiKnowledgeDocumentParseRespBO.Image toImage(JsonNode json, JsonNode picture, String section,
                                                     PageImageCache pageImages) {
+        // 1. 图片数据
         String uri = picture.path("image").path("uri").asText("");
         Matcher matcher = DATA_URI.matcher(uri);
         AiKnowledgeDocumentParseRespBO.Image image = new AiKnowledgeDocumentParseRespBO.Image();
@@ -224,10 +264,12 @@ public class AiKnowledgeDoclingResultParser {
             }
             image.setBytes(cropped).setMimeType(PNG_MIME_TYPE);
         }
+        // 2. 页码：取第一个 prov
         JsonNode prov = picture.path("prov");
         if (prov.isArray() && !prov.isEmpty() && prov.get(0).hasNonNull("page_no")) {
             image.setPageNo(prov.get(0).get("page_no").asInt());
         }
+        // 3. 图注：多段拼接，并拆出图号、图题
         List<String> captions = new ArrayList<>();
         for (JsonNode captionRef : picture.path("captions")) {
             JsonNode caption = resolve(json, captionRef.path("$ref").asText(""));
@@ -307,21 +349,41 @@ public class AiKnowledgeDoclingResultParser {
     /**
      * 页面图缓存：同一页的多张图只解码一次；只保留最近一页，避免多页大图同时驻留内存
      */
-    // TODO @AI：方法注释；方法内注释；变量注释；
     static class PageImageCache {
 
+        /**
+         * 缓存的页码
+         */
         private String pageNo;
+        /**
+         * 缓存的页面图；解码失败时为 null，同一页不再重试
+         */
         private BufferedImage image;
 
+        /**
+         * 获得页面图
+         *
+         * @param pageNo 页码
+         * @param uri    页面图的地址，只支持 data URI
+         * @return 页面图；不是内嵌图片或解码失败时返回 null
+         */
         BufferedImage get(String pageNo, String uri) {
+            // 命中最近一页，直接返回
             if (pageNo.equals(this.pageNo)) {
                 return image;
             }
+            // 换页时解码，并替换掉上一页
             this.pageNo = pageNo;
             this.image = decode(uri);
             return image;
         }
 
+        /**
+         * 解码 data URI 形式的页面图
+         *
+         * @param uri 页面图的地址
+         * @return 页面图；不是 data URI 或解码失败时返回 null
+         */
         private static BufferedImage decode(String uri) {
             Matcher matcher = DATA_URI.matcher(uri);
             if (!matcher.matches()) {

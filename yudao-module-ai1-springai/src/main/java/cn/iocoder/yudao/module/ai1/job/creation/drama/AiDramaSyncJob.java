@@ -8,7 +8,6 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-// TODO @AI：缺了 creation 包；其它也检查下；
 /**
  * AI 短剧同步 Job：查询镜头视频的生成进度并转存；处理出图、镜头视频、成片的超时
  *

@@ -10,6 +10,8 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import lombok.Value;
 
 import java.math.BigDecimal;
@@ -51,7 +53,7 @@ public class AiWorkflowGraphParser {
     /**
      * 空图草稿允许出现的字段
      */
-    private static final Set<String> GRAPH_DRAFT_KEYS = Set.of(NODES_KEY, EDGES_KEY);
+    private static final Set<String> GRAPH_DRAFT_KEYS = ImmutableSet.of(NODES_KEY, EDGES_KEY);
     /**
      * 图 JSON 中节点所在的容器（循环）：Vue Flow 1.x 序列化为 parentNode
      */
@@ -663,7 +665,7 @@ public class AiWorkflowGraphParser {
         JSONObject json = parseJson(graph);
         if (json == null) {
             return new ParsedGraph(false, Collections.emptyMap(), Collections.emptyList(),
-                    List.of(AiWorkflowGraphError.ofGraph(null, GRAPH_NOT_JSON_MESSAGE)));
+                    ImmutableList.of(AiWorkflowGraphError.ofGraph(null, GRAPH_NOT_JSON_MESSAGE)));
         }
         // 2. 解析节点、边
         List<AiWorkflowGraphError> errors = new ArrayList<>();
@@ -691,7 +693,7 @@ public class AiWorkflowGraphParser {
     private static boolean isEmptyDraft(JSONObject json) {
         for (Map.Entry<String, Object> entry : json.entrySet()) {
             if (!GRAPH_DRAFT_KEYS.contains(entry.getKey())
-                    || !(entry.getValue() instanceof JSONArray array) || !array.isEmpty()) {
+                    || !(entry.getValue() instanceof JSONArray) || !((JSONArray) entry.getValue()).isEmpty()) {
                 return false;
             }
         }
@@ -708,16 +710,18 @@ public class AiWorkflowGraphParser {
     private static Map<String, Node> parseNodeMap(JSONObject graph, List<AiWorkflowGraphError> errors) {
         // 1. 节点数组不能为空
         Map<String, Node> nodeMap = new LinkedHashMap<>();
-        if (!(graph.get(NODES_KEY) instanceof JSONArray nodes) || nodes.isEmpty()) {
+        if (!(graph.get(NODES_KEY) instanceof JSONArray) || ((JSONArray) graph.get(NODES_KEY)).isEmpty()) {
             errors.add(AiWorkflowGraphError.ofGraph(NODES_KEY, "缺少节点"));
             return nodeMap;
         }
+        JSONArray nodes = (JSONArray) graph.get(NODES_KEY);
         for (int i = 0; i < nodes.size(); i++) {
             // 2.1 编号：必须有、格式合法、不用保留前缀、不重复
-            if (!(nodes.get(i) instanceof JSONObject nodeObj) || StrUtil.isBlank(nodeObj.getString("id"))) {
+            if (!(nodes.get(i) instanceof JSONObject) || StrUtil.isBlank(((JSONObject) nodes.get(i)).getString("id"))) {
                 errors.add(AiWorkflowGraphError.ofGraph("nodes[" + i + "].id", "第 " + (i + 1) + " 个节点缺少编号"));
                 continue;
             }
+            JSONObject nodeObj = (JSONObject) nodes.get(i);
             String id = nodeObj.getString("id");
             if (!ID_PATTERN.matcher(id).matches()) {
                 errors.add(AiWorkflowGraphError.ofNode(id, "id", "节点编号(" + id + ")只能包含字母、数字、下划线、中划线，最长 64 个字符"));
@@ -737,7 +741,7 @@ public class AiWorkflowGraphParser {
             if (AiWorkflowNodeTypeEnum.valueOfType(node.getType()) == null) {
                 errors.add(AiWorkflowGraphError.ofNode(id, "type", "节点(" + id + ")的类型(" + node.getType() + ")暂不支持"));
             }
-            Object config = nodeObj.get("data") instanceof JSONObject data ? data.get("config") : null;
+            Object config = nodeObj.get("data") instanceof JSONObject ? ((JSONObject) nodeObj.get("data")).get("config") : null;
             if (config != null && !(config instanceof JSONObject)) {
                 errors.add(AiWorkflowGraphError.ofNode(id, "data.config", "节点(" + id + ")的配置必须是对象"));
             }
@@ -754,9 +758,9 @@ public class AiWorkflowGraphParser {
      * @return 节点：名称取 data.name（不是文本时为空）；配置取 data.config（不是对象时为空对象）
      */
     private static Node buildNode(String id, JSONObject nodeObj) {
-        JSONObject data = nodeObj.get("data") instanceof JSONObject dataObj ? dataObj : null;
+        JSONObject data = nodeObj.get("data") instanceof JSONObject ? ((JSONObject) nodeObj.get("data")) : null;
         Object config = data != null ? data.get("config") : null;
-        String name = data != null && data.get("name") instanceof String nameStr ? nameStr : null;
+        String name = data != null && data.get("name") instanceof String ? ((String) data.get("name")) : null;
         return new Node(id, nodeObj.getString("type"), name, config instanceof JSONObject ? (JSONObject) config : new JSONObject(),
                 getParentId(nodeObj));
     }
@@ -786,17 +790,19 @@ public class AiWorkflowGraphParser {
         if (edgesValue == null) {
             return Collections.emptyList();
         }
-        if (!(edgesValue instanceof JSONArray edges)) {
+        if (!(edgesValue instanceof JSONArray)) {
             errors.add(AiWorkflowGraphError.ofGraph(EDGES_KEY, "边必须是数组"));
             return Collections.emptyList();
         }
+        JSONArray edges = (JSONArray) edgesValue;
         // 2. 逐条解析：两端节点必须存在
         List<Edge> edgeList = new ArrayList<>();
         for (int i = 0; i < edges.size(); i++) {
-            if (!(edges.get(i) instanceof JSONObject edgeObj)) {
+            if (!(edges.get(i) instanceof JSONObject)) {
                 errors.add(AiWorkflowGraphError.ofGraph("edges[" + i + "]", "第 " + (i + 1) + " 条边格式不正确"));
                 continue;
             }
+            JSONObject edgeObj = (JSONObject) edges.get(i);
             String id = edgeObj.getString("id");
             String source = edgeObj.getString("source");
             String target = edgeObj.getString("target");
@@ -819,11 +825,13 @@ public class AiWorkflowGraphParser {
      */
     public static Node findNode(String graph, String nodeId) {
         JSONObject json = parseJson(graph);
-        if (json == null || !(json.get(NODES_KEY) instanceof JSONArray nodes)) {
+        if (json == null || !(json.get(NODES_KEY) instanceof JSONArray)) {
             return null;
         }
+        JSONArray nodes = (JSONArray) json.get(NODES_KEY);
         for (Object item : nodes) {
-            if (item instanceof JSONObject nodeObj && ObjUtil.equals(nodeId, nodeObj.getString("id"))) {
+            if (item instanceof JSONObject && ObjUtil.equals(nodeId, ((JSONObject) item).getString("id"))) {
+                JSONObject nodeObj = (JSONObject) item;
                 return buildNode(nodeId, nodeObj);
             }
         }
@@ -838,11 +846,13 @@ public class AiWorkflowGraphParser {
      */
     public static Node findStartNode(String graph) {
         JSONObject json = parseJson(graph);
-        if (json == null || !(json.get(NODES_KEY) instanceof JSONArray nodes)) {
+        if (json == null || !(json.get(NODES_KEY) instanceof JSONArray)) {
             return null;
         }
+        JSONArray nodes = (JSONArray) json.get(NODES_KEY);
         for (Object item : nodes) {
-            if (item instanceof JSONObject nodeObj && AiWorkflowNodeTypeEnum.START.getType().equals(nodeObj.getString("type"))) {
+            if (item instanceof JSONObject && AiWorkflowNodeTypeEnum.START.getType().equals(((JSONObject) item).getString("type"))) {
+                JSONObject nodeObj = (JSONObject) item;
                 return buildNode(nodeObj.getString("id"), nodeObj);
             }
         }
@@ -889,7 +899,7 @@ public class AiWorkflowGraphParser {
             return new Reference(matcher.group(), null, null);
         }
         return new Reference(matcher.group(), expressionMatcher.group(1),
-                List.of(expressionMatcher.group(2).split("\\.")));
+                ImmutableList.copyOf(expressionMatcher.group(2).split("\\.")));
     }
 
     /**
@@ -904,7 +914,7 @@ public class AiWorkflowGraphParser {
             return "";
         }
         Matcher matcher = REFERENCE_PATTERN.matcher(text);
-        StringBuilder result = new StringBuilder();
+        StringBuffer result = new StringBuffer();
         while (matcher.find()) {
             // quoteReplacement：取到的值中的 $、\ 按原文替换
             Object value = resolve(parseReference(matcher), outputs);
@@ -928,7 +938,7 @@ public class AiWorkflowGraphParser {
             return "";
         }
         Matcher matcher = REFERENCE_PATTERN.matcher(text);
-        StringBuilder result = new StringBuilder();
+        StringBuffer result = new StringBuffer();
         while (matcher.find()) {
             Object value = outputs != null ? resolve(parseReference(matcher), outputs) : null;
             matcher.appendReplacement(result, Matcher.quoteReplacement(JSON.toJSONString(value)));
@@ -969,9 +979,10 @@ public class AiWorkflowGraphParser {
         }
         Object current = outputs.get(reference.getNodeId());
         for (String key : reference.getPath()) {
-            if (!(current instanceof Map<?, ?> map)) {
+            if (!(current instanceof Map<?, ?>)) {
                 return null;
             }
+            Map<?, ?> map = (Map<?, ?>) current;
             current = map.get(key);
         }
         return current;
@@ -1000,10 +1011,12 @@ public class AiWorkflowGraphParser {
      * @return 数字、数字文本（忽略首尾空白）转为 BigDecimal；其它为 null
      */
     public static BigDecimal toNumber(Object value) {
-        if (value instanceof Number number) {
+        if (value instanceof Number) {
+            Number number = (Number) value;
             return new BigDecimal(number.toString());
         }
-        if (value instanceof String text && NumberUtil.isNumber(text.trim())) {
+        if (value instanceof String && NumberUtil.isNumber(((String) value).trim())) {
+            String text = (String) value;
             try {
                 return new BigDecimal(text.trim());
             } catch (NumberFormatException ex) {

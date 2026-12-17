@@ -2,15 +2,18 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.bean.copier.CopyOptions;
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeDedupActionEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeDedupStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeFusionStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeParseEngineEnum;
 
 /**
- * AI 知识库配置工具类：检索、解析、去重配置的合并与缺省值
+ * AI 知识库工具类：检索、解析、去重配置的合并与缺省值，文档的文件名
  *
  * 后端需要缺省值：配置字段可选、可空，召回测试的覆盖参数全部可空，Agent 检索直接读库配置
  *
@@ -105,6 +108,23 @@ public class AiKnowledgeUtils {
      */
     public static AiKnowledgeDO.DedupConfig fillDedupConfig(AiKnowledgeDO.DedupConfig config) {
         return new AiKnowledgeDO.DedupConfig().setStrategy(getDedupStrategy(config)).setAction(getDedupAction(config));
+    }
+
+    // ========== 文档 ==========
+
+    /**
+     * 获得文档的文件名，保证带扩展名（Docling 与内置提图都按扩展名判断类型）：优先文档名，其次 URL 路径，最后 fileType
+     *
+     * @param document 文档
+     * @return 文件名
+     */
+    public static String getDocumentFileName(AiKnowledgeDocumentDO document) {
+        String name = StrUtil.blankToDefault(document.getName(), "document");
+        if (StrUtil.isNotBlank(FileUtil.extName(name))) {
+            return name;
+        }
+        String extension = ObjUtil.defaultIfNull(AiDocumentUtils.getFileType(null, document.getUrl()), document.getFileType());
+        return StrUtil.isNotBlank(extension) ? name + "." + extension : name;
     }
 
 }

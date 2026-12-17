@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.enums.session;
 
 import cn.hutool.core.util.ObjUtil;
+import com.google.common.collect.ImmutableList;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -24,7 +25,7 @@ public enum AiSessionMessageRoleEnum {
     /**
      * 普通消息的角色数组：用户、助手；历史回放、长期记忆归档、用量统计只取这些，不含上下文摘要
      */
-    public static final List<String> NORMAL_ROLES = List.of(USER.role, ASSISTANT.role);
+    public static final List<String> NORMAL_ROLES = ImmutableList.of(USER.role, ASSISTANT.role);
 
     /**
      * 角色

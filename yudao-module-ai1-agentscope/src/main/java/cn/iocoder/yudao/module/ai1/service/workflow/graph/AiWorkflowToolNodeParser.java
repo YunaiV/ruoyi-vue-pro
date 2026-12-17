@@ -62,9 +62,9 @@ public class AiWorkflowToolNodeParser {
         }
         Map<String, Object> result = new LinkedHashMap<>();
         arguments.forEach((name, value) -> {
-            Object type = properties.get(name) instanceof JSONObject property ? property.get("type") : null;
-            result.put(name, value instanceof String text && type instanceof String typeText
-                    ? convertArgument(name, text, typeText) : value);
+            Object type = properties.get(name) instanceof JSONObject ? ((JSONObject) properties.get(name)).get("type") : null;
+            result.put(name, value instanceof String && type instanceof String
+                    ? convertArgument(name, ((String) value), ((String) type)) : value);
         });
         return result;
     }

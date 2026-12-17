@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationLogService;
 import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationService;
 import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationServiceImpl;
 import cn.iocoder.yudao.module.ai1.service.channel.AiChannelService;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -110,7 +111,7 @@ public class AiAutomationExecutor {
         } catch (Throwable e) {
             log.error("[executeInTenant][定时任务({}) 执行记录({}) 执行异常]", automation.getId(), logId, e);
             updateObj.setStatus(AiAutomationLogStatusEnum.FAILED.getStatus())
-                    .setErrorMessage(StrUtil.maxLength(StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName()),
+                    .setErrorMessage(StrUtil.maxLength(AiCommonUtils.getErrorMessage(e),
                             SUMMARY_MAX_LENGTH));
         }
 
@@ -205,7 +206,7 @@ public class AiAutomationExecutor {
         } catch (Exception e) {
             log.warn("[notifyChannel][定时任务({}) 推送到渠道({}) 失败：{}]", automation.getId(),
                     automation.getNotifyChannelId(), e.getMessage());
-            String notice = "通知推送失败：" + StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName());
+            String notice = "通知推送失败：" + AiCommonUtils.getErrorMessage(e);
             updateObj.setOutputSummary(StrUtil.isEmpty(updateObj.getOutputSummary()) ? notice
                     : updateObj.getOutputSummary() + "\n\n" + notice);
         }

@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.tool.vo.AiToolTestRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.tool.AiToolDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.tool.AiToolMapper;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiScriptExecutor;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.tool.AiToolCallback;
@@ -80,8 +80,10 @@ public class AiToolServiceImpl implements AiToolService {
     @Override
     public List<String> getToolBeanNameList() {
         // 中立的 AiCustomToolFunction 与当前框架的工具 Bean 都可以绑定
-        Set<String> names = new TreeSet<>(Arrays.asList(applicationContext.getBeanNamesForType(AiCustomToolFunction.class)));
-        names.addAll(Arrays.asList(applicationContext.getBeanNamesForType(AiToolCallback.class)));
+        String[] functionNames = applicationContext.getBeanNamesForType(AiCustomToolFunction.class);
+        String[] toolNames = applicationContext.getBeanNamesForType(AiToolCallback.class);
+        Set<String> names = new TreeSet<>(Arrays.asList(functionNames));
+        names.addAll(Arrays.asList(toolNames));
         return new ArrayList<>(names);
     }
 
@@ -213,7 +215,7 @@ public class AiToolServiceImpl implements AiToolService {
     }
 
     /**
-     * 校验工具标识在租户内唯一：标识是对模型暴露的函数名
+     * 校验工具标识唯一：标识是对模型暴露的函数名
      */
     private void validateToolCodeUnique(Long id, String code) {
         AiToolDO tool = toolMapper.selectByCode(code);
@@ -303,7 +305,7 @@ public class AiToolServiceImpl implements AiToolService {
         } catch (RuntimeException e) {
             log.warn("[executeTool][工具({}) 执行失败]", tool.getCode(), e);
             throw exception(TOOL_EXECUTE_FAIL, StrUtil.maxLength(
-                    StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName()), 500));
+                    AiCommonUtils.getErrorMessage(e), 500));
         }
 
         // 3. 超出上限时截断

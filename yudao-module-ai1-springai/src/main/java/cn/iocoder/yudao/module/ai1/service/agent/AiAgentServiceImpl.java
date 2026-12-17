@@ -39,6 +39,7 @@ import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
 import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -240,7 +241,7 @@ public class AiAgentServiceImpl implements AiAgentService {
     private static Prompt buildDraftPrompt(AiModelDO model, String description) {
         ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
                 model.getModel(), DRAFT_TEMPERATURE, DRAFT_MAX_TOKENS);
-        return new Prompt(List.of(new SystemMessage(DRAFT_SYSTEM_PROMPT), new UserMessage(description)), options);
+        return new Prompt(ImmutableList.of(new SystemMessage(DRAFT_SYSTEM_PROMPT), new UserMessage(description)), options);
     }
 
     /**
@@ -521,7 +522,7 @@ public class AiAgentServiceImpl implements AiAgentService {
         }
         // 6. 校验敏感词配置：开启过滤时必须选择已开启的配置；关闭时只校验本次改选的配置
         Long sensitiveWordConfigId = agent.getSensitiveWordConfigId();
-        if (Boolean.TRUE.equals(agent.getSensitiveFilterEnabled())) {
+        if (agent.getSensitiveFilterEnabled()) {
             if (sensitiveWordConfigId == null) {
                 throw exception(AGENT_SENSITIVE_WORD_CONFIG_REQUIRED);
             }
@@ -538,7 +539,7 @@ public class AiAgentServiceImpl implements AiAgentService {
             if (StrUtil.isBlank(agent.getToolChoiceName())) {
                 throw exception(AGENT_TOOL_CHOICE_NAME_REQUIRED);
             }
-            if (!Boolean.TRUE.equals(agent.getToolEnabled()) || toolService.getUsableToolList(agent, userId).stream()
+            if (!agent.getToolEnabled() || toolService.getUsableToolList(agent, userId).stream()
                     .noneMatch(tool -> tool.getCode().equals(agent.getToolChoiceName()))) {
                 throw exception(AGENT_TOOL_CHOICE_NAME_INVALID, agent.getToolChoiceName());
             }

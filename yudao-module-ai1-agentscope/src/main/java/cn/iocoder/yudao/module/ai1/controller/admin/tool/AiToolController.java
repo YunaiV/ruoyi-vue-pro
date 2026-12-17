@@ -56,7 +56,7 @@ public class AiToolController {
     }
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】工具", description = "Groovy 脚本需要平台开启 java-enabled，服务端校验")
+    @Operation(summary = "创建【我的】工具", description = "Groovy 脚本需要平台开启 groovy-enabled，服务端校验")
     @PreAuthorize("@ss.hasPermission('ai1:tool:create')")
     public CommonResult<Long> createToolMy(@Valid @RequestBody AiToolSaveReqVO createReqVO) {
         return success(toolService.createToolMy(createReqVO, getLoginUserId()));

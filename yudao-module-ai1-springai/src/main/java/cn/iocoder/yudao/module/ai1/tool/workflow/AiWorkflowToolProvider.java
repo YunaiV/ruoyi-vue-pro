@@ -120,7 +120,7 @@ public class AiWorkflowToolProvider implements AiToolProvider {
      */
     private List<AiWorkflowDO> getUsableWorkflowList(AiToolContext context) {
         AiAgentDO agent = context.getAgent();
-        if (agent == null || !Boolean.TRUE.equals(agent.getWorkflowEnabled()) || CollUtil.isEmpty(agent.getWorkflowIds())) {
+        if (agent == null || !agent.getWorkflowEnabled() || CollUtil.isEmpty(agent.getWorkflowIds())) {
             return Collections.emptyList();
         }
         Map<Long, AiWorkflowDO> workflowMap = workflowService.getWorkflowMap(agent.getWorkflowIds());

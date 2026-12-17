@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -75,7 +76,7 @@ public class AiWorkflowIntentNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals("refund", result.getOutputs().get("branch"));
         assertEquals("退款", result.getOutputs().get("intent"));
         assertEquals("用户要退货", result.getOutputs().get("reason"));
-        assertEquals(Map.of("totalTokens", 12), result.getOutputs().get("usage"));
+        assertEquals(ImmutableMap.of("totalTokens", 12), result.getOutputs().get("usage"));
         assertEquals("case:refund", AiWorkflowRunGraph.getConditionHandle(result.getOutputs()));
     }
 
@@ -144,7 +145,7 @@ public class AiWorkflowIntentNodeHandlerTest extends BaseMockitoUnitTest {
     private void mockLlm(AiWorkflowNodeContext context, String text) {
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put("text", text);
-        outputs.put("usage", Map.of("totalTokens", 12));
+        outputs.put("usage", ImmutableMap.of("totalTokens", 12));
         when(llmNodeHandler.execute(same(context), anyMap())).thenReturn(AiWorkflowNodeResult.of(outputs));
     }
 
@@ -153,7 +154,7 @@ public class AiWorkflowIntentNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     private static AiWorkflowNodeContext context(String config) {
-        return new AiWorkflowNodeContext(1L, 1L, 1L, node(config), Map.of("start", Map.of("question", "我要退货")));
+        return new AiWorkflowNodeContext(1L, 1L, 1L, node(config), ImmutableMap.of("start", ImmutableMap.of("question", "我要退货")));
     }
 
 }

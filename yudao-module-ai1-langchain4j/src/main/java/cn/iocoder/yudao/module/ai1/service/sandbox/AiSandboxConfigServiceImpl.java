@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -329,7 +330,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             }
             // 4.3 宿主侧读回：确认工作目录根确实挂载进了容器
             Path probeFile = probeDirectory.resolve(".probe");
-            if (!Files.exists(probeFile) || !probeText.equals(Files.readString(probeFile, StandardCharsets.UTF_8))) {
+            if (!Files.exists(probeFile) || !probeText.equals(new String(Files.readAllBytes(probeFile), StandardCharsets.UTF_8))) {
                 return respVO.setMessage("临时容器写入 /workspace 后，宿主侧没有读到相同内容：请确认工作目录根位于 Docker 可挂载的路径")
                         .setElapsedMs(System.currentTimeMillis() - startTime);
             }
@@ -390,7 +391,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      */
     private static void deleteProbeDirectory(Path directory) {
         try (Stream<Path> paths = Files.walk(directory, new FileVisitOption[0])) {
-            List<Path> list = new ArrayList<>(paths.toList());
+            List<Path> list = new ArrayList<>(paths.collect(Collectors.toList()));
             list.sort(Comparator.reverseOrder());
             for (Path path : list) {
                 Files.deleteIfExists(path);
@@ -410,7 +411,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     private void validateSandboxConfig(AiSandboxConfigDO config) {
         // 1. 字段：执行后端、工作目录根、远程认证凭据
         validateSandboxConfigFields(config);
-        // 2. 名称同租户唯一
+        // 2. 名称唯一
         AiSandboxConfigDO sameName = sandboxConfigMapper.selectByName(config.getName());
         if (sameName != null && ObjUtil.notEqual(sameName.getId(), config.getId())) {
             throw exception(SANDBOX_CONFIG_NAME_DUPLICATE, config.getName());

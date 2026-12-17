@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.ai1.dal.dataobject.tool;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -32,7 +32,7 @@ public class AiToolDO extends TenantBaseDO {
     @TableId
     private Long id;
     /**
-     * 工具标识：对模型暴露的函数名，同租户唯一
+     * 工具标识：对模型暴露的函数名，唯一
      */
     private String code;
     /**

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.tool.AiToolDO;
 import cn.iocoder.yudao.module.ai1.service.tool.AiToolService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -41,9 +42,9 @@ public class AiCustomToolProviderTest {
     @Test
     public void testGetToolCallbacks_notProvided() {
         assertTrue(provider.getToolCallbacks(buildContext(new AiAgentDO().setId(1L).setToolEnabled(false)
-                .setToolIds(List.of(1L)))).isEmpty());
+                .setToolIds(ImmutableList.of(1L)))).isEmpty());
         assertTrue(provider.getToolCallbacks(buildContext(new AiAgentDO().setId(1L).setToolEnabled(true)
-                .setToolIds(List.of()))).isEmpty());
+                .setToolIds(ImmutableList.of()))).isEmpty());
         verifyNoInteractions(toolService);
     }
 
@@ -52,7 +53,7 @@ public class AiCustomToolProviderTest {
         AiAgentDO agent = buildAgent();
         AiToolDO weather = buildTool(1L, "weather", false).setInputSchema(null);
         AiToolDO refund = buildTool(2L, "refund", true);
-        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(List.of(weather, refund));
+        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(ImmutableList.of(weather, refund));
         AiToolContext context = buildContext(agent);
 
         List<ToolCallback> callbacks = provider.getToolCallbacks(context);
@@ -69,7 +70,7 @@ public class AiCustomToolProviderTest {
     public void testCall_success() {
         AiAgentDO agent = buildAgent();
         AiToolDO tool = buildTool(1L, "weather", false);
-        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(List.of(tool));
+        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(ImmutableList.of(tool));
         when(toolService.executeTool(tool, "{\"city\":\"杭州\"}")).thenReturn("晴");
         ToolCallback callback = provider.getToolCallbacks(buildContext(agent)).get(0);
 
@@ -81,7 +82,7 @@ public class AiCustomToolProviderTest {
         // 执行失败（ServiceException）：抛出 ToolExecutionException，带工具定义，原因不变
         AiAgentDO agent = buildAgent();
         AiToolDO tool = buildTool(1L, "weather", false);
-        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(List.of(tool));
+        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(ImmutableList.of(tool));
         ServiceException cause = new ServiceException(new ErrorCode(1_040_000_000, "接口返回 500"));
         when(toolService.executeTool(eq(tool), any())).thenThrow(cause);
         ToolCallback callback = provider.getToolCallbacks(buildContext(agent)).get(0);
@@ -97,7 +98,7 @@ public class AiCustomToolProviderTest {
         // 调用时工具已禁用、删除：抛出 ToolExecutionException，不再执行
         AiAgentDO agent = buildAgent();
         AiToolDO tool = buildTool(1L, "weather", false);
-        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(List.of(tool), List.of());
+        when(toolService.getUsableToolList(agent, USER_ID)).thenReturn(ImmutableList.of(tool), ImmutableList.of());
         ToolCallback callback = provider.getToolCallbacks(buildContext(agent)).get(0);
 
         ToolExecutionException exception = assertThrows(ToolExecutionException.class, () -> callback.call("{}"));
@@ -107,7 +108,7 @@ public class AiCustomToolProviderTest {
     }
 
     private static AiAgentDO buildAgent() {
-        return new AiAgentDO().setId(1L).setToolEnabled(true).setToolIds(List.of(1L, 2L));
+        return new AiAgentDO().setId(1L).setToolEnabled(true).setToolIds(ImmutableList.of(1L, 2L));
     }
 
     private static AiToolDO buildTool(Long id, String code, boolean needConfirm) {

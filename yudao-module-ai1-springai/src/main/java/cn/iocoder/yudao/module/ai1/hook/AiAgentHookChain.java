@@ -40,11 +40,25 @@ public class AiAgentHookChain {
      */
     private final Consumer<Runnable> invoker;
 
-    // TODO @AI：注释；
+    /**
+     * 租户编号：以下编号都传给 {@link AiHookContext}，供 Hook 读取
+     */
     private final Long tenantId;
+    /**
+     * 会话用户编号
+     */
     private final Long userId;
+    /**
+     * Agent 编号
+     */
     private final Long agentId;
+    /**
+     * 会话编号
+     */
     private final Long sessionId;
+    /**
+     * 本次回复的消息编号
+     */
     private final Long messageId;
 
     public AiAgentHookChain(Map<String, AiAgentHook> hooks, Consumer<Runnable> invoker,

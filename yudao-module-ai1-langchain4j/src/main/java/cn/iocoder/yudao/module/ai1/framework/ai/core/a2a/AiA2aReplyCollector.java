@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.a2a;
 
 import cn.hutool.core.util.StrUtil;
+import com.google.common.collect.ImmutableSet;
 import lombok.Getter;
 
 import java.util.Set;
@@ -29,11 +30,11 @@ public class AiA2aReplyCollector {
     /**
      * 等待输入的状态：任务没有结束，但本次调用到此为止
      */
-    private static final Set<String> INTERRUPTED_STATES = Set.of("input-required", "auth-required");
+    private static final Set<String> INTERRUPTED_STATES = ImmutableSet.of("input-required", "auth-required");
     /**
      * 失败的终态
      */
-    private static final Set<String> FAILED_STATES = Set.of("failed", "canceled", "rejected", "unknown");
+    private static final Set<String> FAILED_STATES = ImmutableSet.of("failed", "canceled", "rejected", "unknown");
 
     /**
      * 正文增量的消费者

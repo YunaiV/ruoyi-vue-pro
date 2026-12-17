@@ -380,8 +380,9 @@ public interface ErrorCodeConstants {
 
     // ========== AI 脚本 1-040-031-000 ==========
     ErrorCode SCRIPT_TYPE_NOT_SUPPORTED = new ErrorCode(1_040_031_000, "不支持的脚本类型({})");
-    ErrorCode SCRIPT_GROOVY_DISABLED = new ErrorCode(1_040_031_001, "平台未开启 Groovy 脚本，请联系平台管理员开启 yudao.ai1.custom-tool.java-enabled");
+    ErrorCode SCRIPT_GROOVY_DISABLED = new ErrorCode(1_040_031_001, "平台未开启 Groovy 脚本，请联系平台管理员开启 yudao.ai1.custom-tool.groovy-enabled");
     ErrorCode SCRIPT_COMPILE_FAIL = new ErrorCode(1_040_031_002, "脚本编译失败：{}");
     ErrorCode SCRIPT_EXECUTE_FAIL = new ErrorCode(1_040_031_003, "脚本执行失败：{}");
+    ErrorCode SCRIPT_JAVASCRIPT_DISABLED = new ErrorCode(1_040_031_004, "平台未开启 JavaScript 脚本，请联系平台管理员开启 yudao.ai1.custom-tool.javascript-enabled");
 
 }

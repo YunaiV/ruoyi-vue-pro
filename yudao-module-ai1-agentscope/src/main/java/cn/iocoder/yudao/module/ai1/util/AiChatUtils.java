@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import com.google.common.collect.ImmutableList;
 import reactor.core.publisher.Flux;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -369,8 +370,8 @@ public class AiChatUtils {
         }).blockLast();
         ChatUsage usage = last[1] != null ? last[1].getUsage() : null;
         List<ContentBlock> content = reasoning.length() > 0
-                ? List.of(ThinkingBlock.builder().thinking(reasoning.toString()).build(), TextBlock.builder().text(text.toString()).build())
-                : List.of(TextBlock.builder().text(text.toString()).build());
+                ? ImmutableList.of(ThinkingBlock.builder().thinking(reasoning.toString()).build(), TextBlock.builder().text(text.toString()).build())
+                : ImmutableList.of(TextBlock.builder().text(text.toString()).build());
         return ChatResponse.builder().id(last[0] != null ? last[0].getId() : null).content(content).usage(usage)
                 .metadata(last[0] != null ? last[0].getMetadata() : null)
                 .finishReason(last[0] != null ? last[0].getFinishReason() : null).build();

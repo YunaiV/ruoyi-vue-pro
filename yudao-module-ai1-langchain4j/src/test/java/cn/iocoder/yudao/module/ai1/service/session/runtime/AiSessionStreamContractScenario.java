@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.google.common.collect.ImmutableList;
 import lombok.Data;
 
 import java.io.File;
@@ -301,10 +302,11 @@ public class AiSessionStreamContractScenario {
     }
 
     private static void normalizeNode(JsonNode node, Map<String, String> partIds) {
-        if (node instanceof ObjectNode object) {
+        if (node instanceof ObjectNode) {
+            ObjectNode object = (ObjectNode) node;
             // 时间、请求编号每次不同，不属于契约
-            object.remove(List.of("startTime", "endTime", "requestId", "createTime", "updateTime"));
-            for (String field : List.of("id", "partId")) {
+            object.remove(ImmutableList.of("startTime", "endTime", "requestId", "createTime", "updateTime"));
+            for (String field : ImmutableList.of("id", "partId")) {
                 JsonNode value = object.get(field);
                 if (value != null && value.isTextual()) {
                     object.put(field, partIds.computeIfAbsent(value.asText(), key -> "p" + (partIds.size() + 1)));
@@ -320,7 +322,8 @@ public class AiSessionStreamContractScenario {
                     normalizeNode(field.getValue(), partIds);
                 }
             }
-        } else if (node instanceof ArrayNode array) {
+        } else if (node instanceof ArrayNode) {
+            ArrayNode array = (ArrayNode) node;
             for (JsonNode item : array) {
                 normalizeNode(item, partIds);
             }

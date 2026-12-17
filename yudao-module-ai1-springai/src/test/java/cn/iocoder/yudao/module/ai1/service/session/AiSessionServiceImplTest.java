@@ -34,6 +34,9 @@ import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -59,10 +62,10 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -451,9 +454,9 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         insertSubAgentSession(200L, rootId);
 
         assertEquals(Collections.singletonList(rootId),
-                sessionService.getSessionListByUserId(100L, null).stream().map(AiSessionDO::getId).toList());
+                sessionService.getSessionListByUserId(100L, null).stream().map(AiSessionDO::getId).collect(Collectors.toList()));
         assertEquals(Collections.singletonList(rootId),
-                sessionService.getSessionPage(new AiSessionPageReqVO()).getList().stream().map(AiSessionDO::getId).toList());
+                sessionService.getSessionPage(new AiSessionPageReqVO()).getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
         assertEquals(Collections.singletonList(100L), sessionService.getUserIdListByAgentId(1L));
     }
 
@@ -608,13 +611,13 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 调用：按 Agent 筛选，置顶在前
         List<AiSessionDO> list = sessionService.getSessionListByUserId(100L, 1L);
         // 断言
-        assertEquals(Arrays.asList(id1, id2), list.stream().map(AiSessionDO::getId).toList());
+        assertEquals(Arrays.asList(id1, id2), list.stream().map(AiSessionDO::getId).collect(Collectors.toList()));
 
         // 调用：不传 Agent 时返回本人全部会话
         list = sessionService.getSessionListByUserId(100L, null);
         // 断言
         assertEquals(new HashSet<>(Arrays.asList(id1, id2, id4)),
-                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+                new HashSet<>(list.stream().map(AiSessionDO::getId).collect(Collectors.toList())));
     }
 
     @Test
@@ -629,7 +632,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         List<AiSessionDO> list = sessionService.getSessionListByAgentIdAndUserId(1L, 100L);
         // 断言
         assertEquals(new HashSet<>(Arrays.asList(id1, id2)),
-                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+                new HashSet<>(list.stream().map(AiSessionDO::getId).collect(Collectors.toList())));
     }
 
     @Test
@@ -656,12 +659,12 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 调用：不传 Agent 时跨 Agent 查询
         PageResult<AiSessionDO> pageResult = sessionService.getSessionPage(new AiSessionPageReqVO());
         // 断言
-        assertEquals(Arrays.asList(id3, id2, id1), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+        assertEquals(Arrays.asList(id3, id2, id1), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
 
         // 调用：按 Agent、用户筛选
         pageResult = sessionService.getSessionPage(new AiSessionPageReqVO().setAgentId(2L).setUserId(100L));
         // 断言
-        assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+        assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
     }
 
     // ========== 子 Agent：创建 ==========
@@ -735,7 +738,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         insertMessage(generating.getId(), AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.GENERATING, null);
         AiSessionDO sync = insertSession(root.getId(), null);
         insertMessage(sync.getId(), AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.SUCCESS, "同步结果");
-        when(agentService.getAgentMap(any())).thenReturn(Map.of(CHILD_AGENT_ID, new AiAgentDO().setId(CHILD_AGENT_ID).setName("调研")));
+        when(agentService.getAgentMap(any())).thenReturn(ImmutableMap.of(CHILD_AGENT_ID, new AiAgentDO().setId(CHILD_AGENT_ID).setName("调研")));
 
         List<AiSessionMessageDO.Notice> notices = sessionService.consumeSubAgentNoticeList(root.getId(), reply.getId());
 
@@ -796,7 +799,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(sessionEventManager).publishSubAgent(eq(root.getId()), eventCaptor.capture());
         Map<?, ?> event = (Map<?, ?>) eventCaptor.getValue();
-        assertEquals(Set.of("sessionId", "status", "totalTokens"), event.keySet());
+        assertEquals(ImmutableSet.of("sessionId", "status", "totalTokens"), event.keySet());
         assertEquals(childMessage.getSessionId(), event.get("sessionId"));
         assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), event.get("status"));
 
@@ -1122,16 +1125,16 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
     private AiSessionMessageDO insertAskMessage(Long sessionId, AiSessionMessageStatusEnum status, boolean answered) {
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("call_ask").setToolName("ask_question")
-                .setArguments("{}").setQuestions(new ArrayList<>(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", "方案",
-                        List.of(new AiSessionMessageDO.AskOption("A", "快")), false))));
+                .setArguments("{}").setQuestions(new ArrayList<>(ImmutableList.of(new AiSessionMessageDO.AskQuestion("选哪个？", "方案",
+                        ImmutableList.of(new AiSessionMessageDO.AskOption("A", "快")), false))));
         if (answered) {
             AiSessionMessageDO.AskAnswer answer = new AiSessionMessageDO.AskAnswer();
-            answer.setOptions(List.of("A"));
-            ask.setAnswers(List.of(answer));
+            answer.setOptions(ImmutableList.of("A"));
+            ask.setAnswers(ImmutableList.of(answer));
         }
         AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(sessionId)
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(status.getStatus())
-                .setParts(new ArrayList<>(List.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
+                .setParts(new ArrayList<>(ImmutableList.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
                         .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask)))));
         sessionMessageMapper.insert(message);
         return message;

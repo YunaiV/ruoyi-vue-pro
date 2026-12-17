@@ -58,7 +58,7 @@ public class AiAgentDO extends TenantBaseDO {
     @TableId
     private Long id;
     /**
-     * 内置 Agent 标识，例如说 default；同租户唯一
+     * 内置 Agent 标识，例如说 default
      *
      * 只由初始化 SQL 写入，普通 Agent 为空，创建、更新不修改
      */

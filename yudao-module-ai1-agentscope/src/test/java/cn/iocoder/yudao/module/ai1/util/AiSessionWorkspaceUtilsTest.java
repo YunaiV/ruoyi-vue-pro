@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +56,7 @@ public class AiSessionWorkspaceUtilsTest {
     public void setUp() throws IOException {
         root = Files.createDirectory(tempDir.resolve("session"));
         outside = Files.createDirectory(tempDir.resolve("outside"));
-        Files.writeString(outside.resolve("secret.txt"), "secret");
+        Files.write(outside.resolve("secret.txt"), "secret".getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
@@ -69,7 +71,7 @@ public class AiSessionWorkspaceUtilsTest {
     public void testResolvePath_invalid() {
         // 为空、绝对路径、..、过长、空字符
         for (String path : Arrays.asList("", ".", "/etc/passwd", "../outside/secret.txt", "a/../../b", "a\\..\\b",
-                "a".repeat(256), "a\0b")) {
+                StrUtil.repeat("a", 256), "a\0b")) {
             ServiceException exception = assertThrows(ServiceException.class,
                     () -> AiSessionWorkspaceUtils.resolvePath(root, path), path);
             assertEquals(SESSION_WORKSPACE_PATH_INVALID.getCode(), exception.getCode(), path);
@@ -93,13 +95,13 @@ public class AiSessionWorkspaceUtilsTest {
     @Test
     public void testResolvePath_keepSpaces() throws IOException {
         // 准备参数：同名、仅首尾空格不同的两个文件
-        Files.writeString(root.resolve("a.txt"), "a");
-        Files.writeString(root.resolve(" a.txt "), "spaces");
+        Files.write(root.resolve("a.txt"), "a".getBytes(StandardCharsets.UTF_8));
+        Files.write(root.resolve(" a.txt "), "spaces".getBytes(StandardCharsets.UTF_8));
 
         // 调用，并断言：空格原样保留，各自解析到自己
         assertEquals(root.resolve(" a.txt "), AiSessionWorkspaceUtils.resolvePath(root, " a.txt "));
-        assertEquals("spaces", Files.readString(AiSessionWorkspaceUtils.resolvePath(root, " a.txt ")));
-        assertEquals("a", Files.readString(AiSessionWorkspaceUtils.resolvePath(root, "a.txt")));
+        assertEquals("spaces", new String(Files.readAllBytes(AiSessionWorkspaceUtils.resolvePath(root, " a.txt ")), StandardCharsets.UTF_8));
+        assertEquals("a", new String(Files.readAllBytes(AiSessionWorkspaceUtils.resolvePath(root, "a.txt")), StandardCharsets.UTF_8));
         // 纯空格是以空格为名的文件或目录，不是会话目录本身
         assertEquals(root.resolve("  "), AiSessionWorkspaceUtils.resolvePath(root, "  "));
         assertEquals(root.resolve(" ").resolve("b.txt"), AiSessionWorkspaceUtils.resolvePath(root, " /b.txt"));
@@ -109,14 +111,14 @@ public class AiSessionWorkspaceUtilsTest {
     @Test
     public void testDelete_keepSpaces() throws IOException {
         // 准备参数：同名、仅末尾空格不同的两个文件
-        Files.writeString(root.resolve("a.txt"), "a");
-        Files.writeString(root.resolve("a.txt "), "space");
+        Files.write(root.resolve("a.txt"), "a".getBytes(StandardCharsets.UTF_8));
+        Files.write(root.resolve("a.txt "), "space".getBytes(StandardCharsets.UTF_8));
 
         // 调用：删除带空格的那个
         AiSessionWorkspaceUtils.delete(AiSessionWorkspaceUtils.resolvePath(root, "a.txt "));
         // 断言：只删除了它，不带空格的还在
         assertFalse(Files.exists(root.resolve("a.txt ")));
-        assertEquals("a", Files.readString(root.resolve("a.txt")));
+        assertEquals("a", new String(Files.readAllBytes(root.resolve("a.txt")), StandardCharsets.UTF_8));
     }
 
     @Test
@@ -135,22 +137,22 @@ public class AiSessionWorkspaceUtilsTest {
     @Test
     public void testValidateFileName_notOverwrite() throws IOException {
         // 准备参数：已有不带空格的同名文件
-        Files.writeString(root.resolve("a.txt"), "old");
+        Files.write(root.resolve("a.txt"), "old".getBytes(StandardCharsets.UTF_8));
 
         // 调用：上传首尾带空格的同名文件
         Path target = AiSessionWorkspaceUtils.resolvePath(root, AiSessionWorkspaceUtils.validateFileName(" a.txt "));
         AiSessionWorkspaceUtils.writeFile(root, target, new ByteArrayInputStream("new".getBytes(StandardCharsets.UTF_8)), null);
         // 断言：写成另一个文件，没有覆盖已有文件
-        assertEquals("new", Files.readString(root.resolve(" a.txt ")));
-        assertEquals("old", Files.readString(root.resolve("a.txt")));
+        assertEquals("new", new String(Files.readAllBytes(root.resolve(" a.txt ")), StandardCharsets.UTF_8));
+        assertEquals("old", new String(Files.readAllBytes(root.resolve("a.txt")), StandardCharsets.UTF_8));
     }
 
     @Test
     public void testListFiles() throws IOException {
         // 准备参数：目录、文件、链接
         Files.createDirectories(root.resolve("src"));
-        Files.writeString(root.resolve("src").resolve("a.py"), "print(1)");
-        Files.writeString(root.resolve("README.md"), "# hi");
+        Files.write(root.resolve("src").resolve("a.py"), "print(1)".getBytes(StandardCharsets.UTF_8));
+        Files.write(root.resolve("README.md"), "# hi".getBytes(StandardCharsets.UTF_8));
         Files.createDirectories(root.resolve("empty"));
         Files.createSymbolicLink(root.resolve("link"), outside);
 
@@ -176,7 +178,7 @@ public class AiSessionWorkspaceUtilsTest {
         AiSessionWorkspaceUtils.writeFile(root, target, new ByteArrayInputStream("1,2".getBytes(StandardCharsets.UTF_8)), created::add);
         AiSessionWorkspaceUtils.writeFile(root, target, new ByteArrayInputStream("3,4,5".getBytes(StandardCharsets.UTF_8)), null);
         // 断言
-        assertEquals("3,4,5", Files.readString(target));
+        assertEquals("3,4,5", new String(Files.readAllBytes(target), StandardCharsets.UTF_8));
         assertEquals(Arrays.asList(root.resolve("data"), directory, target), created);
 
         // 调用，并断言异常：同名位置是文件时不能当目录用；同名位置是目录时不能写成文件
@@ -220,8 +222,8 @@ public class AiSessionWorkspaceUtilsTest {
         AiSessionWorkspaceUtils.writeFile(root, link, new ByteArrayInputStream("new".getBytes(StandardCharsets.UTF_8)), null);
         // 断言：替换的是链接本身，链接指向的文件没有被改写
         assertFalse(Files.isSymbolicLink(link));
-        assertEquals("new", Files.readString(link));
-        assertEquals("secret", Files.readString(outside.resolve("secret.txt")));
+        assertEquals("new", new String(Files.readAllBytes(link), StandardCharsets.UTF_8));
+        assertEquals("secret", new String(Files.readAllBytes(outside.resolve("secret.txt")), StandardCharsets.UTF_8));
     }
 
     @Test
@@ -235,8 +237,8 @@ public class AiSessionWorkspaceUtilsTest {
         int count = AiSessionWorkspaceUtils.unzip(root, directory, zipPath, created::add);
         // 断言
         assertEquals(2, count);
-        assertEquals("print(1)", Files.readString(directory.resolve("src").resolve("a.py")));
-        assertEquals("1,2", Files.readString(directory.resolve("数据").resolve("销售.csv")));
+        assertEquals("print(1)", new String(Files.readAllBytes(directory.resolve("src").resolve("a.py")), StandardCharsets.UTF_8));
+        assertEquals("1,2", new String(Files.readAllBytes(directory.resolve("数据").resolve("销售.csv")), StandardCharsets.UTF_8));
         assertFalse(Files.exists(directory.resolve("__MACOSX")));
         assertFalse(Files.exists(directory.resolve("src").resolve(".DS_Store")));
         assertEquals(4, created.size());
@@ -251,7 +253,7 @@ public class AiSessionWorkspaceUtilsTest {
         int count = AiSessionWorkspaceUtils.unzip(root, root, zipPath, null);
         // 断言
         assertEquals(1, count);
-        assertEquals("# 报告", Files.readString(root.resolve("报告.md")));
+        assertEquals("# 报告", new String(Files.readAllBytes(root.resolve("报告.md")), StandardCharsets.UTF_8));
     }
 
     @Test
@@ -263,8 +265,8 @@ public class AiSessionWorkspaceUtilsTest {
         int count = AiSessionWorkspaceUtils.unzip(root, root, zipPath, null);
         // 断言
         assertEquals(2, count);
-        assertEquals("a", Files.readString(root.resolve("a.txt")));
-        assertEquals("print(1)", Files.readString(root.resolve("src").resolve("b.py")));
+        assertEquals("a", new String(Files.readAllBytes(root.resolve("a.txt")), StandardCharsets.UTF_8));
+        assertEquals("print(1)", new String(Files.readAllBytes(root.resolve("src").resolve("b.py")), StandardCharsets.UTF_8));
     }
 
     @Test
@@ -276,7 +278,7 @@ public class AiSessionWorkspaceUtilsTest {
         int count = AiSessionWorkspaceUtils.unzip(root, root, zipPath, null);
         // 断言：返回的是文件数，目录条目不计入；空目录也创建
         assertEquals(2, count);
-        assertEquals("x", Files.readString(root.resolve("a").resolve("x.txt")));
+        assertEquals("x", new String(Files.readAllBytes(root.resolve("a").resolve("x.txt")), StandardCharsets.UTF_8));
         assertTrue(Files.isDirectory(root.resolve("c")));
     }
 
@@ -291,7 +293,7 @@ public class AiSessionWorkspaceUtilsTest {
         assertFalse(Files.exists(outside.resolve("evil.txt")));
 
         // 不是压缩包
-        Path text = Files.writeString(tempDir.resolve("fake.zip"), "not a zip");
+        Path text = Files.write(tempDir.resolve("fake.zip"), "not a zip".getBytes(StandardCharsets.UTF_8));
         exception = assertThrows(ServiceException.class, () -> AiSessionWorkspaceUtils.unzip(root, root, text, null));
         assertEquals(SESSION_WORKSPACE_ZIP_INVALID.getCode(), exception.getCode());
     }
@@ -311,9 +313,9 @@ public class AiSessionWorkspaceUtilsTest {
     public void testDeleteAndClear() throws IOException {
         // 准备参数
         Files.createDirectories(root.resolve("src").resolve("sub"));
-        Files.writeString(root.resolve("src").resolve("sub").resolve("a.py"), "print(1)");
+        Files.write(root.resolve("src").resolve("sub").resolve("a.py"), "print(1)".getBytes(StandardCharsets.UTF_8));
         Files.createSymbolicLink(root.resolve("src").resolve("link"), outside);
-        Files.writeString(root.resolve("README.md"), "# hi");
+        Files.write(root.resolve("README.md"), "# hi".getBytes(StandardCharsets.UTF_8));
 
         // 调用：删除目录
         AiSessionWorkspaceUtils.delete(root.resolve("src"));
@@ -336,9 +338,9 @@ public class AiSessionWorkspaceUtilsTest {
     public void testZip() throws IOException {
         // 准备参数
         Files.createDirectories(root.resolve("src"));
-        Files.writeString(root.resolve("src").resolve("a.py"), "print(1)");
+        Files.write(root.resolve("src").resolve("a.py"), "print(1)".getBytes(StandardCharsets.UTF_8));
         Files.createDirectories(root.resolve("empty"));
-        Files.writeString(root.resolve("报告.md"), "# 报告");
+        Files.write(root.resolve("报告.md"), "# 报告".getBytes(StandardCharsets.UTF_8));
         Files.createSymbolicLink(root.resolve("link"), outside.resolve("secret.txt"));
 
         // 调用：全部
@@ -358,7 +360,7 @@ public class AiSessionWorkspaceUtilsTest {
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(out.toByteArray()), StandardCharsets.UTF_8)) {
             for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
                 entries.add(entry.isDirectory() ? entry.getName()
-                        : entry.getName() + "=" + new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                        : entry.getName() + "=" + new String(IoUtil.readBytes(in, false), StandardCharsets.UTF_8));
             }
         }
         Collections.sort(entries);

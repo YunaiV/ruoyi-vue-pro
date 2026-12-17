@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.ai1.service.automation.executor.AiAutomationWorkf
 import cn.iocoder.yudao.module.ai1.service.channel.AiChannelService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -34,7 +35,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -288,12 +288,12 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         when(workflowRunService.executeWorkflow(eq(WORKFLOW_ID), any(), eq(USER_ID))).thenReturn(100L);
         when(workflowRunService.getWorkflowRunStatus(eq(100L))).thenReturn(AiWorkflowRunStatusEnum.SUCCESS.getStatus());
         when(workflowRunService.validateWorkflowRunExists(eq(100L))).thenReturn(new AiWorkflowRunDO().setId(100L)
-                .setStatus(AiWorkflowRunStatusEnum.SUCCESS.getStatus()).setOutputs(Map.of("answer", "晴")));
+                .setStatus(AiWorkflowRunStatusEnum.SUCCESS.getStatus()).setOutputs(ImmutableMap.of("answer", "晴")));
 
         // 调用
         Long logId = automationService.executeAutomation(id, USER_ID);
         // 断言：触发输入作为开始节点参数
-        verify(workflowRunService).executeWorkflow(eq(WORKFLOW_ID), eq(Map.of("city", "杭州")), eq(USER_ID));
+        verify(workflowRunService).executeWorkflow(eq(WORKFLOW_ID), eq(ImmutableMap.of("city", "杭州")), eq(USER_ID));
         // 断言：执行记录
         AiAutomationLogDO automationLog = automationLogMapper.selectById(logId);
         assertEquals(AiAutomationTriggerModeEnum.MANUAL.getMode(), automationLog.getTriggerMode());

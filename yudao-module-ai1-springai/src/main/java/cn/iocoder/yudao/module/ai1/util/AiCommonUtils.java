@@ -19,7 +19,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MODEL_PROVIDE
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MODEL_PROVIDER_HEADERS_INVALID;
 
 /**
- * AI 通用工具类：动态配置占位符、请求 Header、长期记忆文本
+ * AI 通用工具类：动态配置占位符、请求 Header、长期记忆文本、异常消息
  *
  * @author 芋道源码
  */
@@ -34,6 +34,16 @@ public class AiCommonUtils {
      * 请求 Header 的会话占位符：发起对话时替换为当前会话编号
      */
     public static final String SESSION_HEADER_PLACEHOLDER = "{session}";
+
+    /**
+     * 获得展示用的异常消息：有消息时用消息本身（不带类名），没有消息时用异常的类名
+     *
+     * @param ex 异常
+     * @return 异常消息
+     */
+    public static String getErrorMessage(Throwable ex) {
+        return StrUtil.blankToDefault(ex.getMessage(), ex.getClass().getSimpleName());
+    }
 
     /**
      * 判断资源（技能、MCP、知识库）是否公开可用：启用，且已公开

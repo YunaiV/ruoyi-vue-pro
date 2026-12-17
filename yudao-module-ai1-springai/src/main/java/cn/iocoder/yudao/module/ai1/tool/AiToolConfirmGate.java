@@ -86,7 +86,7 @@ public class AiToolConfirmGate {
                     "工具（{}）调用前需要用户确认，必须单独调用：本次与其他工具同时调用，没有执行。请先根据其他工具的结果继续；仍需要时再单独调用它", name));
         }
         // 3.2 登记「待确认」的分块并下发：原始调用随分块保存，用户确认后按它续接
-        String partId = buffer.startTool(name, title, AiSessionUtils.sanitizeToolInput(toolInput), true);
+        String partId = buffer.startTool(name, title, AiSessionUtils.parseToolInput(toolInput), true);
         if (partId == null) {
             throw new CancellationException("生成已停止");
         }
@@ -104,7 +104,7 @@ public class AiToolConfirmGate {
      * 续接时执行用户已允许的工具：登记「待确认」后立即改为「已允许」，原工具沿用该分块登记执行结果
      */
     private static Result approve(AiSessionMessagePartBuffer buffer, String name, String title, String toolInput) {
-        String partId = buffer.startTool(name, title, AiSessionUtils.sanitizeToolInput(toolInput), true);
+        String partId = buffer.startTool(name, title, AiSessionUtils.parseToolInput(toolInput), true);
         if (partId == null) {
             throw new CancellationException("生成已停止");
         }
@@ -117,7 +117,7 @@ public class AiToolConfirmGate {
      */
     private static Result reject(AiSessionMessagePartBuffer buffer, String name, String title, String toolInput,
                                  String message) {
-        String partId = buffer.startTool(name, title, AiSessionUtils.sanitizeToolInput(toolInput));
+        String partId = buffer.startTool(name, title, AiSessionUtils.parseToolInput(toolInput));
         buffer.finishTool(partId, false, null, message);
         return new Result(null, message);
     }

@@ -20,6 +20,8 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.zhipu.ZhiPuChatModel;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
@@ -27,6 +29,8 @@ import io.agentscope.core.model.transport.HttpRequest;
 import io.agentscope.core.model.transport.HttpResponse;
 import io.agentscope.core.model.transport.HttpTransport;
 import io.agentscope.core.model.transport.HttpTransportFactory;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +39,6 @@ import reactor.core.publisher.Flux;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class AiModelFactoryImplChatModelTest {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final List<Msg> MESSAGES = List.of(AiChatUtils.buildUserMsg("你好"));
+    private static final List<Msg> MESSAGES = ImmutableList.of(AiChatUtils.buildUserMsg("你好"));
     private static final String CHAT_COMPLETIONS_PATH = "/chat/completions";
     /**
      * 固定使用官方地址的平台：传入该地址时应被忽略
@@ -78,7 +81,7 @@ public class AiModelFactoryImplChatModelTest {
     @Test
     public void testGetOrCreateChatModel_providerDefaultModel() throws IOException {
         // 准备参数：平台、地址（固定地址的平台传入应被忽略的地址）、期望的模型类、地址前缀、默认型号
-        List<ProviderCase> cases = List.of(
+        List<ProviderCase> cases = ImmutableList.of(
                 new ProviderCase(AiPlatformEnum.BAICHUAN, IGNORED_URL, BaiChuanChatModel.class,
                         BaiChuanChatModel.BASE_URL, BaiChuanChatModel.MODEL_DEFAULT),
                 new ProviderCase(AiPlatformEnum.BYTEDANCE, IGNORED_URL, DouBaoChatModel.class,
@@ -287,7 +290,7 @@ public class AiModelFactoryImplChatModelTest {
     public void testGetOrCreateChatModel_headersNotSupported() {
         // 调用，并断言：不支持自定义 Header 的平台仍直接拒绝
         assertThrows(RuntimeException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.ZHIPU,
-                fakeApiKey(), null, Map.of("X-Trace", "trace"), null));
+                fakeApiKey(), null, ImmutableMap.of("X-Trace", "trace"), null));
     }
 
     // ========== 工具方法 ==========
@@ -323,8 +326,16 @@ public class AiModelFactoryImplChatModelTest {
      * @param urlPrefix  期望的请求地址前缀
      * @param model      期望的请求型号
      */
-    private record ProviderCase(AiPlatformEnum platform, String url, Class<? extends Model> modelClass,
-                                String urlPrefix, String model) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ProviderCase {
+
+        AiPlatformEnum platform;
+        String url;
+        Class<? extends Model> modelClass;
+        String urlPrefix;
+        String model;
+
     }
 
     /**

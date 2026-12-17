@@ -41,7 +41,7 @@ public class AiSensitiveWordConfigDO extends TenantBaseDO {
      */
     private Integer category;
     /**
-     * 配置名称，同租户唯一
+     * 配置名称，唯一
      */
     private String name;
     /**

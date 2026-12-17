@@ -35,9 +35,6 @@ public interface AiAutomationMapper extends BaseMapperX<AiAutomationDO> {
         return selectFirstOne(AiAutomationDO::getTargetType, targetType, AiAutomationDO::getTargetId, targetId);
     }
 
-    /**
-     * 保存任务：描述、触发输入、通知渠道显式写入，允许置空
-     */
     default void updateForSave(AiAutomationDO automation) {
         update(automation, new LambdaUpdateWrapper<AiAutomationDO>().eq(AiAutomationDO::getId, automation.getId())
                 .set(automation.getDescription() == null, AiAutomationDO::getDescription, null)

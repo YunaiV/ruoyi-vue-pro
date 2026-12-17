@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.util.AiSandboxWorkspaceUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.collect.ImmutableList;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -66,7 +67,7 @@ public class AiSandboxInstanceController {
         PageResult<AiSandboxInstanceRespVO> voPageResult = BeanUtils.toBean(pageResult, AiSandboxInstanceRespVO.class);
         voPageResult.getList().forEach(instance -> {
             instance.setShared(AiSandboxWorkspaceUtils.isShared(instance.getWorkspacePath()));
-            List<AiSessionDO> instanceSessions = sessionMap.getOrDefault(instance.getId(), List.of());
+            List<AiSessionDO> instanceSessions = sessionMap.getOrDefault(instance.getId(), ImmutableList.of());
             instance.setSessions(convertList(instanceSessions, session -> new AiSandboxInstanceRespVO.Session()
                     .setId(session.getId()).setTitle(session.getTitle())));
             // 共享实例的会话都属于同一用户、同一 Agent，取任一会话展示

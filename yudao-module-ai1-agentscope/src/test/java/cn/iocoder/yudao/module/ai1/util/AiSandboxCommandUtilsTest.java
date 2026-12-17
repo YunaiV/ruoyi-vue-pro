@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -13,13 +14,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AiSandboxCommandUtilsTest {
 
-    private static final List<String> ALLOWED = List.of("echo", "ls", "cat", "python3");
+    private static final List<String> ALLOWED = ImmutableList.of("echo", "ls", "cat", "python3");
 
     @Test
     public void testValidateCommand_unlimited() {
         // 没有配置允许的命令、命令为空时不限制
         assertNull(AiSandboxCommandUtils.validateCommand("rm -rf /", null));
-        assertNull(AiSandboxCommandUtils.validateCommand("rm -rf /", List.of()));
+        assertNull(AiSandboxCommandUtils.validateCommand("rm -rf /", ImmutableList.of()));
         assertNull(AiSandboxCommandUtils.validateCommand(" ", ALLOWED));
         assertNull(AiSandboxCommandUtils.validateCommand(null, ALLOWED));
     }
@@ -83,7 +84,7 @@ public class AiSandboxCommandUtilsTest {
         assertRejected("./run.sh", "./run.sh");
         assertRejected("$CMD", "$CMD a");
         // 命令替换、进程替换；会展开的 here-document 正文里的命令替换（含续行拼出的）
-        for (String command : List.of("echo $(rm a)", "echo `rm a`", "echo \"$(rm a)\"", "cat <(rm a)", "ls > >(rm a)",
+        for (String command : ImmutableList.of("echo $(rm a)", "echo `rm a`", "echo \"$(rm a)\"", "cat <(rm a)", "ls > >(rm a)",
                 "cat <<EOF\n$(rm a)\nEOF", "cat <<-EOF\n\t`rm a`\n\tEOF", "cat <<EOF\n$\\\n(rm a)\nEOF",
                 "cat <<'A' <<B\n$(ls)\nA\n$(rm a)\nB")) {
             String reason = AiSandboxCommandUtils.validateCommand(command, ALLOWED);

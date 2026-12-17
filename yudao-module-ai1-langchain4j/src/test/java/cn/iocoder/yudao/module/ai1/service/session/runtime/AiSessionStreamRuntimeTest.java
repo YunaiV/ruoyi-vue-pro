@@ -36,6 +36,8 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.workflow.AiWorkflowToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -169,7 +171,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
     @Test
     public void testHandleTask_success() {
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "你好，", "我是客服");
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "你好，", "我是客服");
 
         // 调用
         runtime.handleTask(RECORD_ID, buildTaskFields());
@@ -189,13 +191,13 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testHandleTask_continuationImageUrlNotSupported() {
         // 续接：本轮原提问（修复前写入的历史提问）带图片附件，模型是 Ollama
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, "qwen2.5vl")
                 .setPlatform(AiPlatformEnum.OLLAMA.getPlatform()));
         when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(new AiSessionMessageDO()
                 .setId(MESSAGE_ID - 2).setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.USER.getRole())
                 .setParts(AiSessionUtils.buildTextParts("看看这张图"))
-                .setAttachmentUrls(List.of("http://127.0.0.1:48431/img/legacy.png?token=secret")));
+                .setAttachmentUrls(ImmutableList.of("http://127.0.0.1:48431/img/legacy.png?token=secret")));
 
         // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
@@ -211,7 +213,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testHandleTask_failedNoticeNotExposeException() {
         // 模型调用失败，异常信息里带地址：仍是通用提示，不透出原始异常
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
         doAnswer(invocation -> {
             StreamingChatResponseHandler handler = invocation.getArgument(1);
             handler.onError(new IllegalStateException("400 Bad Request from POST http://127.0.0.1:48430/v1/chat/completions"));
@@ -230,7 +232,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testHandleTask_toolConfirmContinuation() {
         // 续接：用户已允许的工具先执行一次，结果写回原确认，按原 tool call 回放给模型；执行过程登记在本条续接消息里
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "已通知法务部");
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "已通知法务部");
         List<String> toolInputs = new ArrayList<>();
         mockConfirmToolProvider(toolInputs);
         String arguments = "{\"receiver\":\"法务部\"}";
@@ -243,7 +245,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
         // 断言：工具按原始入参执行一次；先登记开始执行，再保存结果
-        assertEquals(List.of(arguments), toolInputs);
+        assertEquals(ImmutableList.of(arguments), toolInputs);
         verify(sessionMessageService, times(2)).updateSuccessAssistantMessageParts(eq(asked.getId()), any());
         assertNotNull(ask.getExecuteTime());
         assertEquals("已发送给法务部", ask.getResult());
@@ -271,7 +273,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testHandleTask_toolConfirmContinuationExecuted() {
         // 续接被重复执行（接管、重投）：已登记开始执行的不再执行，没有结果的按「结果未知」回放
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "结果未知");
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "结果未知");
         List<String> toolInputs = new ArrayList<>();
         mockConfirmToolProvider(toolInputs);
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
@@ -293,7 +295,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testHandleTask_toolConfirmContinuationRejected() {
         // 续接：用户已拒绝，不执行工具，把拒绝说明作为工具结果
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的，不发送");
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的，不发送");
         List<String> toolInputs = new ArrayList<>();
         mockConfirmToolProvider(toolInputs);
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(false)
@@ -315,7 +317,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testHandleTask_toolConfirmContinuationNotThisMessage() {
         // 续接：确认记录的续接占位不是本条（例如旧的续接），不执行，也不改写原确认
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的");
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的");
         List<String> toolInputs = new ArrayList<>();
         mockConfirmToolProvider(toolInputs);
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
@@ -336,8 +338,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testHandleTask_stopWhileWaitingWorkflow() {
         // 模型调用工作流工具，工具等待运行结束期间用户停止回复：生成线程被中断，工作流运行随之停止，消息按已停止收尾
-        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L)
-                .setUserId(USER_ID).setWorkflowEnabled(true).setWorkflowIds(List.of(1L)));
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L)
+                .setUserId(USER_ID).setWorkflowEnabled(true).setWorkflowIds(ImmutableList.of(1L)));
         AiWorkflowService workflowService = mock(AiWorkflowService.class);
         AiWorkflowRunService workflowRunService = mock(AiWorkflowRunService.class);
         AiWorkflowDO workflow = new AiWorkflowDO();
@@ -347,7 +349,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         workflow.setPublicStatus(false);
         workflow.setStatus(0);
         workflow.setVersion(1);
-        when(workflowService.getWorkflowMap(anyCollection())).thenReturn(Map.of(1L, workflow));
+        when(workflowService.getWorkflowMap(anyCollection())).thenReturn(ImmutableMap.of(1L, workflow));
         when(workflowService.getWorkflow(1L)).thenReturn(workflow);
         when(workflowService.getWorkflowVersion(1L, 1)).thenReturn(new AiWorkflowVersionDO().setWorkflowId(1L).setVersion(1)
                 .setGraph("{\"nodes\":[{\"id\":\"start\",\"type\":\"start\",\"data\":{\"config\":{}}}],\"edges\":[]}"));
@@ -361,7 +363,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(workflowToolProvider, "workflowService", workflowService);
         ReflectionTestUtils.setField(workflowToolProvider, "workflowRunService", workflowRunService);
         ReflectionTestUtils.setField(workflowToolProvider, "aiProperties", aiProperties);
-        ReflectionTestUtils.setField(runtime, "toolProviders", List.of(workflowToolProvider));
+        ReflectionTestUtils.setField(runtime, "toolProviders", ImmutableList.of(workflowToolProvider));
         // 模型第一轮请求调用工作流工具
         doAnswer(invocation -> {
             StreamingChatResponseHandler handler = invocation.getArgument(1);
@@ -425,9 +427,9 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         AiToolProvider provider = mock(AiToolProvider.class);
         when(provider.getToolCallbacks(any())).thenAnswer(invocation -> {
             ((AiToolContext) invocation.getArgument(0)).getConfirmToolNames().add("send_notice");
-            return List.of(tool);
+            return ImmutableList.of(tool);
         });
-        ReflectionTestUtils.setField(runtime, "toolProviders", List.of(provider));
+        ReflectionTestUtils.setField(runtime, "toolProviders", ImmutableList.of(provider));
     }
 
     /**
@@ -436,14 +438,14 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private AiSessionMessageDO mockConfirmMessages(AiSessionMessageDO.Ask ask) {
         AiSessionMessageDO asked = new AiSessionMessageDO().setId(MESSAGE_ID - 1).setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
-                .setParts(List.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
+                .setParts(ImmutableList.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
                         .setToolCall(new AiSessionMessageDO.ToolCall().setName("send_notice").setAsk(ask))));
         AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
                 .setParts(AiSessionUtils.buildTextParts("通知法务部"));
         when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(question);
         when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
-                .thenReturn(new ArrayList<>(List.of(question, asked)));
+                .thenReturn(new ArrayList<>(ImmutableList.of(question, asked)));
         return asked;
     }
 
@@ -493,6 +495,16 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         fields.put("content", "");
         fields.put("continuation", "true");
         return fields;
+    }
+
+    /**
+     * 新建 Agent：运行时直接读取的能力开关取建表默认值，与从数据库读出的 Agent 一致
+     */
+    private static AiAgentDO newAgent() {
+        return new AiAgentDO().setSkillEnabled(false).setMcpEnabled(false).setToolEnabled(false)
+                .setWorkflowEnabled(false).setKnowledgeEnabled(false).setWebSearchEnabled(false)
+                .setMemoryEnabled(false).setSubAgentEnabled(false).setSensitiveFilterEnabled(false)
+                .setCompactionEnabled(true);
     }
 
 }

@@ -10,9 +10,9 @@ import cn.iocoder.yudao.module.ai1.controller.admin.tool.vo.AiToolTestRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.tool.AiToolDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.tool.AiToolMapper;
-import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.common.AiScriptTypeEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiGroovyScriptExecutor;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.groovy.AiGroovyScriptExecutor;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiScriptExecutor;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.tool.custom.AiCurrentTimeToolFunction;
@@ -66,7 +66,8 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
 
     @BeforeEach
     public void setUp() {
-        aiProperties.getCustomTool().setJavaEnabled(false);
+        aiProperties.getCustomTool().setGroovyEnabled(false);
+        aiProperties.getCustomTool().setJavascriptEnabled(true);
     }
 
     @Test
@@ -81,6 +82,16 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiScriptTypeEnum.JAVASCRIPT.getType(), tool.getType());
         assertNull(tool.getBeanName());
         assertEquals(JS_CODE, tool.getScriptCode());
+    }
+
+    @Test
+    public void testCreateToolMy_javascriptDisabled() {
+        // 准备参数：平台关闭 JavaScript 脚本
+        aiProperties.getCustomTool().setJavascriptEnabled(false);
+        AiToolSaveReqVO reqVO = buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE);
+
+        // 调用，并断言：拒绝保存
+        assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), SCRIPT_JAVASCRIPT_DISABLED);
     }
 
     @Test
@@ -103,14 +114,14 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
         // 平台未开启
         assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), SCRIPT_GROOVY_DISABLED);
         // 平台开启后即可保存，不需要额外的脚本权限
-        aiProperties.getCustomTool().setJavaEnabled(true);
+        aiProperties.getCustomTool().setGroovyEnabled(true);
         Long id = toolService.createToolMy(reqVO, USER_ID);
         assertEquals(AiScriptTypeEnum.GROOVY.getType(), toolMapper.selectById(id).getType());
     }
 
     @Test
     public void testCreateToolMy_groovyCompileFail() {
-        aiProperties.getCustomTool().setJavaEnabled(true);
+        aiProperties.getCustomTool().setGroovyEnabled(true);
         AiToolSaveReqVO reqVO = buildSaveReqVO("groovy_sum", AiScriptTypeEnum.GROOVY, "public class Broken {");
         // 调用，并断言：保存时编译，语法错误拒绝保存
         assertEquals(SCRIPT_COMPILE_FAIL.getCode(),
@@ -176,13 +187,13 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExecuteTool_groovy() {
-        aiProperties.getCustomTool().setJavaEnabled(true);
+        aiProperties.getCustomTool().setGroovyEnabled(true);
         AiToolDO tool = new AiToolDO().setCode("groovy_sum").setType(AiScriptTypeEnum.GROOVY.getType())
                 .setScriptCode(GROOVY_CODE);
         // 调用，并断言：Groovy 加载源码，调用 execute(Map)
         assertEquals("sum=3", toolService.executeTool(tool, "{\"a\":1,\"b\":2}"));
         // 平台关闭后，已保存的 Groovy 脚本也不再执行
-        aiProperties.getCustomTool().setJavaEnabled(false);
+        aiProperties.getCustomTool().setGroovyEnabled(false);
         assertServiceException(() -> toolService.executeTool(tool, "{\"a\":1,\"b\":2}"), SCRIPT_GROOVY_DISABLED);
     }
 

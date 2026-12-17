@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.util;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -17,11 +19,11 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AiMcpUtilsTest {
 
-    private static final List<String> PREFIXES = List.of("MCP_");
+    private static final List<String> PREFIXES = ImmutableList.of("MCP_");
 
     @Test
     public void testResolvePlaceholders_success() {
-        Map<String, String> env = Map.of("MCP_TOKEN", "tk-123456");
+        Map<String, String> env = ImmutableMap.of("MCP_TOKEN", "tk-123456");
 
         assertEquals("Bearer tk-123456", AiMcpUtils.resolvePlaceholders("Bearer ${MCP_TOKEN}", PREFIXES, env::get));
         assertEquals("plain", AiMcpUtils.resolvePlaceholders("plain", PREFIXES, env::get));
@@ -51,14 +53,14 @@ public class AiMcpUtilsTest {
         // 未闭合
         assertThrows(ServiceException.class, () -> AiMcpUtils.validatePlaceholders("${MCP_A", PREFIXES));
         // 没有开放前缀
-        assertThrows(ServiceException.class, () -> AiMcpUtils.validatePlaceholders("${MCP_A}", List.of()));
+        assertThrows(ServiceException.class, () -> AiMcpUtils.validatePlaceholders("${MCP_A}", ImmutableList.of()));
     }
 
     @Test
     public void testSanitize() {
         String text = "HTTP 401 https://user:p4ssw0rd@host.com/mcp?api_key=sk-abcdef&x=1 Authorization: Bearer abc.def.ghi "
                 + "token=zzzz1234 header Xyz-secret-value failed";
-        String result = AiMcpUtils.sanitize(text, List.of("Xyz-secret-value", "ab"));
+        String result = AiMcpUtils.sanitize(text, ImmutableList.of("Xyz-secret-value", "ab"));
 
         assertFalse(result.contains("p4ssw0rd"), result);
         assertFalse(result.contains("sk-abcdef"), result);
@@ -66,13 +68,13 @@ public class AiMcpUtilsTest {
         assertFalse(result.contains("zzzz1234"), result);
         assertFalse(result.contains("Xyz-secret-value"), result);
         assertTrue(result.contains("host.com/mcp"), result);
-        assertEquals("", AiMcpUtils.sanitize(null, List.of()));
+        assertEquals("", AiMcpUtils.sanitize(null, ImmutableList.of()));
     }
 
     @Test
     public void testValidateRemoteUrl() {
         // 本机、内网、公网地址都允许（MCP 由有权限的用户登记）
-        for (String url : List.of("http://127.0.0.1:8080/mcp", "http://192.168.1.10/mcp", "http://[fd00::1]/mcp",
+        for (String url : ImmutableList.of("http://127.0.0.1:8080/mcp", "http://192.168.1.10/mcp", "http://[fd00::1]/mcp",
                 "https://8.8.8.8/mcp")) {
             assertDoesNotThrow(() -> AiMcpUtils.validateRemoteUrl(url), url);
         }
@@ -91,7 +93,7 @@ public class AiMcpUtilsTest {
 
     @Test
     public void testRedactSecrets_onlyKnownValues() {
-        List<String> secrets = List.of("tok-secret-1", "ab");
+        List<String> secrets = ImmutableList.of("tok-secret-1", "ab");
         // 已知秘密值被替换；过短的值（避免误伤正常文本）与其他内容保持不变
         assertEquals("echo: *** and ab and https://x.com/a?b=1",
                 AiMcpUtils.redactSecrets("echo: tok-secret-1 and ab and https://x.com/a?b=1", secrets));
@@ -103,13 +105,13 @@ public class AiMcpUtilsTest {
     public void testRedactSecrets_variants() {
         // 授权头只回显令牌；查询参数值解码后回显
         assertEquals("token *** and ***", AiMcpUtils.redactSecrets("token tk-abcdef123 and a+b/c123",
-                List.of("Bearer tk-abcdef123", "a%2Bb%2Fc123")));
+                ImmutableList.of("Bearer tk-abcdef123", "a%2Bb%2Fc123")));
         // 请求头值 URL 编码后回显
-        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo custom+secret", List.of("custom secret")));
+        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo custom+secret", ImmutableList.of("custom secret")));
         // 非法的 URL 编码不影响原值替换
-        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo 100%-secret", List.of("100%-secret")));
+        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo 100%-secret", ImmutableList.of("100%-secret")));
         // 脱敏错误信息同样覆盖只回显令牌的情况
-        assertFalse(AiMcpUtils.sanitize("invalid credential tk-abcdef123", List.of("Bearer tk-abcdef123"))
+        assertFalse(AiMcpUtils.sanitize("invalid credential tk-abcdef123", ImmutableList.of("Bearer tk-abcdef123"))
                 .contains("tk-abcdef123"));
     }
 

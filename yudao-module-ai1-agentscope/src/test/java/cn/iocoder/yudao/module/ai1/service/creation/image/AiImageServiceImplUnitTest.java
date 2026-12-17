@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.creation.image;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
@@ -27,6 +28,8 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiImageUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.sun.net.httpserver.HttpServer;
 import com.volcengine.ark.runtime.model.images.generation.GenerateImagesRequest;
 import com.volcengine.ark.runtime.model.images.generation.ImagesResponse;
@@ -50,6 +53,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -415,7 +419,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     private static AiImageDO buildSeedreamImage(List<String> referenceUrls) {
         List<AiImageDO.InputImage> inputImages = referenceUrls == null ? null : referenceUrls.stream()
-                .map(url -> new AiImageDO.InputImage(AiImageInputRoleEnum.REFERENCE.getRole(), url)).toList();
+                .map(url -> new AiImageDO.InputImage(AiImageInputRoleEnum.REFERENCE.getRole(), url)).collect(Collectors.toList());
         return new AiImageDO().setId(IMAGE_ID).setPlatform(AiPlatformEnum.BYTEDANCE.getPlatform())
                 .setModel("doubao-seedream-4-5-251128").setPrompt("一只猫").setInputImages(inputImages)
                 .setSeedreamOptions(new AiImageDO.SeedreamOptions().setSize("2K").setWatermark(false)
@@ -720,10 +724,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-same"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-same"));
         // mock 方法：两个中转返回不同的结果
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
-        when(midjourneyApi.getTaskList(Set.of("task-same"))).thenReturn(Collections.singletonList(
+        when(midjourneyApi.getTaskList(ImmutableSet.of("task-same"))).thenReturn(Collections.singletonList(
                 buildNotify("task-same", "IN_PROGRESS", "45%", null)));
         mockMidjourneyApiByKey(OTHER_PROVIDER_ID, otherMidjourneyApi);
-        when(otherMidjourneyApi.getTaskList(Set.of("task-same"))).thenReturn(Collections.singletonList(
+        when(otherMidjourneyApi.getTaskList(ImmutableSet.of("task-same"))).thenReturn(Collections.singletonList(
                 buildNotify("task-same", "FAILURE", null, "被拒绝")));
 
         // 调用
@@ -746,9 +750,9 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         AiModelProviderDO provider = new AiModelProviderDO().setId(PROVIDER_ID);
         when(modelProviderService.validateModelProvider(PROVIDER_ID)).thenReturn(provider);
         when(modelService.getMidjourneyApi(provider)).thenReturn(midjourneyApi);
-        when(midjourneyApi.getTaskList(Set.of("task-a"))).thenThrow(new IllegalStateException("[midjourney-api] 调用失败！"));
+        when(midjourneyApi.getTaskList(ImmutableSet.of("task-a"))).thenThrow(new IllegalStateException("[midjourney-api] 调用失败！"));
         mockMidjourneyApiByKey(OTHER_PROVIDER_ID, otherMidjourneyApi);
-        when(otherMidjourneyApi.getTaskList(Set.of("task-b"))).thenReturn(Collections.singletonList(
+        when(otherMidjourneyApi.getTaskList(ImmutableSet.of("task-b"))).thenReturn(Collections.singletonList(
                 buildNotify("task-b", "MODAL", null, null)));
 
         // 调用
@@ -766,7 +770,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         // mock 数据
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-cancel"), buildSyncImage(2L, PROVIDER_ID, "task-unknown"));
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
-        when(midjourneyApi.getTaskList(Set.of("task-cancel", "task-unknown"))).thenReturn(Arrays.asList(
+        when(midjourneyApi.getTaskList(ImmutableSet.of("task-cancel", "task-unknown"))).thenReturn(Arrays.asList(
                 buildNotify("task-cancel", "CANCEL", null, null),
                 buildNotify("task-unknown", "SOMETHING_NEW", null, null)));
 
@@ -788,7 +792,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-a"));
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
         List<MidjourneyApi.Button> buttons = Collections.singletonList(new MidjourneyApi.Button(CUSTOM_ID, null, "U1", null, null));
-        when(midjourneyApi.getTaskList(Set.of("task-a"))).thenReturn(Collections.singletonList(new MidjourneyApi.Notify(
+        when(midjourneyApi.getTaskList(ImmutableSet.of("task-a"))).thenReturn(Collections.singletonList(new MidjourneyApi.Notify(
                 "task-a", null, "SUCCESS", null, null, null, null, null, null, null, imageUrl, "100%", null, buttons)));
         when(fileApi.createFile(any(byte[].class))).thenReturn("https://file/mj.png");
 
@@ -981,7 +985,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         Model chatModel = mock(Model.class);
         when(modelService.getChatModel(MODEL_ID)).thenReturn(chatModel);
         when(chatModel.stream(any(), any(), any())).thenReturn(Flux.just(ChatResponse.builder()
-                .content(List.of(TextBlock.builder().text("  雨后的小巷里，一只橘猫，电影感光线  ").build())).build()));
+                .content(ImmutableList.of(TextBlock.builder().text("  雨后的小巷里，一只橘猫，电影感光线  ").build())).build()));
 
         // 调用
         String result = imageService.optimizePrompt(USER_ID, new AiImageOptimizePromptReqVO().setPrompt("一只猫在雨后的小巷"));
@@ -1076,7 +1080,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         imageServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         imageServer.createContext("/", exchange -> {
             requestPath.set(exchange.getRequestURI().getPath());
-            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            requestBody.set(new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8));
             byte[] body = responseJson.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);

@@ -7,6 +7,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.enums.agent.AiA2aTypeEnum;
+import com.google.common.collect.ImmutableSet;
 
 import java.net.URI;
 import java.time.ZoneId;
@@ -43,7 +44,7 @@ public class AiA2aUtils {
      * 允许填写的 Nacos 连接参数：只放开连接与鉴权相关的，不接受其它客户端参数
      */
     private static final String NACOS_SERVER_ADDR = "serverAddr";
-    private static final Set<String> NACOS_PROPERTY_NAMES = Set.of(NACOS_SERVER_ADDR, "namespace", "username", "password",
+    private static final Set<String> NACOS_PROPERTY_NAMES = ImmutableSet.of(NACOS_SERVER_ADDR, "namespace", "username", "password",
             "accessKey", "secretKey", "endpoint", "endpointPort", "contextPath", "clusterName");
 
     /**

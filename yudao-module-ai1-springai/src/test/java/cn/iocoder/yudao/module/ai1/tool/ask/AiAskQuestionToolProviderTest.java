@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -65,7 +66,7 @@ public class AiAskQuestionToolProviderTest {
         // 单独调用：登记原始调用与题目，标记待回答
         AiToolContext context = AiToolContext.builder().build();
         ToolCallback callback = provider.getToolCallbacks(context).get(0);
-        context.getCurrentToolCalls().set(List.of(new AssistantMessage.ToolCall("call_1", "function",
+        context.getCurrentToolCalls().set(ImmutableList.of(new AssistantMessage.ToolCall("call_1", "function",
                 AiAskQuestionToolProvider.NAME, ARGUMENTS)));
 
         assertEquals(AiAskQuestionToolProvider.PENDING_RESULT, callback.call(ARGUMENTS));
@@ -87,7 +88,7 @@ public class AiAskQuestionToolProviderTest {
         // 同批还有其他工具：不登记，返回须单独调用
         AiToolContext context = AiToolContext.builder().build();
         ToolCallback callback = provider.getToolCallbacks(context).get(0);
-        context.getCurrentToolCalls().set(List.of(
+        context.getCurrentToolCalls().set(ImmutableList.of(
                 new AssistantMessage.ToolCall("call_1", "function", AiAskQuestionToolProvider.NAME, ARGUMENTS),
                 new AssistantMessage.ToolCall("call_2", "function", "web_search", "{}")));
 
@@ -113,7 +114,7 @@ public class AiAskQuestionToolProviderTest {
                 + "\"options\":[{\"label\":\"A\",\"description\":\"快\"}],\"multiSelect\":false}]}";
         AiToolContext context = AiToolContext.builder().build();
         ToolCallback callback = provider.getToolCallbacks(context).get(0);
-        context.getCurrentToolCalls().set(List.of(new AssistantMessage.ToolCall("call_1", "function",
+        context.getCurrentToolCalls().set(ImmutableList.of(new AssistantMessage.ToolCall("call_1", "function",
                 AiAskQuestionToolProvider.NAME, arguments)));
 
         assertThrows(RuntimeException.class, () -> callback.call(arguments));

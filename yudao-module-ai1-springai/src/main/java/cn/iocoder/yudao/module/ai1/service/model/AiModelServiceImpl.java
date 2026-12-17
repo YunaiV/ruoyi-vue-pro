@@ -26,8 +26,12 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -306,7 +310,13 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 模型及其供应商
      */
-    private record ModelWithProvider(AiModelDO model, AiModelProviderDO provider) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ModelWithProvider {
+
+        AiModelDO model;
+        AiModelProviderDO provider;
+
     }
 
     @Override
@@ -357,7 +367,7 @@ public class AiModelServiceImpl implements AiModelService {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
                 provider.getHeaders(), null);
-        Prompt prompt = new Prompt(List.of(new UserMessage(TEST_TEXT)),
+        Prompt prompt = new Prompt(ImmutableList.of(new UserMessage(TEST_TEXT)),
                 AiChatUtils.buildChatOptions(platform, model.getModel(), null, TEST_MAX_TOKENS));
         ChatResponse response = ChatClient.create(chatModel).prompt(prompt).call().chatResponse();
         String content = AiChatUtils.getChatResponseContent(response);
@@ -405,7 +415,7 @@ public class AiModelServiceImpl implements AiModelService {
         while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
         }
-        String message = StrUtil.blankToDefault(root.getMessage(), root.getClass().getSimpleName());
+        String message = AiCommonUtils.getErrorMessage(root);
         String apiKey;
         try {
             apiKey = resolveSpringPlaceholders(provider.getApiKey());

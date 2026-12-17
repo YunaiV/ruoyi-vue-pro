@@ -7,6 +7,8 @@ import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.internal.JsonSchemaElementJsonUtils;
 import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.model.chat.request.json.JsonSchemaElement;
+import lombok.Value;
+import lombok.experimental.Accessors;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,18 +23,26 @@ import java.util.Map;
  * @param inputSchema 入参的 JSON Schema，JSON 字符串
  * @author 芋道源码
  */
-public record AiToolDefinition(String name, String description, String inputSchema) {
+@Value
+@Accessors(fluent = true)
+public class AiToolDefinition {
 
     /**
      * 没有入参时使用的 JSON Schema
      */
     private static final String EMPTY_INPUT_SCHEMA = "{\"type\":\"object\",\"properties\":{}}";
 
-    public AiToolDefinition {
+    String name;
+    String description;
+    String inputSchema;
+
+    public AiToolDefinition(String name, String description, String inputSchema) {
         if (StrUtil.isBlank(name)) {
             throw new IllegalArgumentException("工具名不能为空");
         }
-        inputSchema = StrUtil.blankToDefault(inputSchema, EMPTY_INPUT_SCHEMA);
+        this.name = name;
+        this.description = description;
+        this.inputSchema = StrUtil.blankToDefault(inputSchema, EMPTY_INPUT_SCHEMA);
     }
 
     public static Builder builder() {

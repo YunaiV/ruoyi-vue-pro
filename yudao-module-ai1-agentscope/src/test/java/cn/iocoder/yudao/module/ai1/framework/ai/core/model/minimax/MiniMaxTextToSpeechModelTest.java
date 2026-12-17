@@ -6,6 +6,8 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeech
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.SpeechMockServer;
 import com.fasterxml.jackson.databind.JsonNode;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -40,7 +42,15 @@ public class MiniMaxTextToSpeechModelTest {
     /**
      * 合成请求参数
      */
-    private record SpeechRequest(String text, String voice, String format, Double speed) {
+    @Value
+    @Accessors(fluent = true)
+    private static class SpeechRequest {
+
+        String text;
+        String voice;
+        String format;
+        Double speed;
+
     }
 
     private static String success(String hex) {
