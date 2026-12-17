@@ -94,37 +94,18 @@
             <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-http-client-jdk</artifactId>
         </dependency>
-        <!-- TODO @AI：是不是都用 yudao 支持的，这样更统一噢。其它依赖也是噢。 -->
-        <!-- LangChain4j 官方供应商模块：排除其带入的官方 JAR，类路径只保留一份 cn.iocoder.langchain4j 的 core、http-client -->
+        <!-- LangChain4j 供应商模块：JDK8 使用 cn.iocoder.langchain4j 移植的版本（官方 JAR 需要 JDK17） -->
         <dependency>
-            <groupId>dev.langchain4j</groupId>
+            <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-anthropic</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>dev.langchain4j</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
-            <groupId>dev.langchain4j</groupId>
+            <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-google-ai-gemini</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>dev.langchain4j</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
-            <groupId>dev.langchain4j</groupId>
+            <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-ollama</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>dev.langchain4j</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
 
         <!-- 供应商接口：流式 HTTP 调用 -->
@@ -141,6 +122,11 @@
             <artifactId>okhttp-jvm</artifactId>
         </dependency>
         <dependency>
+            <!-- Spring Web 6 的 RestClient、HttpStatusCode 在 JDK8（Spring 5.3）的移植，只依赖 Spring Web，不含 Spring AI -->
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-spring-web-compat</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.alibaba.fastjson2</groupId>
             <artifactId>fastjson2</artifactId>
         </dependency>
@@ -153,6 +139,13 @@
             <!-- 火山方舟：豆包 Seedream 绘图 -->
             <groupId>com.volcengine</groupId>
             <artifactId>volcengine-java-sdk-ark-runtime</artifactId>
+            <exclusions>
+                <!-- 由 SpringDoc 统一提供 swagger-annotations，避免旧版本缺少 Schema.requiredMode -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- OCR 文字识别：腾讯云、火山引擎官方 SDK（阿里百炼、硅基流动、百度走 HTTP，无需额外依赖） -->
         <dependency>
@@ -219,14 +212,14 @@
             <version>1.1.0</version>
         </dependency>
 
-        <!-- MCP 相关：直接使用 MCP Java SDK，不使用 langchain4j-mcp -->
+        <!-- MCP 相关：直接使用 MCP Java SDK，不使用 langchain4j-mcp；JDK8 使用 cn.iocoder.spring-ai 移植的版本（包名不变） -->
         <dependency>
-            <groupId>io.modelcontextprotocol.sdk</groupId>
-            <artifactId>mcp-core</artifactId>
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-mcp-core-compat</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.modelcontextprotocol.sdk</groupId>
-            <artifactId>mcp-json-jackson2</artifactId>
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-mcp-json-jackson2-compat</artifactId>
         </dependency>
 
         <!-- LangGraph4j：AI 工作流图引擎 -->
@@ -239,9 +232,10 @@
             <groupId>org.mozilla</groupId>
             <artifactId>rhino</artifactId>
         </dependency>
-        <!-- Groovy：AI 自定义工具、自定义 Hook 的 JAVA 脚本，由 GroovyClassLoader 加载 -->
+        <!-- Groovy：AI 自定义工具、自定义 Hook 的 JAVA 脚本，由 GroovyClassLoader 加载；
+             JDK 8 使用 Spring Boot 2.7 管理的 Groovy 3（与报表模块一致） -->
         <dependency>
-            <groupId>org.apache.groovy</groupId>
+            <groupId>org.codehaus.groovy</groupId>
             <artifactId>groovy</artifactId>
         </dependency>
 

@@ -29,6 +29,7 @@ import io.modelcontextprotocol.spec.McpTransportException;
 import io.modelcontextprotocol.spec.McpTransportSessionClosedException;
 import io.modelcontextprotocol.spec.McpTransportSessionNotFoundException;
 import javax.annotation.Resource;
+import javax.tools.ToolProvider;
 import javax.validation.ConstraintViolationException;
 import javax.validation.groups.Default;
 import org.junit.jupiter.api.AfterEach;
@@ -1756,14 +1757,16 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
             + "}\n";
 
     /**
-     * 用 JDK 单文件源码启动 {@link #STDIO_SERVER_SOURCE} 的 STDIO MCP
+     * 编译并启动 {@link #STDIO_SERVER_SOURCE} 的 STDIO MCP：JDK 8 不支持直接运行单文件源码，先用系统编译器编译
      */
     private static AiMcpDO buildStdioMcp(Path tempDir) throws Exception {
         Path source = tempDir.resolve("StdioServer.java");
         Files.write(source, STDIO_SERVER_SOURCE.getBytes(StandardCharsets.UTF_8));
+        assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null,
+                "-proc:none", "-encoding", "UTF-8", "-d", tempDir.toString(), source.toString()));
         String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
         String config = JsonUtils.toJsonString(ImmutableMap.of("transport", "stdio", "command", java,
-                "args", ImmutableList.of(source.toString()), "env", ImmutableMap.of("PROBE_ENV", "hello")));
+                "args", ImmutableList.of("-cp", tempDir.toString(), "StdioServer"), "env", ImmutableMap.of("PROBE_ENV", "hello")));
         return new AiMcpDO().setId(1L).setName("stdio-probe").setTransport("stdio").setConfig(config);
     }
 

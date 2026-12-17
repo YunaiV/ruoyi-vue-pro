@@ -106,10 +106,8 @@
         <spring-ai-alibaba.version>1.1.2.2-jdk8-20261119</spring-ai-alibaba.version>
         <tinyflow.version>1.2.6</tinyflow.version>
         <langchain4j.version>1.25.0-jdk8-preview-20261202</langchain4j.version>
-        <langchain4j-official.version>1.25.0</langchain4j-official.version>
-        <mcp-sdk.version>2.2.0</mcp-sdk.version>
         <agentscope-a2a-sdk.version>2.1.0-jdk8-preview-20261202</agentscope-a2a-sdk.version> <!-- A2A Java SDK 1.5 的 JDK8 版本 -->
-        <jgit.version>7.6.0.202603022253-r</jgit.version>
+        <jgit.version>5.13.5.202508271544-r</jgit.version> <!-- JDK8 只能使用 5.13.X，6.X 起需要 JDK11 -->
         <nacos-client.version>3.3.0</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
@@ -958,31 +956,6 @@
                 <version>${langchain4j.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>dev.langchain4j</groupId>
-                <artifactId>langchain4j-anthropic</artifactId> <!-- LangChain4j 官方 Anthropic 模块，使用时排除官方 core -->
-                <version>${langchain4j-official.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>dev.langchain4j</groupId>
-                <artifactId>langchain4j-google-ai-gemini</artifactId> <!-- LangChain4j 官方 Gemini 模块，使用时排除官方 core -->
-                <version>${langchain4j-official.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>dev.langchain4j</groupId>
-                <artifactId>langchain4j-ollama</artifactId> <!-- LangChain4j 官方 Ollama 模块，使用时排除官方 core -->
-                <version>${langchain4j-official.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.modelcontextprotocol.sdk</groupId>
-                <artifactId>mcp-core</artifactId> <!-- MCP Java SDK -->
-                <version>${mcp-sdk.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.modelcontextprotocol.sdk</groupId>
-                <artifactId>mcp-json-jackson2</artifactId> <!-- MCP Java SDK 的 Jackson 2 序列化 -->
-                <version>${mcp-sdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.tika</groupId>

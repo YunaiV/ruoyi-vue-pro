@@ -13,8 +13,8 @@ import cn.iocoder.yudao.module.ai1.util.AiChannelUtils;
 import javax.mail.Session;
 import javax.mail.Transport;
 import lombok.extern.slf4j.Slf4j;
-import org.dromara.hutool.extra.mail.MailAccount;
-import org.dromara.hutool.extra.mail.MailUtil;
+import cn.hutool.extra.mail.MailAccount;
+import cn.hutool.extra.mail.MailUtil;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -178,7 +178,7 @@ public class AiMailChannelSender implements AiChannelSender {
      */
     private static MailAccount buildMailAccount(AiMailChannelConfig config) {
         return new MailAccount().setFrom(StrUtil.blankToDefault(config.getFrom(), config.getUsername())).setAuth(true)
-                .setUser(config.getUsername()).setPass(config.getPassword().toCharArray())
+                .setUser(config.getUsername()).setPass(config.getPassword())
                 .setHost(config.getHost()).setPort(config.getPort())
                 .setSslEnable(Boolean.TRUE.equals(config.getSslEnable()))
                 .setTimeout(TIMEOUT_MILLIS).setConnectionTimeout(TIMEOUT_MILLIS);

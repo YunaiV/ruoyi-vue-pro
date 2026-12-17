@@ -64,7 +64,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_IMPORT_
  *
  * Git 仓库：一次性读出某个分支、某个目录下的文件，不保留仓库，不做持续同步；校验与 ZIP 包一致，
  * 区别是仓库里常带有技能用不到的文件（脚本、图片、许可证），类型不支持的文件跳过并告知用户，不整体拒绝
- * 1. 只拉取指定分支最新的一次提交（浅克隆、裸仓库、不拉标签），不检出到工作区：
+ * 1. 只拉取指定的一个分支（裸仓库、不拉标签；JDK8 的 JGit 5.13 不支持浅克隆，会带上该分支的历史），不检出到工作区：
  *    文件直接从对象库读取，不会在磁盘上落地符号链接，也不会触发检出阶段的过滤器
  * 2. 只允许 http / https 地址；填写访问令牌时只允许 https，避免明文发送；访问令牌只用于本次拉取，不保存、不写日志
  * 3. 限制总耗时与下载体积；失败时只返回归类后的原因，不回显远端的原始报错
@@ -156,7 +156,7 @@ public final class AiSkillUtils {
      */
     private static final long GIT_FETCH_TIMEOUT_MILLIS = 120_000L;
     /**
-     * Git 一次拉取下载到本地的最大字节数：100 MB。浅克隆仍会带上整个仓库最新一次提交的全部文件
+     * Git 一次拉取下载到本地的最大字节数：100 MB。会带上该分支的全部历史对象
      */
     private static final long GIT_DOWNLOAD_SIZE_MAX = 100L * 1024 * 1024;
     /**
@@ -536,12 +536,12 @@ public final class AiSkillUtils {
             Map<String, Ref> remoteRefs = Git.lsRemoteRepository().setRemote(remote).setHeads(false).setTags(false)
                     .setCredentialsProvider(credentials).setTimeout(GIT_IO_TIMEOUT_SECONDS).callAsMap();
             String ref = resolveGitBranchRef(remoteRefs, branchName);
-            // 2.2 浅克隆这一个分支的最新一次提交
+            // 2.2 克隆这一个分支：JGit 5.13 不支持浅克隆（setDepth），拉取该分支的完整历史
             tempDirectory = Files.createTempDirectory("ai1-skill-git-");
             monitor = new GitLimitMonitor(tempDirectory, System.currentTimeMillis() + GIT_FETCH_TIMEOUT_MILLIS);
             try (Git git = Git.cloneRepository().setURI(remote).setDirectory(tempDirectory.toFile()).setBare(true)
                     .setBranch(ref).setBranchesToClone(Collections.singletonList(ref)).setCloneAllBranches(false)
-                    .setDepth(1).setNoTags().setCredentialsProvider(credentials).setTimeout(GIT_IO_TIMEOUT_SECONDS)
+                    .setNoTags().setCredentialsProvider(credentials).setTimeout(GIT_IO_TIMEOUT_SECONDS)
                     .setProgressMonitor(monitor).call()) {
                 // 2.3 从对象库读出目录下的文件
                 return readGitFiles(git.getRepository(), ref, skillDirectory);

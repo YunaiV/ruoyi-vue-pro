@@ -31,7 +31,7 @@
 <!--        <module>yudao-module-pms</module>-->
 <!--        <module>yudao-module-oa</module>-->
 <!--        <module>yudao-module-im</module>-->
-<!-- 请参考 https://doc.iocoder.cn/ai/build/ 文档，启动 AI Agent 平台（JDK 8 使用 Spring AI，LangChain4j 和 AgentScope 仅同步源码） -->
+<!-- 请参考 https://doc.iocoder.cn/ai/build/ 文档，启动 AI Agent 平台（Spring AI、LangChain4j 和 AgentScope 三选一） -->
 <!--        <module>yudao-module-ai1-springai</module>-->
 <!--        <module>yudao-module-ai1-langchain4j</module>-->
 <!--        <module>yudao-module-ai1-agentscope</module>-->

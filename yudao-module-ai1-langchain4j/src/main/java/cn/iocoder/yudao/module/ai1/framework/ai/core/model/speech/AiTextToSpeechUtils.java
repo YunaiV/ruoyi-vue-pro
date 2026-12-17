@@ -12,7 +12,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -253,10 +252,10 @@ public class AiTextToSpeechUtils {
     }
 
     private static Mono<HttpResult> readResult(ClientResponse response) {
-        HttpStatusCode status = response.statusCode();
+        int status = response.rawStatusCode();
         HttpHeaders headers = response.headers().asHttpHeaders();
         return response.bodyToMono(byte[].class).defaultIfEmpty(new byte[0])
-                .map(body -> new HttpResult(status.value(), headers, body));
+                .map(body -> new HttpResult(status, headers, body));
     }
 
     /**

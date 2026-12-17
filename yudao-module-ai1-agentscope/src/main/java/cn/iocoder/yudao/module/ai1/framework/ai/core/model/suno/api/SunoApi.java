@@ -25,6 +25,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,7 +34,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 
 /**
@@ -86,19 +87,21 @@ public class SunoApi {
      */
     private static final List<String> CLIP_METADATA_FIELDS = Arrays.asList("tags", "prompt", "duration");
 
-    private final Predicate<HttpStatusCode> STATUS_PREDICATE = status -> !status.is2xxSuccessful();
+    private final IntPredicate STATUS_PREDICATE = status -> !HttpStatusCode.valueOf(status).is2xxSuccessful();
 
     /**
      * 日志只记录方法、路径、状态和限长的错误摘要，不记录请求体与完整地址
      */
     private final Function<ClientResponse, Mono<? extends Throwable>> EXCEPTION_FUNCTION =
-            response -> response.bodyToMono(String.class).defaultIfEmpty("").handle((responseBody, sink) -> {
-                HttpRequest request = response.request();
-                HttpStatusCode status = response.statusCode();
+            response -> response.createException().handle((ex, sink) -> {
+                // Spring 5.3 的 ClientResponse 没有公开 request()，从 createException() 的异常中取本次请求与响应体
+                HttpRequest request = ex.getRequest();
+                String responseBody = ex.getResponseBodyAsString(StandardCharsets.UTF_8);
+                HttpStatusCode status = HttpStatusCode.valueOf(response.rawStatusCode());
                 log.error("[suno-api] 调用失败！请求方式:[{}]，请求路径:[{}]，响应状态:[{}]，错误摘要:[{}]",
                         request.getMethod(), request.getURI().getPath(), status.value(), buildLogText(parseMessage(responseBody)));
                 // 404、405 通常是中转未实现该路径（例如官方 SunoAPI 插件没有上传、拼接），只给出路径，不暴露中转地址
-                if (status.isSameCodeAs(HttpStatus.NOT_FOUND) || status.isSameCodeAs(HttpStatus.METHOD_NOT_ALLOWED)) {
+                if (status.value() == HttpStatus.NOT_FOUND.value() || status.value() == HttpStatus.METHOD_NOT_ALLOWED.value()) {
                     sink.error(new IllegalStateException(StrUtil.format("当前中转不支持该接口（HTTP {}）：{}",
                             status.value(), request.getURI().getPath())));
                     return;
@@ -311,7 +314,7 @@ public class SunoApi {
                 .uri(uri)
                 .body(Mono.just(JsonUtils.toJsonString(body)), String.class)
                 .retrieve()
-                .onStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION)
+                .onRawStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION)
                 .bodyToMono(String.class)
                 .timeout(TIMEOUT)
                 .block();

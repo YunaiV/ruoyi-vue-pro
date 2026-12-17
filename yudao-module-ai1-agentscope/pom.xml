@@ -26,6 +26,15 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- 先导入项目统一的版本：AgentScope 的 BOM 只补充它自己的制品，不覆盖 Netty、Reactor、OkHttp、JUnit 等版本，
+                 与 yudao-server 运行时的版本保持一致 -->
+            <dependency>
+                <groupId>cn.iocoder.boot</groupId>
+                <artifactId>yudao-dependencies</artifactId>
+                <version>${revision}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>cn.iocoder.agentscope</groupId>
                 <artifactId>agentscope-bom</artifactId> <!-- AI Agent 平台（AgentScope） -->
@@ -134,12 +143,24 @@
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp-jvm</artifactId>
         </dependency>
+        <dependency>
+            <!-- Spring Web 6 的 RestClient、HttpStatusCode 在 JDK8（Spring 5.3）的移植，只依赖 Spring Web，不含 Spring AI -->
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-spring-web-compat</artifactId>
+        </dependency>
 
         <!-- 工作流节点依赖的创作能力：按服务商协议直接调用，使用服务商自己的 SDK -->
         <dependency>
             <!-- 火山方舟：豆包 Seedream 绘图 -->
             <groupId>com.volcengine</groupId>
             <artifactId>volcengine-java-sdk-ark-runtime</artifactId>
+            <exclusions>
+                <!-- 由 SpringDoc 统一提供 swagger-annotations，避免旧版本缺少 Schema.requiredMode -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- OCR 文字识别：腾讯云、火山引擎官方 SDK（阿里百炼、硅基流动、百度走 HTTP，无需额外依赖） -->
         <dependency>
@@ -211,9 +232,10 @@
             <groupId>org.mozilla</groupId>
             <artifactId>rhino</artifactId>
         </dependency>
-        <!-- Groovy：AI 自定义工具、自定义 Hook 的 JAVA 脚本，由 GroovyClassLoader 加载 -->
+        <!-- Groovy：AI 自定义工具、自定义 Hook 的 JAVA 脚本，由 GroovyClassLoader 加载；
+             JDK 8 使用 Spring Boot 2.7 管理的 Groovy 3（与报表模块一致） -->
         <dependency>
-            <groupId>org.apache.groovy</groupId>
+            <groupId>org.codehaus.groovy</groupId>
             <artifactId>groovy</artifactId>
         </dependency>
 

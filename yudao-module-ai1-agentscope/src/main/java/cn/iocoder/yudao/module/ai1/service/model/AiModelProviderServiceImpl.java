@@ -336,7 +336,7 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
             }
             if (cause instanceof RestClientResponseException) {
                 RestClientResponseException responseEx = (RestClientResponseException) cause;
-                return responseEx.getStatusCode().value();
+                return responseEx.getRawStatusCode();
             }
         }
         return null;

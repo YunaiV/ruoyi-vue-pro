@@ -6,8 +6,10 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeech
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.springframework.core.io.Resource;
+import org.springframework.util.StreamUtils;
 
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * AI 语音识别的工具类：音频读取、校验
@@ -25,8 +27,8 @@ public class AiAsrUtils {
     public static byte[] readAudio(Resource resource) {
         Assert.notNull(resource, "音频不能为空");
         byte[] audio;
-        try {
-            audio = resource.getContentAsByteArray();
+        try (InputStream in = resource.getInputStream()) {
+            audio = StreamUtils.copyToByteArray(in);
         } catch (IOException ex) {
             throw new IllegalArgumentException("音频读取失败", ex);
         }

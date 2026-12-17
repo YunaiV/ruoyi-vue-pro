@@ -78,7 +78,7 @@ public class AiBaiduWebSearchClient implements AiWebSearchClient {
                 .uri("/v2/ai_search/web_search")
                 .bodyValue(body)
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, this::buildException)
+                .onRawStatus(status -> HttpStatusCode.valueOf(status).isError(), this::buildException)
                 .bodyToMono(SearchResponse.class)
                 .block();
         if (response == null) {
@@ -114,10 +114,10 @@ public class AiBaiduWebSearchClient implements AiWebSearchClient {
 
     private Mono<? extends Throwable> buildException(ClientResponse response) {
         return response.bodyToMono(String.class).defaultIfEmpty("").map(body -> {
-            log.error("[AiBaiduWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.statusCode(), body);
+            log.error("[AiBaiduWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.rawStatusCode(), body);
             SearchResponse error = JsonUtils.parseObjectQuietly(body, SearchResponse.class);
             return new IllegalStateException(String.format("[AiBaiduWebSearchClient] 调用失败！status = %s, code = %s, message = %s",
-                    response.statusCode().value(), error != null ? error.getCode() : null,
+                    response.rawStatusCode(), error != null ? error.getCode() : null,
                     error != null ? error.getMessage() : body));
         });
     }

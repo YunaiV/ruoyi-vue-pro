@@ -24,6 +24,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.springframework.core.io.Resource;
+import org.springframework.util.StreamUtils;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -75,7 +76,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 断言：下载的音频原样交给模型
         verify(transcriptionModel).transcribe(argThat(audio -> {
             try {
-                assertArrayEquals(AUDIO, audio.getContentAsByteArray());
+                assertArrayEquals(AUDIO, StreamUtils.copyToByteArray(audio.getInputStream()));
             } catch (Exception e) {
                 fail(e);
             }

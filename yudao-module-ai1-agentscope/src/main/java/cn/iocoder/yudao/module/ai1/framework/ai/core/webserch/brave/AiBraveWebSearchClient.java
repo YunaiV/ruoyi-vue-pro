@@ -72,7 +72,7 @@ public class AiBraveWebSearchClient implements AiWebSearchClient {
                 .uri(uriBuilder -> uriBuilder.path("/res/v1/web/search")
                         .queryParam("q", "{q}").queryParam("count", count).build(request.getQuery()))
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, this::buildException)
+                .onRawStatus(status -> HttpStatusCode.valueOf(status).isError(), this::buildException)
                 .bodyToMono(SearchResponse.class)
                 .block();
         if (response == null) {
@@ -111,9 +111,9 @@ public class AiBraveWebSearchClient implements AiWebSearchClient {
 
     private Mono<? extends Throwable> buildException(ClientResponse response) {
         return response.bodyToMono(String.class).defaultIfEmpty("").map(body -> {
-            log.error("[AiBraveWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.statusCode(), body);
+            log.error("[AiBraveWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.rawStatusCode(), body);
             return new IllegalStateException(String.format("[AiBraveWebSearchClient] 调用失败！status = %s, body = %s",
-                    response.statusCode().value(), StrUtil.maxLength(body, 500)));
+                    response.rawStatusCode(), StrUtil.maxLength(body, 500)));
         });
     }
 
