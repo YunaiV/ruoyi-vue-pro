@@ -480,7 +480,26 @@ public class AiAskQuestionUtils {
     }
 
     /**
-     * 提问的纯文本：用于摘要输入，以及没回答、已放弃的提问（只回放正文，不回放 tool call）
+     * 提问用于摘要输入的纯文本：工具调用确认只有工具名与用户的决定，不带原始入参与执行结果，
+     * 它们仅服务端使用（见 {@link #removeResponsesItems}），而摘要正文会下发前端；ask_question 与 {@link #buildText} 相同。
+     * 已允许且有结果时只写「用户已允许」：结果也可能是拒绝执行的说明（如入参被改写、目标有变化）或异常信息，不能据此断定工具已执行
+     *
+     * @param ask 提问
+     * @return 文本；没有题目时为空串
+     */
+    public static String buildSummaryText(AiSessionMessageDO.Ask ask) {
+        if (!isConfirm(ask)) {
+            return buildText(ask);
+        }
+        String decision = ask.getApproved() == null ? "用户没有确认，工具没有执行"
+                : !Boolean.TRUE.equals(ask.getApproved()) ? "用户已拒绝，工具没有执行"
+                : ask.getResult() != null ? "用户已允许"
+                : ask.getExecuteTime() != null ? "用户已允许，执行被中断，结果未知" : "用户已允许，工具没有执行";
+        return StrUtil.format("【工具调用确认】{}\n（{}）", ask.getToolName(), decision);
+    }
+
+    /**
+     * 提问的纯文本：用于估算回放占用，以及没回答、已放弃的提问（只回放正文，不回放 tool call）
      *
      * @param ask 提问
      * @return 文本；没有题目时为空串

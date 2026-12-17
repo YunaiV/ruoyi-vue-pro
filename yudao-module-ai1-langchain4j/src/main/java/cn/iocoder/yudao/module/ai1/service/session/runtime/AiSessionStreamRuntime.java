@@ -1463,7 +1463,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 aiProperties.getSession().getTool().getMaxCallsPerReply(), toolContext.getToolTitles());
         // 3.4 续接：先执行用户已允许的工具，结果写回原确认，由下面的上下文视图按原 tool call 回放给模型
         if (continuation) {
-            executeApprovedTool(context, messageId, sessionId, originalUserMessage, toolCallbacks, toolContext);
+            executeApprovedTool(context, messageId, sessionId, originalUserMessage, toolCallbacks, toolContext,
+                    lock, workerThreadId);
         }
 
         // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限。
@@ -2701,9 +2702,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 续接时执行用户已允许的工具：暂停时随分块保存在上一条助手消息的确认上，结果写回该确认，由上下文视图按原 tool call 回放给模型
      *
-     * 1. 只执行一次：执行前先写入开始执行的时间；已写入时（重复投递、接管）不再执行，没有保存结果的按「结果未知」回放
-     * 2. 经工具包装执行：与模型发起的调用一样经过 Hook、展示与次数上限，确认闸门按已允许放行，执行过程登记在本条续接消息里
-     * 3. 工具失败时把错误说明作为结果；生成被停止时抛出，按停止收尾
+     * 1. 只执行一次：先在短事务内认领（锁行重读，核验续接占位、原 tool call、执行权后登记开始执行的时间），提交之后才执行；
+     *    认领不到时（重复投递、接管、并发的执行方已认领）不再执行，没有保存结果的按「结果未知」回放，不自动重跑
+     * 2. 执行的目标与入参取自认领时锁内重读的确认，即用户允许的原 tool call；经工具包装执行，与模型发起的调用一样经过 Hook、
+     *    展示与次数上限，确认闸门按已允许放行，Hook 改写入参时不执行，执行过程登记在本条续接消息里
+     * 3. 工具失败时把错误说明作为结果；生成被停止时抛出，按停止收尾。失去执行权的旧执行方不写回结果
      *
      * @param context             运行上下文
      * @param messageId           续接的助手消息编号
@@ -2711,25 +2714,33 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param originalUserMessage 本轮的原提问，可为空
      * @param toolCallbacks       已包装的工具
      * @param toolContext         工具上下文
+     * @param lock                执行锁
+     * @param workerThreadId      worker 线程编号，用于校验执行锁归属
      */
     private void executeApprovedTool(RunContext context, Long messageId, Long sessionId,
                                      AiSessionMessageDO originalUserMessage, List<AiToolCallback> toolCallbacks,
-                                     AiToolContext toolContext) {
+                                     AiToolContext toolContext, RLock lock, long workerThreadId) {
         // 1.1 找到本次续接对应的确认：原提问之后的最后一条消息，确认已允许、记录的续接占位是本条、还没执行
         if (originalUserMessage == null) {
             return;
         }
         AiSessionMessageDO message = CollUtil.getLast(sessionMessageService.getNormalSessionMessageList(
                 sessionId, originalUserMessage.getId(), messageId));
-        AiSessionMessageDO.Ask ask = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
-        if (!AiAskQuestionUtils.isConfirm(ask) || !Boolean.TRUE.equals(ask.getApproved())
-                || ObjUtil.notEqual(ask.getContinuationMessageId(), messageId) || ask.getExecuteTime() != null) {
+        AiSessionMessageDO.Ask candidate = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
+        if (!AiAskQuestionUtils.isConfirm(candidate) || !Boolean.TRUE.equals(candidate.getApproved())
+                || ObjUtil.notEqual(candidate.getContinuationMessageId(), messageId) || candidate.getExecuteTime() != null) {
             return;
         }
-        // 1.2 先登记开始执行：没有写入（消息状态已变化）时不执行
-        ask.setExecuteTime(System.currentTimeMillis());
-        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
-            log.warn("[executeApprovedTool][助手消息({}) 登记工具({}) 开始执行失败，不再执行]", message.getId(), ask.getToolName());
+        // 1.2 认领：短事务内锁行重读并登记开始执行，提交之后才执行；认领前已停止、失去执行权时抛出，不登记
+        AiSessionMessageDO.Ask ask = sessionMessageService.claimApprovedToolCall(message.getId(), messageId, sessionId,
+                candidate.getToolCallId(), () -> {
+                    synchronized (context) {
+                        context.checkActive();
+                        checkTaskLock(lock, workerThreadId);
+                    }
+                });
+        if (ask == null) {
+            log.warn("[executeApprovedTool][助手消息({}) 工具({}) 没有认领到，不再执行]", message.getId(), candidate.getToolName());
             return;
         }
 
@@ -2741,6 +2752,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             output = StrUtil.format(TOOL_CONFIRM_UNAVAILABLE_RESULT, ask.getToolName());
         } else {
             toolContext.getApprovedToolName().set(ask.getToolName());
+            // 请求确认的时间：执行目标（Agent 绑定、MCP 配置）在这之后有变化时，工具不执行，见 AiMcpToolProvider
+            toolContext.getApprovedConfirmTime().set(getConfirmStartTime(message.getParts()));
             try {
                 output = StrUtil.nullToEmpty(callback.call(StrUtil.blankToDefault(ask.getArguments(), "{}")));
             } catch (AiToolExecutionException e) {
@@ -2755,14 +2768,27 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                         AiCommonUtils.getErrorMessage(e));
             } finally {
                 toolContext.getApprovedToolName().set(null);
+                toolContext.getApprovedConfirmTime().set(null);
             }
         }
 
-        // 3. 保存结果：续接与之后的历史回放都按它还原，不重复执行
-        ask.setResult(AiAskQuestionUtils.buildConfirmResult(output));
-        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
+        // 3. 保存结果：续接与之后的历史回放都按它还原，不重复执行。工具已执行，停止不影响保存；失去执行权时不写回
+        if (!sessionMessageService.updateApprovedToolCallResult(message.getId(), ask.getToolCallId(), ask.getExecuteTime(),
+                AiAskQuestionUtils.buildConfirmResult(output), () -> checkTaskLock(lock, workerThreadId))) {
             log.warn("[executeApprovedTool][助手消息({}) 保存工具({}) 结果失败]", message.getId(), ask.getToolName());
         }
+    }
+
+    /**
+     * 获得工具调用确认登记「待确认」的时间：确认所在 tool 分块的开始时间
+     *
+     * @param parts 确认所在助手消息的分块
+     * @return 毫秒时间戳；找不到时为空
+     */
+    private static Long getConfirmStartTime(List<AiSessionMessageDO.Part> parts) {
+        AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> item.getToolCall() != null
+                && AiAskQuestionUtils.isConfirm(item.getToolCall().getAsk()));
+        return part != null ? part.getToolCall().getStartTime() : null;
     }
 
     /**

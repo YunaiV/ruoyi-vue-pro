@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.knowledge.AiKnowledgeSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolSearchAdvisor;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.websearch.AiWebSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
@@ -43,6 +44,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolExecutionEligibilityChecker;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
@@ -235,7 +237,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         ChatResponse response;
         try {
             response = ChatClient.create(chatModel).prompt(prompt)
-                    .advisors(requestLogAdvisor, buildToolCallingAdvisor(maxCalls))
+                    .advisors(requestLogAdvisor, buildToolCallingAdvisor(toolContext, limitedCallbacks, callCount, maxCalls))
                     .call().chatResponse();
         } catch (RuntimeException ex) {
             createRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.FAIL, ex);
@@ -264,17 +266,25 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      * 创建本次执行的工具循环：执行模型请求的工具并把结果交回模型，直到模型给出回答
      *
      * 工具调用次数由 {@link LimitedToolCallback} 限制，超出后工具不再执行、提示模型直接回答；这里的轮数只是兜底：
-     * 模型忽略提示仍请求工具时，到达轮数上限的这一轮不再执行工具、结束循环，以这一轮的回复作为结果，避免持续调用模型直到节点超时
+     * 模型忽略提示仍请求工具时，到达轮数上限的这一轮不再执行工具、结束循环，以这一轮的回复作为结果，避免持续调用模型直到节点超时。
+     * MCP 工具较多、登记了延迟加载时，换成 {@link AiMcpToolSearchAdvisor}（二者只挂一个），检索工具同样计入调用次数
      *
-     * @param maxCalls 工具调用总次数上限
+     * @param toolContext   工具上下文：读取延迟加载的工具名
+     * @param toolCallbacks 本次执行的工具（已限制次数）
+     * @param callCount     本次执行的工具调用次数
+     * @param maxCalls      工具调用总次数上限
      * @return 工具循环；记录本次执行的轮数，不能在各次执行之间共用
      */
-    private static ToolCallingAdvisor buildToolCallingAdvisor(int maxCalls) {
+    private static ToolCallingAdvisor buildToolCallingAdvisor(AiToolContext toolContext, List<ToolCallback> toolCallbacks,
+                                                              AtomicInteger callCount, int maxCalls) {
         int maxRounds = maxCalls * 2 + TOOL_LOOP_EXTRA_ROUNDS;
         AtomicInteger round = new AtomicInteger();
-        return ToolCallingAdvisor.builder()
-                .toolExecutionEligibilityChecker(chatResponse -> chatResponse.hasToolCalls() && round.incrementAndGet() < maxRounds)
-                .build();
+        ToolExecutionEligibilityChecker eligibilityChecker = chatResponse -> chatResponse.hasToolCalls() && round.incrementAndGet() < maxRounds;
+        if (toolContext.getDeferredToolNames().isEmpty()) {
+            return ToolCallingAdvisor.builder().toolExecutionEligibilityChecker(eligibilityChecker).build();
+        }
+        return new AiMcpToolSearchAdvisor(AiMcpToolSearchAdvisor.buildToolCallingManager(toolCallbacks, toolContext.getDeferredToolNames()),
+                eligibilityChecker, toolContext.getDeferredToolNames(), callback -> new LimitedToolCallback(callback, callCount, maxCalls));
     }
 
     /**

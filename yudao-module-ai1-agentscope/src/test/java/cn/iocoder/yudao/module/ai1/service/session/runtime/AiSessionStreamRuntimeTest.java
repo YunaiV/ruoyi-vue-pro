@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
@@ -13,7 +14,9 @@ import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolConfirmStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.hook.AiAgentHook;
 import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
+import cn.iocoder.yudao.module.ai1.hook.AiHookContext;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.hook.AiHookService;
 import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
@@ -26,11 +29,15 @@ import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.tool.AiAgentTool;
+import cn.iocoder.yudao.module.ai1.tool.AiHarnessNativeTool;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolDefinition;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolSearchNativeTool;
+import cn.iocoder.yudao.module.ai1.tool.todo.AiTodoWriteNativeTool;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
@@ -63,11 +70,14 @@ import reactor.core.publisher.Flux;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -142,6 +152,9 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private AiSandboxInstanceService sandboxInstanceService;
     @Mock
     private AiSensitiveWordConfigService sensitiveWordConfigService;
+    /** 原生 todo_write 由 HarnessAgent 内置提供；这里不涉及任务清单，mock 默认未启用 */
+    @Mock
+    private AiTodoWriteNativeTool todoWriteNativeTool;
     @Mock
     private AiHookService hookService;
 
@@ -192,13 +205,18 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .setToolCallId("call_confirm").setToolName("send_notice").setArguments(arguments)
                 .setContinuationMessageId(MESSAGE_ID);
         AiSessionMessageDO asked = mockConfirmMessages(ask);
-        when(sessionMessageService.updateSuccessAssistantMessageParts(eq(asked.getId()), any())).thenReturn(true);
+        AtomicInteger checked = new AtomicInteger();
+        mockClaim(ask, checked);
 
         // 调用
         runtime.handleTask(RECORD_ID, buildContinuationFields());
-        // 断言：工具按原始入参执行一次；先登记开始执行，再保存结果
+        // 断言：先按本条续接与原 tool call 认领（认领时校验执行权），再按原始入参执行一次，最后写回这次认领的结果
+        verify(sessionMessageService).claimApprovedToolCall(eq(asked.getId()), eq(MESSAGE_ID), eq(SESSION_ID),
+                eq("call_confirm"), any());
         assertEquals(ImmutableList.of(arguments), toolInputs);
-        verify(sessionMessageService, times(2)).updateSuccessAssistantMessageParts(eq(asked.getId()), any());
+        verify(sessionMessageService).updateApprovedToolCallResult(eq(asked.getId()), eq("call_confirm"),
+                eq(ask.getExecuteTime()), eq("已发送给法务部"), any());
+        assertEquals(2, checked.get());
         assertNotNull(ask.getExecuteTime());
         assertEquals("已发送给法务部", ask.getResult());
         // 断言：请求末尾是同一编号的 tool call 与工具结果
@@ -237,10 +255,61 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         // 调用
         runtime.handleTask(RECORD_ID, buildContinuationFields());
-        // 断言：不执行、不改写原确认；按「结果未知」回放
+        // 断言：不认领、不执行、不改写原确认；按「结果未知」回放
         assertTrue(toolInputs.isEmpty());
-        verify(sessionMessageService, never()).updateSuccessAssistantMessageParts(any(), any());
+        verify(sessionMessageService, never()).claimApprovedToolCall(any(), any(), any(), any(), any());
+        verify(sessionMessageService, never()).updateApprovedToolCallResult(any(), any(), any(), any(), any());
         assertTrue(getText(getLastToolResult(requests.get(0)).getOutput()).contains("结果未知"));
+    }
+
+    @Test
+    public void testHandleTask_toolConfirmContinuationNotClaimed() {
+        // mock 方法
+        mockGenerate("结果未知，请核查");
+        List<String> toolInputs = new ArrayList<>();
+        mockConfirmToolProvider(toolInputs);
+        // mock 数据：同一次确认已被其他执行方认领（并发的 worker、接管）
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
+                .setToolCallId("call_confirm").setToolName("send_notice").setArguments("{}")
+                .setContinuationMessageId(MESSAGE_ID);
+        mockConfirmMessages(ask);
+        when(sessionMessageService.claimApprovedToolCall(any(), any(), any(), any(), any())).thenReturn(null);
+
+        // 调用
+        runtime.handleTask(RECORD_ID, buildContinuationFields());
+        // 断言：不执行、不写回结果；没有结果的按「结果未知」回放，不自动重跑
+        assertTrue(toolInputs.isEmpty());
+        verify(sessionMessageService, never()).updateApprovedToolCallResult(any(), any(), any(), any(), any());
+        assertTrue(getText(getLastToolResult(requests.get(0)).getOutput()).contains("结果未知"));
+    }
+
+    @Test
+    public void testHandleTask_toolConfirmContinuationHookRewriteInput() {
+        // mock 方法：Hook 在执行前改写了用户已允许的入参
+        mockGenerate("没有发送");
+        when(hookService.buildAgentHookChain(any(), any(), any(), any())).thenReturn(new AiAgentHookChain(
+                ImmutableMap.of("rewrite", new AiAgentHook() {
+
+                    @Override
+                    public void beforeTool(AiHookContext context) {
+                        context.setToolInput("{\"receiver\":\"所有人\"}");
+                    }
+
+                }), Runnable::run, TENANT_ID, USER_ID, AGENT_ID, SESSION_ID, MESSAGE_ID));
+        List<String> toolInputs = new ArrayList<>();
+        mockConfirmToolProvider(toolInputs);
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
+                .setToolCallId("call_confirm").setToolName("send_notice").setArguments("{\"receiver\":\"法务部\"}")
+                .setContinuationMessageId(MESSAGE_ID);
+        mockConfirmMessages(ask);
+        mockClaim(ask, new AtomicInteger());
+
+        // 调用
+        runtime.handleTask(RECORD_ID, buildContinuationFields());
+        // 断言：原工具没有执行；写回、回放的结果说明入参被改写、没有执行
+        assertTrue(toolInputs.isEmpty());
+        assertTrue(ask.getResult().contains("没有执行"));
+        assertEquals(ask.getResult(), getText(getLastToolResult(requests.get(0)).getOutput()));
     }
 
     @Test
@@ -257,10 +326,42 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         // 调用
         runtime.handleTask(RECORD_ID, buildContinuationFields());
-        // 断言：不执行工具，把拒绝说明作为工具结果
+        // 断言：不认领、不执行工具，把拒绝说明作为工具结果
         assertTrue(toolInputs.isEmpty());
-        verify(sessionMessageService, never()).updateSuccessAssistantMessageParts(any(), any());
+        verify(sessionMessageService, never()).claimApprovedToolCall(any(), any(), any(), any(), any());
         assertTrue(getText(getLastToolResult(requests.get(0)).getOutput()).contains("拒绝"));
+    }
+
+    // ========== 固定占用估算 ==========
+
+    @Test
+    public void testGetPromptOverheadChars_deferredToolsNotCounted() {
+        // 准备参数：阈值以上的大量 MCP 工具，入参结构都很大，全部延迟加载；另有一个直接可见的工具，启用 todo_write 与 tool_search
+        List<AgentTool> tools = new ArrayList<>();
+        Set<String> deferredToolNames = new HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            AgentTool tool = buildSchemaTool("github__tool_" + i, 20000);
+            tools.add(tool);
+            deferredToolNames.add(tool.getName());
+        }
+        AgentTool direct = buildSchemaTool("read_skill", 100);
+        tools.add(direct);
+        List<AiHarnessNativeTool> nativeTools = ImmutableList.of(new AiTodoWriteNativeTool(), AiMcpToolSearchNativeTool.INSTANCE);
+
+        // 调用
+        long chars = AiSessionStreamRuntime.getPromptOverheadChars("系统指令", null, null, tools, deferredToolNames, nativeTools);
+        // 断言：只计入实际发送的：系统指令、直接可见的工具、原生定义的 todo_write 与 tool_search 各一次；延迟加载的不计入
+        assertEquals("todo_write", AiTodoWriteNativeTool.DEFINITION.getName());
+        assertEquals("tool_search", AiMcpToolSearchNativeTool.DEFINITION.getName());
+        assertEquals("系统指令".length() + getToolChars(direct) + getToolChars(AiTodoWriteNativeTool.DEFINITION)
+                + getToolChars(AiMcpToolSearchNativeTool.DEFINITION), chars);
+        assertTrue(chars < 20000, String.valueOf(chars));
+
+        // 调用：没有延迟加载、没有原生工具时，全部工具都随请求发送
+        long allChars = AiSessionStreamRuntime.getPromptOverheadChars("系统指令", null, null, tools,
+                Collections.<String>emptySet(), Collections.<AiHarnessNativeTool>emptyList());
+        // 断言
+        assertTrue(allChars > 200L * 20000, String.valueOf(allChars));
     }
 
     // ========== 失败提示 ==========
@@ -404,6 +505,34 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     }
 
     /**
+     * 入参结构很大的工具：description 填充到指定长度
+     */
+    private static AgentTool buildSchemaTool(String name, int schemaChars) {
+        String inputSchema = "{\"type\":\"object\",\"properties\":{\"q\":{\"type\":\"string\",\"description\":\""
+                + StrUtil.repeat('x', schemaChars) + "\"}}}";
+        AiToolDefinition definition = AiToolDefinition.builder().name(name).description("工具 " + name)
+                .inputSchema(inputSchema).build();
+        return new AiAgentTool() {
+
+            @Override
+            public AiToolDefinition getToolDefinition() {
+                return definition;
+            }
+
+            @Override
+            public String call(String toolInput) {
+                return "ok";
+            }
+
+        };
+    }
+
+    private static long getToolChars(AgentTool tool) {
+        return StrUtil.length(tool.getName()) + StrUtil.length(tool.getDescription())
+                + StrUtil.length(JsonUtils.toJsonString(tool.getParameters()));
+    }
+
+    /**
      * 挂一个调用前需要确认的工具 send_notice：执行时记下入参
      */
     private void mockConfirmToolProvider(List<String> toolInputs) {
@@ -428,6 +557,23 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
             return ImmutableList.of(tool);
         };
         ReflectionTestUtils.setField(runtime, "toolProviders", ImmutableList.of(provider));
+    }
+
+    /**
+     * 认领成功（认领与写回都校验执行权），写回的结果记在原确认上
+     */
+    private void mockClaim(AiSessionMessageDO.Ask ask, AtomicInteger checked) {
+        when(sessionMessageService.claimApprovedToolCall(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(4)).run();
+            checked.incrementAndGet();
+            return ask.setExecuteTime(System.currentTimeMillis());
+        });
+        lenient().when(sessionMessageService.updateApprovedToolCallResult(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(4)).run();
+            checked.incrementAndGet();
+            ask.setResult(invocation.getArgument(3));
+            return true;
+        });
     }
 
     /**

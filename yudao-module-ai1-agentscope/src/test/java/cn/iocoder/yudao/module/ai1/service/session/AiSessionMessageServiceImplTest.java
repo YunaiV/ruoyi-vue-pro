@@ -45,6 +45,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -1336,16 +1342,166 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 buildAnswerReqVO(message.getId(), ImmutableList.of("A"), null)), SESSION_MESSAGE_ASK_NOT_PENDING);
     }
 
-    @Test
-    public void testUpdateSuccessAssistantMessageParts() {
-        AiSessionMessageDO success = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        AiSessionMessageDO generating = insertGeneratingAssistant(SESSION_ID);
-        List<AiSessionMessageDO.Part> parts = ImmutableList.of(new AiSessionMessageDO.Part().setId("p2").setType("text").setText("新"));
+    // ========== 已允许工具的认领与结果 ==========
 
-        // 断言：只改成功状态的消息
-        assertTrue(sessionMessageService.updateSuccessAssistantMessageParts(success.getId(), parts));
-        assertEquals("新", sessionMessageMapper.selectById(success.getId()).getParts().get(0).getText());
-        assertFalse(sessionMessageService.updateSuccessAssistantMessageParts(generating.getId(), parts));
+    @Test
+    public void testClaimApprovedToolCall_success() {
+        // mock 数据：已允许的确认，续接占位仍在生成中
+        AiSessionMessageDO continuation = insertGeneratingAssistant(SESSION_ID);
+        AiSessionMessageDO message = insertApprovedConfirmMessage(continuation.getId());
+        AtomicInteger checked = new AtomicInteger();
+
+        // 调用：第一次认领
+        AiSessionMessageDO.Ask ask = sessionMessageService.claimApprovedToolCall(message.getId(), continuation.getId(),
+                SESSION_ID, "call_1", checked::incrementAndGet);
+        // 断言：认领到锁内重读的确认，目标与原始入参不变；开始执行的时间已落库；执行权在登记前校验一次
+        assertNotNull(ask);
+        assertEquals("send_notice", ask.getToolName());
+        assertEquals("{\"receiver\":\"法务部\"}", ask.getArguments());
+        assertNotNull(ask.getExecuteTime());
+        assertEquals(ask.getExecuteTime(), getConfirmAsk(message.getId()).getExecuteTime());
+        assertEquals(1, checked.get());
+        // 调用：重复投递、接管时再次认领
+        assertNull(sessionMessageService.claimApprovedToolCall(message.getId(), continuation.getId(),
+                SESSION_ID, "call_1", checked::incrementAndGet));
+        // 断言：认领不到，不再校验执行权，登记的时间不变
+        assertEquals(1, checked.get());
+        assertEquals(ask.getExecuteTime(), getConfirmAsk(message.getId()).getExecuteTime());
+    }
+
+    @Test
+    public void testClaimApprovedToolCall_notClaimable() {
+        // mock 数据：续接占位已有终态；另一组的确认属于别的续接、未允许
+        AiSessionMessageDO failed = insertGeneratingAssistant(SESSION_ID);
+        AiSessionMessageDO failedConfirm = insertApprovedConfirmMessage(failed.getId());
+        assertTrue(sessionMessageService.failGeneratingAssistantMessage(failed.getId()));
+        AiSessionMessageDO continuation = insertGeneratingAssistant(SESSION_ID);
+        AiSessionMessageDO message = insertApprovedConfirmMessage(continuation.getId());
+        AiSessionMessageDO rejected = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+        rejected.getParts().get(0).getToolCall().getAsk().setApproved(false).setContinuationMessageId(continuation.getId());
+        sessionMessageMapper.updateById(new AiSessionMessageDO().setId(rejected.getId()).setParts(rejected.getParts()));
+        Runnable checker = () -> fail("条件不满足时不会走到执行权校验");
+
+        // 调用，并断言：续接占位已不在生成中、原 tool call 不一致、续接占位不是本条、会话不一致、用户拒绝，都认领不到
+        assertNull(sessionMessageService.claimApprovedToolCall(failedConfirm.getId(), failed.getId(), SESSION_ID, "call_1", checker));
+        assertNull(sessionMessageService.claimApprovedToolCall(message.getId(), continuation.getId(), SESSION_ID, "call_2", checker));
+        assertNull(sessionMessageService.claimApprovedToolCall(failedConfirm.getId(), continuation.getId(), SESSION_ID, "call_1", checker));
+        assertNull(sessionMessageService.claimApprovedToolCall(message.getId(), continuation.getId(), SESSION_ID + 1, "call_1", checker));
+        assertNull(sessionMessageService.claimApprovedToolCall(rejected.getId(), continuation.getId(), SESSION_ID, "call_1", checker));
+        // 断言：都没有登记开始执行
+        assertNull(getConfirmAsk(failedConfirm.getId()).getExecuteTime());
+        assertNull(getConfirmAsk(message.getId()).getExecuteTime());
+        assertNull(getConfirmAsk(rejected.getId()).getExecuteTime());
+    }
+
+    @Test
+    public void testClaimApprovedToolCall_executionLost() {
+        // mock 数据
+        AiSessionMessageDO continuation = insertGeneratingAssistant(SESSION_ID);
+        AiSessionMessageDO message = insertApprovedConfirmMessage(continuation.getId());
+
+        // 调用：等行锁期间失去执行权（被接管、已停止）
+        assertThrows(IllegalStateException.class, () -> sessionMessageService.claimApprovedToolCall(message.getId(),
+                continuation.getId(), SESSION_ID, "call_1", () -> {
+                    throw new IllegalStateException("生成任务执行权已失效");
+                }));
+        // 断言：事务回滚，没有登记；之后持有执行权的一方仍可认领
+        assertNull(getConfirmAsk(message.getId()).getExecuteTime());
+        assertNotNull(sessionMessageService.claimApprovedToolCall(message.getId(), continuation.getId(),
+                SESSION_ID, "call_1", () -> { }));
+    }
+
+    @Test
+    public void testClaimApprovedToolCall_concurrent() throws Exception {
+        // mock 数据
+        AiSessionMessageDO continuation = insertGeneratingAssistant(SESSION_ID);
+        AiSessionMessageDO message = insertApprovedConfirmMessage(continuation.getId());
+        CountDownLatch firstLocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger secondChecked = new AtomicInteger();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            // 调用：第一个执行方取得行锁后停在登记之前；第二个执行方此时认领同一次确认
+            Future<AiSessionMessageDO.Ask> first = executor.submit(() -> sessionMessageService.claimApprovedToolCall(
+                    message.getId(), continuation.getId(), SESSION_ID, "call_1", () -> {
+                        firstLocked.countDown();
+                        awaitQuietly(release);
+                    }));
+            assertTrue(firstLocked.await(5, TimeUnit.SECONDS));
+            Future<AiSessionMessageDO.Ask> second = executor.submit(() -> sessionMessageService.claimApprovedToolCall(
+                    message.getId(), continuation.getId(), SESSION_ID, "call_1", secondChecked::incrementAndGet));
+            Thread.sleep(300);
+            release.countDown();
+
+            // 断言：只有一方认领到；另一方等锁后读到已登记，认领不到（或等锁超时），没有走到执行权校验
+            AiSessionMessageDO.Ask firstAsk = first.get(10, TimeUnit.SECONDS);
+            assertNotNull(firstAsk);
+            AiSessionMessageDO.Ask secondAsk;
+            try {
+                secondAsk = second.get(10, TimeUnit.SECONDS);
+            } catch (ExecutionException e) {
+                secondAsk = null;
+            }
+            assertNull(secondAsk);
+            assertEquals(0, secondChecked.get());
+            assertEquals(firstAsk.getExecuteTime(), getConfirmAsk(message.getId()).getExecuteTime());
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    public void testUpdateApprovedToolCallResult() {
+        // mock 数据：已认领的确认
+        AiSessionMessageDO continuation = insertGeneratingAssistant(SESSION_ID);
+        AiSessionMessageDO message = insertApprovedConfirmMessage(continuation.getId());
+        AiSessionMessageDO.Ask ask = sessionMessageService.claimApprovedToolCall(message.getId(), continuation.getId(),
+                SESSION_ID, "call_1", () -> { });
+
+        // 调用，并断言：不是这次认领（时间不一致）、原 tool call 不一致时不写
+        assertFalse(sessionMessageService.updateApprovedToolCallResult(message.getId(), "call_1",
+                ask.getExecuteTime() + 1, "其他执行方的结果", () -> { }));
+        assertFalse(sessionMessageService.updateApprovedToolCallResult(message.getId(), "call_2",
+                ask.getExecuteTime(), "其他执行方的结果", () -> { }));
+        // 调用，并断言：失去执行权时不写
+        assertThrows(IllegalStateException.class, () -> sessionMessageService.updateApprovedToolCallResult(message.getId(),
+                "call_1", ask.getExecuteTime(), "旧执行方的结果", () -> {
+                    throw new IllegalStateException("生成任务执行权已失效");
+                }));
+        assertNull(getConfirmAsk(message.getId()).getResult());
+        // 调用，并断言：这次认领写入结果；已有结果时不覆盖
+        assertTrue(sessionMessageService.updateApprovedToolCallResult(message.getId(), "call_1",
+                ask.getExecuteTime(), "已发送给法务部", () -> { }));
+        assertFalse(sessionMessageService.updateApprovedToolCallResult(message.getId(), "call_1",
+                ask.getExecuteTime(), "重复的结果", () -> { }));
+        AiSessionMessageDO.Ask saved = getConfirmAsk(message.getId());
+        assertEquals("已发送给法务部", saved.getResult());
+        assertEquals(ask.getExecuteTime(), saved.getExecuteTime());
+        assertEquals("已发送给法务部", AiAskQuestionUtils.buildConfirmToolResponse(saved));
+    }
+
+    /**
+     * 已允许、续接占位为 continuationId、还没执行的确认
+     */
+    private AiSessionMessageDO insertApprovedConfirmMessage(Long continuationId) {
+        AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+        message.getParts().get(0).getToolCall().getAsk().setApproved(true).setAnswerTime(System.currentTimeMillis())
+                .setContinuationMessageId(continuationId);
+        sessionMessageMapper.updateById(new AiSessionMessageDO().setId(message.getId()).setParts(message.getParts()));
+        return message;
+    }
+
+    private AiSessionMessageDO.Ask getConfirmAsk(Long messageId) {
+        return AiAskQuestionUtils.getAsk(sessionMessageMapper.selectById(messageId).getParts());
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private AiSessionMessageDO insertConfirmMessage(Integer status) {

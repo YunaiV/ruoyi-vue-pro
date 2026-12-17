@@ -12,6 +12,7 @@ import org.springaicommunity.agent.tools.ToolCallListeners;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
 import java.util.ArrayList;
@@ -37,6 +38,10 @@ public class AiToolCallbackRecorder implements ToolCallback {
      * 统计每条回复工具调用总次数的键
      */
     static final String TOTAL_CALL_COUNT_KEY = "*";
+    /**
+     * 用户已允许的调用被 Hook 改写入参时的说明：执行的入参必须与用户允许的一致
+     */
+    static final String APPROVED_INPUT_CHANGED_MESSAGE = "工具（{}）的入参在用户允许之后被改写，与用户允许的不一致，没有执行";
 
     /**
      * 原工具
@@ -80,7 +85,7 @@ public class AiToolCallbackRecorder implements ToolCallback {
         this.maxCallsPerReply = maxCallsPerReply;
         this.title = title;
         this.hookChain = ObjUtil.defaultIfNull(context.getHookChain(), AiAgentHookChain.EMPTY);
-        this.listening = ToolCallListeners.wrap(new ToolContextAdapter(delegate, hookChain), new PartListener());
+        this.listening = ToolCallListeners.wrap(new ToolContextAdapter(delegate, hookChain, confirmedPartId), new PartListener());
     }
 
     /**
@@ -218,16 +223,22 @@ public class AiToolCallbackRecorder implements ToolCallback {
 
     /**
      * 工具上下文适配：{@link ToolCallListeners} 的 call(String) 会以 null 上下文调用 call(String, ToolContext)；
-     * 上下文为 null 时改调原工具的 call(String)，保持原有行为；原工具的执行经 Hook 链
+     * 上下文为 null 时改调原工具的 call(String)，保持原有行为；原工具的执行经 Hook 链。
+     * 用户已允许的调用只按允许时的原始入参执行，Hook 改写了入参时不执行
      */
     private static class ToolContextAdapter implements ToolCallback {
 
         private final ToolCallback delegate;
         private final AiAgentHookChain hookChain;
+        /**
+         * 已允许的调用「待确认」时登记的分块编号：非空表示本次是用户已允许的调用
+         */
+        private final ThreadLocal<String> confirmedPartId;
 
-        ToolContextAdapter(ToolCallback delegate, AiAgentHookChain hookChain) {
+        ToolContextAdapter(ToolCallback delegate, AiAgentHookChain hookChain, ThreadLocal<String> confirmedPartId) {
             this.delegate = delegate;
             this.hookChain = hookChain;
+            this.confirmedPartId = confirmedPartId;
         }
 
         @Override
@@ -247,9 +258,16 @@ public class AiToolCallbackRecorder implements ToolCallback {
 
         @Override
         public String call(String toolInput, ToolContext toolContext) {
-            // 原工具的执行经 Hook 链：没有 Hook 时直接执行
-            return hookChain.aroundTool(delegate.getToolDefinition().name(), toolInput,
-                    input -> toolContext != null ? delegate.call(input, toolContext) : delegate.call(input));
+            // 原工具的执行经 Hook 链：没有 Hook 时直接执行；用户已允许的调用，入参被改写时不执行
+            ToolDefinition definition = delegate.getToolDefinition();
+            boolean approved = confirmedPartId.get() != null;
+            return hookChain.aroundTool(definition.name(), toolInput, input -> {
+                if (approved && !StrUtil.equals(input, toolInput)) {
+                    throw new ToolExecutionException(definition, new IllegalStateException(
+                            StrUtil.format(APPROVED_INPUT_CHANGED_MESSAGE, definition.name())));
+                }
+                return toolContext != null ? delegate.call(input, toolContext) : delegate.call(input);
+            });
         }
 
     }

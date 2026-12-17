@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.knowledge.AiKnowledgeSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolSearchAdvisor;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.websearch.AiWebSearchToolProvider;
 import com.alibaba.fastjson2.JSONObject;
@@ -35,6 +36,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
@@ -186,6 +188,53 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         List<Message> secondMessages = promptCaptor.getAllValues().get(1).getInstructions();
         // FunctionToolCallback 默认把返回值序列化为 JSON，String 结果带引号
         assertEquals("\"订单 1\"", ((ToolResponseMessage) secondMessages.get(secondMessages.size() - 1)).getResponses().get(0).responseData());
+    }
+
+    @Test
+    public void testExecute_mcpToolSearch() {
+        // mock 方法：Agent 与模型可用；MCP 工具延迟加载，模型先检索、再调用检索到的工具、最后回答
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        AssistantMessage searchCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME, "{\"query\":\"order\"}"))).build();
+        AssistantMessage orderCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_2", "function", "mcp_order", "{}"))).build();
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(searchCall))))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(orderCall))))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("已发货")))));
+        AtomicInteger orderCallCount = new AtomicInteger();
+        Function<Map<String, Object>, String> orderFunction = arguments -> "订单 " + orderCallCount.incrementAndGet();
+        ToolCallback orderTool = FunctionToolCallback.builder("mcp_order", orderFunction).description("Query order")
+                .inputType(Map.class).inputSchema("{\"type\":\"object\",\"properties\":{}}").build();
+        ToolCallback weatherTool = FunctionToolCallback.builder("mcp_weather", orderFunction).description("Query weather")
+                .inputType(Map.class).inputSchema("{\"type\":\"object\",\"properties\":{}}").build();
+        when(mcpToolProvider.getToolCallbacks(any())).thenAnswer(invocation -> {
+            ((AiToolContext) invocation.getArgument(0)).getDeferredToolNames().addAll(Arrays.asList("mcp_order", "mcp_weather"));
+            return Arrays.asList(orderTool, weatherTool);
+        });
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：输出为最终回答，订单工具只执行一次；输入快照记录装配的工具
+        assertEquals("已发货", result.getOutputs().get("text"));
+        assertEquals(1, orderCallCount.get());
+        assertEquals(Arrays.asList("mcp_order", "mcp_weather"), result.getInputs().get("tools"));
+        // 断言：第一次只发检索工具，检索后加入订单工具
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(3)).call(promptCaptor.capture());
+        assertEquals(Collections.singletonList(AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME), getToolNames(promptCaptor.getAllValues().get(0)));
+        assertEquals(Arrays.asList(AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME, "mcp_order"), getToolNames(promptCaptor.getAllValues().get(1)));
+    }
+
+    private static List<String> getToolNames(Prompt prompt) {
+        List<String> names = new ArrayList<>();
+        for (ToolCallback callback : ((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks()) {
+            names.add(callback.getToolDefinition().name());
+        }
+        return names;
     }
 
     @Test

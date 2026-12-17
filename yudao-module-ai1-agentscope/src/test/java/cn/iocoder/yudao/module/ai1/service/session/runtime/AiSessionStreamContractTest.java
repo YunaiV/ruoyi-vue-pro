@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.ai1.tool.AiAgentTool;
 import cn.iocoder.yudao.module.ai1.tool.AiToolDefinition;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.ask.AiAskQuestionToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.todo.AiTodoWriteNativeTool;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.ContentBlock;
@@ -146,6 +147,9 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
     private AiSensitiveWordConfigService sensitiveWordConfigService;
     @Mock
     private AiHookService hookService;
+    /** 原生 todo_write 由 HarnessAgent 内置提供；契约场景不涉及任务清单，mock 默认未启用 */
+    @Mock
+    private AiTodoWriteNativeTool todoWriteNativeTool;
 
     @BeforeEach
     public void setUp() {

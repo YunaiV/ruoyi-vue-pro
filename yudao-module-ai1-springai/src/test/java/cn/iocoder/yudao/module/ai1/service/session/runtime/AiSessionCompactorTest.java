@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
+import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import com.google.common.collect.ImmutableList;
@@ -451,6 +452,28 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testPlan_keepBoundaryExact() {
+        // 近期原文按整轮倒序累计：累计恰好等于保留预算时保留，多 1 个字符时该轮进入摘要
+        aiProperties.getSession().getCompaction().setKeepTokens(4);
+        assertEquals(2L, compactor.plan(buildView(buildTurn(1L, "一问", "一答"), buildTurn(3L, "二问", "二答"),
+                buildTurn(5L, "三问", "三答"))).getCoveredThroughMessageId());
+        assertEquals(4L, compactor.plan(buildView(buildTurn(1L, "一问", "一答"), buildTurn(3L, "二问", "二答"),
+                buildTurn(5L, "三问啊", "三答"))).getCoveredThroughMessageId());
+        // 各轮原文相同：按每条消息自己的字符数累计，不因文本重复而错位
+        aiProperties.getSession().getCompaction().setKeepTokens(2);
+        assertEquals(4L, compactor.plan(buildView(buildTurn(1L, "问", "答"), buildTurn(3L, "问", "答"),
+                buildTurn(5L, "问", "答"), buildTurn(7L, "问", "答"))).getCoveredThroughMessageId());
+        // 按条数保留时同样只保留完整的轮：保留 3 条落在一轮中间时，该轮整轮进入摘要；保留 4 条时恰好两轮
+        aiProperties.getSession().getCompaction().setKeepTokens(10000);
+        AiSessionCompactor.View view = buildView(buildTurn(1L, "一问", "一答"), buildTurn(3L, "二问", "二答"),
+                buildTurn(5L, "三问", "三答"));
+        assertEquals(4L, compactor.plan(view.setCompactionConfig(new AiAgentDO.CompactionConfig().setKeepMessages(3)))
+                .getCoveredThroughMessageId());
+        assertEquals(2L, compactor.plan(view.setCompactionConfig(new AiAgentDO.CompactionConfig().setKeepMessages(4)))
+                .getCoveredThroughMessageId());
+    }
+
+    @Test
     public void testPlan_latestTurnAlwaysKept() {
         // 最近一轮即使超出保留预算也保留；只有一轮时没有可整理的前缀
         aiProperties.getSession().getCompaction().setKeepTokens(1);
@@ -566,6 +589,48 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         int second = input.indexOf("再说");
         int ask = input.indexOf("【向用户提问】");
         assertTrue(first >= 0 && first < notice && notice < second && second < ask, input);
+    }
+
+    @Test
+    public void testCompact_confirmRawExcludedFromSummaryInput() {
+        AiModelDO model = buildModel(null);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(buildChunk("摘要")));
+        mockCompact(model);
+        // 被整理的助手消息：已允许并执行完的工具调用确认，原始入参与结果只在服务端使用
+        AiSessionMessageDO.Ask confirm = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
+                .setToolCallId("call_1").setToolName("send_notice").setArguments("{\"receiver\":\"法务部\",\"token\":\"sk-123\"}")
+                .setExecuteTime(System.currentTimeMillis()).setResult("已发送，回执号 R-9527");
+        List<AiSessionMessageDO> covered = ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "一问"),
+                buildAskMessage(2L, "先确认", confirm));
+
+        compactor.compact(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID), new AiAgentDO().setId(1L), model, MESSAGE_ID,
+                buildView(covered, buildTurn(3L, "二问", "二答")),
+                new AiSessionCompactor.Plan().setCoveredMessages(covered).setCoveredThroughMessageId(2L),
+                AiSessionCompactionTriggerEnum.AUTO, () -> {}, () -> {});
+
+        // 断言：摘要输入只有工具名与用户的决定，不带原始入参与执行结果（摘要正文会下发前端），也不断言工具已执行
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(captor.capture());
+        String input = captor.getValue().getInstructions().get(1).getText();
+        assertTrue(input.contains("【工具调用确认】send_notice\n（用户已允许）"), input);
+        assertFalse(input.contains("已执行"), input);
+        assertFalse(input.contains("sk-123"), input);
+        assertFalse(input.contains("法务部"), input);
+        assertFalse(input.contains("R-9527"), input);
+        // 断言：已允许但结果是拒绝执行的说明或异常信息时，同样只写「用户已允许」，不带结果
+        assertEquals("【工具调用确认】send_notice\n（用户已允许）", AiAskQuestionUtils.buildSummaryText(
+                confirm.setResult("工具（send_notice）的入参在用户允许之后被改写，与用户允许的不一致，没有执行")));
+        assertEquals("【工具调用确认】send_notice\n（用户已允许）", AiAskQuestionUtils.buildSummaryText(
+                confirm.setResult("连接超时：notice.example.com")));
+        // 断言：其余状态的说明
+        assertEquals("【工具调用确认】send_notice\n（用户已允许，执行被中断，结果未知）",
+                AiAskQuestionUtils.buildSummaryText(confirm.setResult(null)));
+        assertEquals("【工具调用确认】send_notice\n（用户已允许，工具没有执行）",
+                AiAskQuestionUtils.buildSummaryText(confirm.setExecuteTime(null)));
+        assertEquals("【工具调用确认】send_notice\n（用户已拒绝，工具没有执行）",
+                AiAskQuestionUtils.buildSummaryText(confirm.setApproved(false)));
+        assertEquals("【工具调用确认】send_notice\n（用户没有确认，工具没有执行）",
+                AiAskQuestionUtils.buildSummaryText(confirm.setApproved(null)));
     }
 
     @Test

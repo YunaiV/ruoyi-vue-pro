@@ -142,6 +142,12 @@ public class AiToolContext {
     @Builder.Default
     private final AtomicReference<String> approvedToolName = new AtomicReference<>();
     /**
+     * 续接时用户已允许的这次调用登记「待确认」的时间，毫秒时间戳：与 {@link #approvedToolName} 一起写入，执行结束后清除。
+     * 工具的执行目标在这之后有变化时（例如 Agent 换绑同名 MCP、MCP 改了连接），用户允许的已不是同一个目标，不执行
+     */
+    @Builder.Default
+    private final AtomicReference<Long> approvedConfirmTime = new AtomicReference<>();
+    /**
      * 当前执行中的 tool 分块编号：由 {@link AiToolCallbackRecorder} 在执行线程内写入，执行结束后清除
      */
     @Builder.Default

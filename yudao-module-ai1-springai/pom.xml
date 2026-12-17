@@ -269,6 +269,11 @@
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-starter-mcp-client</artifactId>
         </dependency>
+        <dependency>
+            <!-- MCP 工具较多时按需检索：ToolSearchToolCallingAdvisor + 正则索引 -->
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-tool-search-advisor</artifactId>
+        </dependency>
 
         <!-- Agent 工具：ask_question、todo_write 复用 AskUserQuestionTool、TodoWriteTool、InterruptAdvisor、ToolCallListeners -->
         <dependency>

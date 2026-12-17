@@ -46,9 +46,13 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai1.tool.AiHarnessNativeTool;
+import cn.iocoder.yudao.module.ai1.tool.AiHarnessToolInterceptor;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallbackRecorder;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolSearchNativeTool;
+import cn.iocoder.yudao.module.ai1.tool.todo.AiTodoWriteNativeTool;
 import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
@@ -70,8 +74,6 @@ import org.redisson.api.RStream;
 import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.stream.*;
-import io.agentscope.core.ReActAgent;
-import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentEvent;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.ImageBlock;
@@ -84,8 +86,8 @@ import io.agentscope.core.model.Model;
 import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.message.ToolUseBlock;
 import io.agentscope.core.tool.ToolCallParam;
-import io.agentscope.core.tool.Toolkit;
-import io.agentscope.core.tool.ToolkitConfig;
+import io.agentscope.core.tool.search.ToolSearchTool;
+import io.agentscope.harness.agent.HarnessAgent;
 import org.redisson.client.codec.StringCodec;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Lazy;
@@ -106,6 +108,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED;
@@ -296,13 +299,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             + "回答要求：\n- 避免提及 <Attachment></Attachment> 附件的编码格式。";
 
     /**
-     * 每次回复创建的 ReActAgent 的名称
+     * 每次回复创建的 HarnessAgent 的名称
      */
-    private static final String REACT_AGENT_NAME = "session";
+    private static final String HARNESS_AGENT_NAME = "session";
     /**
-     * ReActAgent 轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
+     * HarnessAgent 轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
      */
-    private static final int REACT_AGENT_EXTRA_ITERS = 8;
+    private static final int HARNESS_AGENT_EXTRA_ITERS = 8;
 
     private static final String FIELD_MESSAGE_ID = "messageId";
     private static final String FIELD_AGENT_ID = "agentId";
@@ -359,6 +362,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      */
     @Resource
     private List<AiToolProvider> toolProviders;
+    /**
+     * 原生任务清单：HarnessAgent 自带的 todo_write，平台负责开关、预算与分块映射
+     */
+    @Resource
+    private AiTodoWriteNativeTool todoWriteNativeTool;
 
     /**
      * 结果流 TTL 上次续期时刻：助手消息编号 → 毫秒时间戳，用于 EXPIRE 节流
@@ -1457,9 +1465,20 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
         toolCallbacks = AiToolCallbackRecorder.wrap(toolCallbacks, buffer, toolContext,
                 aiProperties.getSession().getTool().getMaxCallsPerReply(), toolContext.getToolTitles());
+        // 原生工具：任务清单、工具检索由 HarnessAgent 提供，进入权限白名单，每次调用经平台闸门
+        List<AiHarnessNativeTool> nativeTools = new ArrayList<>();
+        if (todoWriteNativeTool.isEnabled(toolContext)) {
+            nativeTools.add(todoWriteNativeTool);
+            toolContext.getToolTitles().put(todoWriteNativeTool.getDisplayName(), todoWriteNativeTool.getTitle());
+        }
+        toolContext.getDeferredToolNames().retainAll(convertList(toolCallbacks, AgentTool::getName));
+        if (!toolContext.getDeferredToolNames().isEmpty()) {
+            nativeTools.add(AiMcpToolSearchNativeTool.INSTANCE);
+        }
         // 3.4 续接：先执行用户已允许的工具，结果写回原确认，由下面的上下文视图按原 tool call 回放给模型
         if (continuation) {
-            executeApprovedTool(context, messageId, sessionId, originalUserMessage, toolCallbacks, toolContext);
+            executeApprovedTool(context, messageId, sessionId, originalUserMessage, toolCallbacks, toolContext,
+                    lock, workerThreadId);
         }
 
         // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限。
@@ -1478,7 +1497,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         Integer maxTokens = resolveMaxTokens(agent, model);
         long noticeChars = noticeMessage != null ? StrUtil.length(AiChatUtils.getText(noticeMessage)) : 0;
         AiSessionCompactor.View view = sessionCompactor.loadView(sessionId, messageId, model, maxTokens,
-                getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks) + noticeChars);
+                getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks,
+                        toolContext.getDeferredToolNames(), nativeTools) + noticeChars);
         view.setCompactionConfig(agent.getCompactionConfig());
         // 4.3 续接：从本轮的原提问恢复附件，回放时替换历史里的原提问（最近一轮始终在视图里，即视图中最后一条 user 消息），见 buildMessages。
         // 原提问的正文已按历史计入视图，这里只把附件正文计入固定占用，按已有算法重算历史预算；压缩后重读视图沿用这个预算
@@ -1488,7 +1508,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                         originalUserMessage.getAttachmentUrls());
                 attachmentMessage = buildAttachmentUserMessage(originalUserMessage.getAttachmentUrls());
                 view.setHistoryMaxTokens(sessionCompactor.resolveHistoryMaxTokens(model, maxTokens,
-                        getPromptOverheadChars(systemMessage, null, attachmentMessage, toolCallbacks) + noticeChars));
+                        getPromptOverheadChars(systemMessage, null, attachmentMessage, toolCallbacks,
+                                toolContext.getDeferredToolNames(), nativeTools) + noticeChars));
             }
         }
         // 本轮的固定占用已经超过模型的输入上限：没有历史也发不出去，不调用摘要与对话模型，直接以“上下文过长”结束
@@ -1508,7 +1529,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
 
         // 5. 模型参数：思考参数随本次请求的 GenerateOptions 发送；供应商请求 Header 的 {session} 占位符替换为会话编号。
-        // 工具由 ReActAgent 的 Toolkit 带给模型，工具所需的上下文在装配时已绑定到各工具实例
+        // 工具由 HarnessAgent 的 Toolkit 带给模型，工具所需的上下文在装配时已绑定到各工具实例
         Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
         Model chatModel = modelService.getChatModel(model.getId(), sessionId);
         GenerateOptions chatOptions = AiChatUtils.buildGenerateOptions(platform,
@@ -1517,11 +1538,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 本制品的对话请求都走 Chat Completions，没有 OpenAI 官方 Responses 的密文回放
         Long responsesReplayModelId = null;
 
-        // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次
+        // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次。
+        // 本次输入只有新内容（通知、当前提问、附件），之前的消息作为历史预置进 HarnessAgent 的内存状态
+        int inputCount = getInputMessageCount(noticeMessage, userMessage, attachmentMessage, continuation);
         try {
             streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
                     systemMessage, buildMessages(view, noticeMessage, userMessage, attachmentMessage, continuation,
-                            responsesReplayModelId), toolCallbacks, chatOptions);
+                            responsesReplayModelId), inputCount, toolCallbacks, nativeTools, chatOptions);
         } catch (RuntimeException e) {
             // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
             if (context.isStopped() || !AiChatUtils.isContextLengthExceeded(platform, e)) {
@@ -1543,7 +1566,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             try {
                 streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
                         systemMessage, buildMessages(compactedView, noticeMessage, userMessage, attachmentMessage,
-                                continuation, responsesReplayModelId), toolCallbacks, chatOptions);
+                                continuation, responsesReplayModelId), inputCount, toolCallbacks, nativeTools, chatOptions);
             } catch (RuntimeException retryException) {
                 if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
                     throw new ContextTooLongException(retryException);
@@ -1604,9 +1627,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
     /**
      * 本轮固定占用模型输入的字符数：系统指令、当前提问、附件正文、工具定义；图片等媒体无法按字符估算，不计入
+     *
+     * @param deferredToolNames 延迟加载的工具名：不随请求发送，检索到之后才可见，不计入
+     * @param nativeTools       启用的原生工具：随请求发送，按原生定义各计一次
      */
-    private static long getPromptOverheadChars(String systemMessage, Msg userMessage, Msg attachmentMessage,
-                                               List<AgentTool> toolCallbacks) {
+    static long getPromptOverheadChars(String systemMessage, Msg userMessage, Msg attachmentMessage,
+                                       List<AgentTool> toolCallbacks, Collection<String> deferredToolNames,
+                                       List<AiHarnessNativeTool> nativeTools) {
         // 1. 系统指令、当前提问：续接时没有当前提问
         long chars = StrUtil.length(systemMessage)
                 + (userMessage != null ? StrUtil.length(AiChatUtils.getText(userMessage)) : 0);
@@ -1614,17 +1641,31 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (attachmentMessage != null) {
             chars += StrUtil.length(AiChatUtils.getText(attachmentMessage));
         }
-        // 3. 工具定义：名称、描述、入参结构都会随请求发给模型
+        // 3. 平台工具定义：名称、描述、入参结构都会随请求发给模型；延迟加载的工具不随请求发送
         for (AgentTool toolCallback : toolCallbacks) {
-            chars += StrUtil.length(toolCallback.getName()) + StrUtil.length(toolCallback.getDescription())
-                    + StrUtil.length(JsonUtils.toJsonString(toolCallback.getParameters()));
+            if (!deferredToolNames.contains(toolCallback.getName())) {
+                chars += getToolDefinitionChars(toolCallback);
+            }
+        }
+        // 4. 原生工具定义：启用时的 todo_write、有延迟加载工具时的 tool_search
+        for (AiHarnessNativeTool nativeTool : nativeTools) {
+            if (AiTodoWriteNativeTool.NAME.equals(nativeTool.getName())) {
+                chars += getToolDefinitionChars(AiTodoWriteNativeTool.DEFINITION);
+            } else if (ToolSearchTool.NAME.equals(nativeTool.getName())) {
+                chars += getToolDefinitionChars(AiMcpToolSearchNativeTool.DEFINITION);
+            }
         }
         return chars;
     }
 
+    private static long getToolDefinitionChars(AgentTool tool) {
+        return StrUtil.length(tool.getName()) + StrUtil.length(tool.getDescription())
+                + StrUtil.length(JsonUtils.toJsonString(tool.getParameters()));
+    }
+
     /**
      * 构建发给模型的消息：上下文视图（摘要、原文） + 后台子 Agent 通知 + 当前提问（只加一次） + 附件；
-     * 系统指令不在其中，由 ReActAgent 的 sysPrompt 带上
+     * 系统指令不在其中，由 HarnessAgent 的 sysPrompt 带上
      *
      * 续接时没有当前提问：userMessage 是恢复了附件的本轮原提问，替换历史里的原提问（视图中最后一条 user 消息，之后只有助手消息），
      * 附件消息紧随其后，都在原 tool call 与工具结果之前；原提问没有附件时为空，历史原样回放。
@@ -1674,16 +1715,34 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
+     * 本次输入的消息数：{@link #buildMessages} 追加在末尾的新内容，其余消息是预置进 HarnessAgent 状态的历史。
+     * 续接时原提问与附件在历史里原位替换，只有通知是新内容；续轮只有通知；新一轮是通知、当前提问、附件
+     */
+    static int getInputMessageCount(Msg noticeMessage, Msg userMessage, Msg attachmentMessage, boolean continuation) {
+        int count = noticeMessage != null ? 1 : 0;
+        if (!continuation) {
+            count += (userMessage != null ? 1 : 0) + (attachmentMessage != null ? 1 : 0);
+        }
+        return count;
+    }
+
+    /**
      * 流式会话一次：每次对话请求写一行请求日志，biz_id 指向助手消息，并记录 Agent 与会话维度；助手消息记录最近一次的请求编号。
      * 用量、响应元数据由 {@link AiRequestLogModel} 按每一轮原生模型调用采集
      *
-     * 工具循环交给 AgentScope 的 {@link ReActAgent}：工具注册到本次回复的 Toolkit，同一批工具按模型给出的顺序逐个执行；
+     * 工具循环交给 AgentScope 的 {@link HarnessAgent}（{@link AiHarnessAgentFactory} 构建）：工具注册到本次回复的 Toolkit，
+     * 同一批工具按模型给出的顺序逐个执行，原生工具与平台工具都经 {@link AiHarnessToolInterceptor} 逐次进入平台闸门；
      * {@link AiSessionAgentMiddleware} 在每批工具之后接入平台规则：工具抛出未处理的异常时整条回复失败，
-     * ask_question 登记提问后请求停止、本轮按成功收尾，并读取后台子 Agent 的通知
+     * ask_question 登记提问后请求停止、本轮按成功收尾，并读取后台子 Agent 的通知。
+     * 框架状态只在本次调用内有效：历史预置进新建的内存存储，本次输入只有新内容，结束即丢弃
+     *
+     * @param messages   发给模型的消息：历史 + 本次输入
+     * @param inputCount 末尾属于本次输入的消息数
      */
     private void streamChat(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
                             AiToolContext toolContext, Long messageId, Long agentId, AiSessionDO session, AiModelDO model,
-                            Model chatModel, String systemPrompt, List<Msg> messages, List<AgentTool> toolCallbacks,
+                            Model chatModel, String systemPrompt, List<Msg> messages, int inputCount,
+                            List<AgentTool> toolCallbacks, List<AiHarnessNativeTool> nativeTools,
                             GenerateOptions chatOptions) {
         String requestId = IdUtil.fastSimpleUUID();
         result.setRequestId(requestId);
@@ -1691,7 +1750,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 AiRequestLogBizTypeEnum.CHAT, messageId, model).setAgentId(agentId)
                 // 子 Agent 的请求按根会话记录：会话数按根会话去重，biz_id 仍指向子会话的助手消息，可追溯
                 .setSessionId(ObjUtil.defaultIfNull(toolContext.getRootSessionId(), session.getId()));
-        // 增量在模型的原生 chunk 上按到达顺序写入，不从 ReActAgent 的事件流写入：工具在本轮模型流结束之后才执行，
+        // 增量在模型的原生 chunk 上按到达顺序写入，不从 HarnessAgent 的事件流写入：工具在本轮模型流结束之后才执行，
         // 这样工具分块不会排到本轮正文之前，提问中断时已到达的正文也不会丢失
         AiRequestLogModel requestLogModel = new AiRequestLogModel(chatModel, requestLogService, requestLog, chunk -> {
             // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
@@ -1702,27 +1761,26 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         });
         AiRequestLogStatusEnum logStatus = AiRequestLogStatusEnum.FAIL;
         Throwable logError = null;
-        ReActAgent reActAgent = null;
+        HarnessAgent harnessAgent = null;
         try {
             context.checkActive();
-            // 同一批工具逐个执行：分块顺序、调用次数上限的判定与模型给出的顺序一致
-            Toolkit toolkit = new Toolkit(ToolkitConfig.builder().parallel(false).build());
-            toolCallbacks.forEach(toolkit::registerAgentTool);
-            reActAgent = ReActAgent.builder().name(REACT_AGENT_NAME)
-                    .sysPrompt(systemPrompt).model(requestLogModel).generateOptions(chatOptions).toolkit(toolkit)
-                    // 轮数不由 ReActAgent 限制：工具调用次数上限由 AiToolCallbackRecorder 判定，超出后工具不再执行，
+            int maxCallsPerReply = aiProperties.getSession().getTool().getMaxCallsPerReply();
+            AiHarnessAgentFactory.Spec spec = new AiHarnessAgentFactory.Spec().setName(HARNESS_AGENT_NAME)
+                    .setSysPrompt(systemPrompt).setModel(requestLogModel).setGenerateOptions(chatOptions)
+                    .setTools(toolCallbacks).setNativeToolNames(convertList(nativeTools, AiHarnessNativeTool::getName))
+                    .setTaskListEnabled(CollUtil.contains(nativeTools, todoWriteNativeTool))
+                    .setDeferredToolNames(toolContext.getDeferredToolNames())
+                    .setInterceptor(new AiHarnessToolInterceptor(toolCallbacks, nativeTools, buffer, toolContext, maxCallsPerReply))
+                    .setMiddlewares(Collections.singletonList(new AiSessionAgentMiddleware(toolContext)))
+                    // 轮数不由 HarnessAgent 限制：工具调用次数上限由 AiToolCallbackRecorder 判定，超出后工具不再执行，
                     // 这里只留一个兜底，避免模型在上限之后无休止地请求工具
-                    .maxIters(Math.max(aiProperties.getSession().getTool().getMaxCallsPerReply() * 2,
-                            toolContext.getMaxIterations()) + REACT_AGENT_EXTRA_ITERS)
-                    // 模型调用只尝试一次：重试由业务侧决定，避免重复计费
-                    .maxRetries(1)
-                    // 会话状态都在平台自己的消息表里，不使用 ReActAgent 的线程日志与动态技能
-                    .journalEnabled(false).dynamicSkillsEnabled(false)
-                    .middleware(new AiSessionAgentMiddleware(toolContext))
-                    .build();
-            RuntimeContext runtimeContext = RuntimeContext.builder().sessionId(String.valueOf(session.getId()))
-                    .userId(String.valueOf(session.getUserId())).build();
-            Flux<AgentEvent> events = reActAgent.streamEvents(messages, runtimeContext);
+                    .setMaxIters(Math.max(maxCallsPerReply * 2, toolContext.getMaxIterations()) + HARNESS_AGENT_EXTRA_ITERS)
+                    .setHistory(new ArrayList<>(messages.subList(0, messages.size() - inputCount)))
+                    .setUserId(String.valueOf(session.getUserId())).setSessionId(String.valueOf(session.getId()));
+            harnessAgent = AiHarnessAgentFactory.build(spec);
+            Flux<AgentEvent> events = harnessAgent.streamEvents(
+                    new ArrayList<>(messages.subList(messages.size() - inputCount, messages.size())),
+                    AiHarnessAgentFactory.buildRuntimeContext(spec));
             for (AgentEvent ignored : events.toIterable()) {
                 // 消费线程只等待结束、检查停止
                 context.checkActive();
@@ -1746,11 +1804,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         } finally {
             // 先关闭采集：停止时上游可能仍在 Reactor 线程返回 chunk，关闭后不再写入；同锁保证已采集的用量在 worker 线程可见
             requestLogModel.close();
-            if (reActAgent != null) {
+            if (harnessAgent != null) {
                 try {
-                    reActAgent.close();
+                    harnessAgent.close();
                 } catch (RuntimeException closeException) {
-                    log.warn("[streamChat][助手消息({}) 关闭 ReActAgent 异常]", messageId, closeException);
+                    log.warn("[streamChat][助手消息({}) 关闭 HarnessAgent 异常]", messageId, closeException);
                 }
             }
             result.setInputTokens(requestLog.getInputTokens()).setOutputTokens(requestLog.getOutputTokens())
@@ -2544,9 +2602,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 续接时执行用户已允许的工具：暂停时随分块保存在上一条助手消息的确认上，结果写回该确认，由上下文视图按原 tool call 回放给模型
      *
-     * 1. 只执行一次：执行前先写入开始执行的时间；已写入时（重复投递、接管）不再执行，没有保存结果的按「结果未知」回放
-     * 2. 经工具包装执行：与模型发起的调用一样经过 Hook、展示与次数上限，不经 Toolkit，确认闸门按已允许放行，执行过程登记在本条续接消息里
-     * 3. 工具失败时把错误说明作为结果；生成被停止时抛出，按停止收尾
+     * 1. 只执行一次：先在短事务内认领（锁行重读，核验续接占位、原 tool call、执行权后登记开始执行的时间），提交之后才执行；
+     *    认领不到时（重复投递、接管、并发的执行方已认领）不再执行，没有保存结果的按「结果未知」回放，不自动重跑
+     * 2. 执行的目标与入参取自认领时锁内重读的确认，即用户允许的原 tool call；经工具包装执行，与模型发起的调用一样经过 Hook、
+     *    展示与次数上限，不经 Toolkit，确认闸门按已允许放行，Hook 改写入参时不执行，执行过程登记在本条续接消息里
+     * 3. 工具失败时把错误说明作为结果；生成被停止时抛出，按停止收尾。失去执行权的旧执行方不写回结果
      *
      * @param context             运行上下文
      * @param messageId           续接的助手消息编号
@@ -2554,25 +2614,33 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param originalUserMessage 本轮的原提问，可为空
      * @param toolCallbacks       已包装的工具
      * @param toolContext         工具上下文
+     * @param lock                执行锁
+     * @param workerThreadId      worker 线程编号，用于校验执行锁归属
      */
     private void executeApprovedTool(RunContext context, Long messageId, Long sessionId,
                                      AiSessionMessageDO originalUserMessage, List<AgentTool> toolCallbacks,
-                                     AiToolContext toolContext) {
+                                     AiToolContext toolContext, RLock lock, long workerThreadId) {
         // 1.1 找到本次续接对应的确认：原提问之后的最后一条消息，确认已允许、记录的续接占位是本条、还没执行
         if (originalUserMessage == null) {
             return;
         }
         AiSessionMessageDO message = CollUtil.getLast(sessionMessageService.getNormalSessionMessageList(
                 sessionId, originalUserMessage.getId(), messageId));
-        AiSessionMessageDO.Ask ask = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
-        if (!AiAskQuestionUtils.isConfirm(ask) || !Boolean.TRUE.equals(ask.getApproved())
-                || ObjUtil.notEqual(ask.getContinuationMessageId(), messageId) || ask.getExecuteTime() != null) {
+        AiSessionMessageDO.Ask candidate = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
+        if (!AiAskQuestionUtils.isConfirm(candidate) || !Boolean.TRUE.equals(candidate.getApproved())
+                || ObjUtil.notEqual(candidate.getContinuationMessageId(), messageId) || candidate.getExecuteTime() != null) {
             return;
         }
-        // 1.2 先登记开始执行：没有写入（消息状态已变化）时不执行
-        ask.setExecuteTime(System.currentTimeMillis());
-        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
-            log.warn("[executeApprovedTool][助手消息({}) 登记工具({}) 开始执行失败，不再执行]", message.getId(), ask.getToolName());
+        // 1.2 认领：短事务内锁行重读并登记开始执行，提交之后才执行；认领前已停止、失去执行权时抛出，不登记
+        AiSessionMessageDO.Ask ask = sessionMessageService.claimApprovedToolCall(message.getId(), messageId, sessionId,
+                candidate.getToolCallId(), () -> {
+                    synchronized (context) {
+                        context.checkActive();
+                        checkTaskLock(lock, workerThreadId);
+                    }
+                });
+        if (ask == null) {
+            log.warn("[executeApprovedTool][助手消息({}) 工具({}) 没有认领到，不再执行]", message.getId(), candidate.getToolName());
             return;
         }
 
@@ -2588,6 +2656,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             ToolCallParam param = ToolCallParam.builder().input(input).toolUseBlock(ToolUseBlock.builder()
                     .id(ask.getToolCallId()).name(ask.getToolName()).input(input).content(arguments).build()).build();
             toolContext.getApprovedToolName().set(ask.getToolName());
+            // 请求确认的时间：执行目标（Agent 绑定、MCP 配置）在这之后有变化时，工具不执行，见 AiMcpToolProvider
+            toolContext.getApprovedConfirmTime().set(getConfirmStartTime(message.getParts()));
             try {
                 output = ((AiToolCallbackRecorder) callback).call(arguments, param);
             } catch (RuntimeException e) {
@@ -2601,14 +2671,27 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                         AiCommonUtils.getErrorMessage(e));
             } finally {
                 toolContext.getApprovedToolName().set(null);
+                toolContext.getApprovedConfirmTime().set(null);
             }
         }
 
-        // 3. 保存结果：续接与之后的历史回放都按它还原，不重复执行
-        ask.setResult(AiAskQuestionUtils.buildConfirmResult(output));
-        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
+        // 3. 保存结果：续接与之后的历史回放都按它还原，不重复执行。工具已执行，停止不影响保存；失去执行权时不写回
+        if (!sessionMessageService.updateApprovedToolCallResult(message.getId(), ask.getToolCallId(), ask.getExecuteTime(),
+                AiAskQuestionUtils.buildConfirmResult(output), () -> checkTaskLock(lock, workerThreadId))) {
             log.warn("[executeApprovedTool][助手消息({}) 保存工具({}) 结果失败]", message.getId(), ask.getToolName());
         }
+    }
+
+    /**
+     * 获得工具调用确认登记「待确认」的时间：确认所在 tool 分块的开始时间
+     *
+     * @param parts 确认所在助手消息的分块
+     * @return 毫秒时间戳；找不到时为空
+     */
+    private static Long getConfirmStartTime(List<AiSessionMessageDO.Part> parts) {
+        AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> item.getToolCall() != null
+                && AiAskQuestionUtils.isConfirm(item.getToolCall().getAsk()));
+        return part != null ? part.getToolCall().getStartTime() : null;
     }
 
     /**

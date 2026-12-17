@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
+import java.util.function.Function;
 
 /**
  * 工具调用记录器：包装本次回复的每个 {@link AgentTool}，把调用过程登记为 tool 分块
@@ -37,6 +38,10 @@ public class AiToolCallbackRecorder implements AgentTool {
      * 统计每条回复工具调用总次数的键
      */
     static final String TOTAL_CALL_COUNT_KEY = "*";
+    /**
+     * 用户已允许的调用被 Hook 改写入参时的说明：执行的入参必须与用户允许的一致
+     */
+    static final String APPROVED_INPUT_CHANGED_MESSAGE = "工具（{}）的入参在用户允许之后被改写，与用户允许的不一致，没有执行";
 
     /**
      * 原工具
@@ -63,9 +68,22 @@ public class AiToolCallbackRecorder implements AgentTool {
      * 分块登记的入参是模型给出的原入参，结果是 Hook 改写后的结果
      */
     private final AiAgentHookChain hookChain;
+    /**
+     * 对外的工具名，可为空
+     */
+    private final String displayName;
 
     public AiToolCallbackRecorder(AgentTool delegate, AiSessionMessagePartBuffer buffer, AiToolContext context,
                                   int maxCallsPerReply, String title) {
+        this(delegate, buffer, context, maxCallsPerReply, title, null);
+    }
+
+    /**
+     * @param displayName 分块、Hook、确认闸门使用的工具名；为空时取原工具名。Harness 原生工具据此映射成平台现有的工具名
+     */
+    public AiToolCallbackRecorder(AgentTool delegate, AiSessionMessagePartBuffer buffer, AiToolContext context,
+                                  int maxCallsPerReply, String title, String displayName) {
+        this.displayName = displayName;
         this.delegate = delegate;
         this.buffer = buffer;
         this.context = context;
@@ -98,7 +116,7 @@ public class AiToolCallbackRecorder implements AgentTool {
 
     @Override
     public String getName() {
-        return delegate.getName();
+        return displayName != null ? displayName : delegate.getName();
     }
 
     @Override
@@ -135,6 +153,18 @@ public class AiToolCallbackRecorder implements AgentTool {
      * @return 发给模型的结果文本
      */
     public String call(String toolInput, ToolCallParam param) {
+        return call(toolInput, input -> callDelegate(input, param));
+    }
+
+    /**
+     * 执行工具并登记分块：门控、确认、Hook、分块登记与 {@link #call(String, ToolCallParam)} 相同，原工具由调用方执行。
+     * Harness 原生工具经 {@code AiHarnessToolInterceptor} 逐次进入这里，与平台工具走同一套闸门
+     *
+     * @param toolInput 模型给出的入参 JSON 字符串
+     * @param executor  执行原工具：入参为 Hook 改写后的 JSON 字符串，返回发给模型的结果文本
+     * @return 发给模型的结果文本
+     */
+    public String call(String toolInput, Function<String, String> executor) {
         String name = getName();
         // 1.1 已停止：不执行原工具
         if (buffer.isFrozen()) {
@@ -180,7 +210,13 @@ public class AiToolCallbackRecorder implements AgentTool {
             String result;
             context.getToolThreads().enter();
             try {
-                result = hookChain.aroundTool(name, toolInput, input -> callDelegate(input, param));
+                // 用户已允许的调用只按允许时的原始入参执行，Hook 改写了入参时不执行
+                result = hookChain.aroundTool(name, toolInput, confirm == null ? executor : input -> {
+                    if (!StrUtil.equals(input, toolInput)) {
+                        throw new AiToolExecutionException(StrUtil.format(APPROVED_INPUT_CHANGED_MESSAGE, name));
+                    }
+                    return executor.apply(input);
+                });
             } finally {
                 context.getToolThreads().exit();
             }

@@ -126,6 +126,11 @@ public class AiToolContext {
      */
     @Builder.Default
     private final Set<String> confirmToolNames = ConcurrentHashMap.newKeySet();
+    /**
+     * 延迟加载的工具名，由各工具提供者登记：不直接发给模型，经 HarnessAgent 原生 tool_search 检索到之后才可见
+     */
+    @Builder.Default
+    private final Set<String> deferredToolNames = ConcurrentHashMap.newKeySet();
 
     /**
      * 当前这批工具调用：模型响应中的原始调用（编号、名称、入参），在执行这批工具之前由
@@ -158,6 +163,12 @@ public class AiToolContext {
      */
     @Builder.Default
     private final AtomicReference<String> approvedToolName = new AtomicReference<>();
+    /**
+     * 续接时用户已允许的这次调用登记「待确认」的时间，毫秒时间戳：与 {@link #approvedToolName} 一起写入，执行结束后清除。
+     * 工具的执行目标在这之后有变化时（例如 Agent 换绑同名 MCP、MCP 改了连接），用户允许的已不是同一个目标，不执行
+     */
+    @Builder.Default
+    private final AtomicReference<Long> approvedConfirmTime = new AtomicReference<>();
     /**
      * 当前执行中的 tool 分块编号：由 {@link AiToolCallbackRecorder} 在执行线程内写入，执行结束后清除
      */

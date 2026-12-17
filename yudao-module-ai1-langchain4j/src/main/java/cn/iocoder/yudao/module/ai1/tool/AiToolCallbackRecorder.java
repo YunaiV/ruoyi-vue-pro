@@ -33,6 +33,10 @@ public class AiToolCallbackRecorder implements AiToolCallback {
      * 统计每条回复工具调用总次数的键
      */
     static final String TOTAL_CALL_COUNT_KEY = "*";
+    /**
+     * 用户已允许的调用被 Hook 改写入参时的说明：执行的入参必须与用户允许的一致
+     */
+    static final String APPROVED_INPUT_CHANGED_MESSAGE = "工具（{}）的入参在用户允许之后被改写，与用户允许的不一致，没有执行";
 
     /**
      * 原工具
@@ -137,8 +141,13 @@ public class AiToolCallbackRecorder implements AiToolCallback {
         // 2.2 记下执行中的分块编号：call_agent 据此把子会话写到本次分块
         context.getCurrentPartId().set(partId);
         try {
-            // 3.1 执行原工具
-            String result = hookChain.aroundTool(name, toolInput, delegate::call);
+            // 3.1 执行原工具：用户已允许的调用只按允许时的原始入参执行，Hook 改写了入参时不执行
+            String result = hookChain.aroundTool(name, toolInput, confirm == null ? delegate::call : input -> {
+                if (!StrUtil.equals(input, toolInput)) {
+                    throw new AiToolExecutionException(StrUtil.format(APPROVED_INPUT_CHANGED_MESSAGE, name));
+                }
+                return delegate.call(input);
+            });
             // 3.2 成功：连同工具交给记录器的结构化数据（提问、任务清单）一起登记
             buffer.finishTool(partId, true, result, null, context.takeToolCallData());
             return result;

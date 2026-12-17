@@ -19,16 +19,17 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.model.AiRequestLogModel;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionAgentMiddleware;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputParser;
 import cn.iocoder.yudao.module.ai1.tool.AiToolExecutionException;
-import io.agentscope.core.ReActAgent;
-import io.agentscope.core.agent.RuntimeContext;
+import cn.iocoder.yudao.module.ai1.service.session.runtime.AiHarnessAgentFactory;
+import cn.iocoder.yudao.module.ai1.tool.AiHarnessNativeTool;
+import cn.iocoder.yudao.module.ai1.tool.AiHarnessToolInterceptor;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
 import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.ToolCallParam;
-import io.agentscope.core.tool.Toolkit;
-import io.agentscope.core.tool.ToolkitConfig;
+import io.agentscope.core.middleware.MiddlewareBase;
+import io.agentscope.harness.agent.HarnessAgent;
 import reactor.core.publisher.Mono;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
@@ -41,6 +42,7 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.knowledge.AiKnowledgeSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolSearchNativeTool;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.websearch.AiWebSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
@@ -89,7 +91,7 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  * 3. 联网搜索：没有输入框的联网按钮，按 Agent 的联网开关提供；全局未配置联网搜索客户端时不提供，客户端不支持读取网页时只提供 web_search。
  *    与「联网搜索」节点共用同一个全局客户端，各自独立。没有会话消息，网页来源不登记为结构化引用，
  *    来源以 Markdown 链接留在工具结果与回复正文中，输出结构不变
- * 4. 工具循环：交给 AgentScope 的 ReActAgent 同步执行，同一批工具按模型给出的顺序逐个执行，直到模型给出回答；
+ * 4. 工具循环：交给 AgentScope 的 HarnessAgent（与会话共用 AiHarnessAgentFactory，内存状态）同步执行，同一批工具按模型给出的顺序逐个执行，直到模型给出回答；
  *    请求日志由包在模型外的 AiRequestLogModel 采集，按每一轮模型调用累计用量
  * 5. 暂不支持：需要用户互动的 ask_question、调用前需要用户确认的工具（提供方登记到 confirmToolNames 的不提供）、
  *    依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、长期记忆
@@ -106,13 +108,13 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      */
     private static final int DEFAULT_TIMEOUT_SECONDS = 120;
     /**
-     * 每次执行创建的 ReActAgent 的名称
+     * 每次执行创建的 HarnessAgent 的名称
      */
-    private static final String REACT_AGENT_NAME = "workflow";
+    private static final String HARNESS_AGENT_NAME = "workflow";
     /**
-     * ReActAgent 轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
+     * HarnessAgent 轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
      */
-    private static final int REACT_AGENT_EXTRA_ITERS = 8;
+    private static final int HARNESS_AGENT_EXTRA_ITERS = 8;
 
     /**
      * 输入快照：本次装配的工具名
@@ -221,18 +223,24 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         }
         List<AgentTool> limitedCallbacks = new ArrayList<>(toolCallbacks.size());
         toolCallbacks.forEach(callback -> limitedCallbacks.add(new LimitedToolCallback(callback, toolContext, callCount, maxCalls, stopped)));
+        // 原生工具：MCP 工具登记了延迟加载时启用 tool_search，与平台工具共用调用次数与停止判断
+        List<AiHarnessNativeTool> nativeTools = new ArrayList<>();
+        toolContext.getDeferredToolNames().retainAll(convertList(toolCallbacks, AgentTool::getName));
+        if (!toolContext.getDeferredToolNames().isEmpty()) {
+            nativeTools.add(new LimitedNativeTool(AiMcpToolSearchNativeTool.INSTANCE, callCount, maxCalls, stopped));
+        }
         Map<String, Object> resultInputs = new LinkedHashMap<>(inputs);
         resultInputs.put(INPUT_TOOLS, convertList(toolCallbacks, AgentTool::getName));
         if (!skippedToolProviders.isEmpty()) {
             resultInputs.put(INPUT_SKIPPED_TOOL_PROVIDERS, skippedToolProviders);
         }
 
-        // 4. 构建模型参数：温度、最大 Token 数取 Agent 配置，未配置时使用模型配置；系统指令、工具由 ReActAgent 带给模型
+        // 4. 构建模型参数：温度、最大 Token 数取 Agent 配置，未配置时使用模型配置；系统指令、工具由 HarnessAgent 带给模型
         GenerateOptions options = AiChatUtils.buildGenerateOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()), resolveMaxTokens(agent, model),
                 null, model.getTopP(), model.getTopK());
 
-        // 5. 调用模型，并记录请求日志：模型本身不执行工具，由 ReActAgent 执行工具循环
+        // 5. 调用模型，并记录请求日志：模型本身不执行工具，由 HarnessAgent 执行工具循环
         Model chatModel = modelService.getChatModel(model.getId());
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), userId,
                 AiRequestLogBizTypeEnum.WORKFLOW, context.getRunId(), model);
@@ -240,7 +248,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         Msg reply;
         try {
             reply = callAgent(context, requestLogModel, systemPrompt.toString(), userPrompt, options,
-                    limitedCallbacks, toolContext, maxCalls);
+                    limitedCallbacks, nativeTools, toolContext, maxCalls);
         } catch (RuntimeException ex) {
             createRequestLog(requestLogModel, requestLog, AiRequestLogStatusEnum.FAIL, ex);
             throw ex;
@@ -267,37 +275,36 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
     }
 
     /**
-     * 用 ReActAgent 同步回答一次：工具注册到本次执行的 Toolkit，逐个执行
+     * 用 HarnessAgent 同步回答一次：工具注册到本次执行的 Toolkit，逐个执行
      *
-     * 1. 轮数不由 ReActAgent 限制：工具调用次数由 {@link LimitedToolCallback} 限制，超出后工具不再执行，这里只留一个兜底；
+     * 1. 轮数不由 HarnessAgent 限制：工具调用次数由 {@link LimitedToolCallback} 限制，超出后工具不再执行，这里只留一个兜底；
      *    次数用完后由 {@link AiSessionAgentMiddleware} 按 {@link AiToolContext#getToolChoiceStrategy()} 把强制的工具选择改为「不使用」
      * 2. {@link AiSessionAgentMiddleware} 在每批工具之后检查工具故障：有未处理的异常时以该异常结束，节点失败
-     * 3. 节点超时、运行停止时节点线程被中断，等待随之结束并取消 ReActAgent 的执行
+     * 3. 节点超时、运行停止时节点线程被中断，等待随之结束并取消 HarnessAgent 的执行
      *
-     * @return ReActAgent 的最终回复
+     * @return HarnessAgent 的最终回复
      */
     private Msg callAgent(AiWorkflowNodeContext context, Model chatModel, String systemPrompt, String userPrompt,
-                          GenerateOptions options, List<AgentTool> toolCallbacks, AiToolContext toolContext, int maxCalls) {
-        Toolkit toolkit = new Toolkit(ToolkitConfig.builder().parallel(false).build());
-        toolCallbacks.forEach(toolkit::registerAgentTool);
-        ReActAgent reActAgent = ReActAgent.builder().name(REACT_AGENT_NAME)
-                .sysPrompt(systemPrompt).model(chatModel).generateOptions(options).toolkit(toolkit)
-                .maxIters(maxCalls * 2 + REACT_AGENT_EXTRA_ITERS)
-                // 模型调用只尝试一次：节点不重试，避免重复计费
-                .maxRetries(1)
-                // 没有会话：不使用 ReActAgent 的线程日志与动态技能
-                .journalEnabled(false).dynamicSkillsEnabled(false)
-                .middleware(new AiSessionAgentMiddleware(toolContext))
-                .build();
+                          GenerateOptions options, List<AgentTool> toolCallbacks, List<AiHarnessNativeTool> nativeTools,
+                          AiToolContext toolContext, int maxCalls) {
+        // 与会话共用同一个内核工厂：没有会话历史，原生工具只有工具检索；未登记的原生工具由拦截器拒绝
+        AiHarnessAgentFactory.Spec spec = new AiHarnessAgentFactory.Spec().setName(HARNESS_AGENT_NAME)
+                .setSysPrompt(systemPrompt).setModel(chatModel).setGenerateOptions(options).setTools(toolCallbacks)
+                .setNativeToolNames(convertList(nativeTools, AiHarnessNativeTool::getName))
+                .setDeferredToolNames(toolContext.getDeferredToolNames())
+                .setInterceptor(new AiHarnessToolInterceptor(toolCallbacks, nativeTools, null, toolContext, maxCalls))
+                .setMiddlewares(Collections.<MiddlewareBase>singletonList(new AiSessionAgentMiddleware(toolContext)))
+                .setMaxIters(maxCalls * 2 + HARNESS_AGENT_EXTRA_ITERS)
+                .setUserId(String.valueOf(context.getUserId())).setSessionId(HARNESS_AGENT_NAME + "-" + context.getRunId());
+        HarnessAgent harnessAgent = AiHarnessAgentFactory.build(spec);
         try {
-            RuntimeContext runtimeContext = RuntimeContext.builder().sessionId(REACT_AGENT_NAME + "-" + context.getRunId())
-                    .userId(String.valueOf(context.getUserId())).build();
-            return reActAgent.call(Collections.singletonList(AiChatUtils.buildUserMsg(userPrompt)), runtimeContext).block();
+            return harnessAgent.call(Collections.singletonList(AiChatUtils.buildUserMsg(userPrompt)),
+                    AiHarnessAgentFactory.buildRuntimeContext(spec)).block();
         } finally {
             try {
-                reActAgent.close();
+                harnessAgent.close();
             } catch (RuntimeException closeException) {
-                log.warn("[callAgent][运行({}) 关闭 ReActAgent 异常]", context.getRunId(), closeException);
+                log.warn("[callAgent][运行({}) 关闭 HarnessAgent 异常]", context.getRunId(), closeException);
             }
         }
     }
@@ -341,7 +348,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      * 限制调用次数的工具：节点结束（含超时、运行停止）后不再执行；超出总次数时不执行原工具，提示模型直接回答
      *
      * 模型可以改正的错误（{@link AiToolExecutionException}）作为工具结果返回给模型；其它异常记到
-     * {@link AiToolContext#getFatalError()}，由 {@link AiSessionAgentMiddleware} 在这批工具之后结束 ReActAgent，节点失败
+     * {@link AiToolContext#getFatalError()}，由 {@link AiSessionAgentMiddleware} 在这批工具之后结束 HarnessAgent，节点失败
      */
     static class LimitedToolCallback implements AgentTool {
 
@@ -415,6 +422,56 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                     return Mono.error(error);
                 });
             });
+        }
+
+    }
+
+    /**
+     * 限制调用次数的原生工具：与 {@link LimitedToolCallback} 共用总次数与停止判断，执行前由拦截器调用
+     */
+    static class LimitedNativeTool implements AiHarnessNativeTool {
+
+        private final AiHarnessNativeTool delegate;
+        private final AtomicInteger callCount;
+        private final int maxCalls;
+        private final AtomicBoolean stopped;
+
+        // TODO @AI：lombok 简化；
+        LimitedNativeTool(AiHarnessNativeTool delegate, AtomicInteger callCount, int maxCalls, AtomicBoolean stopped) {
+            this.delegate = delegate;
+            this.callCount = callCount;
+            this.maxCalls = maxCalls;
+            this.stopped = stopped;
+        }
+
+        @Override
+        public String getName() {
+            return delegate.getName();
+        }
+
+        @Override
+        public String getDisplayName() {
+            return delegate.getDisplayName();
+        }
+
+        @Override
+        public String getTitle() {
+            return delegate.getTitle();
+        }
+
+        @Override
+        public void beforeCall(Map<String, Object> input, AiToolContext context) {
+            if (stopped.get()) {
+                throw new CancellationException("节点已超时或运行已停止");
+            }
+            if (context.getFatalError().get() != null) {
+                throw new CancellationException("节点执行失败");
+            }
+            if (callCount.incrementAndGet() > maxCalls) {
+                throw new AiToolExecutionException(
+                        StrUtil.format("本次的工具调用次数已达上限（{} 次），请基于已有信息直接回答", maxCalls));
+            }
+            delegate.beforeCall(input, context);
         }
 
     }

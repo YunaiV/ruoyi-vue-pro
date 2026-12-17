@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.tool.mcp;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -21,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -295,6 +297,46 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
 
         verify(mcpService).callMcpTool(latest, "search", ImmutableMap.of());
         verify(mcpService, never()).callMcpTool(eq(stale), any(), any());
+    }
+
+    @Test
+    public void testCallTool_approvedTargetChanged() {
+        // 准备参数：用户已允许的续接调用，确认登记于 confirmTime；确认只记了工具名 github__search
+        long confirmTime = System.currentTimeMillis();
+        LocalDateTime before = LocalDateTimeUtil.of(confirmTime).minusMinutes(5);
+        LocalDateTime after = LocalDateTimeUtil.of(confirmTime).plusSeconds(3);
+        // mock 方法：确认之后 Agent 换绑了另一个同名的 MCP（编号 2），同一个工具名指向了它
+        AiMcpDO swapped = buildMcp(2L, "GitHub").setConfirmTools(ImmutableList.of("search"));
+        swapped.setUpdateTime(before);
+        stubListTools(swapped, ImmutableList.of("search"));
+        AiToolContext context = buildContext(ImmutableList.of(2L));
+        context.getAgent().setUpdateTime(after);
+        AiToolCallback callback = toolProvider.getToolCallbacks(context).get(0);
+        assertEquals("github__search", callback.getToolDefinition().name());
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(2L), eq("search"))).thenReturn(swapped);
+        context.getApprovedConfirmTime().set(confirmTime);
+
+        // 调用，并断言异常：Agent 的绑定在确认之后有变化，不执行
+        AiToolExecutionException ex = assertThrows(AiToolExecutionException.class, () -> call(callback, "{}"));
+        assertTrue(ex.getMessage().contains("没有执行"), ex.getMessage());
+        // 调用，并断言异常：Agent 没变、MCP 的设置（名称、连接）在确认之后有变化，同样不执行
+        context.getAgent().setUpdateTime(before);
+        swapped.setUpdateTime(after);
+        assertThrows(AiToolExecutionException.class, () -> call(callback, "{}"));
+        // 调用，并断言异常：同一秒内的修改（库中的时间可能截掉毫秒）也按有变化处理
+        swapped.setUpdateTime(LocalDateTimeUtil.of(confirmTime).withNano(0));
+        assertThrows(AiToolExecutionException.class, () -> call(callback, "{}"));
+        // 断言：都没有调用 MCP
+        verify(mcpService, never()).callMcpTool(any(), any(), any());
+
+        // 调用：确认之后都没有变化时照常执行；不是续接的已允许调用时不做这项检查
+        swapped.setUpdateTime(before);
+        when(mcpService.callMcpTool(swapped, "search", ImmutableMap.of())).thenReturn("ok");
+        assertEquals("ok", call(callback, "{}"));
+        context.getApprovedConfirmTime().set(null);
+        swapped.setUpdateTime(after);
+        assertEquals("ok", call(callback, "{}"));
+        verify(mcpService, times(2)).callMcpTool(swapped, "search", ImmutableMap.of());
     }
 
     // ========== Tool Search ==========
