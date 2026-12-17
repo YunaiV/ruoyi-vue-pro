@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.ai1.tool.mcp;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.module.ai1.tool.AiToolCallCaptureManager;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
@@ -133,15 +132,16 @@ public class AiMcpToolSearchAdvisor extends ToolSearchToolCallingAdvisor {
     }
 
     /**
-     * 构建执行工具的 manager：没有延迟加载的工具时是默认配置；有时，请求里没有的延迟工具按名称解析到同一个包装后的工具
+     * 构建执行工具的 manager：没有延迟加载的工具时是默认配置（与 ChatClient 自动注册的工具循环一致）；
+     * 有时，请求里没有的延迟工具按名称解析到同一个包装后的工具
      *
      * @param toolCallbacks     本次调用的全部工具（已包装）
      * @param deferredToolNames 延迟加载的工具名
-     * @return manager；与默认配置的区别只有解析兜底
+     * @return 新建的 manager；与默认配置的区别只有解析兜底
      */
     public static ToolCallingManager buildToolCallingManager(List<ToolCallback> toolCallbacks, Collection<String> deferredToolNames) {
         if (deferredToolNames.isEmpty()) {
-            return AiToolCallCaptureManager.DEFAULT_DELEGATE;
+            return ToolCallingManager.builder().build();
         }
         List<ToolCallback> deferredCallbacks = filterList(toolCallbacks,
                 callback -> deferredToolNames.contains(callback.getToolDefinition().name()));

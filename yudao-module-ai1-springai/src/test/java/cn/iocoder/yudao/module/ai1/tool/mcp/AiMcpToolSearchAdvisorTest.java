@@ -18,6 +18,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.DefaultToolCallingManager;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.tool.ToolCallback;
@@ -290,8 +291,10 @@ public class AiMcpToolSearchAdvisorTest {
 
     @Test
     public void testBuildToolCallingManager_noDeferred() {
-        assertSame(AiToolCallCaptureManager.DEFAULT_DELEGATE,
-                AiMcpToolSearchAdvisor.buildToolCallingManager(buildToolCallbacks(), Collections.<String>emptyList()));
+        // 没有延迟加载的工具：默认配置，每次新建、不依赖会话的采集类；执行行为见 testCall/testStream_buildToolCallingAdvisor_normal
+        ToolCallingManager manager = AiMcpToolSearchAdvisor.buildToolCallingManager(buildToolCallbacks(), Collections.<String>emptyList());
+        assertInstanceOf(DefaultToolCallingManager.class, manager);
+        assertNotSame(manager, AiMcpToolSearchAdvisor.buildToolCallingManager(buildToolCallbacks(), Collections.<String>emptyList()));
     }
 
     @Test

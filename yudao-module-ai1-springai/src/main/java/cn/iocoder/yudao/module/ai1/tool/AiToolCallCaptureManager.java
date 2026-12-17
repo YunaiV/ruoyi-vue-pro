@@ -31,11 +31,6 @@ import java.util.List;
 public class AiToolCallCaptureManager implements ToolCallingManager {
 
     /**
-     * 默认的 manager：与 ChatClient 自动注册的工具循环一致
-     */
-    public static final ToolCallingManager DEFAULT_DELEGATE = ToolCallingManager.builder().build();
-
-    /**
      * 实际执行工具的 manager
      */
     private final ToolCallingManager delegate;
