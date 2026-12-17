@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.util.List;
+import java.util.Map;
 
 @Schema(description = "管理后台 - AI MCP 连通测试 Response VO")
 @Data
@@ -45,6 +46,9 @@ public class AiMcpConnectRespVO {
 
         @Schema(description = "工具描述", example = "查询指定城市的天气")
         private String description;
+
+        @Schema(description = "入参 JSON Schema")
+        private Map<String, Object> inputSchema;
 
     }
 

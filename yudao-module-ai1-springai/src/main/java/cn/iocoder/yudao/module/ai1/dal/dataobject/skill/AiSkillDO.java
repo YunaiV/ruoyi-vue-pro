@@ -15,6 +15,7 @@ import lombok.*;
  *
  * @author 芋道源码
  */
+// TODO @yunai：评估后续要不要支持 skill_tools（技能联动挂载工具：Agent 绑定技能时，自动带上技能声明的工具）
 @TableName("ai1_skill")
 @KeySequence("ai1_skill_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
@@ -31,8 +32,8 @@ public class AiSkillDO extends TenantBaseDO {
     /**
      * 技能名称
      *
-     * 同一租户同一所有者下规范名（忽略大小写）唯一，创建后不可修改；保留输入的大小写，
-     * 仅支持字母、数字、中划线，最多 100 个字符，必须与 SKILL.md 头信息的 name 一致
+     * 允许重名，同一所有者下也可以；ZIP、Git 导入覆盖时按原名精确匹配（区分大小写），匹配到多条时拒绝覆盖。
+     * 创建后不可修改，保留输入的大小写；仅支持字母、数字、中划线，最多 100 个字符，必须与 SKILL.md 头信息的 name 一致
      */
     private String name;
     /**

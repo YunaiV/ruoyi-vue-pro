@@ -19,7 +19,8 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 /**
  * 技能工具提供者：Agent 开启 Skills 且绑定了可用技能时，提供 read_skill，并在系统指令末尾追加可用技能清单
  *
- * 本次执行已有沙箱时不提供：技能由沙箱同步为快照目录，通过 Read 读取、Bash 执行，技能清单由沙箱工具提供者输出
+ * 本次执行已有沙箱且开启文件读取时不提供：技能由沙箱同步为快照目录，通过 Read 读取、Bash 执行，技能清单由沙箱工具提供者输出；
+ * 沙箱关闭文件读取时不同步快照，仍提供 read_skill
  *
  * @author 芋道源码
  */
@@ -33,8 +34,8 @@ public class AiSkillToolProvider implements AiToolProvider {
 
     @Override
     public List<ToolCallback> getToolCallbacks(AiToolContext context) {
-        // 1. 有沙箱时，技能走沙箱的快照目录，不再从数据库读取
-        if (context.getSandbox() != null) {
+        // 1. 有沙箱且提供文件读取时，技能走沙箱的快照目录，不再从数据库读取；沙箱关闭了文件读取时仍由 read_skill 读取
+        if (context.getSandbox() != null && context.getSandbox().isReadEnabled()) {
             return Collections.emptyList();
         }
         // 2. 没有可用技能时不提供

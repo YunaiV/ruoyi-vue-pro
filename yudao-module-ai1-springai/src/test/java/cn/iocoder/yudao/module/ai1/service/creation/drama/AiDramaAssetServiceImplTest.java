@@ -25,8 +25,8 @@ import cn.iocoder.yudao.module.ai1.enums.creation.drama.AiDramaVisualAssetKindEn
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.music.AiMusicStatusEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.creation.music.AiMusicService;
@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.ai1.service.skill.AiSkillFileService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.util.AiFfmpegUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
@@ -245,8 +246,8 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         verify(appearanceMapper).updateByIdAndStatusAndTaskId(eq(APPEARANCE_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
                 eq("task-1"), captor.capture());
         assertEquals(AiDramaStatusEnum.SUCCESS.getStatus(), captor.getValue().getStatus());
-        assertEquals(List.of("https://files.example.com/new.png"), captor.getValue().getImageUrls());
-        assertEquals(List.of("提示词"), captor.getValue().getImageDescriptions());
+        assertEquals(ImmutableList.of("https://files.example.com/new.png"), captor.getValue().getImageUrls());
+        assertEquals(ImmutableList.of("提示词"), captor.getValue().getImageDescriptions());
         assertEquals(Collections.emptyList(), captor.getValue().getPreviousImageUrls());
         assertEquals(0, captor.getValue().getSelectedIndex());
     }
@@ -303,7 +304,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
 
         assertEquals(1, written.size());
         assertEquals(AiDramaStatusEnum.SUCCESS.getStatus(), written.get(0).getStatus());
-        assertEquals(List.of("https://files.example.com/new.png"), written.get(0).getImageUrls());
+        assertEquals(ImmutableList.of("https://files.example.com/new.png"), written.get(0).getImageUrls());
     }
 
     @Test
@@ -424,10 +425,10 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testTimeoutImage() {
         Integer inProgress = AiDramaStatusEnum.IN_PROGRESS.getStatus();
-        when(appearanceMapper.selectListByStatusAndUpdateTimeLt(eq(inProgress), any())).thenReturn(List.of(
+        when(appearanceMapper.selectListByStatusAndUpdateTimeLt(eq(inProgress), any())).thenReturn(ImmutableList.of(
                 appearance().setStatus(inProgress).setTaskId("task-1")));
         when(appearanceMapper.updateByIdAndStatusAndTaskId(eq(APPEARANCE_ID), eq(inProgress), eq("task-1"), any())).thenReturn(1);
-        when(visualAssetMapper.selectListByStatusAndUpdateTimeLt(eq(inProgress), any())).thenReturn(List.of(
+        when(visualAssetMapper.selectListByStatusAndUpdateTimeLt(eq(inProgress), any())).thenReturn(ImmutableList.of(
                 new AiDramaVisualAssetDO().setId(400L).setStatus(inProgress).setTaskId("task-2")));
         // 已被重新提交：任务编号已变，不命中
         when(visualAssetMapper.updateByIdAndStatusAndTaskId(eq(400L), eq(inProgress), eq("task-2"), any())).thenReturn(0);
@@ -447,7 +448,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
 
         assetService.deleteAssetListByProjectId(PROJECT_ID);
 
-        verify(appearanceMapper).deleteListByCharacterIds(List.of(CHARACTER_ID));
+        verify(appearanceMapper).deleteListByCharacterIds(ImmutableList.of(CHARACTER_ID));
         verify(characterMapper).deleteListByProjectId(PROJECT_ID);
         verify(locationMapper).deleteListByProjectId(PROJECT_ID);
         verify(visualAssetMapper).deleteListByProjectId(PROJECT_ID);
@@ -505,7 +506,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         when(modelService.validateModel(20L)).thenReturn(model);
         AiModelProviderDO provider = new AiModelProviderDO().setId(30L).setPlatform(AiPlatformEnum.ALIBABA.getPlatform());
         when(modelProviderService.validateModelProvider(30L)).thenReturn(provider);
-        AbstractAiSpeechModel speechModel = mock(AbstractAiSpeechModel.class);
+        AbstractAiTextToSpeechModel speechModel = mock(AbstractAiTextToSpeechModel.class);
         when(modelService.getTextToSpeechModel(provider, "qwen3-tts-flash")).thenReturn(speechModel);
         when(speechModel.getDefaultFormat()).thenReturn("wav");
         byte[] content = new byte[]{1};
@@ -535,7 +536,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         when(modelService.validateModel(20L)).thenReturn(model);
         AiModelProviderDO provider = new AiModelProviderDO().setId(30L).setPlatform(AiPlatformEnum.MINIMAX.getPlatform());
         when(modelProviderService.validateModelProvider(30L)).thenReturn(provider);
-        AiSpeechModel speechModel = mock(AiSpeechModel.class);
+        AiTextToSpeechModel speechModel = mock(AiTextToSpeechModel.class);
         when(modelService.getTextToSpeechModel(provider, "speech-02-hd")).thenReturn(speechModel);
         when(speechModel.synthesize(eq("你好"), eq("female"), eq("mp3"), isNull(), any())).thenReturn(null);
         AiDramaAudioGenerateReqVO reqVO = new AiDramaAudioGenerateReqVO();
@@ -580,7 +581,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         AiDramaAudioMusicReqVO reqVO = new AiDramaAudioMusicReqVO();
         reqVO.setProjectId(PROJECT_ID);
         reqVO.setMusicId(3L);
-        reqVO.setStoryboardIds(List.of(7L));
+        reqVO.setStoryboardIds(ImmutableList.of(7L));
 
         assetService.createMusicAudioMy(USER_ID, reqVO);
 
@@ -591,7 +592,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("雨夜", captor.getValue().getName());
         assertEquals("https://files.example.com/m.mp3", captor.getValue().getFileUrl());
         assertEquals(30D, captor.getValue().getDuration());
-        assertEquals(List.of(7L), captor.getValue().getStoryboardIds());
+        assertEquals(ImmutableList.of(7L), captor.getValue().getStoryboardIds());
         assertEquals(3L, captor.getValue().getMusicId());
     }
 

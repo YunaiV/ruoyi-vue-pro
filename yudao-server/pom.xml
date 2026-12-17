@@ -107,6 +107,18 @@
 <!--            <artifactId>yudao-module-ai1-springai</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
+        <!-- AI Agent 平台（LangChain4j）。默认注释，保证编译速度 -->
+<!--        <dependency>-->
+<!--            <groupId>cn.iocoder.boot</groupId>-->
+<!--            <artifactId>yudao-module-ai1-langchain4j</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
+        <!-- AI Agent 平台（AgentScope）。默认注释，保证编译速度 -->
+<!--        <dependency>-->
+<!--            <groupId>cn.iocoder.boot</groupId>-->
+<!--            <artifactId>yudao-module-ai1-agentscope</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
 
         <!-- IoT 物联网相关模块。默认注释，保证编译速度 -->
 <!--        <dependency>-->

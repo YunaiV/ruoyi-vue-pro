@@ -43,9 +43,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import cn.iocoder.yudao.module.ai1.enums.creation.image.AiImageInputRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiImageUtils;
@@ -1284,13 +1284,13 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
             throw exception(DRAMA_SPEECH_FAIL, StrUtil.format("模型的平台（{}）与 API 密钥的平台（{}）不一致",
                     model.getPlatform(), provider.getPlatform()));
         }
-        AiSpeechModel speechModel;
+        AiTextToSpeechModel speechModel;
         String format;
         try {
             speechModel = modelService.getTextToSpeechModel(provider, model.getModel());
             // 音频格式：取模型的默认格式，例如通义 Qwen3-TTS 只支持 wav；其它（腾讯云）为 mp3
-            format = speechModel instanceof AbstractAiSpeechModel
-                    ? ((AbstractAiSpeechModel) speechModel).getDefaultFormat() : AiSpeechUtils.FORMAT_MP3;
+            format = speechModel instanceof AbstractAiTextToSpeechModel
+                    ? ((AbstractAiTextToSpeechModel) speechModel).getDefaultFormat() : AiTextToSpeechUtils.FORMAT_MP3;
             speechModel.validateOptions(reqVO.getText(), reqVO.getVoice(), format, reqVO.getSpeed());
         } catch (IllegalArgumentException e) {
             throw exception(DRAMA_SPEECH_FAIL, e.getMessage());
@@ -1311,7 +1311,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         // 3. 转存并保存
         // 文件名同文件服务默认的内容摘要，不同音频不共用同一地址；扩展名与合成的格式一致
         String fileUrl = fileApi.createFile(content, StrUtil.format("{}.{}",
-                DigestUtil.sha256Hex(content), AiSpeechUtils.getFileExtension(format)));
+                DigestUtil.sha256Hex(content), AiTextToSpeechUtils.getFileExtension(format)));
         AiDramaAudioDO audio = new AiDramaAudioDO().setProjectId(reqVO.getProjectId()).setCharacterId(characterId)
                 .setType(characterId != null ? AiDramaAudioTypeEnum.SAMPLE.getType() : AiDramaAudioTypeEnum.NARRATION.getType())
                 .setText(reqVO.getText()).setVoice(reqVO.getVoice()).setFileUrl(fileUrl);

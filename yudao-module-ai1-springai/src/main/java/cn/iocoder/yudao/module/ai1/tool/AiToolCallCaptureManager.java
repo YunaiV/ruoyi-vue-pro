@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.tool;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
+import com.google.common.collect.ImmutableList;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -121,14 +122,16 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
      * ask_question 据此保存续接时需要回放的输出项
      */
     private void capture(ChatResponse chatResponse) {
+        // 0. 工具循环进入新的一轮：是否超出最大迭代轮数由 AiToolCallbackRecorder 判定
+        context.getIteration().incrementAndGet();
         // 1. 取第一个带工具调用的结果，复制一份，不受后续改动影响
         List<AssistantMessage.ToolCall> toolCalls = Collections.emptyList();
         List<MessagePart> outputParts = Collections.emptyList();
         if (chatResponse != null && chatResponse.getResults() != null) {
             for (Generation generation : chatResponse.getResults()) {
                 if (generation != null && generation.getOutput() != null && generation.getOutput().hasToolCalls()) {
-                    toolCalls = List.copyOf(generation.getOutput().getToolCalls());
-                    outputParts = responsesRoute ? List.copyOf(generation.getOutput().getParts()) : Collections.emptyList();
+                    toolCalls = ImmutableList.copyOf(generation.getOutput().getToolCalls());
+                    outputParts = responsesRoute ? ImmutableList.copyOf(generation.getOutput().getParts()) : Collections.emptyList();
                     break;
                 }
             }

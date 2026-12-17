@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageToolConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
@@ -73,6 +74,13 @@ public class AiSessionMessageController {
             + "流式结果通过断线续传接口获取。同一提问只登记一次回答，重复提交时返回原来的续接消息，并在其未开始执行时重新投递")
     public CommonResult<Long> answerSessionMessage(@Valid @RequestBody AiSessionMessageAnswerReqVO answerReqVO) {
         return success(sessionMessageService.answerSessionMessage(getLoginUserId(), answerReqVO));
+    }
+
+    @PostMapping("/confirm-tool")
+    @Operation(summary = "确认工具调用", description = "允许或拒绝助手消息里待确认的工具调用，返回续接占位的助手消息编号，"
+            + "按它走续传接口接收流式结果：允许时先执行工具再继续生成，拒绝时不执行、由模型说明情况。已决定过时返回原来的续接占位")
+    public CommonResult<Long> confirmSessionMessageTool(@Valid @RequestBody AiSessionMessageToolConfirmReqVO confirmReqVO) {
+        return success(sessionMessageService.confirmSessionMessageTool(getLoginUserId(), confirmReqVO));
     }
 
     @PostMapping("/stop-my")

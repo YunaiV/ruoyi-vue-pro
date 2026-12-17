@@ -1,0 +1,105 @@
+{
+  "name" : "05-tool-error",
+  "description" : "工具执行抛出未处理的异常：分块记为失败，不再请求模型，本条回复以失败结束并下发 error（工具自己把错误写成结果返回时才会交还模型）",
+  "tools" : [ {
+    "name" : "lookup_weather",
+    "description" : "查询城市天气",
+    "inputSchema" : "{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}",
+    "error" : "天气服务不可用"
+  } ],
+  "rounds" : [ {
+    "toolCalls" : [ {
+      "id" : "call_1",
+      "name" : "lookup_weather",
+      "arguments" : "{\"city\":\"杭州\"}"
+    } ],
+    "inputTokens" : 10,
+    "outputTokens" : 4
+  }, {
+    "text" : [ "暂时查不到天气" ],
+    "inputTokens" : 18,
+    "outputTokens" : 6
+  } ],
+  "expect" : {
+    "requests" : [ [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    } ] ],
+    "requestTools" : [ [ "lookup_weather" ] ],
+    "events" : [ {
+      "type" : "ping",
+      "data" : "\"\""
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p1",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 10,
+          "input" : {
+            "city" : "杭州"
+          }
+        }
+      }
+    }, {
+      "type" : "part",
+      "data" : {
+        "id" : "p1",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 30,
+          "input" : {
+            "city" : "杭州"
+          },
+          "error" : "天气服务不可用"
+        }
+      }
+    }, {
+      "type" : "error",
+      "data" : "\"本条回复生成失败\""
+    }, {
+      "type" : "done",
+      "data" : {
+        "status" : 2
+      }
+    } ],
+    "message" : {
+      "id" : 1024,
+      "status" : 2,
+      "parts" : [ {
+        "id" : "p1",
+        "type" : "tool",
+        "toolCall" : {
+          "name" : "lookup_weather",
+          "status" : 30,
+          "input" : {
+            "city" : "杭州"
+          },
+          "error" : "天气服务不可用"
+        }
+      } ],
+      "chunkIds" : [ ],
+      "webSearchPages" : [ ],
+      "modelId" : 2,
+      "model" : "gpt-4o",
+      "inputTokens" : 10,
+      "outputTokens" : 4,
+      "totalTokens" : 14
+    },
+    "requestLog" : {
+      "count" : 1,
+      "status" : 30,
+      "inputTokens" : 10,
+      "outputTokens" : 4,
+      "totalTokens" : 14
+    },
+    "toolExecutions" : {
+      "lookup_weather" : 1
+    }
+  }
+}

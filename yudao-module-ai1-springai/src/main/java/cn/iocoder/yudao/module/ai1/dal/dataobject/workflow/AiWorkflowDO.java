@@ -32,9 +32,25 @@ public class AiWorkflowDO extends BaseDO {
     private String code;
 
     /**
-     * 工作流模型 JSON 数据
+     * 工作流模型 JSON 数据：草稿，保存、调试使用；正式运行使用 {@link #version} 对应的 {@link AiWorkflowVersionDO#getGraph()}
      */
     private String graph;
+    /**
+     * 线上版本号，从 1 开始，每次发布加 1；为空表示还没有发布
+     *
+     * 关联 {@link AiWorkflowVersionDO#getVersion()}
+     */
+    private Integer version;
+    /**
+     * 所属用户编号
+     *
+     * 关联 AdminUserDO 的 id 字段
+     */
+    private Long userId;
+    /**
+     * 是否公开到工作流广场：公开后同租户用户可以运行、复制线上版本
+     */
+    private Boolean publicStatus;
 
     /**
      * 备注

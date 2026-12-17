@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphVali
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONException;
@@ -174,7 +175,7 @@ public class AiWorkflowHttpNodeHandler implements AiWorkflowNodeHandler {
         } catch (RuntimeException ex) {
             // 网络错误、超时：不是业务异常，GET 可按配置重试
             Throwable cause = ExceptionUtil.getRootCause(ex);
-            throw new IllegalStateException("HTTP 请求失败：" + StrUtil.blankToDefault(cause.getMessage(), cause.getClass().getSimpleName()), ex);
+            throw new IllegalStateException("HTTP 请求失败：" + AiCommonUtils.getErrorMessage(cause), ex);
         }
         return AiWorkflowNodeResult.of(outputs);
     }

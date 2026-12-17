@@ -1,14 +1,24 @@
 package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.net.FormUrlencoded;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MCP_PLACEHOLDER_NOT_ALLOWED;
@@ -38,6 +48,15 @@ public class AiMcpUtils {
      * 错误信息的最大长度
      */
     private static final int ERROR_MAX_LENGTH = 300;
+    /**
+     * 带认证方案的请求头值：Bearer xxx、Basic xxx、Token xxx，服务端可能只回显后面的凭证
+     */
+    private static final Pattern AUTH_SCHEME_VALUE = Pattern.compile("(?i)^(?:bearer|basic|token)\\s+(\\S+)$");
+    /**
+     * 值不是秘密的公开请求头（小写）：只列已知的协商类请求头，自定义请求头一律当作秘密
+     */
+    private static final Set<String> PUBLIC_HEADER_NAMES = ImmutableSet.of("accept", "accept-charset", "accept-encoding",
+            "accept-language", "cache-control", "connection", "content-type", "user-agent", "mcp-protocol-version");
 
     /**
      * 地址里的用户信息：https://user:pass@host
@@ -115,7 +134,7 @@ public class AiMcpUtils {
         }
         validatePlaceholders(text, prefixes, notAllowed);
         Matcher matcher = PLACEHOLDER.matcher(text);
-        StringBuilder result = new StringBuilder();
+        StringBuffer result = new StringBuffer();
         while (matcher.find()) {
             String body = matcher.group(1);
             Matcher bodyMatcher = PLACEHOLDER_BODY.matcher(body);
@@ -178,17 +197,54 @@ public class AiMcpUtils {
     }
 
     /**
-     * 只替换已知的秘密值（请求头值、环境变量值等），不改动其他内容；用于工具调用结果，
-     * 避免 MCP 服务把我们发送的凭证原样回显给模型、落库展示
+     * 只替换已知的秘密值（请求头值、环境变量值等）及其等价写法，不改动其他内容；用于工具调用结果，
+     * 避免 MCP 服务把我们发送的凭证回显给模型、落库展示
      *
      * @param text    文本
      * @param secrets 已知的秘密值
      * @return 替换后的文本；入参为空时原样返回
      */
     public static String redactSecrets(String text, List<String> secrets) {
-        // 过短的值不参与替换，其余复用通用的秘密值替换（长的先替换）
-        return AiSanitizerUtils.redactSecrets(text, CollUtil.emptyIfNull(secrets).stream()
-                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).toList());
+        if (StrUtil.isEmpty(text) || CollUtil.isEmpty(secrets)) {
+            return text;
+        }
+        // 1. 展开每个秘密值的等价写法
+        Set<String> values = new LinkedHashSet<>();
+        secrets.forEach(secret -> addSecretVariants(values, secret));
+        // 2. 过短的值不参与替换，其余复用通用的秘密值替换（长的先替换）
+        return AiSanitizerUtils.redactSecrets(text, values.stream()
+                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).collect(Collectors.toList()));
+    }
+
+    /**
+     * 添加秘密值的等价写法：原值、去掉 Bearer 等认证方案后的凭证，以及它们的 URL 编码、解码形式；
+     * 服务端回显时可能只回显令牌，或换了编码（例如地址里的查询参数值解码后回显）
+     */
+    private static void addSecretVariants(Set<String> values, String secret) {
+        if (StrUtil.isBlank(secret)) {
+            return;
+        }
+        Matcher matcher = AUTH_SCHEME_VALUE.matcher(secret.trim());
+        List<String> bases = matcher.matches() ? ImmutableList.of(secret, matcher.group(1)) : ImmutableList.of(secret);
+        for (String base : bases) {
+            values.add(base);
+            values.add(FormUrlencoded.ALL.encode(base, StandardCharsets.UTF_8));
+            try {
+                values.add(URLDecoder.decode(base, StandardCharsets.UTF_8.name()));
+            } catch (IllegalArgumentException | UnsupportedEncodingException ignore) {
+                // 不是合法的 URL 编码（例如单独的 %），没有解码形式
+            }
+        }
+    }
+
+    /**
+     * 是否为值不是秘密的公开请求头（Accept、Content-Type 等）：这类值（例如 application/json）不参与脱敏，避免误替换正常结果
+     *
+     * @param name 请求头名称
+     * @return 是否公开；自定义请求头返回 false
+     */
+    public static boolean isPublicHeader(String name) {
+        return name != null && PUBLIC_HEADER_NAMES.contains(name.trim().toLowerCase(Locale.ROOT));
     }
 
     // ========== 远程地址 ==========

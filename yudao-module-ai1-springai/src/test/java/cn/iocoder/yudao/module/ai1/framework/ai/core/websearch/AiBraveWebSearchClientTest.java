@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.websearch;
 
+import cn.hutool.core.net.URLDecoder;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrStubServer;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrStubServer.Request;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrStubServer.Response;
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;

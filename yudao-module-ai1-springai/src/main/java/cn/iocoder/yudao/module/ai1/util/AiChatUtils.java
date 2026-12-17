@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
@@ -7,6 +8,7 @@ import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
@@ -14,6 +16,9 @@ import com.alibaba.cloud.ai.dashscope.common.DashScopeException;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.ThinkingConfigAdaptive;
 import com.anthropic.models.messages.ThinkingConfigEnabled;
+import com.anthropic.models.messages.ToolChoice;
+import com.anthropic.models.messages.ToolChoiceAny;
+import com.anthropic.models.messages.ToolChoiceNone;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.openai.errors.OpenAIServiceException;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
@@ -23,6 +28,8 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.deepseek.DeepSeekAssistantMessage;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
+import org.springframework.ai.deepseek.api.DeepSeekApi;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.ai.openai.OpenAiChatOptions;
@@ -142,13 +149,31 @@ public class AiChatUtils {
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens,
                                                List<ToolCallback> toolCallbacks, Map<String, Object> toolContext,
                                                boolean hasMedia, Map<String, Object> reasoningOptions) {
+        return buildChatOptions(platform, model, temperature, maxTokens, toolCallbacks, toolContext, hasMedia,
+                reasoningOptions, null, null);
+    }
+
+    /**
+     * 构建 ChatOptions（带思考参数、采样参数）
+     *
+     * @param hasMedia 本次 Prompt 是否含 Media，见上方同名方法
+     * @param reasoningOptions 思考参数，见上方同名方法
+     * @param topP 核采样参数 Top-P，null 表示使用厂商默认值。跟随 temperature 的发送规则：
+     *             Azure 推理模型、Anthropic 已配置思考时不发送
+     * @param topK Top-K 候选词采样参数，null 表示使用厂商默认值。只有通义、Anthropic（未配置思考）、Ollama 发送；
+     *             OpenAI Chat Completions 协议没有 top_k，OpenAI 路由与复用 DeepSeek 客户端的平台不发送
+     */
+    public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens,
+                                               List<ToolCallback> toolCallbacks, Map<String, Object> toolContext,
+                                               boolean hasMedia, Map<String, Object> reasoningOptions,
+                                               Double topP, Integer topK) {
         toolCallbacks = ObjUtil.defaultIfNull(toolCallbacks, Collections.emptyList());
         toolContext = ObjUtil.defaultIfNull(toolContext, Collections.emptyMap());
         // noinspection EnhancedSwitchMigration
         switch (platform) {
             case ALIBABA:
                 DashScopeChatOptions.DashScopeChatOptionsBuilder dashScopeBuilder = DashScopeChatOptions.builder()
-                        .model(model).temperature(temperature).maxToken(maxTokens)
+                        .model(model).temperature(temperature).topP(topP).topK(topK).maxToken(maxTokens)
                         .enableThinking(true) // TODO 芋艿：默认都开启 thinking 模式，后续可以让用户配置
                         .multiModel(hasMedia || TONG_YI_MULTI_MODELS.contains(model)) // 含 Media 必须走多模态接口；纯文本按名单保持原通道
                         .toolCallbacks(toolCallbacks).toolContext(toolContext);
@@ -175,13 +200,13 @@ public class AiChatUtils {
             case STEPFUN: // 复用 DeepSeek 客户端
             case XIAOMI: // 复用 DeepSeek 客户端
                 // 思考参数整体作为 extraBody：每次请求各自携带，同步、流式、工具续调用由 SDK 在序列化前合并到请求体
-                return DeepSeekChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
+                return DeepSeekChatOptions.builder().model(model).temperature(temperature).topP(topP).maxTokens(maxTokens)
                         .extraBody(reasoningOptions)
                         .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
             case OPENAI:
             case GEMINI: // 复用 OpenAI 客户端
             case GROK: // 复用 OpenAI 客户端
-                OpenAiChatOptions.Builder openAiBuilder = OpenAiChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
+                OpenAiChatOptions.Builder openAiBuilder = OpenAiChatOptions.builder().model(model).temperature(temperature).topP(topP).maxTokens(maxTokens)
                         .streamUsage(platform == AiPlatformEnum.OPENAI) // OpenAI 流式需开启才返回用量；复用客户端的厂商保持不发送
                         .toolCallbacks(toolCallbacks).toolContext(toolContext);
                 applyOpenAiReasoningOptions(openAiBuilder, reasoningOptions);
@@ -194,7 +219,7 @@ public class AiChatUtils {
                 String azureBaseModel = OpenAiDelegateChatModel.getBaseModel(model);
                 if (azureReasoningEffort == null && !AZURE_REASONING_MODELS.contains(azureBaseModel)) {
                     // 未指定推理强度，部署名也不是已知推理模型 ID：无法判断真实型号，与原有普通对话一致
-                    azureBuilder.temperature(temperature).maxTokens(maxTokens);
+                    azureBuilder.temperature(temperature).topP(topP).maxTokens(maxTokens);
                 } else {
                     // 指定了推理强度（部署名可为任意别名），或部署名就是已知推理模型 ID：Chat Completions 只认 max_completion_tokens
                     azureBuilder.maxCompletionTokens(maxTokens);
@@ -210,14 +235,14 @@ public class AiChatUtils {
                         .toolCallbacks(toolCallbacks).toolContext(toolContext);
                 if (reasoningOptions == null) {
                     // 未配置思考：与原有行为一致
-                    anthropicBuilder.temperature(temperature);
+                    anthropicBuilder.temperature(temperature).topP(topP).topK(topK);
                 } else {
                     // 已配置思考：不传模型上的默认温度，较新的 Claude 型号对非默认 temperature 返回 400，开启思考时也不兼容
                     applyAnthropicReasoningOptions(anthropicBuilder, reasoningOptions);
                 }
                 return anthropicBuilder.build();
             case OLLAMA:
-                OllamaChatOptions.Builder ollamaBuilder = OllamaChatOptions.builder().model(model).temperature(temperature).numPredict(maxTokens)
+                OllamaChatOptions.Builder ollamaBuilder = OllamaChatOptions.builder().model(model).temperature(temperature).topP(topP).topK(topK).numPredict(maxTokens)
                         .toolCallbacks(toolCallbacks).toolContext(toolContext);
                 if (reasoningOptions != null) {
                     // 已配置思考：保存时已保证 think 为布尔值，或 low / medium / high
@@ -289,12 +314,63 @@ public class AiChatUtils {
     }
 
     /**
-     * 按消息类型构建 Message：支持 user、assistant、system；tool 与未知类型抛出异常
+     * 按工具选择策略设置 tool_choice：返回带 tool_choice 的新 ChatOptions；不需要设置时返回原对象
      *
-     * @param type    消息类型，取 {@link MessageType} 的值
-     * @param content 消息内容
-     * @return 消息
+     * 1. 没有工具、策略为自动或未配置：不设置，由模型决定
+     * 2. 指定工具：指定的工具不在本次下发的工具里（已停用、无权使用）时不设置
+     * 3. OpenAI 路由（含 Azure、Responses）、复用 DeepSeek 客户端的平台：按 OpenAI 协议发送 none、required 或指定的函数，
+     *    个别厂商不接受 required 或指定函数时由厂商返回错误
+     * 4. 通义：不支持 required，「必须使用」不设置
+     * 5. Anthropic：已配置思考时只接受 auto、none，「必须使用 / 指定工具」不设置
+     * 6. Ollama：没有 tool_choice，不设置
+     *
+     * @param options            对话参数
+     * @param toolChoiceStrategy 工具选择策略，见 {@link AiToolChoiceStrategyEnum}
+     * @param toolChoiceName     指定的工具名称，策略为指定工具时使用
+     * @return 对话参数
      */
+    public static ChatOptions applyToolChoice(ChatOptions options, Integer toolChoiceStrategy, String toolChoiceName) {
+        // 1. 没有工具、不需要设置时，返回原对象
+        if (!(options instanceof ToolCallingChatOptions)
+                || CollUtil.isEmpty(((ToolCallingChatOptions) options).getToolCallbacks())) {
+            return options;
+        }
+        boolean none = AiToolChoiceStrategyEnum.isNone(toolChoiceStrategy);
+        boolean required = AiToolChoiceStrategyEnum.isRequired(toolChoiceStrategy);
+        boolean specific = AiToolChoiceStrategyEnum.isSpecific(toolChoiceStrategy)
+                && CollUtil.contains(((ToolCallingChatOptions) options).getToolCallbacks(),
+                        toolCallback -> toolCallback.getToolDefinition().name().equals(toolChoiceName));
+        if (!none && !required && !specific) {
+            return options;
+        }
+        // 2. 按平台设置
+        if (options instanceof OpenAiChatOptions) {
+            // 字符串形式：Chat Completions、Responses 两条路由都能解析
+            return ((OpenAiChatOptions) options).mutate().toolChoice(none ? "none" : required ? "required"
+                    : JsonUtils.toJsonString(DeepSeekApi.ChatCompletionRequest.ToolChoiceBuilder.FUNCTION(toolChoiceName))).build();
+        }
+        if (options instanceof DeepSeekChatOptions) {
+            return ((DeepSeekChatOptions) options).mutate().toolChoice(none ? "none" : required ? "required"
+                    : DeepSeekApi.ChatCompletionRequest.ToolChoiceBuilder.FUNCTION(toolChoiceName)).build();
+        }
+        if (options instanceof DashScopeChatOptions) {
+            if (required) {
+                return options;
+            }
+            return ((DashScopeChatOptions) options).mutate().toolChoice(none ? "none"
+                    : DeepSeekApi.ChatCompletionRequest.ToolChoiceBuilder.FUNCTION(toolChoiceName)).build();
+        }
+        if (options instanceof AnthropicChatOptions) {
+            AnthropicChatOptions anthropicOptions = (AnthropicChatOptions) options;
+            if (!none && anthropicOptions.getThinking() != null) {
+                return options;
+            }
+            return anthropicOptions.mutate().toolChoice(none ? ToolChoice.ofNone(ToolChoiceNone.builder().build())
+                    : required ? ToolChoice.ofAny(ToolChoiceAny.builder().build()) : ToolChoice.ofTool(toolChoiceName)).build();
+        }
+        return options;
+    }
+
     public static Message buildMessage(String type, String content) {
         if (MessageType.USER.getValue().equals(type)) {
             return new UserMessage(content);

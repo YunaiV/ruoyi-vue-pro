@@ -118,6 +118,11 @@ public class YudaoAiProperties {
     private Mcp mcp = new Mcp();
 
     /**
+     * 自定义工具（工具管理菜单）
+     */
+    private CustomTool customTool = new CustomTool();
+
+    /**
      * 长期记忆
      */
     private Memory memory = new Memory();
@@ -133,6 +138,12 @@ public class YudaoAiProperties {
      */
     @Valid
     private Workflow workflow = new Workflow();
+
+    /**
+     * 定时任务
+     */
+    @Valid
+    private Automation automation = new Automation();
 
     /**
      * 工作流运行的配置
@@ -398,6 +409,29 @@ public class YudaoAiProperties {
     }
 
     /**
+     * 定时任务的配置
+     */
+    @Data
+    public static class Automation {
+
+        /**
+         * 单次执行的超时分钟数：工作流运行、Agent 回复超过该时长仍没有结束时停止，记为失败。
+         * 执行中的记录超过「超时 + 5 分钟余量」仍没有回写（实例重启等原因），收尾为失败，不再阻止下一次执行
+         */
+        @NotNull(message = "定时任务执行超时分钟数不能为空")
+        @Min(value = 1, message = "定时任务执行超时分钟数不能小于 1")
+        private Integer executeTimeoutMinutes = 30;
+        /**
+         * 错过触发的补偿分钟数：调度 Job 停止、宕机后恢复时，只补触发这段时间内错过的触发点，更早的不再补。
+         * 不能小于调度 Job 的执行间隔，否则两次扫描之间的触发点会漏掉
+         */
+        @NotNull(message = "定时任务补偿分钟数不能为空")
+        @Min(value = 1, message = "定时任务补偿分钟数不能小于 1")
+        private Integer misfireWindowMinutes = 5;
+
+    }
+
+    /**
      * 提供对话能力的提供方
      */
     @Data
@@ -644,9 +678,13 @@ public class YudaoAiProperties {
              */
             private Boolean askQuestionEnabled = true;
             /**
-             * 是否提供 todo_write：维护本条回复的计划清单
+             * 是否提供 todo_write：维护本条回复的任务清单
              */
-            private Boolean todoWriteEnabled = true;
+            private Boolean taskEnabled = true;
+            /**
+             * Agent 挂载的工作流：每次调用等待运行结束的最长秒数，超时后停止这次运行
+             */
+            private Integer workflowTimeoutSeconds = 300;
 
         }
 
@@ -701,6 +739,30 @@ public class YudaoAiProperties {
          * 单次请求超时时间上限，单位：毫秒
          */
         private Long maxRequestTimeoutMs = 600_000L;
+
+    }
+
+    @Data
+    public static class CustomTool {
+
+        /**
+         * 是否允许 Groovy 脚本（自定义工具、自定义 Hook）；默认关闭，仅平台管理员开启。
+         * Groovy 脚本与宿主同一个 JVM、没有隔离
+         */
+        private Boolean groovyEnabled = false;
+        /**
+         * 是否允许 JavaScript 脚本（自定义工具）；默认开启。
+         * JavaScript 在 Rhino 中解释执行，只做 JSON 数据转换，不能访问 Java 类、文件、网络
+         */
+        private Boolean javascriptEnabled = true;
+        /**
+         * 单次脚本执行的超时时间，单位：秒
+         */
+        private Integer timeoutSeconds = 30;
+        /**
+         * 工具结果返回给模型的最大字符数，超出截断
+         */
+        private Integer maxResultLength = 65536;
 
     }
 

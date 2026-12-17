@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.service.workflow;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowNodeDebugReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowNodeDebugRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunPageReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
@@ -41,6 +43,15 @@ public interface AiWorkflowRunService {
     Long executeWorkflow(Long workflowId, Map<String, Object> inputs, Long userId);
 
     /**
+     * 单节点试跑：用手填的上游输出执行当前画布里的一个节点；不创建运行、不记录节点运行，只能试跑自己的工作流
+     *
+     * @param reqVO  试跑信息
+     * @param userId 用户编号
+     * @return 试跑结果：成功时带输入、输出，失败时带失败原因
+     */
+    AiWorkflowNodeDebugRespVO debugWorkflowNode(AiWorkflowNodeDebugReqVO reqVO, Long userId);
+
+    /**
      * 停止运行中、等待确认的运行
      *
      * @param id 运行编号
@@ -64,7 +75,25 @@ public interface AiWorkflowRunService {
     AiWorkflowRunDO validateWorkflowRunExists(Long id);
 
     /**
-     * 查询运行的节点摘要列表（不含输入、输出），按开始时间升序
+     * 查询运行，并校验存在、可以被指定用户访问：触发用户本人、工作流的所有者；管理员可访问全部
+     *
+     * @param id     运行编号
+     * @param userId 用户编号
+     * @param manage 是否拥有工作流管理权限
+     * @return 运行
+     */
+    AiWorkflowRunDO validateWorkflowRunAccessible(Long id, Long userId, boolean manage);
+
+    /**
+     * 查询本次运行使用的图：草稿调试为运行上保存的图，正式运行按版本号读取工作流版本的图
+     *
+     * @param run 运行，需包含工作流编号、版本号、图
+     * @return 图 JSON；正式运行的版本不存在时为空
+     */
+    String getWorkflowRunGraph(AiWorkflowRunDO run);
+
+    /**
+     * 查询运行的节点摘要（不含输入、输出），按开始时间升序
      *
      * @param runId 运行编号
      * @return 节点运行列表

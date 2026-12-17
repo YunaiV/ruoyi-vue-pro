@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.volcengine;
 
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.net.URLDecoder;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrPrompt;
@@ -19,7 +20,6 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
 
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;

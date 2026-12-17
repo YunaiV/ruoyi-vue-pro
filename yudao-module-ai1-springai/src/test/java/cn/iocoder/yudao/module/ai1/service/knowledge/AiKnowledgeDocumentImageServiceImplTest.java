@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
@@ -318,7 +319,7 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         // 空
         assertEquals("", AiKnowledgeDocumentImageServiceImpl.buildChunkContent(new AiKnowledgeDocumentImageDO()));
         // 长度受限
-        String longOcr = "字".repeat(5000);
+        String longOcr = StrUtil.repeat("字", 5000);
         assertEquals(AiKnowledgeDocumentImageServiceImpl.IMAGE_CHUNK_MAX_LENGTH,
                 AiKnowledgeDocumentImageServiceImpl.buildChunkContent(new AiKnowledgeDocumentImageDO().setOcrText(longOcr)).length());
     }

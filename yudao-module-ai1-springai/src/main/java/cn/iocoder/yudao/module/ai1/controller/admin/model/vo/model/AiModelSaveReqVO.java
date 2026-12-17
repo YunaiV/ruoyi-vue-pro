@@ -78,6 +78,15 @@ public class AiModelSaveReqVO {
     @DecimalMax(value = "2", message = "温度参数不能大于 2")
     private Double temperature;
 
+    @Schema(description = "核采样参数 Top-P；仅对话模型使用，为空时使用厂商默认值", example = "0.9")
+    @DecimalMin(value = "0", message = "Top-P 不能小于 0")
+    @DecimalMax(value = "1", message = "Top-P 不能大于 1")
+    private Double topP;
+
+    @Schema(description = "Top-K 候选词采样参数；仅对话模型使用，为空时使用厂商默认值", example = "40")
+    @Min(value = 1, message = "Top-K 不能小于 1")
+    private Integer topK;
+
     @Schema(description = "上下文窗口 Token 数；仅对话模型使用，必填且大于 0", example = "128000")
     private Integer contextTokens;
 

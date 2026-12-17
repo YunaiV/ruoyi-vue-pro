@@ -892,8 +892,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
             parts.add("场景：" + location.getName() + appendDetail(location.getDescription()));
         }
         // 出场角色：形象与站位，只使用本项目角色的
-        Map<Long, AiDramaCharacterAppearanceDO> appearanceMap = convertMap(
-                assetService.getAppearanceList(getAppearanceIds(storyboard)), AiDramaCharacterAppearanceDO::getId);
+        Map<Long, AiDramaCharacterAppearanceDO> appearanceMap = assetService.getAppearanceMap(getAppearanceIds(storyboard));
         List<String> names = convertList(storyboard.getCharacters(), ref -> {
             AiDramaCharacterAppearanceDO appearance = ref.getAppearanceId() != null ? appearanceMap.get(ref.getAppearanceId()) : null;
             AiDramaCharacterDO character = appearance != null ? characterMap.get(appearance.getCharacterId()) : null;

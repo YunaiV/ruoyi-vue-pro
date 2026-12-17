@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox.bo;
 
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 import org.springaicommunity.agent.common.exec.ExecHandle;
 
 import java.nio.file.Path;
@@ -40,6 +42,11 @@ public class AiSandboxRuntimeBO {
      */
     private Integer backendType;
     /**
+     * 远程 Runner 的连接配置：含凭据，只在服务内装配 Shell 执行器时使用，不输出到日志与响应；其它后端为空
+     */
+    @ToString.Exclude
+    private AiSandboxConfigDO.BackendConfig remoteConfig;
+    /**
      * 沙箱实例编号
      */
     private Long instanceId;
@@ -67,6 +74,18 @@ public class AiSandboxRuntimeBO {
      * 工具看到的会话工作目录：Shell 的当前目录、Write 的写入范围；Docker 为容器内路径，Runner 为宿主机路径
      */
     private String containerWorkingDirectory;
+    /**
+     * 是否提供命令执行工具（Bash、BashOutput、KillShell）：取自装配时的沙箱配置
+     */
+    private boolean shellEnabled;
+    /**
+     * 是否提供文件读取工具（Read）：取自装配时的沙箱配置；关闭时不同步技能快照，技能改由 read_skill 读取
+     */
+    private boolean readEnabled;
+    /**
+     * 是否提供文件写入工具（Write、Edit）：取自装配时的沙箱配置
+     */
+    private boolean writeEnabled;
     /**
      * 本轮的技能快照：执行前按会话用户同步，本轮的 Read、Bash 都使用这一份；没有可用技能、或本轮同步失败时为空
      */

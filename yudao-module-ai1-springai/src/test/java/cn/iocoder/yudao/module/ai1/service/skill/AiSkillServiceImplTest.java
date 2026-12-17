@@ -2,10 +2,14 @@ package cn.iocoder.yudao.module.ai1.service.skill;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillDraftOptimizeReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillDraftReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportGitReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportGitRespVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportZipPreviewRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
@@ -16,11 +20,13 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolCallback;
+import cn.iocoder.yudao.module.ai1.util.AiSkillUtils;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -28,6 +34,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -36,10 +43,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.FORBIDDEN;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 import static java.util.Collections.singletonList;
@@ -63,7 +74,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiSkillServiceImpl skillService;
 
-    @Resource
+    @MockitoSpyBean
     private AiSkillMapper skillMapper;
 
     @MockitoBean
@@ -132,13 +143,13 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportSkillMy_success() throws IOException {
+    public void testImportSkillZipMy_success() throws IOException {
         // 准备参数：外层单目录包裹
         byte[] zip = buildZip("pkg/SKILL.md", "---\nname: Order-Analysis\ndescription: 订单统计\n---\n# 正文\n",
                 "pkg/reference/guide.md", "# 指南");
 
         // 调用
-        Long id = skillService.importSkillMy(zip, USER_ID);
+        Long id = skillService.importSkillZipMy(zip, USER_ID, false, true);
         // 断言：名称、简介取自头信息，默认私有、启用
         AiSkillDO skill = skillMapper.selectById(id);
         assertEquals("Order-Analysis", skill.getName());
@@ -151,26 +162,236 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportSkillMy_sameNameAllowed() throws IOException {
+    public void testImportSkillZipMy_sameNameAllowed() throws IOException {
         // mock 数据
         AiSkillDO existing = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
         byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\n---\n");
 
         // 调用：同名允许导入
-        Long id = skillService.importSkillMy(zip, USER_ID);
+        Long id = skillService.importSkillZipMy(zip, USER_ID, false, true);
         // 断言
         assertNotEquals(existing.getId(), id);
         verify(skillFileService).createImportedSkillFileList(argThat(item -> id.equals(item.getId())), any());
     }
 
     @Test
-    public void testImportSkillMy_fileFailureInTransaction() throws IOException {
+    public void testImportSkillZipMy_overwrite() throws IOException {
+        // mock 数据：我已有同名技能，已公开、已停用；别人也有一个同名的
+        AiSkillDO existing = insertSkill("order-analysis", CommonStatusEnum.DISABLE.getStatus(), USER_ID, true);
+        AiSkillDO other = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, false);
+        byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 新的简介\nversion: 2.1.0\n---\n");
+
+        // 调用
+        Long id = skillService.importSkillZipMy(zip, USER_ID, true, true);
+        // 断言：保留编号、状态、公开状态，替换简介、版本与文件；别人的不受影响
+        assertEquals(existing.getId(), id);
+        AiSkillDO skill = skillMapper.selectById(id);
+        assertEquals("新的简介", skill.getDescription());
+        assertEquals("2.1.0", skill.getVersion());
+        assertEquals(CommonStatusEnum.DISABLE.getStatus(), skill.getStatus());
+        assertTrue(skill.getPublicStatus());
+        verify(skillFileService).deleteSkillFileListBySkillId(id);
+        verify(skillFileService).createImportedSkillFileList(argThat(item -> id.equals(item.getId())), any());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(other.getId());
+        assertEquals(2L, skillMapper.selectCount());
+    }
+
+    @Test
+    public void testImportSkillZipMy_overwriteKeepsVersionWhenAbsent() throws IOException {
+        // mock 数据
+        AiSkillDO existing = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
+        byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 新的简介\n---\n");
+
+        // 调用：头信息里没有 version
+        skillService.importSkillZipMy(zip, USER_ID, true, true);
+        // 断言：版本保留原来的
+        assertEquals(existing.getVersion(), skillMapper.selectById(existing.getId()).getVersion());
+    }
+
+    @Test
+    public void testImportSkillZipMy_overwriteNotExists() throws IOException {
+        // 准备参数：勾选了覆盖，但没有同名技能
+        byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\nversion: 1.2.0\n---\n");
+
+        // 调用
+        Long id = skillService.importSkillZipMy(zip, USER_ID, true, true);
+        // 断言：新建，版本取自头信息
+        assertEquals("1.2.0", skillMapper.selectById(id).getVersion());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(any());
+    }
+
+    @Test
+    public void testImportSkillZipMy_overwriteNotExistsWithoutUpdatePermission() throws IOException {
+        // mock 数据：别人有同名技能，我没有
+        AiSkillDO other = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, false);
+        byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\n---\n");
+
+        // 调用：勾选了覆盖，但没有更新权限
+        Long id = skillService.importSkillZipMy(zip, USER_ID, true, false);
+        // 断言：同名按用户区分，没有可覆盖的技能时新建，不需要更新权限；别人的不受影响
+        assertNotEquals(other.getId(), id);
+        assertEquals(USER_ID, skillMapper.selectById(id).getUserId());
+        assertEquals("order-analysis 的描述", skillMapper.selectById(other.getId()).getDescription());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(any());
+    }
+
+    @Test
+    public void testImportSkillZipMy_overwriteWithoutUpdatePermission() throws IOException {
+        // mock 数据：我已有同名技能
+        AiSkillDO existing = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
+        byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 新的简介\n---\n");
+
+        // 调用，并断言异常：覆盖已有技能需要更新权限
+        assertServiceException(() -> skillService.importSkillZipMy(zip, USER_ID, true, false), FORBIDDEN);
+        // 断言：技能与文件都没有变化
+        assertEquals("order-analysis 的描述", skillMapper.selectById(existing.getId()).getDescription());
+        assertEquals(1L, skillMapper.selectCount());
+        verifyNoInteractions(skillFileService);
+    }
+
+    @Test
+    public void testImportSkillZipMy_overwriteAmbiguous() throws IOException {
+        // mock 数据：我有两个同名技能
+        insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
+        insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
+        byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\n---\n");
+
+        // 调用，并断言异常：无法确定覆盖哪一个
+        ServiceException ex = assertThrows(ServiceException.class, () -> skillService.importSkillZipMy(zip, USER_ID, true, true));
+        assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains("无法确定覆盖哪一个"), ex.getMessage());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(any());
+    }
+
+    @Test
+    public void testImportSkillZipMy_overwriteExactName() throws IOException {
+        // mock 数据：我有 Foo、foo；模拟 MySQL 默认排序规则，按名称查询时忽略大小写
+        AiSkillDO upper = insertSkill("Foo", CommonStatusEnum.ENABLE.getStatus());
+        AiSkillDO lower = insertSkill("foo", CommonStatusEnum.ENABLE.getStatus());
+        doReturn(Arrays.asList(upper, lower)).when(skillMapper).selectListByUserIdAndName(eq(USER_ID), eq("foo"));
+        byte[] zip = buildZip("SKILL.md", "---\nname: foo\ndescription: 新的简介\n---\n");
+
+        // 调用：只覆盖名称完全相同的 foo，不算多条冲突
+        Long id = skillService.importSkillZipMy(zip, USER_ID, true, true);
+        // 断言
+        assertEquals(lower.getId(), id);
+        assertEquals("新的简介", skillMapper.selectById(lower.getId()).getDescription());
+        assertEquals("Foo 的描述", skillMapper.selectById(upper.getId()).getDescription());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(upper.getId());
+    }
+
+    @Test
+    public void testImportSkillZipMy_overwriteCaseMismatch() throws IOException {
+        // mock 数据：我只有 Foo；模拟 MySQL 默认排序规则，按名称查询时忽略大小写
+        AiSkillDO upper = insertSkill("Foo", CommonStatusEnum.ENABLE.getStatus());
+        doReturn(singletonList(upper)).when(skillMapper).selectListByUserIdAndName(eq(USER_ID), eq("foo"));
+        byte[] zip = buildZip("SKILL.md", "---\nname: foo\ndescription: 新的简介\n---\n");
+
+        // 调用：预览不算已有同名
+        assertFalse(skillService.previewSkillZipImportMy(zip, USER_ID).getExists());
+        // 调用：勾选覆盖也新建，不覆盖 Foo
+        Long id = skillService.importSkillZipMy(zip, USER_ID, true, true);
+        // 断言
+        assertNotEquals(upper.getId(), id);
+        assertEquals("foo", skillMapper.selectById(id).getName());
+        assertEquals("Foo 的描述", skillMapper.selectById(upper.getId()).getDescription());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(any());
+    }
+
+    @Test
+    public void testPreviewSkillZipImportMy() throws IOException {
+        // mock 数据：别人有同名技能，不算
+        insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, true);
+        String skillMd = "---\nname: order-analysis\ndescription: 订单统计\nversion: 1.2.0\n---\n# 正文\n";
+        byte[] zip = buildZip("pkg/SKILL.md", skillMd, "pkg/reference/guide.md", "# 指南", "pkg/reference/deep/a.json", "{}");
+
+        // 调用
+        AiSkillImportZipPreviewRespVO preview = skillService.previewSkillZipImportMy(zip, USER_ID);
+        // 断言：只解析，不落库
+        assertEquals("order-analysis", preview.getName());
+        assertEquals("订单统计", preview.getDescription());
+        assertEquals("1.2.0", preview.getVersion());
+        assertEquals(3, preview.getFileCount());
+        assertEquals(2, preview.getDirectoryCount());
+        assertEquals(skillMd, preview.getContent());
+        assertFalse(preview.getExists());
+        assertEquals(1L, skillMapper.selectCount());
+        verifyNoInteractions(skillFileService);
+
+        // mock 数据：我也有了同名技能
+        insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
+        // 调用，并断言
+        assertTrue(skillService.previewSkillZipImportMy(zip, USER_ID).getExists());
+    }
+
+    @Test
+    public void testImportSkillGitMy() {
+        // mock 数据：仓库里读出两个文件，跳过一个脚本
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        files.put("SKILL.md", "---\nname: sql-daily-report\ndescription: 生成日报\nversion: 1.2.0\n---\n".getBytes(StandardCharsets.UTF_8));
+        files.put("reference/schema.md", "# 表结构".getBytes(StandardCharsets.UTF_8));
+        try (MockedStatic<AiSkillUtils> skillUtils = mockFetchGit()) {
+            skillUtils.when(() -> AiSkillUtils.fetchGit("https://git.example.com/a/b.git", "main", "skills/sql", "secret-token"))
+                    .thenReturn(new AiSkillUtils.GitFetchResult(files, 1, singletonList("scripts/run_sql.py")));
+            // 准备参数
+            AiSkillImportGitReqVO reqVO = new AiSkillImportGitReqVO().setUrl("https://git.example.com/a/b.git")
+                    .setBranch("main").setDirectory("skills/sql").setToken("secret-token");
+
+            // 调用：没有更新权限也可以新建
+            AiSkillImportGitRespVO result = skillService.importSkillGitMy(reqVO, USER_ID, false);
+            // 断言：技能落库，不保存仓库地址与访问令牌；返回没有导入的文件
+            AiSkillDO skill = skillMapper.selectById(result.getId());
+            assertEquals("sql-daily-report", skill.getName());
+            assertEquals("生成日报", skill.getDescription());
+            assertEquals("1.2.0", skill.getVersion());
+            assertEquals(USER_ID, skill.getUserId());
+            assertFalse(skill.getPublicStatus());
+            assertEquals("sql-daily-report", result.getName());
+            assertEquals(2, result.getFileCount());
+            assertEquals(1, result.getSkippedCount());
+            assertEquals(singletonList("scripts/run_sql.py"), result.getSkippedPaths());
+            assertFalse(reqVO.toString().contains("secret-token"));
+            verify(skillFileService).createImportedSkillFileList(argThat(item -> result.getId().equals(item.getId())),
+                    argThat(parsed -> parsed.files().size() == 2));
+
+            // 调用：再次导入并覆盖
+            reqVO.setOverwrite(true);
+            AiSkillImportGitRespVO again = skillService.importSkillGitMy(reqVO, USER_ID, true);
+            // 断言：覆盖同一个技能；两次都按请求参数拉取
+            assertEquals(result.getId(), again.getId());
+            verify(skillFileService).deleteSkillFileListBySkillId(result.getId());
+            assertEquals(1L, skillMapper.selectCount());
+            skillUtils.verify(() -> AiSkillUtils.fetchGit("https://git.example.com/a/b.git", "main", "skills/sql", "secret-token"),
+                    times(2));
+        }
+    }
+
+    @Test
+    public void testImportSkillGitMy_withoutSkillMd() {
+        // mock 数据：目录下没有 SKILL.md
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        files.put("README.md", "# 说明".getBytes(StandardCharsets.UTF_8));
+        try (MockedStatic<AiSkillUtils> skillUtils = mockFetchGit()) {
+            skillUtils.when(() -> AiSkillUtils.fetchGit(any(), any(), any(), any()))
+                    .thenReturn(new AiSkillUtils.GitFetchResult(files, 0, Collections.emptyList()));
+
+            // 调用，并断言异常
+            ServiceException ex = assertThrows(ServiceException.class, () -> skillService.importSkillGitMy(
+                    new AiSkillImportGitReqVO().setUrl("https://git.example.com/a/b.git"), USER_ID, true));
+            assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+            assertTrue(ex.getMessage().contains("该目录下必须有 SKILL.md"), ex.getMessage());
+            assertEquals(0L, skillMapper.selectCount());
+        }
+    }
+
+    @Test
+    public void testImportSkillZipMy_fileFailureInTransaction() throws IOException {
         // mock 数据：写文件失败
         byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\n---\n");
         doThrow(new IllegalStateException("写文件失败")).when(skillFileService).createImportedSkillFileList(any(), any());
 
         // 调用，并断言异常：技能与文件在同一事务内写入
-        assertThrows(IllegalStateException.class, () -> skillService.importSkillMy(zip, USER_ID));
+        assertThrows(IllegalStateException.class, () -> skillService.importSkillZipMy(zip, USER_ID, false, true));
         // 断言
         verify(transactionTemplate).execute(any());
     }
@@ -207,17 +428,17 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 断言：他人不可修改、不可读取，个人精简列表只含公开技能
         assertServiceException(() -> skillService.updateSkillMy(reqVO, OTHER_USER_ID), SKILL_NOT_OWNER);
         assertServiceException(() -> skillService.validateSkillReadable(adminSkill.getId(), OTHER_USER_ID, false),
-                SKILL_NOT_OWNER);
+                SKILL_NOT_EXISTS);
         assertEquals(singletonList(otherPublic.getId()),
-                skillService.getUsableSkillList(OTHER_USER_ID).stream().map(AiSkillDO::getId).toList());
+                skillService.getUsableSkillList(OTHER_USER_ID).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         // 断言：控制台精简列表、控制台 Agent 保存只认公开技能
         assertEquals(singletonList(otherPublic.getId()),
-                skillService.getUsableSkillList((Long) null).stream().map(AiSkillDO::getId).toList());
+                skillService.getUsableSkillList((Long) null).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         assertServiceException(() -> skillService.validateSkillListPublic(singletonList(adminSkill.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "admin-skill");
         // 断言：admin 作为所有者，个人精简列表可见，可修改
         assertEquals(Arrays.asList(adminSkill.getId(), otherPublic.getId()),
-                skillService.getUsableSkillList(ADMIN_USER_ID).stream().map(AiSkillDO::getId).toList());
+                skillService.getUsableSkillList(ADMIN_USER_ID).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         skillService.updateSkillMy(reqVO, ADMIN_USER_ID);
         assertEquals("其它简介", skillMapper.selectById(adminSkill.getId()).getDescription());
     }
@@ -260,9 +481,9 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 调用：本人、公开且启用，通过
         assertNotNull(skillService.validateSkillReadable(mine.getId(), USER_ID, false));
         assertNotNull(skillService.validateSkillReadable(otherPublic.getId(), USER_ID, false));
-        // 调用，并断言异常：他人私有、公开但停用
-        assertServiceException(() -> skillService.validateSkillReadable(otherPrivate.getId(), USER_ID, false), SKILL_NOT_OWNER);
-        assertServiceException(() -> skillService.validateSkillReadable(otherPublicDisable.getId(), USER_ID, false), SKILL_NOT_OWNER);
+        // 调用，并断言异常：他人私有、公开但停用，按不存在处理
+        assertServiceException(() -> skillService.validateSkillReadable(otherPrivate.getId(), USER_ID, false), SKILL_NOT_EXISTS);
+        assertServiceException(() -> skillService.validateSkillReadable(otherPublicDisable.getId(), USER_ID, false), SKILL_NOT_EXISTS);
         // 调用：拥有审核权限的管理员可读全部
         assertNotNull(skillService.validateSkillReadable(otherPrivate.getId(), 99L, true));
     }
@@ -352,14 +573,14 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 调用：Agent 所有者发起会话
         List<AiSkillDO> skills = skillService.getUsableSkillList(agent, USER_ID);
         // 断言：只包含启用、且公开或本人创建的技能
-        assertEquals(Arrays.asList("order-analysis", "other-public"), skills.stream().map(AiSkillDO::getName).toList());
+        assertEquals(Arrays.asList("order-analysis", "other-public"), skills.stream().map(AiSkillDO::getName).collect(Collectors.toList()));
         String prompt = AiSkillToolCallback.buildSkillPrompt(skills, Collections.emptyMap());
         assertTrue(prompt.contains("order-analysis"));
         assertFalse(prompt.contains("refund-policy"));
 
         // 调用：其它用户使用共享 Agent，看不到所有者的私有技能
         List<AiSkillDO> otherUserSkills = skillService.getUsableSkillList(agent, 3L);
-        assertEquals(singletonList("other-public"), otherUserSkills.stream().map(AiSkillDO::getName).toList());
+        assertEquals(singletonList("other-public"), otherUserSkills.stream().map(AiSkillDO::getName).collect(Collectors.toList()));
     }
 
     @Test
@@ -372,7 +593,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<AiSkillDO> skills = skillService.getUsableSkillList(buildAgent(mine.getId(), market.getId(), normal.getId()), USER_ID);
         // 断言
-        assertEquals(singletonList("refund-policy"), skills.stream().map(AiSkillDO::getName).toList());
+        assertEquals(singletonList("refund-policy"), skills.stream().map(AiSkillDO::getName).collect(Collectors.toList()));
     }
 
     @Test
@@ -642,6 +863,14 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         reqVO.setRequirement(requirement);
         reqVO.setContent(content);
         return reqVO;
+    }
+
+    /**
+     * 只模拟 {@link AiSkillUtils#fetchGit} 的网络拉取，parseFiles 等其它静态方法仍走真实逻辑
+     */
+    private static MockedStatic<AiSkillUtils> mockFetchGit() {
+        return mockStatic(AiSkillUtils.class, invocation -> "fetchGit".equals(invocation.getMethod().getName())
+                ? null : invocation.callRealMethod());
     }
 
     private static byte[] buildZip(String... pathAndContent) throws IOException {

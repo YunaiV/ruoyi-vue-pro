@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox.runner;
 
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.system.SystemUtil;
 import org.springaicommunity.agent.exec.LocalExecBackend;
 
 import java.nio.file.Files;
@@ -9,12 +10,9 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 // TODO @yunai：【要评审！！！】
-// TODO @AI：ai string utils 有可以服用的么？
-// TODO @AI：hutool 看看哪些可以简化下的。
 /**
  * AI 沙箱 Runner（宿主机）的 Shell 与环境变量
  *
@@ -44,14 +42,14 @@ public class AiSandboxRunnerShell {
      * 判断应用所在宿主机是否为 Windows
      */
     public static boolean isWindows() {
-        return StrUtil.startWithIgnoreCase(System.getProperty("os.name"), "windows");
+        return SystemUtil.getOsInfo().isWindows();
     }
 
     /**
      * 获得宿主机的系统名称，例如说 Linux、Windows 11
      */
     public static String getOsName() {
-        return System.getProperty("os.name");
+        return SystemUtil.getOsInfo().getName();
     }
 
     /**
@@ -74,13 +72,12 @@ public class AiSandboxRunnerShell {
      * @return 原因；可以运行时为 null
      */
     public static String getUnavailableReason() {
-        String shell = getShellCommand()[0];
+        Path shell = Paths.get(getShellCommand()[0]);
         if (isWindows()) {
             // ComSpec 未设置时按名称从 PATH 查找，交给进程启动时校验
-            return Paths.get(shell).isAbsolute() && !Files.isRegularFile(Paths.get(shell))
-                    ? "宿主机找不到 cmd.exe（" + shell + "）" : null;
+            return shell.isAbsolute() && !Files.isRegularFile(shell) ? "宿主机找不到 cmd.exe（" + shell + "）" : null;
         }
-        return Files.isExecutable(Paths.get(shell)) ? null : "宿主机缺少 " + shell + "，Runner 需要 bash";
+        return Files.isExecutable(shell) ? null : "宿主机缺少 " + shell + "，Runner 需要 bash";
     }
 
     /**
@@ -101,11 +98,12 @@ public class AiSandboxRunnerShell {
     static Map<String, String> buildEnvironment(Path workingDirectory) {
         Map<String, String> env = new LinkedHashMap<>();
         boolean windows = isWindows();
-        Map<String, String> current = System.getenv();
         for (String name : windows ? WINDOWS_ENV_NAMES : POSIX_ENV_NAMES) {
-            // Windows 的环境变量名不区分大小写
-            current.entrySet().stream().filter(entry -> windows ? entry.getKey().equalsIgnoreCase(name) : entry.getKey().equals(name))
-                    .findFirst().ifPresent(entry -> env.put(name, entry.getValue()));
+            // System.getenv(name) 在 Windows 上不区分大小写（如 Path 与 PATH），类 Unix 系统区分
+            String value = System.getenv(name);
+            if (value != null) {
+                env.put(name, value);
+            }
         }
         if (!windows) {
             env.put("HOME", workingDirectory.toString());
@@ -119,10 +117,7 @@ public class AiSandboxRunnerShell {
      */
     private static String getWindowsCommandShell() {
         String comSpec = System.getenv("ComSpec");
-        if (StrUtil.isNotBlank(comSpec) && comSpec.toLowerCase(Locale.ROOT).endsWith("cmd.exe")) {
-            return comSpec;
-        }
-        return "cmd.exe";
+        return StrUtil.endWithIgnoreCase(comSpec, "cmd.exe") ? comSpec : "cmd.exe";
     }
 
 }

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.controller.admin.model;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderConnectRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderImportModelsReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderPageReqVO;
@@ -10,8 +11,8 @@ import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelPro
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
+import cn.iocoder.yudao.module.ai1.enums.AiPermissionConstants;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
-import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,6 +35,8 @@ public class AiModelProviderController {
 
     @Resource
     private AiModelProviderService modelProviderService;
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
     @PostMapping("/create")
     @Operation(summary = "新增模型供应商")
@@ -60,22 +63,27 @@ public class AiModelProviderController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "查询模型供应商")
+    @Operation(summary = "查询模型供应商", description = "有更新权限时返回完整的密钥、请求头，用于编辑回填")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:model-provider:query')")
     public CommonResult<AiModelProviderRespVO> getModelProvider(@RequestParam("id") Long id) {
         AiModelProviderDO provider = modelProviderService.getModelProvider(id);
-        return success(BeanUtils.toBean(provider, AiModelProviderRespVO.class,
-                respVO -> respVO.setApiKey(AiCommonUtils.maskApiKey(respVO.getApiKey()))));
+        // 密钥、请求头只返回给有更新权限的用户
+        boolean updatePermission = securityFrameworkService.hasPermission(AiPermissionConstants.MODEL_PROVIDER_UPDATE);
+        return success(BeanUtils.toBean(provider, AiModelProviderRespVO.class, respVO -> {
+            if (!updatePermission) {
+                respVO.setApiKey(null).setHeaders(null);
+            }
+        }));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "查询模型供应商分页")
+    @Operation(summary = "查询模型供应商分页", description = "不返回密钥、请求头")
     @PreAuthorize("@ss.hasPermission('ai1:model-provider:query')")
     public CommonResult<PageResult<AiModelProviderRespVO>> getModelProviderPage(@Validated AiModelProviderPageReqVO pageReqVO) {
         PageResult<AiModelProviderDO> pageResult = modelProviderService.getModelProviderPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiModelProviderRespVO.class,
-                respVO -> respVO.setApiKey(AiCommonUtils.maskApiKey(respVO.getApiKey()))));
+                respVO -> respVO.setApiKey(null).setHeaders(null)));
     }
 
     @GetMapping("/simple-list")

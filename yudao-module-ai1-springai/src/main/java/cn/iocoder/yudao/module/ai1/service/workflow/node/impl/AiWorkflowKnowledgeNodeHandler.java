@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.search.AiKnowledgeSearchSer
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -100,12 +101,15 @@ public class AiWorkflowKnowledgeNodeHandler implements AiWorkflowNodeHandler {
 
     @Override
     public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        // 运行前已完整校验；这里再按同一上下界归一，避免绕过校验的配置放大超时
+        int timeoutSeconds = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        return Math.min(Math.max(timeoutSeconds, 1), AiWorkflowRunGraphValidator.KNOWLEDGE_MAX_TIMEOUT_SECONDS);
     }
 
     @Override
     public int getMaxRetries(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
+        int maxRetries = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
+        return Math.min(Math.max(maxRetries, 0), AiWorkflowRunGraphValidator.MAX_RETRIES);
     }
 
 }

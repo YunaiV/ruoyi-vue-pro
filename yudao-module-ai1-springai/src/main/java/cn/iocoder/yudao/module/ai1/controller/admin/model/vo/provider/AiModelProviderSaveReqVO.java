@@ -20,7 +20,8 @@ public class AiModelProviderSaveReqVO {
     @Size(max = 255, message = "名称不能超过 255 个字符")
     private String name;
 
-    @Schema(description = "密钥：创建时必填；修改时留空或传回脱敏值，表示不修改", example = "ABC")
+    @Schema(description = "密钥", requiredMode = Schema.RequiredMode.REQUIRED, example = "ABC")
+    @NotEmpty(message = "密钥不能为空")
     @Size(max = 1024, message = "密钥不能超过 1024 个字符")
     private String apiKey;
 

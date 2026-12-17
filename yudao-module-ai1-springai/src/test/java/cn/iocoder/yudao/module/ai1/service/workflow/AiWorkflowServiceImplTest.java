@@ -4,27 +4,40 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowPageReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowPublishReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowVersionDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowMapper;
+import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowVersionMapper;
+import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link AiWorkflowServiceImpl} 的单元测试类
  *
- * 重点：工作流标识唯一、分页筛选、保存前的图结构校验（空图草稿边界、畸形图）、validate 校验
+ * 重点：工作流标识唯一、分页筛选、保存前的图结构校验（空图草稿边界、畸形图）、validate 校验；
+ * 归属（只能改、删、发布自己的）、发布与版本（版本号递增、草稿不变不重复发布、恢复为草稿）、公开与广场、复制、正式运行的可用校验
  *
  * @author 芋道源码
  */
@@ -74,11 +87,21 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
             + "{\"id\":\"2\",\"type\":\"llmNode\",\"data\":{\"title\":\"大模型\"}}],"
             + "\"edges\":[{\"id\":\"e1\",\"source\":\"1\",\"target\":\"2\"}]}";
 
+    private static final Long USER_ID = 1L;
+    private static final Long OTHER_USER_ID = 2L;
+
     @Resource
     private AiWorkflowServiceImpl workflowService;
 
     @Resource
     private AiWorkflowMapper workflowMapper;
+    @Resource
+    private AiWorkflowVersionMapper workflowVersionMapper;
+
+    @MockitoBean
+    private AiAgentService agentService;
+    @MockitoBean
+    private AiAutomationService automationService;
 
     // ========== 新增、修改、删除 ==========
 
@@ -88,7 +111,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(null, "order_assistant", "订单助手", VUE_FLOW_GRAPH);
 
         // 调用
-        Long id = workflowService.createWorkflow(reqVO);
+        Long id = workflowService.createWorkflow(reqVO, USER_ID);
         // 断言
         AiWorkflowDO workflow = workflowMapper.selectById(id);
         assertNotNull(workflow);
@@ -96,6 +119,10 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals("订单助手", workflow.getName());
         assertEquals(VUE_FLOW_GRAPH, workflow.getGraph());
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), workflow.getStatus());
+        // 断言：属于创建用户，默认不公开、没有线上版本
+        assertEquals(USER_ID, workflow.getUserId());
+        assertFalse(workflow.getPublicStatus());
+        assertNull(workflow.getVersion());
     }
 
     @Test
@@ -106,7 +133,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(null, "order_assistant", "另一个订单助手", VUE_FLOW_GRAPH);
 
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.createWorkflow(reqVO), WORKFLOW_CODE_EXISTS);
+        assertServiceException(() -> workflowService.createWorkflow(reqVO, USER_ID), WORKFLOW_CODE_EXISTS);
         // 断言：没有新增
         assertEquals(1, workflowMapper.selectCount());
     }
@@ -117,7 +144,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(null, "draft", "草稿", VUE_FLOW_INCOMPLETE_GRAPH);
 
         // 调用
-        Long id = workflowService.createWorkflow(reqVO);
+        Long id = workflowService.createWorkflow(reqVO, USER_ID);
         // 断言：允许保存
         assertEquals(VUE_FLOW_INCOMPLETE_GRAPH, workflowMapper.selectById(id).getGraph());
     }
@@ -129,8 +156,8 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
                 + "{\"id\":\"branch\",\"type\":\"condition\",\"data\":{\"config\":{}}}],\"edges\":[]}";
 
         // 调用
-        Long id = workflowService.createWorkflow(buildSaveReqVO(null, "condition", "条件", VUE_FLOW_CONDITION_GRAPH));
-        Long draftId = workflowService.createWorkflow(buildSaveReqVO(null, "condition_draft", "条件草稿", draft));
+        Long id = workflowService.createWorkflow(buildSaveReqVO(null, "condition", "条件", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        Long draftId = workflowService.createWorkflow(buildSaveReqVO(null, "condition_draft", "条件草稿", draft), USER_ID);
         // 断言：保存与运行使用同一套节点类型，两者都允许保存
         assertEquals(VUE_FLOW_CONDITION_GRAPH, workflowMapper.selectById(id).getGraph());
         assertEquals(draft, workflowMapper.selectById(draftId).getGraph());
@@ -139,9 +166,9 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateWorkflow_emptyDraft() {
         // 调用：空图草稿允许先保存基本信息：空对象，或 nodes、edges 均为空数组（缺省视为空）
-        workflowService.createWorkflow(buildSaveReqVO(null, "empty_1", "空图 1", "{\"nodes\":[],\"edges\":[]}"));
-        workflowService.createWorkflow(buildSaveReqVO(null, "empty_2", "空图 2", "{}"));
-        workflowService.createWorkflow(buildSaveReqVO(null, "empty_3", "空图 3", "{\"nodes\":[]}"));
+        workflowService.createWorkflow(buildSaveReqVO(null, "empty_1", "空图 1", "{\"nodes\":[],\"edges\":[]}"), USER_ID);
+        workflowService.createWorkflow(buildSaveReqVO(null, "empty_2", "空图 2", "{}"), USER_ID);
+        workflowService.createWorkflow(buildSaveReqVO(null, "empty_3", "空图 3", "{\"nodes\":[]}"), USER_ID);
         // 断言
         assertEquals(3, workflowMapper.selectCount());
     }
@@ -150,19 +177,19 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
     public void testCreateWorkflow_malformedGraph() {
         // 调用，并断言异常：nodes 类型非法（AGY 复现：曾返回 code=0 并入库）
         assertServiceException(() -> workflowService.createWorkflow(
-                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":\"bad\",\"edges\":[]}")), WORKFLOW_GRAPH_INVALID, "缺少节点");
+                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":\"bad\",\"edges\":[]}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
         assertServiceException(() -> workflowService.createWorkflow(
-                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":{},\"edges\":[]}")), WORKFLOW_GRAPH_INVALID, "缺少节点");
+                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":{},\"edges\":[]}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
         // 调用，并断言异常：edges 类型非法
         assertServiceException(() -> workflowService.createWorkflow(
-                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":\"bad\"}")), WORKFLOW_GRAPH_INVALID, "缺少节点");
+                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":\"bad\"}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
         // 调用，并断言异常：节点为空、但边非空
         assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "bad", "畸形",
-                        "{\"nodes\":[],\"edges\":[{\"id\":\"e1\",\"source\":\"a\",\"target\":\"b\"}]}")),
+                        "{\"nodes\":[],\"edges\":[{\"id\":\"e1\",\"source\":\"a\",\"target\":\"b\"}]}"), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "缺少节点");
         // 调用，并断言异常：空数组但带其它字段，不是空图草稿
         assertServiceException(() -> workflowService.createWorkflow(
-                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":[],\"foo\":1}")), WORKFLOW_GRAPH_INVALID, "缺少节点");
+                buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":[],\"foo\":1}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
         // 断言：都没有入库
         assertEquals(0, workflowMapper.selectCount());
     }
@@ -174,9 +201,9 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
                 + "{\"id\":\"2\",\"type\":\"llmNode\",\"data\":{\"title\":\"大模型\"}}],\"edges\":[]}";
 
         // 调用，并断言异常：节点都没有 data.config 的图，按结构校验，类型不支持
-        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "old", "旧图", NOT_VUE_FLOW_GRAPH)),
+        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "old", "旧图", NOT_VUE_FLOW_GRAPH), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "节点(1)的类型(startNode)暂不支持");
-        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "old", "旧图", mixedGraph)),
+        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "old", "旧图", mixedGraph), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "节点(2)的类型(llmNode)暂不支持");
         // 断言：没有入库
         assertEquals(0, workflowMapper.selectCount());
@@ -185,7 +212,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateWorkflow_vueFlowBroken() {
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "broken", "断边", VUE_FLOW_BROKEN_GRAPH)),
+        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "broken", "断边", VUE_FLOW_BROKEN_GRAPH), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "边(start -> ghost)连接了不存在的节点");
         // 断言：没有入库
         assertEquals(0, workflowMapper.selectCount());
@@ -194,9 +221,9 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateWorkflow_notJson() {
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "text", "文本", "abc")),
+        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "text", "文本", "abc"), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "工作流模型不是合法的 JSON 对象");
-        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "array", "数组", "[1]")),
+        assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "array", "数组", "[1]"), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "工作流模型不是合法的 JSON 对象");
         // 断言：没有入库
         assertEquals(0, workflowMapper.selectCount());
@@ -210,7 +237,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "新的名称", VUE_FLOW_CONDITION_GRAPH);
 
         // 调用
-        workflowService.updateWorkflow(reqVO);
+        workflowService.updateWorkflow(reqVO, USER_ID);
         // 断言
         AiWorkflowDO workflow = workflowMapper.selectById(dbWorkflow.getId());
         assertEquals("order_assistant", workflow.getCode());
@@ -224,7 +251,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(1024L, "order_assistant", "订单助手", VUE_FLOW_GRAPH);
 
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.updateWorkflow(reqVO), WORKFLOW_NOT_EXISTS);
+        assertServiceException(() -> workflowService.updateWorkflow(reqVO, USER_ID), WORKFLOW_NOT_EXISTS);
     }
 
     @Test
@@ -236,7 +263,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(dbWorkflow.getId(), "refund_assistant", "订单助手", VUE_FLOW_GRAPH);
 
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.updateWorkflow(reqVO), WORKFLOW_CODE_EXISTS);
+        assertServiceException(() -> workflowService.updateWorkflow(reqVO, USER_ID), WORKFLOW_CODE_EXISTS);
         // 断言：没有更新
         assertEquals("order_assistant", workflowMapper.selectById(dbWorkflow.getId()).getCode());
     }
@@ -249,7 +276,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "订单助手", VUE_FLOW_INCOMPLETE_GRAPH);
 
         // 调用
-        workflowService.updateWorkflow(reqVO);
+        workflowService.updateWorkflow(reqVO, USER_ID);
         // 断言：允许保存
         assertEquals(VUE_FLOW_INCOMPLETE_GRAPH, workflowMapper.selectById(dbWorkflow.getId()).getGraph());
     }
@@ -264,7 +291,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowSaveReqVO reqVO = buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "订单助手", graph);
 
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.updateWorkflow(reqVO),
+        assertServiceException(() -> workflowService.updateWorkflow(reqVO, USER_ID),
                 WORKFLOW_GRAPH_INVALID, "节点(x)的类型(unknown)暂不支持");
         // 断言：图没有被覆盖
         assertEquals(VUE_FLOW_GRAPH, workflowMapper.selectById(dbWorkflow.getId()).getGraph());
@@ -279,7 +306,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
                 "{\"nodes\":\"bad\",\"edges\":[]}");
 
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.updateWorkflow(reqVO), WORKFLOW_GRAPH_INVALID, "缺少节点");
+        assertServiceException(() -> workflowService.updateWorkflow(reqVO, USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
         // 断言：图没有被覆盖
         assertEquals(VUE_FLOW_GRAPH, workflowMapper.selectById(dbWorkflow.getId()).getGraph());
     }
@@ -291,16 +318,51 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowDO otherWorkflow = insertWorkflow("refund_assistant", "退款助手", CommonStatusEnum.ENABLE.getStatus(), null);
 
         // 调用
-        workflowService.deleteWorkflow(dbWorkflow.getId());
+        workflowService.deleteWorkflow(dbWorkflow.getId(), USER_ID);
         // 断言：只删除指定的工作流
         assertNull(workflowMapper.selectById(dbWorkflow.getId()));
         assertNotNull(workflowMapper.selectById(otherWorkflow.getId()));
     }
 
     @Test
+    public void testDeleteWorkflow_usedByAgent() {
+        // mock 数据：被 Agent 挂载
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        when(agentService.getAgentCountByWorkflowIds(Collections.singleton(dbWorkflow.getId()))).thenReturn(1L);
+
+        // 调用，并断言异常：没有被删除
+        assertServiceException(() -> workflowService.deleteWorkflow(dbWorkflow.getId(), USER_ID), WORKFLOW_USED_BY_AGENT);
+        assertNotNull(workflowMapper.selectById(dbWorkflow.getId()));
+    }
+
+    @Test
+    public void testValidateWorkflowList_usableAndPublic() {
+        // mock 数据：自己的已发布、自己的未发布
+        AiWorkflowDO published = insertWorkflow("mine_published", "我的已发布", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(published.getId()), USER_ID);
+        AiWorkflowDO draft = insertWorkflow("mine_draft", "我的草稿", CommonStatusEnum.ENABLE.getStatus(), null);
+
+        // 所有者可以挂载已发布的；未发布、不存在的不行；他人不能挂载未公开的
+        workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), USER_ID);
+        workflowService.validateWorkflowListUsable(Collections.emptyList(), USER_ID);
+        assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId(), draft.getId()), USER_ID),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", draft.getId());
+        assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(1024L), USER_ID),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", 1024L);
+        assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), OTHER_USER_ID),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", published.getId());
+        // 公开 Agent 只能挂载已公开的
+        assertServiceException(() -> workflowService.validateWorkflowListPublic(ImmutableList.of(published.getId())),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", published.getId());
+        workflowService.updateWorkflowPublicStatus(published.getId(), true, USER_ID, false);
+        workflowService.validateWorkflowListPublic(ImmutableList.of(published.getId()));
+        workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), OTHER_USER_ID);
+    }
+
+    @Test
     public void testDeleteWorkflow_notExists() {
         // 调用，并断言异常
-        assertServiceException(() -> workflowService.deleteWorkflow(1024L), WORKFLOW_NOT_EXISTS);
+        assertServiceException(() -> workflowService.deleteWorkflow(1024L, USER_ID), WORKFLOW_NOT_EXISTS);
     }
 
     // ========== 查询、校验 ==========
@@ -343,28 +405,273 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertTrue(workflowService.validateWorkflowGraph(unlinkedDefault).contains(
                 AiWorkflowGraphError.ofNode("branch", "default", "节点(branch)的默认分支未连线")));
         // 未完成：完整校验不通过
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
                 workflowService.validateWorkflowGraph(VUE_FLOW_INCOMPLETE_GRAPH));
         // 结束节点的输出缺少名称：定位到节点与配置字段
         String unnamedOutput = VUE_FLOW_GRAPH.replace("{\"name\":\"text\",", "{\"name\":\"\",");
-        assertEquals(List.of(AiWorkflowGraphError.ofNode("end", "outputs[0].name", "节点(end)的输出缺少名称")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofNode("end", "outputs[0].name", "节点(end)的输出缺少名称")),
                 workflowService.validateWorkflowGraph(unnamedOutput));
         // 边连接了不存在的节点：定位到边与端点字段
         assertTrue(workflowService.validateWorkflowGraph(VUE_FLOW_BROKEN_GRAPH).contains(
                 AiWorkflowGraphError.ofEdge("e1", "target", "边(start -> ghost)连接了不存在的节点")));
         // 不是 JSON 对象
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象")),
                 workflowService.validateWorkflowGraph("abc"));
         // 节点都没有 data.config 的图：按结构校验
-        assertEquals(List.of(AiWorkflowGraphError.ofNode("1", "type", "节点(1)的类型(startNode)暂不支持"),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofNode("1", "type", "节点(1)的类型(startNode)暂不支持"),
                         AiWorkflowGraphError.ofNode("2", "type", "节点(2)的类型(llmNode)暂不支持")),
                 workflowService.validateWorkflowGraph(NOT_VUE_FLOW_GRAPH));
         // nodes 类型非法
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
                 workflowService.validateWorkflowGraph("{\"nodes\":\"bad\",\"edges\":[]}"));
         // 空图
-        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
+        assertEquals(ImmutableList.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
                 workflowService.validateWorkflowGraph("{\"nodes\":[],\"edges\":[]}"));
+    }
+
+    // ========== 归属 ==========
+
+    @Test
+    public void testUpdateAndDeleteWorkflow_notOwner() {
+        // mock 数据
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        AiWorkflowSaveReqVO reqVO = buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "别人改的", VUE_FLOW_CONDITION_GRAPH);
+
+        // 调用，并断言异常：他人不能更新、删除、发布、恢复
+        assertServiceException(() -> workflowService.updateWorkflow(reqVO, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
+        assertServiceException(() -> workflowService.deleteWorkflow(dbWorkflow.getId(), OTHER_USER_ID), WORKFLOW_NOT_OWNER);
+        assertServiceException(() -> workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), OTHER_USER_ID),
+                WORKFLOW_NOT_OWNER);
+        // 断言：没有变化
+        AiWorkflowDO workflow = workflowMapper.selectById(dbWorkflow.getId());
+        assertEquals("订单助手", workflow.getName());
+        assertEquals(VUE_FLOW_GRAPH, workflow.getGraph());
+        assertNull(workflow.getVersion());
+    }
+
+    @Test
+    public void testUpdateWorkflow_keepVersionAndOwner() {
+        // mock 数据：已发布、已公开
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID);
+        workflowService.updateWorkflowPublicStatus(dbWorkflow.getId(), true, USER_ID, false);
+
+        // 调用：保存草稿
+        workflowService.updateWorkflow(buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "订单助手", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        // 断言：线上版本、所属用户、公开状态不随保存变化；线上版本的图仍是发布时的
+        AiWorkflowDO workflow = workflowMapper.selectById(dbWorkflow.getId());
+        assertEquals(1, workflow.getVersion());
+        assertEquals(USER_ID, workflow.getUserId());
+        assertTrue(workflow.getPublicStatus());
+        assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
+        assertTrue(workflowService.isWorkflowDraftChanged(workflow));
+    }
+
+    // ========== 发布、版本 ==========
+
+    @Test
+    public void testPublishWorkflow_success() {
+        // mock 数据
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        assertTrue(workflowService.isWorkflowDraftChanged(dbWorkflow));
+
+        // 调用：第一次发布
+        Integer version = workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID);
+        // 断言：版本号从 1 开始，保存草稿快照
+        assertEquals(1, version);
+        AiWorkflowDO workflow = workflowMapper.selectById(dbWorkflow.getId());
+        assertEquals(1, workflow.getVersion());
+        assertFalse(workflowService.isWorkflowDraftChanged(workflow));
+        AiWorkflowVersionDO dbVersion = workflowService.getWorkflowVersion(dbWorkflow.getId(), 1);
+        assertEquals(VUE_FLOW_GRAPH, dbVersion.getGraph());
+        assertEquals("发布说明", dbVersion.getRemark());
+
+        // 调用，并断言异常：草稿没有变化时不重复发布
+        assertServiceException(() -> workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID),
+                WORKFLOW_PUBLISH_UNCHANGED);
+
+        // 调用：修改草稿后再发布
+        workflowService.updateWorkflow(buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "订单助手", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        assertEquals(2, workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID));
+        // 断言：版本号递增，旧版本不变；版本列表按版本号倒序、含各自的图快照
+        assertEquals(2, workflowMapper.selectById(dbWorkflow.getId()).getVersion());
+        assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
+        assertEquals(VUE_FLOW_CONDITION_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 2).getGraph());
+        List<AiWorkflowVersionDO> versions = workflowService.getWorkflowVersionList(dbWorkflow.getId());
+        assertEquals(ImmutableList.of(2, 1), versions.stream().map(AiWorkflowVersionDO::getVersion).collect(Collectors.toList()));
+        assertEquals(ImmutableList.of(VUE_FLOW_CONDITION_GRAPH, VUE_FLOW_GRAPH),
+                versions.stream().map(AiWorkflowVersionDO::getGraph).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testPublishWorkflow_graphInvalid() {
+        // mock 数据：未完成的草稿
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowMapper.updateById(new AiWorkflowDO().setId(dbWorkflow.getId()).setGraph(VUE_FLOW_INCOMPLETE_GRAPH));
+
+        // 调用，并断言异常：完整校验不通过时不能发布
+        assertServiceException(() -> workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID),
+                WORKFLOW_GRAPH_INVALID, "必须有且只有一个结束节点");
+        // 断言：没有版本
+        assertNull(workflowMapper.selectById(dbWorkflow.getId()).getVersion());
+        assertEquals(0, workflowVersionMapper.selectCount());
+    }
+
+    @Test
+    public void testRestoreWorkflowVersion() {
+        // mock 数据：发布 v1 后修改草稿
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID);
+        workflowService.updateWorkflow(buildSaveReqVO(dbWorkflow.getId(), "order_assistant", "订单助手", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID);
+        Long versionId = workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getId();
+
+        // 调用，并断言异常：他人不能恢复；版本不存在
+        assertServiceException(() -> workflowService.restoreWorkflowVersion(versionId, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
+        assertServiceException(() -> workflowService.restoreWorkflowVersion(1024L, USER_ID), WORKFLOW_VERSION_NOT_EXISTS);
+
+        // 调用
+        workflowService.restoreWorkflowVersion(versionId, USER_ID);
+        // 断言：草稿恢复为 v1 的图，线上版本仍是 v2
+        AiWorkflowDO workflow = workflowMapper.selectById(dbWorkflow.getId());
+        assertEquals(VUE_FLOW_GRAPH, workflow.getGraph());
+        assertEquals(2, workflow.getVersion());
+        assertTrue(workflowService.isWorkflowDraftChanged(workflow));
+    }
+
+    @Test
+    public void testDeleteWorkflow_keepVersion() {
+        // mock 数据
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(dbWorkflow.getId()), USER_ID);
+
+        // 调用
+        workflowService.deleteWorkflow(dbWorkflow.getId(), USER_ID);
+        // 断言：版本保留，历史的正式运行仍能读到运行图
+        assertNull(workflowMapper.selectById(dbWorkflow.getId()));
+        assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
+    }
+
+    // ========== 公开、广场、复制 ==========
+
+    @Test
+    public void testUpdateWorkflowPublicStatus() {
+        // mock 数据
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        Long id = dbWorkflow.getId();
+
+        // 调用，并断言异常：没有发布时不能公开
+        assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false), WORKFLOW_NOT_PUBLISHED);
+        workflowService.publishWorkflow(buildPublishReqVO(id), USER_ID);
+        // 调用，并断言异常：他人、管理员都不能代为公开
+        assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
+        assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, OTHER_USER_ID, true), WORKFLOW_NOT_OWNER);
+
+        // 调用：所有者公开
+        workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false);
+        assertTrue(workflowMapper.selectById(id).getPublicStatus());
+        // 调用，并断言异常：他人不能取消公开
+        assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, false, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
+        // 调用：管理员强制下架
+        workflowService.updateWorkflowPublicStatus(id, false, OTHER_USER_ID, true);
+        assertFalse(workflowMapper.selectById(id).getPublicStatus());
+    }
+
+    @Test
+    public void testValidateWorkflowReadableAndUsable() {
+        // mock 数据：私有、未发布
+        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
+        Long id = dbWorkflow.getId();
+
+        // 私有：所有者、管理员可读，他人不可读；没有发布时不能正式运行
+        assertNotNull(workflowService.validateWorkflowReadable(id, USER_ID, false));
+        assertNotNull(workflowService.validateWorkflowReadable(id, OTHER_USER_ID, true));
+        assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
+        assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_NOT_PUBLISHED);
+        assertServiceException(() -> workflowService.validateWorkflowUsable(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
+
+        // 发布后：所有者可以正式运行，他人仍不可用
+        workflowService.publishWorkflow(buildPublishReqVO(id), USER_ID);
+        assertEquals(1, workflowService.validateWorkflowUsable(id, USER_ID).getVersion());
+        assertServiceException(() -> workflowService.validateWorkflowUsable(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
+        assertServiceException(() -> workflowService.validateWorkflowUsable(id, null), WORKFLOW_NOT_OWNER);
+
+        // 公开后：他人可读、可以正式运行，出现在可用列表里（不含图）
+        workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false);
+        assertNotNull(workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false));
+        assertNotNull(workflowService.validateWorkflowUsable(id, OTHER_USER_ID));
+        List<AiWorkflowDO> usableList = workflowService.getUsableWorkflowList(OTHER_USER_ID);
+        assertEquals(1, usableList.size());
+        assertNull(usableList.get(0).getGraph());
+
+        // 停用后：他人不可读，所有人都不能正式运行
+        workflowMapper.updateById(new AiWorkflowDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
+        assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_DISABLED);
+        assertTrue(workflowService.getUsableWorkflowList(USER_ID).isEmpty());
+    }
+
+    @Test
+    public void testGetWorkflowPage_ownerAndPublished() {
+        // mock 数据：自己的未发布、自己的已发布并公开、他人的未发布
+        insertWorkflow("mine_draft", "我的草稿", CommonStatusEnum.ENABLE.getStatus(), null);
+        AiWorkflowDO published = insertWorkflow("mine_published", "我的已发布", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(published.getId()), USER_ID);
+        workflowService.updateWorkflowPublicStatus(published.getId(), true, USER_ID, false);
+        AiWorkflowDO other = insertWorkflow("other_draft", "他人的草稿", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowMapper.updateById(new AiWorkflowDO().setId(other.getId()).setUserId(OTHER_USER_ID));
+
+        // 我的：按所属用户；按是否已发布筛选
+        AiWorkflowPageReqVO myReqVO = new AiWorkflowPageReqVO();
+        myReqVO.setUserId(USER_ID);
+        assertEquals(2, workflowService.getWorkflowPage(myReqVO).getTotal());
+        myReqVO.setPublished(false);
+        assertEquals("mine_draft", workflowService.getWorkflowPage(myReqVO).getList().get(0).getCode());
+        myReqVO.setPublished(true);
+        assertEquals("mine_published", workflowService.getWorkflowPage(myReqVO).getList().get(0).getCode());
+        // 广场：已公开、已发布
+        AiWorkflowPageReqVO marketReqVO = new AiWorkflowPageReqVO();
+        marketReqVO.setPublicStatus(true);
+        marketReqVO.setPublished(true);
+        PageResult<AiWorkflowDO> marketResult = workflowService.getWorkflowPage(marketReqVO);
+        assertEquals(1, marketResult.getTotal());
+        assertEquals(published.getId(), marketResult.getList().get(0).getId());
+        // 控制台：全部
+        assertEquals(3, workflowService.getWorkflowPage(new AiWorkflowPageReqVO()).getTotal());
+    }
+
+    @Test
+    public void testGetWorkflowOnlineVersionList() {
+        // mock 数据：a 发布 v1、v2；b 发布 v1 后改了草稿未发布；c 未发布。a 也有 v1，用来区分按（编号，版本号）成对匹配
+        AiWorkflowDO a = insertWorkflow("workflow_a", "工作流 A", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(a.getId()), USER_ID);
+        workflowService.updateWorkflow(buildSaveReqVO(a.getId(), "workflow_a", "工作流 A", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        workflowService.publishWorkflow(buildPublishReqVO(a.getId()), USER_ID);
+        AiWorkflowDO b = insertWorkflow("workflow_b", "工作流 B", CommonStatusEnum.ENABLE.getStatus(), null);
+        workflowService.publishWorkflow(buildPublishReqVO(b.getId()), USER_ID);
+        workflowService.updateWorkflow(buildSaveReqVO(b.getId(), "workflow_b", "工作流 B", VUE_FLOW_CONDITION_GRAPH), USER_ID);
+        AiWorkflowDO c = insertWorkflow("workflow_c", "工作流 C", CommonStatusEnum.ENABLE.getStatus(), null);
+
+        // 调用
+        List<AiWorkflowVersionDO> list = workflowService.getWorkflowOnlineVersionList(
+                workflowMapper.selectByIds(ImmutableList.of(a.getId(), b.getId(), c.getId())));
+        // 断言：只返回 a 的 v2、b 的 v1（线上版本的图，不是草稿），不含 a 的 v1，跳过未发布的 c
+        assertEquals(2, list.size());
+        Map<Long, AiWorkflowVersionDO> versionMap = convertMap(list, AiWorkflowVersionDO::getWorkflowId);
+        assertEquals(2, versionMap.get(a.getId()).getVersion());
+        assertEquals(VUE_FLOW_CONDITION_GRAPH, versionMap.get(a.getId()).getGraph());
+        assertEquals(1, versionMap.get(b.getId()).getVersion());
+        assertEquals(VUE_FLOW_GRAPH, versionMap.get(b.getId()).getGraph());
+        // 断言：没有已发布的工作流时返回空
+        assertTrue(workflowService.getWorkflowOnlineVersionList(ImmutableList.of(workflowMapper.selectById(c.getId()))).isEmpty());
+        assertTrue(workflowService.getWorkflowOnlineVersionList(Collections.emptyList()).isEmpty());
+    }
+
+    private static AiWorkflowPublishReqVO buildPublishReqVO(Long id) {
+        AiWorkflowPublishReqVO reqVO = new AiWorkflowPublishReqVO();
+        reqVO.setId(id);
+        reqVO.setRemark("发布说明");
+        return reqVO;
     }
 
     private static AiWorkflowSaveReqVO buildSaveReqVO(Long id, String code, String name, String graph) {
@@ -378,7 +685,8 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
     }
 
     private AiWorkflowDO insertWorkflow(String code, String name, Integer status, LocalDateTime createTime) {
-        AiWorkflowDO workflow = new AiWorkflowDO().setCode(code).setName(name).setGraph(VUE_FLOW_GRAPH).setStatus(status);
+        AiWorkflowDO workflow = new AiWorkflowDO().setCode(code).setName(name).setGraph(VUE_FLOW_GRAPH).setStatus(status)
+                .setUserId(USER_ID).setPublicStatus(false);
         workflow.setCreateTime(createTime);
         workflowMapper.insert(workflow);
         return workflow;

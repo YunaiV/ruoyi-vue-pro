@@ -9,7 +9,6 @@ import jakarta.validation.Valid;
 
 import java.util.List;
 
-// TODO DONE @AI：是不是也要像别的 service 一样，有 === 分块噢 ？？？（已按「管理后台 / 我的 / 查询 / 内部」分块）
 /**
  * AI 长期记忆 Service 接口
  *
@@ -76,7 +75,7 @@ public interface AiAgentMemoryService {
     void updateMemoryMy(Long userId, @Valid AiAgentMemoryUpdateMyReqVO updateReqVO);
 
     /**
-     * 清空【我的】长期记忆：正文置空，并把水位线推进到当前最新消息，已有对话不会再被归档
+     * 清空【我的】长期记忆：正文置空，并把水位线推进到当前最新的已完成消息，此前的对话不会再被归档
      *
      * @param userId  用户编号
      * @param agentId Agent 编号

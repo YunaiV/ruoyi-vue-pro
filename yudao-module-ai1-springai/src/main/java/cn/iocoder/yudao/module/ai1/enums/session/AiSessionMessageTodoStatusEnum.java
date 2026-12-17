@@ -6,8 +6,9 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
+// TODO @AI：应该是 task 了，看看 spring ai utils 有没提供噢；
 /**
- * AI 会话消息中 todo_write 计划项状态的枚举
+ * AI 会话消息中 todo_write 任务项状态的枚举
  *
  * 取值与自有 Agent Utils 的 TodoWriteTool.Todos.Status 的枚举名一致，按字符串保存
  *

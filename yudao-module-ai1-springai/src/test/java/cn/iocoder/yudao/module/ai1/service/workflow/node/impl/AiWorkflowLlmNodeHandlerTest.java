@@ -141,6 +141,36 @@ public class AiWorkflowLlmNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testExecute_maxTokensExceedModelLimit() {
+        // 准备参数：节点配置的最大 Token 数超过模型的输出上限（256）
+        AiWorkflowNodeContext context = context("{\"modelId\":3,\"userPrompt\":\"hi\",\"maxTokens\":4096}");
+        // mock 方法
+        ChatModel chatModel = mockChatModel(chatModelDO());
+
+        // 调用
+        handler.execute(context, handler.buildInputs(context));
+        // 断言：取模型上限
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertEquals(256, promptCaptor.getValue().getOptions().getMaxTokens());
+    }
+
+    @Test
+    public void testExecute_maxTokensNotPositive() {
+        // 准备参数：绕过校验的节点配置为 0
+        AiWorkflowNodeContext context = context("{\"modelId\":3,\"userPrompt\":\"hi\",\"maxTokens\":0}");
+        // mock 方法：历史数据里模型的输出上限为 0
+        ChatModel chatModel = mockChatModel(chatModelDO().setMaxOutputTokens(0));
+
+        // 调用
+        handler.execute(context, handler.buildInputs(context));
+        // 断言：都按没有配置处理，不下发 0
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertNull(promptCaptor.getValue().getOptions().getMaxTokens());
+    }
+
+    @Test
     public void testExecute_modelFail() {
         // 准备参数
         AiWorkflowNodeContext context = context("{\"modelId\":3,\"userPrompt\":\"hi\"}");
@@ -199,6 +229,24 @@ public class AiWorkflowLlmNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals(30, handler.getTimeoutSeconds(context("{\"timeoutSeconds\":30}").getNode()));
         assertEquals(0, handler.getMaxRetries(context("{}").getNode()));
         assertEquals(1, handler.getMaxRetries(context("{\"maxRetries\":1}").getNode()));
+        // 绕过校验的配置：按校验器的上下界归一
+        assertEquals(300, handler.getTimeoutSeconds(context("{\"timeoutSeconds\":9999}").getNode()));
+        assertEquals(1, handler.getTimeoutSeconds(context("{\"timeoutSeconds\":0}").getNode()));
+        assertEquals(2, handler.getMaxRetries(context("{\"maxRetries\":9}").getNode()));
+        assertEquals(0, handler.getMaxRetries(context("{\"maxRetries\":-1}").getNode()));
+    }
+
+    /**
+     * 给定模型可用，回复「ok」；请求日志的用量未知
+     */
+    private ChatModel mockChatModel(AiModelDO model) {
+        when(modelService.validateModel(3L)).thenReturn(model);
+        ChatModel chatModel = mock(ChatModel.class);
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        when(chatModel.call(any(Prompt.class))).thenReturn(
+                new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("ok")))));
+        when(requestLogService.buildCreateReqDTO(any(), any(), any(), any(), any())).thenReturn(new AiRequestLogCreateReqDTO());
+        return chatModel;
     }
 
     private static AiModelDO chatModelDO() {

@@ -5,13 +5,18 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSession
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateModelReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import jakarta.validation.Valid;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 
@@ -83,6 +88,69 @@ public interface AiSessionService {
      * @return 会话列表
      */
     List<AiSessionDO> getSessionListByUserId(Long userId, Long agentId);
+
+    // ========== 我的：工作空间 ==========
+    // 读写会话在沙箱里的工作目录（宿主侧），供对话页右侧的「工作空间」使用；
+    // 路径都是相对会话工作目录的路径：必须落在会话目录之内，途经的每一级都不能是符号链接
+
+    /**
+     * 获得【我的】会话的工作空间：是否可用、文件与目录
+     *
+     * 会话还没有使用过沙箱时没有工作目录，返回不可用、空列表；不创建目录、不启动容器
+     *
+     * @param userId    用户编号
+     * @param sessionId 会话编号
+     * @return 工作空间
+     */
+    AiSessionWorkspaceRespVO getSessionWorkspaceMy(Long userId, Long sessionId);
+
+    /**
+     * 上传文件到【我的】会话的工作空间：同名文件覆盖；会话还没有使用过沙箱时，按智能体的沙箱配置分配实例
+     *
+     * @param userId    用户编号
+     * @param sessionId 会话编号
+     * @param directory 目标目录，相对会话工作目录；为空表示根目录，不存在时创建
+     * @param file      文件
+     * @param unzip     是否把压缩包（ZIP）解压到目标目录，而不是保存压缩包本身
+     */
+    void uploadSessionWorkspaceFileMy(Long userId, Long sessionId, String directory, MultipartFile file, boolean unzip);
+
+    /**
+     * 删除【我的】会话工作空间里的文件、目录（连同其下的内容）；已不存在的跳过
+     *
+     * @param userId    用户编号
+     * @param sessionId 会话编号
+     * @param paths     路径
+     */
+    void deleteSessionWorkspaceFileListMy(Long userId, Long sessionId, List<String> paths);
+
+    /**
+     * 清空【我的】会话的工作空间：删除其下的全部文件与目录，保留会话目录本身
+     *
+     * @param userId    用户编号
+     * @param sessionId 会话编号
+     */
+    void clearSessionWorkspaceMy(Long userId, Long sessionId);
+
+    /**
+     * 获得【我的】会话工作空间里的一个文件（宿主侧路径），用于下载、预览
+     *
+     * @param userId    用户编号
+     * @param sessionId 会话编号
+     * @param path      路径
+     * @return 文件，已校验是会话目录内的普通文件
+     */
+    Path getSessionWorkspaceFileMy(Long userId, Long sessionId, String path);
+
+    /**
+     * 把【我的】会话工作空间里的文件、目录打包成 ZIP 写出
+     *
+     * @param userId    用户编号
+     * @param sessionId 会话编号
+     * @param paths     路径；为空表示全部
+     * @param out       输出流，由调用方关闭
+     */
+    void writeSessionWorkspaceZipMy(Long userId, Long sessionId, List<String> paths, OutputStream out) throws IOException;
 
     // ========== 查询 ==========
 

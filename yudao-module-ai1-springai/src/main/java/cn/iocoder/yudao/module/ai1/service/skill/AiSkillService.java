@@ -3,6 +3,9 @@ package cn.iocoder.yudao.module.ai1.service.skill;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillDraftOptimizeReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillDraftReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportGitReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportGitRespVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportZipPreviewRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
@@ -33,11 +36,38 @@ public interface AiSkillService {
     /**
      * 导入【我的】技能：一个 ZIP 包对应一个技能
      *
-     * @param zip    ZIP 字节
-     * @param userId 用户编号
+     * 同名按名称精确匹配（区分大小写）；SKILL.md 头信息未指定版本时，新建用默认版本，覆盖保留原值
+     *
+     * @param zip              ZIP 字节
+     * @param userId           用户编号
+     * @param overwrite        我已有同名技能时是否覆盖：保留编号、状态、公开状态与 Agent 的绑定，替换简介、版本与全部文件；不覆盖时新建一个
+     * @param updatePermission 是否拥有技能更新权限：只有确实覆盖已有技能时才需要
      * @return 编号
      */
-    Long importSkillMy(byte[] zip, Long userId);
+    Long importSkillZipMy(byte[] zip, Long userId, boolean overwrite, boolean updatePermission);
+
+    /**
+     * 解析【我的】技能 ZIP 包，供导入前确认：只校验与解析，不落库
+     *
+     * 预览时还不知道是否覆盖，未指定版本时按新建返回默认版本
+     *
+     * @param zip    ZIP 字节
+     * @param userId 用户编号
+     * @return 解析结果
+     */
+    AiSkillImportZipPreviewRespVO previewSkillZipImportMy(byte[] zip, Long userId);
+
+    /**
+     * 从 Git 仓库导入【我的】技能：一次性拉取指定分支、子目录下的文件，不保存仓库地址与访问令牌，不做持续同步
+     *
+     * 同名与版本的处理同 {@link #importSkillZipMy(byte[], Long, boolean, boolean)}
+     *
+     * @param importReqVO      仓库信息
+     * @param userId           用户编号
+     * @param updatePermission 是否拥有技能更新权限：只有确实覆盖已有技能时才需要
+     * @return 导入结果，含没有导入的文件
+     */
+    AiSkillImportGitRespVO importSkillGitMy(@Valid AiSkillImportGitReqVO importReqVO, Long userId, boolean updatePermission);
 
     /**
      * 更新【我的】技能
@@ -65,7 +95,7 @@ public interface AiSkillService {
     AiSkillDO validateSkillOwner(Long id, Long userId);
 
     /**
-     * 校验技能对指定用户可读：本人的，或已公开且启用的；审核管理员可读全部
+     * 校验技能对指定用户可读：本人的，或已公开且启用的；审核管理员可读全部。不可读时按不存在处理
      *
      * @param id       编号
      * @param userId   用户编号

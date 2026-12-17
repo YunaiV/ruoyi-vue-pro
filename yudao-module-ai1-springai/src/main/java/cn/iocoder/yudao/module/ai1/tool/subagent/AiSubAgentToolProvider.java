@@ -18,6 +18,8 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +33,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.*;
 import java.util.concurrent.CancellationException;
+import java.util.stream.Collectors;
 
 /**
  * 子 Agent 的工具提供者：提供唯一的 call_agent，把子任务委派给 Agent 配置的子 Agent
@@ -89,7 +92,7 @@ public class AiSubAgentToolProvider implements AiToolProvider {
     public List<ToolCallback> getToolCallbacks(AiToolContext context) {
         // 1. 未开启、未选择、已达最大嵌套深度时不提供
         AiAgentDO agent = context.getAgent();
-        if (!Boolean.TRUE.equals(agent.getSubAgentEnabled()) || CollUtil.isEmpty(agent.getSubAgentIds())
+        if (!agent.getSubAgentEnabled() || CollUtil.isEmpty(agent.getSubAgentIds())
                 || context.getDepth() >= aiProperties.getSession().getSubAgent().getMaxDepth()) {
             return Collections.emptyList();
         }
@@ -110,8 +113,7 @@ public class AiSubAgentToolProvider implements AiToolProvider {
      */
     private Map<String, AiAgentDO> buildCandidates(AiAgentDO agent, Long userId) {
         // 1. 按配置顺序（去重）取开启、对用户可见的子 Agent
-        Map<Long, AiAgentDO> agentMap = new HashMap<>();
-        agentService.getAgentList(agent.getSubAgentIds()).forEach(item -> agentMap.put(item.getId(), item));
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(agent.getSubAgentIds());
         List<AiAgentDO> agents = new ArrayList<>();
         for (Long id : new LinkedHashSet<>(agent.getSubAgentIds())) {
             AiAgentDO item = agentMap.get(id);
@@ -147,15 +149,15 @@ public class AiSubAgentToolProvider implements AiToolProvider {
      */
     static String buildInputSchema(Collection<String> keys) {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put(PARAM_DESCRIPTION, Map.of("type", "string", "description", "任务的简短描述（3~10 个字），用于展示"));
-        properties.put(PARAM_PROMPT, Map.of("type", "string", "description", "交给子 Agent 的完整任务"));
-        properties.put(PARAM_SUBAGENT_TYPE, Map.of("type", "string", "enum", new ArrayList<>(keys),
+        properties.put(PARAM_DESCRIPTION, ImmutableMap.of("type", "string", "description", "任务的简短描述（3~10 个字），用于展示"));
+        properties.put(PARAM_PROMPT, ImmutableMap.of("type", "string", "description", "交给子 Agent 的完整任务"));
+        properties.put(PARAM_SUBAGENT_TYPE, ImmutableMap.of("type", "string", "enum", new ArrayList<>(keys),
                 "description", "执行任务的子 Agent"));
-        properties.put(PARAM_RUN_IN_BACKGROUND, Map.of("type", "boolean", "description", "是否后台执行，默认 false"));
+        properties.put(PARAM_RUN_IN_BACKGROUND, ImmutableMap.of("type", "boolean", "description", "是否后台执行，默认 false"));
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("properties", properties);
-        schema.put("required", List.of(PARAM_DESCRIPTION, PARAM_PROMPT, PARAM_SUBAGENT_TYPE));
+        schema.put("required", ImmutableList.of(PARAM_DESCRIPTION, PARAM_PROMPT, PARAM_SUBAGENT_TYPE));
         schema.put("additionalProperties", false);
         return JsonUtils.toJsonString(schema);
     }
@@ -287,9 +289,9 @@ public class AiSubAgentToolProvider implements AiToolProvider {
         private String claimToolCallId(String toolInput) {
             List<AssistantMessage.ToolCall> toolCalls = context.getCurrentToolCalls().get().stream()
                     .filter(toolCall -> NAME.equals(toolCall.name()) && StrUtil.isNotBlank(toolCall.id())
-                            && !context.getClaimedToolCallIds().contains(toolCall.id())).toList();
+                            && !context.getClaimedToolCallIds().contains(toolCall.id())).collect(Collectors.toList());
             AssistantMessage.ToolCall matched = CollUtil.findOne(toolCalls, toolCall -> ObjUtil.equal(toolCall.arguments(), toolInput));
-            for (AssistantMessage.ToolCall toolCall : matched != null ? List.of(matched) : toolCalls) {
+            for (AssistantMessage.ToolCall toolCall : matched != null ? ImmutableList.of(matched) : toolCalls) {
                 if (context.getClaimedToolCallIds().add(toolCall.id())) {
                     return toolCall.id();
                 }

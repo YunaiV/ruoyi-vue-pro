@@ -43,8 +43,11 @@ public class AiMcpRespVO {
     @Schema(description = "允许的工具名列表；为空表示没有勾选任何工具")
     private List<String> allowedTools;
 
+    @Schema(description = "调用前需要用户确认的工具名列表")
+    private List<String> confirmTools;
+
     @Schema(description = "工具快照：最近一次连通测试列出的工具")
-    private List<AiMcpDO.Tool> snapshotTools;
+    private List<AiMcpDO.Tool> toolSchemas;
 
     @Schema(description = "创建用户编号", example = "1")
     private Long userId;

@@ -19,10 +19,7 @@ public class AiSandboxConfigRespVO {
     @Schema(description = "执行后端，参见 AiSandboxBackendTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer backendType;
 
-    @Schema(description = "容器镜像", example = "python:3.12-slim")
-    private String image;
-
-    @Schema(description = "后端参数")
+    @Schema(description = "后端参数：密码、私钥只在详情中返回给有修改权限的用户")
     private AiSandboxConfigSaveReqVO.BackendConfig backendConfig;
 
     @Schema(description = "工作目录根", example = "/data/ai1-sandbox")
@@ -39,6 +36,18 @@ public class AiSandboxConfigRespVO {
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
+
+    @Schema(description = "是否提供命令执行工具", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean shellEnabled;
+
+    @Schema(description = "是否提供文件读取工具", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean readEnabled;
+
+    @Schema(description = "是否提供文件写入工具", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    private Boolean writeEnabled;
+
+    @Schema(description = "允许执行的命令名；为空表示不限制", example = "[\"python3\", \"ls\"]")
+    private List<String> allowedShellCommands;
 
     @Schema(description = "绑定的 Agent 名称")
     private List<String> agentNames;

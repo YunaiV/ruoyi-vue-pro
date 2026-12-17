@@ -19,7 +19,7 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.midjourney.api.MidjourneyApi;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
@@ -35,6 +35,8 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.volcengine.ark.runtime.service.ArkService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -53,6 +55,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.image.ImageModel;
+import org.springframework.ai.vectorstore.SimpleVectorStore;
 
 import java.util.*;
 
@@ -434,7 +437,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<Wrapper<AiModelDO>> wrapperCaptor = ArgumentCaptor.forClass(Wrapper.class);
         verify(modelMapper).update(any(AiModelDO.class), wrapperCaptor.capture());
         String sqlSet = ((LambdaUpdateWrapper<AiModelDO>) wrapperCaptor.getValue()).getSqlSet();
-        for (String column : List.of("description=", "icon_url=", "temperature=", "context_tokens=", "max_output_tokens=",
+        for (String column : ImmutableList.of("description=", "icon_url=", "temperature=", "top_p=", "top_k=", "context_tokens=", "max_output_tokens=",
                 "input_modalities=", "reasoning_config=")) {
             assertTrue(sqlSet.contains(column), column + " -> " + sqlSet);
         }
@@ -652,10 +655,14 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 与前端表单一致：温度 0~2；输入、输出 Token 上限为正数，不设固定的最大值（各模型差别很大）
         assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setTemperature(2.0).setMaxOutputTokens(393216).setContextTokens(1048576)));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setTemperature(2.1)));
+        // Top-P 0~1，Top-K 不小于 1；都可不填
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setTopP(1.0).setTopK(1)));
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setTopP(1.1)));
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setTopK(0)));
         // 参数校验只拦负数：0 对其它模型类型一直是合法输入；对话模型必须为正数，由服务层按类型校验
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setMaxOutputTokens(-1)));
         assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setType(AiModelTypeEnum.EMBEDDING.getType()).setMaxOutputTokens(0)));
-        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setModel("m".repeat(101))));
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setModel(StrUtil.repeat("m", 101))));
     }
 
     @Test
@@ -960,8 +967,8 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         AiModelDO enabled = buildModel(11L, PROVIDER_ID);
         AiModelDO disabled = buildModel(12L, DISABLED_PROVIDER_ID);
         AiModelDO orphan = buildModel(13L, 99L);
-        when(modelMapper.selectListByStatusAndType(1, null, null)).thenReturn(List.of(disabled, enabled, orphan));
-        when(modelProviderService.getModelProviderList()).thenReturn(List.of(
+        when(modelMapper.selectListByStatusAndType(1, null, null)).thenReturn(ImmutableList.of(disabled, enabled, orphan));
+        when(modelProviderService.getModelProviderList()).thenReturn(ImmutableList.of(
                 buildProvider(PROVIDER_ID, AiPlatformEnum.OPENAI, CommonStatusEnum.ENABLE),
                 buildProvider(DISABLED_PROVIDER_ID, AiPlatformEnum.OPENAI, CommonStatusEnum.DISABLE)));
 
@@ -975,8 +982,8 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         AiModelDO enabled = buildModel(11L, PROVIDER_ID);
         AiModelDO disabled = buildModel(12L, DISABLED_PROVIDER_ID);
         when(modelMapper.selectListByStatusAndType(CommonStatusEnum.ENABLE.getStatus(), AiModelTypeEnum.CHAT.getType(), null))
-                .thenReturn(List.of(disabled, enabled));
-        when(modelProviderService.getModelProviderList()).thenReturn(List.of(
+                .thenReturn(ImmutableList.of(disabled, enabled));
+        when(modelProviderService.getModelProviderList()).thenReturn(ImmutableList.of(
                 buildProvider(PROVIDER_ID, AiPlatformEnum.OPENAI, CommonStatusEnum.ENABLE),
                 buildProvider(DISABLED_PROVIDER_ID, AiPlatformEnum.OPENAI, CommonStatusEnum.DISABLE)));
 
@@ -986,8 +993,8 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testGetRequiredDefaultModel_onlyDisabledProvider() {
         when(modelMapper.selectListByStatusAndType(CommonStatusEnum.ENABLE.getStatus(), AiModelTypeEnum.CHAT.getType(), null))
-                .thenReturn(List.of(buildModel(12L, DISABLED_PROVIDER_ID)));
-        when(modelProviderService.getModelProviderList()).thenReturn(List.of(
+                .thenReturn(ImmutableList.of(buildModel(12L, DISABLED_PROVIDER_ID)));
+        when(modelProviderService.getModelProviderList()).thenReturn(ImmutableList.of(
                 buildProvider(DISABLED_PROVIDER_ID, AiPlatformEnum.OPENAI, CommonStatusEnum.DISABLE)));
 
         assertServiceException(() -> modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType()),
@@ -1065,7 +1072,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         when(modelProviderService.validateModelProvider(PROVIDER_ID)).thenReturn(buildProvider(PROVIDER_ID,
                 AiPlatformEnum.OPENAI, CommonStatusEnum.ENABLE));
 
-        assertServiceException(() -> modelService.getOrCreateVectorStore(11L, Map.of()), MODEL_USE_TYPE_ERROR);
+        assertServiceException(() -> modelService.getOrCreateVectorStore(11L, ImmutableMap.of()), MODEL_USE_TYPE_ERROR);
         verifyNoInteractions(modelFactory);
     }
 
@@ -1076,9 +1083,12 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         when(modelProviderService.validateModelProvider(PROVIDER_ID)).thenReturn(buildProvider(PROVIDER_ID,
                 AiPlatformEnum.OPENAI, CommonStatusEnum.ENABLE));
 
-        modelService.getOrCreateVectorStore(11L, Map.of());
+        modelService.getOrCreateVectorStore(11L, ImmutableMap.of());
 
         verify(modelFactory).getOrCreateEmbeddingModel(any(), any(), any(), any(), eq("m11"));
+        // 本地向量文件按模型编号隔离
+        verify(modelFactory).getOrCreateVectorStore(eq(SimpleVectorStore.class), eq(11L), eq(AiPlatformEnum.OPENAI),
+                eq("m11"), any(), any());
     }
 
     // ========== 绘图模型 ==========
@@ -1296,12 +1306,12 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         AiModelProviderDO provider = randomPojo(AiModelProviderDO.class, o -> o.setPlatform(AiPlatformEnum.MINIMAX.getPlatform()));
         // mock 方法（modelFactory）
-        AiSpeechModel speechModel = mock(AiSpeechModel.class);
+        AiTextToSpeechModel speechModel = mock(AiTextToSpeechModel.class);
         when(modelFactory.getOrCreateTextToSpeechModel(eq(AiPlatformEnum.MINIMAX), eq(provider.getApiKey()),
                 eq(provider.getUrl()), eq("speech-2.8-hd"))).thenReturn(speechModel);
 
         // 调用
-        AiSpeechModel result = modelService.getTextToSpeechModel(provider, "speech-2.8-hd");
+        AiTextToSpeechModel result = modelService.getTextToSpeechModel(provider, "speech-2.8-hd");
         // 断言：按密钥的平台、地址创建，模型标识绑定在返回的对象上
         assertSame(speechModel, result);
     }
@@ -1340,7 +1350,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
         when(chatModel.call(any(Prompt.class))).thenReturn(
-                new ChatResponse(List.of(new Generation(new AssistantMessage("pong")))));
+                new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage("pong")))));
         when(modelFactory.getOrCreateChatModel(eq(AiPlatformEnum.OPENAI), eq(API_KEY), anyString(), any(), isNull()))
                 .thenReturn(chatModel);
 
@@ -1390,7 +1400,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         RerankModel rerankModel = mock(RerankModel.class);
         when(modelFactory.getOrCreateRerankModel(eq(AiPlatformEnum.OPENAI), eq(provider.getApiKey()), eq(provider.getUrl()),
                 eq(provider.getHeaders()), eq("test-model"))).thenReturn(rerankModel);
-        doReturn(new RerankResponse(List.of(
+        doReturn(new RerankResponse(ImmutableList.of(
                 DocumentWithScore.builder().withDocument(new Document("甲")).withScore(0.9D).build(),
                 DocumentWithScore.builder().withDocument(new Document("乙")).withScore(0.1D).build())))
                 .when(rerankModel).call(any(RerankRequest.class));
@@ -1490,7 +1500,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     private AiModelProviderDO mockProvider(Long providerId, AiPlatformEnum platform) {
         AiModelProviderDO provider = buildProvider(providerId, platform, CommonStatusEnum.ENABLE)
-                .setHeaders(Map.of("X-Session", "{session}"));
+                .setHeaders(ImmutableMap.of("X-Session", "{session}"));
         when(modelProviderService.validateModelProvider(eq(providerId))).thenReturn(provider);
         return provider;
     }
@@ -1596,16 +1606,16 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     private static AiModelDO.ReasoningConfig buildReasoningConfig() {
         List<AiModelDO.ReasoningLevel> levels = new ArrayList<>();
-        levels.add(new AiModelDO.ReasoningLevel("off", Map.of("thinking", Map.of("type", "disabled"))));
+        levels.add(new AiModelDO.ReasoningLevel("off", ImmutableMap.of("thinking", ImmutableMap.of("type", "disabled"))));
         levels.add(new AiModelDO.ReasoningLevel("high",
-                Map.of("thinking", Map.of("type", "enabled"), "reasoning_effort", "high")));
+                ImmutableMap.of("thinking", ImmutableMap.of("type", "enabled"), "reasoning_effort", "high")));
         return new AiModelDO.ReasoningConfig(levels, "high");
     }
 
     private static AiModelSaveReqVO.ReasoningConfig buildReasoningConfigReqVO() {
         return buildReasoningConfigReqVO("high",
-                buildReasoningLevelReqVO("off", Map.of("thinking", Map.of("type", "disabled"))),
-                buildReasoningLevelReqVO("high", Map.of("thinking", Map.of("type", "enabled"), "reasoning_effort", "high")));
+                buildReasoningLevelReqVO("off", ImmutableMap.of("thinking", ImmutableMap.of("type", "disabled"))),
+                buildReasoningLevelReqVO("high", ImmutableMap.of("thinking", ImmutableMap.of("type", "enabled"), "reasoning_effort", "high")));
     }
 
     private static AiModelSaveReqVO.ReasoningConfig buildReasoningConfigReqVO(String defaultLevel,

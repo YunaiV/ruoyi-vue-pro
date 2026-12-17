@@ -1,0 +1,82 @@
+{
+  "name" : "01-text-only",
+  "description" : "只有正文：多个增量合并为一个 text 分块，用量来自单轮",
+  "rounds" : [ {
+    "text" : [ "你", "好", "，有什么可以帮你？" ],
+    "inputTokens" : 12,
+    "outputTokens" : 7
+  } ],
+  "expect" : {
+    "requests" : [ [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    } ] ],
+    "requestTools" : [ [ ] ],
+    "events" : [ {
+      "type" : "ping",
+      "data" : "\"\""
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "你"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "好"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "text",
+        "text" : "，有什么可以帮你？"
+      }
+    }, {
+      "type" : "usage",
+      "data" : {
+        "modelId" : 2,
+        "model" : "gpt-4o",
+        "inputTokens" : 12,
+        "outputTokens" : 7,
+        "totalTokens" : 19
+      }
+    }, {
+      "type" : "done",
+      "data" : {
+        "status" : 1
+      }
+    } ],
+    "message" : {
+      "id" : 1024,
+      "status" : 1,
+      "parts" : [ {
+        "id" : "p1",
+        "type" : "text",
+        "text" : "你好，有什么可以帮你？"
+      } ],
+      "chunkIds" : [ ],
+      "webSearchPages" : [ ],
+      "modelId" : 2,
+      "model" : "gpt-4o",
+      "inputTokens" : 12,
+      "outputTokens" : 7,
+      "totalTokens" : 19
+    },
+    "requestLog" : {
+      "count" : 1,
+      "status" : 20,
+      "inputTokens" : 12,
+      "outputTokens" : 7,
+      "totalTokens" : 19
+    },
+    "toolExecutions" : { }
+  }
+}

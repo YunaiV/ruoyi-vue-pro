@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTt
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
 import com.alibaba.cloud.ai.model.RerankModel;
 import com.volcengine.ark.runtime.service.ArkService;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -119,7 +119,7 @@ public interface AiModelFactory {
     SunoApi getOrCreateSunoApi(String apiKey, String url);
 
     /**
-     * 基于指定配置，获得语音合成的 AiSpeechModel 对象：阿里云（通义）、MiniMax、字节跳动（豆包）、百度、腾讯云、DeepSeek
+     * 基于指定配置，获得语音合成的 AiTextToSpeechModel 对象：阿里云（通义）、MiniMax、字节跳动（豆包）、百度、腾讯云、DeepSeek
      *
      * 如果不存在，则进行创建。模型在创建时绑定，请求不能切换
      *
@@ -127,9 +127,9 @@ public interface AiModelFactory {
      * @param apiKey API KEY
      * @param url API URL，允许空（使用平台默认地址）
      * @param model 模型标识
-     * @return AiSpeechModel 对象
+     * @return AiTextToSpeechModel 对象
      */
-    AiSpeechModel getOrCreateTextToSpeechModel(AiPlatformEnum platform, String apiKey, String url, String model);
+    AiTextToSpeechModel getOrCreateTextToSpeechModel(AiPlatformEnum platform, String apiKey, String url, String model);
 
     /**
      * 基于指定配置，获得语音识别的 TranscriptionModel 对象：DeepSeek、阿里云、腾讯云、百度
@@ -219,11 +219,15 @@ public interface AiModelFactory {
      * 如果不存在，则进行创建
      *
      * @param type           向量存储类型
+     * @param modelId        模型编号：本地文件持久化（SimpleVectorStore）按它隔离，密钥等配置变化后仍使用同一份数据
+     * @param platform       平台
+     * @param model          模型标识
      * @param embeddingModel 向量模型
      * @param metadataFields 元数据字段
      * @return VectorStore 对象
      */
-    VectorStore getOrCreateVectorStore(Class<? extends VectorStore> type,
+    VectorStore getOrCreateVectorStore(Class<? extends VectorStore> type, Long modelId,
+                                       AiPlatformEnum platform, String model,
                                        EmbeddingModel embeddingModel,
                                        Map<String, Class<?>> metadataFields);
 

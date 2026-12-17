@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import jakarta.validation.Valid;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.model.ChatModel;
 import com.alibaba.cloud.ai.model.RerankModel;
@@ -199,13 +199,13 @@ public interface AiModelService {
     SunoApi getSunoApi(AiModelProviderDO provider);
 
     /**
-     * 获得 AiSpeechModel 对象
+     * 获得 AiTextToSpeechModel 对象
      *
      * @param provider 模型供应商
      * @param model 模型标识
-     * @return AiSpeechModel 对象
+     * @return AiTextToSpeechModel 对象
      */
-    AiSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model);
+    AiTextToSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model);
 
     /**
      * 获得语音识别的 TranscriptionModel 对象

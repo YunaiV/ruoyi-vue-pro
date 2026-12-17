@@ -131,6 +131,11 @@ public class AiWorkflowKnowledgeNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals(60, handler.getTimeoutSeconds(context("{\"timeoutSeconds\":60}").getNode()));
         assertEquals(0, handler.getMaxRetries(context("{}").getNode()));
         assertEquals(2, handler.getMaxRetries(context("{\"maxRetries\":2}").getNode()));
+        // 绕过校验的配置：按校验器的上下界归一
+        assertEquals(60, handler.getTimeoutSeconds(context("{\"timeoutSeconds\":9999}").getNode()));
+        assertEquals(1, handler.getTimeoutSeconds(context("{\"timeoutSeconds\":0}").getNode()));
+        assertEquals(2, handler.getMaxRetries(context("{\"maxRetries\":9}").getNode()));
+        assertEquals(0, handler.getMaxRetries(context("{\"maxRetries\":-1}").getNode()));
     }
 
     private static AiKnowledgeChunkSearchRespVO.Item item(Long chunkId, Long documentId, String documentName,

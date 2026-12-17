@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.*;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
@@ -13,6 +14,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxInstanceDO;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import com.google.common.collect.ImmutableList;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,9 +43,11 @@ public class AiSandboxController {
     private AiSandboxInstanceService sandboxInstanceService;
     @Resource
     private AiAgentService agentService;
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
     @PostMapping("/create")
-    @Operation(summary = "新增沙箱配置", description = "支持 Docker、Runner（宿主机执行，需部署开启）；新增默认关闭，开启前需选择可用用户")
+    @Operation(summary = "新增沙箱配置", description = "支持 Docker、本机 Runner、远程 Runner（Runner 需部署开启）；新增默认关闭，开启前需选择可用用户")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:create')")
     public CommonResult<Long> createSandboxConfig(@Valid @RequestBody AiSandboxConfigSaveReqVO createReqVO) {
         return success(sandboxConfigService.createSandboxConfig(createReqVO));
@@ -78,23 +82,28 @@ public class AiSandboxController {
     }
 
     @PostMapping("/test")
-    @Operation(summary = "按表单测试沙箱配置", description = "校验工作目录根存在且可写，用临时容器验证镜像可启动、/workspace 可读写；不保存配置")
+    @Operation(summary = "按表单测试沙箱配置", description = "校验工作目录根存在且可写；Docker 用临时容器验证镜像与 /workspace 读写，"
+            + "远程 Runner 按主机指纹连接远程主机；不保存配置，也不沿用已保存的密码、私钥")
     @PreAuthorize("@ss.hasAnyPermissions('ai1:sandbox:create', 'ai1:sandbox:update')")
     public CommonResult<AiSandboxConfigTestRespVO> testSandboxConfig(@Valid @RequestBody AiSandboxConfigSaveReqVO reqVO) {
         return success(sandboxConfigService.testSandboxConfig(reqVO));
     }
 
     @GetMapping("/get")
-    @Operation(summary = "查询沙箱配置")
+    @Operation(summary = "查询沙箱配置", description = "密码、私钥只返回给有修改权限的用户，用于编辑时回显")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
     public CommonResult<AiSandboxConfigRespVO> getSandboxConfig(@RequestParam("id") Long id) {
         AiSandboxConfigDO config = sandboxConfigService.getSandboxConfig(id);
-        return success(BeanUtils.toBean(config, AiSandboxConfigRespVO.class));
+        AiSandboxConfigRespVO respVO = BeanUtils.toBean(config, AiSandboxConfigRespVO.class);
+        if (!securityFrameworkService.hasPermission("ai1:sandbox:update")) {
+            clearCredential(respVO);
+        }
+        return success(respVO);
     }
 
     @GetMapping("/page")
-    @Operation(summary = "查询沙箱配置分页", description = "附带绑定的 Agent 名称、未回收的容器数量")
+    @Operation(summary = "查询沙箱配置分页", description = "附带绑定的 Agent 名称、未回收的容器数量；不返回密码、私钥")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
     public CommonResult<PageResult<AiSandboxConfigRespVO>> getSandboxConfigPage(@Validated AiSandboxConfigPageReqVO pageReqVO) {
         PageResult<AiSandboxConfigDO> pageResult = sandboxConfigService.getSandboxConfigPage(pageReqVO);
@@ -105,9 +114,9 @@ public class AiSandboxController {
         List<AiAgentDO> agents = agentService.getAgentListBySandboxConfigIds(ids);
         Map<Long, List<AiSandboxInstanceDO>> activeInstanceMap = convertMultiMap(
                 sandboxInstanceService.getUnrecycledSandboxInstanceList(ids), AiSandboxInstanceDO::getSandboxConfigId);
-        return success(new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiSandboxConfigRespVO.class, config -> config
+        return success(new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiSandboxConfigRespVO.class, config -> clearCredential(config)
                 .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> config.getId().equals(agent.getSandboxConfigId())))
-                .setActiveInstanceCount((long) activeInstanceMap.getOrDefault(config.getId(), List.of()).size())),
+                .setActiveInstanceCount((long) activeInstanceMap.getOrDefault(config.getId(), ImmutableList.of()).size())),
                 pageResult.getTotal()));
     }
 
@@ -124,6 +133,16 @@ public class AiSandboxController {
     public CommonResult<List<AiSandboxConfigRespVO>> getUsableSandboxConfigSimpleList() {
         return success(convertList(sandboxConfigService.getUsableSandboxConfigList(getLoginUserId()), config -> new AiSandboxConfigRespVO()
                 .setId(config.getId()).setName(config.getName()).setBackendType(config.getBackendType()).setStatus(config.getStatus())));
+    }
+
+    /**
+     * 清除远程 Runner 的密码、私钥：分页列表、无修改权限的详情不返回
+     */
+    private static AiSandboxConfigRespVO clearCredential(AiSandboxConfigRespVO respVO) {
+        if (respVO != null && respVO.getBackendConfig() != null) {
+            respVO.getBackendConfig().setPassword(null).setPrivateKey(null);
+        }
+        return respVO;
     }
 
 }

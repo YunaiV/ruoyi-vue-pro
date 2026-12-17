@@ -22,6 +22,15 @@ public class AiWorkflowRunPageReqVO extends PageParam {
     @InEnum(AiWorkflowRunStatusEnum.class)
     private Integer status;
 
+    @Schema(description = "是否草稿调试：true 只查草稿调试，false 只查正式运行", example = "false")
+    private Boolean debug;
+
+    @Schema(description = "版本号：只查该版本的正式运行", example = "3")
+    private Integer version;
+
+    @Schema(description = "触发用户编号", hidden = true)
+    private Long userId;
+
     @Schema(description = "开始时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] startTime;

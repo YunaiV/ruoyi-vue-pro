@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -97,10 +96,8 @@ public class AiUsageController {
             return list;
         }
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, AiUsageDetailRespVO::getUserId));
-        Map<Long, AiAgentDO> agentMap = convertMap(agentService.getAgentList(
-                convertSet(list, AiUsageDetailRespVO::getAgentId)), AiAgentDO::getId);
-        Map<Long, AiModelDO> modelMap = convertMap(modelService.getModelList(
-                convertSet(list, AiUsageDetailRespVO::getModelId)), AiModelDO::getId);
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(convertSet(list, AiUsageDetailRespVO::getAgentId));
+        Map<Long, AiModelDO> modelMap = modelService.getModelMap(convertSet(list, AiUsageDetailRespVO::getModelId));
         list.forEach(item -> {
             MapUtils.findAndThen(userMap, item.getUserId(), user -> item.setUserNickname(user.getNickname()));
             MapUtils.findAndThen(agentMap, item.getAgentId(), agent -> item.setAgentName(agent.getName()));

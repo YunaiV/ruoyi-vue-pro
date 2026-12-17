@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolConfirmStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -280,15 +281,21 @@ public class AiSessionMessageDO extends TenantBaseDO {
          * 结束时间，毫秒时间戳；结果未知时为空
          */
         private Long endTime;
+        /**
+         * 确认状态，只有调用前需要用户确认的工具才有值
+         *
+         * 枚举 {@link AiSessionMessageToolConfirmStatusEnum}
+         */
+        private Integer confirmStatus;
 
         // ========== 结构化数据：不经入参、结果的通用裁剪，各自有长度预算 ==========
 
         /**
-         * 提问，仅 ask_question 使用
+         * 提问，或调用前的用户确认：ask_question、调用前需要用户确认的工具使用
          */
         private Ask ask;
         /**
-         * 计划清单的快照，仅 todo_write 使用
+         * 任务清单的快照，仅 todo_write 使用
          */
         private List<Todo> todos;
         /**
@@ -356,9 +363,10 @@ public class AiSessionMessageDO extends TenantBaseDO {
     }
 
     /**
-     * ask_question 的提问：题目与原始调用，以及用户的回答
+     * 需要用户处理后才能继续的工具调用：ask_question 的提问（题目与回答），或调用前需要用户确认的工具（{@link #confirm}）
      *
-     * 原始调用（toolCallId、toolName、arguments）来自模型响应，用于回答后按原 tool call 续接，不能用分块编号代替
+     * 1. 登记后本轮回复结束，暂停状态随分块保存在库里；用户回答、确认后，另起续接占位按原 tool call 继续
+     * 2. 原始调用（toolCallId、toolName、arguments）来自模型响应，用于续接时按原 tool call 回放，不能用分块编号代替
      */
     @Data
     @NoArgsConstructor
@@ -389,13 +397,35 @@ public class AiSessionMessageDO extends TenantBaseDO {
          */
         private List<AskAnswer> answers;
         /**
-         * 回答时间，毫秒时间戳
+         * 回答、确认的时间，毫秒时间戳
          */
         private Long answerTime;
         /**
-         * 续接的助手消息编号：回答时创建，投递失败后按它恢复同一占位
+         * 续接的助手消息编号：回答、确认时创建，投递失败后按它恢复同一占位
          */
         private Long continuationMessageId;
+
+        // ========== 工具调用前的用户确认：没有题目与回答 ==========
+
+        /**
+         * 是否为工具调用前的用户确认
+         */
+        private Boolean confirm;
+        /**
+         * 用户的决定：为空时待确认，true 已允许，false 已拒绝；决定后不再改写
+         */
+        private Boolean approved;
+        /**
+         * 已允许的工具开始执行的时间，毫秒时间戳：续接任务执行工具之前写入，同一次调用至多执行一次
+         */
+        private Long executeTime;
+        /**
+         * 已允许的工具返回给模型的结果，执行失败时是错误说明：续接与之后的历史回放按它还原，不重复执行
+         *
+         * 仅服务端使用：下发前端、结果流前去掉，见 AiAskQuestionUtils#removeResponsesItems；不参与 toString，不写日志
+         */
+        @ToString.Exclude
+        private String result;
 
         // TODO @yunai：看看后续还有什么好的办法。
         /**
@@ -533,7 +563,7 @@ public class AiSessionMessageDO extends TenantBaseDO {
     }
 
     /**
-     * todo_write 的计划项
+     * todo_write 的任务项
      */
     @Data
     @NoArgsConstructor

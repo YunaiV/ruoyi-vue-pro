@@ -2,12 +2,29 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.errors.TransportException;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectIdRef;
+import org.eclipse.jgit.lib.Ref;
+import org.eclipse.jgit.lib.SymbolicRef;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -19,13 +36,18 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_IMPORT_
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * {@link AiSkillUtils} 的单元测试类
+ * {@link AiSkillUtils} 的单元测试类：Git 拉取用本地建出的仓库验证读取，不访问网络
  *
  * @author 芋道源码
  */
 public class AiSkillUtilsTest {
 
     private static final String SKILL_MD = "---\nname: Order-Analysis\ndescription: 订单统计口径\n---\n\n# 订单统计\n";
+    private static final String GIT_SKILL_MD = "---\nname: sql-daily-report\ndescription: 生成日报\n---\n# 正文\n";
+    private static final String GIT_BRANCH = Constants.R_HEADS + "main";
+
+    @TempDir
+    private Path tempDir;
 
     @Test
     public void testParse_root() throws IOException {
@@ -50,6 +72,45 @@ public class AiSkillUtilsTest {
         AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip);
         // 断言：去掉包裹目录，忽略元数据
         assertEquals(Arrays.asList("SKILL.md", "scripts/run.txt"),
+                parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testParse_wrappedWithEmptyDirectory() throws IOException {
+        // 调用：包裹目录下带显式的空目录
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("pkg/", "", "pkg/SKILL.md", SKILL_MD,
+                "pkg/empty/", "")));
+        // 断言：空目录同样去掉包裹目录
+        assertEquals(Collections.singletonList("empty"), parsed.directories());
+        assertEquals(Collections.singletonList("SKILL.md"),
+                parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testParse_emptyDirectoryOutsideWrapper() throws IOException {
+        // 空目录 other/ 不在 pkg 里：不是单一包裹目录，不去包裹，根级没有 SKILL.md
+        assertInvalid(zip(entries("pkg/SKILL.md", SKILL_MD, "other/", "")), "根级必须有 SKILL.md");
+    }
+
+    @Test
+    public void testParse_emptyDirectoryParents() throws IOException {
+        // 调用：只有显式的空目录 a/b/，没有 a/
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("SKILL.md", SKILL_MD, "a/b/", "")));
+        // 断言：补齐上级目录 a，且排在 a/b 前面
+        assertEquals(Arrays.asList("a", "a/b"), parsed.directories());
+    }
+
+    @Test
+    public void testParse_paddedName() throws IOException {
+        // 文件、目录名称首尾有空白
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, " guide.md", "x")), "首尾不能有空白");
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, "reference/ guide.md", "x")), "首尾不能有空白");
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, "reference /guide.md", "x")), "首尾不能有空白");
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, " docs/", "")), "首尾不能有空白");
+        // 中间有空白、带冒号的名称仍然允许
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("SKILL.md", SKILL_MD,
+                "reference/my guide.md", "x", "reference/a:guide.md", "y")));
+        assertEquals(Arrays.asList("SKILL.md", "reference/a:guide.md", "reference/my guide.md"),
                 parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
     }
 
@@ -171,6 +232,232 @@ public class AiSkillUtilsTest {
         assertInvalid(zip, "符号链接");
     }
 
+    @Test
+    public void testParse_version() throws IOException {
+        // 头信息里写了 version
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("SKILL.md",
+                "---\nname: order-analysis\ndescription: 订单统计\nversion: \"1.2.0\"\n---\n")));
+        assertEquals("1.2.0", parsed.version());
+        // 没有写、或过长：不取
+        assertNull(AiSkillUtils.parseZip(zip(entries("SKILL.md", SKILL_MD))).version());
+        assertNull(AiSkillUtils.parseZip(zip(entries("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\nversion: "
+                + StrUtil.repeat('1', 33) + "\n---\n"))).version());
+    }
+
+    @Test
+    public void testParseFiles_success() {
+        // 准备参数：带一个系统元数据文件
+        Map<String, byte[]> files = files("SKILL.md", SKILL_MD, "reference/deep/a.json", "{}",
+                "reference/guide.md", "# 指南", "reference/.DS_Store", "junk");
+
+        // 调用
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseFiles(files);
+        // 断言：目录由文件路径推出，元数据忽略
+        assertEquals("Order-Analysis", parsed.name());
+        assertEquals("订单统计口径", parsed.description());
+        assertNull(parsed.version());
+        assertEquals(Arrays.asList("reference", "reference/deep"), parsed.directories());
+        assertEquals(Arrays.asList("SKILL.md", "reference/deep/a.json", "reference/guide.md"),
+                parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testParseFiles_invalid() {
+        // 目录下没有 SKILL.md
+        assertFilesInvalid(files("README.md", "# 说明"), "该目录下必须有 SKILL.md");
+        // 类型不支持的文件应由调用方先去掉，传进来时拒绝
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "scripts/run.py", "print(1)"), "类型不支持");
+        // 路径不合法、层级过深
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "../evil.md", "x"), "不合法");
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "a/b/c/d/e/f/g.md", "x"), "目录层级不能超过");
+        // 文件、目录名称首尾有空白
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "reference/ guide.md", "x"), "首尾不能有空白");
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, " reference/guide.md", "x"), "首尾不能有空白");
+        // 仅大小写不同
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "a.md", "x", "A.md", "y"), "仅大小写不同");
+        // 单个文件、合计、数量超限
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "big.md", StrUtil.repeat('a', AiSkillUtils.FILE_SIZE_MAX + 1)),
+                "不能超过 256 KB");
+        Map<String, byte[]> many = files("SKILL.md", SKILL_MD);
+        for (int i = 0; i < 9; i++) {
+            many.put("f" + i + ".md", StrUtil.repeat('a', AiSkillUtils.FILE_SIZE_MAX).getBytes(StandardCharsets.UTF_8));
+        }
+        assertFilesInvalid(many, "文件合计不能超过 2 MB");
+        Map<String, byte[]> count = files("SKILL.md", SKILL_MD);
+        for (int i = 0; i < AiSkillUtils.ENTRY_COUNT_MAX; i++) {
+            count.put("f" + i + ".md", "x".getBytes(StandardCharsets.UTF_8));
+        }
+        assertFilesInvalid(count, "文件数不能超过 200 个");
+        // 不是 UTF-8 文本
+        Map<String, byte[]> binary = files("SKILL.md", SKILL_MD);
+        binary.put("a.md", new byte[]{(byte) 0xFF, (byte) 0xFE, 0x00});
+        assertFilesInvalid(binary, "不是 UTF-8 编码");
+    }
+
+    @Test
+    public void testIsFileTypeSupported() {
+        assertTrue(AiSkillUtils.isFileTypeSupported("SKILL.md"));
+        assertTrue(AiSkillUtils.isFileTypeSupported("reference/Data.CSV"));
+        assertFalse(AiSkillUtils.isFileTypeSupported("scripts/run.py"));
+        assertFalse(AiSkillUtils.isFileTypeSupported("LICENSE"));
+    }
+
+    @Test
+    public void testValidateGitUrl() {
+        assertEquals("https://github.com/yudaocode/ai-skills.git",
+                AiSkillUtils.validateGitUrl(" https://github.com/yudaocode/ai-skills.git "));
+        assertEquals("http://gitlab.local:8080/a/b.git", AiSkillUtils.validateGitUrl("http://gitlab.local:8080/a/b.git"));
+        // 只支持 http / https
+        for (String url : Arrays.asList("file:///etc/passwd", "ssh://git@github.com/a/b.git", "git@github.com:a/b.git",
+                "git://github.com/a/b.git", "ext::sh -c id", "/tmp/repo", "")) {
+            ServiceException ex = assertThrows(ServiceException.class, () -> AiSkillUtils.validateGitUrl(url), url);
+            assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        }
+        // 缺少主机名、携带用户名密码
+        assertGitUrlInvalid("https:///a/b.git", "缺少主机名");
+        assertGitUrlInvalid("https://user:token@github.com/a/b.git", "不允许携带用户名、密码");
+        assertGitUrlInvalid("https://token@github.com/a/b.git", "不允许携带用户名、密码");
+    }
+
+    @Test
+    public void testNormalizeGitDirectory() {
+        assertEquals("", AiSkillUtils.normalizeGitDirectory(null));
+        assertEquals("", AiSkillUtils.normalizeGitDirectory(" / "));
+        assertEquals("skills/sql-daily-report", AiSkillUtils.normalizeGitDirectory("/skills/sql-daily-report/"));
+        for (String directory : Arrays.asList("../a", "a/../b", "a//b", "a/./b", "a\\b")) {
+            ServiceException ex = assertThrows(ServiceException.class,
+                    () -> AiSkillUtils.normalizeGitDirectory(directory), directory);
+            assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        }
+    }
+
+    @Test
+    public void testReadGitFiles_directory() throws Exception {
+        try (Git git = initGitRepository()) {
+            // 调用：读取子目录
+            AiSkillUtils.GitFetchResult result = AiSkillUtils.readGitFiles(git.getRepository(), GIT_BRANCH,
+                    "skills/sql-daily-report");
+            // 断言：路径相对子目录；脚本、图片、符号链接跳过并列出；以 . 开头的不导入也不列出
+            assertEquals(Arrays.asList("SKILL.md", "reference/schema.md", "scripts/readme.txt"),
+                    new ArrayList<>(result.files().keySet()));
+            assertEquals(GIT_SKILL_MD, new String(result.files().get("SKILL.md"), StandardCharsets.UTF_8));
+            assertEquals(3, result.skippedCount());
+            assertEquals(Arrays.asList("assets/logo.png", "link.md", "scripts/run_sql.py"), result.skippedPaths());
+            // 断言：读出的文件可以直接解析
+            assertEquals("sql-daily-report", AiSkillUtils.parseFiles(result.files()).name());
+        }
+    }
+
+    @Test
+    public void testReadGitFiles_root() throws Exception {
+        try (Git git = initGitRepository()) {
+            // 调用：读取仓库根目录
+            AiSkillUtils.GitFetchResult result = AiSkillUtils.readGitFiles(git.getRepository(), GIT_BRANCH, "");
+            // 断言：包含全部目录下允许的文件
+            assertEquals(Arrays.asList("README.md", "skills/sql-daily-report/SKILL.md",
+                            "skills/sql-daily-report/reference/schema.md", "skills/sql-daily-report/scripts/readme.txt"),
+                    new ArrayList<>(result.files().keySet()));
+        }
+    }
+
+    @Test
+    public void testReadGitFiles_invalid() throws Exception {
+        try (Git git = initGitRepository()) {
+            // 子目录不存在、是文件
+            assertGitInvalid(() -> AiSkillUtils.readGitFiles(git.getRepository(), GIT_BRANCH, "skills/none"), "子目录(skills/none)不存在");
+            assertGitInvalid(() -> AiSkillUtils.readGitFiles(git.getRepository(), GIT_BRANCH, "README.md"), "子目录(README.md)不存在");
+            // 分支上没有提交
+            assertGitInvalid(() -> AiSkillUtils.readGitFiles(git.getRepository(), Constants.R_HEADS + "none", ""), "分支上没有提交");
+
+            // 单个文件超限：不读入内存，直接拒绝
+            write("skills/sql-daily-report/reference/big.md", StrUtil.repeat('a', AiSkillUtils.FILE_SIZE_MAX + 1));
+            commit(git);
+            assertGitInvalid(() -> AiSkillUtils.readGitFiles(git.getRepository(), GIT_BRANCH, "skills/sql-daily-report"),
+                    "文件(reference/big.md)不能超过 256 KB");
+        }
+    }
+
+    @Test
+    public void testReadGitFiles_countExceed() throws Exception {
+        try (Git git = initGitRepository()) {
+            // 准备数据：目录下的文件数超过上限
+            for (int i = 0; i <= AiSkillUtils.ENTRY_COUNT_MAX; i++) {
+                write("many/f" + i + ".md", "x");
+            }
+            commit(git);
+
+            // 调用，并断言异常
+            assertGitInvalid(() -> AiSkillUtils.readGitFiles(git.getRepository(), GIT_BRANCH, "many"), "文件数不能超过 200 个");
+        }
+    }
+
+    @Test
+    public void testResolveGitBranchRef() {
+        Map<String, Ref> refs = new HashMap<>();
+        Ref develop = ref(Constants.R_HEADS + "develop");
+        refs.put(develop.getName(), develop);
+        refs.put(Constants.R_HEADS + "master", ref(Constants.R_HEADS + "master"));
+        // 填了分支：必须存在
+        assertEquals(Constants.R_HEADS + "develop", AiSkillUtils.resolveGitBranchRef(refs, "develop"));
+        assertGitInvalid(() -> AiSkillUtils.resolveGitBranchRef(refs, "none"), "分支(none)不存在");
+        // 没有填：远端没有给出 HEAD 的指向时，依次尝试 main、master
+        assertEquals(Constants.R_HEADS + "master", AiSkillUtils.resolveGitBranchRef(refs, null));
+        // 没有填：取 HEAD 指向的分支
+        refs.put(Constants.HEAD, new SymbolicRef(Constants.HEAD, develop));
+        assertEquals(Constants.R_HEADS + "develop", AiSkillUtils.resolveGitBranchRef(refs, null));
+        // 没有可用的分支
+        assertGitInvalid(() -> AiSkillUtils.resolveGitBranchRef(new HashMap<>(), null), "没有找到仓库的默认分支");
+    }
+
+    @Test
+    public void testBuildGitFailReason() {
+        assertEquals("无法解析仓库地址的主机名", AiSkillUtils.buildGitFailReason(
+                new TransportException("https://none.example/a.git: cannot open git-upload-pack", new UnknownHostException("none.example"))));
+        assertEquals("连接仓库超时", AiSkillUtils.buildGitFailReason(new IOException(new SocketTimeoutException("Read timed out"))));
+        assertEquals("无法连接仓库地址", AiSkillUtils.buildGitFailReason(new IOException(new ConnectException("Connection refused"))));
+        assertTrue(AiSkillUtils.buildGitFailReason(new TransportException("https://git.example/a.git: not authorized"))
+                .contains("没有权限访问仓库"));
+        assertTrue(AiSkillUtils.buildGitFailReason(new TransportException(
+                "https://git.example/a.git: Authentication is required but no CredentialsProvider has been registered"))
+                .contains("没有权限访问仓库"));
+        assertEquals("仓库不存在，或没有权限访问",
+                AiSkillUtils.buildGitFailReason(new TransportException("https://git.example/a.git not found")));
+        // 其它原因：不回显原始报错
+        String reason = AiSkillUtils.buildGitFailReason(new IllegalStateException("internal detail 10.0.0.8"));
+        assertFalse(reason.contains("10.0.0.8"));
+    }
+
+    @Test
+    public void testFetchGit_invalidParam() {
+        // 地址、子目录、分支不正确时，不发起任何网络请求
+        assertGitInvalid(() -> AiSkillUtils.fetchGit("file:///tmp/repo", null, null, null), "只支持 http / https");
+        assertGitInvalid(() -> AiSkillUtils.fetchGit("https://git.example/a.git", null, "../x", null), "子目录(../x)不正确");
+        assertGitInvalid(() -> AiSkillUtils.fetchGit("https://git.example/a.git", "a..b", null, null), "分支(a..b)不正确");
+        // 填写访问令牌时只允许 https，避免令牌被明文发送
+        assertGitInvalid(() -> AiSkillUtils.fetchGit("http://gitlab.local/a.git", null, null, "glpat-xxx"), "只支持 https");
+        assertGitInvalid(() -> AiSkillUtils.fetchGit("HTTP://gitlab.local/a.git", null, null, " glpat-xxx "), "只支持 https");
+    }
+
+    private static Map<String, byte[]> files(String... pathAndContent) {
+        Map<String, byte[]> map = new LinkedHashMap<>();
+        for (int i = 0; i < pathAndContent.length; i += 2) {
+            map.put(pathAndContent[i], pathAndContent[i + 1].getBytes(StandardCharsets.UTF_8));
+        }
+        return map;
+    }
+
+    private static void assertFilesInvalid(Map<String, byte[]> files, String messagePart) {
+        ServiceException ex = assertThrows(ServiceException.class, () -> AiSkillUtils.parseFiles(files));
+        assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains(messagePart), ex.getMessage());
+    }
+
+    private static void assertGitUrlInvalid(String url, String messagePart) {
+        ServiceException ex = assertThrows(ServiceException.class, () -> AiSkillUtils.validateGitUrl(url));
+        assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains(messagePart), ex.getMessage());
+    }
+
     private static void markFirstEntryAsSymlink(byte[] zip) {
         for (int i = 0; i < zip.length - 46; i++) {
             if ((zip[i] & 0xFF) == 0x50 && (zip[i + 1] & 0xFF) == 0x4b && zip[i + 2] == 0x01 && zip[i + 3] == 0x02) {
@@ -214,6 +501,54 @@ public class AiSkillUtilsTest {
             }
         }
         return out.toByteArray();
+    }
+
+
+    /**
+     * 建一个仓库：根目录一个说明，skills/sql-daily-report 下是技能（含脚本、图片、符号链接、以 . 开头的文件）
+     */
+    private Git initGitRepository() throws Exception {
+        Git git = Git.init().setDirectory(tempDir.toFile()).setInitialBranch("main").call();
+        write("README.md", "# 说明");
+        write(".gitignore", "target/");
+        write("skills/sql-daily-report/SKILL.md", GIT_SKILL_MD);
+        write("skills/sql-daily-report/reference/schema.md", "# 表结构");
+        write("skills/sql-daily-report/scripts/readme.txt", "说明");
+        write("skills/sql-daily-report/scripts/run_sql.py", "print(1)");
+        write("skills/sql-daily-report/assets/logo.png", "PNG");
+        write("skills/sql-daily-report/.github/workflow.yml", "on: push");
+        Files.createSymbolicLink(tempDir.resolve("skills/sql-daily-report/link.md"), Paths.get("SKILL.md"));
+        commit(git);
+        return git;
+    }
+
+    private void write(String path, String content) throws IOException {
+        Path file = tempDir.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.write(file, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void commit(Git git) throws Exception {
+        git.add().addFilepattern(".").call();
+        git.commit().setMessage("test").setAuthor("test", "test@example.com").setCommitter("test", "test@example.com")
+                .setSign(false).call();
+    }
+
+    private static Ref ref(String name) {
+        return new ObjectIdRef.PeeledNonTag(Ref.Storage.NETWORK, name,
+                ObjectId.fromString("1111111111111111111111111111111111111111"));
+    }
+
+    private static void assertGitInvalid(GitThrowingCall call, String messagePart) {
+        ServiceException ex = assertThrows(ServiceException.class, call::run);
+        assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains(messagePart), ex.getMessage());
+    }
+
+    private interface GitThrowingCall {
+
+        void run() throws Exception;
+
     }
 
 }

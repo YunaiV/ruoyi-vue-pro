@@ -26,8 +26,12 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -147,7 +151,7 @@ public class AiModelServiceImpl implements AiModelService {
      * 保存前归一化模型字段
      *
      * 1. 文字识别不使用温度、最大 Token、输入模态，归一为 null
-     * 2. 上下文窗口只有对话模型使用，其它类型归一为 null
+     * 2. 上下文窗口、Top-P、Top-K 只有对话模型使用，其它类型归一为 null
      * 3. 未配置（null 或档位为空）的思考配置，归一为 null；已配置时只有对话模型能通过 validateReasoningConfig
      */
     private static void normalizeModel(AiModelDO model) {
@@ -155,7 +159,7 @@ public class AiModelServiceImpl implements AiModelService {
             model.setTemperature(null).setMaxOutputTokens(null).setInputModalities(null);
         }
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
-            model.setContextTokens(null);
+            model.setContextTokens(null).setTopP(null).setTopK(null);
         }
         if (!AiReasoningUtils.isReasoningConfigured(model)) {
             model.setReasoningConfig(null);
@@ -306,7 +310,13 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 模型及其供应商
      */
-    private record ModelWithProvider(AiModelDO model, AiModelProviderDO provider) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ModelWithProvider {
+
+        AiModelDO model;
+        AiModelProviderDO provider;
+
     }
 
     @Override
@@ -357,7 +367,7 @@ public class AiModelServiceImpl implements AiModelService {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
                 provider.getHeaders(), null);
-        Prompt prompt = new Prompt(List.of(new UserMessage(TEST_TEXT)),
+        Prompt prompt = new Prompt(ImmutableList.of(new UserMessage(TEST_TEXT)),
                 AiChatUtils.buildChatOptions(platform, model.getModel(), null, TEST_MAX_TOKENS));
         ChatResponse response = ChatClient.create(chatModel).prompt(prompt).call().chatResponse();
         String content = AiChatUtils.getChatResponseContent(response);
@@ -405,7 +415,7 @@ public class AiModelServiceImpl implements AiModelService {
         while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
         }
-        String message = StrUtil.blankToDefault(root.getMessage(), root.getClass().getSimpleName());
+        String message = AiCommonUtils.getErrorMessage(root);
         String apiKey;
         try {
             apiKey = resolveSpringPlaceholders(provider.getApiKey());
@@ -502,7 +512,7 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     @Override
-    public AiSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model) {
+    public AiTextToSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         return modelFactory.getOrCreateTextToSpeechModel(platform, provider.getApiKey(), provider.getUrl(), model);
     }
@@ -595,10 +605,14 @@ public class AiModelServiceImpl implements AiModelService {
                 platform, provider.getApiKey(), provider.getUrl(), provider.getHeaders(), model.getModel());
 
         // 创建或获取 VectorStore 对象
-         return modelFactory.getOrCreateVectorStore(SimpleVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(QdrantVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(RedisVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, embeddingModel, metadataFields);
+         return modelFactory.getOrCreateVectorStore(SimpleVectorStore.class, model.getId(), platform, model.getModel(),
+                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(QdrantVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(RedisVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
     }
 
 }

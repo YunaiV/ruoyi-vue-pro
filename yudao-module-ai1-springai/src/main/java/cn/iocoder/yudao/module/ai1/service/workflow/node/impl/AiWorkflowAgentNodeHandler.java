@@ -6,6 +6,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiAgentModeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
@@ -19,6 +20,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqD
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -59,6 +61,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_A2A_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_ACCESSIBLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
 import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
@@ -66,8 +70,10 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
 /**
  * AI 工作流「Agent」节点处理器：以发起用户的身份，用 Agent 的配置（系统指令、模型、温度、最大 Token 数、工具）非流式回答一次
  *
- * 配置：agentId、prompt、timeoutSeconds；输入快照：Agent 编号、渲染后的提示、本次装配的工具名；
- * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}。
+ * 配置：agentId、prompt、structuredOutput、timeoutSeconds；
+ * 输入快照：Agent 编号、渲染后的提示、本次装配的工具名，开启结构化输出时带上 JSON Schema；
+ * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}，
+ * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputParser}。
  *
  * 与会话运行时（AiSessionStreamRuntime）的关系：只复用 Agent 可用性校验、模型、系统指令、工具提供方这一层，
  * 不创建会话、不写会话消息，也不使用会话缓冲、上下文压缩、长期记忆。
@@ -81,8 +87,9 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  *    与「联网搜索」节点共用同一个全局客户端，各自独立。没有会话消息，网页来源不登记为结构化引用，
  *    来源以 Markdown 链接留在工具结果与回复正文中，输出结构不变
  * 4. 工具循环：经 ChatClient 同步调用，由 ToolCallingAdvisor 执行工具、把结果交回模型，直到模型给出回答；
- *    请求日志的采集 Advisor 位于循环之内，按每一轮模型调用累计用量
- * 5. 暂不支持：需要用户互动的 ask_question、依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、长期记忆
+ *    轮数以「工具调用次数上限的两倍 + 8」兜底；请求日志的采集 Advisor 位于循环之内，按每一轮模型调用累计用量
+ * 5. 暂不支持：需要用户互动的 ask_question、调用前需要用户确认的工具（提供方登记到 confirmToolNames 的不提供）、
+ *    依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、长期记忆
  * 6. 不重试：工具可能有副作用
  *
  * @author 芋道源码
@@ -96,9 +103,9 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      */
     private static final int DEFAULT_TIMEOUT_SECONDS = 120;
     /**
-     * 工具循环：执行模型请求的工具并把结果交回模型；无状态，各次执行共用
+     * 工具循环的轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
      */
-    private static final ToolCallingAdvisor TOOL_CALLING_ADVISOR = ToolCallingAdvisor.builder().build();
+    private static final int TOOL_LOOP_EXTRA_ROUNDS = 8;
 
     /**
      * 输入快照：本次装配的工具名
@@ -139,6 +146,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> inputs = new LinkedHashMap<>();
         inputs.put(CONFIG_AGENT_ID, config.getLong(CONFIG_AGENT_ID));
         inputs.put(CONFIG_PROMPT, AiWorkflowGraphParser.render(config.getString(CONFIG_PROMPT), context.getState()));
+        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputParser.getSchema(config));
         return inputs;
     }
 
@@ -155,6 +163,9 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
             throw exception(AGENT_NOT_ACCESSIBLE, agentId);
         }
         AiAgentDO agent = agentService.validateAgentUsable(agentId, userId);
+        if (AiAgentModeEnum.isA2a(agent.getAgentMode())) {
+            throw exception(AGENT_A2A_NOT_SUPPORTED, agent.getName());
+        }
         // 1.2 模型：Agent 的默认供应商与模型，需开启且为对话模型
         AiModelDO model = modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
@@ -166,13 +177,16 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
 
         // 3. 工具：没有会话，只装配会按发起用户复核的提供方；单个提供方失败时跳过。联网搜索按 Agent 的联网开关提供
         AiToolContext toolContext = AiToolContext.builder().tenantId(context.getTenantId())
-                .userId(userId).agent(agent).webSearch(Boolean.TRUE.equals(agent.getWebSearchEnabled())).build();
+                .userId(userId).agent(agent).webSearch(agent.getWebSearchEnabled()).build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         List<String> skippedToolProviders = new ArrayList<>();
-        // TODO @AI：Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider) 放过来，更简洁一点噢；
-        for (AiToolProvider toolProvider : Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider)) {
+        List<AiToolProvider> toolProviders = Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider,
+                skillToolProvider, webSearchToolProvider);
+        for (AiToolProvider toolProvider : toolProviders) {
             try {
-                List<ToolCallback> providerCallbacks = toolProvider.getToolCallbacks(toolContext);
+                // 需要用户确认的工具不提供：工作流里没有用户可以确认，节点也不经过会话运行时的确认门控
+                List<ToolCallback> providerCallbacks = filterList(toolProvider.getToolCallbacks(toolContext),
+                        callback -> !toolContext.getConfirmToolNames().contains(callback.getToolDefinition().name()));
                 if (CollUtil.isEmpty(providerCallbacks)) {
                     continue;
                 }
@@ -187,6 +201,11 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                         toolProvider.getClass().getSimpleName(), ex);
                 skippedToolProviders.add(ClassUtils.getUserClass(toolProvider).getSimpleName());
             }
+        }
+        // 开启结构化输出时，把 JSON Schema 追加到系统指令末尾
+        String schema = (String) inputs.get(CONFIG_STRUCTURED_OUTPUT);
+        if (schema != null) {
+            systemPrompt.append("\n\n").append(AiWorkflowStructuredOutputParser.buildInstruction(schema));
         }
         AtomicInteger callCount = new AtomicInteger();
         int maxCalls = aiProperties.getSession().getTool().getMaxCallsPerReply();
@@ -204,7 +223,8 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()), resolveMaxTokens(agent, model),
-                limitedCallbacks, CollUtil.isNotEmpty(limitedCallbacks) ? toolContextMap : null);
+                limitedCallbacks, CollUtil.isNotEmpty(limitedCallbacks) ? toolContextMap : null,
+                false, null, model.getTopP(), model.getTopK());
         Prompt prompt = new Prompt(Arrays.asList(new SystemMessage(systemPrompt.toString()), new UserMessage(userPrompt)), options);
 
         // 5. 调用模型，并记录请求日志：ChatModel 本身不执行工具，经 ChatClient 同步调用，由 ToolCallingAdvisor 执行工具循环
@@ -215,7 +235,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         ChatResponse response;
         try {
             response = ChatClient.create(chatModel).prompt(prompt)
-                    .advisors(requestLogAdvisor, TOOL_CALLING_ADVISOR)
+                    .advisors(requestLogAdvisor, buildToolCallingAdvisor(maxCalls))
                     .call().chatResponse();
         } catch (RuntimeException ex) {
             createRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.FAIL, ex);
@@ -234,7 +254,27 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put(OUTPUT_TEXT, text);
         outputs.put(OUTPUT_USAGE, usage);
+        if (schema != null) {
+            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputParser.parse(text, schema));
+        }
         return new AiWorkflowNodeResult(resultInputs, outputs);
+    }
+
+    /**
+     * 创建本次执行的工具循环：执行模型请求的工具并把结果交回模型，直到模型给出回答
+     *
+     * 工具调用次数由 {@link LimitedToolCallback} 限制，超出后工具不再执行、提示模型直接回答；这里的轮数只是兜底：
+     * 模型忽略提示仍请求工具时，到达轮数上限的这一轮不再执行工具、结束循环，以这一轮的回复作为结果，避免持续调用模型直到节点超时
+     *
+     * @param maxCalls 工具调用总次数上限
+     * @return 工具循环；记录本次执行的轮数，不能在各次执行之间共用
+     */
+    private static ToolCallingAdvisor buildToolCallingAdvisor(int maxCalls) {
+        int maxRounds = maxCalls * 2 + TOOL_LOOP_EXTRA_ROUNDS;
+        AtomicInteger round = new AtomicInteger();
+        return ToolCallingAdvisor.builder()
+                .toolExecutionEligibilityChecker(chatResponse -> chatResponse.hasToolCalls() && round.incrementAndGet() < maxRounds)
+                .build();
     }
 
     /**

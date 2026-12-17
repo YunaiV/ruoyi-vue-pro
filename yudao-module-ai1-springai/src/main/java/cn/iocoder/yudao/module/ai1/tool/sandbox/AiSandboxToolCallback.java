@@ -1,11 +1,15 @@
 package cn.iocoder.yudao.module.ai1.tool.sandbox;
 
+import cn.hutool.core.map.MapUtil;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
+import cn.iocoder.yudao.module.ai1.util.AiSandboxCommandUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -19,7 +23,8 @@ import java.util.regex.Pattern;
 /**
  * 沙箱工具回调：包装沙箱的 Shell 与文件工具
  *
- * 1. 每次调用前按最新的配置状态与可用用户复核；不可用时返回错误，不执行
+ * 1. 每次调用前按最新的配置状态与可用用户复核；不可用时返回错误，不执行。工具开关、允许执行的命令同样按最新配置复核，
+ *    管理员关闭工具或收紧命令后，下一次调用即生效
  * 2. 每次实际执行完成后（含失败）刷新实例的活跃时间，闲置从最近一次工具调用算起；刷新失败只记录日志，不影响工具结果
  * 3. Docker：结果中如出现宿主的实例目录，换回 /workspace，不向模型暴露宿主路径
  *
@@ -74,11 +79,26 @@ public class AiSandboxToolCallback implements ToolCallback {
 
     @Override
     public String call(String toolInput, ToolContext toolContext) {
-        // 1. 复核权限：工具线程没有租户上下文，按会话的租户查询最新配置
-        String unusableReason = TenantUtils.execute(sandbox.getTenantId(), () -> sandboxConfigService.getSandboxConfigUnusableReason(
-                sandboxConfigService.getSandboxConfig(sandbox.getSandboxConfigId()), sandbox.getUserId()));
+        // 1.1 复核权限：工具线程没有租户上下文，按会话的租户查询最新配置
+        AiSandboxConfigDO config = TenantUtils.execute(sandbox.getTenantId(),
+                () -> sandboxConfigService.getSandboxConfig(sandbox.getSandboxConfigId()));
+        String unusableReason = TenantUtils.execute(sandbox.getTenantId(),
+                () -> sandboxConfigService.getSandboxConfigUnusableReason(config, sandbox.getUserId()));
         if (unusableReason != null) {
             return "Error: 沙箱当前不可用（" + unusableReason + "），请不要再调用沙箱工具，并告知用户";
+        }
+        // 1.2 复核工具开关
+        String name = delegate.getToolDefinition().name();
+        if (config != null && !AiSandboxToolProvider.isToolEnabled(name, config.getShellEnabled(), config.getReadEnabled(),
+                config.getWriteEnabled())) {
+            return "Error: 沙箱配置已关闭工具 " + name + "，请不要再调用该工具，并告知用户";
+        }
+        // 1.3 复核允许执行的命令
+        if (config != null && AiSandboxToolProvider.BASH.equals(name)) {
+            String invalidReason = AiSandboxCommandUtils.validateCommand(parseCommand(toolInput), config.getAllowedShellCommands());
+            if (invalidReason != null) {
+                return "Error: " + invalidReason;
+            }
         }
         // 2. 调用库工具；完成后（含抛出异常）刷新实例的活跃时间
         String result;
@@ -89,6 +109,17 @@ public class AiSandboxToolCallback implements ToolCallback {
         }
         // 3. 结果中的宿主目录换回 /workspace
         return toContainerPaths(result);
+    }
+
+    /**
+     * 取 Bash 入参里的命令行；入参不是合法 JSON、没有命令时返回 null，由库工具自己报错
+     */
+    private static String parseCommand(String toolInput) {
+        try {
+            return MapUtil.getStr(JsonUtils.parseMap(toolInput), "command");
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**

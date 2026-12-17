@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.requestlog.advisor;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
@@ -10,6 +11,8 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogServiceImpl;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiUsageUtils;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +37,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -80,7 +82,7 @@ public class AiRequestLogAdvisorTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             try (InputStream in = exchange.getRequestBody()) {
-                requests.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                requests.add(new String(IoUtil.readBytes(in, false), StandardCharsets.UTF_8));
             }
             String response = scriptedResponses.get(requests.size() - 1);
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
@@ -111,8 +113,8 @@ public class AiRequestLogAdvisorTest {
     public void testStream_toolLoopTwoRoundsCacheRead() {
         // 准备参数：第一轮调用工具，缓存读取明确为 0；第二轮多个正文 chunk，缓存读取 9
         AtomicInteger toolCalls = new AtomicInteger();
-        scriptedResponses = List.of(toolCallRound(usage(10, 3, 0)),
-                textRound(List.of("你", "好"), usage(30, 3, 9)));
+        scriptedResponses = ImmutableList.of(toolCallRound(usage(10, 3, 0)),
+                textRound(ImmutableList.of("你", "好"), usage(30, 3, 9)));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-tool-loop");
         AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO);
 
@@ -134,7 +136,7 @@ public class AiRequestLogAdvisorTest {
     public void testStream_toolLoopLastRoundWithoutUsage() {
         // 准备参数：第二轮没有返回用量
         AtomicInteger toolCalls = new AtomicInteger();
-        scriptedResponses = List.of(toolCallRound(usage(10, 3, 4)), textRound(List.of("你", "好"), null));
+        scriptedResponses = ImmutableList.of(toolCallRound(usage(10, 3, 4)), textRound(ImmutableList.of("你", "好"), null));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-tool-loop-missing");
         AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO);
 
@@ -154,7 +156,7 @@ public class AiRequestLogAdvisorTest {
     @Test
     public void testStream_plainCallMultipleUsageChunksInRound() {
         // 准备参数：没有工具，单轮；兼容厂商在每个正文 chunk 都带当前累计用量
-        scriptedResponses = List.of(sse(RESPONSE_ID, "{\"role\":\"assistant\",\"content\":\"你\"}", null, usage(30, 1, 9))
+        scriptedResponses = ImmutableList.of(sse(RESPONSE_ID, "{\"role\":\"assistant\",\"content\":\"你\"}", null, usage(30, 1, 9))
                 + sse(RESPONSE_ID, "{\"content\":\"好\"}", null, usage(30, 3, 9))
                 + sse(RESPONSE_ID, "{}", "stop", null)
                 + "data: [DONE]\n\n");
@@ -176,7 +178,7 @@ public class AiRequestLogAdvisorTest {
     @Test
     public void testStream_closeIgnoreLaterChunks() {
         // 准备参数：先完成一次普通调用
-        scriptedResponses = List.of(textRound(List.of("你"), usage(30, 1, 9)), textRound(List.of("好"), usage(100, 100, 0)));
+        scriptedResponses = ImmutableList.of(textRound(ImmutableList.of("你"), usage(30, 1, 9)), textRound(ImmutableList.of("好"), usage(100, 100, 0)));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-close");
         AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO);
         stream(advisor, null);
@@ -198,7 +200,7 @@ public class AiRequestLogAdvisorTest {
     public void testCall_toolLoopTwoRoundsCacheRead() {
         // 准备参数：第一轮调用工具，缓存读取明确为 0；第二轮输出正文，缓存读取 9
         AtomicInteger toolCalls = new AtomicInteger();
-        scriptedResponses = List.of(completion(TOOL_CALL_MESSAGE, "tool_calls", usage(10, 3, 0)),
+        scriptedResponses = ImmutableList.of(completion(TOOL_CALL_MESSAGE, "tool_calls", usage(10, 3, 0)),
                 completion(textMessage("你好"), "stop", usage(30, 3, 9)));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-call-tool-loop");
 
@@ -225,7 +227,7 @@ public class AiRequestLogAdvisorTest {
     public void testCall_toolLoopLastRoundWithoutUsage() {
         // 准备参数：第二轮没有返回用量
         AtomicInteger toolCalls = new AtomicInteger();
-        scriptedResponses = List.of(completion(TOOL_CALL_MESSAGE, "tool_calls", usage(10, 3, 4)),
+        scriptedResponses = ImmutableList.of(completion(TOOL_CALL_MESSAGE, "tool_calls", usage(10, 3, 4)),
                 completion(textMessage("你好"), "stop", null));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-call-missing");
 
@@ -246,7 +248,7 @@ public class AiRequestLogAdvisorTest {
     @Test
     public void testDirectCall() {
         // 准备参数
-        scriptedResponses = List.of(completion(textMessage("草稿"), "stop", usage(12, 5, 2)));
+        scriptedResponses = ImmutableList.of(completion(textMessage("草稿"), "stop", usage(12, 5, 2)));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-direct-call");
 
         // 调用
@@ -259,13 +261,13 @@ public class AiRequestLogAdvisorTest {
         assertEquals(12L, createReqDTO.getInputTokens());
         assertEquals(5L, createReqDTO.getOutputTokens());
         assertEquals(2L, createReqDTO.getCacheReadInputTokens());
-        assertEquals(List.of("round:1"), List.copyOf(createReqDTO.getRoundKeys()));
+        assertEquals(ImmutableList.of("round:1"), ImmutableList.copyOf(createReqDTO.getRoundKeys()));
     }
 
     @Test
     public void testDirectCall_withoutUsage() {
         // 准备参数：同步响应没有 usage
-        scriptedResponses = List.of(completion(textMessage("草稿"), "stop", null));
+        scriptedResponses = ImmutableList.of(completion(textMessage("草稿"), "stop", null));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-direct-call-missing");
 
         // 调用
@@ -282,7 +284,7 @@ public class AiRequestLogAdvisorTest {
     @Test
     public void testDirectStream_collectBeforeDownstream() {
         // 准备参数
-        scriptedResponses = List.of(textRound(List.of("你", "好"), usage(30, 3, 9)));
+        scriptedResponses = ImmutableList.of(textRound(ImmutableList.of("你", "好"), usage(30, 3, 9)));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-direct-stream");
         AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO);
         AtomicReference<Long> inputTokensSeen = new AtomicReference<>();
@@ -306,7 +308,7 @@ public class AiRequestLogAdvisorTest {
     @Test
     public void testDirectStream_closeDuringStream() {
         // 准备参数
-        scriptedResponses = List.of(textRound(List.of("你", "好"), usage(30, 3, 9)));
+        scriptedResponses = ImmutableList.of(textRound(ImmutableList.of("你", "好"), usage(30, 3, 9)));
         AiRequestLogCreateReqDTO createReqDTO = buildCreateReqDTO("req-direct-stream-close");
         AiRequestLogAdvisor advisor = new AiRequestLogAdvisor(requestLogService, createReqDTO);
 
@@ -401,8 +403,8 @@ public class AiRequestLogAdvisorTest {
      * 调用工具的一轮：工具调用 chunk、结束 chunk，之后是单独的用量 chunk
      */
     private static String toolCallRound(String usage) {
-        String delta = JsonUtils.toJsonString(Map.of("role", "assistant", "tool_calls", List.of(Map.of(
-                "index", 0, "id", "call-probe", "type", "function", "function", Map.of(
+        String delta = JsonUtils.toJsonString(ImmutableMap.of("role", "assistant", "tool_calls", ImmutableList.of(ImmutableMap.of(
+                "index", 0, "id", "call-probe", "type", "function", "function", ImmutableMap.of(
                         "name", "probe_tool", "arguments", "\"probe\"")))));
         return sse(RESPONSE_ID, delta, null, null)
                 + sse(RESPONSE_ID, "{}", "tool_calls", null)
@@ -418,7 +420,7 @@ public class AiRequestLogAdvisorTest {
     private static String textRound(List<String> texts, String usage) {
         StringBuilder sse = new StringBuilder(sse(RESPONSE_ID, "{\"role\":\"assistant\",\"content\":\"\"}", null, null));
         for (String text : texts) {
-            sse.append(sse(RESPONSE_ID, JsonUtils.toJsonString(Map.of("content", text)), null, null));
+            sse.append(sse(RESPONSE_ID, JsonUtils.toJsonString(ImmutableMap.of("content", text)), null, null));
         }
         sse.append(sse(RESPONSE_ID, "{}", "stop", null));
         if (usage != null) {

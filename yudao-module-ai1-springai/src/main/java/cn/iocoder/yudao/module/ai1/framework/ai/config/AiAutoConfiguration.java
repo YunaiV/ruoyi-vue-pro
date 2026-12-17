@@ -145,6 +145,7 @@ public class AiAutoConfiguration {
         DeepSeekChatModel openAiChatModel = DeepSeekChatModel.builder()
                 .deepSeekApi(DeepSeekApi.builder()
                         .baseUrl(SiliconFlowApiConstants.DEFAULT_BASE_URL)
+                        .completionsPath(SiliconFlowChatModel.COMPLETE_PATH)
                         .apiKey(properties.getApiKey())
                         .build())
                 .options(DeepSeekChatOptions.builder()

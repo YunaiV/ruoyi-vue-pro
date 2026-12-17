@@ -88,24 +88,24 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
     @Override
     public void createImportedSkillFileList(AiSkillDO skill, AiSkillUtils.ParsedSkill parsed) {
         // 1.1 固定文件 SKILL.md：与在线新建一致，锁定
-        int rootSort = 1;
+        Map<Long, Integer> sortMap = new HashMap<>(); // 父节点编号 -> 已用的最大排序；根级的其它节点接在固定节点之后
         AiSkillUtils.ParsedFile skillMd = CollUtil.findOne(parsed.files(),
                 file -> AiSkillFileDO.NAME_SKILL.equals(file.path()));
         skillFileMapper.insert(AiSkillFileDO.builder().skillId(skill.getId()).parentId(AiSkillFileDO.PARENT_ID_ROOT)
                 .name(AiSkillFileDO.NAME_SKILL).type(AiSkillFileTypeEnum.FILE.getType()).fileType(FILE_TYPE_MD)
                 .content(skillMd.content()).fileSize(StrUtil.byteLength(skillMd.content(), StandardCharsets.UTF_8))
-                .locked(true).sort(rootSort++).build());
+                .locked(true).sort(sortMap.merge(AiSkillFileDO.PARENT_ID_ROOT, 1, Integer::sum)).build());
         // 1.2 固定目录 scripts/、reference/：锁定；逐个插入，以便下级节点引用编号
         Map<String, Long> directoryIds = new HashMap<>(); // 目录路径 -> 编号
         for (String fixed : Arrays.asList(DIRECTORY_NAME_SCRIPTS, DIRECTORY_NAME_REFERENCE)) {
             AiSkillFileDO directory = AiSkillFileDO.builder().skillId(skill.getId()).parentId(AiSkillFileDO.PARENT_ID_ROOT)
-                    .name(fixed).type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(true).sort(rootSort++).build();
+                    .name(fixed).type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(true)
+                    .sort(sortMap.merge(AiSkillFileDO.PARENT_ID_ROOT, 1, Integer::sum)).build();
             skillFileMapper.insert(directory);
             directoryIds.put(fixed, directory.getId());
         }
 
         // 2. 其它目录：按层级由浅到深逐个插入，下级目录需要引用上级的编号；同级顺序递增
-        Map<Long, Integer> sortMap = new HashMap<>(); // 父节点编号 -> 已用的最大排序
         for (String path : parsed.directories()) {
             if (directoryIds.containsKey(path)) {
                 continue;
@@ -268,15 +268,19 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         // 2.1 收集自身及全部后代
         List<AiSkillFileDO> skillFiles = skillFileMapper.selectListBySkillId(skillFile.getSkillId());
         Map<Long, List<Long>> childIdsMap = convertMultiMap(skillFiles, AiSkillFileDO::getParentId, AiSkillFileDO::getId);
-        List<Long> ids = new ArrayList<>();
+        Set<Long> ids = new LinkedHashSet<>();
         ids.add(skillFile.getId());
         Deque<Long> queue = new ArrayDeque<>(ids);
-        // 按层级向下广度遍历，最多 Short.MAX_VALUE 次，避免异常数据中的环导致死循环
-        for (int i = 0; i < Short.MAX_VALUE && !queue.isEmpty(); i++) {
+        // 按层级向下广度遍历：已收集的节点不再入队，最多遍历节点总数次，防御异常数据中的环
+        for (int i = 0; i <= skillFiles.size() && !queue.isEmpty(); i++) {
             List<Long> childIds = childIdsMap.get(queue.poll());
-            if (CollUtil.isNotEmpty(childIds)) {
-                ids.addAll(childIds);
-                queue.addAll(childIds);
+            if (CollUtil.isEmpty(childIds)) {
+                continue;
+            }
+            for (Long childId : childIds) {
+                if (ids.add(childId)) {
+                    queue.add(childId);
+                }
             }
         }
         // 2.2 删除
@@ -470,7 +474,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
     /**
      * 解析相对路径：拒绝空路径、绝对路径、反斜杠，以及 .、.. 和空的路径段
      *
-     * 只在技能的节点树中逐级按名称查找，不访问文件系统，所以不需要拒绝 a:guide.md 这类盘符形式（与命名规则一致）
+     * 1. 允许末尾一个 /，例如目录列表给出的 reference/；末尾多个 / 仍视为空的路径段
+     * 2. 只在技能的节点树中逐级按名称查找，不访问文件系统，所以不需要拒绝 a:guide.md 这类盘符形式（与命名规则一致）
      *
      * @return 路径段；不合法时返回 null
      */
@@ -479,7 +484,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         if (StrUtil.isEmpty(trimmed) || trimmed.startsWith("/") || trimmed.contains("\\")) {
             return null;
         }
-        List<String> names = StrUtil.split(trimmed, '/');
+        List<String> names = StrUtil.split(StrUtil.removeSuffix(trimmed, "/"), '/');
         for (String name : names) {
             if (StrUtil.isEmpty(name) || StrUtil.equalsAny(name, ".", "..")
                     || name.chars().anyMatch(Character::isISOControl)) {
