@@ -108,7 +108,7 @@
         <langchain4j.version>1.25.0-jdk8-preview-20261202</langchain4j.version>
         <langchain4j-official.version>1.25.0</langchain4j-official.version>
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
-        <a2a-java-sdk.version>0.3.3.Final</a2a-java-sdk.version>
+        <agentscope-a2a-sdk.version>2.1.0-jdk8-preview-20261202</agentscope-a2a-sdk.version> <!-- A2A Java SDK 1.5 的 JDK8 版本 -->
         <jgit.version>7.6.0.202603022253-r</jgit.version>
         <nacos-client.version>3.3.0</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
@@ -938,9 +938,9 @@
                 <version>2.15.0</version>
             </dependency>
             <dependency>
-                <groupId>io.github.a2asdk</groupId>
-                <artifactId>a2a-java-sdk-client</artifactId> <!-- AI 远端 A2A 智能体的客户端（Spring AI、LangChain4j 制品） -->
-                <version>${a2a-java-sdk.version}</version>
+                <groupId>cn.iocoder.agentscope</groupId>
+                <artifactId>agentscope-a2a-sdk-java8</artifactId> <!-- AI 远端 A2A 智能体的客户端（LangChain4j 制品），A2A 官方 Java SDK 的 JDK8 版本 -->
+                <version>${agentscope-a2a-sdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.eclipse.jgit</groupId>

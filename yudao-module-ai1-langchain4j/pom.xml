@@ -245,10 +245,22 @@
             <artifactId>groovy</artifactId>
         </dependency>
 
-        <!-- A2A：远端 A2A 智能体的客户端，A2A 官方 Java SDK（协议 0.3，JSON-RPC 绑定） -->
+        <!-- A2A：远端 A2A 智能体的客户端，A2A 官方 Java SDK 1.5 的 JDK8 版本（协议 1.0，JSON-RPC 绑定）。
+             JDK8 没有协议 0.3 的 SDK（io.a2a 0.3.X 需要 JDK17），与 yudao-module-ai1-agentscope 一致使用协议 1.0 -->
         <dependency>
-            <groupId>io.github.a2asdk</groupId>
-            <artifactId>a2a-java-sdk-client</artifactId>
+            <groupId>cn.iocoder.agentscope</groupId>
+            <artifactId>agentscope-a2a-sdk-java8</artifactId>
+        </dependency>
+        <!-- A2A SDK 1.5 需要 protobuf 4.x，其它依赖（火山引擎 SDK 等）带进来的是 3.x：直接声明以统一版本 -->
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>4.36.2</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java-util</artifactId>
+            <version>4.36.2</version>
         </dependency>
         <!-- A2A 的 Nacos 注册中心：按需引入；没有引入时，连接方式为「Nacos 注册中心」的 Agent 调用会报错 -->
         <dependency>
