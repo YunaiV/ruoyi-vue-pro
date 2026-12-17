@@ -13,7 +13,10 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxSkillSnapshotBO;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillFileService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.util.AiSkillUtils;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -217,12 +220,19 @@ public class AiSandboxSkillSnapshotManager {
      * @param files       文件与目录，key 为技能内的相对路径，按路径排序（上级目录在前）
      * @param description SKILL.md 头信息中的 description
      */
-    record SkillFiles(AiSkillDO skill, TreeMap<String, AiSkillFileDO> files, String description) {
+    @Value
+    @Accessors(fluent = true)
+    static class SkillFiles {
+
+        AiSkillDO skill;
+        TreeMap<String, AiSkillFileDO> files;
+        String description;
+
     }
 
     private List<SkillFiles> loadSkills(AiAgentDO agent, Long userId) {
-        if (!Boolean.TRUE.equals(agent.getSkillEnabled()) || CollUtil.isEmpty(agent.getSkillIds())) {
-            return List.of();
+        if (!agent.getSkillEnabled() || CollUtil.isEmpty(agent.getSkillIds())) {
+            return ImmutableList.of();
         }
         // 按会话用户重新取可用技能：已删除、停用、取消公开且不属于该用户、同名歧义的技能自动跳过
         List<AiSkillDO> usable = new ArrayList<>(skillService.getUsableSkillList(agent, userId));

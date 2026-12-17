@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.dict.DictDataCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
@@ -36,9 +38,12 @@ import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.annotation.DirtiesContext.HierarchyMode;
+import org.springframework.test.context.TestContextManager;
 
 import javax.sql.DataSource;
 import javax.tools.Diagnostic;
@@ -58,6 +63,7 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -73,6 +79,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
+import java.util.function.BiFunction;
 import java.util.jar.Manifest;
 import java.util.stream.Collectors;
 
@@ -85,12 +92,24 @@ import static org.junit.jupiter.api.Assertions.*;
  * 1. 后端、前端：断言生成的代码
  * 2. 运行时：将真实生成的 DO、Mapper、VO 代码动态编译，基于 H2 + MyBatis Plus 验证 JSON 数组的保存、读取、更新、查询，
  * 以及基于真实 Excel 文件的导入、导出
+ * 3. 运行时：将真实生成的 DO、Mapper、VO、Service 及其 ServiceImplTest 动态编译，基于 BaseDbUnitTest 的 H2 执行生成的单测方法
  *
  * @author 芋道源码
  */
 public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
 
     private static final String JAVA_SOURCE_ROOT = "/src/main/java/";
+
+    private static final String JUNIT_RUNNER_CLASS = "cn.iocoder.yudao.codegen.runtime.GeneratedTestRunner";
+
+    /**
+     * 执行生成单测的 JUnit 运行器
+     *
+     * 当前模块仅在测试运行期依赖 junit-jupiter-engine（junit-jupiter 的 runtime 依赖），所以与生成代码一起动态编译：
+     * 直接使用 JupiterTestEngine 发现、执行测试类，返回每个用例「方法名 状态」，失败时附带异常堆栈。
+     * 源码放在测试资源中，保持本类与 JDK 8 分支的源码兼容。
+     */
+    private static final String JUNIT_RUNNER_SOURCE = ResourceUtil.readUtf8Str("codegen/runtime/GeneratedTestRunner.java.txt");
 
     /**
      * 超过 JavaScript 安全整数范围的 Long，序列化为字符串
@@ -193,10 +212,11 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertTrue(serviceTest.contains("InfraStudentDO updateReqVO = randomPojo(InfraStudentDO.class);"), serviceTest);
         assertFalse(serviceTest.contains("SaveReqVO"), serviceTest);
         // 断言：ServiceImplTest 更新成功用例只排除被 clean() 清空的审计字段，并校验创建信息保持不变
-        assertTrue(serviceTest.contains("        InfraStudentDO student = studentMapper.selectById(updateReqVO.getId()); // 获取最新的\n"
-                + "        // DO 模式：Service 会 clean() 清空请求中的审计字段，由数据库维护，因此只比较业务字段\n"
+        assertTrue(serviceTest.contains("        studentService.updateStudent(updateReqVO);\n"
+                + "        // 断言：业务字段已更新（DO 模式下 Service 会 clean() 清空请求中的审计字段，由数据库维护）\n"
+                + "        InfraStudentDO student = studentMapper.selectById(updateReqVO.getId());\n"
                 + "        assertPojoEquals(updateReqVO, student, \"creator\", \"createTime\", \"updater\", \"updateTime\");\n"
-                + "        // 校验创建信息保持不变\n"
+                + "        // 断言：创建信息保持不变\n"
                 + "        assertEquals(dbStudent.getCreator(), student.getCreator());\n"
                 + "        assertEquals(dbStudent.getCreateTime(), student.getCreateTime());\n"
                 + "    }"), serviceTest);
@@ -234,6 +254,112 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         String serviceTest = findFile(result, "/InfraCategoryServiceImplTest.java");
         assertTrue(serviceTest.contains("createReqVO.setParentId(InfraCategoryDO.PARENT_ID_ROOT); // 父节点使用根节点"), serviceTest);
         assertTrue(serviceTest.contains("o.setParentId(InfraCategoryDO.PARENT_ID_ROOT); // 父节点使用根节点"), serviceTest);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CodegenTemplateTypeEnum.class, names = {"ONE", "TREE"})
+    public void testExecute_backend_serviceTestLayout(CodegenTemplateTypeEnum templateType) {
+        // 准备参数：作者使用代码生成器的配置
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        String tableName = tree ? "category" : "student";
+        String name = tree ? "Category" : "Student";
+        String var = tree ? "category" : "student";
+        CodegenTableDO table = getTable(tableName).setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setTemplateType(templateType.getType()).setAuthor("测试作者");
+
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList(tableName), null, null);
+        assertNoUnresolvedReference(result);
+        // 断言：作者沿用生成器配置
+        String serviceTest = findFile(result, "/Infra" + name + "ServiceImplTest.java");
+        assertTrue(serviceTest.contains(" * @author 测试作者\n"), serviceTest);
+        // 断言：更新成功用例，准备 → 调用 → 断言，准备段内不空行
+        assertTrue(serviceTest.contains("        // mock 数据\n"
+                + "        Infra" + name + "DO db" + name + " = randomPojo(Infra" + name + "DO.class);\n"
+                + "        " + var + "Mapper.insert(db" + name + ");\n"
+                + "        // 准备参数\n"), serviceTest);
+        assertTrue(serviceTest.contains("        // 调用\n"
+                + "        " + var + "Service.update" + name + "(updateReqVO);\n"
+                + "        // 断言\n"
+                + "        Infra" + name + "DO " + var + " = " + var + "Mapper.selectById(updateReqVO.getId());\n"
+                + "        assertPojoEquals(updateReqVO, " + var + ");\n"
+                + "    }"), serviceTest);
+        // 断言：删除成功用例回查记录已不存在
+        assertTrue(serviceTest.contains("        Long id = db" + name + ".getId();\n"
+                + "\n"
+                + "        // 调用\n"
+                + "        " + var + "Service.delete" + name + "(id);\n"
+                + "        // 断言\n"
+                + "        assertNull(" + var + "Mapper.selectById(id));\n"
+                + "    }"), serviceTest);
+        // 断言：异常用例准备结束后空一行，用全角逗号的「调用，并断言异常」
+        assertTrue(serviceTest.contains("        Long id = randomLongId();\n"
+                + "\n"
+                + "        // 调用，并断言异常\n"
+                + "        assertServiceException(() -> " + var + "Service.delete" + name + "(id), "
+                + name.toUpperCase() + "_NOT_EXISTS);\n"), serviceTest);
+        assertEquals(2, StrUtil.count(serviceTest, "// 调用，并断言异常\n"), serviceTest);
+        for (String legacy : new String[]{"// 调用, 并断言异常", "@Sql", "校验是否更新正确", "校验数据不存在了",
+                "获取最新的", "等会查询到", "// 测试 "}) {
+            assertFalse(serviceTest.contains(legacy), "不再生成：" + legacy);
+        }
+        // 断言：方法体缩进统一为 4 的倍数（类注释的「 *」除外）
+        assertFalse(java.util.regex.Pattern.compile("(?m)^(?: {4})* {1,3}[^ *]").matcher(serviceTest).find(), serviceTest);
+        // 断言：全部用例生成即可运行，没有 @Disabled、TODO，以及待手填的 null 查询值
+        assertEquals(6, StrUtil.count(serviceTest, "    @Test\n    public void test"), serviceTest);
+        assertEquals(6, StrUtil.count(serviceTest, "    public void test"), serviceTest);
+        for (String placeholder : new String[]{"@Disabled", "import org.junit.jupiter.api.Disabled;", "TODO",
+                "cloneIgnoreId", "buildBetweenTime", "不匹配", "reqVO.set"}) {
+            assertFalse(serviceTest.contains(placeholder), "不再生成：" + placeholder);
+        }
+        assertFalse(java.util.regex.Pattern.compile("\\.set(?!Id\\()\\w+\\(null\\)").matcher(serviceTest).find(), serviceTest);
+        // 断言：查询用例插入一条记录，不设置查询条件，单表按分页、树表按列表，用主键断言唯一命中的记录
+        if (tree) {
+            assertFalse(serviceTest.contains("testGetCategoryPage"), serviceTest);
+            // 样例的列表查询条件含模糊（name）
+            String listReqVO = findFile(result, "/InfraCategoryListReqVO.java");
+            assertTrue(listReqVO.contains("private String name;"), listReqVO);
+            assertTrue(serviceTest.contains("    @Test\n"
+                    + "    public void testGetCategoryList() {\n"
+                    + "        // mock 数据\n"
+                    + "        InfraCategoryDO dbCategory = randomPojo(InfraCategoryDO.class,\n"
+                    + "                o -> o.setParentId(InfraCategoryDO.PARENT_ID_ROOT)); // 父节点使用根节点\n"
+                    + "        categoryMapper.insert(dbCategory);\n"
+                    + "        // 准备参数（不设置查询条件）\n"
+                    + "        InfraCategoryListReqVO reqVO = new InfraCategoryListReqVO();\n"
+                    + "\n"
+                    + "        // 调用\n"
+                    + "        List<InfraCategoryDO> list = categoryService.getCategoryList(reqVO);\n"
+                    + "        // 断言\n"
+                    + "        assertEquals(1, list.size());\n"
+                    + "        assertEquals(dbCategory.getId(), list.get(0).getId());\n"
+                    + "    }\n"), serviceTest);
+            assertTrue(serviceTest.contains("        createReqVO.setParentId(InfraCategoryDO.PARENT_ID_ROOT); // 父节点使用根节点\n"
+                    + "\n"
+                    + "        // 调用\n"), serviceTest);
+        } else {
+            assertFalse(serviceTest.contains("testGetStudentList"), serviceTest);
+            // 样例的分页查询条件含模糊（name）、日期（birthday）、时间区间（createTime）
+            String pageReqVO = findFile(result, "/InfraStudentPageReqVO.java");
+            assertTrue(pageReqVO.contains("private String name;"), pageReqVO);
+            assertTrue(pageReqVO.contains("private LocalDateTime birthday;"), pageReqVO);
+            assertTrue(pageReqVO.contains("private LocalDateTime[] createTime;"), pageReqVO);
+            assertTrue(serviceTest.contains("    @Test\n"
+                    + "    public void testGetStudentPage() {\n"
+                    + "        // mock 数据\n"
+                    + "        InfraStudentDO dbStudent = randomPojo(InfraStudentDO.class);\n"
+                    + "        studentMapper.insert(dbStudent);\n"
+                    + "        // 准备参数（不设置查询条件）\n"
+                    + "        InfraStudentPageReqVO reqVO = new InfraStudentPageReqVO();\n"
+                    + "\n"
+                    + "        // 调用\n"
+                    + "        PageResult<InfraStudentDO> pageResult = studentService.getStudentPage(reqVO);\n"
+                    + "        // 断言\n"
+                    + "        assertEquals(1, pageResult.getTotal());\n"
+                    + "        assertEquals(1, pageResult.getList().size());\n"
+                    + "        assertEquals(dbStudent.getId(), pageResult.getList().get(0).getId());\n"
+                    + "    }\n"), serviceTest);
+        }
     }
 
     @Test
@@ -306,9 +432,9 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             }
             case VUE3_ELEMENT_PLUS: {
                 String api = findFile(result, "/index.ts");
-                assertTrue(api.contains(": string[]; // 标签"));
-                assertTrue(api.contains(": number[]; // 等级"));
-                assertTrue(api.contains(": (number | string)[]; // 关联编号"));
+                assertTrue(api.contains(": string[] // 标签"));
+                assertTrue(api.contains(": number[] // 等级"));
+                assertTrue(api.contains(": (number | string)[] // 关联编号"));
                 String form = findFile(result, "/StudentForm.vue");
                 // 注意：tags 是最后一个必填规则，末尾逗号会被 prettyCode 去除
                 assertTrue(form.contains("tags: [{ required: true, type: 'array', message: '标签不能为空', trigger: 'change' }]"));
@@ -347,7 +473,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 assertTrue(form.contains("formData.value.tags ??= []"));
                 assertTrue(form.contains("formData.value.refIds = (formData.value.refIds ?? []).map(String)"));
                 String detail = findFile(result, "/detail/index.vue");
-                assertTrue(detail.contains("formData?.scores?.join('、') || '-'"));
+                assertTrue(detail.contains(":value=\"detailData?.scores?.join('、')\""));
                 break;
             }
             default:
@@ -468,6 +594,87 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                     ? classLoader.loadClass(findClassName(sources, "/InfraCodegenCollectionRespVO.java")) : doClass;
             runWithDictData(() -> assertExcel(importExcelVOClass, exportClass));
         });
+    }
+
+    /**
+     * 真实执行生成的 ServiceImplTest：编译生成的 DO、Mapper、VO、Service 与单测，用 JupiterTestEngine 运行，
+     * 经 BaseDbUnitTest 启动 Spring 上下文，使用生成的 H2 建表、清理语句。
+     *
+     * 表包含典型的查询条件（模糊、等值、时间区间），生成的分页 / 列表用例不设置查询条件，应直接通过。
+     * 执行结果写入 target/codegen-service-test-runtime 目录的日志。
+     */
+    @ParameterizedTest
+    @CsvSource({"ONE, VO", "ONE, DO", "TREE, VO", "TREE, DO"})
+    public void testExecute_runtime_serviceTest(CodegenTemplateTypeEnum templateType, CodegenVOTypeEnum voType) throws Exception {
+        // 准备参数
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        codegenProperties.setVoType(voType.getType());
+        codegenEngine.initGlobalBindingMap();
+        CodegenTableDO table = new CodegenTableDO().setId(1L).setScene(CodegenSceneEnum.ADMIN.getScene())
+                .setTableName("codegen_sample").setTableComment("代码生成单测示例表")
+                .setModuleName("codegen").setBusinessName("sample")
+                .setClassName("CodegenSample").setClassComment("单测示例").setAuthor("芋道源码")
+                .setFrontType(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_GENERAL.getType())
+                .setTemplateType(templateType.getType());
+        if (tree) {
+            table.setTreeParentColumnId(3L).setTreeNameColumnId(2L);
+        }
+
+        // 调用：生成代码，并编译 DO、Mapper、VO、Service、ErrorCodeConstants、ServiceImplTest
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, buildServiceTestColumns(tree), null, null);
+        String serviceTest = findFile(result, "/CodegenSampleServiceImplTest.java");
+        Map<String, String> sources = filterServiceTestSources(result);
+        Path classesDir = compile(sources);
+        // 与 BaseDbUnitTest 约定一致：sql/create_tables.sql 建表，sql/clean.sql 在每个用例后清理
+        String h2Sql = findFile(result, "sql/h2.sql");
+        Path sqlDir = Files.createDirectories(classesDir.resolve("sql"));
+        FileUtil.writeUtf8String(h2Sql, sqlDir.resolve("create_tables.sql").toFile());
+        FileUtil.writeUtf8String(Arrays.stream(h2Sql.split("\n"))
+                .filter(line -> line.startsWith("DELETE FROM")).collect(Collectors.joining("\n")),
+                sqlDir.resolve("clean.sql").toFile());
+        // 运行：每个用例使用独立的 H2 内存库；Mapper 扫描范围使用生成器配置的 basePackage，覆盖生成的 Mapper
+        String caseName = templateType.name().toLowerCase() + "_" + voType.name().toLowerCase();
+        Map<String, String> properties = new HashMap<>();
+        properties.put("spring.datasource.url", "jdbc:h2:mem:codegen_service_test_" + caseName
+                + ";MODE=MYSQL;DATABASE_TO_UPPER=false;NON_KEYWORDS=value;");
+        properties.put("yudao.info.base-package", codegenProperties.getBasePackage());
+        List<String> results = new ArrayList<>();
+        runWithClassLoader(classesDir, classLoader -> {
+            Class<?> testClass = classLoader.loadClass(findClassName(sources, "/CodegenSampleServiceImplTest.java"));
+            @SuppressWarnings("unchecked")
+            BiFunction<Class<?>, Path, List<String>> runner = (BiFunction<Class<?>, Path, List<String>>) newInstance(
+                    classLoader.loadClass(JUNIT_RUNNER_CLASS));
+            Map<String, String> oldProperties = new HashMap<>();
+            properties.forEach((key, value) -> {
+                oldProperties.put(key, System.getProperty(key));
+                System.setProperty(key, value);
+            });
+            try {
+                results.addAll(runner.apply(testClass, Files.createDirectories(tempDir.resolve("junit"))));
+            } finally {
+                // 关闭并移出本次的 Spring 上下文：各用例的测试类同名，上下文缓存键相同，避免下个用例复用旧类加载器的上下文
+                new TestContextManager(testClass).getTestContext().markApplicationContextDirty(HierarchyMode.EXHAUSTIVE);
+                oldProperties.forEach((key, value) -> {
+                    if (value != null) {
+                        System.setProperty(key, value);
+                    } else {
+                        System.clearProperty(key);
+                    }
+                });
+            }
+        });
+        writeServiceTestLog(caseName, results, serviceTest);
+
+        // 断言：生成的全部用例真实执行并通过，没有跳过
+        String queryMethod = tree ? "testGetSampleList()" : "testGetSamplePage()";
+        List<String> expected = new ArrayList<>(Arrays.asList("testCreateSample_success() SUCCESSFUL",
+                "testUpdateSample_success() SUCCESSFUL", "testUpdateSample_notExists() SUCCESSFUL",
+                "testDeleteSample_success() SUCCESSFUL", "testDeleteSample_notExists() SUCCESSFUL",
+                queryMethod + " SUCCESSFUL"));
+        Collections.sort(expected);
+        List<String> actual = new ArrayList<>(results);
+        Collections.sort(actual);
+        assertEquals(expected, actual, () -> String.join("\n", results));
     }
 
     /**
@@ -627,6 +834,39 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     }
 
     /**
+     * 构建生成 ServiceImplTest 的运行时字段：
+     *
+     * 1. name：必填，“LIKE” 查询；树表的名字字段
+     * 2. parentId：树表的父编号字段，“=” 查询
+     * 3. status：“=” 查询
+     * 4. createTime：“BETWEEN” 查询
+     */
+    private static List<CodegenColumnDO> buildServiceTestColumns(boolean tree) {
+        List<CodegenColumnDO> columns = new ArrayList<>();
+        columns.add(buildScalarColumn("id", "id", "Long", "input", "编号").setId(1L)
+                .setPrimaryKey(true).setUpdateOperation(true).setListOperationResult(true));
+        columns.add(buildScalarColumn("name", "name", "String", "input", "名字").setId(2L)
+                .setNullable(false).setCreateOperation(true).setUpdateOperation(true)
+                .setListOperation(true).setListOperationCondition("LIKE").setListOperationResult(true));
+        if (tree) {
+            columns.add(buildScalarColumn("parent_id", "parentId", "Long", "input", "父编号").setId(3L)
+                    .setNullable(false).setCreateOperation(true).setUpdateOperation(true)
+                    .setListOperation(true).setListOperationCondition("=").setListOperationResult(true));
+        }
+        columns.add(buildScalarColumn("status", "status", "Integer", "input", "状态").setId(4L)
+                .setCreateOperation(true).setUpdateOperation(true)
+                .setListOperation(true).setListOperationCondition("=").setListOperationResult(true));
+        // BaseDO 的字段：不会生成到 DO 中，但需要生成到 H2 建表语句中
+        columns.add(buildScalarColumn("creator", "creator", "String", "input", "创建者").setId(5L));
+        columns.add(buildScalarColumn("create_time", "createTime", "LocalDateTime", "datetime", "创建时间").setId(6L)
+                .setListOperation(true).setListOperationCondition("BETWEEN").setListOperationResult(true));
+        columns.add(buildScalarColumn("updater", "updater", "String", "input", "更新者").setId(7L));
+        columns.add(buildScalarColumn("update_time", "updateTime", "LocalDateTime", "datetime", "更新时间").setId(8L));
+        columns.add(buildScalarColumn("deleted", "deleted", "Boolean", "radio", "是否删除").setId(9L));
+        return columns;
+    }
+
+    /**
      * 构建普通字段，默认可空、无字典，且不参与新增、修改和列表
      *
      * 需要参与的操作由调用方链式开启。
@@ -660,6 +900,57 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 .filter(entry -> entry.getKey().endsWith(".java") && entry.getKey().contains(JAVA_SOURCE_ROOT))
                 .filter(entry -> entry.getKey().contains("/dal/") || entry.getKey().contains("/vo/"))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, LinkedHashMap::new));
+    }
+
+    /**
+     * 获得执行生成单测需要编译的 Java 代码：DO、Mapper、VO、Service、ServiceImplTest，
+     * 以及按生成的「ErrorCodeConstants_手动操作」补齐编号的 ErrorCodeConstants、执行单测的 JUnit 运行器
+     *
+     * ServiceImplTest 位于 src/test/java，统一按 src/main/java 的相对路径编译。
+     */
+    private static Map<String, String> filterServiceTestSources(Map<String, String> result) {
+        Map<String, String> sources = result.entrySet().stream()
+                .filter(entry -> entry.getKey().endsWith(".java") && entry.getKey().contains(JAVA_SOURCE_ROOT))
+                .filter(entry -> entry.getKey().contains("/dal/") || entry.getKey().contains("/vo/")
+                        || entry.getKey().contains("/service/"))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, LinkedHashMap::new));
+        result.forEach((path, content) -> {
+            if (path.endsWith("ServiceImplTest.java")) {
+                sources.put(path.replace("/src/test/java/", JAVA_SOURCE_ROOT), content);
+            }
+        });
+        // ErrorCodeConstants：生成的是待手动复制的错误码，这里补齐编号
+        String serviceImpl = findFile(result, "ServiceImpl.java");
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("import static ([\\w.]+)\\.enums\\.ErrorCodeConstants\\.\\*;")
+                .matcher(serviceImpl);
+        assertTrue(matcher.find(), serviceImpl);
+        String basePackage = matcher.group(1);
+        List<String> errorCodes = Arrays.stream(findFile(result, "/ErrorCodeConstants_手动操作.java").split("\n"))
+                .filter(line -> line.startsWith("ErrorCode ")).collect(Collectors.toList());
+        StringBuilder errorCodeConstants = new StringBuilder("package " + basePackage + ".enums;\n\n"
+                + "import cn.iocoder.yudao.framework.common.exception.ErrorCode;\n\npublic interface ErrorCodeConstants {\n\n");
+        for (int i = 0; i < errorCodes.size(); i++) {
+            errorCodeConstants.append("    ").append(errorCodes.get(i).replace("TODO 补充编号", String.valueOf(1_999_000_000 + i)))
+                    .append("\n");
+        }
+        sources.put("runtime" + JAVA_SOURCE_ROOT + basePackage.replace('.', '/') + "/enums/ErrorCodeConstants.java",
+                errorCodeConstants.append("\n}\n").toString());
+        sources.put("runtime" + JAVA_SOURCE_ROOT + JUNIT_RUNNER_CLASS.replace('.', '/') + ".java", JUNIT_RUNNER_SOURCE);
+        return sources;
+    }
+
+    /**
+     * 写入生成单测的执行日志：每个用例的执行结果，以及生成的单测代码
+     */
+    private static void writeServiceTestLog(String caseName, List<String> results, String serviceTest) throws IOException {
+        Path logFile = Files.createDirectories(Paths.get("target", "codegen-service-test-runtime"))
+                .resolve(caseName + ".log").toAbsolutePath();
+        StringBuilder log = new StringBuilder("# 生成的 ServiceImplTest 执行结果（" + caseName + "）\n");
+        results.forEach(item -> log.append(item).append("\n"));
+        log.append("\n# 生成的 ServiceImplTest 代码\n").append(serviceTest);
+        FileUtil.writeUtf8String(log.toString(), logFile.toFile());
+        results.forEach(item -> System.out.println("[codegen-service-test-runtime] " + caseName + " " + StrUtil.subBefore(item, "\n", false)));
+        System.out.println("[codegen-service-test-runtime] " + caseName + " 日志：" + logFile);
     }
 
     /**
@@ -750,12 +1041,14 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     /**
      * 使用编译后的类执行回调：模拟 YudaoJacksonAutoConfiguration + YudaoMybatisAutoConfiguration，
      * Long 超过安全范围时序列化为字符串；执行结束后，还原 JsonUtils、Jackson3TypeHandler 的 ObjectMapper
+     *
+     * 类加载器同时作为线程上下文类加载器，供 Spring 扫描生成的类、读取生成的 sql 脚本。
      */
     private static void runWithClassLoader(Path classesDir, RuntimeCallback callback) throws Exception {
         ObjectMapper oldJsonUtilsMapper = JsonUtils.getObjectMapper();
         ObjectMapper oldTypeHandlerMapper = Jackson3TypeHandler.getObjectMapper();
         ClassLoader oldContextClassLoader = Thread.currentThread().getContextClassLoader();
-        try (URLClassLoader classLoader = new URLClassLoader(new URL[]{classesDir.toUri().toURL()},
+        try (URLClassLoader classLoader = new GeneratedClassLoader(new URL[]{classesDir.toUri().toURL()},
                 CodegenEngineCollectionTest.class.getClassLoader())) {
             Thread.currentThread().setContextClassLoader(classLoader);
             ObjectMapper objectMapper = oldJsonUtilsMapper.rebuild().addModule(new SimpleModule()
@@ -888,6 +1181,23 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
 
     }
 
+    /**
+     * 加载编译后的生成代码：sql/ 下的资源优先使用生成的脚本，覆盖当前模块 test/resources 下的同名脚本
+     */
+    private static class GeneratedClassLoader extends URLClassLoader {
+
+        GeneratedClassLoader(URL[] urls, ClassLoader parent) {
+            super(urls, parent);
+        }
+
+        @Override
+        public URL getResource(String name) {
+            URL url = name.startsWith("sql/") ? findResource(name) : null;
+            return url != null ? url : super.getResource(name);
+        }
+
+    }
+
     // ==================== 运行时：反射工具 ====================
 
     private static String findClassName(Map<String, String> sources, String suffix) {
@@ -939,7 +1249,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         List<CodegenColumnDO> teacherColumns = getColumnList("teacher");
         teacherColumns.add(buildColumn("levels", "levels", "Integer", "system_user_sex", "等级", false));
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(contact, teacher), List.of(contactColumns, teacherColumns));
+                Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
         assertNoUnresolvedReference(result);
         return result;
     }

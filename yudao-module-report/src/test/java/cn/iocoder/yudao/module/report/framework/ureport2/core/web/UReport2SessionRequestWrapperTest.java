@@ -40,31 +40,31 @@ public class UReport2SessionRequestWrapperTest {
 
     @Test
     public void testGetSession_identityChanged() {
-        // 准备参数
+        // 用户编号变化，重新生成编号
         MockHttpServletRequest request = new MockHttpServletRequest();
         String id = getSessionId(request, buildLoginUser(1L, 1L, UserTypeEnum.ADMIN));
-
-        // 调用，并断言：用户编号变化，重新生成编号
         String userChangedId = getSessionId(request, buildLoginUser(2L, 1L, UserTypeEnum.ADMIN));
         assertNotEquals(id, userChangedId);
-        // 调用，并断言：租户编号变化，重新生成编号
+
+        // 租户编号变化，重新生成编号
         String tenantChangedId = getSessionId(request, buildLoginUser(2L, 2L, UserTypeEnum.ADMIN));
         assertNotEquals(userChangedId, tenantChangedId);
-        // 调用，并断言：用户类型变化，重新生成编号
+
+        // 用户类型变化，重新生成编号
         String userTypeChangedId = getSessionId(request, buildLoginUser(2L, 2L, UserTypeEnum.MEMBER));
         assertNotEquals(tenantChangedId, userTypeChangedId);
-        // 调用，并断言：切换回原身份，也重新生成编号，不会读取到其它身份的缓存
+        // 切换回原身份，也重新生成编号，不会读取到其它身份的缓存
         assertNotEquals(id, getSessionId(request, buildLoginUser(1L, 1L, UserTypeEnum.ADMIN)));
     }
 
     @Test
     public void testGetSession_notCreate() {
-        // 准备参数：没有 Session
+        // 没有 Session
         MockHttpServletRequest request = new MockHttpServletRequest();
         UReport2SessionRequestWrapper wrapper = new UReport2SessionRequestWrapper(request,
                 buildLoginUser(1L, 1L, UserTypeEnum.ADMIN));
 
-        // 调用，并断言：不创建 Session
+        // 不创建 Session
         assertNull(wrapper.getSession(false));
         assertNull(request.getSession(false));
     }

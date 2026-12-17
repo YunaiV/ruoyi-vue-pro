@@ -24,6 +24,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import lombok.Value;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.bsc.async.AsyncGenerator;
 import org.bsc.langgraph4j.CompileConfig;
@@ -67,6 +68,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NODE_OUTPUT_INVALID;
 
 /**
  * AI 工作流运行执行器：把校验通过的运行图编译为 LangGraph4j 图，在运行线程中逐步推进，并把运行、节点的状态写库
@@ -238,6 +240,12 @@ public class AiWorkflowRunExecutor {
                 new SynchronousQueue<>(), buildThreadFactory("ai-workflow-node-"));
     }
 
+    /**
+     * 创建守护线程的线程工厂，避免线程池阻止 JVM 退出
+     *
+     * @param namePrefix 线程名前缀
+     * @return 线程工厂
+     */
     private static ThreadFactory buildThreadFactory(String namePrefix) {
         return ThreadFactoryBuilder.create().setNamePrefix(namePrefix).setDaemon(true).build();
     }
@@ -299,7 +307,7 @@ public class AiWorkflowRunExecutor {
         if (node == null || !AiWorkflowNodeTypeEnum.CONFIRM.getType().equals(node.getType())) {
             return null;
         }
-        AiWorkflowNodeRunDO nodeRun = workflowRunService.getWorkflowNodeRunByRunIdAndNodeKey(runId, node.getId(),
+        AiWorkflowNodeRunDO nodeRun = workflowRunService.getWorkflowNodeRunByRunIdAndNodeKeyAndIterationIndex(runId, node.getId(),
                 getIterationIndex(node, checkpoint.getState()));
         if (nodeRun == null || !AiWorkflowNodeRunStatusEnum.RUNNING.getStatus().equals(nodeRun.getStatus())
                 || nodeRun.getOutputs() == null) {
@@ -399,7 +407,7 @@ public class AiWorkflowRunExecutor {
         // 2. 运行中的节点同时改为失败
         AiWorkflowNodeRunDO nodeRunUpdateObj = new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.FAILED.getStatus())
                 .setErrorMessage(errorMessage).setEndTime(now);
-        workflowRunService.updateWorkflowNodeRunByRunIdAndStatus(run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
+        workflowRunService.updateWorkflowNodeRunListByRunIdAndStatus(run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
                 nodeRunUpdateObj);
         return true;
     }
@@ -456,9 +464,15 @@ public class AiWorkflowRunExecutor {
         }
     }
 
+    /**
+     * 启动时恢复一个带检查点的运行：运行图不通过校验时改为失败；检查点无法解析时转交运行线程改为失败；
+     * 只有已提交确认的才转交运行线程从检查点继续，其余跳过
+     *
+     * @param run 运行
+     */
     private void resumeConfirmedRun(AiWorkflowRunDO run) {
         // 1. 运行图：创建时已校验，当前校验不通过时无法恢复，改为失败
-        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(run.getGraph());
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(workflowRunService.getWorkflowRunGraph(run));
         if (CollUtil.isNotEmpty(result.getErrors())) {
             failRunningRun(run, "运行图校验不通过，无法恢复：" + result.getErrors().get(0).getMessage());
             return;
@@ -658,7 +672,7 @@ public class AiWorkflowRunExecutor {
      */
     private void finishRunningNodeRuns(RunHandle handle, AiWorkflowNodeRunStatusEnum status, String errorMessage) {
         try {
-            workflowRunService.updateWorkflowNodeRunByRunIdAndStatus(handle.run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
+            workflowRunService.updateWorkflowNodeRunListByRunIdAndStatus(handle.run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
                     new AiWorkflowNodeRunDO().setStatus(status.getStatus()).setEndTime(LocalDateTime.now())
                             .setErrorMessage(StrUtil.maxLength(errorMessage, ERROR_MESSAGE_MAX_LENGTH - 3)));
         } catch (Exception ex) {
@@ -723,8 +737,8 @@ public class AiWorkflowRunExecutor {
             } else if (node.getParentId() != null && outgoing.isEmpty()) {
                 // 循环体的出口：回到循环节点
                 stateGraph.addEdge(node.getId(), node.getParentId());
-            } else if (AiWorkflowNodeTypeEnum.CONDITION.getType().equals(node.getType())) {
-                // 条件分支：出口（case:分支编号 / default）→ 唯一的下一个节点
+            } else if (AiWorkflowRunGraph.isRouteNode(node.getType())) {
+                // 条件分支、意图识别：出口（case:分支编号 / default）→ 唯一的下一个节点
                 Map<String, String> mappings = new LinkedHashMap<>();
                 outgoing.forEach(edge -> mappings.put(edge.getSourceHandle(), edge.getTarget()));
                 stateGraph.addConditionalEdges(node.getId(), AsyncEdgeAction.edge_async(state ->
@@ -1146,7 +1160,7 @@ public class AiWorkflowRunExecutor {
     /**
      * 执行节点：没有超时的节点直接在运行线程中执行；否则提交到节点线程，带超时等待，失败按配置重试
      *
-     * 业务异常（模型不存在、参数不合法等）重试也不会成功，不重试
+     * 业务异常（模型不存在、参数不合法等）重试也不会成功，不重试；模型输出不符合要求的除外，见 {@link #isRetryable(Throwable)}
      *
      * @param handle      执行句柄
      * @param nodeHandler 节点处理器
@@ -1212,7 +1226,7 @@ public class AiWorkflowRunExecutor {
                 throw new RunCanceledException();
             } catch (ExecutionException ex) {
                 error = ex.getCause() != null ? ex.getCause() : ex;
-                if (error instanceof ServiceException) {
+                if (!isRetryable(error)) {
                     throw error;
                 }
             } finally {
@@ -1228,6 +1242,21 @@ public class AiWorkflowRunExecutor {
             log.info("[executeNode][运行({}) 节点({}) 第 {} 次失败，重试：{}]", context.getRunId(), context.getNode().getId(),
                     attempt + 1, buildErrorMessage(error));
         }
+    }
+
+    /**
+     * 判断节点失败能否重试：按异常链上第一个业务异常判断，与 {@link #buildErrorMessage(Throwable)} 取提示的口径一致
+     *
+     * 1. 没有业务异常（超时、网络、模型服务报错等）：可以重试
+     * 2. 模型输出不符合要求（{@link cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants#WORKFLOW_NODE_OUTPUT_INVALID}）：重新调用可能成功，可以重试
+     * 3. 其它业务异常（含被包装的）：重试也不会成功，不重试
+     *
+     * @param error 节点执行的异常
+     * @return 是否可以重试
+     */
+    static boolean isRetryable(Throwable error) {
+        ServiceException serviceException = (ServiceException) ExceptionUtil.getCausedBy(error, ServiceException.class);
+        return serviceException == null || WORKFLOW_NODE_OUTPUT_INVALID.getCode().equals(serviceException.getCode());
     }
 
     /**
@@ -1332,11 +1361,93 @@ public class AiWorkflowRunExecutor {
     // ========== 工具方法 ==========
 
     /**
+     * 单节点试跑：用手填的上游输出执行一个节点
+     *
+     * 不创建运行、不记录节点运行、不重试；配置了超时的节点提交到节点线程按超时等待，与正式运行一致。
+     * 失败时返回失败原因，不抛出异常
+     *
+     * @param tenantId 租户编号
+     * @param userId   试跑用户编号
+     * @param node     节点
+     * @param state    手填的状态：key 为节点编号，value 为该节点的输出
+     * @return 试跑结果
+     */
+    public NodeDebugResult debugNode(Long tenantId, Long userId, AiWorkflowRunGraph.Node node, Map<String, Object> state) {
+        AiWorkflowNodeHandler nodeHandler = nodeHandlerMap.get(AiWorkflowNodeTypeEnum.valueOfType(node.getType()));
+        AiWorkflowNodeContext context = new AiWorkflowNodeContext(null, tenantId, userId, node, new HashMap<>(state));
+        long startTime = System.currentTimeMillis();
+        Map<String, Object> inputs = null;
+        try {
+            // 1. 准备输入
+            inputs = nodeHandler.buildInputs(context);
+            // 2. 执行：没有超时时直接执行；有超时时提交到节点线程，带超时等待
+            AiWorkflowNodeResult result;
+            Integer timeoutSeconds = nodeHandler.getTimeoutSeconds(node);
+            if (timeoutSeconds == null) {
+                result = nodeHandler.execute(context, inputs);
+            } else {
+                Map<String, Object> finalInputs = inputs;
+                Future<AiWorkflowNodeResult> future;
+                try {
+                    future = nodeExecutor.submit(() -> TenantUtils.execute(tenantId, () -> nodeHandler.execute(context, finalInputs)));
+                } catch (RejectedExecutionException ex) {
+                    throw new RunFailedException("节点线程已满，请稍后再试");
+                }
+                try {
+                    result = future.get(timeoutSeconds, TimeUnit.SECONDS);
+                } catch (TimeoutException ex) {
+                    future.cancel(true);
+                    throw new RunFailedException("执行超时（" + timeoutSeconds + " 秒）");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    future.cancel(true);
+                    throw new RunFailedException("试跑已中断");
+                } catch (ExecutionException ex) {
+                    throw ex.getCause() != null ? ex.getCause() : ex;
+                }
+            }
+            // 3. 成功：记录的输入以处理器返回的为准
+            return new NodeDebugResult(true, result.getInputs() != null ? result.getInputs() : inputs,
+                    result.getOutputs() != null ? result.getOutputs() : new LinkedHashMap<>(), null,
+                    System.currentTimeMillis() - startTime);
+        } catch (Throwable ex) {
+            // 4. 失败：业务异常、已知失败不打堆栈
+            if (!(ex instanceof ServiceException) && !(ex instanceof RunFailedException)) {
+                log.warn("[debugNode][节点({}) 试跑失败]", node.getId(), ex);
+            }
+            String message = ex instanceof RunFailedException ? ex.getMessage() : buildErrorMessage(ex);
+            return new NodeDebugResult(false, inputs, null, message, System.currentTimeMillis() - startTime);
+        }
+    }
+
+    /**
+     * 单节点试跑的结果
+     *
+     * @param success      是否成功
+     * @param inputs       输入；准备输入就失败时为 null
+     * @param outputs      输出；失败时为 null
+     * @param errorMessage 失败原因；成功时为 null
+     * @param duration     耗时（毫秒）
+     */
+    @Value
+    @Accessors(fluent = true)
+    public static class NodeDebugResult {
+
+        boolean success;
+        Map<String, Object> inputs;
+        Map<String, Object> outputs;
+        String errorMessage;
+        long duration;
+
+    }
+
+    /**
      * 构建失败原因：优先取业务异常（含被包装的）的提示，否则取根因的「类名: 消息」
      */
     private static String buildErrorMessage(Throwable ex) {
         // 1. 业务异常：直接取提示
-        if (ex instanceof ServiceException serviceException) {
+        if (ex instanceof ServiceException) {
+            ServiceException serviceException = (ServiceException) ex;
             return serviceException.getMessage();
         }
         // 2. 被包装的业务异常（例如说 ExecutionException、LangGraph4j 的 CompletionException）

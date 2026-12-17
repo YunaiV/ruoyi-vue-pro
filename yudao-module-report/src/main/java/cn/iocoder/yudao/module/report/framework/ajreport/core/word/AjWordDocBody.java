@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.word;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.RandomUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -497,7 +498,7 @@ public final class AjWordDocBody {
     int findTable(String tableId) {
         for (int i = 0; i < chars.size(); i++) {
             Ch ch = chars.get(i);
-            if (ch.c == TABLE_START && Objects.equals(ch.tableId, tableId)) {
+            if (ch.c == TABLE_START && ObjUtil.equals(ch.tableId, tableId)) {
                 return i;
             }
         }

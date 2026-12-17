@@ -21,7 +21,13 @@ public enum BpmReturnApproveModeEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmReturnApproveModeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static BpmReturnApproveModeEnum typeOf(Integer type) {

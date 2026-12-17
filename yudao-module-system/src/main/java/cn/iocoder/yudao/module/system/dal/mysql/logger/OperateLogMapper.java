@@ -16,14 +16,14 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface OperateLogMapper extends BaseMapperX<OperateLogDO> {
 
-    default PageResult<OperateLogDO> selectPage(OperateLogPageReqVO pageReqDTO) {
-        return selectPage(pageReqDTO, new LambdaQueryWrapperX<OperateLogDO>()
-                .eqIfPresent(OperateLogDO::getUserId, pageReqDTO.getUserId())
-                .eqIfPresent(OperateLogDO::getBizId, pageReqDTO.getBizId())
-                .likeIfPresent(OperateLogDO::getType, pageReqDTO.getType())
-                .likeIfPresent(OperateLogDO::getSubType, pageReqDTO.getSubType())
-                .likeIfPresent(OperateLogDO::getAction, pageReqDTO.getAction())
-                .betweenIfPresent(OperateLogDO::getCreateTime, pageReqDTO.getCreateTime())
+    default PageResult<OperateLogDO> selectPage(OperateLogPageReqVO pageReqVO) {
+        return selectPage(pageReqVO, new LambdaQueryWrapperX<OperateLogDO>()
+                .eqIfPresent(OperateLogDO::getUserId, pageReqVO.getUserId())
+                .eqIfPresent(OperateLogDO::getBizId, pageReqVO.getBizId())
+                .likeIfPresent(OperateLogDO::getType, pageReqVO.getType())
+                .likeIfPresent(OperateLogDO::getSubType, pageReqVO.getSubType())
+                .likeIfPresent(OperateLogDO::getAction, pageReqVO.getAction())
+                .betweenIfPresent(OperateLogDO::getCreateTime, pageReqVO.getCreateTime())
                 .orderByDesc(OperateLogDO::getId));
     }
 

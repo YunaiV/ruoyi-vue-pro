@@ -18,7 +18,13 @@ public enum BpmHttpRequestParamTypeEnum implements ArrayValuable<Integer> {
     FIXED_VALUE(1, "固定值"),
     FROM_FORM(2, "表单");
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmHttpRequestParamTypeEnum::getType).toArray(Integer[]::new);

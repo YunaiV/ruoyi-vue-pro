@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.core.env.ConfigurableEnvironment;
@@ -14,6 +17,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.API_CONFIG_PLACEHOLDER_NOT_RESOLVED;
@@ -31,30 +35,6 @@ public class AiCommonUtilsTest {
 
     private static final Integer ENABLE = CommonStatusEnum.ENABLE.getStatus();
     private static final Integer DISABLE = CommonStatusEnum.DISABLE.getStatus();
-
-    @Test
-    public void testMaskApiKey() {
-        assertNull(AiCommonUtils.maskApiKey(null));
-        assertEquals("", AiCommonUtils.maskApiKey(""));
-        // 普通密钥：保留前 3 位、后 4 位
-        assertEquals("sk-******wxyz", AiCommonUtils.maskApiKey("sk-abcdefghijklmnopqrstuvwxyz"));
-        // 短密钥：全部隐藏，不泄露任何字符
-        assertEquals("******", AiCommonUtils.maskApiKey("12345678"));
-        // 完整的环境变量占位符原样返回；带默认值的占位符可能含密钥，需要脱敏
-        assertEquals("${OPENAI_API_KEY}", AiCommonUtils.maskApiKey("${OPENAI_API_KEY}"));
-        assertEquals("${O******123}", AiCommonUtils.maskApiKey("${OPENAI_API_KEY:sk-secret-123}"));
-    }
-
-    @Test
-    public void testIsApiKeyUnchanged() {
-        String original = "sk-abcdefghijklmnopqrstuvwxyz";
-        assertTrue(AiCommonUtils.isApiKeyUnchanged(null, original));
-        assertTrue(AiCommonUtils.isApiKeyUnchanged("", original));
-        assertTrue(AiCommonUtils.isApiKeyUnchanged(AiCommonUtils.maskApiKey(original), original));
-        assertFalse(AiCommonUtils.isApiKeyUnchanged("sk-new-key-0000", original));
-        // 原密钥为空时，提交的新密钥生效
-        assertFalse(AiCommonUtils.isApiKeyUnchanged("sk-new-key-0000", null));
-    }
 
     @Test
     public void testIsResourceUsable() {
@@ -90,7 +70,7 @@ public class AiCommonUtilsTest {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put(" X-Trace ", "1");
         headers.put("Authorization", "${TOKEN}");
-        assertEquals(Arrays.asList("X-Trace", "Authorization"), AiCommonUtils.normalizeHeaders(headers).keySet().stream().toList());
+        assertEquals(Arrays.asList("X-Trace", "Authorization"), AiCommonUtils.normalizeHeaders(headers).keySet().stream().collect(Collectors.toList()));
         assertNull(AiCommonUtils.normalizeHeaders(null));
         // 异常：忽略大小写重复
         Map<String, String> duplicate = new LinkedHashMap<>();
@@ -112,24 +92,30 @@ public class AiCommonUtilsTest {
         headers.put("X-Empty", null);
         headers.put(" ", "ignored");
 
-        // 调用，并断言：有会话编号时替换占位符，名称去掉首尾空格，空值转为空串，空名称跳过
+        // 调用
         Map<String, String> withSession = AiCommonUtils.buildRequestHeaders(headers, 42L);
-        assertEquals(Arrays.asList("X-Provider", "X-Session", "X-Empty"), withSession.keySet().stream().toList());
+        // 断言：有会话编号时替换占位符，名称去掉首尾空格，空值转为空串，空名称跳过
+        assertEquals(Arrays.asList("X-Provider", "X-Session", "X-Empty"), withSession.keySet().stream().collect(Collectors.toList()));
         assertEquals("provider", withSession.get("X-Provider"));
         assertEquals("s-42", withSession.get("X-Session"));
         assertEquals("", withSession.get("X-Empty"));
-        // 调用，并断言：没有会话编号时跳过带占位符的 Header
+
+        // 调用
         Map<String, String> withoutSession = AiCommonUtils.buildRequestHeaders(headers, null);
-        assertEquals(Arrays.asList("X-Provider", "X-Empty"), withoutSession.keySet().stream().toList());
-        // 调用，并断言：入参为空时返回空 Map
-        assertTrue(AiCommonUtils.buildRequestHeaders(null, 42L).isEmpty());
-        assertTrue(AiCommonUtils.buildRequestHeaders(Map.of(), 42L).isEmpty());
+        // 断言：没有会话编号时跳过带占位符的 Header
+        assertEquals(Arrays.asList("X-Provider", "X-Empty"), withoutSession.keySet().stream().collect(Collectors.toList()));
+
+        // 调用
+        boolean result = AiCommonUtils.buildRequestHeaders(null, 42L).isEmpty();
+        // 断言：入参为空时返回空 Map
+        assertTrue(result);
+        assertTrue(AiCommonUtils.buildRequestHeaders(ImmutableMap.of(), 42L).isEmpty());
     }
 
     @Test
     public void testUsesSessionHeader() {
-        assertTrue(AiCommonUtils.usesSessionHeader(Map.of("X-Session", "{session}")));
-        assertFalse(AiCommonUtils.usesSessionHeader(Map.of("X-Provider", "provider")));
+        assertTrue(AiCommonUtils.usesSessionHeader(ImmutableMap.of("X-Session", "{session}")));
+        assertFalse(AiCommonUtils.usesSessionHeader(ImmutableMap.of("X-Provider", "provider")));
         assertFalse(AiCommonUtils.usesSessionHeader(null));
     }
 
@@ -141,7 +127,7 @@ public class AiCommonUtilsTest {
 
     // ========== 请求 Header、占位符、供应商地址、长期记忆文本 ==========
 
-    private static final List<String> MEMORY_SECTIONS = List.of("用户画像", "偏好习惯", "关键事实", "目标与意图", "近期进展");
+    private static final List<String> MEMORY_SECTIONS = ImmutableList.of("用户画像", "偏好习惯", "关键事实", "目标与意图", "近期进展");
 
     @Test
     public void testNormalizeHeaders_orderAndValues() {
@@ -153,7 +139,7 @@ public class AiCommonUtilsTest {
 
         // 保留顺序与原值（不解析占位符），不修改入参
         assertInstanceOf(LinkedHashMap.class, normalized);
-        assertEquals(List.of("X-Z", "X-A"), List.copyOf(normalized.keySet()));
+        assertEquals(ImmutableList.of("X-Z", "X-A"), ImmutableList.copyOf(normalized.keySet()));
         assertEquals("${TEST}", normalized.get("X-Z"));
         assertEquals("{session}", normalized.get("X-A"));
         assertTrue(input.containsKey(" X-Z "));
@@ -171,7 +157,7 @@ public class AiCommonUtilsTest {
         nullKey.put(null, "value");
 
         // 异常信息不回显 Header 值
-        for (Map<String, String> input : List.of(duplicate, nullValue, nullKey, Map.of(" ", "value"))) {
+        for (Map<String, String> input : ImmutableList.of(duplicate, nullValue, nullKey, ImmutableMap.of(" ", "value"))) {
             ServiceException ex = assertThrows(ServiceException.class, () -> AiCommonUtils.normalizeHeaders(input));
             assertEquals(MODEL_PROVIDER_HEADERS_INVALID.getCode(), ex.getCode());
             assertFalse(ex.getMessage().contains("static"));
@@ -181,32 +167,32 @@ public class AiCommonUtilsTest {
     @Test
     public void testNormalizeHeaders_nullAndEmpty() {
         assertNull(AiCommonUtils.normalizeHeaders(null));
-        assertEquals(Map.of(), AiCommonUtils.normalizeHeaders(Map.of()));
-        assertEquals(Map.of("X-Test", ""), AiCommonUtils.normalizeHeaders(Map.of("X-Test", "")));
+        assertEquals(ImmutableMap.of(), AiCommonUtils.normalizeHeaders(ImmutableMap.of()));
+        assertEquals(ImmutableMap.of("X-Test", ""), AiCommonUtils.normalizeHeaders(ImmutableMap.of("X-Test", "")));
         assertNull(AiCommonUtils.resolveSpringPlaceholders((Map<String, String>) null));
     }
 
     @Test
     public void testNormalizeHeaders_jsonLength() {
         // 序列化后的 JSON 合计不超过 2000 字符，引号转义也计入长度
-        assertEquals(1, AiCommonUtils.normalizeHeaders(Map.of("X", "a".repeat(1992))).size());
-        assertServiceException(() -> AiCommonUtils.normalizeHeaders(Map.of("X", "a".repeat(1993))), MODEL_PROVIDER_HEADERS_INVALID);
-        assertServiceException(() -> AiCommonUtils.normalizeHeaders(Map.of("X", "\"".repeat(1000))), MODEL_PROVIDER_HEADERS_INVALID);
+        assertEquals(1, AiCommonUtils.normalizeHeaders(ImmutableMap.of("X", StrUtil.repeat("a", 1992))).size());
+        assertServiceException(() -> AiCommonUtils.normalizeHeaders(ImmutableMap.of("X", StrUtil.repeat("a", 1993))), MODEL_PROVIDER_HEADERS_INVALID);
+        assertServiceException(() -> AiCommonUtils.normalizeHeaders(ImmutableMap.of("X", StrUtil.repeat("\"", 1000))), MODEL_PROVIDER_HEADERS_INVALID);
     }
 
     @Test
     public void testResolveSpringPlaceholders_unresolved() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment(Map.of()));
+            spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment(ImmutableMap.of()));
             // 无法解析时报错，且不回显密钥与原值
-            for (String value : List.of("literal-private-api-key-${AI_MISSING}", "https://private-token@host/${AI_MISSING}")) {
+            for (String value : ImmutableList.of("literal-private-api-key-${AI_MISSING}", "https://private-token@host/${AI_MISSING}")) {
                 ServiceException ex = assertThrows(ServiceException.class, () -> AiCommonUtils.resolveSpringPlaceholders(value));
                 assertEquals(API_CONFIG_PLACEHOLDER_NOT_RESOLVED.getCode(), ex.getCode());
                 assertFalse(ex.getMessage().contains("private"));
                 assertFalse(ex.getMessage().contains(value));
             }
             ServiceException env = assertThrows(ServiceException.class, () ->
-                    AiCommonUtils.resolveSpringPlaceholders(Map.of("MCP_TOKEN", "private-env-${AI_MISSING}")));
+                    AiCommonUtils.resolveSpringPlaceholders(ImmutableMap.of("MCP_TOKEN", "private-env-${AI_MISSING}")));
             assertFalse(env.getMessage().contains("private-env"));
         }
     }
@@ -215,7 +201,7 @@ public class AiCommonUtilsTest {
     public void testResolveSpringPlaceholders_map() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class))
-                    .thenReturn(environment(Map.of("AI_HEADER_TEST", "a\"b\\c")));
+                    .thenReturn(environment(ImmutableMap.of("AI_HEADER_TEST", "a\"b\\c")));
             Map<String, String> input = new LinkedHashMap<>();
             input.put("X-Z", "${AI_HEADER_TEST}-{session}");
             input.put("X-A", "unchanged");
@@ -224,10 +210,10 @@ public class AiCommonUtilsTest {
 
             // 解析环境变量，保留 {session} 占位符与顺序，不修改入参
             assertEquals("a\"b\\c-{session}", resolved.get("X-Z"));
-            assertEquals(List.of("X-Z", "X-A"), List.copyOf(resolved.keySet()));
+            assertEquals(ImmutableList.of("X-Z", "X-A"), ImmutableList.copyOf(resolved.keySet()));
             assertEquals("${AI_HEADER_TEST}-{session}", input.get("X-Z"));
             ServiceException ex = assertThrows(ServiceException.class, () ->
-                    AiCommonUtils.resolveSpringPlaceholders(Map.of("X-Test", "literal-secret-${AI_MISSING_HEADER_TEST}")));
+                    AiCommonUtils.resolveSpringPlaceholders(ImmutableMap.of("X-Test", "literal-secret-${AI_MISSING_HEADER_TEST}")));
             assertEquals(API_CONFIG_PLACEHOLDER_NOT_RESOLVED.getCode(), ex.getCode());
             assertFalse(ex.getMessage().contains("literal-secret"));
         }
@@ -236,18 +222,18 @@ public class AiCommonUtilsTest {
     @Test
     public void testResolveSpringPlaceholders_onlySystemEnvironment() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            // 准备参数：配置文件里的服务端配置，与操作系统环境变量
-            MockEnvironment environment = environment(Map.of("OPENAI_API_KEY", "sk-from-env", "CORP_KEY", "corp-secret"));
+            // 配置文件里的服务端配置，与操作系统环境变量
+            MockEnvironment environment = environment(ImmutableMap.of("OPENAI_API_KEY", "sk-from-env", "CORP_KEY", "corp-secret"));
             environment.setProperty("spring.datasource.password", "db-secret-pass");
             environment.setProperty("DB_PASSWORD_IN_YAML", "yaml-secret");
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment);
 
-            // 调用，并断言：任意环境变量名都可解析，支持默认值
+            // 任意环境变量名都可解析，支持默认值
             assertEquals("sk-from-env", AiCommonUtils.resolveSpringPlaceholders("${OPENAI_API_KEY}"));
             assertEquals("Bearer corp-secret", AiCommonUtils.resolveSpringPlaceholders("Bearer ${CORP_KEY}"));
             assertEquals("dft", AiCommonUtils.resolveSpringPlaceholders("${AI_NOT_DEFINED:dft}"));
-            // 调用，并断言：配置文件里的配置不读取，且错误信息不含配置值
-            for (String value : List.of("${spring.datasource.password}", "${DB_PASSWORD_IN_YAML}",
+            // 配置文件里的配置不读取，且错误信息不含配置值
+            for (String value : ImmutableList.of("${spring.datasource.password}", "${DB_PASSWORD_IN_YAML}",
                     "${AI_X:${spring.datasource.password}}", "${")) {
                 ServiceException ex = assertThrows(ServiceException.class, () -> AiCommonUtils.resolveSpringPlaceholders(value), value);
                 assertEquals(API_CONFIG_PLACEHOLDER_NOT_RESOLVED.getCode(), ex.getCode(), value);
@@ -260,12 +246,12 @@ public class AiCommonUtilsTest {
     @Test
     public void testValidateProviderUrl() {
         // 管理员配置的供应商：允许本机、内网（Ollama、vLLM 等本地部署）
-        for (String url : List.of("http://127.0.0.1:11434", "http://192.168.1.10:8000/v1", "https://api.openai.com/v1",
+        for (String url : ImmutableList.of("http://127.0.0.1:11434", "http://192.168.1.10:8000/v1", "https://api.openai.com/v1",
                 "http://[fd00::1]/")) {
             assertDoesNotThrow(() -> AiCommonUtils.validateProviderUrl(url), url);
         }
         // 只支持 http(s)
-        for (String url : List.of("file:///etc/passwd", "gopher://127.0.0.1", "127.0.0.1:11434", "")) {
+        for (String url : ImmutableList.of("file:///etc/passwd", "gopher://127.0.0.1", "127.0.0.1:11434", "")) {
             assertErrorCode(() -> AiCommonUtils.validateProviderUrl(url), MODEL_PROVIDER_URL_NOT_ALLOWED);
         }
     }

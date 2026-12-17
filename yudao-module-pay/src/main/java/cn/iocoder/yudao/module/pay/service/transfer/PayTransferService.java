@@ -24,7 +24,7 @@ public interface PayTransferService {
     PayTransferCreateRespDTO createTransfer(@Valid PayTransferCreateReqDTO reqDTO);
 
     /**
-     * 获取转账单
+     * 查询转账单
      *
      * @param id 转账单编号
      * @return 转账单
@@ -32,7 +32,7 @@ public interface PayTransferService {
     PayTransferDO getTransfer(Long id);
 
     /**
-     * 根据转账单号获取转账单
+     * 按转账单号查询转账单
      *
      * @param no 转账单号
      * @return 转账单
@@ -40,7 +40,7 @@ public interface PayTransferService {
     PayTransferDO getTransferByNo(String no);
 
     /**
-     * 获得转账单分页
+     * 查询转账单分页
      *
      * @param pageReqVO 分页查询
      * @return 转账单分页

@@ -57,7 +57,7 @@ public class PayOrderController {
     private PayWalletService payWalletService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得支付订单")
+    @Operation(summary = "查询支付订单")
     @Parameters({
             @Parameter(name = "id", description = "编号", required = true, example = "1024"),
             @Parameter(name = "sync", description = "是否同步", example = "true")
@@ -76,7 +76,7 @@ public class PayOrderController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得支付订单详情")
+    @Operation(summary = "查询支付订单详情")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pay:order:query')")
     public CommonResult<PayOrderDetailsRespVO> getOrderDetail(@RequestParam("id") Long id) {
@@ -94,7 +94,7 @@ public class PayOrderController {
     @PostMapping("/submit")
     @Operation(summary = "提交支付订单")
     public CommonResult<PayOrderSubmitRespVO> submitPayOrder(@RequestBody PayOrderSubmitReqVO reqVO) {
-        // 1. 钱包支付事，需要额外传 user_id 和 user_type
+        // 1. 钱包支付时，需要额外传 user_id 和 user_type
         if (Objects.equals(reqVO.getChannelCode(), PayChannelEnum.WALLET.getCode())) {
             if (reqVO.getChannelExtras() == null) {
                 reqVO.setChannelExtras(Maps.newHashMapWithExpectedSize(1));
@@ -109,10 +109,10 @@ public class PayOrderController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得支付订单分页")
+    @Operation(summary = "查询支付订单分页")
     @PreAuthorize("@ss.hasPermission('pay:order:query')")
-    public CommonResult<PageResult<PayOrderPageItemRespVO>> getOrderPage(@Valid PayOrderPageReqVO pageVO) {
-        PageResult<PayOrderDO> pageResult = orderService.getOrderPage(pageVO);
+    public CommonResult<PageResult<PayOrderPageItemRespVO>> getOrderPage(@Valid PayOrderPageReqVO pageReqVO) {
+        PageResult<PayOrderDO> pageResult = orderService.getOrderPage(pageReqVO);
         if (CollectionUtil.isEmpty(pageResult.getList())) {
             return success(new PageResult<>(pageResult.getTotal()));
         }

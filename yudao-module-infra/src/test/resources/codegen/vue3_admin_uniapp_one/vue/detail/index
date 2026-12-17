@@ -1,54 +1,6 @@
-<template>
-  <view class="yd-page-container">
-    <!-- 顶部导航栏 -->
-    <wd-navbar
-      title="学生详情"
-      left-arrow placeholder safe-area-inset-top fixed
-      @click-left="handleBack"
-    />
-
-    <!-- 详情内容 -->
-    <view>
-      <wd-cell-group border>
-        <wd-cell title="编号" :value="formData?.id ?? '-'" />
-        <wd-cell title="名字" :value="formData?.name ?? '-'" />
-        <wd-cell title="简介" :value="formData?.description ?? '-'" />
-        <wd-cell title="出生日期" :value="formatDateTime(formData?.birthday) || '-'" />
-        <wd-cell title="性别">
-          <dict-tag :type="DICT_TYPE.SYSTEM_USER_SEX" :value="formData?.sex" />
-        </wd-cell>
-        <wd-cell title="是否有效">
-          <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="formData?.enabled" />
-        </wd-cell>
-        <wd-cell title="头像" :value="formData?.avatar ?? '-'" />
-        <wd-cell title="附件" :value="formData?.video ?? '-'" />
-        <wd-cell title="备注" :value="formData?.memo ?? '-'" />
-        <wd-cell title="创建时间" :value="formatDateTime(formData?.createTime) || '-'" />
-      </wd-cell-group>
-    </view>
-
-    <!-- 底部操作按钮 -->
-    <view class="yd-detail-footer">
-      <view class="yd-detail-footer-actions">
-        <wd-button
-          v-if="hasAccessByCodes(['infra:student:update'])"
-          class="flex-1" type="warning" @click="handleEdit"
-        >
-          编辑
-        </wd-button>
-        <wd-button
-          v-if="hasAccessByCodes(['infra:student:delete'])"
-          class="flex-1" type="danger" :loading="deleting" @click="handleDelete"
-        >
-          删除
-        </wd-button>
-      </view>
-    </view>
-  </view>
-</template>
-
+<!-- 学生详情页 -->
 <script lang="ts" setup>
-import type { Student } from '@/api/infra/demo'
+import type { InfraStudentRespVO } from '@/api/infra/demo'
 import { onUnload } from '@dcloudio/uni-app'
 import { onMounted, ref } from 'vue'
 import { useDialog } from '@wot-ui/ui/components/wd-dialog'
@@ -58,9 +10,10 @@ import { useAccess } from '@/hooks/useAccess'
 import { delay, navigateBackPlus } from '@/utils'
 import { DICT_TYPE } from '@/utils/constants'
 import { formatDateTime } from '@/utils/date'
+import { parseId } from '@/utils/id'
 
 const props = defineProps<{
-  id?: number
+  id?: string
 }>()
 
 definePage({
@@ -73,8 +26,8 @@ definePage({
 const { hasAccessByCodes } = useAccess()
 const dialog = useDialog()
 const toast = useToast()
-const formData = ref<Student>() // 详情数据
-const deleting = ref(false) // 删除状态
+const detailData = ref<InfraStudentRespVO>() // 详情数据
+const deleting = ref(false) // 删除中
 
 /** 返回上一页 */
 function handleBack() {
@@ -83,12 +36,14 @@ function handleBack() {
 
 /** 加载学生详情 */
 async function getDetail() {
-  if (!props.id || deleting.value) {
-    return
-  }
+  const id = parseId(props.id)
+  if (!id || deleting.value) return
   try {
     toast.loading('加载中...')
-    formData.value = await getStudent(props.id)
+    detailData.value = await getStudent(id)
+  } catch (error) {
+    handleBack()
+    throw error
   } finally {
     toast.close()
   }
@@ -96,16 +51,17 @@ async function getDetail() {
 
 /** 编辑学生 */
 function handleEdit() {
+  const id = parseId(props.id)
+  if (!id) return
   uni.navigateTo({
-    url: `/pages-infra/demo/form/index?id=${props.id}`,
+    url: `/pages-infra/demo/form/index?id=${id}`,
   })
 }
 
 /** 删除学生 */
 async function handleDelete() {
-  if (!props.id) {
-    return
-  }
+  const id = parseId(props.id)
+  if (!id) return
   try {
     await dialog.confirm({
       title: '提示',
@@ -116,8 +72,10 @@ async function handleDelete() {
   }
   deleting.value = true
   try {
-    await deleteStudent(props.id)
+    // 发起删除
+    await deleteStudent(id)
     toast.success('删除成功')
+    // 通知列表刷新并返回
     uni.$emit('infra:demo:reload')
     delay(handleBack)
   } finally {
@@ -136,6 +94,55 @@ onUnload(() => {
   uni.$off('infra:demo:reload', getDetail)
 })
 </script>
+
+<template>
+  <view class="yd-page-container">
+    <!-- 导航栏 -->
+    <wd-navbar
+      title="学生详情"
+      left-arrow placeholder safe-area-inset-top fixed
+      @click-left="handleBack"
+    />
+
+    <!-- 详情内容 -->
+    <view>
+      <wd-cell-group border>
+        <wd-cell title="编号" :value="detailData?.id" />
+        <wd-cell title="名字" :value="detailData?.name" />
+        <wd-cell title="简介" :value="detailData?.description" />
+        <wd-cell title="出生日期" :value="formatDateTime(detailData?.birthday)" />
+        <wd-cell title="性别">
+          <dict-tag :type="DICT_TYPE.SYSTEM_USER_SEX" :value="detailData?.sex" />
+        </wd-cell>
+        <wd-cell title="是否有效">
+          <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="detailData?.enabled" />
+        </wd-cell>
+        <wd-cell title="头像" :value="detailData?.avatar" />
+        <wd-cell title="附件" :value="detailData?.video" />
+        <wd-cell title="备注" :value="detailData?.memo" />
+        <wd-cell title="创建时间" :value="formatDateTime(detailData?.createTime)" />
+      </wd-cell-group>
+    </view>
+
+    <!-- 底部操作 -->
+    <view class="yd-detail-footer">
+      <view class="yd-detail-footer-actions">
+        <wd-button
+          v-if="hasAccessByCodes(['infra:student:update'])"
+          class="flex-1" type="warning" @click="handleEdit"
+        >
+          编辑
+        </wd-button>
+        <wd-button
+          v-if="hasAccessByCodes(['infra:student:delete'])"
+          class="flex-1" type="danger" :loading="deleting" @click="handleDelete"
+        >
+          删除
+        </wd-button>
+      </view>
+    </view>
+  </view>
+</template>
 
 <style lang="scss" scoped>
 </style>

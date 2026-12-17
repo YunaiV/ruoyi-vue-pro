@@ -4,6 +4,9 @@ import cn.hutool.core.io.IORuntimeException;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.creation.music.vo.*;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
@@ -18,12 +21,18 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import com.google.common.collect.ImmutableList;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Spy;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -32,6 +41,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -153,6 +163,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> musicService.generateMusic(USER_ID, reqVO), MUSIC_MODEL_TYPE_ERROR);
+        // 断言
         verify(musicMapper, never()).insert(any(AiMusicDO.class));
     }
 
@@ -260,6 +271,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> musicService.extendMusic(USER_ID, reqVO), MUSIC_EXTEND_SECONDS_EXCEED);
+        // 断言
         verify(musicMapper, never()).insert(any(AiMusicDO.class));
     }
 
@@ -354,6 +366,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
         try (MockedStatic<HttpUtil> httpUtilMock = mockStatic(HttpUtil.class)) {
             httpUtilMock.when(() -> HttpUtil.downloadBytes("https://files.example.com/demo_1731.mp3?sign=1")).thenReturn(MP3_CONTENT);
+
             // 调用
             musicService.uploadMusic(USER_ID, reqVO);
         }
@@ -379,6 +392,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
         try (MockedStatic<HttpUtil> httpUtilMock = mockStatic(HttpUtil.class)) {
             httpUtilMock.when(() -> HttpUtil.downloadBytes("https://files.example.com/a.mp3")).thenReturn(WAV_CONTENT);
+
             // 调用
             musicService.uploadMusic(USER_ID, reqVO);
         }
@@ -390,7 +404,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUploadMusic_fileInvalid() {
         // 准备参数：普通 ftyp 容器、网页、图片，后缀伪装成 mp3，都不是支持的音频
-        List<byte[]> contents = List.of("\0\0\0 ftypisom\0\0\0\0".getBytes(StandardCharsets.ISO_8859_1),
+        List<byte[]> contents = ImmutableList.of("\0\0\0 ftypisom\0\0\0\0".getBytes(StandardCharsets.ISO_8859_1),
                 "<html><body>demo</body></html>".getBytes(StandardCharsets.UTF_8), PNG_CONTENT);
         when(fileApi.presignGetUrlQuietly("https://files.example.com/a.mp3")).thenReturn("https://files.example.com/a.mp3");
 
@@ -398,6 +412,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
             AiMusicUploadReqVO reqVO = new AiMusicUploadReqVO().setModelId(MODEL_ID).setFileUrl("https://files.example.com/a.mp3");
             try (MockedStatic<HttpUtil> httpUtilMock = mockStatic(HttpUtil.class)) {
                 httpUtilMock.when(() -> HttpUtil.downloadBytes("https://files.example.com/a.mp3")).thenReturn(content);
+
                 // 调用，并断言异常：不插入、不提交
                 assertServiceException(() -> musicService.uploadMusic(USER_ID, reqVO), MUSIC_UPLOAD_FILE_INVALID);
             }
@@ -415,8 +430,10 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
                 .setStatus(AiMusicStatusEnum.IN_PROGRESS.getStatus());
         when(musicMapper.selectById(MUSIC_ID)).thenReturn(music);
 
-        // 调用，并断言
-        assertSame(music, musicService.getMusicDetail(MUSIC_ID, USER_ID));
+        // 调用
+        AiMusicDO result = musicService.getMusicDetail(MUSIC_ID, USER_ID);
+        // 断言
+        assertSame(music, result);
     }
 
     @Test
@@ -426,8 +443,10 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
                 .setStatus(AiMusicStatusEnum.SUCCESS.getStatus());
         when(musicMapper.selectById(MUSIC_ID)).thenReturn(music);
 
-        // 调用，并断言
-        assertSame(music, musicService.getMusicDetail(MUSIC_ID, USER_ID));
+        // 调用
+        AiMusicDO result = musicService.getMusicDetail(MUSIC_ID, USER_ID);
+        // 断言
+        assertSame(music, result);
     }
 
     @Test
@@ -479,6 +498,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> musicService.updateMusicMy(new AiMusicUpdateMyReqVO().setId(MUSIC_ID)
                 .setTitle("新名称"), USER_ID), MUSIC_NOT_EXISTS);
+        // 断言
         verify(musicMapper, never()).updateById(any(AiMusicDO.class));
     }
 
@@ -517,6 +537,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> musicService.updateMusic(new AiMusicUpdateReqVO().setId(MUSIC_ID)
                 .setPublicStatus(true)), MUSIC_STATUS_NOT_SUCCESS);
+        // 断言
         verify(musicMapper, never()).updateById(any(AiMusicDO.class));
     }
 
@@ -540,6 +561,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> musicService.deleteMusicMy(MUSIC_ID, OTHER_USER_ID), MUSIC_NOT_EXISTS);
+        // 断言
         verify(musicMapper, never()).deleteById(any(Long.class));
     }
 
@@ -547,6 +569,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testDeleteMusicMy_notExists() {
         // 调用，并断言异常
         assertServiceException(() -> musicService.deleteMusicMy(MUSIC_ID, USER_ID), MUSIC_NOT_EXISTS);
+        // 断言
         verify(musicMapper, never()).deleteById(any(Long.class));
     }
 
@@ -558,6 +581,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> musicService.deleteMusicMy(MUSIC_ID, USER_ID), MUSIC_STATUS_NOT_FINISHED);
+        // 断言
         verify(musicMapper, never()).deleteById(any(Long.class));
     }
 
@@ -580,7 +604,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         musicService.playMusic(MUSIC_ID, USER_ID);
         // 断言
-        verify(musicMapper).updatePlayCountIncr(MUSIC_ID);
+        verify(musicMapper).updatePlayCountIncrById(MUSIC_ID);
     }
 
     @Test
@@ -591,7 +615,8 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> musicService.playMusic(MUSIC_ID, USER_ID), MUSIC_NOT_EXISTS);
-        verify(musicMapper, never()).updatePlayCountIncr(any());
+        // 断言
+        verify(musicMapper, never()).updatePlayCountIncrById(any());
     }
 
     // ========== 同步：查询、拆分 ==========
@@ -600,11 +625,11 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_split() {
         // mock 数据
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
-        when(sunoApi.fetchTasks(List.of("task-1"))).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
-                null, "100%", List.of(buildClip("clip-1", null), buildClip("clip-2", null)))));
-        when(musicMapper.updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
+        when(sunoApi.fetchTasks(ImmutableList.of("task-1"))).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
+                null, "100%", ImmutableList.of(buildClip("clip-1", null), buildClip("clip-2", null)))));
+        when(musicMapper.updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
 
         // 调用
         try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
@@ -613,7 +638,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         }
         // 断言：占位行更新为第 1 首
         ArgumentCaptor<AiMusicDO> updateCaptor = ArgumentCaptor.forClass(AiMusicDO.class);
-        verify(musicMapper).updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
+        verify(musicMapper).updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
         assertEquals("clip-1", updateCaptor.getValue().getClipId());
         assertEquals(AiMusicStatusEnum.SAVING.getStatus(), updateCaptor.getValue().getStatus());
         assertEquals("https://cdn.example.com/clip-1-large.png", updateCaptor.getValue().getCoverUrl());
@@ -632,15 +657,15 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_splitInvalidDuration() {
         // mock 数据：时长为 NaN、负数，其它字段有效
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
         SunoApi.Clip nanDuration = new SunoApi.Clip("clip-1", "夏日", "complete", "https://cdn.example.com/clip-1.mp3",
                 null, null, null, "chirp-v4", new SunoApi.Metadata("pop", "[Verse]", Double.NaN, null));
         SunoApi.Clip negativeDuration = new SunoApi.Clip("clip-2", "夏日", "complete", "https://cdn.example.com/clip-2.mp3",
                 null, null, null, "chirp-v4", new SunoApi.Metadata("pop", "[Verse]", -1.0, null));
-        when(sunoApi.fetchTasks(List.of("task-1"))).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
-                null, "100%", List.of(nanDuration, negativeDuration))));
-        when(musicMapper.updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
+        when(sunoApi.fetchTasks(ImmutableList.of("task-1"))).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
+                null, "100%", ImmutableList.of(nanDuration, negativeDuration))));
+        when(musicMapper.updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
 
         // 调用
         try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
@@ -649,7 +674,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         }
         // 断言：时长留空，两首都正常进入转存
         ArgumentCaptor<AiMusicDO> updateCaptor = ArgumentCaptor.forClass(AiMusicDO.class);
-        verify(musicMapper).updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
+        verify(musicMapper).updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
         assertEquals("clip-1", updateCaptor.getValue().getClipId());
         assertEquals(AiMusicStatusEnum.SAVING.getStatus(), updateCaptor.getValue().getStatus());
         assertNull(updateCaptor.getValue().getDuration());
@@ -663,11 +688,11 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_splitAlreadyDone() {
         // mock 数据：条件更新影响 0 行，说明已被其它执行者拆分
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
-        when(sunoApi.fetchTasks(any())).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
-                null, "100%", List.of(buildClip("clip-1", null), buildClip("clip-2", null)))));
-        when(musicMapper.updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(0);
+        when(sunoApi.fetchTasks(any())).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
+                null, "100%", ImmutableList.of(buildClip("clip-1", null), buildClip("clip-2", null)))));
+        when(musicMapper.updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(0);
 
         // 调用
         try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
@@ -682,11 +707,11 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_clipError() {
         // mock 数据：第 1 首出错
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
-        when(sunoApi.fetchTasks(any())).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
-                null, "100%", List.of(buildClip("clip-1", "内容违规")))));
-        when(musicMapper.updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
+        when(sunoApi.fetchTasks(any())).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS",
+                null, "100%", ImmutableList.of(buildClip("clip-1", "内容违规")))));
+        when(musicMapper.updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
 
         // 调用
         try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
@@ -695,7 +720,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         }
         // 断言：该首直接失败
         ArgumentCaptor<AiMusicDO> updateCaptor = ArgumentCaptor.forClass(AiMusicDO.class);
-        verify(musicMapper).updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
+        verify(musicMapper).updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
         assertEquals(AiMusicStatusEnum.FAIL.getStatus(), updateCaptor.getValue().getStatus());
         assertEquals("内容违规", updateCaptor.getValue().getErrorMessage());
     }
@@ -704,9 +729,9 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_taskFailure() {
         // mock 数据
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
-        when(sunoApi.fetchTasks(any())).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "FAILURE",
+        when(sunoApi.fetchTasks(any())).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "FAILURE",
                 "生成超时", null, null)));
 
         // 调用
@@ -721,9 +746,9 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_inProgress() {
         // mock 数据
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
-        when(sunoApi.fetchTasks(any())).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "IN_PROGRESS",
+        when(sunoApi.fetchTasks(any())).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "IN_PROGRESS",
                 null, "62%", null)));
 
         // 调用
@@ -738,7 +763,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_apiKeyDeleted() {
         // mock 数据：密钥已删除
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
 
         // 调用
         musicService.fetchMusic();
@@ -753,7 +778,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_apiKeyDisabled() {
         // mock 数据：密钥停用，仍照常查询
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         AiModelProviderDO provider = new AiModelProviderDO().setId(PROVIDER_ID).setStatus(CommonStatusEnum.DISABLE.getStatus());
         when(modelProviderService.getModelProvider(PROVIDER_ID)).thenReturn(provider);
         when(modelService.getSunoApi(provider)).thenReturn(sunoApi);
@@ -761,14 +786,14 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         musicService.fetchMusic();
         // 断言
-        verify(sunoApi).fetchTasks(List.of("task-1"));
+        verify(sunoApi).fetchTasks(ImmutableList.of("task-1"));
     }
 
     @Test
     public void testFetchMusic_fetchError() {
         // mock 数据：查询中转失败
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
         when(sunoApi.fetchTasks(any())).thenThrow(new IllegalStateException("中转返回格式不正确"));
 
@@ -783,14 +808,14 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：两个渠道，第 1 个渠道创建客户端失败
         AiMusicDO music1 = buildFetchMusic();
         AiMusicDO music2 = buildFetchMusic().setId(101L).setProviderId(21L).setTaskId("task-2");
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music1, music2));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music1, music2));
         AiModelProviderDO provider1 = new AiModelProviderDO().setId(PROVIDER_ID).setStatus(CommonStatusEnum.ENABLE.getStatus());
         AiModelProviderDO provider2 = new AiModelProviderDO().setId(21L).setStatus(CommonStatusEnum.ENABLE.getStatus());
         when(modelProviderService.getModelProvider(PROVIDER_ID)).thenReturn(provider1);
         when(modelProviderService.getModelProvider(21L)).thenReturn(provider2);
         when(modelService.getSunoApi(provider1)).thenThrow(new IllegalArgumentException("中转地址不正确"));
         when(modelService.getSunoApi(provider2)).thenReturn(sunoApi);
-        when(sunoApi.fetchTasks(List.of("task-2"))).thenReturn(List.of(new SunoApi.Task("task-2", "MUSIC", "IN_PROGRESS",
+        when(sunoApi.fetchTasks(ImmutableList.of("task-2"))).thenReturn(ImmutableList.of(new SunoApi.Task("task-2", "MUSIC", "IN_PROGRESS",
                 null, "62%", null)));
 
         // 调用
@@ -806,9 +831,9 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：同一批次，第 1 首处理异常
         AiMusicDO music1 = buildFetchMusic();
         AiMusicDO music2 = buildFetchMusic().setId(101L).setTaskId("task-2");
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music1, music2));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music1, music2));
         mockFetchApiKey();
-        when(sunoApi.fetchTasks(List.of("task-1", "task-2"))).thenReturn(List.of(
+        when(sunoApi.fetchTasks(ImmutableList.of("task-1", "task-2"))).thenReturn(ImmutableList.of(
                 new SunoApi.Task("task-1", "MUSIC", "IN_PROGRESS", null, "30%", null),
                 new SunoApi.Task("task-2", "MUSIC", "IN_PROGRESS", null, "62%", null)));
         when(musicMapper.updateByIdAndStatus(eq(MUSIC_ID), any(), any())).thenThrow(new RuntimeException("数据库异常"));
@@ -824,13 +849,13 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_splitInvalidClips() {
         // mock 数据：空值、空编号、重复编号的歌曲跳过；没有音频、视频地址不是 http(s) 的歌曲
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
         SunoApi.Clip noAudio = new SunoApi.Clip("clip-3", "夏日", "complete", null, null, null,
                 "javascript:alert(1)", "chirp-v4", null);
-        when(sunoApi.fetchTasks(any())).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS", null, "100%",
+        when(sunoApi.fetchTasks(any())).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS", null, "100%",
                 Arrays.asList(null, buildClip(" ", null), buildClip("clip-1", null), buildClip("clip-1", null), noAudio))));
-        when(musicMapper.updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
+        when(musicMapper.updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
 
         // 调用
         try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
@@ -839,7 +864,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         }
         // 断言：占位行更新为第 1 首有效歌曲
         ArgumentCaptor<AiMusicDO> updateCaptor = ArgumentCaptor.forClass(AiMusicDO.class);
-        verify(musicMapper).updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
+        verify(musicMapper).updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
         assertEquals("clip-1", updateCaptor.getValue().getClipId());
         assertEquals(AiMusicStatusEnum.SAVING.getStatus(), updateCaptor.getValue().getStatus());
         // 断言：重复的不再插入；没有音频的该首失败，视频地址置空
@@ -854,9 +879,9 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
     public void testFetchMusic_splitNoValidClip() {
         // mock 数据：成功但没有有效歌曲
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
-        when(sunoApi.fetchTasks(any())).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS", null, "100%",
+        when(sunoApi.fetchTasks(any())).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS", null, "100%",
                 Arrays.asList(null, buildClip("", null)))));
 
         // 调用
@@ -865,20 +890,20 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         AiMusicDO update = captureUpdateByIdAndStatus(MUSIC_ID, AiMusicStatusEnum.IN_PROGRESS.getStatus());
         assertEquals(AiMusicStatusEnum.FAIL.getStatus(), update.getStatus());
         assertEquals("中转返回成功，但没有有效的歌曲", update.getErrorMessage());
-        verify(musicMapper, never()).updateByIdAndUnsplit(any(), any(), any());
+        verify(musicMapper, never()).updateByIdAndStatusAndUnsplit(any(), any(), any());
     }
 
     @Test
     public void testFetchMusic_splitOtherHost() {
         // mock 数据：第 1、2 首媒体在不同的 CDN 域名，都不需要登记
         AiMusicDO music = buildFetchMusic();
-        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListForFetch(eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         mockFetchApiKey();
         SunoApi.Clip other = new SunoApi.Clip("clip-2", "夏日", "complete", "https://media.example.org/2.mp3",
                 "https://media.example.org/2.png", null, "https://media.example.org/2.mp4", "chirp-v4", null);
-        when(sunoApi.fetchTasks(any())).thenReturn(List.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS", null, "100%",
-                List.of(buildClip("clip-1", null), other))));
-        when(musicMapper.updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
+        when(sunoApi.fetchTasks(any())).thenReturn(ImmutableList.of(new SunoApi.Task("task-1", "MUSIC", "SUCCESS", null, "100%",
+                ImmutableList.of(buildClip("clip-1", null), other))));
+        when(musicMapper.updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), any())).thenReturn(1);
 
         // 调用
         try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
@@ -887,7 +912,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         }
         // 断言：第 1 首正常进入转存
         ArgumentCaptor<AiMusicDO> updateCaptor = ArgumentCaptor.forClass(AiMusicDO.class);
-        verify(musicMapper).updateByIdAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
+        verify(musicMapper).updateByIdAndStatusAndUnsplit(eq(MUSIC_ID), eq(AiMusicStatusEnum.IN_PROGRESS.getStatus()), updateCaptor.capture());
         assertEquals(AiMusicStatusEnum.SAVING.getStatus(), updateCaptor.getValue().getStatus());
         assertEquals("https://cdn.example.com/clip-1.mp3", updateCaptor.getValue().getAudioUrl());
         // 断言：第 2 首同样进入转存，是否公网地址在下载时校验
@@ -906,8 +931,10 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         doReturn(1).when(musicService).transferMusic();
         doReturn(2).when(musicService).timeoutMusic();
 
-        // 调用，并断言：转存、超时照常执行
-        assertEquals(3, musicService.syncMusic());
+        // 调用
+        int count = musicService.syncMusic();
+        // 断言：转存、超时照常执行
+        assertEquals(3, count);
         verify(musicService).transferMusic();
         verify(musicService).timeoutMusic();
     }
@@ -922,11 +949,11 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         AiMusicDO music2 = new AiMusicDO().setId(2L).setStatus(AiMusicStatusEnum.SAVING.getStatus())
                 .setCoverUrl("https://cdn.example.com/2.png").setAudioUrl("https://cdn.example.com/2.mp3");
         when(musicMapper.selectListByStatus(eq(AiMusicStatusEnum.SAVING.getStatus()), anyInt()))
-                .thenReturn(List.of(music1, music2));
+                .thenReturn(ImmutableList.of(music1, music2));
         when(fileApi.createFile(PNG_CONTENT)).thenReturn("https://oss/2-cover.png");
         when(fileApi.createFile(MP3_CONTENT)).thenReturn("https://oss/2.mp3");
 
-        // mock 静态方法：第 1 首音频下载失败，第 2 首正常
+        // mock 方法（HttpUtil）：第 1 首音频下载失败，第 2 首正常
         try (MockedStatic<HttpUtil> httpUtilMock = mockStatic(HttpUtil.class)) {
             httpUtilMock.when(() -> HttpUtil.downloadBytes("https://cdn.example.com/1.mp3"))
                     .thenThrow(new IORuntimeException("下载失败（HTTP 404）"));
@@ -950,10 +977,10 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：封面下载失败，音频正常
         AiMusicDO music = new AiMusicDO().setId(1L).setStatus(AiMusicStatusEnum.SAVING.getStatus())
                 .setCoverUrl("https://cdn.example.com/1.png").setAudioUrl("https://cdn.example.com/1.mp3");
-        when(musicMapper.selectListByStatus(eq(AiMusicStatusEnum.SAVING.getStatus()), anyInt())).thenReturn(List.of(music));
+        when(musicMapper.selectListByStatus(eq(AiMusicStatusEnum.SAVING.getStatus()), anyInt())).thenReturn(ImmutableList.of(music));
         when(fileApi.createFile(MP3_CONTENT)).thenReturn("https://oss/1.mp3");
 
-        // mock 静态方法：封面下载失败
+        // mock 方法（HttpUtil）：封面下载失败
         try (MockedStatic<HttpUtil> httpUtilMock = mockStatic(HttpUtil.class)) {
             httpUtilMock.when(() -> HttpUtil.downloadBytes("https://cdn.example.com/1.mp3")).thenReturn(MP3_CONTENT);
             httpUtilMock.when(() -> HttpUtil.downloadBytes("https://cdn.example.com/1.png"))
@@ -977,7 +1004,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         AiMusicDO music2 = new AiMusicDO().setId(2L).setStatus(AiMusicStatusEnum.IN_PROGRESS.getStatus());
         AiMusicDO music3 = new AiMusicDO().setId(3L).setStatus(AiMusicStatusEnum.SAVING.getStatus())
                 .setAudioUrl("https://cdn.example.com/3.mp3");
-        when(musicMapper.selectListByStatusAndCreateTimeLt(any(), any())).thenReturn(List.of(music1, music2, music3));
+        when(musicMapper.selectListByStatusAndCreateTimeLt(any(), any())).thenReturn(ImmutableList.of(music1, music2, music3));
 
         // 调用
         int count;
@@ -988,7 +1015,7 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         }
         assertEquals(3, count);
         // 断言：都按原状态条件更新为已失败
-        for (AiMusicDO music : List.of(music1, music2, music3)) {
+        for (AiMusicDO music : ImmutableList.of(music1, music2, music3)) {
             AiMusicDO update = captureUpdateByIdAndStatus(music.getId(), music.getStatus());
             assertEquals(AiMusicStatusEnum.FAIL.getStatus(), update.getStatus());
             assertEquals("任务超时", update.getErrorMessage());
@@ -1114,6 +1141,184 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
                 errorMessage != null ? null : "https://cdn.example.com/" + id + ".mp3",
                 "https://cdn.example.com/" + id + ".png", "https://cdn.example.com/" + id + "-large.png",
                 "", "chirp-v4", new SunoApi.Metadata("pop", "[Verse]", 176.5, errorNode));
+    }
+
+    // ========== 实际数据库 ==========
+
+    /**
+     * 在 H2 中验证 Mapper 的查询条件与条件更新：公开市场过滤、本人分页、按「未拆分」防重复拆分、转存时显式置空封面、播放次数自增、超时只处理未结束的
+     *
+     * 外层用例的 Mapper 为 mock，只能核对调用参数；本类从 Service 入口读写真实数据
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @Import(AiMusicServiceImpl.class)
+    class DbTest extends BaseDbUnitTest {
+
+        // 与外层的 mock 同名：本类内是 Spring 容器中的真实实现
+        @Resource
+        private AiMusicServiceImpl musicService;
+        @Resource
+        private AiMusicMapper musicMapper;
+
+        @MockitoBean
+        private AiModelService modelService;
+        @MockitoBean
+        private AiModelProviderService modelProviderService;
+        @MockitoBean
+        private FileApi fileApi;
+
+        @Test
+        public void testGetMusicPublicPage() {
+            // mock 数据：公开已完成两首；私有已完成、公开已失败、公开生成中各一首
+            AiMusicDO music = insertMusic(o -> o.setTitle("夏日").setPublicStatus(true));
+            insertMusic(o -> o.setTitle("冬夜").setPublicStatus(true));
+            insertMusic(o -> o.setTitle("夏日私有").setPublicStatus(false));
+            insertMusic(o -> o.setTitle("夏日失败").setPublicStatus(true).setStatus(AiMusicStatusEnum.FAIL.getStatus()));
+            insertMusic(o -> o.setTitle("夏日生成中").setPublicStatus(true).setStatus(AiMusicStatusEnum.IN_PROGRESS.getStatus()));
+            // 准备参数
+            AiMusicPublicPageReqVO reqVO = new AiMusicPublicPageReqVO();
+            reqVO.setTitle("夏日");
+
+            // 调用
+            PageResult<AiMusicDO> pageResult = musicService.getMusicPublicPage(reqVO);
+            // 断言：只返回公开且已完成的，按名称模糊匹配
+            assertEquals(1, pageResult.getTotal());
+            assertEquals(music.getId(), pageResult.getList().get(0).getId());
+
+            // 调用：不传名称
+            pageResult = musicService.getMusicPublicPage(new AiMusicPublicPageReqVO());
+            // 断言
+            assertEquals(2, pageResult.getTotal());
+        }
+
+        @Test
+        public void testGetMusicMyPage() {
+            // mock 数据：本人两首（含私有、失败），他人公开一首
+            insertMusic(o -> o.setPublicStatus(false));
+            insertMusic(o -> o.setStatus(AiMusicStatusEnum.FAIL.getStatus()));
+            insertMusic(o -> o.setUserId(OTHER_USER_ID).setPublicStatus(true));
+
+            // 调用
+            PageResult<AiMusicDO> pageResult = musicService.getMusicMyPage(USER_ID, new PageParam());
+            // 断言：只返回本人的，不限公开、状态
+            assertEquals(2, pageResult.getTotal());
+            assertTrue(pageResult.getList().stream().allMatch(item -> USER_ID.equals(item.getUserId())));
+        }
+
+        @Test
+        public void testSplitMusic_success() {
+            // mock 数据：生成中、未拆分的占位行
+            AiMusicDO music = insertMusic(o -> o.setStatus(AiMusicStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1"));
+
+            // 调用：第 1 首成功，第 2 首出错
+            musicService.splitMusic(music, Arrays.asList(buildClip("c1", null), buildClip("c2", "内容违规")));
+            // 断言：占位行更新为第 1 首、进入转存中
+            AiMusicDO dbMusic = musicMapper.selectById(music.getId());
+            assertEquals("c1", dbMusic.getClipId());
+            assertEquals(AiMusicStatusEnum.SAVING.getStatus(), dbMusic.getStatus());
+            assertEquals("https://cdn.example.com/c1.mp3", dbMusic.getAudioUrl());
+            // 断言：第 2 首新增行，沿用占位行的用户、task_id，置为已失败
+            List<AiMusicDO> list = musicService.getMusicListByTask(PROVIDER_ID, "task-1");
+            assertEquals(2, list.size());
+            AiMusicDO clipMusic = list.get(1);
+            assertEquals("c2", clipMusic.getClipId());
+            assertEquals(USER_ID, clipMusic.getUserId());
+            assertEquals(AiMusicStatusEnum.FAIL.getStatus(), clipMusic.getStatus());
+            assertEquals("内容违规", clipMusic.getErrorMessage());
+        }
+
+        @Test
+        public void testSplitMusic_alreadySplit() {
+            // mock 数据：占位行已被其它执行者拆分（clip_id 已有值）
+            AiMusicDO music = insertMusic(o -> o.setStatus(AiMusicStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1")
+                    .setClipId("c0"));
+            // 准备参数：读取时的快照仍为未拆分
+            AiMusicDO snapshot = musicMapper.selectById(music.getId()).setClipId(null);
+
+            // 调用
+            musicService.splitMusic(snapshot, Arrays.asList(buildClip("c1", null), buildClip("c2", null)));
+            // 断言：占位行不变，不新增
+            AiMusicDO dbMusic = musicMapper.selectById(music.getId());
+            assertEquals("c0", dbMusic.getClipId());
+            assertEquals(AiMusicStatusEnum.IN_PROGRESS.getStatus(), dbMusic.getStatus());
+            assertEquals(1, musicService.getMusicListByTask(PROVIDER_ID, "task-1").size());
+        }
+
+        @Test
+        public void testTransferMusic_coverFail() {
+            // mock 数据：转存中、带封面的一首；已完成的一首不处理
+            AiMusicDO music = insertMusic(o -> o.setStatus(AiMusicStatusEnum.SAVING.getStatus())
+                    .setCoverUrl("https://cdn.example.com/1.png").setAudioUrl("https://cdn.example.com/1.mp3"));
+            AiMusicDO successMusic = insertMusic(o -> o.setAudioUrl("https://oss/0.mp3"));
+            // mock 方法
+            when(fileApi.createFile(MP3_CONTENT)).thenReturn("https://oss/1.mp3");
+
+            // 调用：封面下载失败
+            int count;
+            try (MockedStatic<HttpUtil> httpUtilMock = mockStatic(HttpUtil.class)) {
+                httpUtilMock.when(() -> HttpUtil.downloadBytes("https://cdn.example.com/1.mp3")).thenReturn(MP3_CONTENT);
+                httpUtilMock.when(() -> HttpUtil.downloadBytes("https://cdn.example.com/1.png"))
+                        .thenThrow(new IORuntimeException("下载失败（HTTP 404）"));
+                count = musicService.transferMusic();
+            }
+            // 断言：已完成，音频为转存后的地址，封面落库为空（不保留中转地址）
+            assertEquals(1, count);
+            AiMusicDO dbMusic = musicMapper.selectById(music.getId());
+            assertEquals(AiMusicStatusEnum.SUCCESS.getStatus(), dbMusic.getStatus());
+            assertEquals("https://oss/1.mp3", dbMusic.getAudioUrl());
+            assertNull(dbMusic.getCoverUrl());
+            assertEquals("https://oss/0.mp3", musicMapper.selectById(successMusic.getId()).getAudioUrl());
+        }
+
+        @Test
+        public void testPlayMusic() {
+            // mock 数据：他人公开已完成的一首
+            AiMusicDO music = insertMusic(o -> o.setUserId(OTHER_USER_ID).setPublicStatus(true));
+
+            // 调用：播放两次
+            musicService.playMusic(music.getId(), USER_ID);
+            musicService.playMusic(music.getId(), USER_ID);
+            // 断言
+            assertEquals(2, musicMapper.selectById(music.getId()).getPlayCount());
+        }
+
+        @Test
+        public void testTimeoutMusic() {
+            // mock 数据：超时的待处理、生成中、转存中、已完成各一首，未超时的生成中一首
+            LocalDateTime expiredTime = LocalDateTime.now().minusMinutes(AiMusicServiceImpl.TIMEOUT_MINUTES + 1);
+            AiMusicDO pending = insertMusic(o -> o.setStatus(AiMusicStatusEnum.PENDING.getStatus()).setCreateTime(expiredTime));
+            AiMusicDO inProgress = insertMusic(o -> o.setStatus(AiMusicStatusEnum.IN_PROGRESS.getStatus()).setCreateTime(expiredTime));
+            AiMusicDO saving = insertMusic(o -> o.setStatus(AiMusicStatusEnum.SAVING.getStatus()).setCreateTime(expiredTime));
+            AiMusicDO success = insertMusic(o -> o.setCreateTime(expiredTime));
+            AiMusicDO recent = insertMusic(o -> o.setStatus(AiMusicStatusEnum.IN_PROGRESS.getStatus()));
+
+            // 调用
+            int count = musicService.timeoutMusic();
+            // 断言：只有超时且未结束的置为已失败
+            assertEquals(3, count);
+            for (AiMusicDO music : Arrays.asList(pending, inProgress, saving)) {
+                AiMusicDO dbMusic = musicMapper.selectById(music.getId());
+                assertEquals(AiMusicStatusEnum.FAIL.getStatus(), dbMusic.getStatus());
+                assertEquals("任务超时", dbMusic.getErrorMessage());
+            }
+            assertEquals(AiMusicStatusEnum.SUCCESS.getStatus(), musicMapper.selectById(success.getId()).getStatus());
+            assertEquals(AiMusicStatusEnum.IN_PROGRESS.getStatus(), musicMapper.selectById(recent.getId()).getStatus());
+        }
+
+        /**
+         * 插入音乐：默认本人、已完成、私有
+         */
+        private AiMusicDO insertMusic(Consumer<AiMusicDO> consumer) {
+            AiMusicDO music = new AiMusicDO().setUserId(USER_ID).setProviderId(PROVIDER_ID).setModelId(MODEL_ID)
+                    .setModel("chirp-v4").setPlatform(AiPlatformEnum.SUNO.getPlatform())
+                    .setGenerateMode(AiMusicGenerateModeEnum.INSPIRATION.getMode()).setTitle("夏日")
+                    .setStatus(AiMusicStatusEnum.SUCCESS.getStatus()).setPublicStatus(false).setPlayCount(0);
+            consumer.accept(music);
+            musicMapper.insert(music);
+            return music;
+        }
+
     }
 
 }

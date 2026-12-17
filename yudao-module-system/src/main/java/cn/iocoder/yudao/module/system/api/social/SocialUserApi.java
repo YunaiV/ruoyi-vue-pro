@@ -29,7 +29,7 @@ public interface SocialUserApi {
     void unbindSocialUser(@Valid SocialUserUnbindReqDTO reqDTO);
 
     /**
-     * 获得社交用户，基于 userId
+     * 按用户编号查询社交用户
      *
      * @param userType   用户类型
      * @param userId     用户编号

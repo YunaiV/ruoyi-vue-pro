@@ -106,7 +106,7 @@ public class OAuth2GrantServiceImplTest extends BaseMockitoUnitTest {
         String password = randomString();
         String clientId = randomString();
         List<String> scopes = Lists.newArrayList("read", "write");
-        // mock 方法(认证)
+        // mock 方法（认证）
         AdminUserDO user = randomPojo(AdminUserDO.class);
         when(adminAuthService.authenticate(eq(username), eq(password))).thenReturn(user);
         // mock 方法（访问令牌）

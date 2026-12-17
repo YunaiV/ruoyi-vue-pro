@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import type { StudentApi } from '#/api/infra/demo';
+import type { StudentContact } from '#/api/infra/demo';
 
- import { reactive, ref, h, nextTick, watch, onMounted } from 'vue';
+import { reactive, ref, h, nextTick, watch, onMounted } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
@@ -11,49 +11,46 @@ import { getRangePickerDefaultProps } from '#/utils/rangePickerProps';
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { formatDateTime } from '@vben/utils';
 
- import { useVbenModal } from '@vben/common-ui';
+import { useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import StudentContactForm from './student-contact-form.vue'
+import StudentContactForm from './student-contact-form.vue';
 import { message, Button, Card, Pagination, Form, Input, Select, RangePicker, DatePicker } from 'ant-design-vue';
 import { Plus, Trash2 } from '@vben/icons';
 import { $t } from '#/locales';
 
- import { deleteStudentContact, deleteStudentContactList, getStudentContactPage } from '#/api/infra/demo';
+import { deleteStudentContact, deleteStudentContactList, getStudentContactPage } from '#/api/infra/demo';
 import { cloneDeep, isEmpty } from '@vben/utils';
 
 const props = defineProps<{
   studentId?: number // 学生编号（主表的关联字段）
 }>()
 
- const [FormModal, formModalApi] = useVbenModal({
+const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: StudentContactForm,
   destroyOnClose: true,
 });
 
-/** 创建学生联系人 */
-function handleCreate() {
+/** 新增或编辑学生联系人 */
+function handleForm(id?: number) {
   if (!props.studentId){
     message.warning("请先选择一个学生!")
     return
   }
-  formModalApi.setData({studentId: props.studentId}).open();
-}
-
-/** 编辑学生联系人 */
-function handleEdit(row: StudentApi.StudentContact) {
-  formModalApi.setData(row).open();
+  formModalApi.setData({ id, studentId: props.studentId }).open();
 }
 
 /** 删除学生联系人 */
-async function handleDelete(row: StudentApi.StudentContact) {
+async function handleDelete(row: StudentContact) {
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
   });
   try {
+    // 发起删除
     await deleteStudentContact(row.id!);
     message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
-    await getList();
+    // 刷新子表
+    await handleRefresh();
   } finally {
     hideLoading();
   }
@@ -66,28 +63,32 @@ async function handleDeleteBatch() {
     duration: 0,
   });
   try {
+    // 发起批量删除
     await deleteStudentContactList(checkedIds.value);
     checkedIds.value = [];
     message.success($t('ui.actionMessage.deleteSuccess'));
-    await getList();
+    // 刷新子表
+    await handleRefresh();
   } finally {
     hideLoading();
   }
 }
 
-const checkedIds = ref<number[]>([])
+const checkedIds = ref<number[]>([]); // 勾选的学生联系人编号
+
+/** 记录勾选的学生联系人编号 */
 function handleRowCheckboxChange({
   records,
 }: {
-  records: StudentApi.StudentContact[];
+  records: StudentContact[];
 }) {
   checkedIds.value = records.map((item) => item.id!);
 }
 
 const loading = ref(true) // 列表的加载中
-const list = ref<StudentApi.StudentContact[]>([]) // 列表的数据
- const total = ref(0) // 列表的总页数
- const queryFormRef = ref() // 搜索的表单
+const list = ref<StudentContact[]>([]) // 列表的数据
+const total = ref(0) // 列表的总页数
+const queryFormRef = ref() // 搜索的表单
 const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
@@ -98,25 +99,28 @@ const queryParams = reactive({
             createTime: undefined,
 })
 
-/** 搜索按钮操作 */
+/** 搜索子表 */
 function handleQuery() {
   queryParams.pageNo = 1
-  getList()
+  handleRefresh()
 }
 
-/** 重置按钮操作 */
-function resetQuery() {
+/** 重置搜索条件 */
+function handleReset() {
   queryFormRef.value.resetFields()
   handleQuery()
 }
-  /** 查询列表 */
-async function getList() {
+/** 刷新子表 */
+async function handleRefresh() {
   loading.value = true
   try {
-    if (!props.studentId){
-      return []
+    if (!props.studentId) {
+      // 主表为空时，清空旧数据
+      list.value = [];
+      total.value = 0;
+      return;
     }
-               const params = cloneDeep(queryParams) as any;
+        const params = cloneDeep(queryParams) as any;
                     if (params.birthday && Array.isArray(params.birthday)) {
                       params.birthday = (params.birthday as string[]).join(',');
                     }
@@ -132,20 +136,17 @@ async function getList() {
   }
 }
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随主表的关联字段加载学生联系人，主表为空时清空旧数据 */
 watch(
   () => props.studentId,
-  async (val) => {
-    if (!val) {
-      return;
-    }
+  async () => {
+    checkedIds.value = [];
     await nextTick();
-    await getList()
+    await handleRefresh()
   },
-  { immediate: true },
 );
 
- /** 初始化 */
+/** 初始化 */
 const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
@@ -153,13 +154,11 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
-onMounted(() => {
-  getList();
-});
+onMounted(handleRefresh);
 </script>
 
 <template>
-       <FormModal @success="getList" />
+      <FormModal @success="handleRefresh" />
       <div class="h-[600px]">
         <Card v-if="!hiddenSearchBar" class="mb-4">
           <!-- 搜索工作栏 -->
@@ -226,7 +225,7 @@ onMounted(() => {
                               />
                             </Form.Item>
             <Form.Item>
-              <Button class="ml-2" @click="resetQuery"> 重置 </Button>
+              <Button class="ml-2" @click="handleReset"> 重置 </Button>
               <Button class="ml-2" @click="handleQuery" type="primary">
                 搜索
               </Button>
@@ -235,7 +234,7 @@ onMounted(() => {
         </Card>
 
         <!-- 列表 -->
-        <Card title="学生">
+        <Card title="学生联系人列表">
           <template #extra>
             <VbenVxeTableToolbar
                 :ref="setTableToolbarRef"
@@ -245,10 +244,10 @@ onMounted(() => {
                   class="ml-2"
                   :icon="h(Plus)"
                   type="primary"
-                  @click="handleCreate"
+                  @click="handleForm()"
                   v-access:code="['infra:student:create']"
               >
-                {{ $t('ui.actionTitle.create', ['学生']) }}
+                {{ $t('ui.actionTitle.create', ['学生联系人']) }}
               </Button>
                   <Button
                       :icon="h(Trash2)"
@@ -304,7 +303,7 @@ onMounted(() => {
                 <Button
                     size="small"
                     type="link"
-                    @click="handleEdit(row)"
+                    @click="handleForm(row.id)"
                     v-access:code="['infra:student:update']"
                 >
                   {{ $t('ui.actionTitle.edit') }}
@@ -329,7 +328,7 @@ onMounted(() => {
                 v-model:current="queryParams.pageNo"
                 v-model:page-size="queryParams.pageSize"
                 show-size-changer
-                @change="getList"
+                @change="handleRefresh"
             />
           </div>
         </Card>

@@ -18,7 +18,7 @@ import java.util.List;
 public interface PayChannelService {
 
     /**
-     * 创建支付渠道
+     * 新增支付渠道
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -40,7 +40,7 @@ public interface PayChannelService {
     void deleteChannel(Long id);
 
     /**
-     * 获得支付渠道
+     * 查询支付渠道
      *
      * @param id 编号
      * @return 支付渠道
@@ -48,7 +48,7 @@ public interface PayChannelService {
     PayChannelDO getChannel(Long id);
 
     /**
-     * 根据支付应用 ID 集合，获得支付渠道列表
+     * 按应用编号查询支付渠道列表
      *
      * @param appIds 应用编号集合
      * @return 支付渠道列表
@@ -56,7 +56,7 @@ public interface PayChannelService {
     List<PayChannelDO> getChannelListByAppIds(Collection<Long> appIds);
 
     /**
-     * 根据条件获取渠道
+     * 按应用编号和渠道编码查询支付渠道
      *
      * @param appId      应用编号
      * @param code       渠道编码
@@ -65,7 +65,7 @@ public interface PayChannelService {
     PayChannelDO getChannelByAppIdAndCode(Long appId, String code);
 
     /**
-     * 支付渠道的合法性
+     * 校验支付渠道的合法性
      *
      * 如果不合法，抛出 {@link ServiceException} 业务异常
      *
@@ -75,7 +75,7 @@ public interface PayChannelService {
     PayChannelDO validatePayChannel(Long id);
 
     /**
-     * 支付渠道的合法性
+     * 校验支付渠道的合法性
      *
      * 如果不合法，抛出 {@link ServiceException} 业务异常
      *
@@ -86,7 +86,7 @@ public interface PayChannelService {
     PayChannelDO validatePayChannel(Long appId, String code);
 
     /**
-     * 获得指定应用的开启的渠道列表
+     * 查询指定应用已开启的支付渠道列表
      *
      * @param appId 应用编号
      * @return 渠道列表
@@ -94,7 +94,7 @@ public interface PayChannelService {
     List<PayChannelDO> getEnableChannelList(Long appId);
 
     /**
-     * 获得指定应用的渠道列表
+     * 查询指定应用的支付渠道列表
      *
      * @param appId 应用编号
      * @return 渠道列表

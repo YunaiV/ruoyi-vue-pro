@@ -74,11 +74,10 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Collection<String> toMails = Lists.newArrayList("admin@test.com");
         Collection<String> ccMails = Lists.newArrayList("cc@test.com");
         Collection<String> bccMails = Lists.newArrayList("bcc@test.com");
-        // mock adminUserService 的方法
+        // mock 方法（AdminUserService）
         AdminUserDO user = randomPojo(AdminUserDO.class, o -> o.setEmail("admin@example.com"));
         when(adminUserService.getUser(eq(userId))).thenReturn(user);
-
-        // mock MailTemplateService 的方法
+        // mock 方法（MailTemplateService）
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setTitle("{op} 验证码");
@@ -89,10 +88,10 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         String content = RandomUtils.randomString();
         when(mailTemplateService.formatMailTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock MailAccountService 的方法
+        // mock 方法（MailAccountService）
         MailAccountDO account = randomPojo(MailAccountDO.class);
         when(mailAccountService.getMailAccountFromCache(eq(template.getAccountId()))).thenReturn(account);
-        // mock MailLogService 的方法
+        // mock 方法（MailLogService）
         Long mailLogId = randomLongId();
         when(mailLogService.createMailLog(eq(userId), eq(UserTypeEnum.ADMIN.getValue()),
                 argThat(toMailSet -> toMailSet.contains(user.getEmail()) && toMailSet.contains("admin@test.com")),
@@ -105,7 +104,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
                 UserTypeEnum.ADMIN.getValue(), templateCode, templateParams, (File[]) null);
         // 断言
         assertEquals(mailLogId, resultMailLogId);
-        // 断言调用
+        // 断言：发送 MQ 消息
         verify(mailProducer).sendMailSendMessage(eq(mailLogId),
                 argThat(toMailSet -> toMailSet.contains(user.getEmail()) && toMailSet.contains("admin@test.com")),
                 argThat(ccMailSet -> ccMailSet.contains("cc@test.com")),
@@ -126,7 +125,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
         Collection<String> toMails = Lists.newArrayList(mail);
-        // mock MailTemplateService 的方法
+        // mock 方法（MailTemplateService）
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setTitle("验证码通知");
@@ -137,10 +136,10 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         String content = RandomUtils.randomString();
         when(mailTemplateService.formatMailTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock MailAccountService 的方法
+        // mock 方法（MailAccountService）
         MailAccountDO account = randomPojo(MailAccountDO.class);
         when(mailAccountService.getMailAccountFromCache(eq(template.getAccountId()))).thenReturn(account);
-        // mock MailLogService 的方法
+        // mock 方法（MailLogService）
         Long mailLogId = randomLongId();
         when(mailLogService.createMailLog(eq(userId), eq(userType),
                 argThat(toMailSet -> toMailSet.contains(mail)),
@@ -149,10 +148,10 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
                 eq(account), eq(template), eq(content), eq(templateParams), eq(true))).thenReturn(mailLogId);
 
         // 调用
-        Long resultMailLogId = mailSendService.sendSingleMail(toMails, null, null, userId, userType, templateCode, templateParams, (java.io.File[]) null);
+        Long resultMailLogId = mailSendService.sendSingleMail(toMails, null, null, userId, userType, templateCode, templateParams, (File[]) null);
         // 断言
         assertEquals(mailLogId, resultMailLogId);
-        // 断言调用
+        // 断言：发送 MQ 消息
         verify(mailProducer).sendMailSendMessage(eq(mailLogId),
                 argThat(toMailSet -> toMailSet.contains(mail)),
                 argThat(Collection::isEmpty),
@@ -169,7 +168,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = RandomUtils.randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("shop", "芋道 <商城>").build();
         Collection<String> toMails = Lists.newArrayList("admin@test.com");
-        // mock MailTemplateService 的方法
+        // mock 方法（MailTemplateService）
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setTitle("【{shop}】研发 & 运维 &amp; 测试 <待发货>&nbsp;&amp;lt;急&amp;gt; &amp;amp;");
@@ -180,10 +179,10 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         String content = RandomUtils.randomString();
         when(mailTemplateService.formatMailTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock MailAccountService 的方法
+        // mock 方法（MailAccountService）
         MailAccountDO account = randomPojo(MailAccountDO.class);
         when(mailAccountService.getMailAccountFromCache(eq(template.getAccountId()))).thenReturn(account);
-        // mock MailLogService 的方法
+        // mock 方法（MailLogService）
         Long mailLogId = randomLongId();
         when(mailLogService.createMailLog(isNull(), isNull(), any(), any(), any(),
                 eq(account), eq(template), eq(content), eq(templateParams), eq(true))).thenReturn(mailLogId);
@@ -230,7 +229,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
         Collection<String> toMails = Lists.newArrayList(mail);
-        // mock MailTemplateService 的方法
+        // mock 方法（MailTemplateService）
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.DISABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -240,10 +239,10 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         String content = RandomUtils.randomString();
         when(mailTemplateService.formatMailTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock MailAccountService 的方法
+        // mock 方法（MailAccountService）
         MailAccountDO account = randomPojo(MailAccountDO.class);
         when(mailAccountService.getMailAccountFromCache(eq(template.getAccountId()))).thenReturn(account);
-        // mock MailLogService 的方法
+        // mock 方法（MailLogService）
         Long mailLogId = randomLongId();
         when(mailLogService.createMailLog(eq(userId), eq(userType),
                 argThat(toMailSet -> toMailSet.contains(mail)),
@@ -252,10 +251,10 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
                 eq(account), eq(template), eq(content), eq(templateParams), eq(false))).thenReturn(mailLogId);
 
         // 调用
-        Long resultMailLogId = mailSendService.sendSingleMail(toMails, null, null, userId, userType, templateCode, templateParams, (java.io.File[]) null);
+        Long resultMailLogId = mailSendService.sendSingleMail(toMails, null, null, userId, userType, templateCode, templateParams, (File[]) null);
         // 断言
         assertEquals(mailLogId, resultMailLogId);
-        // 断言调用
+        // 断言：模板关闭时不发送 MQ 消息
         verify(mailProducer, times(0)).sendMailSendMessage(anyLong(), any(), any(), any(),
                 anyLong(), anyString(), anyString(), anyString(), any());
     }
@@ -264,7 +263,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
     public void testValidateMailTemplateValid_notExists() {
         // 准备参数
         String templateCode = RandomUtils.randomString();
-        // mock 方法
 
         // 调用，并断言异常
         assertServiceException(() -> mailSendService.validateMailTemplate(templateCode),
@@ -277,7 +275,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         MailTemplateDO template = randomPojo(MailTemplateDO.class,
                 o -> o.setParams(Lists.newArrayList("code")));
         Map<String, Object> templateParams = new HashMap<>();
-        // mock 方法
 
         // 调用，并断言异常
         assertServiceException(() -> mailSendService.validateTemplateParams(template, templateParams),
@@ -292,21 +289,20 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
         Collection<String> toMails = Lists.newArrayList("invalid-email"); // 非法邮箱
-        // mock MailTemplateService 的方法
+        // mock 方法（MailTemplateService）
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
             o.setParams(Lists.newArrayList("code", "op"));
         });
         when(mailTemplateService.getMailTemplateByCodeFromCache(eq(templateCode))).thenReturn(template);
-
-        // mock MailAccountService 的方法
+        // mock 方法（MailAccountService）
         MailAccountDO account = randomPojo(MailAccountDO.class);
         when(mailAccountService.getMailAccountFromCache(eq(template.getAccountId()))).thenReturn(account);
 
         // 调用，并断言异常
         assertServiceException(() -> mailSendService.sendSingleMail(toMails, null, null, userId,
-                UserTypeEnum.ADMIN.getValue(), templateCode, templateParams, (java.io.File[]) null),
+                UserTypeEnum.ADMIN.getValue(), templateCode, templateParams, (File[]) null),
                 MAIL_SEND_MAIL_NOT_EXISTS);
     }
 

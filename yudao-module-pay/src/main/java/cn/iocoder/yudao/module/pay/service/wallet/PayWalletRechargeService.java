@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.pay.dal.dataobject.wallet.PayWalletRechargeDO;
 public interface PayWalletRechargeService {
 
     /**
-     * 创建钱包充值记录（发起充值）
+     * 新增钱包充值记录（发起充值）
      *
      * @param userId      用户编号
      * @param userType    用户类型
@@ -25,7 +25,7 @@ public interface PayWalletRechargeService {
                                              AppPayWalletRechargeCreateReqVO createReqVO);
 
     /**
-     * 获得钱包充值记录分页
+     * 查询钱包充值记录分页
      *
      * @param userId 用户编号
      * @param userType 用户类型
@@ -37,7 +37,7 @@ public interface PayWalletRechargeService {
                                                           PageParam pageReqVO, Boolean payStatus);
 
     /**
-     * 更新钱包充值成功
+     * 更新钱包充值为已充值
      *
      * @param id         钱包充值记录编号
      * @param payOrderId 支付订单编号
@@ -53,7 +53,7 @@ public interface PayWalletRechargeService {
     void refundWalletRecharge(Long id, String userIp);
 
     /**
-     * 更新钱包充值记录为已退款
+     * 更新钱包充值为已退款
      *
      * @param id          钱包充值记录编号
      * @param refundId    钱包充值退款编号（格式：{id}-refund）

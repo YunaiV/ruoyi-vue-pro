@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.tool.todo;
 
+import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
@@ -30,16 +31,21 @@ public class AiTodoWriteToolProviderTest {
 
     @Test
     public void testGetToolCallbacks() {
-        aiProperties.getSession().getTool().setTodoWriteEnabled(false);
+        aiProperties.getSession().getTool().setTaskEnabled(false);
         assertTrue(provider.getToolCallbacks(AiToolContext.builder().build()).isEmpty());
 
-        aiProperties.getSession().getTool().setTodoWriteEnabled(true);
+        aiProperties.getSession().getTool().setTaskEnabled(true);
         AiToolContext context = AiToolContext.builder().build();
         List<ToolCallback> callbacks = provider.getToolCallbacks(context);
         assertEquals(1, callbacks.size());
         assertEquals(AiTodoWriteToolProvider.NAME, callbacks.get(0).getToolDefinition().name());
         assertTrue(callbacks.get(0).getToolDefinition().inputSchema().contains("todos"));
         assertEquals(AiTodoWriteToolProvider.TITLE, context.getToolTitles().get(AiTodoWriteToolProvider.NAME));
+
+        // Agent 关闭了任务：不提供；没有设置（历史数据）时按开启
+        assertTrue(provider.getToolCallbacks(AiToolContext.builder()
+                .agent(new AiAgentDO().setTaskEnabled(false)).build()).isEmpty());
+        assertEquals(1, provider.getToolCallbacks(AiToolContext.builder().agent(new AiAgentDO()).build()).size());
     }
 
     @Test

@@ -14,7 +14,7 @@ import java.util.List;
 public interface WmsCheckOrderDetailService {
 
     /**
-     * 创建盘库单明细列表
+     * 新增盘库单明细列表
      *
      * @param orderId 盘库单编号
      * @param reqVO 盘库单保存信息
@@ -37,7 +37,7 @@ public interface WmsCheckOrderDetailService {
     void deleteCheckOrderDetailByOrderId(Long orderId);
 
     /**
-     * 按盘库单编号获得明细列表
+     * 按盘库单编号查询明细列表
      *
      * @param orderId 盘库单编号
      * @return 明细列表
@@ -45,7 +45,7 @@ public interface WmsCheckOrderDetailService {
     List<WmsCheckOrderDetailDO> getCheckOrderDetailListByOrderId(Long orderId);
 
     /**
-     * 按盘库单编号集合获得明细列表
+     * 按盘库单编号集合查询明细列表
      *
      * @param orderIds 盘库单编号集合
      * @return 明细列表
@@ -61,7 +61,7 @@ public interface WmsCheckOrderDetailService {
     List<WmsCheckOrderDetailDO> validateCheckOrderDetailListExists(Long orderId);
 
     /**
-     * 获得指定 SKU 的盘库单明细数量
+     * 查询指定 SKU 的盘库单明细数量
      *
      * @param skuId SKU 编号
      * @return 盘库单明细数量

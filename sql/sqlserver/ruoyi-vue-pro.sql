@@ -10344,7 +10344,7 @@ INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (909, N'数据流转规则删除', N'iot:data-rule:delete', 3, 4, 905, N'', N'', N'', N'', 0, N'1', N'1', N'1', N'', N'2025-03-09 13:47:12', N'1', N'2026-08-14 01:49:42', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (911, N'AI 工作流', N'', 2, 80, 791, N'workflow', N'fa:hand-grab-o', N'ai1/workflow/index.vue', N'AiWorkflow', 0, N'1', N'1', N'1', N'1', N'2025-03-25 09:50:27', N'1', N'2026-11-29 16:02:51', N'0')
+INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (911, N'AI 工作流', N'', 2, 80, 791, N'workflow', N'fa:hand-grab-o', N'ai1/workflow/my/index', N'AiWorkflow', 0, N'1', N'1', N'1', N'1', N'2025-03-25 09:50:27', N'1', N'2026-11-29 16:02:51', N'0')
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (912, N'AI 工作流查询', N'ai1:workflow:query', 3, 1, 911, N'', N'', N'', N'', 0, N'1', N'1', N'1', N'1', N'2025-03-25 09:51:11', N'1', N'2026-11-29 15:48:17', N'0')
 GO

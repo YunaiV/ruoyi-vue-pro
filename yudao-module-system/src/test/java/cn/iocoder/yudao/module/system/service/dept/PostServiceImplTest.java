@@ -45,6 +45,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         PostSaveReqVO reqVO = randomPojo(PostSaveReqVO.class,
                 o -> o.setStatus(randomEle(CommonStatusEnum.values()).getStatus()))
                 .setId(null); // 防止 id 被设置
+
         // 调用
         Long postId = postService.createPost(reqVO);
         // 断言
@@ -68,7 +69,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         postService.updatePost(reqVO);
-        // 校验是否更新正确
+        // 断言
         PostDO post = postMapper.selectById(reqVO.getId());
         assertPojoEquals(reqVO, post);
     }
@@ -83,6 +84,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         postService.deletePost(id);
+        // 断言
         assertNull(postMapper.selectById(id));
     }
 
@@ -91,7 +93,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> postService.deletePost(id), POST_NOT_FOUND);
     }
 
@@ -104,6 +106,8 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         PostSaveReqVO reqVO = randomPojo(PostSaveReqVO.class,
             // 模拟 name 重复
             o -> o.setName(postDO.getName()));
+
+        // 调用，并断言异常
         assertServiceException(() -> postService.createPost(reqVO), POST_NAME_DUPLICATE);
     }
 
@@ -123,7 +127,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
             o.setCode(codePostDO.getCode());
         });
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> postService.updatePost(reqVO), POST_CODE_DUPLICATE);
     }
 
@@ -195,6 +199,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         postMapper.insert(dbPostDO);
         // 准备参数
         Long id = dbPostDO.getId();
+
         // 调用
         PostDO post = postService.getPost(id);
         // 断言
@@ -219,7 +224,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(randomLongId());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> postService.validatePostList(ids), POST_NOT_FOUND);
     }
 
@@ -231,7 +236,7 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(postDO.getId());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> postService.validatePostList(ids), POST_NOT_ENABLE,
                 postDO.getName());
     }

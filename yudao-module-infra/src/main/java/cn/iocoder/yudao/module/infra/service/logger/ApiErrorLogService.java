@@ -20,7 +20,7 @@ public interface ApiErrorLogService {
     void createApiErrorLog(ApiErrorLogCreateReqDTO createReqDTO);
 
     /**
-     * 获得 API 错误日志
+     * 查询 API 错误日志
      *
      * @param id 编号
      * @return API 错误日志
@@ -28,7 +28,7 @@ public interface ApiErrorLogService {
     ApiErrorLogDO getApiErrorLog(Long id);
 
     /**
-     * 获得 API 错误日志分页
+     * 查询 API 错误日志分页
      *
      * @param pageReqVO 分页查询
      * @return API 错误日志分页
@@ -36,7 +36,7 @@ public interface ApiErrorLogService {
     PageResult<ApiErrorLogDO> getApiErrorLogPage(ApiErrorLogPageReqVO pageReqVO);
 
     /**
-     * 更新 API 错误日志已处理
+     * 更新 API 错误日志的处理状态
      *
      * @param id            API 日志编号
      * @param processStatus 处理结果
@@ -49,6 +49,7 @@ public interface ApiErrorLogService {
      *
      * @param exceedDay   超过多少天就进行清理
      * @param deleteLimit 清理的间隔条数
+     * @return 删除条数
      */
     Integer cleanApiErrorLog(Integer exceedDay, Integer deleteLimit);
 

@@ -19,15 +19,15 @@ import java.util.Map;
 public interface MailLogService {
 
     /**
-     * 邮件日志分页
+     * 查询邮件日志分页
      *
-     * @param pageVO 分页参数
-     * @return 分页结果
+     * @param pageVO 分页查询
+     * @return 邮件日志分页
      */
     PageResult<MailLogDO> getMailLogPage(MailLogPageReqVO pageVO);
 
     /**
-     * 获得指定编号的邮件日志
+     * 查询邮件日志
      *
      * @param id 日志编号
      * @return 邮件日志
@@ -35,18 +35,18 @@ public interface MailLogService {
     MailLogDO getMailLog(Long id);
 
     /**
-     * 创建邮件日志
+     * 新增邮件日志
      *
-     * @param userId          用户编码
+     * @param userId          用户编号
      * @param userType        用户类型
-     * @param toMails         收件人邮件
-     * @param ccMails         收件人邮件
-     * @param bccMails        收件人邮件
-     * @param account         邮件账号信息
+     * @param toMails         收件邮箱
+     * @param ccMails         抄送邮箱
+     * @param bccMails        密送邮箱
+     * @param account         邮箱账号信息
      * @param template        模版信息
      * @param templateContent 模版内容
      * @param templateParams  模版参数
-     * @param isSend          是否发送成功
+     * @param isSend          是否发送。为 false 时（模板关闭）只记录日志，状态为忽略
      * @return 日志编号
      */
     Long createMailLog(Long userId, Integer userType,

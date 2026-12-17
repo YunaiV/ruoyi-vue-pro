@@ -1,15 +1,11 @@
 <script lang="ts" setup>
-  import { watch, nextTick } from 'vue';
+import type { StudentTeacher } from '#/api/infra/demo';
 
 import { useVbenForm } from '#/adapter/form';
 import { useStudentTeacherFormSchema } from '../data';
 import { getStudentTeacherByStudentId } from '#/api/infra/demo';
 
-const props = defineProps<{
-   studentId?: number // 学生编号（主表的关联字段）
-}>()
-
-const [Form, formApi] = useVbenForm({
+const [Form, formApi] = useVbenForm<StudentTeacher>({
   commonConfig: {
     componentProps: {
       class: 'w-full',
@@ -22,28 +18,20 @@ const [Form, formApi] = useVbenForm({
   showDefaultActions: false
 });
 
-/** 暴露出表单校验方法和表单值获取方法 */
-defineExpose({
-  validate: async () => {
-    const { valid } = await formApi.validate();
-    return valid;
-  },
-  getValues: formApi.getValues,
-});
+/** 加载学生班主任，不存在时保留空表单 */
+async function load(studentId: number) {
+  const data = await getStudentTeacherByStudentId(studentId);
+  if (!data) return;
+  await formApi.setValues(data);
+}
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-    () => props.studentId,
-    async (val) => {
-      await nextTick();
-      await formApi.resetForm();
-      if (!val) {
-        return;
-      }
-      await formApi.setValues(await getStudentTeacherByStudentId(props.studentId!));
-    },
-    { immediate: true },
-);
+/** 校验学生班主任 */
+async function validate() {
+  const { valid } = await formApi.validate();
+  return valid;
+}
+
+defineExpose({ getValues: formApi.getValues, load, validate });
 </script>
 
 <template>

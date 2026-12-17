@@ -6,7 +6,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Schema(description = "管理后台 - 邮件末班 Response VO")
+@Schema(description = "管理后台 - 邮件模版 Response VO")
 @Data
 public class MailTemplateRespVO {
 
@@ -16,7 +16,7 @@ public class MailTemplateRespVO {
     @Schema(description = "模版名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "测试名字")
     private String name;
 
-    @Schema(description = "模版编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "test")
+    @Schema(description = "模版编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "test")
     private String code;
 
     @Schema(description = "发送的邮箱账号编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

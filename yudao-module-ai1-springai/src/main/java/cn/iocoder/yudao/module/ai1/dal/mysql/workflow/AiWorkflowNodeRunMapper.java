@@ -32,7 +32,7 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
     /**
      * 获得节点运行：含输入、输出快照
      */
-    default AiWorkflowNodeRunDO selectByRunIdAndNodeKey(Long runId, String nodeKey, Integer iterationIndex) {
+    default AiWorkflowNodeRunDO selectByRunIdAndNodeKeyAndIterationIndex(Long runId, String nodeKey, Integer iterationIndex) {
         return selectOne(AiWorkflowNodeRunDO::getRunId, runId, AiWorkflowNodeRunDO::getNodeKey, nodeKey,
                 AiWorkflowNodeRunDO::getIterationIndex, iterationIndex);
     }
@@ -57,11 +57,11 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
     }
 
     /**
-     * 条件更新并清空输出：只在状态仍为 whereStatus 时更新
+     * 退回场景的条件更新：写入 updateObj，并清空输出（丢弃已提交的确认结果）；只在状态仍为 whereStatus 时更新
      *
      * @return 更新条数：0 表示状态已变化
      */
-    default int updateByIdAndStatusAndClearOutputs(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
+    default int updateForRevertByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowNodeRunDO>()
                 .set(AiWorkflowNodeRunDO::getOutputs, null)
                 .eq(AiWorkflowNodeRunDO::getId, id).eq(AiWorkflowNodeRunDO::getStatus, whereStatus));
@@ -72,7 +72,7 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
      *
      * @return 更新条数
      */
-    default int updateByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
+    default int updateListByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowNodeRunDO>()
                 .eq(AiWorkflowNodeRunDO::getRunId, runId).eq(AiWorkflowNodeRunDO::getStatus, whereStatus));
     }

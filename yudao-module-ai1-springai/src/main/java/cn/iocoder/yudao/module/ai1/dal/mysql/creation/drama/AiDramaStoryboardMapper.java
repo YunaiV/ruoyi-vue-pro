@@ -32,11 +32,11 @@ public interface AiDramaStoryboardMapper extends BaseMapperX<AiDramaStoryboardDO
         return selectList(AiDramaStoryboardDO::getProjectId, projectIds);
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaStoryboardDO::getProjectId, projectId);
     }
 
-    default int deleteByProjectIdAndScriptId(Long projectId, Long scriptId) {
+    default int deleteListByProjectIdAndScriptId(Long projectId, Long scriptId) {
         return delete(new LambdaQueryWrapperX<AiDramaStoryboardDO>()
                 .eq(AiDramaStoryboardDO::getProjectId, projectId)
                 .eq(AiDramaStoryboardDO::getScriptId, scriptId));

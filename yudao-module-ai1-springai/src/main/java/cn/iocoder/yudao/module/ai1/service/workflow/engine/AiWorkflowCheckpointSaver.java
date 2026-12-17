@@ -201,9 +201,10 @@ class AiWorkflowCheckpointSaver extends AbstractCheckpointSaver {
                 .id((String) map.get("id"))
                 .nodeId((String) map.get("nodeId"))
                 .nextNodeId((String) map.get("nextNodeId"))
-                .state(map.get("state") instanceof Map<?, ?> state ? (Map<String, Object>) state : new LinkedHashMap<>());
+                .state(map.get("state") instanceof Map<?, ?> ? (Map<String, Object>) ((Map<?, ?>) map.get("state")) : new LinkedHashMap<>());
         // 2. savedAt 为毫秒时间戳
-        if (map.get("savedAt") instanceof Number savedAt) {
+        if (map.get("savedAt") instanceof Number) {
+            Number savedAt = (Number) map.get("savedAt");
             builder.savedAt(Instant.ofEpochMilli(savedAt.longValue()));
         }
         return builder.build();

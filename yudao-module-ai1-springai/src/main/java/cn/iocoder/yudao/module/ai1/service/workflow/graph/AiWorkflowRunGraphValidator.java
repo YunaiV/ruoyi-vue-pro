@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoInputRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoModeEnum;
@@ -13,6 +14,7 @@ import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph.Nod
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.google.common.collect.ImmutableList;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Value;
@@ -21,6 +23,7 @@ import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -30,10 +33,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
@@ -70,11 +73,11 @@ public class AiWorkflowRunGraphValidator {
      */
     private static final Map<String, Set<String>> OUTPUT_FIELDS = MapUtil.<String, Set<String>>builder()
             .put(AiWorkflowNodeTypeEnum.TEMPLATE.getType(), asSet(OUTPUT_TEMPLATE))
-            .put(AiWorkflowNodeTypeEnum.LLM.getType(), asSet(OUTPUT_TEXT, OUTPUT_USAGE))
+            .put(AiWorkflowNodeTypeEnum.LLM.getType(), asSet(OUTPUT_TEXT, OUTPUT_USAGE, OUTPUT_STRUCTURED))
             .put(AiWorkflowNodeTypeEnum.KNOWLEDGE.getType(), asSet(OUTPUT_TEXT, OUTPUT_CHUNKS, OUTPUT_DEGRADED))
             .put(AiWorkflowNodeTypeEnum.CONDITION.getType(), asSet(AiWorkflowRunGraph.CONDITION_OUTPUT_BRANCH_KEY))
             .put(AiWorkflowNodeTypeEnum.HTTP.getType(), asSet(OUTPUT_STATUS_CODE, OUTPUT_CONTENT_TYPE, OUTPUT_BODY))
-            .put(AiWorkflowNodeTypeEnum.AGENT.getType(), asSet(OUTPUT_TEXT, OUTPUT_USAGE))
+            .put(AiWorkflowNodeTypeEnum.AGENT.getType(), asSet(OUTPUT_TEXT, OUTPUT_USAGE, OUTPUT_STRUCTURED))
             .put(AiWorkflowNodeTypeEnum.SEARCH.getType(), asSet(OUTPUT_TOTAL, OUTPUT_RESULTS, OUTPUT_TEXT))
             .put(AiWorkflowNodeTypeEnum.IMAGE.getType(), asSet(OUTPUT_IMAGE_ID, OUTPUT_URL, OUTPUT_URLS, OUTPUT_WIDTH, OUTPUT_HEIGHT))
             .put(AiWorkflowNodeTypeEnum.OCR.getType(), asSet(OUTPUT_OCR_ID, OUTPUT_TEXT))
@@ -84,25 +87,39 @@ public class AiWorkflowRunGraphValidator {
             .put(AiWorkflowNodeTypeEnum.MUSIC.getType(), asSet(OUTPUT_MUSIC_ID, OUTPUT_MUSIC_IDS, OUTPUT_URL, OUTPUT_URLS,
                     OUTPUT_TITLE, OUTPUT_COVER_URL, OUTPUT_DURATION))
             .put(AiWorkflowNodeTypeEnum.MIND_MAP.getType(), asSet(OUTPUT_MIND_MAP_ID, OUTPUT_TEXT, OUTPUT_USAGE))
+            .put(AiWorkflowNodeTypeEnum.MCP.getType(), asSet(OUTPUT_TEXT, OUTPUT_JSON))
+            .put(AiWorkflowNodeTypeEnum.TOOL.getType(), asSet(OUTPUT_TEXT, OUTPUT_JSON))
+            .put(AiWorkflowNodeTypeEnum.INTENT.getType(), asSet(AiWorkflowRunGraph.CONDITION_OUTPUT_BRANCH_KEY,
+                    OUTPUT_INTENT, OUTPUT_REASON, OUTPUT_USAGE))
+            .put(AiWorkflowNodeTypeEnum.CHANNEL.getType(), asSet(OUTPUT_SUCCESS))
             // JS 代码：输出为 main 返回的对象，字段由脚本决定，不限制
             // 循环、人工确认：字段与配置有关，见 ConfigChecker#getOutputFields
             .build();
 
     /**
-     * 可以放进并行分支的节点类型：开始、结束不能作分支；条件有条件边，LangGraph4j 的并行节点不支持
+     * 可以放进并行分支的节点类型：开始、结束不能作分支；条件分支、意图识别有条件边，LangGraph4j 的并行节点不支持
      */
     private static final Set<String> BRANCH_NODE_TYPES = asSet(AiWorkflowNodeTypeEnum.TEMPLATE.getType(),
             AiWorkflowNodeTypeEnum.LLM.getType(), AiWorkflowNodeTypeEnum.KNOWLEDGE.getType(),
             AiWorkflowNodeTypeEnum.HTTP.getType(), AiWorkflowNodeTypeEnum.CODE.getType(), AiWorkflowNodeTypeEnum.AGENT.getType(),
             AiWorkflowNodeTypeEnum.SEARCH.getType(), AiWorkflowNodeTypeEnum.IMAGE.getType(),
             AiWorkflowNodeTypeEnum.OCR.getType(), AiWorkflowNodeTypeEnum.ASR.getType(), AiWorkflowNodeTypeEnum.SPEECH.getType(),
-            AiWorkflowNodeTypeEnum.VIDEO.getType(), AiWorkflowNodeTypeEnum.MUSIC.getType(), AiWorkflowNodeTypeEnum.MIND_MAP.getType());
+            AiWorkflowNodeTypeEnum.VIDEO.getType(), AiWorkflowNodeTypeEnum.MUSIC.getType(), AiWorkflowNodeTypeEnum.MIND_MAP.getType(),
+            AiWorkflowNodeTypeEnum.MCP.getType(), AiWorkflowNodeTypeEnum.TOOL.getType(), AiWorkflowNodeTypeEnum.CHANNEL.getType());
     /**
      * 不能放进循环体的节点类型：开始、结束；循环不能嵌套
      */
     private static final Set<String> LOOP_FORBIDDEN_NODE_TYPES = asSet(AiWorkflowNodeTypeEnum.START.getType(),
             AiWorkflowNodeTypeEnum.END.getType(), AiWorkflowNodeTypeEnum.LOOP.getType());
 
+    /**
+     * 大模型：超时秒数上限
+     */
+    public static final int LLM_MAX_TIMEOUT_SECONDS = 300;
+    /**
+     * 知识库检索：超时秒数上限
+     */
+    public static final int KNOWLEDGE_MAX_TIMEOUT_SECONDS = 60;
     /**
      * HTTP 请求：超时秒数上限
      */
@@ -192,6 +209,39 @@ public class AiWorkflowRunGraphValidator {
      */
     public static final int MIND_MAP_DEFAULT_TIMEOUT_SECONDS = 120;
     public static final int MIND_MAP_MAX_TIMEOUT_SECONDS = 300;
+    /**
+     * MCP 工具：超时秒数的默认值、上限
+     */
+    public static final int MCP_DEFAULT_TIMEOUT_SECONDS = 60;
+    public static final int MCP_MAX_TIMEOUT_SECONDS = 120;
+    /**
+     * 工具：超时秒数的默认值、上限
+     */
+    public static final int TOOL_DEFAULT_TIMEOUT_SECONDS = 30;
+    public static final int TOOL_MAX_TIMEOUT_SECONDS = 60;
+    /**
+     * 消息推送：超时秒数的默认值、上限
+     */
+    public static final int CHANNEL_DEFAULT_TIMEOUT_SECONDS = 30;
+    public static final int CHANNEL_MAX_TIMEOUT_SECONDS = 60;
+    /**
+     * 意图识别：超时秒数的默认值、上限，与大模型节点一致
+     */
+    public static final int INTENT_DEFAULT_TIMEOUT_SECONDS = 120;
+    public static final int INTENT_MAX_TIMEOUT_SECONDS = 300;
+    /**
+     * 意图识别：意图个数上限
+     */
+    public static final int INTENT_MAX_COUNT = 20;
+    /**
+     * 意图识别：意图名称、说明的长度上限
+     */
+    public static final int INTENT_NAME_MAX_LENGTH = 64;
+    public static final int INTENT_DESCRIPTION_MAX_LENGTH = 500;
+    /**
+     * MCP 工具、工具：入参名的长度上限
+     */
+    public static final int ARGUMENT_NAME_MAX_LENGTH = 64;
 
     /**
      * HTTP 请求：不允许配置的请求头（小写），连接控制类由 HTTP 客户端管理
@@ -357,6 +407,21 @@ public class AiWorkflowRunGraphValidator {
                 new AiWorkflowRunGraph(orderedNodeMap, outgoingMap, startId, endId, forkMap, loopMap));
     }
 
+    /**
+     * 单节点配置校验，用于单节点试跑：节点自身的配置与完整校验同一口径（必填项、取值范围、结构化输出等）
+     *
+     * 不要求整图连通、其它节点有效：不校验连线与出口；引用只校验格式，上游输出由试跑时手填。
+     * 循环、人工确认依赖运行中的状态，不支持单节点试跑，也不在这里校验
+     *
+     * @param node 节点，类型已确认有效
+     * @return 错误列表，通过时为空
+     */
+    public static List<AiWorkflowGraphError> validateNodeConfig(Node node) {
+        List<AiWorkflowGraphError> errors = new ArrayList<>();
+        validateNodeConfig(node, null, null, null, errors);
+        return errors;
+    }
+
     // ========== 2.0 循环容器 ==========
 
     /**
@@ -396,7 +461,7 @@ public class AiWorkflowRunGraphValidator {
         for (Edge edge : edgeList) {
             String sourceParentId = nodeMap.get(edge.getSource()).getParentId();
             String targetParentId = nodeMap.get(edge.getTarget()).getParentId();
-            if (!Objects.equals(sourceParentId, targetParentId)) {
+            if (ObjUtil.notEqual(sourceParentId, targetParentId)) {
                 errors.add(AiWorkflowGraphError.ofEdge(edge.getId(), "target", "连线(" + edge.getSource() + " -> " + edge.getTarget()
                         + ")不能跨越循环容器：循环体内的节点只能与同一循环体内的节点连线，循环通过自身连接前后节点"));
             }
@@ -441,9 +506,9 @@ public class AiWorkflowRunGraphValidator {
             errors.add(AiWorkflowGraphError.ofNode(loopId, null, "循环(" + loopId + ")内必须有且只有一个入口节点（没有入边的节点），当前："
                     + entryIds));
         }
-        // 3. 不能并行分叉：条件分支按出口路由，不是分叉
+        // 3. 不能并行分叉：条件分支、意图识别按出口路由，不是分叉
         for (String id : bodyIds) {
-            if (outgoingMap.get(id).size() > 1 && !AiWorkflowNodeTypeEnum.CONDITION.getType().equals(nodeMap.get(id).getType())) {
+            if (outgoingMap.get(id).size() > 1 && !AiWorkflowRunGraph.isRouteNode(nodeMap.get(id).getType())) {
                 errors.add(AiWorkflowGraphError.ofNode(id, null, "循环体内的节点(" + id + ")不能并行分叉"));
             }
         }
@@ -486,7 +551,7 @@ public class AiWorkflowRunGraphValidator {
                                              List<AiWorkflowGraphError> errors) {
         // 1. 唯一时返回
         List<String> ids = nodeMap.values().stream().filter(node -> type.getType().equals(node.getType()))
-                .map(Node::getId).toList();
+                .map(Node::getId).collect(Collectors.toList());
         if (ids.size() == 1) {
             return ids.get(0);
         }
@@ -539,7 +604,7 @@ public class AiWorkflowRunGraphValidator {
         }
 
         // 4. 所有节点从开始节点可达，并且能到达结束节点
-        Set<String> reachableIds = traverse(startId, id -> outgoingMap.get(id).stream().map(Edge::getTarget).toList());
+        Set<String> reachableIds = traverse(startId, id -> outgoingMap.get(id).stream().map(Edge::getTarget).collect(Collectors.toList()));
         Set<String> toEndIds = traverse(endId, incomingMap::get);
         for (String id : nodeMap.keySet()) {
             if (!reachableIds.contains(id)) {
@@ -594,7 +659,7 @@ public class AiWorkflowRunGraphValidator {
     private static Set<String> traverse(String fromId, Function<String, List<String>> nextFunction) {
         // 每个节点只访问一次
         Set<String> visitedIds = new HashSet<>();
-        Deque<String> queue = new ArrayDeque<>(List.of(fromId));
+        Deque<String> queue = new ArrayDeque<>(ImmutableList.of(fromId));
         while (!queue.isEmpty()) {
             String id = queue.poll();
             if (visitedIds.add(id)) {
@@ -623,9 +688,9 @@ public class AiWorkflowRunGraphValidator {
                                                                       List<AiWorkflowGraphError> errors) {
         Map<String, AiWorkflowRunGraph.Fork> forkMap = new LinkedHashMap<>();
         for (Node node : nodeMap.values()) {
-            // 只有一条出边、条件分支（出边按出口路由）不是分叉
+            // 只有一条出边、条件分支与意图识别（出边按出口路由）不是分叉
             List<Edge> outgoing = outgoingMap.get(node.getId());
-            if (outgoing.size() <= 1 || AiWorkflowNodeTypeEnum.CONDITION.getType().equals(node.getType())
+            if (outgoing.size() <= 1 || AiWorkflowRunGraph.isRouteNode(node.getType())
                     || AiWorkflowNodeTypeEnum.LOOP.getType().equals(node.getType())) {
                 continue;
             }
@@ -734,28 +799,35 @@ public class AiWorkflowRunGraphValidator {
      * 数值范围是节点表单的取值范围（与前端一致），不是运行的资源上限
      *
      * @param node         节点
-     * @param outgoing     节点的出边，条件分支按出口校验
-     * @param referableIds 可以引用的节点编号
-     * @param nodeMap      全部节点，用于校验引用的字段
+     * @param outgoing     节点的出边，条件分支按出口校验；为 null 时不校验出口（单节点校验）
+     * @param referableIds 可以引用的节点编号；为 null 时引用只校验格式（单节点校验）
+     * @param nodeMap      全部节点，用于校验引用的字段；为 null 时引用只校验格式（单节点校验）
      * @param errors       错误，校验中追加
      */
     private static void validateNodeConfig(Node node, List<Edge> outgoing, Set<String> referableIds,
                                            Map<String, Node> nodeMap, List<AiWorkflowGraphError> errors) {
         ConfigChecker checker = new ConfigChecker(node, referableIds, nodeMap, errors);
         switch (AiWorkflowNodeTypeEnum.valueOfType(node.getType())) {
-            case START -> validateStartConfig(checker);
-            case END -> validateEndConfig(checker);
-            case TEMPLATE -> checker.requireReferences(CONFIG_TEMPLATE, "模板内容", true);
-            case LLM -> {
+            case START:
+                validateStartConfig(checker);
+                break;
+            case END:
+                validateEndConfig(checker);
+                break;
+            case TEMPLATE:
+                checker.requireReferences(CONFIG_TEMPLATE, "模板内容", true);
+                break;
+            case LLM:
                 checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
                         .optionalReferences(CONFIG_SYSTEM_PROMPT, "系统提示词")
                         .requireReferences(CONFIG_USER_PROMPT, "用户提示词", false)
                         .optionalNumber(CONFIG_TEMPERATURE, "温度", BigDecimal.ZERO, BigDecimal.valueOf(2), false)
                         .optionalNumber(CONFIG_MAX_TOKENS, "最大 Token 数", BigDecimal.ONE, BigDecimal.valueOf(Integer.MAX_VALUE), true)
-                        .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(300), true)
-                        .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(2), true);
-            }
-            case KNOWLEDGE -> {
+                        .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(LLM_MAX_TIMEOUT_SECONDS), true)
+                        .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
+                validateStructuredOutputConfig(checker);
+                break;
+            case KNOWLEDGE: {
                 checker.requirePositiveLong(CONFIG_KNOWLEDGE_ID, "知识库")
                         .requireReferences(CONFIG_QUERY, "检索内容", false)
                         .optionalNumber(CONFIG_TOP_K, "Top K", BigDecimal.ONE, BigDecimal.valueOf(20), true)
@@ -764,12 +836,18 @@ public class AiWorkflowRunGraphValidator {
                 if (StrUtil.isNotEmpty(retrievalMode) && AiKnowledgeRetrievalModeEnum.ofValue(retrievalMode) == null) {
                     checker.error(CONFIG_RETRIEVAL_MODE, "检索模式只能是 " + Arrays.toString(AiKnowledgeRetrievalModeEnum.ARRAYS));
                 }
-                checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(60), true)
-                        .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(2), true);
+                checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(KNOWLEDGE_MAX_TIMEOUT_SECONDS), true)
+                        .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
+                break;
             }
-            case CONDITION -> validateConditionConfig(checker, outgoing);
+            case CONDITION:
+                validateConditionConfig(checker, outgoing);
+                break;
+            case INTENT:
+                validateIntentConfig(checker, outgoing);
+                break;
         }
-        // HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图，以及创作类节点
+        // HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图，创作类节点，以及 MCP 工具、工具、消息推送
         validateExtNodeConfig(checker);
     }
 
@@ -796,6 +874,7 @@ public class AiWorkflowRunGraphValidator {
             checker.requirePositiveLong(CONFIG_AGENT_ID, "Agent")
                     .requireReferences(CONFIG_PROMPT, "输入提示", false)
                     .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(AGENT_MAX_TIMEOUT_SECONDS), true);
+            validateStructuredOutputConfig(checker);
         } else if (type == AiWorkflowNodeTypeEnum.SEARCH) {
             checker.requireReferences(CONFIG_QUERY, "搜索内容", false)
                     .optionalNumber(CONFIG_COUNT, "结果条数", BigDecimal.ONE, BigDecimal.valueOf(SEARCH_MAX_COUNT), true)
@@ -827,7 +906,123 @@ public class AiWorkflowRunGraphValidator {
             checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
                     .requireReferences(CONFIG_PROMPT, "生成需求", false)
                     .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(MIND_MAP_MAX_TIMEOUT_SECONDS), true);
+        } else if (type == AiWorkflowNodeTypeEnum.MCP) {
+            checker.requirePositiveLong(CONFIG_MCP_ID, "MCP 服务");
+            checker.requireString(CONFIG_TOOL_NAME, "工具名称", false);
+            validateNameValueList(checker, CONFIG_ARGUMENTS, "入参", AiWorkflowRunGraphValidator::validateArgumentName);
+            checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(MCP_MAX_TIMEOUT_SECONDS), true);
+        } else if (type == AiWorkflowNodeTypeEnum.TOOL) {
+            checker.requirePositiveLong(CONFIG_TOOL_ID, "工具");
+            validateNameValueList(checker, CONFIG_ARGUMENTS, "入参", AiWorkflowRunGraphValidator::validateArgumentName);
+            checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(TOOL_MAX_TIMEOUT_SECONDS), true);
+        } else if (type == AiWorkflowNodeTypeEnum.CHANNEL) {
+            checker.requirePositiveLong(CONFIG_CHANNEL_ID, "消息渠道")
+                    .optionalReferences(CONFIG_TITLE, "标题")
+                    .requireReferences(CONFIG_CONTENT, "消息内容", false)
+                    .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(CHANNEL_MAX_TIMEOUT_SECONDS), true);
         }
+    }
+
+    /**
+     * 校验 MCP 工具、工具的入参名
+     *
+     * @param name 入参名
+     * @return 错误信息；通过时为 null
+     */
+    private static String validateArgumentName(String name) {
+        return name.length() > ARGUMENT_NAME_MAX_LENGTH ? "最长 " + ARGUMENT_NAME_MAX_LENGTH + " 个字符" : null;
+    }
+
+    /**
+     * 校验大模型、Agent 的结构化输出：可以缺省；开启时 JSON Schema 必须合法
+     *
+     * @param checker 节点配置的校验辅助
+     */
+    private static void validateStructuredOutputConfig(ConfigChecker checker) {
+        Object value = checker.getConfig().get(CONFIG_STRUCTURED_OUTPUT);
+        if (value == null) {
+            return;
+        }
+        if (!(value instanceof JSONObject)) {
+            checker.error(CONFIG_STRUCTURED_OUTPUT, "结构化输出格式不正确");
+            return;
+        }
+        JSONObject structuredOutput = (JSONObject) value;
+        Object enabled = structuredOutput.get(CONFIG_ENABLED);
+        if (enabled != null && !(enabled instanceof Boolean)) {
+            checker.error(CONFIG_STRUCTURED_OUTPUT + "." + CONFIG_ENABLED, "结构化输出的开关必须是布尔值");
+            return;
+        }
+        if (!Boolean.TRUE.equals(enabled)) {
+            return;
+        }
+        String error = AiWorkflowStructuredOutputParser.validateSchema(structuredOutput.get(CONFIG_SCHEMA));
+        if (error != null) {
+            checker.error(CONFIG_STRUCTURED_OUTPUT + "." + CONFIG_SCHEMA, "结构化输出的 JSON Schema " + error);
+        }
+    }
+
+    /**
+     * 校验意图识别：模型、识别内容、补充说明、超时与重试；意图的编号、名称、说明；每个意图与默认出口恰好连一条线
+     *
+     * @param checker  节点配置的校验辅助
+     * @param outgoing 节点的出边
+     */
+    private static void validateIntentConfig(ConfigChecker checker, List<Edge> outgoing) {
+        // 1. 模型、识别内容等
+        checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
+                .requireReferences(CONFIG_QUERY, "识别内容", false)
+                .optionalReferences(CONFIG_INSTRUCTION, "补充说明")
+                .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(INTENT_MAX_TIMEOUT_SECONDS), true)
+                .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
+        // 2.1 至少一个意图
+        if (!(checker.getConfig().get(CONFIG_INTENTS) instanceof JSONArray) || ((JSONArray) checker.getConfig().get(CONFIG_INTENTS)).isEmpty()) {
+            checker.error(CONFIG_INTENTS, "至少需要一个意图");
+            return;
+        }
+        JSONArray intents = (JSONArray) checker.getConfig().get(CONFIG_INTENTS);
+        if (intents.size() > INTENT_MAX_COUNT) {
+            checker.error(CONFIG_INTENTS, "意图最多 " + INTENT_MAX_COUNT + " 个");
+            return;
+        }
+        Set<String> handles = new LinkedHashSet<>();
+        Set<String> names = new HashSet<>();
+        for (int i = 0; i < intents.size(); i++) {
+            String intentPath = CONFIG_INTENTS + "[" + i + "]";
+            if (!(intents.get(i) instanceof JSONObject)) {
+                checker.error(intentPath, "意图格式不正确");
+                continue;
+            }
+            JSONObject intent = (JSONObject) intents.get(i);
+            // 2.2 意图编号：格式合法、不是 default、不重复；每个意图对应一个出口 case:意图编号
+            String intentId = intent.get(CONFIG_CASE_ID) instanceof String ? ((String) intent.get(CONFIG_CASE_ID)) : null;
+            if (StrUtil.isBlank(intentId) || !ID_PATTERN.matcher(intentId).matches()
+                    || AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT.equals(intentId)) {
+                checker.error(intentPath + "." + CONFIG_CASE_ID, "意图编号只能包含字母、数字、下划线、中划线，且不能是 default");
+            } else if (!handles.add(AiWorkflowRunGraph.CONDITION_HANDLE_CASE_PREFIX + intentId)) {
+                checker.error(intentPath + "." + CONFIG_CASE_ID, "意图编号(" + intentId + ")重复");
+            }
+            // 2.3 意图名称：非空、不超长、不重复
+            String name = intent.get(CONFIG_NAME) instanceof String ? ((String) intent.get(CONFIG_NAME)).trim() : null;
+            if (StrUtil.isEmpty(name)) {
+                checker.error(intentPath + "." + CONFIG_NAME, "意图名称不能为空");
+            } else if (name.length() > INTENT_NAME_MAX_LENGTH) {
+                checker.error(intentPath + "." + CONFIG_NAME, "意图名称最长 " + INTENT_NAME_MAX_LENGTH + " 个字符");
+            } else if (!names.add(name)) {
+                checker.error(intentPath + "." + CONFIG_NAME, "意图名称(" + name + ")重复");
+            }
+            // 2.4 意图说明：可以缺省，不超长
+            Object description = intent.get(CONFIG_DESCRIPTION);
+            if (description != null && !(description instanceof String)) {
+                checker.error(intentPath + "." + CONFIG_DESCRIPTION, "意图说明必须是文本");
+            } else if (StrUtil.length((String) description) > INTENT_DESCRIPTION_MAX_LENGTH) {
+                checker.error(intentPath + "." + CONFIG_DESCRIPTION, "意图说明最长 " + INTENT_DESCRIPTION_MAX_LENGTH + " 个字符");
+            }
+        }
+        handles.add(AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT);
+
+        // 3. 出边：每个意图、默认出口恰好一条，不能有其它出口
+        validateRouteEdges(checker, outgoing, handles, "意图识别", "意图", "其它意图");
     }
 
     /**
@@ -917,7 +1112,9 @@ public class AiWorkflowRunGraphValidator {
         checker.optionalNumber(CONFIG_MAX_ITERATIONS, "最大轮数", BigDecimal.ONE, BigDecimal.valueOf(LOOP_MAX_ITERATIONS), true);
         int maxIterations = getLoopMaxIterations(checker.getConfig());
         long bodySize = 0;
-        for (Node node : checker.getNodeMap().values()) {
+        // 单节点校验没有全部节点：不统计循环体
+        Collection<Node> nodes = checker.getNodeMap() != null ? checker.getNodeMap().values() : Collections.emptyList();
+        for (Node node : nodes) {
             if (checker.getNode().getId().equals(node.getParentId())) {
                 bodySize++;
             }
@@ -943,12 +1140,27 @@ public class AiWorkflowRunGraphValidator {
     }
 
     /**
-     * 校验循环的输出：每轮结束时计算，逐轮收集为数组；名称合法、不重复、不能与 item、index、count 同名，值中的引用合法
+     * 校验循环的输出：每轮结束时计算，逐轮收集为数组；名称合法、不重复、不能与 item、index、count 同名，值必填且其中的引用合法
      *
      * @param checker 节点配置的校验辅助，可引用循环之前的节点、循环本身与循环体内的节点
      */
     private static void validateLoopOutputs(ConfigChecker checker) {
         validateNameValueList(checker, CONFIG_OUTPUTS, "输出", AiWorkflowRunGraphValidator::validateLoopOutputName);
+        // 值必填：值为空时每轮只会收集到 null，下游拿到全是 null 的数组；名称为空、值不是文本的已在上面报错
+        if (!(checker.getConfig().get(CONFIG_OUTPUTS) instanceof JSONArray)) {
+            return;
+        }
+        JSONArray outputs = (JSONArray) checker.getConfig().get(CONFIG_OUTPUTS);
+        for (int i = 0; i < outputs.size(); i++) {
+            if (!(outputs.get(i) instanceof JSONObject) || StrUtil.isBlank(((JSONObject) outputs.get(i)).getString(CONFIG_NAME))) {
+                continue;
+            }
+            JSONObject output = (JSONObject) outputs.get(i);
+            Object value = output.get(CONFIG_VALUE);
+            if (value == null || (value instanceof String && StrUtil.isBlank(((String) value)))) {
+                checker.error(CONFIG_OUTPUTS + "[" + i + "]." + CONFIG_VALUE, "输出(" + output.getString(CONFIG_NAME) + ")的值不能为空");
+            }
+        }
     }
 
     /**
@@ -1229,22 +1441,25 @@ public class AiWorkflowRunGraphValidator {
      */
     private static void validateEndConfig(ConfigChecker checker) {
         // 1. 至少一个输出
-        if (!(checker.getConfig().get(CONFIG_OUTPUTS) instanceof JSONArray outputs) || outputs.isEmpty()) {
+        if (!(checker.getConfig().get(CONFIG_OUTPUTS) instanceof JSONArray) || ((JSONArray) checker.getConfig().get(CONFIG_OUTPUTS)).isEmpty()) {
             checker.error(CONFIG_OUTPUTS, "至少需要一个输出");
             return;
         }
+        JSONArray outputs = (JSONArray) checker.getConfig().get(CONFIG_OUTPUTS);
         // 2. 逐个输出：名称非空、不重复，值中的引用合法
         Set<String> names = new HashSet<>();
         for (int i = 0; i < outputs.size(); i++) {
             String outputPath = CONFIG_OUTPUTS + "[" + i + "]";
-            if (!(outputs.get(i) instanceof JSONObject output) || StrUtil.isBlank(output.getString(CONFIG_NAME))) {
+            if (!(outputs.get(i) instanceof JSONObject) || StrUtil.isBlank(((JSONObject) outputs.get(i)).getString(CONFIG_NAME))) {
                 checker.error(outputPath + "." + CONFIG_NAME, "输出缺少名称");
                 continue;
             }
+            JSONObject output = (JSONObject) outputs.get(i);
             if (!names.add(output.getString(CONFIG_NAME))) {
                 checker.error(outputPath + "." + CONFIG_NAME, "输出名称(" + output.getString(CONFIG_NAME) + ")重复");
             }
-            if (output.get(CONFIG_VALUE) instanceof String value) {
+            if (output.get(CONFIG_VALUE) instanceof String) {
+                String value = (String) output.get(CONFIG_VALUE);
                 checker.references(outputPath + "." + CONFIG_VALUE, value);
             }
         }
@@ -1258,17 +1473,19 @@ public class AiWorkflowRunGraphValidator {
      */
     private static void validateConditionConfig(ConfigChecker checker, List<Edge> outgoing) {
         // 1.1 至少一个分支
-        if (!(checker.getConfig().get(CONFIG_CASES) instanceof JSONArray cases) || cases.isEmpty()) {
+        if (!(checker.getConfig().get(CONFIG_CASES) instanceof JSONArray) || ((JSONArray) checker.getConfig().get(CONFIG_CASES)).isEmpty()) {
             checker.error(CONFIG_CASES, "至少需要一个分支");
             return;
         }
+        JSONArray cases = (JSONArray) checker.getConfig().get(CONFIG_CASES);
         Set<String> handles = new LinkedHashSet<>();
         for (int i = 0; i < cases.size(); i++) {
             String casePath = CONFIG_CASES + "[" + i + "]";
-            if (!(cases.get(i) instanceof JSONObject caseObj)) {
+            if (!(cases.get(i) instanceof JSONObject)) {
                 checker.error(casePath, "分支格式不正确");
                 continue;
             }
+            JSONObject caseObj = (JSONObject) cases.get(i);
             // 1.2 分支编号：格式合法、不是 default、不重复；每个分支对应一个出口 case:分支编号
             String caseId = caseObj.getString(CONFIG_CASE_ID);
             if (StrUtil.isBlank(caseId) || !ID_PATTERN.matcher(caseId).matches()
@@ -1283,18 +1500,20 @@ public class AiWorkflowRunGraphValidator {
                 checker.error(casePath + "." + CONFIG_CASE_LOGIC, "逻辑只能是 AND 或 OR");
             }
             // 2.1 至少一个条件
-            if (!(caseObj.get(CONFIG_CASE_CONDITIONS) instanceof JSONArray conditions) || conditions.isEmpty()) {
+            if (!(caseObj.get(CONFIG_CASE_CONDITIONS) instanceof JSONArray) || ((JSONArray) caseObj.get(CONFIG_CASE_CONDITIONS)).isEmpty()) {
                 checker.error(casePath + "." + CONFIG_CASE_CONDITIONS, "分支至少需要一个条件");
                 continue;
             }
+            JSONArray conditions = (JSONArray) caseObj.get(CONFIG_CASE_CONDITIONS);
             for (int j = 0; j < conditions.size(); j++) {
                 String conditionPath = casePath + "." + CONFIG_CASE_CONDITIONS + "[" + j + "]";
-                if (!(conditions.get(j) instanceof JSONObject condition)) {
+                if (!(conditions.get(j) instanceof JSONObject)) {
                     checker.error(conditionPath, "条件格式不正确");
                     continue;
                 }
+                JSONObject condition = (JSONObject) conditions.get(j);
                 // 2.2 左值：非空，引用合法
-                String left = condition.get(CONFIG_CONDITION_LEFT) instanceof String leftStr ? leftStr : null;
+                String left = condition.get(CONFIG_CONDITION_LEFT) instanceof String ? ((String) condition.get(CONFIG_CONDITION_LEFT)) : null;
                 if (StrUtil.isBlank(left)) {
                     checker.error(conditionPath + "." + CONFIG_CONDITION_LEFT, "条件的左值不能为空");
                 }
@@ -1308,7 +1527,8 @@ public class AiWorkflowRunGraphValidator {
                     checker.error(conditionPath + "." + CONFIG_CONDITION_RIGHT, "条件的右值不能为空");
                 }
                 // 2.4 右值：引用合法
-                if (condition.get(CONFIG_CONDITION_RIGHT) instanceof String right) {
+                if (condition.get(CONFIG_CONDITION_RIGHT) instanceof String) {
+                    String right = (String) condition.get(CONFIG_CONDITION_RIGHT);
                     checker.references(conditionPath + "." + CONFIG_CONDITION_RIGHT, right);
                 }
             }
@@ -1316,19 +1536,38 @@ public class AiWorkflowRunGraphValidator {
         handles.add(AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT);
 
         // 3. 出边：每个分支、默认分支恰好一条，不能有其它出口
+        validateRouteEdges(checker, outgoing, handles, "条件分支", "分支", "默认分支");
+    }
+
+    /**
+     * 校验按出口路由的节点（条件分支、意图识别）的出边：每个出口恰好一条，不能有其它出口
+     *
+     * @param checker     节点配置的校验辅助
+     * @param outgoing    节点的出边
+     * @param handles     全部出口：case:编号、default
+     * @param typeName    节点类型名称，用于错误信息
+     * @param caseName    出口名称，用于错误信息
+     * @param defaultName 默认出口名称，用于错误信息
+     */
+    private static void validateRouteEdges(ConfigChecker checker, List<Edge> outgoing, Set<String> handles,
+                                           String typeName, String caseName, String defaultName) {
+        // 单节点校验：不校验连线
+        if (outgoing == null) {
+            return;
+        }
         Map<String, Integer> handleCountMap = new HashMap<>();
         for (Edge edge : outgoing) {
             if (edge.getSourceHandle() == null || !handles.contains(edge.getSourceHandle())) {
                 checker.getErrors().add(AiWorkflowGraphError.ofEdge(edge.getId(), "sourceHandle",
-                        "条件分支(" + checker.getNode().getId() + ")的连线(" + edge.getId() + ")没有对应的分支"));
+                        typeName + "(" + checker.getNode().getId() + ")的连线(" + edge.getId() + ")没有对应的" + caseName));
                 continue;
             }
             handleCountMap.merge(edge.getSourceHandle(), 1, Integer::sum);
         }
         for (String handle : handles) {
             int count = handleCountMap.getOrDefault(handle, 0);
-            String handleName = AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT.equals(handle) ? "默认分支"
-                    : "分支(" + handle.substring(AiWorkflowRunGraph.CONDITION_HANDLE_CASE_PREFIX.length()) + ")";
+            String handleName = AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT.equals(handle) ? defaultName
+                    : caseName + "(" + handle.substring(AiWorkflowRunGraph.CONDITION_HANDLE_CASE_PREFIX.length()) + ")";
             if (count == 0) {
                 checker.error(handle, handleName + "未连线");
             } else if (count > 1) {
@@ -1349,11 +1588,11 @@ public class AiWorkflowRunGraphValidator {
          */
         private final Node node;
         /**
-         * 可以引用的节点编号
+         * 可以引用的节点编号；单节点校验时为 null
          */
         private final Set<String> referableIds;
         /**
-         * 全部节点
+         * 全部节点；单节点校验时为 null
          */
         private final Map<String, Node> nodeMap;
         /**
@@ -1385,10 +1624,11 @@ public class AiWorkflowRunGraphValidator {
          */
         String requireString(String field, String fieldName, boolean allowBlank) {
             Object value = getConfig().get(field);
-            if (!(value instanceof String text) || (!allowBlank && StrUtil.isBlank(text))) {
+            if (!(value instanceof String) || (!allowBlank && StrUtil.isBlank(((String) value)))) {
                 error(field, fieldName + "不能为空");
                 return null;
             }
+            String text = (String) value;
             return text;
         }
 
@@ -1432,8 +1672,8 @@ public class AiWorkflowRunGraphValidator {
          */
         ConfigChecker requirePositiveLong(String field, String fieldName) {
             Object value = getConfig().get(field);
-            if (!(value instanceof Number number) || new BigDecimal(number.toString()).signum() <= 0
-                    || new BigDecimal(number.toString()).stripTrailingZeros().scale() > 0) {
+            if (!(value instanceof Number) || new BigDecimal(((Number) value).toString()).signum() <= 0
+                    || new BigDecimal(((Number) value).toString()).stripTrailingZeros().scale() > 0) {
                 error(field, fieldName + "不能为空");
             }
             return this;
@@ -1447,10 +1687,11 @@ public class AiWorkflowRunGraphValidator {
             if (value == null) {
                 return this;
             }
-            if (!(value instanceof Number number)) {
+            if (!(value instanceof Number)) {
                 error(field, fieldName + "必须是数字");
                 return this;
             }
+            Number number = (Number) value;
             BigDecimal decimal = new BigDecimal(number.toString());
             if (integer && decimal.stripTrailingZeros().scale() > 0) {
                 error(field, fieldName + "必须是整数");
@@ -1522,6 +1763,10 @@ public class AiWorkflowRunGraphValidator {
                 // 1. 格式：{{节点编号.字段路径}}
                 if (!reference.isValid()) {
                     error(field, "引用" + reference.getText() + "格式不正确，应为 {{节点编号.字段}}");
+                    continue;
+                }
+                // 单节点校验：只校验格式，上游输出由试跑时手填
+                if (nodeMap == null || referableIds == null) {
                     continue;
                 }
                 // 2. 节点：存在，并且必然先执行完

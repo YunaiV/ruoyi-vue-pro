@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.mcp;
 
+import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -15,6 +16,9 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.mcp.AiMcpMapper;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import tools.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import com.sun.net.httpserver.HttpServer;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -43,18 +47,21 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -65,8 +72,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -131,7 +140,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMcpMy_http() {
-        Long id = mcpService.createMcpMy(buildCreateReqVO().setHeaders(Map.of("Authorization", "Bearer x")), OWNER_ID);
+        Long id = mcpService.createMcpMy(buildCreateReqVO().setHeaders(ImmutableMap.of("Authorization", "Bearer x")), OWNER_ID);
 
         AiMcpDO mcp = mcpMapper.selectById(id);
         assertEquals(OWNER_ID, mcp.getUserId());
@@ -139,23 +148,23 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertEquals("http://127.0.0.1:9/mcp", mcp.getUrl());
         assertEquals(60000L, mcp.getRequestTimeoutMs());
         // 允许的工具与服务端实时返回的工具快照一并保存
-        assertEquals(List.of("search"), mcp.getAllowedTools());
-        assertEquals(List.of("search", "fetch"), mcp.getSnapshotTools().stream().map(AiMcpDO.Tool::getName).toList());
+        assertEquals(ImmutableList.of("search"), mcp.getAllowedTools());
+        assertEquals(ImmutableList.of("search", "fetch"), mcp.getToolSchemas().stream().map(AiMcpDO.Tool::getName).collect(Collectors.toList()));
         // 按提交的连接配置实时测试（而不是客户端提交的工具清单）
         verify(mcpService).testConnect(argThat(arg -> "http://127.0.0.1:9/mcp".equals(arg.getUrl())
-                && Map.of("Authorization", "Bearer x").equals(arg.getHeaders())));
+                && ImmutableMap.of("Authorization", "Bearer x").equals(arg.getHeaders())));
         // 传输方式、地址、请求头统一写回 config
         Map<String, Object> config = JsonUtils.parseMap(mcp.getConfig());
         assertEquals("http", config.get("transport"));
         assertEquals("http://127.0.0.1:9/mcp", config.get("url"));
-        assertEquals(Map.of("Authorization", "Bearer x"), config.get("headers"));
+        assertEquals(ImmutableMap.of("Authorization", "Bearer x"), config.get("headers"));
     }
 
     @Test
     public void testCreateMcpMy_allowedToolsOnlyRejected() {
         // 只传允许的工具（名称、传输方式、状态都为空）不能用于创建：CreateGroup 要求完整表单
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(
-                new AiMcpSaveReqVO().setAllowedTools(List.of("search")), Default.class, AiMcpSaveReqVO.CreateGroup.class));
+                new AiMcpSaveReqVO().setAllowedTools(ImmutableList.of("search")), Default.class, AiMcpSaveReqVO.CreateGroup.class));
     }
 
     @ParameterizedTest
@@ -175,7 +184,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateMcpMy_allowedToolNotFromServer() {
         // 服务端实际返回的工具里没有该名称：拒绝创建（不信任客户端提交的名称）
-        assertServiceException(() -> mcpService.createMcpMy(buildCreateReqVO().setAllowedTools(List.of("search", "unknown")),
+        assertServiceException(() -> mcpService.createMcpMy(buildCreateReqVO().setAllowedTools(ImmutableList.of("search", "unknown")),
                 OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "unknown");
         // 服务端没有发现任何工具：同样拒绝
         doReturn(buildConnectResult(true)).when(mcpService).testConnect(any());
@@ -225,10 +234,10 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMcpMy_headersColumnWins() {
-        Long id = mcpService.createMcpMy(buildCreateReqVO().setHeaders(Map.of("Authorization", "Bearer column"))
+        Long id = mcpService.createMcpMy(buildCreateReqVO().setHeaders(ImmutableMap.of("Authorization", "Bearer column"))
                 .setConfig("{\"headers\":{\"Authorization\":\"Bearer config\"}}"), OWNER_ID);
         AiMcpDO mcp = mcpMapper.selectById(id);
-        assertEquals(Map.of("Authorization", "Bearer column"), mcp.getHeaders());
+        assertEquals(ImmutableMap.of("Authorization", "Bearer column"), mcp.getHeaders());
         assertEquals(mcp.getHeaders(), JsonUtils.parseMap(mcp.getConfig()).get("headers"));
     }
 
@@ -291,16 +300,45 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         mcpProperties.setStdioEnabled(true);
         when(securityFrameworkService.hasPermission("ai1:mcp:stdio")).thenReturn(true);
         AiMcpDO mcp = insertMcp(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        mcpMapper.updateById(new AiMcpDO().setId(mcp.getId()).setHeaders(ImmutableMap.of("Authorization", "Bearer old-token")));
         recordFailure(mcp.getId());
 
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setTransport("stdio")
-                .setConfig("{\"command\":\"uvx\"}"), OWNER_ID);
+                .setHeaders(ImmutableMap.of("X-Token", "new-token"))
+                .setConfig("{\"command\":\"uvx\",\"headers\":{\"X-Token\":\"config-token\"}}"), OWNER_ID);
 
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals("stdio", dbMcp.getTransport());
         assertNull(dbMcp.getUrl());
+        // 本地进程不使用请求头：列置为空集合、config 去掉 headers，不残留远程的旧鉴权
+        assertEquals(ImmutableMap.of(), dbMcp.getHeaders());
+        assertFalse(JsonUtils.parseMap(dbMcp.getConfig()).containsKey("headers"));
         // 配置变更后释放本节点连接，失败跳过状态一并清除
         assertNoFailure(mcp.getId());
+    }
+
+    @Test
+    public void testCreateMcpMy_blankName() {
+        // 调用，并断言异常：全空格名称能通过 VO 的非空校验，由 Service 拒绝
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> mcpService.createMcpMy(buildCreateReqVO().setName("   "), OWNER_ID));
+        // 断言
+        assertEquals(BAD_REQUEST.getCode(), exception.getCode());
+        assertEquals(0L, mcpMapper.selectCount());
+        verify(mcpService, never()).testConnect(any());
+    }
+
+    @Test
+    public void testUpdateMcpMy_blankName() {
+        // mock 数据
+        AiMcpDO mcp = insertMcp(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+
+        // 调用，并断言异常：完整编辑同样拒绝全空格名称
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setName(" "), OWNER_ID));
+        // 断言
+        assertEquals(BAD_REQUEST.getCode(), exception.getCode());
+        assertEquals(mcp.getName(), mcpMapper.selectById(mcp.getId()).getName());
     }
 
     // ========== 更新 ==========
@@ -328,13 +366,13 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
         // 改连接配置后未重新测试、未勾选，直接保存
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setUrl("http://new/mcp").setName("新名称")
-                .setHeaders(Map.of("Authorization", "Bearer new")).setAllowedTools(List.of()), OWNER_ID);
+                .setHeaders(ImmutableMap.of("Authorization", "Bearer new")).setAllowedTools(ImmutableList.of()), OWNER_ID);
 
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals("新名称", dbMcp.getName());
         assertEquals("http://new/mcp", dbMcp.getUrl());
         assertEquals(OWNER_ID, dbMcp.getUserId()); // 归属不变
-        assertNull(dbMcp.getSnapshotTools());
+        assertNull(dbMcp.getToolSchemas());
         assertTrue(dbMcp.getAllowedTools().isEmpty());
         assertNoFailure(mcp.getId());
         verify(mcpService, never()).testConnect(any());
@@ -347,16 +385,16 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
         // 新配置下勾选了服务端不存在的工具：拒绝，库中不变
         assertServiceException(() -> mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setUrl("http://new/mcp")
-                .setAllowedTools(List.of("search")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "search");
+                .setAllowedTools(ImmutableList.of("search")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "search");
         assertEquals("http://127.0.0.1:9/mcp", mcpMapper.selectById(mcp.getId()).getUrl());
 
         // 用新配置测试并勾选：按新配置实时校验，同时保存新快照与允许的工具
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setUrl("http://new/mcp")
-                .setAllowedTools(List.of("new_tool")), OWNER_ID);
+                .setAllowedTools(ImmutableList.of("new_tool")), OWNER_ID);
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals("http://new/mcp", dbMcp.getUrl());
-        assertEquals(List.of("fetch", "new_tool"), dbMcp.getSnapshotTools().stream().map(AiMcpDO.Tool::getName).toList());
-        assertEquals(List.of("new_tool"), dbMcp.getAllowedTools());
+        assertEquals(ImmutableList.of("fetch", "new_tool"), dbMcp.getToolSchemas().stream().map(AiMcpDO.Tool::getName).collect(Collectors.toList()));
+        assertEquals(ImmutableList.of("new_tool"), dbMcp.getAllowedTools());
         verify(mcpService, times(2)).testConnect(argThat(arg -> "http://new/mcp".equals(arg.getUrl())));
     }
 
@@ -368,20 +406,20 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         doReturn(result).when(mcpService).testConnect(any());
 
         assertServiceException(() -> mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setUrl("http://new/mcp")
-                .setAllowedTools(List.of("search")), OWNER_ID), MCP_CONNECT_FAILED, "Connection refused");
+                .setAllowedTools(ImmutableList.of("search")), OWNER_ID), MCP_CONNECT_FAILED, "Connection refused");
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals("http://127.0.0.1:9/mcp", dbMcp.getUrl());
-        assertEquals(List.of("search"), dbMcp.getAllowedTools());
+        assertEquals(ImmutableList.of("search"), dbMcp.getAllowedTools());
     }
 
     @Test
     public void testUpdateMcpMy_headersChangedClearsSnapshot() {
         AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
 
-        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setHeaders(Map.of("Authorization", "Bearer new")), OWNER_ID);
+        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setHeaders(ImmutableMap.of("Authorization", "Bearer new")), OWNER_ID);
 
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
-        assertNull(dbMcp.getSnapshotTools());
+        assertNull(dbMcp.getToolSchemas());
         assertTrue(dbMcp.getAllowedTools().isEmpty());
     }
 
@@ -393,14 +431,14 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setName("改名").setDescription("描述")
                 .setRequestTimeoutMs(30000L), OWNER_ID);
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
-        assertEquals(2, dbMcp.getSnapshotTools().size());
-        assertEquals(List.of("search"), dbMcp.getAllowedTools());
+        assertEquals(2, dbMcp.getToolSchemas().size());
+        assertEquals(ImmutableList.of("search"), dbMcp.getAllowedTools());
         assertEquals(30000L, dbMcp.getRequestTimeoutMs());
 
         // 调整允许的工具
-        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setAllowedTools(List.of("search", "fetch")), OWNER_ID);
-        assertEquals(List.of("search", "fetch"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
-        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setAllowedTools(List.of()), OWNER_ID);
+        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setAllowedTools(ImmutableList.of("search", "fetch")), OWNER_ID);
+        assertEquals(ImmutableList.of("search", "fetch"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
+        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setAllowedTools(ImmutableList.of()), OWNER_ID);
         assertTrue(mcpMapper.selectById(mcp.getId()).getAllowedTools().isEmpty());
         // 都在已保存的快照内：不需要实时测试
         verify(mcpService, never()).testConnect(any());
@@ -411,8 +449,8 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
         // 超出已保存快照：按当前连接配置实时校验，服务端也没有该工具时拒绝
         assertServiceException(() -> mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId())
-                .setAllowedTools(List.of("unknown")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "unknown");
-        assertEquals(List.of("search"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
+                .setAllowedTools(ImmutableList.of("unknown")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "unknown");
+        assertEquals(ImmutableList.of("search"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
     }
 
     @Test
@@ -421,10 +459,10 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         doReturn(buildConnectResult(true, "search", "new_tool")).when(mcpService).testConnect(any());
 
         // 连接配置不变，重新测试后勾选了新出现的工具：实时校验后刷新快照
-        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setAllowedTools(List.of("search", "new_tool")), OWNER_ID);
+        mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setAllowedTools(ImmutableList.of("search", "new_tool")), OWNER_ID);
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
-        assertEquals(List.of("search", "new_tool"), dbMcp.getAllowedTools());
-        assertEquals(List.of("search", "new_tool"), dbMcp.getSnapshotTools().stream().map(AiMcpDO.Tool::getName).toList());
+        assertEquals(ImmutableList.of("search", "new_tool"), dbMcp.getAllowedTools());
+        assertEquals(ImmutableList.of("search", "new_tool"), dbMcp.getToolSchemas().stream().map(AiMcpDO.Tool::getName).collect(Collectors.toList()));
     }
 
     @Test
@@ -434,36 +472,36 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         recordFailure(mcp.getId());
 
         // 只传 id + allowedTools：只改允许的工具，连接配置、名称、快照都不变，也不释放连接
-        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setAllowedTools(List.of("search", "fetch")), OWNER_ID);
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setAllowedTools(ImmutableList.of("search", "fetch")), OWNER_ID);
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
-        assertEquals(List.of("search", "fetch"), dbMcp.getAllowedTools());
+        assertEquals(ImmutableList.of("search", "fetch"), dbMcp.getAllowedTools());
         assertEquals(oldMcp.getName(), dbMcp.getName());
         assertEquals(oldMcp.getUrl(), dbMcp.getUrl());
         assertEquals(oldMcp.getConfig(), dbMcp.getConfig());
         assertEquals(oldMcp.getStatus(), dbMcp.getStatus());
-        assertEquals(2, dbMcp.getSnapshotTools().size());
+        assertEquals(2, dbMcp.getToolSchemas().size());
         assertTrue(hasFailure(mcpService, mcp.getId()));
 
         // allowedTools 为空列表：清空
-        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setAllowedTools(List.of()), OWNER_ID);
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setAllowedTools(ImmutableList.of()), OWNER_ID);
         assertTrue(mcpMapper.selectById(mcp.getId()).getAllowedTools().isEmpty());
 
         // allowedTools 不传：保留原值
-        mcpMapper.updateById(new AiMcpDO().setId(mcp.getId()).setAllowedTools(List.of("search")));
+        mcpMapper.updateById(new AiMcpDO().setId(mcp.getId()).setAllowedTools(ImmutableList.of("search")));
         mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()), OWNER_ID);
-        assertEquals(List.of("search"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
+        assertEquals(ImmutableList.of("search"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
     }
 
     @Test
     public void testAllowedToolsOnly_otherFieldSubmitted() {
         // 只传编号、允许的工具：只更新允许的工具
         assertTrue(new AiMcpSaveReqVO().setId(1L).isAllowedToolsOnly());
-        assertTrue(new AiMcpSaveReqVO().setId(1L).setAllowedTools(List.of("search")).isFormValid());
+        assertTrue(new AiMcpSaveReqVO().setId(1L).setAllowedTools(ImmutableList.of("search")).isFormValid());
         // 额外提交了其它表单字段：按完整编辑校验，缺少名称、传输方式、状态时不通过
-        for (AiMcpSaveReqVO reqVO : List.of(new AiMcpSaveReqVO().setUrl("http://127.0.0.1:9/mcp"),
-                new AiMcpSaveReqVO().setHeaders(Map.of()), new AiMcpSaveReqVO().setConfig("{}"),
+        for (AiMcpSaveReqVO reqVO : ImmutableList.of(new AiMcpSaveReqVO().setUrl("http://127.0.0.1:9/mcp"),
+                new AiMcpSaveReqVO().setHeaders(ImmutableMap.of()), new AiMcpSaveReqVO().setConfig("{}"),
                 new AiMcpSaveReqVO().setDescription("描述"), new AiMcpSaveReqVO().setRequestTimeoutMs(30000L))) {
-            reqVO.setId(1L).setAllowedTools(List.of("search"));
+            reqVO.setId(1L).setAllowedTools(ImmutableList.of("search"));
             assertFalse(reqVO.isAllowedToolsOnly(), reqVO.toString());
             assertFalse(reqVO.isFormValid(), reqVO.toString());
         }
@@ -474,13 +512,39 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
         // 必须来自已发现的工具快照；非所有者不能修改
         assertServiceException(() -> mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId())
-                .setAllowedTools(List.of("unknown")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "unknown");
+                .setAllowedTools(ImmutableList.of("unknown")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "unknown");
         assertServiceException(() -> mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId())
-                .setAllowedTools(List.of("search")), OTHER_ID), MCP_NOT_OWNER);
+                .setAllowedTools(ImmutableList.of("search")), OTHER_ID), MCP_NOT_OWNER);
         AiMcpDO noTools = insertMcp(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
         assertServiceException(() -> mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(noTools.getId())
-                .setAllowedTools(List.of("search")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "search");
-        assertEquals(List.of("search"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
+                .setAllowedTools(ImmutableList.of("search")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "search");
+        assertEquals(ImmutableList.of("search"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
+    }
+
+    @Test
+    public void testUpdateMcpMy_confirmTools() {
+        AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
+
+        // 需确认的工具必须在允许的工具内
+        assertServiceException(() -> mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId())
+                .setAllowedTools(ImmutableList.of("search")).setConfirmTools(ImmutableList.of("fetch")), OWNER_ID),
+                MCP_CONFIRM_TOOL_INVALID, "fetch");
+        // 允许的工具、需确认的工具一起更新
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId())
+                .setAllowedTools(ImmutableList.of("search", "fetch")).setConfirmTools(ImmutableList.of("search", "fetch")), OWNER_ID);
+        assertEquals(ImmutableList.of("search", "fetch"), mcpMapper.selectById(mcp.getId()).getConfirmTools());
+
+        // 需确认的工具不传：沿用已保存的，并去掉不再允许的工具
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setAllowedTools(ImmutableList.of("fetch")), OWNER_ID);
+        AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
+        assertEquals(ImmutableList.of("fetch"), dbMcp.getAllowedTools());
+        assertEquals(ImmutableList.of("fetch"), dbMcp.getConfirmTools());
+
+        // 需确认的工具为空列表：清空
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setConfirmTools(ImmutableList.of()), OWNER_ID);
+        dbMcp = mcpMapper.selectById(mcp.getId());
+        assertEquals(ImmutableList.of("fetch"), dbMcp.getAllowedTools());
+        assertTrue(dbMcp.getConfirmTools().isEmpty());
     }
 
     @ParameterizedTest
@@ -488,7 +552,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @MethodSource("emptyHeaders")
     public void testUpdateMcpMy_clearHeaders(Map<String, String> headers) {
         AiMcpDO mcp = insertMcp(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
-        mcpMapper.updateById(new AiMcpDO().setId(mcp.getId()).setHeaders(Map.of("Authorization", "Bearer old")));
+        mcpMapper.updateById(new AiMcpDO().setId(mcp.getId()).setHeaders(ImmutableMap.of("Authorization", "Bearer old")));
 
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setHeaders(headers)
                 .setConfig("{\"headers\":{\"Authorization\":\"Bearer old\"}}"), OWNER_ID);
@@ -556,7 +620,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         insertMcp(OWNER_ID, true, CommonStatusEnum.DISABLE.getStatus());
 
         List<AiMcpDO> list = mcpService.getUsableMcpList(OWNER_ID);
-        assertEquals(Set.of(publicMcp.getId(), ownMcp.getId()), convertSet(list, AiMcpDO::getId));
+        assertEquals(ImmutableSet.of(publicMcp.getId(), ownMcp.getId()), convertSet(list, AiMcpDO::getId));
     }
 
     @Test
@@ -564,13 +628,13 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO ownMcp = insertMcp(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
         AiMcpDO otherMcp = insertMcp(OTHER_ID, false, CommonStatusEnum.ENABLE.getStatus());
 
-        mcpService.validateMcpListUsable(List.of(ownMcp.getId()), OWNER_ID);
-        assertServiceException(() -> mcpService.validateMcpListUsable(List.of(ownMcp.getId(), otherMcp.getId()), OWNER_ID),
+        mcpService.validateMcpListUsable(ImmutableList.of(ownMcp.getId()), OWNER_ID);
+        assertServiceException(() -> mcpService.validateMcpListUsable(ImmutableList.of(ownMcp.getId(), otherMcp.getId()), OWNER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", otherMcp.getName());
-        assertServiceException(() -> mcpService.validateMcpListUsable(List.of(-1L), OWNER_ID),
+        assertServiceException(() -> mcpService.validateMcpListUsable(ImmutableList.of(-1L), OWNER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", -1L);
         // 空用户不拥有私有 MCP
-        assertServiceException(() -> mcpService.validateMcpListUsable(List.of(ownMcp.getId()), null),
+        assertServiceException(() -> mcpService.validateMcpListUsable(ImmutableList.of(ownMcp.getId()), null),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", ownMcp.getName());
     }
 
@@ -581,16 +645,16 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO disabledMcp = insertMcp(OTHER_ID, true, CommonStatusEnum.DISABLE.getStatus());
 
         // 启用且公开：通过
-        mcpService.validateMcpListPublic(List.of(publicMcp.getId()));
+        mcpService.validateMcpListPublic(ImmutableList.of(publicMcp.getId()));
         // 本人私有、公开但停用、不存在：拒绝
-        assertServiceException(() -> mcpService.validateMcpListPublic(List.of(ownMcp.getId())),
+        assertServiceException(() -> mcpService.validateMcpListPublic(ImmutableList.of(ownMcp.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", ownMcp.getName());
-        assertServiceException(() -> mcpService.validateMcpListPublic(List.of(disabledMcp.getId())),
+        assertServiceException(() -> mcpService.validateMcpListPublic(ImmutableList.of(disabledMcp.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", disabledMcp.getName());
-        assertServiceException(() -> mcpService.validateMcpListPublic(List.of(-1L)),
+        assertServiceException(() -> mcpService.validateMcpListPublic(ImmutableList.of(-1L)),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", -1L);
         // 本人私有 MCP 仍可被本人的私有 Agent 绑定
-        mcpService.validateMcpListUsable(List.of(ownMcp.getId()), OWNER_ID);
+        mcpService.validateMcpListUsable(ImmutableList.of(ownMcp.getId()), OWNER_ID);
     }
 
     @Test
@@ -600,11 +664,11 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO otherMcp = insertMcp(OTHER_ID, false, CommonStatusEnum.ENABLE.getStatus());
         AiMcpDO disabledMcp = insertMcp(ADMIN_ID, true, CommonStatusEnum.DISABLE.getStatus());
         AiAgentDO agent = new AiAgentDO().setUserId(OWNER_ID)
-                .setMcpIds(List.of(publicMcp.getId(), otherMcp.getId(), disabledMcp.getId()));
+                .setMcpIds(ImmutableList.of(publicMcp.getId(), otherMcp.getId(), disabledMcp.getId()));
 
-        assertEquals(Set.of(publicMcp.getId()), convertSet(mcpService.getUsableMcpList(agent, OWNER_ID), AiMcpDO::getId));
+        assertEquals(ImmutableSet.of(publicMcp.getId()), convertSet(mcpService.getUsableMcpList(agent, OWNER_ID), AiMcpDO::getId));
         // 会话用户是私有 MCP 的所有者时可用
-        assertEquals(Set.of(publicMcp.getId(), otherMcp.getId()),
+        assertEquals(ImmutableSet.of(publicMcp.getId(), otherMcp.getId()),
                 convertSet(mcpService.getUsableMcpList(agent, OTHER_ID), AiMcpDO::getId));
         assertTrue(mcpService.getUsableMcpList(null, OWNER_ID).isEmpty());
     }
@@ -625,7 +689,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         mcpService.testMcpConnect(buildTestReqVO().setUrl("http://draft/mcp"));
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals(oldMcp.getUrl(), dbMcp.getUrl());
-        assertEquals(oldMcp.getSnapshotTools(), dbMcp.getSnapshotTools());
+        assertEquals(oldMcp.getToolSchemas(), dbMcp.getToolSchemas());
         assertEquals(oldMcp.getAllowedTools(), dbMcp.getAllowedTools());
     }
 
@@ -636,7 +700,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildTestReqVO().setTransport(null)));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildTestReqVO().setTransport("ws")));
         // 编辑（Default）：仍支持只传 {id, allowedTools}
-        ValidationUtils.validate(new AiMcpSaveReqVO().setId(1L).setAllowedTools(List.of("search")), Default.class);
+        ValidationUtils.validate(new AiMcpSaveReqVO().setId(1L).setAllowedTools(ImmutableList.of("search")), Default.class);
     }
 
     @Test
@@ -652,8 +716,8 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMcpMy_intranetAllowed() {
-        // 调用，并断言：MCP 由有权限的用户登记，内网、本机地址正常保存
-        for (String url : List.of("http://127.0.0.1:9/mcp", "http://10.0.0.8/mcp", "http://[fd00::1]/mcp")) {
+        // MCP 由有权限的用户登记，内网、本机地址正常保存
+        for (String url : ImmutableList.of("http://127.0.0.1:9/mcp", "http://10.0.0.8/mcp", "http://[fd00::1]/mcp")) {
             Long id = mcpService.createMcpMy(buildCreateReqVO().setUrl(url), OWNER_ID);
             assertEquals(url, mcpMapper.selectById(id).getUrl());
         }
@@ -661,8 +725,8 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMcpMy_remoteUrlInvalid() {
-        // 调用，并断言：非 http(s)、地址里携带用户名密码，拒绝
-        for (String url : List.of("ftp://example.com/mcp", "https://user:pass@example.com/mcp")) {
+        // 非 http(s)、地址里携带用户名密码，拒绝
+        for (String url : ImmutableList.of("ftp://example.com/mcp", "https://user:pass@example.com/mcp")) {
             assertServiceException(() -> mcpService.createMcpMy(buildCreateReqVO().setUrl(url), OWNER_ID),
                     MCP_URL_NOT_ALLOWED, url.startsWith("ftp") ? "只支持 http / https" : "地址不允许携带用户名、密码，请改用请求头");
         }
@@ -673,7 +737,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidateToolCallable_success() {
         AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
-        AiAgentDO agent = new AiAgentDO().setId(1L).setUserId(OWNER_ID).setMcpEnabled(true).setMcpIds(List.of(mcp.getId()));
+        AiAgentDO agent = new AiAgentDO().setId(1L).setUserId(OWNER_ID).setMcpEnabled(true).setMcpIds(ImmutableList.of(mcp.getId()));
         when(agentService.getAgent(1L)).thenReturn(agent);
 
         AiMcpDO result = mcpService.validateToolCallable(agent, OWNER_ID, mcp.getId(), "search");
@@ -685,11 +749,11 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     public void testValidateToolCallable_rejected() {
         AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
         Long id = mcp.getId();
-        AiAgentDO agent = new AiAgentDO().setId(1L).setUserId(OWNER_ID).setMcpEnabled(true).setMcpIds(List.of(id));
+        AiAgentDO agent = new AiAgentDO().setId(1L).setUserId(OWNER_ID).setMcpEnabled(true).setMcpIds(ImmutableList.of(id));
         // 会话启动后 Agent 被解绑 / 关闭 MCP：以库里最新的为准（传入的 agent 是旧快照）
-        when(agentService.getAgent(1L)).thenReturn(new AiAgentDO().setId(1L).setMcpEnabled(true).setMcpIds(List.of()));
+        when(agentService.getAgent(1L)).thenReturn(new AiAgentDO().setId(1L).setMcpEnabled(true).setMcpIds(ImmutableList.of()));
         assertErrorCode(() -> mcpService.validateToolCallable(agent, OWNER_ID, id, "search"));
-        when(agentService.getAgent(1L)).thenReturn(new AiAgentDO().setId(1L).setMcpEnabled(false).setMcpIds(List.of(id)));
+        when(agentService.getAgent(1L)).thenReturn(new AiAgentDO().setId(1L).setMcpEnabled(false).setMcpIds(ImmutableList.of(id)));
         assertErrorCode(() -> mcpService.validateToolCallable(agent, OWNER_ID, id, "search"));
         when(agentService.getAgent(1L)).thenReturn(agent);
         // 工具不在允许清单
@@ -713,7 +777,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
         mcp.setPublicStatus(true);
         mcpMapper.updateById(mcp);
-        AiAgentDO agent = new AiAgentDO().setId(2L).setUserId(OTHER_ID).setMcpEnabled(true).setMcpIds(List.of(mcp.getId()));
+        AiAgentDO agent = new AiAgentDO().setId(2L).setUserId(OTHER_ID).setMcpEnabled(true).setMcpIds(ImmutableList.of(mcp.getId()));
         when(agentService.getAgent(2L)).thenReturn(agent);
 
         assertEquals(mcp.getId(), mcpService.validateToolCallable(agent, OTHER_ID, mcp.getId(), "search").getId());
@@ -737,13 +801,13 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         Object config = ReflectionTestUtils.invokeMethod(AiMcpServiceImpl.class, "parseConfig", mcp);
         // 断言
         assertNotNull(config);
-        assertEquals(List.of("-y", "server"), ReflectionTestUtils.getField(config, "args"));
+        assertEquals(ImmutableList.of("-y", "server"), ReflectionTestUtils.getField(config, "args"));
     }
 
     @Test
     public void testParseConfig_argsNotArray() {
         // 准备参数
-        List<String> argsValues = List.of("\"-y,server\"", "123", "true", "{\"value\":\"server\"}", "null");
+        List<String> argsValues = ImmutableList.of("\"-y,server\"", "123", "true", "{\"value\":\"server\"}", "null");
 
         for (String args : argsValues) {
             AiMcpDO mcp = new AiMcpDO().setTransport("stdio")
@@ -760,7 +824,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testParseConfig_argsEmptyOrMissing() {
         // 准备参数
-        List<String> configs = List.of("{\"command\":\"npx\",\"args\":[]}", "{\"command\":\"npx\"}");
+        List<String> configs = ImmutableList.of("{\"command\":\"npx\",\"args\":[]}", "{\"command\":\"npx\"}");
 
         // 调用
         Object emptyConfig = ReflectionTestUtils.invokeMethod(AiMcpServiceImpl.class, "parseConfig",
@@ -769,7 +833,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
                 new AiMcpDO().setTransport("stdio").setConfig(configs.get(1)));
         // 断言
         assertNotNull(emptyConfig);
-        assertEquals(List.of(), ReflectionTestUtils.getField(emptyConfig, "args"));
+        assertEquals(ImmutableList.of(), ReflectionTestUtils.getField(emptyConfig, "args"));
         assertNotNull(missingConfig);
         assertNull(ReflectionTestUtils.getField(missingConfig, "args"));
     }
@@ -815,14 +879,14 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             requestUri.set(exchange.getRequestURI().toASCIIString());
-            exchange.getRequestBody().readAllBytes();
+            IoUtil.readBytes(exchange.getRequestBody(), false);
             exchange.sendResponseHeaders(202, -1);
             exchange.close();
         });
         server.start();
         createRuntimeService();
         try {
-            for (String endpoint : List.of("/custom%2Fmcp?token=a%2Bb%3D&tag=x&tag=y", "?api_key=x")) {
+            for (String endpoint : ImmutableList.of("/custom%2Fmcp?token=a%2Bb%3D&tag=x&tag=y", "?api_key=x")) {
                 // 准备参数
                 AiMcpDO mcp = new AiMcpDO().setTransport("http")
                         .setUrl("http://127.0.0.1:" + server.getAddress().getPort() + endpoint);
@@ -847,7 +911,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     public void testBuildTransport_placeholderNotAllowedAtConnect() {
         // 库里的配置（例如绕过保存校验的历史数据）在连接时同样被拒绝
         AiMcpDO mcp = new AiMcpDO().setId(1L).setTransport("http").setUrl("https://host.com/mcp")
-                .setHeaders(Map.of("Authorization", "${spring.datasource.password}"));
+                .setHeaders(ImmutableMap.of("Authorization", "${spring.datasource.password}"));
 
         assertThrows(ServiceException.class, () -> ReflectionTestUtils.invokeMethod(createRuntimeService(), "buildTransport", mcp));
     }
@@ -867,6 +931,78 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertTrue(message.contains("failed"), message);
     }
 
+    @Test
+    public void testDescribeMcpFailure_bearerTokenOnly() {
+        // 准备参数：错误信息只回显令牌，不带 Bearer 前缀与键名
+        AiMcpDO mcp = buildMcp().setHeaders(ImmutableMap.of("Authorization", "Bearer tk-abcdef123"));
+
+        // 调用
+        String message = createRuntimeService().describeMcpFailure(mcp,
+                new IllegalStateException("401 invalid credential tk-abcdef123"));
+        // 断言
+        assertFalse(message.contains("tk-abcdef123"), message);
+        assertTrue(message.contains("invalid credential"), message);
+    }
+
+    @Test
+    public void testCallTool_redactEchoedSecrets() {
+        createRetryableService();
+        // 准备参数：授权头、自定义密钥头、地址查询参数（URL 编码），以及公开的 Accept 头
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Authorization", "Bearer tk-abcdef123");
+        headers.put("X-Api-Key", "custom secret");
+        headers.put("Accept", "application/json");
+        AiMcpDO mcp = buildMcp().setUrl("http://127.0.0.1:8081/mcp?key=a%2Bb%2Fc123").setHeaders(headers);
+        // mock 方法（readyClient）：工具结果回显令牌、编码或解码后的凭证
+        when(readyClient.callTool(any())).thenReturn(McpSchema.CallToolResult.builder()
+                .addTextContent("token tk-abcdef123, key a+b/c123, custom+secret, type application/json").build());
+
+        // 调用
+        String result = withClients(() -> runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of()), readyClient);
+        // 断言：凭证的等价写法都被替换，公开请求头的值不误伤正常结果
+        assertEquals("token ***, key ***, ***, type application/json", result);
+    }
+
+    @Test
+    public void testReadText() {
+        // 多段文本、内嵌文本资源按段换行；图片、二进制资源、资源链接只给说明，不带 base64 数据
+        McpSchema.CallToolResult result = McpSchema.CallToolResult.builder()
+                .addTextContent("第一段").addTextContent("第二段")
+                .addContent(new McpSchema.ImageContent(null, "iVBORw0KGgo=", "image/png"))
+                .addContent(new McpSchema.EmbeddedResource(null,
+                        new McpSchema.TextResourceContents("file:///a.txt", "text/plain", "资源文本")))
+                .addContent(new McpSchema.EmbeddedResource(null,
+                        new McpSchema.BlobResourceContents("file:///a.bin", "application/octet-stream", "AAECAw==")))
+                .addContent(new McpSchema.ResourceLink("报告", null, "https://host.com/report.pdf", null,
+                        "application/pdf", null, null, null))
+                .build();
+        assertEquals("第一段\n第二段\n资源文本\n[图片：image/png]\n[二进制资源：file:///a.bin，application/octet-stream]"
+                + "\n[资源链接：报告 https://host.com/report.pdf]", readText(result));
+        // 空文本、没有内容：返回空字符串，不输出协议对象
+        assertEquals("", readText(McpSchema.CallToolResult.builder().addTextContent("").build()));
+        assertEquals("", readText(McpSchema.CallToolResult.builder().content(ImmutableList.of()).build()));
+        // 没有文本时取结构化内容
+        assertEquals("{\"a\":1}", readText(McpSchema.CallToolResult.builder().content(ImmutableList.of())
+                .structuredContent(ImmutableMap.of("a", 1)).build()));
+    }
+
+    @Test
+    public void testBuildCacheKey() {
+        // 准备参数："Aa"、"BB" 的 hashCode 相同，Objects.hash 指纹会碰撞
+        assertEquals(Objects.hash("Aa"), Objects.hash("BB"));
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("A", "1");
+        headers.put("B", "2");
+        Map<String, String> reversedHeaders = new LinkedHashMap<>();
+        reversedHeaders.put("B", "2");
+        reversedHeaders.put("A", "1");
+
+        // 断言：不同配置得到不同的 key
+        assertNotEquals(buildCacheKey(buildMcp().setUrl("Aa")), buildCacheKey(buildMcp().setUrl("BB")));
+        // 断言：相同配置得到相同的 key，与请求头的插入顺序无关
+        assertEquals(buildCacheKey(buildMcp().setHeaders(headers)), buildCacheKey(buildMcp().setHeaders(reversedHeaders)));
+    }
+
     // ========== 运行时：客户端并发 ==========
 
     @Test
@@ -876,7 +1012,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         McpSyncClient slowClient = mock(McpSyncClient.class);
         CountDownLatch initializing = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        // mock slowClient 的方法
+        // mock 方法（slowClient）
         when(slowClient.initialize()).thenAnswer(invocation -> {
             initializing.countDown();
             assertTrue(release.await(5, TimeUnit.SECONDS));
@@ -915,7 +1051,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         CountDownLatch secondStarted = new CountDownLatch(1);
         AtomicReference<Thread> secondThread = new AtomicReference<>();
         CountDownLatch release = new CountDownLatch(1);
-        // mock firstClient 的方法
+        // mock 方法（firstClient）
         when(firstClient.initialize()).thenAnswer(invocation -> {
             initializing.countDown();
             assertTrue(release.await(5, TimeUnit.SECONDS));
@@ -955,20 +1091,75 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         }
     }
 
+    @Test
+    public void testCallTool_serializedWithListToolsAndEvictWaits() throws Exception {
+        createRetryableService();
+        // mock 方法（readyClient）：调用阻塞到放行
+        CountDownLatch calling = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(readyClient.callTool(any())).thenAnswer(invocation -> {
+            calling.countDown();
+            assertTrue(release.await(5, TimeUnit.SECONDS));
+            return buildCallToolResult(false);
+        });
+        when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(buildTools(), null, null));
+        // mock 数据：先在主线程建好客户端（mockStatic 只对当前线程生效）
+        AiMcpDO mcp = buildMcp();
+        getOrCreateClient(mcp, readyClient);
+        AtomicReference<Thread> listThread = new AtomicReference<>();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            // 调用：调用进行中，再列举工具
+            Future<String> call = executor.submit(() -> runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of()));
+            assertTrue(calling.await(5, TimeUnit.SECONDS));
+            Future<List<McpSchema.Tool>> list = executor.submit(() -> {
+                listThread.set(Thread.currentThread());
+                return runtimeService.getMcpToolList(mcp);
+            });
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+                while (listThread.get() == null || listThread.get().getState() != Thread.State.BLOCKED
+                        || Arrays.stream(listThread.get().getStackTrace()).noneMatch(frame ->
+                                frame.getMethodName().equals("executeWithClient"))) {
+                    Thread.sleep(5);
+                }
+            });
+            // 断言：列举等待在途调用，不并发使用同一客户端
+            verify(readyClient, never()).listTools();
+
+            // 调用：调用进行中淘汰客户端
+            assertTimeoutPreemptively(Duration.ofSeconds(1), () -> runtimeService.evict(mcp.getId()));
+            // 断言：淘汰方不阻塞，关闭等在途调用结束，不打断执行中的调用
+            verify(readyClient, after(200).never()).closeGracefully();
+
+            // 调用：放行
+            release.countDown();
+            // 断言
+            assertEquals("工具结果", call.get(5, TimeUnit.SECONDS));
+            assertEquals(buildTools(), list.get(5, TimeUnit.SECONDS));
+            verify(readyClient, timeout(2000)).closeGracefully();
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+    }
+
     // ========== 运行时：故障恢复 ==========
 
     @Test
     public void testListTools_initializeFailureCanRetry() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         when(failedClient.initialize()).thenThrow(new IllegalStateException("建连失败"));
         List<McpSchema.Tool> tools = buildTools();
         when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, failedClient).isEmpty());
+        // 调用
+        boolean result = listTools(mcp, failedClient).isEmpty();
+        // 断言
+        assertTrue(result);
         verify(failedClient).closeGracefully();
         assertEquals(tools, listTools(mcp, readyClient));
         assertEquals(tools, listTools(mcp, readyClient));
@@ -1027,39 +1218,48 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
             assertEquals(buildTools(), runtimeService.getMcpToolList(changed));
             verify(failedClient).initialize();
             verify(readyClient).initialize();
-            verify(failedClient).closeGracefully();
+            verify(failedClient, timeout(2000)).closeGracefully();
             return null;
         }, failedClient, readyClient);
     }
 
     @Test
-    public void testListTools_listFailureCanRetry() {
+    public void testListTools_listFailureRebuildsClient() {
         createRetryableService();
-        // mock readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         List<McpSchema.Tool> tools = buildTools();
-        when(readyClient.listTools()).thenThrow(new IllegalStateException("列举失败"))
-                .thenReturn(new McpSchema.ListToolsResult(tools, null, null));
+        when(failedClient.listTools()).thenThrow(new IllegalStateException("列举失败"));
+        when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, readyClient).isEmpty());
-        assertEquals(tools, listTools(mcp, readyClient));
+        // 调用
+        boolean result = listTools(mcp, failedClient).isEmpty();
+        // 断言：列举失败的旧连接被移除并关闭，不再复用
+        assertTrue(result);
+        verify(failedClient, timeout(2000)).closeGracefully();
+
+        // 调用：下次列举重新建连
+        List<McpSchema.Tool> retryTools = listTools(mcp, readyClient);
+        // 断言
+        assertEquals(tools, retryTools);
         assertEquals(tools, listTools(mcp, readyClient));
         verify(readyClient).initialize();
-        verify(readyClient, times(2)).listTools();
+        verify(readyClient).listTools();
     }
 
     @Test
     public void testListTools_successfulEmptyResultIsCached() {
         createRetryableService();
-        // mock readyClient 的方法
-        when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(List.of(), null, null));
+        // mock 方法（readyClient）
+        when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(ImmutableList.of(), null, null));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, readyClient).isEmpty());
+        // 调用
+        boolean result = listTools(mcp, readyClient).isEmpty();
+        // 断言
+        assertTrue(result);
         assertTrue(listTools(mcp, readyClient).isEmpty());
         verify(readyClient).initialize();
         verify(readyClient).listTools();
@@ -1068,7 +1268,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testListTools_closeFailureDoesNotPreventRetry() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         when(failedClient.initialize()).thenThrow(new IllegalStateException("建连失败"));
         doThrow(new IllegalStateException("关闭失败")).when(failedClient).closeGracefully();
         List<McpSchema.Tool> tools = buildTools();
@@ -1076,8 +1276,10 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, failedClient).isEmpty());
+        // 调用
+        boolean result = listTools(mcp, failedClient).isEmpty();
+        // 断言
+        assertTrue(result);
         assertEquals(tools, listTools(mcp, readyClient));
         verify(failedClient).closeGracefully();
         verify(readyClient).initialize();
@@ -1087,7 +1289,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @MethodSource("callFailures")
     public void testCallTool_failureRebuildsClient(RuntimeException failure) {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         List<McpSchema.Tool> tools = buildTools();
         when(failedClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         when(failedClient.callTool(any())).thenAnswer(invocation -> {
@@ -1099,16 +1301,25 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言失败原样返回，本次不自动重跑
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
+            // 调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            // 断言
+            assertEquals(tools, toolList);
+
+            // 调用，并断言异常：失败原样返回
             assertSame(failure, assertThrows(RuntimeException.class,
                     () -> runtimeService.callMcpTool(mcp, "calculator", null)));
+            // 断言：本次不自动重跑
             verify(failedClient).callTool(any());
-            verify(failedClient).closeGracefully();
+            verify(failedClient, timeout(2000)).closeGracefully();
             verify(readyClient, never()).callTool(any());
-            // 调用，并断言工具缓存已清理，下次列举和调用使用新客户端
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
+
+            // 调用：下次列举和调用
+            List<McpSchema.Tool> retryToolList = runtimeService.getMcpToolList(mcp);
+            String result = runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of());
+            // 断言：工具缓存已清理，使用新客户端
+            assertEquals(tools, retryToolList);
+            assertEquals("工具结果", result);
             verify(readyClient).initialize();
             verify(readyClient).listTools();
             verify(readyClient).callTool(any());
@@ -1127,7 +1338,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCallTool_businessErrorKeepsClient() {
         createRetryableService();
-        // mock readyClient 的方法
+        // mock 方法（readyClient）
         McpError failure = McpError.builder(McpSchema.ErrorCodes.INVALID_PARAMS).message("参数错误").build();
         List<McpSchema.Tool> tools = buildTools();
         when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
@@ -1136,12 +1347,21 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言业务错误保留客户端和工具缓存
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
+            // 调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            // 断言
+            assertEquals(tools, toolList);
+
+            // 调用，并断言异常：业务错误
             assertSame(failure, assertThrows(McpError.class,
-                    () -> runtimeService.callMcpTool(mcp, "calculator", Map.of())));
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
+                    () -> runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of())));
+
+            // 调用：再次列举和调用
+            List<McpSchema.Tool> retryToolList = runtimeService.getMcpToolList(mcp);
+            String result = runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of());
+            // 断言：业务错误保留客户端和工具缓存
+            assertEquals(tools, retryToolList);
+            assertEquals("工具结果", result);
             verify(readyClient).initialize();
             verify(readyClient).listTools();
             verify(readyClient, never()).closeGracefully();
@@ -1153,15 +1373,18 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @ValueSource(booleans = {false, true})
     public void testCallTool_resultKeepsClient(boolean isError) {
         createRetryableService();
-        // mock readyClient 的方法
+        // mock 方法（readyClient）
         when(readyClient.callTool(any())).thenReturn(buildCallToolResult(isError));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言工具结果（含 isError）均不会断开连接
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
+            // 调用：连续调用两次
+            String first = runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of());
+            String second = runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of());
+            // 断言：工具结果（含 isError）均不会断开连接
+            assertEquals("工具结果", first);
+            assertEquals("工具结果", second);
             verify(readyClient).initialize();
             verify(readyClient, times(2)).callTool(any());
             verify(readyClient, never()).closeGracefully();
@@ -1172,7 +1395,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCallTool_closeFailureKeepsOriginalError() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         McpTransportException failure = new McpTransportException("连接断开");
         when(failedClient.callTool(any())).thenThrow(failure);
         doThrow(new IllegalStateException("关闭失败")).when(failedClient).closeGracefully();
@@ -1181,11 +1404,15 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言释放失败不掩盖调用错误，也不妨碍下次重建
+            // 调用，并断言异常：释放失败不掩盖调用错误
             assertSame(failure, assertThrows(McpTransportException.class,
-                    () -> runtimeService.callMcpTool(mcp, "calculator", Map.of())));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
-            verify(failedClient).closeGracefully();
+                    () -> runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of())));
+
+            // 调用：再次调用
+            String result = runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of());
+            // 断言：不妨碍下次重建
+            assertEquals("工具结果", result);
+            verify(failedClient, timeout(2000)).closeGracefully();
             verify(readyClient).initialize();
             return null;
         }, failedClient, readyClient);
@@ -1195,7 +1422,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @ValueSource(booleans = {false, true})
     public void testCallTool_lateFailureKeepsNewClient(boolean configChanged) {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         List<McpSchema.Tool> tools = buildTools();
         when(failedClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
@@ -1217,13 +1444,22 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         });
 
         withClients(() -> {
-            // 调用，并断言旧调用失败不能清理新客户端或新工具缓存
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
+            // 调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            // 断言
+            assertEquals(tools, toolList);
+
+            // 调用，并断言异常：旧调用失败
             assertSame(failure, assertThrows(McpTransportException.class,
-                    () -> runtimeService.callMcpTool(mcp, "calculator", Map.of())));
-            assertEquals(tools, runtimeService.getMcpToolList(newMcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(newMcp, "calculator", Map.of()));
-            verify(failedClient).closeGracefully();
+                    () -> runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of())));
+
+            // 调用：使用新配置列举和调用
+            List<McpSchema.Tool> newToolList = runtimeService.getMcpToolList(newMcp);
+            String result = runtimeService.callMcpTool(newMcp, "calculator", ImmutableMap.of());
+            // 断言：旧调用失败不能清理新客户端或新工具缓存
+            assertEquals(tools, newToolList);
+            assertEquals("工具结果", result);
+            verify(failedClient, timeout(2000)).closeGracefully();
             verify(readyClient).initialize();
             verify(readyClient).listTools();
             verify(readyClient, never()).closeGracefully();
@@ -1234,7 +1470,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCallTool_failureKeepsOtherMcpClient() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         McpTransportException failure = new McpTransportException("连接断开");
         when(failedClient.callTool(any())).thenThrow(failure);
         List<McpSchema.Tool> tools = buildTools();
@@ -1245,12 +1481,23 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO otherMcp = buildMcp().setId(2L);
 
         withClients(() -> {
-            // 调用，并断言某个 MCP 失败不影响其他服务的连接与工具缓存
-            assertThrows(McpTransportException.class, () -> runtimeService.callMcpTool(mcp, "calculator", Map.of()));
-            assertEquals(tools, runtimeService.getMcpToolList(otherMcp));
-            assertThrows(McpTransportException.class, () -> runtimeService.callMcpTool(mcp, "calculator", Map.of()));
-            assertEquals(tools, runtimeService.getMcpToolList(otherMcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(otherMcp, "calculator", Map.of()));
+            // 调用，并断言异常：某个 MCP 第一次失败
+            assertThrows(McpTransportException.class, () -> runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of()));
+
+            // 调用
+            List<McpSchema.Tool> otherToolList = runtimeService.getMcpToolList(otherMcp);
+            // 断言
+            assertEquals(tools, otherToolList);
+
+            // 调用，并断言异常：某个 MCP 第二次失败
+            assertThrows(McpTransportException.class, () -> runtimeService.callMcpTool(mcp, "calculator", ImmutableMap.of()));
+
+            // 调用：其他服务列举和调用
+            List<McpSchema.Tool> retryOtherToolList = runtimeService.getMcpToolList(otherMcp);
+            String result = runtimeService.callMcpTool(otherMcp, "calculator", ImmutableMap.of());
+            // 断言：某个 MCP 失败不影响其他服务的连接与工具缓存
+            assertEquals(tools, retryOtherToolList);
+            assertEquals("工具结果", result);
             verify(readyClient).initialize();
             verify(readyClient).listTools();
             verify(readyClient, never()).closeGracefully();
@@ -1263,7 +1510,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     @Timeout(15)
     public void testStreamableHttp_initializeListAndCall() throws Exception {
-        // mock HTTP 服务
+        // mock 方法：HTTP 服务
         List<String> methods = new CopyOnWriteArrayList<>();
         List<String> paths = new CopyOnWriteArrayList<>();
         List<String> headers = new CopyOnWriteArrayList<>();
@@ -1276,7 +1523,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
             }
             paths.add(exchange.getRequestURI().toString());
             headers.add(exchange.getRequestHeaders().getFirst("X-Probe"));
-            JsonNode request = JsonUtils.parseTree(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            JsonNode request = JsonUtils.parseTree(new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8));
             String method = request.get("method").asText();
             methods.add(method);
             if (!request.has("id")) {
@@ -1284,20 +1531,29 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
                 exchange.close();
                 return;
             }
-            Object result = switch (method) {
-                case "initialize" -> Map.of("protocolVersion", request.path("params").path("protocolVersion").asText(),
-                        "capabilities", Map.of("tools", Map.of("listChanged", false)),
-                        "serverInfo", Map.of("name", "ai-probe", "version", "1.0"));
-                case "tools/list" -> Map.of("tools", List.of(Map.of("name", "echo", "description", "Echo tool",
-                        "inputSchema", Map.of("type", "object", "properties", Map.of("value", Map.of("type", "string"))))));
-                case "tools/call" -> Map.of("content", List.of(Map.of("type", "text",
+            Object result;
+            switch (method) {
+                case "initialize":
+                    result = ImmutableMap.of("protocolVersion", request.path("params").path("protocolVersion").asText(),
+                        "capabilities", ImmutableMap.of("tools", ImmutableMap.of("listChanged", false)),
+                        "serverInfo", ImmutableMap.of("name", "ai-probe", "version", "1.0"));
+                    break;
+                case "tools/list":
+                    result = ImmutableMap.of("tools", ImmutableList.of(ImmutableMap.of("name", "echo", "description", "Echo tool",
+                        "inputSchema", ImmutableMap.of("type", "object", "properties", ImmutableMap.of("value", ImmutableMap.of("type", "string"))))));
+                    break;
+                case "tools/call":
+                    result = ImmutableMap.of("content", ImmutableList.of(ImmutableMap.of("type", "text",
                         "text", request.path("params").path("arguments").path("value").asText())), "isError", false);
-                default -> Map.of();
-            };
-            byte[] response = JsonUtils.toJsonByte(Map.of("jsonrpc", "2.0", "id", request.get("id"), "result", result));
+                    break;
+                default:
+                    result = ImmutableMap.of();
+                    break;
+            }
+            byte[] response = JsonUtils.toJsonByte(ImmutableMap.of("jsonrpc", "2.0", "id", request.get("id"), "result", result));
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, response.length);
-            try (var output = exchange.getResponseBody()) {
+            try (OutputStream output = exchange.getResponseBody()) {
                 output.write(response);
             }
         });
@@ -1307,14 +1563,17 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
             // 准备参数
             AiMcpDO mcp = new AiMcpDO().setId(1L).setName("probe").setTransport("http")
                     .setUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/proxy/mcp?key=test")
-                    .setHeaders(Map.of("X-Probe", "compatibility"));
+                    .setHeaders(ImmutableMap.of("X-Probe", "compatibility"));
 
-            // 调用，并断言工具发现和调用
-            assertEquals(1, runtimeService.getMcpToolList(mcp).size());
-            assertEquals("echo", runtimeService.getMcpToolList(mcp).get(0).name());
-            assertEquals("hello", runtimeService.callMcpTool(mcp, "echo", Map.of("value", "hello")));
-            // 断言 HTTP 请求
-            assertTrue(methods.containsAll(List.of("initialize", "notifications/initialized", "tools/list", "tools/call")));
+            // 调用：工具发现和调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            String result = runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of("value", "hello"));
+            // 断言
+            assertEquals(1, toolList.size());
+            assertEquals("echo", toolList.get(0).name());
+            assertEquals("hello", result);
+            // 断言：HTTP 请求
+            assertTrue(methods.containsAll(ImmutableList.of("initialize", "notifications/initialized", "tools/list", "tools/call")));
             assertTrue(paths.stream().allMatch("/proxy/mcp?key=test"::equals));
             assertTrue(headers.stream().allMatch("compatibility"::equals));
         } finally {
@@ -1342,7 +1601,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
         // 运行时：列工具、调用（环境变量透传给子进程）
         assertEquals("echo", runtimeService.getMcpToolList(mcp).get(0).name());
-        assertEquals("stdio-ok:hello", runtimeService.callMcpTool(mcp, "echo", Map.of()));
+        assertEquals("stdio-ok:hello", runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of()));
     }
 
     @Test
@@ -1352,7 +1611,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         createRuntimeService();
         AiMcpDO mcp = buildStdioMcp(tempDir);
 
-        assertThrows(ServiceException.class, () -> runtimeService.callMcpTool(mcp, "echo", Map.of()));
+        assertThrows(ServiceException.class, () -> runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of()));
         AiMcpConnectRespVO result = runtimeService.testConnect(mcp);
         assertFalse(result.getConnectable());
         assertTrue(runtimeService.getMcpToolList(mcp).isEmpty());
@@ -1374,8 +1633,8 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
      */
     private AiMcpDO insertMcpWithTools(Long userId) {
         AiMcpDO mcp = insertMcp(userId, false, CommonStatusEnum.ENABLE.getStatus());
-        mcp.setSnapshotTools(List.of(new AiMcpDO.Tool("search", "搜索"), new AiMcpDO.Tool("fetch", "抓取")))
-                .setAllowedTools(List.of("search"));
+        mcp.setToolSchemas(ImmutableList.of(new AiMcpDO.Tool("search", "搜索"), new AiMcpDO.Tool("fetch", "抓取")))
+                .setAllowedTools(ImmutableList.of("search"));
         mcpMapper.updateById(mcp);
         return mcp;
     }
@@ -1410,7 +1669,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     private static AiMcpConnectRespVO buildConnectResult(boolean connectable, String... toolNames) {
         AiMcpConnectRespVO result = new AiMcpConnectRespVO();
         result.setConnectable(connectable);
-        result.setTools(Stream.of(toolNames).map(name -> buildConnectTool(name, name)).toList());
+        result.setTools(Stream.of(toolNames).map(name -> buildConnectTool(name, name)).collect(Collectors.toList()));
         result.setToolCount(toolNames.length);
         return result;
     }
@@ -1419,7 +1678,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
      * 新建请求：已测试连接，并勾选了 search 工具
      */
     private static AiMcpSaveReqVO buildCreateReqVO() {
-        return buildHttpReqVO().setAllowedTools(List.of("search"));
+        return buildHttpReqVO().setAllowedTools(ImmutableList.of("search"));
     }
 
     /**
@@ -1447,8 +1706,8 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     }
 
     private static List<McpSchema.Tool> buildTools() {
-        return List.of(McpSchema.Tool.builder("calculator").description("计算器")
-                .inputSchema(Map.of("type", "object")).build());
+        return ImmutableList.of(McpSchema.Tool.builder("calculator").description("计算器")
+                .inputSchema(ImmutableMap.of("type", "object")).build());
     }
 
     private static McpSchema.CallToolResult buildCallToolResult(boolean isError) {
@@ -1458,55 +1717,53 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     /**
      * 最小的 MCP stdio 服务：按行读取 JSON-RPC，只依赖 JDK
      */
-    private static final String STDIO_SERVER_SOURCE = """
-            import java.io.*;
-            import java.util.regex.*;
-
-            public class StdioServer {
-                public static void main(String[] args) throws Exception {
-                    BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
-                    String line;
-                    while ((line = in.readLine()) != null) {
-                        Matcher id = Pattern.compile("\\"id\\"\\\\s*:\\\\s*(\\"[^\\"]*\\"|\\\\d+)").matcher(line);
-                        Matcher method = Pattern.compile("\\"method\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(line);
-                        if (!id.find() || !method.find()) {
-                            continue; // 通知，不需要响应
-                        }
-                        String result;
-                        switch (method.group(1)) {
-                            case "initialize":
-                                Matcher version = Pattern.compile("\\"protocolVersion\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(line);
-                                version.find();
-                                result = "{\\"protocolVersion\\":\\"" + version.group(1) + "\\","
-                                        + "\\"capabilities\\":{\\"tools\\":{\\"listChanged\\":false}},"
-                                        + "\\"serverInfo\\":{\\"name\\":\\"stdio-probe\\",\\"version\\":\\"2.0\\"}}";
-                                break;
-                            case "tools/list":
-                                result = "{\\"tools\\":[{\\"name\\":\\"echo\\",\\"description\\":\\"Echo\\","
-                                        + "\\"inputSchema\\":{\\"type\\":\\"object\\"}}]}";
-                                break;
-                            case "tools/call":
-                                result = "{\\"content\\":[{\\"type\\":\\"text\\",\\"text\\":\\"stdio-ok:" + System.getenv("PROBE_ENV") + "\\"}],\\"isError\\":false}";
-                                break;
-                            default:
-                                result = "{}";
-                        }
-                        System.out.println("{\\"jsonrpc\\":\\"2.0\\",\\"id\\":" + id.group(1) + ",\\"result\\":" + result + "}");
-                        System.out.flush();
-                    }
-                }
-            }
-            """;
+    private static final String STDIO_SERVER_SOURCE = "import java.io.*;\n"
+            + "import java.util.regex.*;\n"
+            + "\n"
+            + "public class StdioServer {\n"
+            + "    public static void main(String[] args) throws Exception {\n"
+            + "        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));\n"
+            + "        String line;\n"
+            + "        while ((line = in.readLine()) != null) {\n"
+            + "            Matcher id = Pattern.compile(\"\\\"id\\\"\\\\s*:\\\\s*(\\\"[^\\\"]*\\\"|\\\\d+)\").matcher(line);\n"
+            + "            Matcher method = Pattern.compile(\"\\\"method\\\"\\\\s*:\\\\s*\\\"([^\\\"]+)\\\"\").matcher(line);\n"
+            + "            if (!id.find() || !method.find()) {\n"
+            + "                continue; // 通知，不需要响应\n"
+            + "            }\n"
+            + "            String result;\n"
+            + "            switch (method.group(1)) {\n"
+            + "                case \"initialize\":\n"
+            + "                    Matcher version = Pattern.compile(\"\\\"protocolVersion\\\"\\\\s*:\\\\s*\\\"([^\\\"]+)\\\"\").matcher(line);\n"
+            + "                    version.find();\n"
+            + "                    result = \"{\\\"protocolVersion\\\":\\\"\" + version.group(1) + \"\\\",\"\n"
+            + "                            + \"\\\"capabilities\\\":{\\\"tools\\\":{\\\"listChanged\\\":false}},\"\n"
+            + "                            + \"\\\"serverInfo\\\":{\\\"name\\\":\\\"stdio-probe\\\",\\\"version\\\":\\\"2.0\\\"}}\";\n"
+            + "                    break;\n"
+            + "                case \"tools/list\":\n"
+            + "                    result = \"{\\\"tools\\\":[{\\\"name\\\":\\\"echo\\\",\\\"description\\\":\\\"Echo\\\",\"\n"
+            + "                            + \"\\\"inputSchema\\\":{\\\"type\\\":\\\"object\\\"}}]}\";\n"
+            + "                    break;\n"
+            + "                case \"tools/call\":\n"
+            + "                    result = \"{\\\"content\\\":[{\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"stdio-ok:\" + System.getenv(\"PROBE_ENV\") + \"\\\"}],\\\"isError\\\":false}\";\n"
+            + "                    break;\n"
+            + "                default:\n"
+            + "                    result = \"{}\";\n"
+            + "            }\n"
+            + "            System.out.println(\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":\" + id.group(1) + \",\\\"result\\\":\" + result + \"}\");\n"
+            + "            System.out.flush();\n"
+            + "        }\n"
+            + "    }\n"
+            + "}\n";
 
     /**
      * 用 JDK 单文件源码启动 {@link #STDIO_SERVER_SOURCE} 的 STDIO MCP
      */
     private static AiMcpDO buildStdioMcp(Path tempDir) throws Exception {
         Path source = tempDir.resolve("StdioServer.java");
-        Files.writeString(source, STDIO_SERVER_SOURCE);
-        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        String config = JsonUtils.toJsonString(Map.of("transport", "stdio", "command", java,
-                "args", List.of(source.toString()), "env", Map.of("PROBE_ENV", "hello")));
+        Files.write(source, STDIO_SERVER_SOURCE.getBytes(StandardCharsets.UTF_8));
+        String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
+        String config = JsonUtils.toJsonString(ImmutableMap.of("transport", "stdio", "command", java,
+                "args", ImmutableList.of(source.toString()), "env", ImmutableMap.of("PROBE_ENV", "hello")));
         return new AiMcpDO().setId(1L).setName("stdio-probe").setTransport("stdio").setConfig(config);
     }
 
@@ -1535,6 +1792,14 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     private McpSyncClient getOrCreateClient(AiMcpDO mcp, McpSyncClient client) {
         return withClients(() -> ReflectionTestUtils.invokeMethod(runtimeService, "getOrCreateClient", mcp), client);
+    }
+
+    private static String readText(McpSchema.CallToolResult result) {
+        return ReflectionTestUtils.invokeMethod(AiMcpServiceImpl.class, "readText", result);
+    }
+
+    private static String buildCacheKey(AiMcpDO mcp) {
+        return ReflectionTestUtils.invokeMethod(AiMcpServiceImpl.class, "buildCacheKey", mcp);
     }
 
     /**

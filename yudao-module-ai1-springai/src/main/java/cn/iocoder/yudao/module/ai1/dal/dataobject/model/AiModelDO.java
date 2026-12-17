@@ -92,6 +92,18 @@ public class AiModelDO extends BaseDO {
      */
     private Double temperature;
     /**
+     * 核采样参数 Top-P
+     *
+     * 为空时使用厂商默认值
+     */
+    private Double topP;
+    /**
+     * Top-K 候选词采样参数
+     *
+     * 为空时使用厂商默认值；OpenAI 协议的平台不发送
+     */
+    private Integer topK;
+    /**
      * 上下文窗口 Token 数：一次请求输入、输出合计的上限
      *
      * 仅 {@link AiModelTypeEnum#CHAT} 使用，必填。会话每轮的输入预算是「上下文窗口 - 本轮的输出预留」

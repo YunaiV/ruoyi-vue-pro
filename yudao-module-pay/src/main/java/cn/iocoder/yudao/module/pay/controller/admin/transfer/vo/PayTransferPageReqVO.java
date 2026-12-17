@@ -18,13 +18,13 @@ public class PayTransferPageReqVO extends PageParam {
     @Schema(description = "应用编号", example = "12831")
     private Long appId;
 
-    @Schema(description = "渠道编码", example = "wx_app")
+    @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", example = "wx_app")
     private String channelCode;
 
     @Schema(description = "商户转账单编号", example = "17481")
     private String merchantOrderId;
 
-    @Schema(description = "转账状态", example = "2")
+    @Schema(description = "转账状态，参见 PayTransferStatusEnum 枚举", example = "2")
     private Integer status;
 
     @Schema(description = "收款人姓名", example = "王五")

@@ -20,39 +20,42 @@ import java.time.LocalDateTime;
 public interface PayWalletTransactionService {
 
     /**
-     * 查询钱包余额流水分页
+     * 查询钱包流水分页
      *
-     * @param userId   用户编号
+     * @param userId 用户编号
      * @param userType 用户类型
-     * @param pageVO   分页查询参数
+     * @param pageReqVO 分页查询参数
+     * @return 钱包流水分页
      */
     PageResult<PayWalletTransactionDO> getWalletTransactionPage(Long userId, Integer userType,
-                                                                AppPayWalletTransactionPageReqVO pageVO);
+                                                                AppPayWalletTransactionPageReqVO pageReqVO);
 
     /**
-     * 查询钱包余额流水分页
+     * 查询钱包流水分页
      *
-     * @param pageVO   分页查询参数
+     * @param pageReqVO 分页查询参数
+     * @return 钱包流水分页
      */
-    PageResult<PayWalletTransactionDO> getWalletTransactionPage(PayWalletTransactionPageReqVO pageVO);
+    PageResult<PayWalletTransactionDO> getWalletTransactionPage(PayWalletTransactionPageReqVO pageReqVO);
 
     /**
-     * 新增钱包余额流水
+     * 新增钱包流水
      *
      * @param bo 创建钱包流水 bo
-     * @return 新建的钱包 do
+     * @return 钱包流水
      */
     PayWalletTransactionDO createWalletTransaction(@Valid WalletTransactionCreateReqBO bo);
 
     /**
-     * 根据 no，获取钱包余流水
+     * 按流水号查询钱包流水
      *
      * @param no 流水号
+     * @return 钱包流水
      */
     PayWalletTransactionDO getWalletTransactionByNo(String no);
 
     /**
-     * 获取钱包流水
+     * 按业务编号和业务类型查询钱包流水
      *
      * @param bizId 业务编号
      * @param type  业务类型
@@ -61,7 +64,7 @@ public interface PayWalletTransactionService {
     PayWalletTransactionDO getWalletTransaction(String bizId, PayWalletBizTypeEnum type);
 
     /**
-     * 获取钱包流水，并锁定（FOR UPDATE）
+     * 按业务编号和业务类型查询钱包流水，并锁定（FOR UPDATE）
      *
      * 当前读：可以查询到其它事务已提交的钱包流水，不受 MySQL 可重复读下一致性视图的影响。
      * 注意：需要在事务中调用，锁持有到事务提交
@@ -73,7 +76,7 @@ public interface PayWalletTransactionService {
     PayWalletTransactionDO getWalletTransactionForUpdate(String bizId, PayWalletBizTypeEnum type);
 
     /**
-     * 获得钱包流水统计
+     * 查询钱包流水统计
      *
      * @param userId 用户编号
      * @param userType 用户类型

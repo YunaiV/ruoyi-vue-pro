@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
+import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import com.alibaba.fastjson2.JSONObject;
 import lombok.AllArgsConstructor;
 import lombok.Value;
@@ -68,13 +69,21 @@ public class AiWorkflowRunGraph {
     Map<String, Loop> loopMap;
 
     /**
-     * 根据条件分支的输出，得到条件边的出口：case:分支编号 或 default
+     * @param type 节点类型
+     * @return 是否按出口路由的节点：条件分支、意图识别。它们的多条出边不是并行分叉，由输出的 branch 决定走哪个出口
+     */
+    public static boolean isRouteNode(String type) {
+        return AiWorkflowNodeTypeEnum.CONDITION.getType().equals(type) || AiWorkflowNodeTypeEnum.INTENT.getType().equals(type);
+    }
+
+    /**
+     * 根据条件分支、意图识别的输出，得到条件边的出口：case:分支编号（意图编号） 或 default
      *
-     * @param output 条件分支的输出
+     * @param output 条件分支、意图识别的输出
      * @return 出口
      */
     public static String getConditionHandle(Object output) {
-        Object branch = output instanceof Map<?, ?> map ? map.get(CONDITION_OUTPUT_BRANCH_KEY) : null;
+        Object branch = output instanceof Map<?, ?> ? ((Map<?, ?>) output).get(CONDITION_OUTPUT_BRANCH_KEY) : null;
         if (branch == null || CONDITION_HANDLE_DEFAULT.equals(branch)) {
             return CONDITION_HANDLE_DEFAULT;
         }

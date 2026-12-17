@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.system.api.user.dto;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.module.system.enums.common.SexEnum;
 import lombok.Data;
 
 import java.util.Set;
@@ -14,7 +15,7 @@ import java.util.Set;
 public class AdminUserRespDTO {
 
     /**
-     * 用户ID
+     * 用户编号
      */
     private Long id;
     /**
@@ -33,7 +34,7 @@ public class AdminUserRespDTO {
     private Integer status;
 
     /**
-     * 部门ID
+     * 部门编号
      */
     private Long deptId;
     /**
@@ -50,6 +51,8 @@ public class AdminUserRespDTO {
     private String email;
     /**
      * 用户性别
+     *
+     * 枚举 {@link SexEnum}
      */
     private Integer sex;
     /**

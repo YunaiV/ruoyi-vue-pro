@@ -15,9 +15,7 @@ public class AreaNodeRespVO {
     @Schema(description = "名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "北京")
     private String name;
 
-    /**
-     * 子节点
-     */
+    @Schema(description = "子节点")
     private List<AreaNodeRespVO> children;
 
 }

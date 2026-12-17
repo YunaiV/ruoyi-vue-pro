@@ -67,7 +67,7 @@ public class BpmModelController {
     private DeptApi deptApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得模型分页")
+    @Operation(summary = "查询流程模型列表")
     @Parameter(name = "name", description = "模型名称", example = "芋艿")
     public CommonResult<List<BpmModelRespVO>> getModelList(@RequestParam(value = "name", required = false) String name) {
         List<Model> list = modelService.getModelList(name);
@@ -107,7 +107,7 @@ public class BpmModelController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得模型")
+    @Operation(summary = "查询流程模型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:model:query')")
     public CommonResult<BpmModelRespVO> getModel(@RequestParam("id") String id) {
@@ -121,7 +121,7 @@ public class BpmModelController {
     }
 
     @GetMapping("/export")
-    @Operation(summary = "导出模型")
+    @Operation(summary = "导出流程模型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:model:export')")
     public CommonResult<BpmModelSaveReqVO> exportModel(@RequestParam("id") String id) {
@@ -129,14 +129,14 @@ public class BpmModelController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "新建模型")
+    @Operation(summary = "新增流程模型")
     @PreAuthorize("@ss.hasPermission('bpm:model:create')")
-    public CommonResult<String> createModel(@Valid @RequestBody BpmModelSaveReqVO createRetVO) {
-        return success(modelService.createModel(createRetVO));
+    public CommonResult<String> createModel(@Valid @RequestBody BpmModelSaveReqVO createReqVO) {
+        return success(modelService.createModel(createReqVO));
     }
 
     @PostMapping("/import")
-    @Operation(summary = "导入模型")
+    @Operation(summary = "导入流程模型")
     @Parameters({
             @Parameter(name = "file", description = "流程模型 JSON 文件", required = true),
             @Parameter(name = "key", description = "流程标识，替换导入文件中的标识", example = "process_yudao"),
@@ -166,15 +166,15 @@ public class BpmModelController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改模型")
+    @Operation(summary = "更新流程模型")
     @PreAuthorize("@ss.hasPermission('bpm:model:update')")
-    public CommonResult<Boolean> updateModel(@Valid @RequestBody BpmModelSaveReqVO modelVO) {
-        modelService.updateModel(getLoginUserId(), modelVO);
+    public CommonResult<Boolean> updateModel(@Valid @RequestBody BpmModelSaveReqVO updateReqVO) {
+        modelService.updateModel(getLoginUserId(), updateReqVO);
         return success(true);
     }
 
     @PutMapping("/update-sort-batch")
-    @Operation(summary = "批量修改模型排序")
+    @Operation(summary = "批量更新流程模型排序")
     @Parameter(name = "ids", description = "编号数组", required = true, example = "1,2,3")
     public CommonResult<Boolean> updateModelSortBatch(@RequestParam("ids") List<String> ids) {
         modelService.updateModelListSort(getLoginUserId(), ids);
@@ -182,7 +182,7 @@ public class BpmModelController {
     }
 
     @PostMapping("/deploy")
-    @Operation(summary = "部署模型")
+    @Operation(summary = "部署流程模型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:model:deploy')")
     public CommonResult<Boolean> deployModel(@RequestParam("id") String id) {
@@ -191,7 +191,7 @@ public class BpmModelController {
     }
 
     @PutMapping("/update-state")
-    @Operation(summary = "修改模型的状态", description = "实际更新的部署的流程定义的状态")
+    @Operation(summary = "更新流程模型状态", description = "实际更新的部署的流程定义的状态")
     @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     public CommonResult<Boolean> updateModelState(@Valid @RequestBody BpmModelUpdateStateReqVO reqVO) {
         modelService.updateModelState(getLoginUserId(), reqVO.getId(), reqVO.getState());
@@ -200,7 +200,7 @@ public class BpmModelController {
 
     @Deprecated
     @PutMapping("/update-bpmn")
-    @Operation(summary = "修改模型的 BPMN")
+    @Operation(summary = "更新流程模型的 BPMN XML")
     @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     public CommonResult<Boolean> updateModelBpmn(@Valid @RequestBody BpmModeUpdateBpmnReqVO reqVO) {
         modelService.updateModelBpmnXml(reqVO.getId(), reqVO.getBpmnXml());
@@ -208,7 +208,7 @@ public class BpmModelController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除模型")
+    @Operation(summary = "删除流程模型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:model:delete')")
     public CommonResult<Boolean> deleteModel(@RequestParam("id") String id) {
@@ -217,7 +217,7 @@ public class BpmModelController {
     }
 
     @DeleteMapping("/clean")
-    @Operation(summary = "清理模型")
+    @Operation(summary = "清理流程模型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:model:clean')")
     public CommonResult<Boolean> cleanModel(@RequestParam("id") String id) {
@@ -228,19 +228,19 @@ public class BpmModelController {
     // ========== 仿钉钉/飞书的精简模型 =========
 
     @GetMapping("/simple/get")
-    @Operation(summary = "获得仿钉钉流程设计模型")
+    @Operation(summary = "查询仿钉钉流程设计模型")
     @Parameter(name = "modelId", description = "流程模型编号", required = true, example = "a2c5eee0-eb6c-11ee-abf4-0c37967c420a")
-    public CommonResult<BpmSimpleModelNodeVO> getSimpleModel(@RequestParam("id") String modelId){
+    public CommonResult<BpmSimpleModelNodeVO> getSimpleModel(@RequestParam("id") String modelId) {
         return success(modelService.getSimpleModel(modelId));
     }
 
     @Deprecated
     @PostMapping("/simple/update")
-    @Operation(summary = "保存仿钉钉流程设计模型")
+    @Operation(summary = "更新仿钉钉流程设计模型")
     @PreAuthorize("@ss.hasPermission('bpm:model:update')")
     public CommonResult<Boolean> updateSimpleModel(@Valid @RequestBody BpmSimpleModelUpdateReqVO reqVO) {
         modelService.updateSimpleModel(getLoginUserId(), reqVO);
-        return success(Boolean.TRUE);
+        return success(true);
     }
 
 }

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.local;
 
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -19,6 +20,11 @@ import java.util.Arrays;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * {@link LocalFileClient} 的单元测试
+ *
+ * @author 芋道源码
+ */
 public class LocalFileClientTest {
 
     @TempDir
@@ -31,16 +37,16 @@ public class LocalFileClientTest {
         byte[] content = "test".getBytes(StandardCharsets.UTF_8);
         String path = "avatar/test.txt";
 
-        // 调用
+        // 调用：上传
         String url = client.upload(content, path, "text/plain");
-
-        // 断言
+        // 断言：上传
         assertEquals("http://127.0.0.1:48080/admin-api/infra/file/0/get/avatar/test.txt", url);
         assertArrayEquals(content, FileUtil.readBytes(new File(tempDir, path)));
         assertArrayEquals(content, client.getContent(path));
 
-        // 删除
+        // 调用：删除
         client.delete(path);
+        // 断言：删除
         assertFalse(FileUtil.exist(new File(tempDir, path)));
     }
 
@@ -53,7 +59,6 @@ public class LocalFileClientTest {
 
         // 调用
         String url = client.upload(content, path, "text/plain");
-
         // 断言
         assertEquals("http://127.0.0.1:48080/admin-api/infra/file/0/get/avatar/%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.txt", url);
         assertArrayEquals(content, FileUtil.readBytes(new File(tempDir, path)));
@@ -69,12 +74,11 @@ public class LocalFileClientTest {
 
         // 调用
         String url = client.upload(new ByteArrayInputStream(content), content.length, path, "text/plain");
-
         // 断言：边读边写到目标文件，打开的文件流读取到完整内容
         assertEquals("http://127.0.0.1:48080/admin-api/infra/file/0/get/avatar/%E5%A4%A7%E6%96%87%E4%BB%B6.txt", url);
         assertArrayEquals(content, FileUtil.readBytes(new File(tempDir, path)));
         try (InputStream input = client.getStream(path)) {
-            assertArrayEquals(content, input.readAllBytes());
+            assertArrayEquals(content, IoUtil.readBytes(input, false));
         }
     }
 

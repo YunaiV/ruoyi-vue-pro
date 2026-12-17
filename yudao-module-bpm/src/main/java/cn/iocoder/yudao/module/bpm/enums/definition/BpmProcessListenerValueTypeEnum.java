@@ -16,7 +16,13 @@ public enum BpmProcessListenerValueTypeEnum {
     DELEGATE_EXPRESSION("delegateExpression", "代理表达式"),
     EXPRESSION("expression", "表达式");
 
+    /**
+     * 类型
+     */
     private final String type;
+    /**
+     * 名字
+     */
     private final String name;
 
 }

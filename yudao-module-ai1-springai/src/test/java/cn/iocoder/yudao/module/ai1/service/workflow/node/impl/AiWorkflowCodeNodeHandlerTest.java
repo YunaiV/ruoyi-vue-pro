@@ -36,7 +36,7 @@ public class AiWorkflowCodeNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_success() {
-        // 准备：输入变量整串引用保留类型（数组、数字），混合文本按渲染
+        // 准备参数：输入变量整串引用保留类型（数组、数字），混合文本按渲染
         AiWorkflowNodeContext context = context("{\"inputs\":[{\"name\":\"items\",\"value\":\"{{start.items}}\"},"
                         + "{\"name\":\"rate\",\"value\":\"{{start.rate}}\"},{\"name\":\"title\",\"value\":\"标题：{{start.name}}\"}],"
                         + "\"code\":\"function main(input) {\\n  const total = input.items.reduce((sum, item) => sum + item.price, 0);\\n"
@@ -47,7 +47,6 @@ public class AiWorkflowCodeNodeHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Map<String, Object> inputs = handler.buildInputs(context);
         AiWorkflowNodeResult result = handler.execute(context, inputs);
-
         // 断言
         assertEquals(10, inputs.get("rate"));
         assertEquals("标题：订单", inputs.get("title"));

@@ -25,7 +25,7 @@ public class WmsReceiptOrderRespVO {
     @ExcelProperty("入库单号")
     private String no;
 
-    @Schema(description = "入库类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "101")
+    @Schema(description = "入库类型，参见 WmsReceiptOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "101")
     @ExcelProperty(value = "入库类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.RECEIPT_ORDER_TYPE)
     private Integer type;
@@ -34,7 +34,7 @@ public class WmsReceiptOrderRespVO {
     @ExcelProperty("单据日期")
     private LocalDateTime orderTime;
 
-    @Schema(description = "入库状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "入库状态，参见 WmsOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "入库状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.ORDER_STATUS)
     private Integer status;

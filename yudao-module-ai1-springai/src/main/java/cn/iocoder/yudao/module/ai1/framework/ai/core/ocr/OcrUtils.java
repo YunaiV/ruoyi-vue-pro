@@ -8,9 +8,15 @@ import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
 import tools.jackson.databind.JsonNode;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.util.Timeout;
 import org.springframework.ai.content.Media;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.util.MimeType;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -18,8 +24,6 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.io.InterruptedIOException;
-import java.net.http.HttpClient;
-import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -146,7 +150,7 @@ public final class OcrUtils {
     public static OcrException convertNetworkException(String platform, Throwable ex) {
         String rootCause = ExceptionUtil.getRootCause(ex).getClass().getSimpleName();
         // SocketTimeoutException、Apache ConnectTimeoutException、OkHttp 的 timeout 都是 InterruptedIOException
-        if (ExceptionUtil.isCausedBy(ex, InterruptedIOException.class, HttpTimeoutException.class)) {
+        if (ExceptionUtil.isCausedBy(ex, InterruptedIOException.class)) {
             return new OcrException(platform, OcrException.Type.TIMEOUT, "调用超时（" + rootCause + "）");
         }
         return new OcrException(platform, OcrException.Type.UPSTREAM_ERROR, "网络异常（" + rootCause + "）");
@@ -179,17 +183,23 @@ public final class OcrUtils {
     /**
      * 创建带超时的 RestClient
      *
-     * 1. 使用 JDK HttpClient：HttpURLConnection 会在读超时等情况下静默重发 POST，可能导致重复计费，因此不用
+     * 1. 使用 Apache HttpClient 5 并关闭自动重试：HttpURLConnection 会在读超时等情况下静默重发 POST，可能导致重复计费，因此不用
      * 2. 使用独立的 builder，不挂 Observation，避免把带 access_token 的 URL 写进指标或日志
      * 3. 去掉 baseUrl 末尾的 /，调用方的路径统一以 / 开头
      */
     public static RestClient buildRestClient(String baseUrl, Duration connectTimeout, Duration readTimeout) {
-        HttpClient httpClient = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(connectTimeout)
+        CloseableHttpClient httpClient = HttpClients.custom()
+                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                        .setDefaultConnectionConfig(ConnectionConfig.custom()
+                                .setConnectTimeout(Timeout.of(connectTimeout))
+                                .setSocketTimeout(Timeout.of(readTimeout)).build())
+                        .build())
+                .setDefaultRequestConfig(RequestConfig.custom()
+                        .setResponseTimeout(Timeout.of(readTimeout))
+                        .setRedirectsEnabled(false).build())
+                .disableAutomaticRetries()
                 .build();
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(readTimeout);
+        HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory(httpClient);
         return RestClient.builder()
                 .baseUrl(StrUtil.removeSuffix(baseUrl.trim(), "/"))
                 .requestFactory(requestFactory)

@@ -95,4 +95,65 @@ public class CodegenEngineMasterSubPackageTest extends CodegenEngineAbstractTest
         assertTrue(importCount > 0, "未匹配到子表类的 import");
     }
 
+    @ParameterizedTest
+    @EnumSource(value = CodegenTemplateTypeEnum.class, names = {"MASTER_NORMAL", "MASTER_ERP", "MASTER_INNER"})
+    public void testExecute_subTableWording(CodegenTemplateTypeEnum templateType) {
+        // 准备参数：一对多联系人、一对一班主任
+        CodegenTableDO table = getTable("student")
+                .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setTemplateType(templateType.getType());
+        CodegenTableDO contactTable = getTable("contact")
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType())
+                .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setSubJoinColumnId(100L).setSubJoinMany(true);
+        CodegenTableDO teacherTable = getTable("teacher")
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType())
+                .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setSubJoinColumnId(200L).setSubJoinMany(false);
+
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Arrays.asList(contactTable, teacherTable),
+                Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
+
+        // 断言：Controller、Service 不用等号横幅分段子表，动作统一为查询、新增、更新、删除
+        String controller = findJavaFile(result, "InfraStudentController");
+        String service = findJavaFile(result, "InfraStudentService");
+        String serviceImpl = findJavaFile(result, "InfraStudentServiceImpl");
+        for (String content : Arrays.asList(controller, service, serviceImpl)) {
+            assertFalse(content.contains("// ===================="), "子表不使用等号横幅");
+            assertFalse(content.contains("获得"), "查询动作统一写「查询」");
+        }
+        assertFalse(controller.contains("summary = \"创建"), "新增动作统一写「新增」");
+        assertFalse(service.contains("* 创建"), "新增动作统一写「新增」");
+        assertTrue(controller.contains("@Operation(summary = \"新增学生\")"));
+        assertTrue(controller.contains("@Operation(summary = \"查询学生\")"));
+        assertTrue(controller.contains("@Operation(summary = \"查询学生分页\")"));
+        assertTrue(service.contains("* 新增学生\n"));
+        assertTrue(service.contains("* 查询学生\n"));
+        assertTrue(service.contains("* 查询学生分页\n"));
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            // ERP：子表分页查询，单独新增、更新、删除
+            assertTrue(controller.contains("@Operation(summary = \"查询学生联系人分页\")"));
+            assertTrue(controller.contains("@Operation(summary = \"新增学生联系人\")"));
+            assertTrue(controller.contains("@Operation(summary = \"查询学生联系人\")"));
+            assertTrue(service.contains("* 查询学生联系人分页\n"));
+            assertTrue(service.contains("* 新增学生联系人\n"));
+        } else {
+            // 普通、内嵌：一对多查询列表，一对一查询单条
+            assertTrue(controller.contains("@Operation(summary = \"查询学生联系人列表\")"));
+            assertTrue(controller.contains("@Operation(summary = \"查询学生班主任\")"));
+            assertTrue(service.contains("* 查询学生联系人列表\n"));
+            assertTrue(service.contains("* 查询学生班主任\n"));
+        }
+        // 断言：接口路径和权限不随用词调整而变化
+        assertTrue(controller.contains("@GetMapping(\"/get\")"));
+        assertTrue(controller.contains("@PreAuthorize(\"@ss.hasPermission('infra:student:query')\")"));
+    }
+
+    private static String findJavaFile(Map<String, String> result, String className) {
+        return result.entrySet().stream().filter(entry -> entry.getKey().endsWith("/" + className + ".java"))
+                .findFirst().orElseThrow(() -> new AssertionError("缺少生成文件：" + className)).getValue();
+    }
+
 }

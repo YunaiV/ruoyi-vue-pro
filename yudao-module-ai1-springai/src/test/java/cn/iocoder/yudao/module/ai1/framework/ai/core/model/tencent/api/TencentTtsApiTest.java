@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api;
 
 import cn.hutool.core.util.StrUtil;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.SpeechMockServer;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -63,7 +63,7 @@ public class TencentTtsApiTest {
             assertTrue(request.header("Authorization").contains("/127/tc3_request"));
             assertTrue(request.header("Authorization").contains("SignedHeaders=content-type;host"));
             assertNoSecret(request);
-            JsonNode body = AiSpeechUtils.parseJson(request.body());
+            JsonNode body = AiTextToSpeechUtils.parseJson(request.body());
             assertEquals(text, body.get("Text").asText());
             assertEquals(101001L, body.get("VoiceType").asLong());
             assertTrue(body.get("VoiceType").isIntegralNumber());
@@ -84,7 +84,7 @@ public class TencentTtsApiTest {
                 SpeechMockServer.writeJson(out, 200, response("{\"TaskId\":\"gz-task-2\"}")))) {
             createApi(server, Duration.ofSeconds(5)).createTask("你好", "101001", null, null);
 
-            JsonNode body = AiSpeechUtils.parseJson(server.requests().get(0).body());
+            JsonNode body = AiTextToSpeechUtils.parseJson(server.requests().get(0).body());
             assertEquals("mp3", body.get("Codec").asText());
             assertEquals(0, body.get("Speed").decimalValue().compareTo(BigDecimal.ZERO));
         }
@@ -93,7 +93,7 @@ public class TencentTtsApiTest {
     @Test
     public void testCreateTask_errorResponses() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) -> {
-            String text = AiSpeechUtils.parseJson(request.body()).get("Text").asText();
+            String text = AiTextToSpeechUtils.parseJson(request.body()).get("Text").asText();
             switch (text) {
                 case "auth":
                     SpeechMockServer.writeJson(out, 200, error("AuthFailure.InvalidAuthorization",
@@ -169,7 +169,7 @@ public class TencentTtsApiTest {
     @Test
     public void testGetTask_pendingAndFailed() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) -> {
-            String taskId = AiSpeechUtils.parseJson(request.body()).get("TaskId").asText();
+            String taskId = AiTextToSpeechUtils.parseJson(request.body()).get("TaskId").asText();
             switch (taskId) {
                 case "waiting":
                     SpeechMockServer.writeJson(out, 200, response("{\"TaskId\":\"waiting\",\"Status\":0,"

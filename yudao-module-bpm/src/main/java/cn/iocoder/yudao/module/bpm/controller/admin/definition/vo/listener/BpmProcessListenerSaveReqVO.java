@@ -16,11 +16,11 @@ public class BpmProcessListenerSaveReqVO {
     @NotEmpty(message = "监听器名字不能为空")
     private String name;
 
-    @Schema(description = "监听器类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "execution")
+    @Schema(description = "监听器类型，参见 BpmProcessListenerTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "execution")
     @NotEmpty(message = "监听器类型不能为空")
     private String type;
 
-    @Schema(description = "监听器状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "监听器状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "监听器状态不能为空")
     private Integer status;
 
@@ -28,7 +28,7 @@ public class BpmProcessListenerSaveReqVO {
     @NotEmpty(message = "监听事件不能为空")
     private String event;
 
-    @Schema(description = "监听器值类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "class")
+    @Schema(description = "监听器值类型，参见 BpmProcessListenerValueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "class")
     @NotEmpty(message = "监听器值类型不能为空")
     private String valueType;
 

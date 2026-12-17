@@ -47,7 +47,6 @@ public class BaiduTranscriptionModelTest {
 
         // 调用
         String text = buildModel("1737").call(prompt(audio)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("北京科技馆。", text);
         // 断言：请求
@@ -75,6 +74,7 @@ public class BaiduTranscriptionModelTest {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(null).call(prompt(wav(16000, 64))));
         assertTrue(ex.getMessage().contains("3301 speech quality error."), ex.getMessage());
+        // 断言
         assertEquals(1537, JsonUtils.parseTree(server.lastRequest().body()).path("dev_pid").asInt());
     }
 

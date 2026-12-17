@@ -74,11 +74,13 @@ public interface AjReportMapper extends BaseMapperX<AjReportDO> {
     /**
      * 按版本号条件更新，并把版本号加一：修改基本信息、保存设计内容、修改打印模板都走这里，同一张报表共用一个版本号
      *
-     * @param updateObj 只带要改的列；编号、编码、类型、版本号必须为 null
+     * @param id        报表编号
+     * @param types     允许的报表类型，类型不符时不更新
      * @param version   调用方打开页面时拿到的版本号
+     * @param updateObj 只带要改的列；编号、编码、类型、版本号必须为 null
      * @return 影响行数，0 表示报表不存在（已删除、类型不符）或版本号不一致
      */
-    default int updateByIdAndVersion(AjReportDO updateObj, Long id, Collection<String> types, Integer version) {
+    default int updateByIdAndTypesAndVersion(Long id, Collection<String> types, Integer version, AjReportDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AjReportDO>()
                 .eq(AjReportDO::getId, id).in(AjReportDO::getType, types)
                 .eq(AjReportDO::getVersion, version)
@@ -95,7 +97,7 @@ public interface AjReportMapper extends BaseMapperX<AjReportDO> {
     /**
      * 下载次数加一；update_time 原样写回，避免 MySQL 的 ON UPDATE CURRENT_TIMESTAMP 让列表因下载重排。不动版本号
      */
-    default int updateDownloadCountIncr(String code, Collection<String> types) {
+    default int updateDownloadCountIncrByCodeAndTypes(String code, Collection<String> types) {
         return update(null, new LambdaUpdateWrapper<AjReportDO>()
                 .eq(AjReportDO::getCode, code).in(AjReportDO::getType, types)
                 .setIncrBy(AjReportDO::getDownloadCount, 1)

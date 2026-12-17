@@ -16,7 +16,7 @@ public class BpmProcessExpressionSaveReqVO {
     @NotEmpty(message = "表达式名字不能为空")
     private String name;
 
-    @Schema(description = "表达式状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "表达式状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "表达式状态不能为空")
     private Integer status;
 

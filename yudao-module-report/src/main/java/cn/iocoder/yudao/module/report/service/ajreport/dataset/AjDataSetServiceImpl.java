@@ -270,8 +270,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 2.1 删除数据集（逻辑删除）
         dataSetMapper.deleteById(id);
         // 2.2 删除参数、转换：一并逻辑删除，同编码重新创建时不会带出旧明细
-        deleteDataSetParamBySetCode(dataSet.getCode());
-        deleteDataSetTransformBySetCode(dataSet.getCode());
+        deleteDataSetParamListBySetCode(dataSet.getCode());
+        deleteDataSetTransformListBySetCode(dataSet.getCode());
         // 2.3 释放结果缓存：删除后按编码取不到数据集，旧结果本就取不到，这里只是提前释放内存
         dataSetResultCache.invalidateDataSet(id);
 
@@ -288,6 +288,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         ids.forEach(id -> getSelf().deleteDataSet(id));
     }
 
+    /**
+     * 获得自身的代理对象，解决类内调用时 AOP 不生效的问题
+     *
+     * @return 自己
+     */
     private AjDataSetServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }
@@ -326,6 +331,12 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         return copy.getId();
     }
 
+    /**
+     * 校验数据集存在
+     *
+     * @param id 数据集编号，为空时按不存在处理
+     * @return 数据集
+     */
     private AjDataSetDO validateDataSetExists(Long id) {
         AjDataSetDO dataSet = id == null ? null : dataSetMapper.selectById(id);
         if (dataSet == null) {
@@ -334,6 +345,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         return dataSet;
     }
 
+    /**
+     * 校验数据集编码在当前租户未删除的数据集里唯一
+     *
+     * @param setCode 数据集编码
+     */
     private void validateCodeUnique(String setCode) {
         if (dataSetMapper.selectByCode(setCode) != null) {
             throw exception(AJ_DATA_SET_CODE_DUPLICATE);
@@ -383,7 +399,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         List<AjDataSetParamDO> newList = buildDataSetParamList(setCode, params);
         List<AjDataSetParamDO> oldList = dataSetParamMapper.selectListBySetCode(setCode);
         List<List<AjDataSetParamDO>> diffList = diffList(oldList, newList,
-                (oldVal, newVal) -> ObjUtil.equal(oldVal.getId(), newVal.getId()));
+                (oldVal, newVal) -> ObjUtil.equals(oldVal.getId(), newVal.getId()));
 
         // 第二步，批量添加、修改、删除
         // 新增项带的编号不属于本数据集（库里没有匹配上），置空后插入
@@ -403,8 +419,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     /**
      * 删除数据集参数（逻辑删除）
      */
-    private void deleteDataSetParamBySetCode(String setCode) {
-        dataSetParamMapper.deleteBySetCode(setCode);
+    private void deleteDataSetParamListBySetCode(String setCode) {
+        dataSetParamMapper.deleteListBySetCode(setCode);
     }
 
     /**
@@ -451,7 +467,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         List<AjDataSetTransformDO> newList = buildDataSetTransformList(setCode, transforms);
         List<AjDataSetTransformDO> oldList = dataSetTransformMapper.selectListBySetCode(setCode);
         List<List<AjDataSetTransformDO>> diffList = diffList(oldList, newList,
-                (oldVal, newVal) -> ObjUtil.equal(oldVal.getId(), newVal.getId()));
+                (oldVal, newVal) -> ObjUtil.equals(oldVal.getId(), newVal.getId()));
 
         // 第二步，批量添加、修改、删除
         // 新增项带的编号不属于本数据集（库里没有匹配上），置空后插入
@@ -471,8 +487,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     /**
      * 删除数据集转换（逻辑删除）
      */
-    private void deleteDataSetTransformBySetCode(String setCode) {
-        dataSetTransformMapper.deleteBySetCode(setCode);
+    private void deleteDataSetTransformListBySetCode(String setCode) {
+        dataSetTransformMapper.deleteListBySetCode(setCode);
     }
 
     /**
@@ -542,6 +558,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
     }
 
+    /**
+     * 校验数据集类型是支持的类型（SQL、HTTP）
+     *
+     * @param setType 数据集类型
+     */
     private static void validateSetType(String setType) {
         if (AjDataSetTypeEnum.of(setType) == null) {
             throw exception(AJ_DATA_SET_TYPE_NOT_SUPPORTED, setType);
@@ -1034,7 +1055,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         params.put(LOGIN_ROLE_CODES, Collections.emptyList());
         // 2. 匿名分享不采用请求里碰巧带着的宿主登录身份；只认管理后台用户
         LoginUser loginUser = AjShareSecurityUtils.isShareExecution() ? null : SecurityFrameworkUtils.getLoginUser();
-        if (loginUser != null && ObjUtil.equal(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
+        if (loginUser != null && ObjUtil.equals(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
             // 3. 用户信息、角色标识：角色只取开启的，按标识排序，结果稳定
             params.put(LOGIN_USER_ID, loginUser.getId());
             AdminUserRespDTO user = adminUserApi.getUser(loginUser.getId());

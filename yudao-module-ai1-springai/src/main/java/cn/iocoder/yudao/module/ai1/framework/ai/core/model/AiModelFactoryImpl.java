@@ -59,22 +59,26 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.deepseek.DeepSeekChatModel;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.deepseek.api.DeepSeekApi;
+import org.springframework.ai.document.Document;
 import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.BatchingStrategy;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingOptions;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
 import com.volcengine.ark.runtime.service.ArkService;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.baidu.BaiduTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.deepseek.DeepSeekTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.tencent.TencentTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.tongyi.TongYiTranscriptionModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.baidu.BaiduOcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.deepseek.DeepSeekOcrModel;
@@ -141,6 +145,7 @@ import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -429,25 +434,25 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     @Override
     @SuppressWarnings("EnhancedSwitchMigration")
-    public AiSpeechModel getOrCreateTextToSpeechModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
+    public AiTextToSpeechModel getOrCreateTextToSpeechModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
                                                               String model) {
         final String apiKey = resolveSpringPlaceholders(rawApiKey);
         final String url = resolveSpringPlaceholders(rawUrl);
-        String cacheKey = buildClientCacheKey(AiSpeechModel.class, platform, apiKey, url, model);
-        return Singleton.get(cacheKey, (Func0<AiSpeechModel>) () -> {
+        String cacheKey = buildClientCacheKey(AiTextToSpeechModel.class, platform, apiKey, url, model);
+        return Singleton.get(cacheKey, (Func0<AiTextToSpeechModel>) () -> {
             switch (platform) {
                 case ALIBABA:
-                    return new TongYiSpeechModel(url, apiKey, model);
+                    return new TongYiTextToSpeechModel(url, apiKey, model);
                 case MINIMAX:
-                    return new MiniMaxSpeechModel(url, apiKey, model);
+                    return new MiniMaxTextToSpeechModel(url, apiKey, model);
                 case BYTEDANCE: // 豆包语音的 API Key，不是火山方舟的
-                    return new DouBaoSpeechModel(url, apiKey, model);
+                    return new DouBaoTextToSpeechModel(url, apiKey, model);
                 case BAIDU: // 百度智能云短文本语音合成，使用百度智能云的 API Key
-                    return new BaiduSpeechModel(url, apiKey, model);
+                    return new BaiduTextToSpeechModel(url, apiKey, model);
                 case TENCENT: // 腾讯云长文本语音合成（原生为异步任务），密钥为 SecretId|SecretKey
-                    return new TencentSpeechModel(new TencentTtsApi(apiKey, url));
+                    return new TencentTextToSpeechModel(new TencentTtsApi(apiKey, url));
                 case DEEPSEEK: // DeepSeek 整段合成，模型只用于本地标识
-                    return new DeepSeekSpeechModel(url, apiKey, model);
+                    return new DeepSeekTextToSpeechModel(url, apiKey, model);
                 default:
                     throw new IllegalArgumentException(StrUtil.format("平台({})不支持语音合成", platform));
             }
@@ -566,14 +571,15 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     @Override
-    public VectorStore getOrCreateVectorStore(Class<? extends VectorStore> type,
+    public VectorStore getOrCreateVectorStore(Class<? extends VectorStore> type, Long modelId,
+                                              AiPlatformEnum platform, String model,
                                               EmbeddingModel embeddingModel,
                                               Map<String, Class<?>> metadataFields) {
+        if (type == SimpleVectorStore.class) {
+            return getOrCreateSimpleVectorStore(modelId, platform, model, embeddingModel);
+        }
         String cacheKey = buildClientCacheKey(VectorStore.class, embeddingModel, type);
         return Singleton.get(cacheKey, (Func0<VectorStore>) () -> {
-            if (type == SimpleVectorStore.class) {
-                return buildSimpleVectorStore(embeddingModel);
-            }
             if (type == QdrantVectorStore.class) {
                 return buildQdrantVectorStore(embeddingModel);
             }
@@ -1058,15 +1064,42 @@ public class AiModelFactoryImpl implements AiModelFactory {
     // ========== 各种创建 VectorStore 的方法 ==========
 
     /**
+     * 获得本地文件持久化的 SimpleVectorStore
+     *
+     * 1. 文件按模型编号、平台、型号命名，不含密钥等配置：不同模型互不覆盖，更换密钥、地址后仍读写同一份数据
+     * 2. 每个文件只有一个实例：SimpleVectorStore 定时整表写文件，多个实例会互相覆盖。
+     *    配置变化后新建的向量模型，通过 {@link SwitchableEmbeddingModel} 切换给已有实例使用
+     *
+     * @param modelId        模型编号
+     * @param platform       平台
+     * @param model          模型标识
+     * @param embeddingModel 当前配置的向量模型
+     * @return SimpleVectorStore 对象
+     */
+    private SimpleVectorStore getOrCreateSimpleVectorStore(Long modelId, AiPlatformEnum platform, String model,
+                                                           EmbeddingModel embeddingModel) {
+        String directory = FileUtil.getUserHomePath() + "/vector_store";
+        File file = new File(StrUtil.format("{}/simple_{}_{}_{}.json", directory, modelId, platform.getPlatform(),
+                StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_")));
+        SwitchableEmbeddingModel switchableEmbeddingModel = Singleton.get(
+                buildClientCacheKey(SwitchableEmbeddingModel.class, file.getAbsolutePath()),
+                (Func0<SwitchableEmbeddingModel>) SwitchableEmbeddingModel::new);
+        switchableEmbeddingModel.setDelegate(embeddingModel);
+        return Singleton.get(buildClientCacheKey(SimpleVectorStore.class, file.getAbsolutePath()),
+                (Func0<SimpleVectorStore>) () -> buildSimpleVectorStore(switchableEmbeddingModel, file));
+    }
+
+    /**
      * 注意：仅适合本地测试使用，生产建议还是使用 Qdrant、Milvus 等
+     *
+     * @param embeddingModel 向量模型
+     * @param file           持久化文件
      */
     @SneakyThrows
     @SuppressWarnings("ResultOfMethodCallIgnored")
-    private SimpleVectorStore buildSimpleVectorStore(EmbeddingModel embeddingModel) {
+    private SimpleVectorStore buildSimpleVectorStore(EmbeddingModel embeddingModel, File file) {
         SimpleVectorStore vectorStore = SimpleVectorStore.builder(embeddingModel).build();
         // 启动加载
-        File file = new File(StrUtil.format("{}/vector_store/simple_{}.json",
-                FileUtil.getUserHomePath(), embeddingModel.getClass().getSimpleName()));
         if (!file.exists()) {
             FileUtil.mkParentDirs(file);
             file.createNewFile();
@@ -1237,6 +1270,49 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     private static ToolCallingManager getToolCallingManager() {
         return SpringUtil.getBean(ToolCallingManager.class);
+    }
+
+    /**
+     * 可切换底层实现的向量模型：本地 SimpleVectorStore 每个文件只有一个实例，配置变化后切换为新的向量模型
+     */
+    private static class SwitchableEmbeddingModel implements EmbeddingModel {
+
+        private volatile EmbeddingModel delegate;
+
+        void setDelegate(EmbeddingModel delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public EmbeddingResponse call(EmbeddingRequest request) {
+            return delegate.call(request);
+        }
+
+        @Override
+        public float[] embed(Document document) {
+            return delegate.embed(document);
+        }
+
+        @Override
+        public float[] embed(String text) {
+            return delegate.embed(text);
+        }
+
+        @Override
+        public List<float[]> embed(List<String> texts) {
+            return delegate.embed(texts);
+        }
+
+        @Override
+        public List<float[]> embed(List<Document> documents, EmbeddingOptions options, BatchingStrategy batchingStrategy) {
+            return delegate.embed(documents, options, batchingStrategy);
+        }
+
+        @Override
+        public int dimensions() {
+            return delegate.dimensions();
+        }
+
     }
 
 }

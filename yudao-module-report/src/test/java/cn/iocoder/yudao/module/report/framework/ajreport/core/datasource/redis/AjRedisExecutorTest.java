@@ -60,7 +60,7 @@ public class AjRedisExecutorTest {
 
     @Test
     public void testParseQuery_valid() {
-        // 调用，并断言：五种类型；hash 可带 field，zset 可带 reverse
+        // 五种类型；hash 可带 field，zset 可带 reverse
         for (String dataType : Arrays.asList("string", "list", "hash", "set", "zset")) {
             assertEquals(dataType, AjRedisExecutor.parseQuery("{\"dataType\":\"" + dataType + "\",\"key\":\"k\"}").getString("dataType"));
         }
@@ -70,9 +70,11 @@ public class AjRedisExecutorTest {
 
     @Test
     public void testParseQuery_lenientJson() {
-        // 调用，并断言：同迁移前 fastjson 1.x API 的宽松解析，键不带引号、单引号也可以
+        // 调用
         JSONObject query = AjRedisExecutor.parseQuery("{dataType:'hash',key:'sku',field:'f'}");
+        // 断言：同迁移前 fastjson 1.x API 的宽松解析，键不带引号、单引号也可以
         assertEquals("{\"dataType\":\"hash\",\"key\":\"sku\",\"field\":\"f\"}", query.toJSONString());
+
         // 调用，并断言异常：宽松写法不放宽结构校验，未约定的键照样报错
         assertServiceExceptionCode(() -> AjRedisExecutor.parseQuery("{dataType:'string',key:'k',command:'FLUSHALL'}"),
                 AJ_DATA_SET_QUERY_INVALID);
@@ -96,10 +98,11 @@ public class AjRedisExecutorTest {
 
     @Test
     public void testBindParams() {
-        // 调用，并断言：按文本替换为一个完整的参数；不存在的参数为 "null"；空格、换行原样保留在 key 里，不会变成第二条命令
+        // 按文本替换为一个完整的参数；不存在的参数为 "null"；空格、换行原样保留在 key 里，不会变成第二条命令
         assertEquals("report:2026-11:7", AjRedisExecutor.bindParams("report:${month}:${id}", params("month", "2026-11", "id", 7)));
         assertEquals("k:null", AjRedisExecutor.bindParams("k:${none}", params()));
         assertEquals("k:a\r\nFLUSHALL", AjRedisExecutor.bindParams("k:${v}", params("v", "a\r\nFLUSHALL")));
+
         // 调用，并断言异常：参数值不能是对象、数组
         assertServiceExceptionCode(() -> AjRedisExecutor.bindParams("k:${v}", params("v", Collections.singletonList(1))),
                 AJ_DATA_SET_QUERY_INVALID);
@@ -109,7 +112,7 @@ public class AjRedisExecutorTest {
 
     @Test
     public void testBuildRow() {
-        // 调用，并断言：普通文本为 {"value": 值}；JSON 对象取其字段；哈希、有序集合先写 field、score，JSON 对象的同名字段优先
+        // 普通文本为 {"value": 值}；JSON 对象取其字段；哈希、有序集合先写 field、score，JSON 对象的同名字段优先
         assertEquals("{\"value\":\"abc\"}", AjRedisExecutor.buildRow(null, null, "abc").toJSONString());
         assertEquals("{\"name\":\"a\",\"n\":1}", AjRedisExecutor.buildRow(null, null, " {\"name\":\"a\",\"n\":1} ").toJSONString());
         assertEquals("{\"field\":\"f1\",\"value\":\"{bad\"}", AjRedisExecutor.buildRow("f1", null, "{bad").toJSONString());
@@ -119,7 +122,7 @@ public class AjRedisExecutorTest {
 
     @Test
     public void testParseStringValue() {
-        // 调用，并断言：key 不存在没有数据行；JSON 数组每个元素一行，非对象元素为 {"value": 元素}；其余一行
+        // key 不存在没有数据行；JSON 数组每个元素一行，非对象元素为 {"value": 元素}；其余一行
         assertTrue(AjRedisExecutor.parseStringValue(null).isEmpty());
         List<JSONObject> rows = AjRedisExecutor.parseStringValue("[{\"a\":1},2,\"x\"]");
         assertEquals(Arrays.asList("{\"a\":1}", "{\"value\":2}", "{\"value\":\"x\"}"),
@@ -130,14 +133,16 @@ public class AjRedisExecutorTest {
 
     @Test
     public void testParseValue_lenientJson() {
-        // 调用，并断言：值是键不带引号的对象、数组时，同迁移前 fastjson 1.x API 展开字段，不落入整段 value
+        // 值是键不带引号的对象、数组时，同迁移前 fastjson 1.x API 展开字段，不落入整段 value
         assertEquals("{\"sku\":\"A\"}", AjRedisExecutor.buildRow(null, null, "{sku:'A'}").toJSONString());
         assertEquals("{\"field\":\"f1\",\"sku\":\"A\"}", AjRedisExecutor.buildRow("f1", null, "{sku:'A'}").toJSONString());
         List<JSONObject> rows = AjRedisExecutor.parseStringValue("[{sku:'A'},{sku:'B',n:2},3]");
         assertEquals(Arrays.asList("{\"sku\":\"A\"}", "{\"sku\":\"B\",\"n\":2}", "{\"value\":3}"),
                 rows.stream().map(row -> row.toJSONString()).collect(Collectors.toList()));
-        // 调用，并断言：高精度小数、值为 null 的字段原样保留
+
+        // 调用
         JSONObject row = AjRedisExecutor.buildRow(null, null, "{amount:12345678901234567890.123456789,remark:null}");
+        // 断言：高精度小数、值为 null 的字段原样保留
         assertEquals(new BigDecimal("12345678901234567890.123456789"), row.get("amount"));
         assertTrue(row.containsKey("remark") && row.get("remark") == null);
     }
@@ -148,7 +153,6 @@ public class AjRedisExecutorTest {
     public void testBuildRedisClientConfig() {
         // 调用：有用户名时按 ACL 认证
         RedisClientConfig config = AjRedisExecutor.buildRedisClientConfig(new AjRedisConnectionConfig("h", 6380, 3, "reader", "p", true), 0);
-
         // 断言：主机、端口、SSL（默认校验证书和主机名）、库、超时、认证
         assertEquals("h", config.getAddress().getHost());
         assertEquals(6380, config.getAddress().getPort());
@@ -164,8 +168,10 @@ public class AjRedisExecutorTest {
         assertFalse(config.isReadOnly());
         assertEquals(0, config.getPingConnectionInterval());
         assertTrue(config.getCapabilities().isEmpty());
-        // 调用，并断言：只有口令、配置了查询超时；都没有时不认证
+
+        // 调用
         RedisClientConfig passwordOnly = AjRedisExecutor.buildRedisClientConfig(new AjRedisConnectionConfig("h", 6379, 0, "", "p", false), 5);
+        // 断言：只有口令、配置了查询超时；都没有时不认证
         assertFalse(passwordOnly.getAddress().isSsl());
         assertNull(passwordOnly.getUsername());
         assertEquals("p", passwordOnly.getPassword());
@@ -240,7 +246,7 @@ public class AjRedisExecutorTest {
 
         @Test
         public void testQuery_allTypes() {
-            // 调用，并断言：字符串的 JSON 数组每个元素一行；key 用参数拼接
+            // 字符串的 JSON 数组每个元素一行；key 用参数拼接
             assertEquals(Arrays.asList("{\"name\":\"a\",\"n\":1}", "{\"name\":\"b\",\"n\":2}"), json(query("string", "${p}s", "", null)));
             // 列表按下标，第 2 页
             PageResult<JSONObject> list = query("list", "${p}l", "", page(2, 2));
@@ -262,15 +268,17 @@ public class AjRedisExecutorTest {
 
         @Test
         public void testQuery_emptyWrongTypeAndMaxRows() {
-            // 调用，并断言：key 不存在、哈希没有该字段时没有数据行，total 为 0
+            // key 不存在、哈希没有该字段时没有数据行，total 为 0
             for (String dataType : Arrays.asList("string", "list", "hash", "set", "zset")) {
                 PageResult<JSONObject> result = query(dataType, "${p}none", "", null);
                 assertTrue(result.getList().isEmpty(), dataType);
                 assertEquals(0L, result.getTotal(), dataType);
             }
             assertTrue(query("hash", "${p}h", ",\"field\":\"zz\"", null).getList().isEmpty());
+
             // 调用，并断言异常：类型不符报执行失败；不分页时超过 max-rows 报错，分页取列表不受影响
             assertServiceExceptionCode(() -> query("list", "${p}s", "", null), AJ_DATA_SOURCE_EXECUTE_FAILED);
+            // 断言
             properties.getSql().setMaxRows(4);
             assertServiceExceptionCode(() -> query("list", "${p}l", "", null), AJ_DATA_SOURCE_ROWS_EXCEED);
             assertEquals(1, query("list", "${p}l", "", page(3, 2)).getList().size());
@@ -283,8 +291,9 @@ public class AjRedisExecutorTest {
             AjRedisConnectionConfig reader = new AjRedisConnectionConfig(config.getHost(), config.getPort(), 15,
                     System.getenv("AJ_IT_REDIS_READER_USERNAME"), System.getenv("AJ_IT_REDIS_READER_PASSWORD"), false);
 
-            // 调用，并断言：认证、选库、PING 及五种类型的读命令都不会因 ACL 被拒
+            // 调用
             executor.testConnection(reader);
+            // 断言：认证、选库、PING 及五种类型的读命令都不会因 ACL 被拒
             assertEquals(2, query(reader, "string", "${p}s", "", null).getList().size());
             assertEquals(2, query(reader, "list", "${p}l", "", page(2, 2)).getList().size());
             assertEquals(2, query(reader, "hash", "${p}h", "", null).getList().size());

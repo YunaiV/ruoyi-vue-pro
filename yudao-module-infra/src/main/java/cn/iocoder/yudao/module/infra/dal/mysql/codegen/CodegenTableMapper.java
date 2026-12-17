@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 代码生成表定义 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface CodegenTableMapper extends BaseMapperX<CodegenTableDO> {
 

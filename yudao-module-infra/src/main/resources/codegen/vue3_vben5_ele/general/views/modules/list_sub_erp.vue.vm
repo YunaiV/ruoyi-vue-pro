@@ -22,9 +22,9 @@
   #end
 #end
 <script lang="ts" setup>
-  import type { ${simpleClassName}Api } from '#/api/${table.moduleName}/${table.businessName}';
+  import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
   import { reactive, ref, h, nextTick, watch, onMounted } from 'vue';
 #else
   import { ref, nextTick, watch } from 'vue';
@@ -39,7 +39,7 @@ import { formatDateTime } from '@vben/utils';
   import { DictTag } from '#/components/dict-tag';
   import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
     import { ContentWrap, useVbenModal } from '@vben/common-ui';
     import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
     import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
@@ -50,11 +50,11 @@ import { formatDateTime } from '@vben/utils';
     import { ContentWrap } from '@vben/common-ui';
 #end
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
     import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${table.moduleName}/${table.businessName}';
     import { cloneDeep#if ($deleteBatchEnable), isEmpty#end } from '@vben/utils';
   #else
-  #if ($subTable.subJoinMany) ## 一对多
+  #if ($subTable.subJoinMany)## 一对多
   import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
   #else
   import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
@@ -65,35 +65,35 @@ const props = defineProps<{
       ${subJoinColumn.javaField}?: number // ${subJoinColumn.columnComment}（主表的关联字段）
 }>()
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
   const [FormModal, formModalApi] = useVbenModal({
     connectedComponent: ${subSimpleClassName}Form,
     destroyOnClose: true,
   });
+#if ($deleteBatchEnable)
+  const checkedIds = ref<number[]>([])
+#end
 
-/** 创建${subTable.classComment} */
-function handleCreate() {
+/** 新增或编辑${subTable.classComment} */
+function handleForm(id?: number) {
   if (!props.${subJoinColumn.javaField}){
     ElMessage.warning("请先选择一个${table.classComment}!")
     return
   }
-  formModalApi.setData({${subJoinColumn.javaField}: props.${subJoinColumn.javaField}}).open();
-}
-
-/** 编辑${subTable.classComment} */
-function handleEdit(row: ${simpleClassName}Api.${subSimpleClassName}) {
-  formModalApi.setData(row).open();
+  formModalApi.setData({ id, ${subJoinColumn.javaField}: props.${subJoinColumn.javaField} }).open();
 }
 
 /** 删除${subTable.classComment} */
-async function handleDelete(row: ${simpleClassName}Api.${subSimpleClassName}) {
+async function handleDelete(row: ${subSimpleClassName}) {
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
   try {
+    // 发起删除
     await delete${subSimpleClassName}(row.id as number);
     ElMessage.success($t('ui.actionMessage.deleteSuccess', [row.id]));
-    await getList();
+    // 刷新子表
+    await handleRefresh();
   } finally {
     loadingInstance.close();
   }
@@ -106,20 +106,22 @@ async function handleDeleteBatch() {
     text: $t('ui.actionMessage.deleting'),
   });
   try {
+    // 发起批量删除
     await delete${subSimpleClassName}List(checkedIds.value);
     checkedIds.value = [];
     ElMessage.success($t('ui.actionMessage.deleteSuccess'));
-    await getList();
+    // 刷新子表
+    await handleRefresh();
   } finally {
     loadingInstance.close();
   }
 }
 
-const checkedIds = ref<number[]>([])
+/** 记录勾选的${subTable.classComment}编号 */
 function handleRowCheckboxChange({
   records,
 }: {
-  records: ${simpleClassName}Api.${subSimpleClassName}[];
+  records: ${subSimpleClassName}[];
 }) {
   checkedIds.value = records.map((item) => item.id!);
 }
@@ -127,11 +129,11 @@ function handleRowCheckboxChange({
 #end
 
   const loading = ref(true) // 列表的加载中
-  const list = ref<${simpleClassName}Api.${subSimpleClassName}[]>([]) // 列表的数据
-#if ($table.templateType == 11) ## erp
+  const list = ref<${subSimpleClassName}[]>([]) // 列表的数据
+#if ($table.templateType == 11)## erp
   const total = ref(0) // 列表的总页数
 #end
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
   const queryFormRef = ref() // 搜索的表单
   const queryParams = reactive({
       pageNo: 1,
@@ -143,27 +145,32 @@ function handleRowCheckboxChange({
       #end
   })
 
-/** 搜索按钮操作 */
-function handleQuery() {
+/** 搜索子表 */
+async function handleQuery() {
   queryParams.pageNo = 1
-  getList()
+  await handleRefresh()
 }
 
-/** 重置按钮操作 */
-function resetQuery() {
+/** 重置搜索条件 */
+async function handleReset() {
   queryFormRef.value.resetFields()
-  handleQuery()
+  await handleQuery()
 }
 #end
-/** 查询列表 */
-async function getList() {
+/** 刷新子表 */
+async function handleRefresh() {
   loading.value = true
   try {
-    if (!props.${subJoinColumn.javaField}){
-      return []
+    if (!props.${subJoinColumn.javaField}) {
+      // 主表为空时，清空旧数据
+      list.value = [];
+#if ($table.templateType == 11)## erp
+      total.value = 0;
+#end
+      return;
     }
       ## 特殊：树表专属逻辑（树不需要分页接口）
-      #if ($table.templateType == 11) ## erp
+      #if ($table.templateType == 11)## erp
         const params = cloneDeep(queryParams) as any;
           #foreach ($column in $subColumns)
               #if ($column.listOperation)
@@ -179,10 +186,11 @@ async function getList() {
         list.value = data.list
         total.value = data.total
       #else
-          #if ($subTable.subJoinMany) ## 一对多
+          #if ($subTable.subJoinMany)## 一对多
            list.value = await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
           #else
-           list.value = [await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!)];
+           const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
+           list.value = data ? [data] : [];
           #end
       #end
   } finally {
@@ -190,20 +198,22 @@ async function getList() {
   }
 }
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随主表的关联字段加载${subTable.classComment}，主表为空时清空旧数据 */
 watch(
     () => props.${subJoinColumn.javaField},
-    async (val) => {
-      if (!val) {
-        return;
-      }
+    async () => {
+#if ($table.templateType == 11 && $deleteBatchEnable)## erp
+      checkedIds.value = [];
+#end
       await nextTick();
-      await getList()
+      await handleRefresh()
     },
+#if ($table.templateType != 11)## erp 由 onMounted 首次加载
     { immediate: true },
+#end
 );
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
 /** 初始化 */
 const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
@@ -212,15 +222,13 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
-onMounted(() => {
-  getList();
-});
+onMounted(handleRefresh);
 #end
 </script>
 
 <template>
-    #if ($table.templateType == 11) ## erp
-      <FormModal @success="getList" />
+    #if ($table.templateType == 11)## erp
+      <FormModal @success="handleRefresh" />
       <div class="h-[600px]">
         <ContentWrap v-if="!hiddenSearchBar">
           <!-- 搜索工作栏 -->
@@ -302,7 +310,7 @@ onMounted(() => {
                   #end
               #end
             <ElFormItem>
-              <ElButton class="ml-2" @click="resetQuery"> 重置 </ElButton>
+              <ElButton class="ml-2" @click="handleReset"> 重置 </ElButton>
               <ElButton class="ml-2" @click="handleQuery" type="primary">
                 搜索
               </ElButton>
@@ -321,10 +329,10 @@ onMounted(() => {
                   class="ml-2"
                   :icon="h(Plus)"
                   type="primary"
-                  @click="handleCreate"
+                  @click="handleForm()"
                   v-access:code="['${permissionPrefix}:create']"
               >
-                {{ $t('ui.actionTitle.create', ['${table.classComment}']) }}
+                {{ $t('ui.actionTitle.create', ['${subTable.classComment}']) }}
               </ElButton>
                 #if ($deleteBatchEnable)
                   <ElButton
@@ -387,7 +395,7 @@ onMounted(() => {
                     size="small"
                     type="primary"
                     link
-                    @click="handleEdit(row as any)"
+                    @click="handleForm(row.id)"
                     v-access:code="['${permissionPrefix}:update']"
                 >
                   {{ $t('ui.actionTitle.edit') }}
@@ -413,8 +421,8 @@ onMounted(() => {
                 v-model:page-size="queryParams.pageSize"
                 :page-sizes="[10, 20, 50, 100]"
                 layout="total, sizes, prev, pager, next, jumper"
-                @size-change="getList"
-                @current-change="getList"
+                @size-change="handleRefresh"
+                @current-change="handleRefresh"
             />
           </div>
         </ContentWrap>

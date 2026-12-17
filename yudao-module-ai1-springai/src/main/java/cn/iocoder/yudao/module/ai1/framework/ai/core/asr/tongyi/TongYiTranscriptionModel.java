@@ -5,7 +5,7 @@ import cn.hutool.core.lang.Assert;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.AiAsrUtils;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import tools.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.transcription.AudioTranscription;
@@ -65,9 +65,9 @@ public class TongYiTranscriptionModel implements TranscriptionModel {
         this.apiKey = apiKey;
         this.model = StrUtil.blankToDefault(model, DEFAULT_MODEL);
         this.timeout = timeout;
-        this.webClient = AiSpeechUtils.buildWebClient(
+        this.webClient = AiTextToSpeechUtils.buildWebClient(
                 StrUtil.removeSuffix(StrUtil.blankToDefault(baseUrl, DEFAULT_BASE_URL), "/"),
-                AiSpeechUtils.MAX_JSON_SIZE, headers -> {
+                AiTextToSpeechUtils.MAX_JSON_SIZE, headers -> {
                     headers.setContentType(MediaType.APPLICATION_JSON);
                     headers.setBearerAuth(apiKey);
                 });
@@ -89,11 +89,11 @@ public class TongYiTranscriptionModel implements TranscriptionModel {
                 .put("model", model)
                 .put("input", MapUtil.of("messages", Collections.singletonList(message)))
                 .build();
-        AiSpeechUtils.HttpResult result = AiSpeechUtils.exchange(webClient.post().uri(PATH).bodyValue(body),
+        AiTextToSpeechUtils.HttpResult result = AiTextToSpeechUtils.exchange(webClient.post().uri(PATH).bodyValue(body),
                 timeout, "阿里云语音识别");
 
         // 3. 解析：output.choices[0].message.content[0].text
-        JsonNode root = AiSpeechUtils.parseJson(result.getBody());
+        JsonNode root = AiTextToSpeechUtils.parseJson(result.getBody());
         JsonNode text = root != null ? root.path("output").path("choices").path(0)
                 .path("message").path("content").path(0).path("text") : null;
         if (!result.is2xx() || text == null || !text.isTextual()) {
@@ -101,7 +101,7 @@ public class TongYiTranscriptionModel implements TranscriptionModel {
                     root.path("message").asText("")).trim() : "返回格式不正确";
             log.warn("[TongYiTranscription][识别失败，HTTP {}]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("阿里云语音识别失败（HTTP {}）：{}",
-                    result.getStatus(), AiSpeechUtils.sanitize(message0, apiKey)));
+                    result.getStatus(), AiTextToSpeechUtils.sanitize(message0, apiKey)));
         }
         return new AudioTranscriptionResponse(new AudioTranscription(text.asText()));
     }

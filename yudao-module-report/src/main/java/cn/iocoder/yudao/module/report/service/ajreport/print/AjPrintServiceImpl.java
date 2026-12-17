@@ -92,8 +92,8 @@ public class AjPrintServiceImpl implements AjPrintService {
         AjReportDO updateObj = BeanUtils.toBean(updateReqVO, AjReportDO.class, obj -> obj
                 .setId(null).setCode(null).setVersion(null).setContent(null)
                 .setDescription(updateReqVO.getRemark()));
-        if (reportMapper.updateByIdAndVersion(updateObj, updateReqVO.getId(), AjReportTypeEnum.PRINT_TYPES,
-                updateReqVO.getVersion()) == 0) {
+        if (reportMapper.updateByIdAndTypesAndVersion(updateReqVO.getId(), AjReportTypeEnum.PRINT_TYPES,
+                updateReqVO.getVersion(), updateObj) == 0) {
             throw exception(AJ_PRINT_VERSION_CONFLICT);
         }
     }
@@ -111,8 +111,8 @@ public class AjPrintServiceImpl implements AjPrintService {
         //    数据集：null 沿用原关联（null 的字段不更新），空串解除关联（写入空数组）
         AjReportDO updateObj = new AjReportDO().setContent(content)
                 .setSetCodes(reqVO.getSetCode() == null ? null : toSetCodes(reqVO.getSetCode()));
-        if (reportMapper.updateByIdAndVersion(updateObj, reqVO.getId(), AjReportTypeEnum.PRINT_TYPES,
-                reqVO.getVersion()) == 0) {
+        if (reportMapper.updateByIdAndTypesAndVersion(reqVO.getId(), AjReportTypeEnum.PRINT_TYPES,
+                reqVO.getVersion(), updateObj) == 0) {
             throw exception(AJ_PRINT_VERSION_CONFLICT);
         }
         // 返回新版本号：设计器连续保存时带上它，与数据报表、大屏的保存设计接口一致
@@ -143,6 +143,12 @@ public class AjPrintServiceImpl implements AjPrintService {
         return copy.getId();
     }
 
+    /**
+     * 校验打印模板存在：只认打印类型，报表的编号按不存在处理；返回的记录包含模板内容
+     *
+     * @param id 打印模板编号，为空时按不存在处理
+     * @return 打印模板
+     */
     private AjReportDO validatePrintExists(Long id) {
         AjReportDO print = id == null ? null : reportMapper.selectWithContentById(id, AjReportTypeEnum.PRINT_TYPES);
         if (print == null) {

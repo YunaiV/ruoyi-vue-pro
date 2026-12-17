@@ -11,11 +11,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-/**
- * AI 音乐创作（灵感 / 自定义） Request VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 音乐创作（灵感 / 自定义） Request VO")
 @Data
 public class AiMusicGenerateReqVO {

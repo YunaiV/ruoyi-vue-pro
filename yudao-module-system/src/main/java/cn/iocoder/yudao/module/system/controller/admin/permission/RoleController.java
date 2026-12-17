@@ -40,14 +40,14 @@ public class RoleController {
     private RoleService roleService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建角色")
+    @Operation(summary = "新增角色")
     @PreAuthorize("@ss.hasPermission('system:role:create')")
     public CommonResult<Long> createRole(@Valid @RequestBody RoleSaveReqVO createReqVO) {
         return success(roleService.createRole(createReqVO, null));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改角色")
+    @Operation(summary = "更新角色")
     @PreAuthorize("@ss.hasPermission('system:role:update')")
     public CommonResult<Boolean> updateRole(@Valid @RequestBody RoleSaveReqVO updateReqVO) {
         roleService.updateRole(updateReqVO);
@@ -73,7 +73,7 @@ public class RoleController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得角色信息")
+    @Operation(summary = "查询角色")
     @PreAuthorize("@ss.hasPermission('system:role:query')")
     public CommonResult<RoleRespVO> getRole(@RequestParam("id") Long id) {
         RoleDO role = roleService.getRole(id);
@@ -81,7 +81,7 @@ public class RoleController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得角色分页")
+    @Operation(summary = "查询角色分页")
     @PreAuthorize("@ss.hasPermission('system:role:query')")
     public CommonResult<PageResult<RoleRespVO>> getRolePage(@Valid RolePageReqVO pageReqVO) {
         PageResult<RoleDO> pageResult = roleService.getRolePage(pageReqVO);
@@ -89,7 +89,7 @@ public class RoleController {
     }
 
     @GetMapping({"/list-all-simple", "/simple-list"})
-    @Operation(summary = "获取角色精简信息列表", description = "只包含被开启的角色，主要用于前端的下拉选项")
+    @Operation(summary = "查询角色精简列表", description = "只包含被开启的角色，主要用于前端的下拉选项")
     public CommonResult<List<RoleRespVO>> getSimpleRoleList() {
         List<RoleDO> list = roleService.getRoleListByStatus(singleton(CommonStatusEnum.ENABLE.getStatus()));
         list.sort(Comparator.comparing(RoleDO::getSort));

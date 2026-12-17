@@ -20,7 +20,13 @@ public enum BpmChildProcessStartUserEmptyTypeEnum implements ArrayValuable<Integ
     CHILD_PROCESS_ADMIN(2, "子流程管理员"),
     MAIN_PROCESS_ADMIN(3, "主流程管理员");
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmChildProcessStartUserEmptyTypeEnum::getType).toArray(Integer[]::new);

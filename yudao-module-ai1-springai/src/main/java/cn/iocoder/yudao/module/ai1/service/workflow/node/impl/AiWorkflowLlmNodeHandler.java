@@ -15,6 +15,8 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdviso
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -45,8 +47,10 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
 /**
  * AI 工作流「大模型」节点处理器：用 ai1 模型管理中的对话模型，非流式调用一次
  *
- * 配置：modelId、systemPrompt、userPrompt、temperature、maxTokens、timeoutSeconds、maxRetries；
- * 输入快照：渲染后的提示词与模型参数；输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}；
+ * 配置：modelId、systemPrompt、userPrompt、temperature、maxTokens、structuredOutput、timeoutSeconds、maxRetries；
+ * 输入快照：渲染后的提示词与模型参数，开启结构化输出时带上 JSON Schema；
+ * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}，
+ * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputParser}；
  * 每次调用（含重试的每次尝试）写一条请求日志，业务类型为工作流、业务编号为运行编号
  *
  * @author 芋道源码
@@ -79,6 +83,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         inputs.put(CONFIG_USER_PROMPT, AiWorkflowGraphParser.render(config.getString(CONFIG_USER_PROMPT), context.getState()));
         inputs.put(CONFIG_TEMPERATURE, config.getDouble(CONFIG_TEMPERATURE));
         inputs.put(CONFIG_MAX_TOKENS, config.getInteger(CONFIG_MAX_TOKENS));
+        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputParser.getSchema(config));
         return inputs;
     }
 
@@ -97,16 +102,19 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
         ChatModel chatModel = modelService.getChatModel(model.getId());
 
-        // 2. 构建 Prompt：温度、最大 Token 数为空时使用模型配置
+        // 2. 构建 Prompt：温度为空时使用模型配置；最大 Token 数取节点配置与模型输出上限的较小值
         List<Message> messages = new ArrayList<>();
-        String systemPrompt = (String) inputs.get(CONFIG_SYSTEM_PROMPT);
+        // 开启结构化输出时，把 JSON Schema 追加到系统提示词
+        String schema = (String) inputs.get(CONFIG_STRUCTURED_OUTPUT);
+        String systemPrompt = AiWorkflowStructuredOutputParser.appendInstruction((String) inputs.get(CONFIG_SYSTEM_PROMPT), schema);
         if (StrUtil.isNotBlank(systemPrompt)) {
             messages.add(new SystemMessage(systemPrompt));
         }
         messages.add(new UserMessage(userPrompt));
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull((Double) inputs.get(CONFIG_TEMPERATURE), model.getTemperature()),
-                ObjUtil.defaultIfNull((Integer) inputs.get(CONFIG_MAX_TOKENS), model.getMaxOutputTokens()));
+                resolveMaxTokens((Integer) inputs.get(CONFIG_MAX_TOKENS), model),
+                null, null, false, null, model.getTopP(), model.getTopK());
         Prompt prompt = new Prompt(messages, options);
 
         // 3. 调用模型，并记录请求日志
@@ -133,7 +141,27 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put(OUTPUT_TEXT, text);
         outputs.put(OUTPUT_USAGE, usage);
+        if (schema != null) {
+            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputParser.parse(text, schema));
+        }
         return AiWorkflowNodeResult.of(outputs);
+    }
+
+    /**
+     * 最大 Token 数：模型的输出 Token 上限是上限，取节点配置与它的较小值；小于等于 0 的取值（历史数据、绕过校验的配置）按没有配置处理
+     *
+     * @param maxTokens 节点配置的最大 Token 数，可为空
+     * @param model     模型
+     * @return 最大 Token 数；都没有配置时为空，不下发
+     */
+    private static Integer resolveMaxTokens(Integer maxTokens, AiModelDO model) {
+        Integer configMaxTokens = maxTokens != null && maxTokens > 0 ? maxTokens : null;
+        Integer modelMaxOutputTokens = model.getMaxOutputTokens() != null && model.getMaxOutputTokens() > 0
+                ? model.getMaxOutputTokens() : null;
+        if (configMaxTokens == null || modelMaxOutputTokens == null) {
+            return ObjUtil.defaultIfNull(configMaxTokens, modelMaxOutputTokens);
+        }
+        return Math.min(configMaxTokens, modelMaxOutputTokens);
     }
 
     /**
@@ -155,12 +183,15 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
 
     @Override
     public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        // 运行前已完整校验；这里再按同一上下界归一，避免绕过校验的配置放大超时
+        int timeoutSeconds = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        return Math.min(Math.max(timeoutSeconds, 1), AiWorkflowRunGraphValidator.LLM_MAX_TIMEOUT_SECONDS);
     }
 
     @Override
     public int getMaxRetries(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
+        int maxRetries = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
+        return Math.min(Math.max(maxRetries, 0), AiWorkflowRunGraphValidator.MAX_RETRIES);
     }
 
 }

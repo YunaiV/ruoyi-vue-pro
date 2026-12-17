@@ -1,7 +1,8 @@
+<!-- 学生新增和编辑表单 -->
 <script lang="ts" setup>
-import type { InfraStudentApi } from '#/api/infra/demo';
+import type { InfraStudentRespVO, InfraStudentSaveReqVO } from '#/api/infra/demo';
 
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 
@@ -10,25 +11,20 @@ import { ElMessage, ElTabPane, ElTabs } from 'element-plus';
 import { useVbenForm } from '#/adapter/form';
 import { createStudent, getStudent, updateStudent } from '#/api/infra/demo';
 import { $t } from '#/locales';
-  import StudentContactForm from './student-contact-form.vue'
-  import StudentTeacherForm from './student-teacher-form.vue'
 
 import { useFormSchema } from '../data';
+import StudentContactForm from './student-contact-form.vue';
+import StudentTeacherForm from './student-teacher-form.vue';
 
-const emit = defineEmits(['success']);
-const formData = ref<InfraStudentApi.Student>();
-const getTitle = computed(() => {
-  return formData.value?.id
-    ? $t('ui.actionTitle.edit', ['学生'])
-    : $t('ui.actionTitle.create', ['学生']);
-});
+const emit = defineEmits<{ success: [] }>();
 
-  /** 子表的表单 */
-  const subTabsName = ref('studentContact')
-      const studentContactFormRef = ref<InstanceType<typeof StudentContactForm>>()
-      const studentTeacherFormRef = ref<InstanceType<typeof StudentTeacherForm>>()
+const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}学生`);
+const formData = ref<Partial<InfraStudentRespVO>>();
+const subTabsName = ref('studentContact');
+const studentContactFormRef = ref<InstanceType<typeof StudentContactForm>>();
+const studentTeacherFormRef = ref<InstanceType<typeof StudentTeacherForm>>();
 
-const [Form, formApi] = useVbenForm({
+const [Form, formApi] = useVbenForm<InfraStudentSaveReqVO>({
   commonConfig: {
     componentProps: {
       class: 'w-full',
@@ -41,33 +37,28 @@ const [Form, formApi] = useVbenForm({
   showDefaultActions: false,
 });
 
-const [Modal, modalApi] = useVbenModal({
+const [Modal, modalApi] = useVbenModal<{ id?: number }>({
   async onConfirm() {
+    // 校验表单
     const { valid } = await formApi.validate();
-    if (!valid) {
+    if (!valid) return;
+    if (!(await studentContactFormRef.value?.validate())) {
+      subTabsName.value = 'studentContact';
       return;
     }
-        // 校验子表单
-            const studentContactValid = await studentContactFormRef.value?.validate();
-            if (!studentContactValid) {
-              subTabsName.value = 'studentContact';
-              return;
-            }
-            const studentTeacherValid = await studentTeacherFormRef.value?.validate();
-            if (!studentTeacherValid) {
-              subTabsName.value = 'studentTeacher';
-              return;
-            }
+    if (!(await studentTeacherFormRef.value?.validate())) {
+      subTabsName.value = 'studentTeacher';
+      return;
+    }
     modalApi.lock();
-    // 提交表单
-    const data = (await formApi.getValues()) as InfraStudentApi.Student;
-        // 拼接子表的数据
-            data.studentContacts = studentContactFormRef.value?.getData();
-            data.studentTeacher = await studentTeacherFormRef.value?.getValues();
     try {
+      // 提交请求
+      const data = await formApi.getValues();
+      data.studentContacts = studentContactFormRef.value?.getData();
+      data.studentTeacher = await studentTeacherFormRef.value?.getValues();
       await (formData.value?.id ? updateStudent(data) : createStudent(data));
-      // 关闭并提示
       await modalApi.close();
+      // 发送操作成功的事件
       emit('success');
       ElMessage.success($t('ui.actionMessage.operationSuccess'));
     } finally {
@@ -79,16 +70,22 @@ const [Modal, modalApi] = useVbenModal({
       formData.value = undefined;
       return;
     }
-    // 加载数据
-    const data = modalApi.getData() as InfraStudentApi.Student;
-    if (!data || !data.id) {
-      return;
-    }
+    const data = modalApi.getData();
+    if (!data?.id) return;
+    formData.value = { id: data.id };
     modalApi.lock();
     try {
-      formData.value = await getStudent(data.id);
-      // 设置到 values
+      await nextTick();
+      const [detail] = await Promise.all([
+        getStudent(data.id),
+        studentContactFormRef.value!.load(data.id),
+        studentTeacherFormRef.value!.load(data.id),
+      ]);
+      formData.value = detail;
       await formApi.setValues(formData.value);
+    } catch (error) {
+      await modalApi.close();
+      throw error;
     } finally {
       modalApi.unlock();
     }
@@ -97,16 +94,16 @@ const [Modal, modalApi] = useVbenModal({
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="title">
     <Form class="mx-4" />
-      <!-- 子表的表单 -->
-      <ElTabs v-model="subTabsName">
-          <ElTabPane name="studentContact" label="学生联系人">
-            <StudentContactForm ref="studentContactFormRef" :student-id="formData?.id" />
-          </ElTabPane>
-          <ElTabPane name="studentTeacher" label="学生班主任">
-            <StudentTeacherForm ref="studentTeacherFormRef" :student-id="formData?.id" />
-          </ElTabPane>
-      </ElTabs>
+    <!-- 子表的表单 -->
+    <ElTabs v-model="subTabsName">
+      <ElTabPane name="studentContact" label="学生联系人">
+        <StudentContactForm ref="studentContactFormRef" />
+      </ElTabPane>
+      <ElTabPane name="studentTeacher" label="学生班主任">
+        <StudentTeacherForm ref="studentTeacherFormRef" />
+      </ElTabPane>
+    </ElTabs>
   </Modal>
 </template>

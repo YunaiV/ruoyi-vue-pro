@@ -18,7 +18,7 @@ import java.util.List;
 public interface SmsChannelService {
 
     /**
-     * 创建短信渠道
+     * 新增短信渠道
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -47,7 +47,7 @@ public interface SmsChannelService {
     void deleteSmsChannelList(List<Long> ids);
 
     /**
-     * 获得短信渠道
+     * 查询短信渠道
      *
      * @param id 编号
      * @return 短信渠道
@@ -55,14 +55,14 @@ public interface SmsChannelService {
     SmsChannelDO getSmsChannel(Long id);
 
     /**
-     * 获得所有短信渠道列表
+     * 查询全部短信渠道列表
      *
      * @return 短信渠道列表
      */
     List<SmsChannelDO> getSmsChannelList();
 
     /**
-     * 获得短信渠道分页
+     * 查询短信渠道分页
      *
      * @param pageReqVO 分页查询
      * @return 短信渠道分页

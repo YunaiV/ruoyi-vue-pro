@@ -14,7 +14,7 @@ import java.util.List;
 public interface WmsInventoryHistoryService {
 
     /**
-     * 获得库存流水分页
+     * 查询库存流水分页
      *
      * @param pageReqVO 分页查询
      * @return 库存流水分页
@@ -22,7 +22,7 @@ public interface WmsInventoryHistoryService {
     PageResult<WmsInventoryHistoryDO> getInventoryHistoryPage(WmsInventoryHistoryPageReqVO pageReqVO);
 
     /**
-     * 创建库存流水列表
+     * 新增库存流水列表
      *
      * @param list 库存流水列表
      */

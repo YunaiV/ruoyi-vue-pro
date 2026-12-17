@@ -18,6 +18,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link CodegenBuilder} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 public class CodegenBuilderTest extends BaseMockitoUnitTest {
 
     @InjectMocks

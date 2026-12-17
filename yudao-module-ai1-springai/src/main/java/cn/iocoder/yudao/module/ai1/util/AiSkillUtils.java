@@ -5,18 +5,44 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ByteUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
+import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import lombok.experimental.Accessors;
+import lombok.extern.slf4j.Slf4j;
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.EmptyProgressMonitor;
+import org.eclipse.jgit.lib.FileMode;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectLoader;
+import org.eclipse.jgit.lib.ObjectReader;
+import org.eclipse.jgit.lib.Ref;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.revwalk.RevTree;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.transport.CredentialsProvider;
+import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
+import org.eclipse.jgit.treewalk.TreeWalk;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -29,15 +55,23 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_FILE_SK
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_IMPORT_INVALID;
 
 /**
- * AI 技能工具类：技能文件的限制常量、SKILL.md 头信息的解析与校验，以及技能 ZIP 包的解析
+ * AI 技能工具类：技能文件的限制常量、SKILL.md 头信息的解析与校验，以及技能 ZIP 包、Git 仓库文件的解析
  *
  * ZIP 包：单包单技能，只在内存中解析，不写磁盘
  * 1. 根级必须有 SKILL.md，允许被单一顶层目录包裹；头信息 name、description 必须齐全
- * 2. 只接受 UTF-8 文本文件（md、txt、json、yaml、yml、csv）；拒绝路径穿越、绝对路径、反斜杠、符号链接、重复条目
+ * 2. 只接受 UTF-8 文本文件（md、txt、json、yaml、yml、csv）；拒绝路径穿越、绝对路径、反斜杠、符号链接、重复条目、首尾带空白的名称
  * 3. 限制压缩包大小、条目数、目录深度，并按实际解压字节限制单文件与合计，防止压缩炸弹
+ *
+ * Git 仓库：一次性读出某个分支、某个目录下的文件，不保留仓库，不做持续同步；校验与 ZIP 包一致，
+ * 区别是仓库里常带有技能用不到的文件（脚本、图片、许可证），类型不支持的文件跳过并告知用户，不整体拒绝
+ * 1. 只拉取指定分支最新的一次提交（浅克隆、裸仓库、不拉标签），不检出到工作区：
+ *    文件直接从对象库读取，不会在磁盘上落地符号链接，也不会触发检出阶段的过滤器
+ * 2. 只允许 http / https 地址；填写访问令牌时只允许 https，避免明文发送；访问令牌只用于本次拉取，不保存、不写日志
+ * 3. 限制总耗时与下载体积；失败时只返回归类后的原因，不回显远端的原始报错
  *
  * @author 芋道源码
  */
+@Slf4j
 public final class AiSkillUtils {
 
     /**
@@ -78,6 +112,10 @@ public final class AiSkillUtils {
      * SKILL.md 头信息 description 的最大长度
      */
     public static final int DESCRIPTION_MAX_LENGTH = 1024;
+    /**
+     * 版本的最大长度，与 {@link cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO#getVersion()} 的字段长度一致
+     */
+    public static final int VERSION_MAX_LENGTH = 32;
 
     /**
      * 压缩包的最大字节数：4 MB
@@ -86,7 +124,7 @@ public final class AiSkillUtils {
     /**
      * 压缩包的最大条目数（含目录）
      */
-    static final int ENTRY_COUNT_MAX = 200;
+    public static final int ENTRY_COUNT_MAX = 200;
     /**
      * 路径的最大层级数（含文件名）
      */
@@ -110,7 +148,32 @@ public final class AiSkillUtils {
     private static final Pattern NAME_PATTERN = Pattern.compile("^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$");
 
     /**
-     * ZIP 包的解析结果
+     * Git 拉取时单次网络读写的超时，单位：秒
+     */
+    private static final int GIT_IO_TIMEOUT_SECONDS = 30;
+    /**
+     * Git 一次拉取的最长耗时，单位：毫秒
+     */
+    private static final long GIT_FETCH_TIMEOUT_MILLIS = 120_000L;
+    /**
+     * Git 一次拉取下载到本地的最大字节数：100 MB。浅克隆仍会带上整个仓库最新一次提交的全部文件
+     */
+    private static final long GIT_DOWNLOAD_SIZE_MAX = 100L * 1024 * 1024;
+    /**
+     * Git 拉取时检查下载体积的最小间隔，单位：毫秒
+     */
+    private static final long GIT_SIZE_CHECK_INTERVAL_MILLIS = 500L;
+    /**
+     * 返回给用户的「没有导入的文件」最多列出的条数
+     */
+    private static final int GIT_SKIPPED_PATH_MAX = 50;
+    /**
+     * Git 使用访问令牌时的用户名：GitHub、GitLab、Gitee 的个人访问令牌都接受
+     */
+    private static final String GIT_TOKEN_USERNAME = "oauth2";
+
+    /**
+     * ZIP 包、Git 仓库文件的解析结果
      */
     @Value
     @Accessors(fluent = true)
@@ -124,6 +187,10 @@ public final class AiSkillUtils {
          * 头信息中的 description
          */
         String description;
+        /**
+         * 头信息中的 version；没有写、或超过长度上限时为 null
+         */
+        String version;
         /**
          * 目录相对路径（含文件的上级目录），按层级由浅到深
          */
@@ -150,6 +217,28 @@ public final class AiSkillUtils {
          * UTF-8 文本内容
          */
         String content;
+
+    }
+
+    /**
+     * Git 仓库的拉取结果
+     */
+    @Value
+    @Accessors(fluent = true)
+    public static class GitFetchResult {
+
+        /**
+         * 文件，key 为相对技能目录的路径；只包含允许导入的类型
+         */
+        Map<String, byte[]> files;
+        /**
+         * 没有导入的文件数量：类型不支持、符号链接、子模块
+         */
+        int skippedCount;
+        /**
+         * 没有导入的文件路径，最多 {@link #GIT_SKIPPED_PATH_MAX} 条
+         */
+        List<String> skippedPaths;
 
     }
 
@@ -294,7 +383,7 @@ public final class AiSkillUtils {
         }
 
         // 3. 去掉单一顶层目录的包裹
-        String prefix = detectWrapperPrefix(files.keySet());
+        String prefix = detectWrapperPrefix(files.keySet(), directories);
         Map<String, byte[]> relativeFiles = new LinkedHashMap<>();
         files.forEach((path, bytes) -> relativeFiles.put(strip(path, prefix), bytes));
         Set<String> relativeDirectories = new LinkedHashSet<>();
@@ -305,12 +394,392 @@ public final class AiSkillUtils {
             }
         }
 
-        // 4. 校验文本文件、SKILL.md
+        // 4. 校验文本文件、SKILL.md，汇总目录
+        return buildParsedSkill(relativeFiles, relativeDirectories, "解压后根级必须有 SKILL.md");
+    }
+
+    // ========== Git 仓库：解析 ==========
+
+    /**
+     * 判断文件是否为允许导入的类型，见 {@link #FILE_TYPES}
+     *
+     * @param path 文件路径
+     * @return 是否允许
+     */
+    public static boolean isFileTypeSupported(String path) {
+        return FILE_TYPES.contains(StrUtil.nullToEmpty(FileUtil.getSuffix(path)).toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * 解析从 Git 仓库读出的技能文件：路径、数量、大小、文本、SKILL.md 的校验与 ZIP 包一致
+     *
+     * @param files 文件，key 为相对技能目录的路径；调用方已去掉类型不支持的文件
+     * @return 解析结果
+     */
+    public static ParsedSkill parseFiles(Map<String, byte[]> files) {
+        // 1. 校验路径、数量、大小
+        Map<String, byte[]> validFiles = new LinkedHashMap<>();
+        Set<String> seen = new HashSet<>();
+        long total = 0;
+        for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+            String path = normalizePath(entry.getKey());
+            if (path == null) { // 系统附带的元数据，例如 .DS_Store
+                continue;
+            }
+            if (validFiles.size() >= ENTRY_COUNT_MAX) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件数不能超过 {} 个", ENTRY_COUNT_MAX));
+            }
+            if (!seen.add(path.toLowerCase(Locale.ROOT))) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("存在仅大小写不同的路径({})", path));
+            }
+            if (entry.getValue().length > FILE_SIZE_MAX) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件({})不能超过 {} KB", path, FILE_SIZE_MAX / 1024));
+            }
+            total += entry.getValue().length;
+            if (total > TOTAL_SIZE_MAX) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件合计不能超过 {} MB", TOTAL_SIZE_MAX / 1024 / 1024));
+            }
+            validFiles.put(path, entry.getValue());
+        }
+
+        // 2. 校验文本文件、SKILL.md，汇总目录
+        return buildParsedSkill(validFiles, Collections.emptySet(), "该目录下必须有 SKILL.md");
+    }
+
+    /**
+     * 校验 Git 仓库地址：只允许 http / https，不允许在地址里携带用户名、密码
+     *
+     * 与远程 MCP 的口径一致：允许访问内网的 Git 服务，不做地址分类限制
+     *
+     * @param url 仓库地址
+     * @return 去掉首尾空白的地址
+     */
+    public static String validateGitUrl(String url) {
+        String value = StrUtil.trimToEmpty(url);
+        URI uri;
+        try {
+            uri = URI.create(value);
+        } catch (IllegalArgumentException e) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址不正确：只支持 http / https 地址");
+        }
+        if (!StrUtil.equalsAnyIgnoreCase(uri.getScheme(), "http", "https")) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址只支持 http / https");
+        }
+        if (StrUtil.isBlank(uri.getHost())) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址缺少主机名");
+        }
+        if (uri.getRawUserInfo() != null) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址不允许携带用户名、密码，私有仓库请填写访问令牌");
+        }
+        return value;
+    }
+
+    /**
+     * 规范化 Git 仓库里的子目录：去掉首尾的 /，拒绝反斜杠、.、..、空路径段
+     *
+     * @param directory 子目录；为空表示仓库根目录
+     * @return 规范化后的子目录，不带首尾的 /；仓库根目录返回空串
+     */
+    public static String normalizeGitDirectory(String directory) {
+        String value = StrUtil.trimToEmpty(directory);
+        while (value.startsWith("/")) {
+            value = value.substring(1);
+        }
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        if (value.isEmpty()) {
+            return "";
+        }
+        if (value.contains("\\")) {
+            throw exception(SKILL_IMPORT_INVALID, StrUtil.format("子目录({})不正确：请使用 / 分隔", directory));
+        }
+        for (String segment : value.split("/", -1)) {
+            if (StrUtil.isEmpty(segment) || StrUtil.equalsAny(segment, ".", "..")
+                    || segment.chars().anyMatch(Character::isISOControl)) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("子目录({})不正确", directory));
+            }
+        }
+        return value;
+    }
+
+    // ========== Git 仓库：拉取 ==========
+
+    /**
+     * 从 Git 仓库读出某个分支、某个目录下的技能文件，交给 {@link #parseFiles(Map)} 解析与校验
+     *
+     * @param url       仓库地址，只支持 http / https；填写访问令牌时只支持 https
+     * @param branch    分支；为空时取仓库的默认分支
+     * @param directory 子目录；为空表示仓库根目录
+     * @param token     访问令牌；公开仓库为空
+     * @return 拉取结果
+     */
+    public static GitFetchResult fetchGit(String url, String branch, String directory, String token) {
+        // 1. 校验参数
+        String remote = validateGitUrl(url);
+        if (StrUtil.isNotBlank(token) && !StrUtil.startWithIgnoreCase(remote, "https://")) {
+            throw exception(SKILL_IMPORT_INVALID, "填写访问令牌时仓库地址只支持 https，避免令牌被明文发送");
+        }
+        String skillDirectory = normalizeGitDirectory(directory);
+        String branchName = StrUtil.trimToNull(branch);
+        if (branchName != null && !Repository.isValidRefName(Constants.R_HEADS + branchName)) {
+            throw exception(SKILL_IMPORT_INVALID, StrUtil.format("分支({})不正确", branchName));
+        }
+        CredentialsProvider credentials = StrUtil.isBlank(token) ? null
+                : new UsernamePasswordCredentialsProvider(GIT_TOKEN_USERNAME, token.trim());
+
+        // 2. 拉取到临时目录，读完即删
+        Path tempDirectory = null;
+        GitLimitMonitor monitor = null;
+        try {
+            // 2.1 先列出远端的分支：确认可以访问、分支存在；没有填分支时取默认分支
+            Map<String, Ref> remoteRefs = Git.lsRemoteRepository().setRemote(remote).setHeads(false).setTags(false)
+                    .setCredentialsProvider(credentials).setTimeout(GIT_IO_TIMEOUT_SECONDS).callAsMap();
+            String ref = resolveGitBranchRef(remoteRefs, branchName);
+            // 2.2 浅克隆这一个分支的最新一次提交
+            tempDirectory = Files.createTempDirectory("ai1-skill-git-");
+            monitor = new GitLimitMonitor(tempDirectory, System.currentTimeMillis() + GIT_FETCH_TIMEOUT_MILLIS);
+            try (Git git = Git.cloneRepository().setURI(remote).setDirectory(tempDirectory.toFile()).setBare(true)
+                    .setBranch(ref).setBranchesToClone(Collections.singletonList(ref)).setCloneAllBranches(false)
+                    .setDepth(1).setNoTags().setCredentialsProvider(credentials).setTimeout(GIT_IO_TIMEOUT_SECONDS)
+                    .setProgressMonitor(monitor).call()) {
+                // 2.3 从对象库读出目录下的文件
+                return readGitFiles(git.getRepository(), ref, skillDirectory);
+            }
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            String reason = monitor != null && monitor.reason != null ? monitor.reason : buildGitFailReason(e);
+            // 远端的报错可能带有地址里的信息，访问令牌再做一次替换后才写日志
+            log.warn("[fetchGit][仓库({}) 分支({}) 子目录({}) 拉取失败：{}]", AiMcpUtils.maskUrl(remote), branchName,
+                    skillDirectory, AiSanitizerUtils.redactSecrets(String.valueOf(e),
+                            StrUtil.isBlank(token) ? Collections.emptyList() : Collections.singletonList(token.trim())));
+            throw exception(SKILL_IMPORT_INVALID, reason);
+        } finally {
+            if (tempDirectory != null) {
+                FileUtil.del(tempDirectory);
+            }
+        }
+    }
+
+    /**
+     * 确定要拉取的分支：填了分支时必须存在；没有填时取远端 HEAD 指向的分支，取不到时依次尝试 main、master
+     *
+     * @param remoteRefs 远端的引用，key 为引用全名
+     * @param branchName 分支名；为空表示没有填
+     * @return 分支的引用全名，例如 refs/heads/main
+     */
+    static String resolveGitBranchRef(Map<String, Ref> remoteRefs, String branchName) {
+        // 情况一：填了分支
+        if (branchName != null) {
+            String ref = Constants.R_HEADS + branchName;
+            if (!remoteRefs.containsKey(ref)) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("分支({})不存在", branchName));
+            }
+            return ref;
+        }
+        // 情况二：没有填，取默认分支
+        Ref head = remoteRefs.get(Constants.HEAD);
+        if (head != null && head.isSymbolic() && remoteRefs.containsKey(head.getTarget().getName())) {
+            return head.getTarget().getName();
+        }
+        for (String name : new String[]{"main", "master"}) {
+            if (remoteRefs.containsKey(Constants.R_HEADS + name)) {
+                return Constants.R_HEADS + name;
+            }
+        }
+        throw exception(SKILL_IMPORT_INVALID, "没有找到仓库的默认分支，请填写分支");
+    }
+
+    /**
+     * 从对象库读出目录下的文件：不检出到工作区
+     *
+     * @param repository 仓库
+     * @param ref        分支的引用全名
+     * @param directory  子目录；空串表示仓库根目录
+     * @return 拉取结果
+     */
+    static GitFetchResult readGitFiles(Repository repository, String ref, String directory) throws IOException {
+        ObjectId commitId = repository.resolve(ref + "^{commit}");
+        if (commitId == null) {
+            throw exception(SKILL_IMPORT_INVALID, "分支上没有提交");
+        }
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        List<String> skippedPaths = new ArrayList<>();
+        int skippedCount = 0;
+        try (RevWalk revWalk = new RevWalk(repository); ObjectReader reader = repository.newObjectReader()) {
+            // 1. 定位目录
+            RevTree tree = revWalk.parseCommit(commitId).getTree();
+            ObjectId treeId = tree;
+            if (StrUtil.isNotEmpty(directory)) {
+                try (TreeWalk directoryWalk = TreeWalk.forPath(reader, directory, tree)) {
+                    if (directoryWalk == null || directoryWalk.getFileMode(0).getObjectType() != Constants.OBJ_TREE) {
+                        throw exception(SKILL_IMPORT_INVALID, StrUtil.format("子目录({})不存在", directory));
+                    }
+                    treeId = directoryWalk.getObjectId(0);
+                }
+            }
+
+            // 2. 逐个读取文件
+            try (TreeWalk walk = new TreeWalk(reader)) {
+                walk.addTree(treeId);
+                walk.setRecursive(true);
+                while (walk.next()) {
+                    String path = walk.getPathString();
+                    // 2.1 以 . 开头的文件、目录是仓库自身的配置（.gitignore、.github/），不属于技能，也不计入跳过
+                    if (isGitHiddenPath(path)) {
+                        continue;
+                    }
+                    // 2.2 符号链接、子模块、类型不支持的文件：跳过并记下来
+                    boolean file = (walk.getFileMode(0).getBits() & FileMode.TYPE_MASK) == FileMode.TYPE_FILE;
+                    if (!file || !isFileTypeSupported(path)) {
+                        skippedCount++;
+                        if (skippedPaths.size() < GIT_SKIPPED_PATH_MAX) {
+                            skippedPaths.add(path);
+                        }
+                        continue;
+                    }
+                    // 2.3 读取内容：数量、大小先校验，不把超限的文件读进内存
+                    if (files.size() >= ENTRY_COUNT_MAX) {
+                        throw exception(SKILL_IMPORT_INVALID,
+                                StrUtil.format("文件数不能超过 {} 个，请填写技能所在的子目录", ENTRY_COUNT_MAX));
+                    }
+                    ObjectLoader loader = reader.open(walk.getObjectId(0), Constants.OBJ_BLOB);
+                    if (loader.getSize() > FILE_SIZE_MAX) {
+                        throw exception(SKILL_IMPORT_INVALID,
+                                StrUtil.format("文件({})不能超过 {} KB", path, FILE_SIZE_MAX / 1024));
+                    }
+                    files.put(path, loader.getBytes(FILE_SIZE_MAX));
+                }
+            }
+        }
+        return new GitFetchResult(files, skippedCount, skippedPaths);
+    }
+
+    /**
+     * 路径里是否有以 . 开头的段
+     */
+    private static boolean isGitHiddenPath(String path) {
+        return path.startsWith(".") || path.contains("/.");
+    }
+
+    /**
+     * 把拉取失败归类成给用户看的原因：不回显远端的原始报错
+     */
+    static String buildGitFailReason(Throwable e) {
+        // 1. 网络层的原因，沿着 cause 找
+        for (Throwable cause = e; cause != null && cause != cause.getCause(); cause = cause.getCause()) {
+            if (cause instanceof UnknownHostException) {
+                return "无法解析仓库地址的主机名";
+            }
+            if (cause instanceof SocketTimeoutException) {
+                return "连接仓库超时";
+            }
+            if (cause instanceof ConnectException) {
+                return "无法连接仓库地址";
+            }
+        }
+        // 2. Git 传输层的原因，按 JGit 的固定文案识别
+        String message = StrUtil.nullToEmpty(e.getMessage());
+        if (StrUtil.containsAnyIgnoreCase(message, "not authorized", "Authentication is required",
+                "authentication not supported")) {
+            return "没有权限访问仓库：仓库不存在、是私有仓库，或访问令牌不正确";
+        }
+        if (StrUtil.containsIgnoreCase(message, "not found")) {
+            return "仓库不存在，或没有权限访问";
+        }
+        return "拉取仓库失败，请检查仓库地址、分支与访问令牌";
+    }
+
+    /**
+     * 拉取过程的限制：超过总耗时、或下载到本地的体积超过上限时取消
+     */
+    @RequiredArgsConstructor
+    private static class GitLimitMonitor extends EmptyProgressMonitor {
+
+        /**
+         * 拉取的临时目录：统计它的体积作为已下载的字节数
+         */
+        private final Path directory;
+        /**
+         * 截止时间，单位：毫秒时间戳
+         */
+        private final long deadline;
+        /**
+         * 上一次检查下载体积的时间，单位：毫秒时间戳
+         */
+        private long lastCheckTime;
+        /**
+         * 取消的原因；没有取消时为 null
+         */
+        private volatile String reason;
+
+        @Override
+        public boolean isCancelled() {
+            if (reason != null) {
+                return true;
+            }
+            long now = System.currentTimeMillis();
+            if (now > deadline) {
+                reason = StrUtil.format("拉取仓库超过 {} 秒，已取消", GIT_FETCH_TIMEOUT_MILLIS / 1000);
+                return true;
+            }
+            if (now - lastCheckTime < GIT_SIZE_CHECK_INTERVAL_MILLIS) {
+                return false;
+            }
+            lastCheckTime = now;
+            if (sizeOf(directory) > GIT_DOWNLOAD_SIZE_MAX) {
+                reason = StrUtil.format("仓库超过 {} MB，已取消", GIT_DOWNLOAD_SIZE_MAX / 1024 / 1024);
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * 目录下全部文件的字节数；拉取过程中文件会被改名、删除，读不到的忽略
+         */
+        private static long sizeOf(Path directory) {
+            long[] size = {0};
+            try {
+                Files.walkFileTree(directory, new SimpleFileVisitor<Path>() {
+
+                    @Override
+                    public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                        size[0] += attrs.size();
+                        return FileVisitResult.CONTINUE;
+                    }
+
+                    @Override
+                    public FileVisitResult visitFileFailed(Path file, IOException e) {
+                        return FileVisitResult.CONTINUE;
+                    }
+
+                });
+            } catch (IOException ignored) {
+                // 统计不出来时按已统计到的算
+            }
+            return size[0];
+        }
+
+    }
+
+    // ========== 公共 ==========
+
+    /**
+     * 校验文本文件与 SKILL.md，汇总目录，得到解析结果
+     *
+     * @param files          文件，key 为相对技能根目录的路径，已校验路径、大小
+     * @param directories    显式的目录路径
+     * @param skillMdMissing 根级没有 SKILL.md 时的提示
+     * @return 解析结果
+     */
+    private static ParsedSkill buildParsedSkill(Map<String, byte[]> files, Set<String> directories,
+                                                String skillMdMissing) {
+        // 1. 校验文本文件、SKILL.md
         List<ParsedFile> parsedFiles = new ArrayList<>();
-        for (Map.Entry<String, byte[]> entry : relativeFiles.entrySet()) {
+        for (Map.Entry<String, byte[]> entry : files.entrySet()) {
             String path = entry.getKey();
-            String fileType = StrUtil.nullToEmpty(FileUtil.getSuffix(path)).toLowerCase(Locale.ROOT);
-            if (!FILE_TYPES.contains(fileType)) {
+            if (!isFileTypeSupported(path)) {
                 throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件({})类型不支持，只允许 {} 文本文件", path,
                         String.join("、", FILE_TYPES)));
             }
@@ -318,7 +787,7 @@ public final class AiSkillUtils {
         }
         parsedFiles.sort(Comparator.comparing(ParsedFile::path));
         ParsedFile skillFile = parsedFiles.stream().filter(file -> AiSkillFileDO.NAME_SKILL.equals(file.path()))
-                .findFirst().orElseThrow(() -> exception(SKILL_IMPORT_INVALID, "解压后根级必须有 SKILL.md"));
+                .findFirst().orElseThrow(() -> exception(SKILL_IMPORT_INVALID, skillMdMissing));
         Map<String, String> frontmatter = parseFrontmatter(skillFile.content());
         String name = StrUtil.trim(frontmatter.get("name"));
         if (StrUtil.isBlank(name) || name.length() > SKILL_NAME_MAX_LENGTH
@@ -326,20 +795,47 @@ public final class AiSkillUtils {
             throw exception(SKILL_IMPORT_INVALID, "SKILL.md 头信息的 name 仅支持英文字母、数字、中划线，且不超过 100 个字符");
         }
         String description = validateFrontmatter(name, skillFile.content());
+        // 版本只作文本标记：没有写、或过长时不取
+        String version = StrUtil.trim(frontmatter.get("version"));
+        if (StrUtil.isBlank(version) || version.length() > VERSION_MAX_LENGTH) {
+            version = null;
+        }
 
-        // 5. 汇总目录：显式目录 + 文件的上级目录，按层级由浅到深
+        // 2. 汇总目录：显式目录 + 显式目录与文件的各级上级目录，按层级由浅到深；只有空目录 a/b/ 时也要补齐 a
         Set<String> allDirectories = new TreeSet<>(Comparator.comparingInt((String p) -> StrUtil.count(p, '/'))
                 .thenComparing(Comparator.naturalOrder()));
-        allDirectories.addAll(relativeDirectories);
-        for (ParsedFile file : parsedFiles) {
-            int index = file.path().lastIndexOf('/');
+        allDirectories.addAll(directories);
+        List<String> paths = new ArrayList<>(directories);
+        paths.addAll(convertList(parsedFiles, ParsedFile::path));
+        for (String path : paths) {
+            int index = path.lastIndexOf('/');
             while (index > 0) {
-                allDirectories.add(file.path().substring(0, index));
-                index = file.path().lastIndexOf('/', index - 1);
+                allDirectories.add(path.substring(0, index));
+                index = path.lastIndexOf('/', index - 1);
             }
         }
+        validateNameNotPadded(allDirectories, parsedFiles);
         validateNoConflict(allDirectories, parsedFiles);
-        return new ParsedSkill(name, description, new ArrayList<>(allDirectories), parsedFiles);
+        return new ParsedSkill(name, description, version, new ArrayList<>(allDirectories), parsedFiles);
+    }
+
+    /**
+     * 校验文件、目录名称首尾没有空白：在线新建会去掉名称首尾空白，read_skill 也会去掉路径首尾空白，带空白入库后读不到
+     *
+     * 每一级目录都在 directories 中，所以只需检查每个路径的最后一段；包裹目录已去掉，不参与检查
+     *
+     * @param directories 目录路径，已补齐各级上级目录
+     * @param files       文件
+     */
+    private static void validateNameNotPadded(Set<String> directories, List<ParsedFile> files) {
+        List<String> paths = new ArrayList<>(directories);
+        paths.addAll(convertList(files, ParsedFile::path));
+        for (String path : paths) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            if (ObjUtil.notEqual(name, StrUtil.trim(name))) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("路径({})不合法：文件、目录名称首尾不能有空白", path));
+            }
+        }
     }
 
     /**
@@ -416,18 +912,19 @@ public final class AiSkillUtils {
     }
 
     /**
-     * 判断所有文件是否被同一个顶层目录包裹，例如 pkg/SKILL.md、pkg/reference/guide.md
+     * 判断所有文件、显式目录是否被同一个顶层目录包裹，例如 pkg/SKILL.md、pkg/reference/guide.md、pkg/empty/
      *
-     * 根级有任一文件（包括 SKILL.md）时不去包裹
+     * 根级有任一文件（包括 SKILL.md）、或有其它顶层目录（例如空目录 other/）时不去包裹
      *
-     * @param paths 文件路径
+     * @param files       文件路径
+     * @param directories 显式目录路径
      * @return 需要去掉的前缀（含结尾的 /）；无需去掉时返回空串
      */
-    private static String detectWrapperPrefix(Collection<String> paths) {
-        if (CollUtil.contains(paths, path -> !path.contains("/"))) {
+    private static String detectWrapperPrefix(Collection<String> files, Collection<String> directories) {
+        if (CollUtil.contains(files, path -> !path.contains("/"))) {
             return "";
         }
-        Set<String> tops = convertSet(paths, path -> StrUtil.subBefore(path, '/', false));
+        Set<String> tops = convertSet(CollUtil.union(files, directories), path -> StrUtil.subBefore(path, '/', false));
         return tops.size() == 1 ? CollUtil.getFirst(tops) + "/" : "";
     }
 
@@ -435,7 +932,7 @@ public final class AiSkillUtils {
      * 去掉包裹目录的前缀；包裹目录自身返回空串
      *
      * @param path   原路径
-     * @param prefix {@link #detectWrapperPrefix(Collection)} 返回的前缀
+     * @param prefix {@link #detectWrapperPrefix(Collection, Collection)} 返回的前缀
      * @return 相对技能根目录的路径
      */
     private static String strip(String path, String prefix) {

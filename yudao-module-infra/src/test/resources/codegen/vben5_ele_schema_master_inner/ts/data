@@ -1,6 +1,6 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { InfraStudentApi } from '#/api/infra/demo';
+import type { InfraStudentRespVO, InfraStudentSaveReqVO, StudentContact, StudentTeacher } from '#/api/infra/demo';
 
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
@@ -8,7 +8,7 @@ import { getDictOptions } from '@vben/hooks';
 import { getRangePickerDefaultProps } from '#/utils';
 
 /** 新增/修改的表单 */
-export function useFormSchema(): VbenFormSchema[] {
+export function useFormSchema(): VbenFormSchema<InfraStudentSaveReqVO>[] {
   return [
     {
       fieldName: 'id',
@@ -143,10 +143,10 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 /** 列表的字段 */
-export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['columns'] {
+export function useGridColumns(): VxeTableGridOptions<InfraStudentRespVO>['columns'] {
   return [
   { type: 'checkbox', width: 40 },
-       { type: 'expand', width: 80, slots: { content: 'expand_content' } },
+      { type: 'expand', width: 80, slots: { content: 'expand_content' } },
     {
       field: 'id',
       title: '编号',
@@ -216,30 +216,28 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
   ];
 }
 
-// ==================== 子表（学生联系人） ====================
-
-     /** 新增/修改列表的字段 */
-    export function useStudentContactGridEditColumns(): VxeTableGridOptions<InfraStudentApi.StudentContact>['columns'] {
+    /** 学生联系人新增/修改列表的字段 */
+    export function useStudentContactGridEditColumns(): VxeTableGridOptions<StudentContact>['columns'] {
         return [
-                         {
+                        {
                             field: 'name',
                             title: '名字',
                             minWidth: 120,
                             slots: { default: 'name' },
                         },
-                         {
+                        {
                             field: 'description',
                             title: '简介',
                             minWidth: 120,
                             slots: { default: 'description' },
                         },
-                         {
+                        {
                             field: 'birthday',
                             title: '出生日期',
                             minWidth: 120,
                             slots: { default: 'birthday' },
                         },
-                         {
+                        {
                             field: 'sex',
                             title: '性别',
                             minWidth: 120,
@@ -248,7 +246,7 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
                                         options: getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number'),
                                     },
                         },
-                         {
+                        {
                             field: 'enabled',
                             title: '是否有效',
                             minWidth: 120,
@@ -257,19 +255,19 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
                                         options: getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean'),
                                     },
                         },
-                         {
+                        {
                             field: 'avatar',
                             title: '头像',
                             minWidth: 120,
                             slots: { default: 'avatar' },
                         },
-                         {
+                        {
                             field: 'video',
                             title: '附件',
                             minWidth: 120,
                             slots: { default: 'video' },
                         },
-                         {
+                        {
                             field: 'memo',
                             title: '备注',
                             minWidth: 120,
@@ -284,8 +282,8 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
         ];
     }
 
-     /** 列表的字段 */
-    export function useStudentContactGridColumns(): VxeTableGridOptions<InfraStudentApi.StudentContact>['columns'] {
+    /** 学生联系人列表的字段 */
+    export function useStudentContactGridColumns(): VxeTableGridOptions<StudentContact>['columns'] {
         return [
                     {
                         field: 'id',
@@ -354,10 +352,8 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
                     },
         ];
     }
-// ==================== 子表（学生班主任） ====================
-
-    /** 新增/修改的表单 */
-    export function useStudentTeacherFormSchema(): VbenFormSchema[] {
+    /** 学生班主任新增/修改的表单 */
+    export function useStudentTeacherFormSchema(): VbenFormSchema<StudentTeacher>[] {
         return [
             {
                 fieldName: 'id',
@@ -367,7 +363,7 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
                     show: () => false,
                 },
             },
-                             {
+                            {
                                 fieldName: 'name',
                                 label: '名字',
                                     rules: 'required',
@@ -437,8 +433,8 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
         ];
     }
 
-     /** 列表的字段 */
-    export function useStudentTeacherGridColumns(): VxeTableGridOptions<InfraStudentApi.StudentTeacher>['columns'] {
+    /** 学生班主任列表的字段 */
+    export function useStudentTeacherGridColumns(): VxeTableGridOptions<StudentTeacher>['columns'] {
         return [
                     {
                         field: 'id',

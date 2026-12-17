@@ -48,7 +48,7 @@ public interface AiDramaVideoSubmissionMapper extends BaseMapperX<AiDramaVideoSu
                 .eq(AiDramaVideoSubmissionDO::getId, id).eq(AiDramaVideoSubmissionDO::getStatus, whereStatus));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaVideoSubmissionDO::getProjectId, projectId);
     }
 

@@ -39,7 +39,7 @@ public class InfraCategoryController {
     private InfraCategoryService categoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建分类")
+    @Operation(summary = "新增分类")
     @PreAuthorize("@ss.hasPermission('infra:category:create')")
     public CommonResult<Long> createCategory(@Valid @RequestBody InfraCategorySaveReqVO createReqVO) {
         return success(categoryService.createCategory(createReqVO));
@@ -64,7 +64,7 @@ public class InfraCategoryController {
 
 
     @GetMapping("/get")
-    @Operation(summary = "获得分类")
+    @Operation(summary = "查询分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:category:query')")
     public CommonResult<InfraCategoryRespVO> getCategory(@RequestParam("id") Long id) {
@@ -73,7 +73,7 @@ public class InfraCategoryController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得分类列表")
+    @Operation(summary = "查询分类列表")
     @PreAuthorize("@ss.hasPermission('infra:category:query')")
     public CommonResult<List<InfraCategoryRespVO>> getCategoryList(@Valid InfraCategoryListReqVO listReqVO) {
         List<InfraCategoryDO> list = categoryService.getCategoryList(listReqVO);

@@ -21,7 +21,7 @@ public interface AiDramaMotionReferenceMapper extends BaseMapperX<AiDramaMotionR
                 .orderByDesc(AiDramaMotionReferenceDO::getId));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaMotionReferenceDO::getProjectId, projectId);
     }
 

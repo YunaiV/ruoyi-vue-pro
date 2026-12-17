@@ -92,7 +92,7 @@ public class PictureWordCaptchaServiceImpl extends AbstractCaptchaService {
         try {
             value = AESUtil.aesEncrypt(captchaVO.getToken().concat("---").concat(userCode), secretKey);
         } catch (Exception e) {
-            logger.error("AES 加密失败", e);
+            logger.error("[check][token({}) AES 加密失败]", captchaVO.getToken(), e);
             afterValidateFail(captchaVO);
             return ResponseModel.errorMsg(e.getMessage());
         }
@@ -117,12 +117,11 @@ public class PictureWordCaptchaServiceImpl extends AbstractCaptchaService {
             // 二次校验取值后，即刻失效
             CaptchaServiceFactory.getCache(cacheType).delete(codeKey);
         } catch (Exception e) {
-            logger.error("验证码解析失败", e);
+            logger.error("[verification][captchaVerification({}) 验证码解析失败]", captchaVO.getCaptchaVerification(), e);
             return ResponseModel.errorMsg(e.getMessage());
         }
         return ResponseModel.success();
     }
-
 
     /**
      * 绘制文字验证码图片，并以新生成的 token 为 key 把校验数据写入缓存

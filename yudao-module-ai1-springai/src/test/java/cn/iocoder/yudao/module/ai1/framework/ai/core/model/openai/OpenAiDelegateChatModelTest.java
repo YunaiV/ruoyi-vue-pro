@@ -112,13 +112,14 @@ public class OpenAiDelegateChatModelTest {
             springUtil.when(() -> SpringUtil.getBean(ToolCallingManager.class))
                     .thenReturn(ToolCallingManager.builder().build());
 
-            // 调用，并断言：数据库动态入口中，OpenAI、Azure 经过 OpenAiDelegateChatModel
-            assertInstanceOf(OpenAiDelegateChatModel.class, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI,
-                    "sk-test", "http://127.0.0.1:1"));
-            assertInstanceOf(OpenAiDelegateChatModel.class, modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
-                    "sk-test", "http://127.0.0.1:1"));
-            assertInstanceOf(GrokChatModel.class, modelFactory.getOrCreateChatModel(AiPlatformEnum.GROK,
-                    "sk-test", "http://127.0.0.1:1"));
+            // 调用：数据库动态入口
+            ChatModel openAi = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "sk-test", "http://127.0.0.1:1");
+            ChatModel azure = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, "sk-test", "http://127.0.0.1:1");
+            ChatModel grok = modelFactory.getOrCreateChatModel(AiPlatformEnum.GROK, "sk-test", "http://127.0.0.1:1");
+            // 断言：OpenAI、Azure 经过 OpenAiDelegateChatModel
+            assertInstanceOf(OpenAiDelegateChatModel.class, openAi);
+            assertInstanceOf(OpenAiDelegateChatModel.class, azure);
+            assertInstanceOf(GrokChatModel.class, grok);
         }
     }
 

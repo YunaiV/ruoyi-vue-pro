@@ -38,8 +38,8 @@ public class ApiErrorLogServiceImpl implements ApiErrorLogService {
     private ApiErrorLogMapper apiErrorLogMapper;
 
     @Override
-    public void createApiErrorLog(ApiErrorLogCreateReqDTO createDTO) {
-        ApiErrorLogDO apiErrorLog = BeanUtils.toBean(createDTO, ApiErrorLogDO.class)
+    public void createApiErrorLog(ApiErrorLogCreateReqDTO createReqDTO) {
+        ApiErrorLogDO apiErrorLog = BeanUtils.toBean(createReqDTO, ApiErrorLogDO.class)
                 .setProcessStatus(ApiErrorLogProcessStatusEnum.INIT.getStatus());
         apiErrorLog.setRequestParams(StrUtils.maxLength(apiErrorLog.getRequestParams(), REQUEST_PARAMS_MAX_LENGTH));
         try {
@@ -51,7 +51,7 @@ public class ApiErrorLogServiceImpl implements ApiErrorLogService {
             }
         } catch (Exception ex) {
             // 兜底处理，目前只有 yudao-cloud 会发生：https://gitee.com/yudaocode/yudao-cloud-mini/issues/IC1O0A
-            log.error("[createApiErrorLog][记录时({}) 发生异常]", createDTO, ex);
+            log.error("[createApiErrorLog][记录时({}) 发生异常]", createReqDTO, ex);
         }
     }
 
@@ -97,9 +97,9 @@ public class ApiErrorLogServiceImpl implements ApiErrorLogService {
         LocalDateTime expireDate = LocalDateTime.now().minusDays(exceedDay);
         // 循环删除，直到没有满足条件的数据
         for (int i = 0; i < Short.MAX_VALUE; i++) {
-            int deleteCount = apiErrorLogMapper.deleteByCreateTimeLt(expireDate, deleteLimit);
+            int deleteCount = apiErrorLogMapper.deleteListByCreateTimeLt(expireDate, deleteLimit);
             count += deleteCount;
-            // 达到删除预期条数，说明到底了
+            // 未达到删除预期条数，说明已删除完
             if (deleteCount < deleteLimit) {
                 break;
             }

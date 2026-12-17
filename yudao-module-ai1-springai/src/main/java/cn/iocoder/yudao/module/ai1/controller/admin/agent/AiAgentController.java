@@ -61,7 +61,7 @@ public class AiAgentController {
 
     @GetMapping("/get-my")
     @Operation(summary = "获得【我的】Agent", description = "自己创建的 Agent、市场中已公开的 Agent；拥有 ai1:agent:update 权限时可见租户内全部 Agent。"
-            + "他人的 Agent 不返回系统指令，拥有 ai1:agent:update 权限时除外")
+            + "他人的 Agent 不返回系统指令，拥有 ai1:agent:update 权限时除外；他人的 Agent 一律不返回 A2A 配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiAgentRespVO> getAgentMy(@RequestParam("id") Long id) {
         Long userId = getLoginUserId();
@@ -70,9 +70,12 @@ public class AiAgentController {
             return success(null);
         }
         AiAgentRespVO respVO = buildAgentRespVO(agent);
-        if (ObjUtil.notEqual(agent.getUserId(), userId)
-                && !securityFrameworkService.hasPermission(AiPermissionConstants.AGENT_UPDATE)) {
-            respVO.setSystemPrompt(null);
+        if (ObjUtil.notEqual(agent.getUserId(), userId)) {
+            // A2A 配置含令牌、密码，只返回给所有者
+            respVO.setA2aConfig(null);
+            if (!securityFrameworkService.hasPermission(AiPermissionConstants.AGENT_UPDATE)) {
+                respVO.setSystemPrompt(null);
+            }
         }
         return success(respVO);
     }
@@ -123,7 +126,8 @@ public class AiAgentController {
                 .setUserId(agent.getUserId()).setPublicStatus(agent.getPublicStatus())
                 .setModelId(agent.getModelId()).setWelcomeMessage(agent.getWelcomeMessage())
                 .setPresetQuestions(agent.getPresetQuestions()).setWebSearchEnabled(agent.getWebSearchEnabled())
-                .setMemoryEnabled(agent.getMemoryEnabled())));
+                .setMemoryEnabled(agent.getMemoryEnabled()).setShowToolProcess(agent.getShowToolProcess())
+                .setAgentMode(agent.getAgentMode())));
     }
 
     // ========== Agent 管理 ==========
@@ -174,7 +178,10 @@ public class AiAgentController {
     }
 
     private PageResult<AiAgentRespVO> buildAgentPage(PageResult<AiAgentDO> pageResult) {
-        return new PageResult<>(buildAgentRespVOList(pageResult.getList()), pageResult.getTotal());
+        // 列表不返回远端 A2A 的连接配置：其中有鉴权请求头
+        List<AiAgentRespVO> list = buildAgentRespVOList(pageResult.getList());
+        list.forEach(agent -> agent.setA2aConfig(null));
+        return new PageResult<>(list, pageResult.getTotal());
     }
 
     private List<AiAgentRespVO> buildAgentRespVOList(List<AiAgentDO> list) {

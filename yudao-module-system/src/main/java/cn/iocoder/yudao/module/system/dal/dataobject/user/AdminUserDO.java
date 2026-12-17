@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.system.dal.dataobject.user;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.dept.DeptDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.dept.PostDO;
 import cn.iocoder.yudao.module.system.enums.common.SexEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -51,11 +53,15 @@ public class AdminUserDO extends TenantBaseDO {
      */
     private String remark;
     /**
-     * 部门 ID
+     * 部门编号
+     *
+     * 关联 {@link DeptDO#getId()}
      */
     private Long deptId;
     /**
      * 岗位编号数组
+     *
+     * 关联 {@link PostDO#getId()}
      */
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private Set<Long> postIds;
@@ -70,7 +76,7 @@ public class AdminUserDO extends TenantBaseDO {
     /**
      * 用户性别
      *
-     * 枚举类 {@link SexEnum}
+     * 枚举 {@link SexEnum}
      */
     private Integer sex;
     /**

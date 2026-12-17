@@ -5,32 +5,31 @@
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($subIndex))
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
-#set ($apiName = "${table.moduleName.substring(0,1).toUpperCase()}${table.moduleName.substring(1)}${simpleClassName}Api")
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { ${apiName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
 import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
 import { useVbenModal } from '@vben/common-ui';
 import { ElMessage, ElLoading } from 'element-plus';
 #end
-import {#if ($table.templateType == 11 && $deleteBatchEnable) ref,#end nextTick, watch } from 'vue';
-#if ($table.templateType == 11) ## erp
+import {#if ($table.templateType != 11) nextTick,#end#if ($table.templateType == 11 && $deleteBatchEnable) ref,#end watch } from 'vue';
+#if ($table.templateType == 11)## erp
 import { $t } from '#/locales';
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 #else
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 #end
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
 import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${table.moduleName}/${table.businessName}';
 import { use${subSimpleClassName}GridFormSchema, use${subSimpleClassName}GridColumns } from '../data';
 #if ($deleteBatchEnable)
 import { isEmpty } from '@vben/utils';
 #end
 #else
-#if ($subTable.subJoinMany) ## 一对多
+#if ($subTable.subJoinMany)## 一对多
 import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
 #else
 import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
@@ -42,34 +41,34 @@ const props = defineProps<{
   ${subJoinColumn.javaField}?: number // ${subJoinColumn.columnComment}（主表的关联字段）
 }>()
 
-#if ($table.templateType == 11) ## erp
+#if ($table.templateType == 11)## erp
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: ${subSimpleClassName}Form,
   destroyOnClose: true,
 });
+#if ($deleteBatchEnable)
+const checkedIds = ref<number[]>([]);
+#end
 
-/** 创建${subTable.classComment} */
-function handleCreate() {
+/** 新增或编辑${subTable.classComment} */
+function handleForm(id?: number) {
   if (!props.${subJoinColumn.javaField}){
     ElMessage.warning("请先选择一个${table.classComment}!")
     return
   }
-  formModalApi.setData({${subJoinColumn.javaField}: props.${subJoinColumn.javaField}}).open();
-}
-
-/** 编辑${subTable.classComment} */
-function handleEdit(row: ${apiName}.${subSimpleClassName}) {
-  formModalApi.setData(row).open();
+  formModalApi.setData({ id, ${subJoinColumn.javaField}: props.${subJoinColumn.javaField} }).open();
 }
 
 /** 删除${subTable.classComment} */
-async function handleDelete(row: ${apiName}.${subSimpleClassName}) {
+async function handleDelete(row: ${subSimpleClassName}) {
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
   try {
+    // 发起删除
     await delete${subSimpleClassName}(row.id!);
     ElMessage.success($t('ui.actionMessage.deleteSuccess', [row.id]));
+    // 刷新子表
     handleRefresh();
   } finally {
     loadingInstance.close();
@@ -83,20 +82,22 @@ async function handleDeleteBatch() {
     text: $t('ui.actionMessage.deleting'),
   });
   try {
+    // 发起批量删除
     await delete${subSimpleClassName}List(checkedIds.value);
     checkedIds.value = [];
     ElMessage.success($t('ui.actionMessage.deleteSuccess'));
+    // 刷新子表
     handleRefresh();
   } finally {
     loadingInstance.close();
   }
 }
 
-const checkedIds = ref<number[]>([])
+/** 记录勾选的${subTable.classComment}编号 */
 function handleRowCheckboxChange({
   records,
 }: {
-  records: ${apiName}.${subSimpleClassName}[];
+  records: ${subSimpleClassName}[];
 }) {
   checkedIds.value = records.map((item) => item.id!);
 }
@@ -115,8 +116,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
-          if (!props.${subJoinColumn.javaField}){
-              return []
+          if (!props.${subJoinColumn.javaField}) {
+            return { list: [], total: 0 };
           }
           return await get${subSimpleClassName}Page({
             pageNo: page.currentPage,
@@ -148,7 +149,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     keyField: 'id',
     isHover: true,
   },
-  } as VxeTableGridOptions<${apiName}.${subSimpleClassName}>,
+  } as VxeTableGridOptions<${subSimpleClassName}>,
   #if (${table.templateType} == 11 && $deleteBatchEnable)
   gridEvents:{
     checkboxAll: handleRowCheckboxChange,
@@ -157,12 +158,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
   #end
 });
 
-/** 刷新表格 */
-async function handleRefresh() {
-#if ($table.templateType == 11) ## erp
-  await gridApi.query();
+/** 刷新子表 */
+#if ($table.templateType == 11)## erp
+function handleRefresh() {
+  return gridApi.query();
 #else
-  #if ($subTable.subJoinMany) ## 一对多
+async function handleRefresh() {
+  #if ($subTable.subJoinMany)## 一对多
   await gridApi.grid.loadData(await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!));
   #else
   const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
@@ -171,7 +173,19 @@ async function handleRefresh() {
 #end
 }
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+#if ($table.templateType == 11)## erp
+/** 随选中的主表更新${subTable.classComment}，主表为空时清空旧数据 */
+watch(
+  () => props.${subJoinColumn.javaField},
+  () => {
+#if ($deleteBatchEnable)
+    checkedIds.value = [];
+#end
+    gridApi.reload();
+  },
+);
+#else
+/** 随主表的关联字段加载${subTable.classComment} */
 watch(
   () => props.${subJoinColumn.javaField},
   async (val) => {
@@ -183,21 +197,22 @@ watch(
   },
   { immediate: true },
 );
+#end
 </script>
 
 <template>
-    #if ($table.templateType == 11) ## erp
+    #if ($table.templateType == 11)## erp
       <FormModal @success="handleRefresh" />
       <Grid table-title="${subTable.classComment}列表">
         <template #toolbar-tools>
           <TableAction
             :actions="[
               {
-                label: $t('ui.actionTitle.create', ['${table.classComment}']),
+                label: $t('ui.actionTitle.create', ['${subTable.classComment}']),
                 type: 'primary',
                 icon: ACTION_ICON.ADD,
                 auth: ['${table.moduleName}:${simpleClassName_strikeCase}:create'],
-                onClick: handleCreate,
+                onClick: () => handleForm(),
               },
               #if ($table.templateType == 11 && $deleteBatchEnable)
               {
@@ -221,7 +236,7 @@ watch(
                 link: true,
                 icon: ACTION_ICON.EDIT,
                 auth: ['${table.moduleName}:${simpleClassName_strikeCase}:update'],
-                onClick: handleEdit.bind(null, row),
+                onClick: () => handleForm(row.id),
               },
               {
                 label: $t('common.delete'),

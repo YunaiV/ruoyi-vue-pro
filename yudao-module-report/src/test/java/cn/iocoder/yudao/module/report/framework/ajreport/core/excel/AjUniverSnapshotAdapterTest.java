@@ -86,7 +86,6 @@ class AjUniverSnapshotAdapterTest {
 
         // 调用：读入、写出、再读入之后导出
         byte[] actual = AjXlsExportUtil.toXlsxBytes(roundTrip(resource));
-
         // 断言：逐格相同
         AjXlsxAssert.assertSameWorkbook(expected, actual, resource);
     }
@@ -109,7 +108,6 @@ class AjUniverSnapshotAdapterTest {
         try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook = AjXlsExportUtil.buildPdfWorkbook(converted)) {
             actual = toBytes(workbook);
         }
-
         // 断言
         AjXlsxAssert.assertSameWorkbook(expected, actual, resource);
     }
@@ -131,7 +129,6 @@ class AjUniverSnapshotAdapterTest {
                 AjUniverSnapshotReader.read(AjUniverSnapshotUtil.parse(first))));
         String third = JSON.toJSONString(write(
                 AjUniverSnapshotReader.read(AjUniverSnapshotUtil.parse(second))));
-
         // 断言：读回再写出不再变化（第一遍会把样式编号重排、把常规对齐写成显式对齐等，之后稳定）
         assertEquals(second, third, resource);
     }
@@ -143,7 +140,6 @@ class AjUniverSnapshotAdapterTest {
 
         // 调用
         List<JSONObject> sheets = AjUniverSnapshotReader.read(snapshot);
-
         // 断言：工作表
         assertEquals(1, sheets.size());
         JSONObject sheet = sheets.get(0);
@@ -221,7 +217,6 @@ class AjUniverSnapshotAdapterTest {
         // 调用：读入再写出（预览走的路径，这里不展开数据）
         JSONObject written = write(
                 AjUniverSnapshotReader.read(snapshot));
-
         // 断言：冻结、工作表默认样式、其他插件的资源、格式版本标记都还在
         AjUniverSnapshotUtil.validate(written);
         JSONObject sheet = written.getJSONObject("sheets").getJSONObject("s1");
@@ -338,7 +333,6 @@ class AjUniverSnapshotAdapterTest {
 
         // 调用
         JSONObject preview = AjUniverSnapshotWriter.writePreview(sheets);
-
         // 断言：预览不带公式，只有值，公式文本在 custom 里供查看
         JSONObject previewRow = preview.getJSONObject("sheets").getJSONObject("sheet-1").getJSONObject("cellData").getJSONObject("0");
         assertFalse(previewRow.getJSONObject("0").containsKey("f"));
@@ -355,7 +349,6 @@ class AjUniverSnapshotAdapterTest {
 
         // 调用
         List<JSONObject> sheets = AjUniverSnapshotReader.read(snapshot);
-
         // 断言：没设置的按 Univer 的靠下写成 2；显式居中写成 0（工作表没有默认居中，不能省，否则写回后会变成靠下）
         assertEquals(2, cell(sheets.get(0), 0, 0).getIntValue("vt"));
         assertEquals(0, cell(sheets.get(0), 0, 1).get("vt"));
@@ -373,7 +366,6 @@ class AjUniverSnapshotAdapterTest {
 
         // 调用
         List<JSONObject> sheets = AjUniverSnapshotReader.read(snapshot);
-
         // 断言：没有默认水平对齐时，数值靠右、逻辑值居中、文本不写（靠左）、显式靠左保留，导出与 Univer 里看到的一致
         assertEquals(2, cell(sheets.get(0), 0, 0).get("ht"));
         assertEquals(0, cell(sheets.get(0), 0, 1).get("ht"));
@@ -387,7 +379,7 @@ class AjUniverSnapshotAdapterTest {
 
     @Test
     void testParse_invalid() {
-        // 调用并断言：顶层是数组（如改造前的工作表数组）、没有格式版本标记、版本不认识、工作表缺失
+        // 顶层是数组（如改造前的工作表数组）、没有格式版本标记、版本不认识、工作表缺失
         assertEquals("顶层不是 JSON 对象", assertThrows(IllegalArgumentException.class,
                 () -> AjUniverSnapshotUtil.parse("[{\"name\":\"s\"}]")).getMessage());
         assertThrows(IllegalArgumentException.class, () -> AjUniverSnapshotUtil.parse("{bad"));
@@ -406,7 +398,7 @@ class AjUniverSnapshotAdapterTest {
 
     @Test
     void testShiftFormula() {
-        // 调用并断言：相对引用平移，绝对引用、字符串、函数名、带引号的工作表名不动
+        // 相对引用平移，绝对引用、字符串、函数名、带引号的工作表名不动
         assertEquals("=A8*2", AjUniverSnapshotReader.shiftFormula("=A7*2", 1, 0));
         assertEquals("=SUM(C3:C9)+$B$1+B$1+$A3", AjUniverSnapshotReader.shiftFormula("=SUM(B2:B8)+$B$1+A$1+$A2", 1, 1));
         assertEquals("=IF(B2>0,\"A1\",LOG10(B2))", AjUniverSnapshotReader.shiftFormula("=IF(A1>0,\"A1\",LOG10(A1))", 1, 1));
@@ -441,7 +433,6 @@ class AjUniverSnapshotAdapterTest {
         for (boolean preview : new boolean[]{true, false}) {
             List<JSONObject> internal = AjUniverSnapshotReader.read(snapshot);
             JSONObject written = preview ? AjUniverSnapshotWriter.writePreview(internal) : write(internal);
-
             // 断言：行、列、默认样式仍是编号，都能在新的样式表里查到，内容不变；内容相同的行列样式共用一个编号；查不到的编号去掉
             JSONObject styles = written.getJSONObject("styles");
             JSONObject out = written.getJSONObject("sheets").getJSONObject(sheetId);
@@ -475,7 +466,6 @@ class AjUniverSnapshotAdapterTest {
         // 调用：读成内部模型再写出（预览走的路径）
         List<JSONObject> internal = readSheets(resource);
         JSONObject written = AjUniverSnapshotWriter.writePreview(internal);
-
         // 断言：三种资源原样带出
         for (String name : new String[]{"SHEET_CONDITIONAL_FORMATTING_PLUGIN", "SHEET_DATA_VALIDATION_PLUGIN", "SHEET_FILTER_PLUGIN"}) {
             assertEquals(resource(snapshot, name), resource(written, name), name);
@@ -510,7 +500,6 @@ class AjUniverSnapshotAdapterTest {
 
         // 调用
         List<JSONObject> sheets = readSheets(resource);
-
         // 断言：内部模型里是整张图 200×100 放在 (50,40)，可见区域是其中 (20,10) 起的 120×60
         JSONObject image = sheets.get(0).getJSONObject("images").getJSONObject("img1");
         assertEquals(200d, image.getJSONObject("default").getDoubleValue("width"));

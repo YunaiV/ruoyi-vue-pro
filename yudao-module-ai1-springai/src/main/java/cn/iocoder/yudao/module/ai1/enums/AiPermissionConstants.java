@@ -22,6 +22,17 @@ public interface AiPermissionConstants {
      * 技能上架、下架市场：拥有该权限的管理员可读取全部技能
      */
     String SKILL_PUBLISH = "ai1:skill:publish";
+    /**
+     * 技能更新：ZIP、Git 导入覆盖已有的同名技能时也需要
+     */
+    String SKILL_UPDATE = "ai1:skill:update";
+
+    // ========== 工作流 ==========
+
+    /**
+     * 工作流管理：拥有该权限的管理员可查看租户内全部工作流、运行记录，并下架已公开的工作流
+     */
+    String WORKFLOW_MANAGE = "ai1:workflow:manage";
 
     // ========== MCP ==========
 
@@ -37,5 +48,12 @@ public interface AiPermissionConstants {
      * 登记本地进程（stdio）MCP
      */
     String MCP_STDIO = "ai1:mcp:stdio";
+
+    // ========== 模型供应商 ==========
+
+    /**
+     * 模型供应商更新：拥有该权限的用户可查看完整的密钥、请求头
+     */
+    String MODEL_PROVIDER_UPDATE = "ai1:model-provider:update";
 
 }

@@ -103,7 +103,7 @@ public class AuthController {
     }
 
     @GetMapping("/get-permission-info")
-    @Operation(summary = "获取登录用户的权限信息")
+    @Operation(summary = "查询登录用户的权限信息")
     @DataPermission(enable = false) // 忽略数据权限，避免因为过滤，导致无法查询用户。类似：https://t.zsxq.com/LHnrp
     public CommonResult<AuthPermissionInfoRespVO> getPermissionInfo() {
         // 1.1 获得用户信息
@@ -260,7 +260,7 @@ public class AuthController {
             // 获得父节点
             AuthPermissionInfoRespVO.MenuVO parentNode = treeNodeMap.get(childNode.getParentId());
             if (parentNode == null) {
-                log.error("[buildRouterTree][resource({}) 找不到父资源({})]",
+                log.error("[buildMenuTree][id({}) 找不到父菜单 parentId({})]",
                         childNode.getId(), childNode.getParentId());
                 return;
             }

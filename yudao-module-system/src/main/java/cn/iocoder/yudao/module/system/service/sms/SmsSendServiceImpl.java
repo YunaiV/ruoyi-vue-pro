@@ -31,7 +31,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
 
 /**
- * 短信发送 Service 发送的实现
+ * 短信发送 Service 实现类
  *
  * @author 芋道源码
  */
@@ -80,23 +80,22 @@ public class SmsSendServiceImpl implements SmsSendService {
     @Override
     public Long sendSingleSms(String mobile, Long userId, Integer userType,
                               String templateCode, Map<String, Object> templateParams) {
-        // 校验短信模板是否合法
+        // 1.1 校验短信模板是否合法
         SmsTemplateDO template = validateSmsTemplate(templateCode);
-        // 校验短信渠道是否合法
+        // 1.2 校验短信渠道是否合法
         SmsChannelDO smsChannel = validateSmsChannel(template.getChannelId());
-
-        // 校验手机号码是否存在
+        // 1.3 校验手机号码是否存在
         mobile = validateMobile(mobile);
-        // 构建有序的模板参数。为什么放在这个位置，是提前保证模板参数的正确性，而不是到了插入发送日志
+        // 1.4 构建有序的模板参数。为什么放在这个位置，是提前保证模板参数的正确性，而不是到了插入发送日志
         List<KeyValue<String, Object>> newTemplateParams = buildTemplateParams(template, templateParams);
 
-        // 创建发送日志。如果模板被禁用，则不发送短信，只记录日志
+        // 2. 创建发送日志。如果模板被禁用，则不发送短信，只记录日志
         Boolean isSend = CommonStatusEnum.isEnable(template.getStatus())
                 && CommonStatusEnum.isEnable(smsChannel.getStatus());
         String content = smsTemplateService.formatSmsTemplateContent(template.getContent(), templateParams);
         Long sendLogId = smsLogService.createSmsLog(mobile, userId, userType, isSend, template, content, templateParams);
 
-        // 发送 MQ 消息，异步执行发送短信
+        // 3. 发送 MQ 消息，异步执行发送短信
         if (isSend) {
             smsProducer.sendSmsSendMessage(sendLogId, mobile, template.getChannelId(),
                     template.getApiTemplateId(), newTemplateParams);
@@ -104,17 +103,29 @@ public class SmsSendServiceImpl implements SmsSendService {
         return sendLogId;
     }
 
+    /**
+     * 校验短信渠道是否存在
+     *
+     * @param channelId 渠道编号
+     * @return 短信渠道
+     */
     @VisibleForTesting
     SmsChannelDO validateSmsChannel(Long channelId) {
-        // 获得短信模板。考虑到效率，从缓存中获取
+        // 获得短信渠道
         SmsChannelDO channelDO = smsChannelService.getSmsChannel(channelId);
-        // 短信模板不存在
+        // 短信渠道不存在
         if (channelDO == null) {
             throw exception(SMS_CHANNEL_NOT_EXISTS);
         }
         return channelDO;
     }
 
+    /**
+     * 校验短信模板是否存在
+     *
+     * @param templateCode 短信模板编码
+     * @return 短信模板
+     */
     @VisibleForTesting
     SmsTemplateDO validateSmsTemplate(String templateCode) {
         // 获得短信模板。考虑到效率，从缓存中获取
@@ -146,6 +157,12 @@ public class SmsSendServiceImpl implements SmsSendService {
         }).collect(Collectors.toList());
     }
 
+    /**
+     * 校验手机号是否存在
+     *
+     * @param mobile 手机号
+     * @return 手机号
+     */
     @VisibleForTesting
     public String validateMobile(String mobile) {
         if (StrUtil.isEmpty(mobile)) {

@@ -274,8 +274,8 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         assertEquals(0, runtimeService.createProcessInstanceQuery().processDefinitionKey(MODEL_KEY).count());
         assertEquals(0, historyService.createHistoricProcessInstanceQuery().processDefinitionKey(MODEL_KEY).count());
         assertEquals(0, flowableTaskService.createTaskQuery().processDefinitionKey(MODEL_KEY).count());
-        verify(processInstanceCopyService).deleteProcessInstanceCopyByProcessInstanceId(runningId);
-        verify(processInstanceCopyService).deleteProcessInstanceCopyByProcessInstanceId(finishedId);
+        verify(processInstanceCopyService).deleteProcessInstanceCopyListByProcessInstanceId(runningId);
+        verify(processInstanceCopyService).deleteProcessInstanceCopyListByProcessInstanceId(finishedId);
         assertNotNull(repositoryService.getModel(modelId));
         assertNotNull(getActiveProcessDefinition());
     }

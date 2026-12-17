@@ -13,7 +13,7 @@ import jakarta.validation.Valid;
 public interface LoginLogService {
 
     /**
-     * 获得登录日志
+     * 查询登录日志
      *
      * @param id 编号
      * @return 登录日志
@@ -21,7 +21,7 @@ public interface LoginLogService {
     LoginLogDO getLoginLog(Long id);
 
     /**
-     * 获得登录日志分页
+     * 查询登录日志分页
      *
      * @param pageReqVO 分页条件
      * @return 登录日志分页
@@ -29,7 +29,7 @@ public interface LoginLogService {
     PageResult<LoginLogDO> getLoginLogPage(LoginLogPageReqVO pageReqVO);
 
     /**
-     * 创建登录日志
+     * 新增登录日志
      *
      * @param reqDTO 日志信息
      */

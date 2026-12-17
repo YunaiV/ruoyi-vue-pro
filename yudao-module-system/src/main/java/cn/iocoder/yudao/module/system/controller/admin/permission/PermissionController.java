@@ -30,7 +30,7 @@ public class PermissionController {
     @Resource
     private TenantService tenantService;
 
-    @Operation(summary = "获得角色拥有的菜单编号")
+    @Operation(summary = "查询角色拥有的菜单编号")
     @Parameter(name = "roleId", description = "角色编号", required = true)
     @GetMapping("/list-role-menus")
     @PreAuthorize("@ss.hasPermission('system:permission:assign-role-menu')")
@@ -58,7 +58,7 @@ public class PermissionController {
         return success(true);
     }
 
-    @Operation(summary = "获得管理员拥有的角色编号列表")
+    @Operation(summary = "查询管理员拥有的角色编号列表")
     @Parameter(name = "userId", description = "用户编号", required = true)
     @GetMapping("/list-user-roles")
     @PreAuthorize("@ss.hasPermission('system:permission:assign-user-role')")

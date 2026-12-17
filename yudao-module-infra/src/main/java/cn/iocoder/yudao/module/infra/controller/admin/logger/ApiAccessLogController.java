@@ -39,7 +39,7 @@ public class ApiAccessLogController {
     private ApiAccessLogService apiAccessLogService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得 API 访问日志")
+    @Operation(summary = "查询 API 访问日志")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:api-access-log:query')")
     public CommonResult<ApiAccessLogRespVO> getApiAccessLog(@RequestParam("id") Long id) {
@@ -48,7 +48,7 @@ public class ApiAccessLogController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得API 访问日志分页")
+    @Operation(summary = "查询 API 访问日志分页")
     @PreAuthorize("@ss.hasPermission('infra:api-access-log:query')")
     public CommonResult<PageResult<ApiAccessLogRespVO>> getApiAccessLogPage(@Valid ApiAccessLogPageReqVO pageReqVO) {
         PageResult<ApiAccessLogDO> pageResult = apiAccessLogService.getApiAccessLogPage(pageReqVO);
@@ -56,7 +56,7 @@ public class ApiAccessLogController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出API 访问日志 Excel")
+    @Operation(summary = "导出 API 访问日志 Excel")
     @PreAuthorize("@ss.hasPermission('infra:api-access-log:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportApiAccessLogExcel(@Valid ApiAccessLogPageReqVO exportReqVO,

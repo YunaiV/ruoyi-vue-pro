@@ -35,7 +35,7 @@ public class ConfigRespVO {
     @ExcelProperty("参数键值")
     private String value;
 
-    @Schema(description = "参数类型，参见 SysConfigTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "参数类型，参见 ConfigTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "参数类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.CONFIG_TYPE)
     private Integer type;

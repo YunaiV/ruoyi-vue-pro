@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class WmsInventoryHistoryPageReqVO extends PageParam {
 
-    @Schema(description = "商品编号", example = "ITEM001")
+    @Schema(description = "商品编码", example = "ITEM001")
     private String itemCode;
 
     @Schema(description = "商品名称", example = "红富士苹果")
@@ -34,7 +34,7 @@ public class WmsInventoryHistoryPageReqVO extends PageParam {
     @Schema(description = "单据号", example = "RK202605110001")
     private String orderNo;
 
-    @Schema(description = "单据类型", example = "1")
+    @Schema(description = "单据类型，参见 WmsOrderTypeEnum 枚举", example = "1")
     private Integer orderType;
 
     @Schema(description = "操作时间")

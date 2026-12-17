@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.ai1.framework.ai.core.asr.deepseek;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.AiAsrUtils;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import tools.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.transcription.AudioTranscription;
@@ -56,9 +56,9 @@ public class DeepSeekTranscriptionModel implements TranscriptionModel {
         }
         this.apiKey = apiKey;
         this.timeout = timeout;
-        this.webClient = AiSpeechUtils.buildWebClient(
+        this.webClient = AiTextToSpeechUtils.buildWebClient(
                 StrUtil.removeSuffix(StrUtil.blankToDefault(baseUrl, DEFAULT_BASE_URL), "/"),
-                AiSpeechUtils.MAX_JSON_SIZE, headers -> headers.setBearerAuth(apiKey));
+                AiTextToSpeechUtils.MAX_JSON_SIZE, headers -> headers.setBearerAuth(apiKey));
     }
 
     @Override
@@ -67,9 +67,9 @@ public class DeepSeekTranscriptionModel implements TranscriptionModel {
         Assert.notNull(prompt, "语音识别请求不能为空");
         byte[] audio = AiAsrUtils.readAudio(prompt.getInstructions());
         final String filename;
-        if (AiSpeechUtils.isAudioFormat(audio, AiSpeechUtils.FORMAT_WAV)) {
+        if (AiTextToSpeechUtils.isAudioFormat(audio, AiTextToSpeechUtils.FORMAT_WAV)) {
             filename = "speech.wav";
-        } else if (AiSpeechUtils.isAudioFormat(audio, AiSpeechUtils.FORMAT_OGG_OPUS)) {
+        } else if (AiTextToSpeechUtils.isAudioFormat(audio, AiTextToSpeechUtils.FORMAT_OGG_OPUS)) {
             filename = "speech.ogg";
         } else {
             throw new IllegalArgumentException("音频必须是 16 位 PCM WAV 或 Ogg Opus 格式");
@@ -86,16 +86,16 @@ public class DeepSeekTranscriptionModel implements TranscriptionModel {
             }
 
         });
-        AiSpeechUtils.HttpResult result = AiSpeechUtils.exchange(webClient.post().uri(PATH)
+        AiTextToSpeechUtils.HttpResult result = AiTextToSpeechUtils.exchange(webClient.post().uri(PATH)
                 .body(BodyInserters.fromMultipartData(builder.build())), timeout, "DeepSeek 语音识别");
 
         // 3. 解析
-        JsonNode root = AiSpeechUtils.parseJson(result.getBody());
+        JsonNode root = AiTextToSpeechUtils.parseJson(result.getBody());
         if (!result.is2xx() || root == null || !root.path("text").isTextual()) {
             String message = root != null ? root.path("error").path("message").asText("") : "返回格式不正确";
             log.warn("[DeepSeekTranscription][识别失败，HTTP {}]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("DeepSeek 语音识别失败（HTTP {}）：{}",
-                    result.getStatus(), AiSpeechUtils.sanitize(message, apiKey)));
+                    result.getStatus(), AiTextToSpeechUtils.sanitize(message, apiKey)));
         }
         return new AudioTranscriptionResponse(new AudioTranscription(root.get("text").asText()));
     }

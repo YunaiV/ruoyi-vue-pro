@@ -1,182 +1,223 @@
 import request from '@/config/axios'
-import type { Dayjs } from 'dayjs';
 #set ($baseURL = "/${table.moduleName}/${simpleClassName_strikeCase}")
-
-## 特殊：主子表专属逻辑
-#foreach ($subTable in $subTables)
-  #set ($index = $foreach.count - 1)
-  #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-  #set ($subColumns = $subColumnsList.get($index))##当前字段数组
-/** ${subTable.classComment}信息 */
-export interface ${subSimpleClassName} {
-  #foreach ($column in $subColumns)
-    #if ($column.createOperation || $column.updateOperation)
-      #if ($codegenHelper.isCollection($column))## 集合字段
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${codegenHelper.getCollectionTsType($column)}; // ${column.columnComment}
-      #elseif(${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: number; // ${column.columnComment}
-      #elseif(${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: string | Dayjs; // ${column.columnComment}
-      #else
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${column.javaType.toLowerCase()}; // ${column.columnComment}
-      #end
-    #end
-  #end
-}
-
-#end
-/** ${table.classComment}信息 */
-export interface ${simpleClassName} {
-  #foreach ($column in $columns)
-    #if ($column.createOperation || $column.updateOperation)
-      #if ($codegenHelper.isCollection($column))## 集合字段
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${codegenHelper.getCollectionTsType($column)}; // ${column.columnComment}
-      #elseif(${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: number; // ${column.columnComment}
-      #elseif(${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: string | Dayjs; // ${column.columnComment}
-      #else
-          ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${column.javaType.toLowerCase()}; // ${column.columnComment}
-      #end
-    #end
-  #end
-  #if ( $table.templateType == 2 )
-    children?: ${simpleClassName}[];
-  #end
-  ## 特殊：主子表专属逻辑
-  #if ( $table.templateType == 10 || $table.templateType == 12 )
-    #foreach ($subTable in $subTables)
-      #set ($index = $foreach.count - 1)
-      #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-      #if ( $subTable.subJoinMany )
-          ${subClassNameVars.get($index)}s?: ${subSimpleClassName}[]
-      #else
-          ${subClassNameVars.get($index)}?: ${subSimpleClassName}
-      #end
-    #end
-  #end
-}
-
-// ${table.classComment} API
-export const ${simpleClassName}Api = {
-#if ( $table.templateType != 2 )
-  // 查询${table.classComment}分页
-  get${simpleClassName}Page: async (params: any) => {
-    return await request.get({ url: `${baseURL}/page`, params })
-  },
+## 字段的 TS 类型：新增、修改和返回（日期为后端返回的时间戳或日期选择器 value-format="x" 的值）
+#macro (vue3ApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string | number#else${column.javaType.toLowerCase()}#end#end
+## 字段的 TS 类型：查询条件（集合字段按单个元素查询，日期按搜索栏的 value-format 提交字符串）
+#macro (vue3ApiQueryType $column)#if ($codegenHelper.isLongCollection($column))string#elseif ($codegenHelper.isCollection($column))#if (${column.javaType} == "String")string#{else}number#end#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#else${column.javaType.toLowerCase()}#end#end
+## 请求、响应类型名：和后端 VO 一致；VO 类型为 DO 时，新增、修改和返回共用一个类型
+#if ( $table.templateType == 2 )
+#set ($queryReqVOType = "${sceneEnum.prefixClass}${table.className}ListReqVO")
 #else
-  // 查询${table.classComment}列表
-  get${simpleClassName}List: async (params) => {
-    return await request.get({ url: `${baseURL}/list`, params })
-  },
+#set ($queryReqVOType = "${sceneEnum.prefixClass}${table.className}PageReqVO")
+#end
+#if ( $voType == 10 )
+#set ($saveReqVOType = "${sceneEnum.prefixClass}${table.className}SaveReqVO")
+#set ($respVOType = "${sceneEnum.prefixClass}${table.className}RespVO")
+#else
+#set ($saveReqVOType = $simpleClassName)
+#set ($respVOType = $simpleClassName)
 #end
 
-  // 查询${table.classComment}详情
-  get${simpleClassName}: async (id: number) => {
-    return await request.get({ url: `${baseURL}/get?id=` + id })
-  },
+#if ( $table.templateType == 2 )
+/** ${table.classComment}列表 Request VO */
+export interface ${queryReqVOType} {
+#else
+/** ${table.classComment}分页 Request VO */
+export interface ${queryReqVOType} extends PageParam {
+#end
+#foreach ($column in $columns)
+#if ($column.listOperation)
+  ${column.javaField}?: #vue3ApiQueryType($column)#if ($column.listOperationCondition == "BETWEEN")[]#end // ${column.columnComment}
+#end
+#end
+}
 
-  // 新增${table.classComment}
-  create${simpleClassName}: async (data: ${simpleClassName}) => {
-    return await request.post({ url: `${baseURL}/create`, data })
-  },
+#if ( $voType == 10 )
+/** ${table.classComment}新增/修改 Request VO */
+export interface ${saveReqVOType} {
+#foreach ($column in $columns)
+#if ($column.createOperation || $column.updateOperation)
+  ${column.javaField}#if ($column.nullable || $column.primaryKey)?#end: #vue3ApiFieldType($column) // ${column.columnComment}
+#end
+#end
+## 特殊：主子表专属逻辑（非 ERP 模式，子表随主表一起保存）
+#if ( $table.templateType == 10 || $table.templateType == 12 )
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#if ( $subTable.subJoinMany )
+  ${subClassNameVars.get($index)}s?: ${subSimpleClassNames.get($index)}[] // ${subTable.classComment}列表
+#else
+  ${subClassNameVars.get($index)}?: ${subSimpleClassNames.get($index)} // ${subTable.classComment}
+#end
+#end
+#end
+}
 
-  // 修改${table.classComment}
-  update${simpleClassName}: async (data: ${simpleClassName}) => {
-    return await request.put({ url: `${baseURL}/update`, data })
-  },
+/** ${table.classComment} Response VO */
+export interface ${respVOType} {
+#foreach ($column in $columns)
+#if ($column.listOperationResult)
+  ${column.javaField}#if ($column.nullable)?#end: #vue3ApiFieldType($column) // ${column.columnComment}
+#end
+#end
+#if ( $table.templateType == 2 )
+  children?: ${respVOType}[] // 子节点，前端构建树使用
+#end
+}
+#else
+/** ${table.classComment}（后端直接使用 ${table.className}DO） */
+export interface ${saveReqVOType} {
+#foreach ($column in $columns)
+#if ($column.primaryKey || $column.createOperation || $column.updateOperation || $column.listOperationResult)
+  ${column.javaField}#if ($column.nullable || $column.primaryKey || !($column.createOperation || $column.updateOperation))?#end: #vue3ApiFieldType($column) // ${column.columnComment}
+#end
+#end
+#if ( $table.templateType == 2 )
+  children?: ${respVOType}[] // 子节点，前端构建树使用
+#end
+## 特殊：主子表专属逻辑（非 ERP 模式，子表随主表一起保存）
+#if ( $table.templateType == 10 || $table.templateType == 12 )
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#if ( $subTable.subJoinMany )
+  ${subClassNameVars.get($index)}s?: ${subSimpleClassNames.get($index)}[] // ${subTable.classComment}列表
+#else
+  ${subClassNameVars.get($index)}?: ${subSimpleClassNames.get($index)} // ${subTable.classComment}
+#end
+#end
+#end
+}
+#end
+## 特殊：主子表专属逻辑（子表直接使用 DO）
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subColumns = $subColumnsList.get($index))##当前字段数组
+#set ($subJoinColumn = $subJoinColumns.get($index))##当前 join 字段
 
-  // 删除${table.classComment}
-  delete${simpleClassName}: async (id: number) => {
-    return await request.delete({ url: `${baseURL}/delete?id=` + id })
-  },
+/** ${subTable.classComment}（后端直接使用 ${subTable.className}DO） */
+export interface ${subSimpleClassName} {
+#foreach ($column in $subColumns)
+#if ($column.primaryKey || $column.createOperation || $column.updateOperation || $column.listOperationResult)
+  ${column.javaField}#if ($column.nullable || $column.primaryKey || ($table.templateType != 11 && $column.id == $subJoinColumn.id))?#end: #vue3ApiFieldType($column) // ${column.columnComment}
+#end
+#end
+}
+#end
 
+#if ( $table.templateType != 2 )
+/** 查询${table.classComment}分页 */
+export const get${simpleClassName}Page = async (params: ${queryReqVOType}) => {
+  return await request.get<PageResult<${respVOType}[]>>({ url: `${baseURL}/page`, params })
+}
+#else
+/** 查询${table.classComment}列表 */
+export const get${simpleClassName}List = async (params?: ${queryReqVOType}) => {
+  return await request.get<${respVOType}[]>({ url: `${baseURL}/list`, params })
+}
+#end
+
+/** 查询${table.classComment} */
+export const get${simpleClassName} = async (id: number) => {
+  return await request.get<${respVOType}>({ url: `${baseURL}/get?id=` + id })
+}
+
+/** 新增${table.classComment} */
+export const create${simpleClassName} = async (data: ${saveReqVOType}) => {
+  return await request.post<number>({ url: `${baseURL}/create`, data })
+}
+
+/** 更新${table.classComment} */
+export const update${simpleClassName} = async (data: ${saveReqVOType}) => {
+  return await request.put<boolean>({ url: `${baseURL}/update`, data })
+}
+
+/** 删除${table.classComment} */
+export const delete${simpleClassName} = async (id: number) => {
+  return await request.delete<boolean>({ url: `${baseURL}/delete?id=` + id })
+}
 #if ( $table.templateType != 2 && $deleteBatchEnable)
-  /** 批量删除${table.classComment} */
-  delete${simpleClassName}List: async (ids: number[]) => {
-    return await request.delete({ url: `${baseURL}/delete-list?ids=${ids.join(',')}` })
-  },
+
+/** 批量删除${table.classComment} */
+export const delete${simpleClassName}List = async (ids: number[]) => {
+  return await request.delete<boolean>({ url: `${baseURL}/delete-list?ids=${ids.join(',')}` })
+}
 #end
 
-  // 导出${table.classComment} Excel
-  export${simpleClassName}: async (params) => {
-    return await request.download({ url: `${baseURL}/export-excel`, params })
-  },
+/** 导出${table.classComment} Excel */
+export const export${simpleClassName} = async (params: ${queryReqVOType}) => {
+  return await request.download<Blob>({ url: `${baseURL}/export-excel`, params })
+}
 #if ($importEnable)
 
-  // 下载${table.classComment}导入模板
-  import${simpleClassName}Template: async () => {
-    return await request.download({ url: `${baseURL}/get-import-template` })
-  },
+/** 下载${table.classComment}导入模板 */
+export const import${simpleClassName}Template = async () => {
+  return await request.download<Blob>({ url: `${baseURL}/get-import-template` })
+}
 
-  // 导入${table.classComment}
-  import${simpleClassName}: async (data: FormData) => {
-    return await request.upload({ url: `${baseURL}/import`, data })
-  },
+/** 导入${table.classComment} */
+export const import${simpleClassName} = async (data: FormData) => {
+  return await request.upload({ url: `${baseURL}/import`, data })
+}
 #end
 ## 特殊：主子表专属逻辑
 #foreach ($subTable in $subTables)
 #set ($index = $foreach.count - 1)
 #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subPrimaryColumn = $subPrimaryColumns.get($index))##当前 primary 字段
 #set ($subJoinColumn = $subJoinColumns.get($index))##当前 join 字段
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
 #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
-#set ($subClassNameVar = $subClassNameVars.get($index))
-
-// ==================== 子表（$subTable.classComment） ====================
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 ## 情况一：MASTER_ERP 时，需要分查询页子表
 #if ( $table.templateType == 11 )
 
-  // 获得${subTable.classComment}分页
-  get${subSimpleClassName}Page: async (params) => {
-    return await request.get({ url: `${baseURL}/${subSimpleClassName_strikeCase}/page`, params })
-  },
+/** 查询${subTable.classComment}分页 */
+export const get${subSimpleClassName}Page = async (params: PageParam & { ${subJoinColumn.javaField}: ${subJoinTsType} }) => {
+  return await request.get<PageResult<${subSimpleClassName}[]>>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/page`, params })
+}
 ## 情况二：非 MASTER_ERP 时，需要列表查询子表
+#elseif ( $subTable.subJoinMany )
+
+/** 查询${subTable.classComment}列表 */
+export const get${subSimpleClassName}ListBy${SubJoinColumnName} = async (${subJoinColumn.javaField}: ${subJoinTsType}) => {
+  return await request.get<${subSimpleClassName}[]>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=` + ${subJoinColumn.javaField} })
+}
 #else
-  #if ( $subTable.subJoinMany )
 
-  // 获得${subTable.classComment}列表
-  get${subSimpleClassName}ListBy${SubJoinColumnName}: async (${subJoinColumn.javaField}) => {
-    return await request.get({ url: `${baseURL}/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=` + ${subJoinColumn.javaField} })
-  },
-  #else
-
-  // 获得${subTable.classComment}
-  get${subSimpleClassName}By${SubJoinColumnName}: async (${subJoinColumn.javaField}) => {
-    return await request.get({ url: `${baseURL}/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=` + ${subJoinColumn.javaField} })
-  },
-  #end
+/** 查询${subTable.classComment} */
+export const get${subSimpleClassName}By${SubJoinColumnName} = async (${subJoinColumn.javaField}: ${subJoinTsType}) => {
+  return await request.get<${subSimpleClassName} | null>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=` + ${subJoinColumn.javaField} })
+}
 #end
 ## 特殊：MASTER_ERP 时，支持单个的新增、修改、删除操作
 #if ( $table.templateType == 11 )
-  // 新增${subTable.classComment}
-  create${subSimpleClassName}: async (data: ${subSimpleClassName}) => {
-    return await request.post({ url: `${baseURL}/${subSimpleClassName_strikeCase}/create`, data })
-  },
 
-  // 修改${subTable.classComment}
-  update${subSimpleClassName}: async (data: ${subSimpleClassName}) => {
-    return await request.put({ url: `${baseURL}/${subSimpleClassName_strikeCase}/update`, data })
-  },
-
-  // 删除${subTable.classComment}
-  delete${subSimpleClassName}: async (id: number) => {
-    return await request.delete({ url: `${baseURL}/${subSimpleClassName_strikeCase}/delete?id=` + id })
-  },
-
-  #if ($deleteBatchEnable)
-  /** 批量删除${subTable.classComment} */
-  delete${subSimpleClassName}List: async (ids: number[]) => {
-    return await request.delete({ url: `${baseURL}/${subSimpleClassName_strikeCase}/delete-list?ids=${ids.join(',')}` })
-  },
-  #end
-
-  // 获得${subTable.classComment}
-  get${subSimpleClassName}: async (id: number) => {
-    return await request.get({ url: `${baseURL}/${subSimpleClassName_strikeCase}/get?id=` + id })
-  },
-#end
-#end
+/** 查询${subTable.classComment} */
+export const get${subSimpleClassName} = async (id: number) => {
+  return await request.get<${subSimpleClassName}>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/get?id=` + id })
 }
+
+/** 新增${subTable.classComment} */
+export const create${subSimpleClassName} = async (data: ${subSimpleClassName}) => {
+  return await request.post<number>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/create`, data })
+}
+
+/** 更新${subTable.classComment} */
+export const update${subSimpleClassName} = async (data: ${subSimpleClassName}) => {
+  return await request.put<boolean>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/update`, data })
+}
+
+/** 删除${subTable.classComment} */
+export const delete${subSimpleClassName} = async (id: number) => {
+  return await request.delete<boolean>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/delete?id=` + id })
+}
+#if ($deleteBatchEnable)
+
+/** 批量删除${subTable.classComment} */
+export const delete${subSimpleClassName}List = async (ids: number[]) => {
+  return await request.delete<boolean>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/delete-list?ids=${ids.join(',')}` })
+}
+#end
+#end
+#end

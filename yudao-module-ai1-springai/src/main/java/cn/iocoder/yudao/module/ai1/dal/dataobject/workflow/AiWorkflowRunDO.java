@@ -9,7 +9,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
@@ -18,14 +17,14 @@ import java.util.Map;
 /**
  * AI 工作流运行 DO
  *
- * 每次调试、运行都插入一条，并把要执行的图整份冗余保存到 {@link #graph}；之后修改工作流不影响已创建的运行
+ * 每次调试、运行都插入一条：草稿调试把请求中的图整份保存到 {@link #graph}，正式运行只记录 {@link #version}；
+ * 之后修改、重新发布工作流都不影响已创建的运行。本次运行的图统一通过 AiWorkflowRunService#getWorkflowRunGraph 读取
  *
  * @author 芋道源码
  */
 @TableName(value = "ai1_workflow_run", autoResultMap = true)
 @KeySequence("ai1_workflow_run_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 @Accessors(chain = true)
 public class AiWorkflowRunDO extends TenantBaseDO {
 
@@ -41,9 +40,13 @@ public class AiWorkflowRunDO extends TenantBaseDO {
      */
     private Long workflowId;
     /**
-     * 图 JSON：冗余保存本次运行使用的图 JSON
+     * 版本号：正式运行使用的工作流版本；为空表示草稿调试
      *
-     * 调试为请求中的画布，正式运行为工作流定义 {@link AiWorkflowDO#getGraph()}；之后修改工作流不影响本次运行及历史记录
+     * 关联 {@link AiWorkflowVersionDO#getVersion()}
+     */
+    private Integer version;
+    /**
+     * 图 JSON：只在草稿调试时保存请求中的画布；正式运行为空，运行图按 {@link #version} 读取 {@link AiWorkflowVersionDO#getGraph()}
      */
     private String graph;
     /**

@@ -3,6 +3,9 @@ package cn.iocoder.yudao.module.system.enums.permission;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+/**
+ * 角色类型枚举
+ */
 @Getter
 @AllArgsConstructor
 public enum RoleTypeEnum {

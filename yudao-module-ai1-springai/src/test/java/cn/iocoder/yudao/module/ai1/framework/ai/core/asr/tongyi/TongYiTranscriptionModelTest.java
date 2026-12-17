@@ -50,7 +50,6 @@ public class TongYiTranscriptionModelTest {
 
         // 调用
         String text = buildModel(null).call(prompt(audio)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("欢迎使用阿里云。", text);
         // 断言：请求

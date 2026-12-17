@@ -20,6 +20,11 @@ import reactor.core.publisher.Flux;
 public class SiliconFlowChatModel implements ChatModel {
 
     /**
+     * 对话接口路径：地址为 {@link SiliconFlowApiConstants#DEFAULT_BASE_URL}，不带 /v1
+     */
+    public static final String COMPLETE_PATH = "/v1/chat/completions";
+
+    /**
      * 兼容 OpenAI 接口，进行复用
      */
     private final ChatModel openAiChatModel;

@@ -84,6 +84,11 @@ public class MailAccountServiceImpl implements MailAccountService {
         mailAccountMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验邮箱账号是否存在
+     *
+     * @param id 邮箱账号编号
+     */
     private void validateMailAccountExists(Long id) {
         if (mailAccountMapper.selectById(id) == null) {
             throw exception(MAIL_ACCOUNT_NOT_EXISTS);

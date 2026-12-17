@@ -129,7 +129,7 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
                     runUpdates.add(invocation.getArgument(2));
                     return 1;
                 });
-        when(workflowRunService.updateWorkflowNodeRunByRunIdAndStatus(anyLong(), eq(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()), any()))
+        when(workflowRunService.updateWorkflowNodeRunListByRunIdAndStatus(anyLong(), eq(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()), any()))
                 .thenAnswer(invocation -> {
                     runningNodeRunFinishes.add(invocation.getArgument(2));
                     return 1;
@@ -150,8 +150,10 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
             return null;
         }).when(workflowRunService).updateWorkflowRunCheckpoint(anyLong(), any());
         when(workflowRunService.getWorkflowRunStatus(anyLong())).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus());
+        when(workflowRunService.getWorkflowRunGraph(any())).thenAnswer(invocation ->
+                ((AiWorkflowRunDO) invocation.getArgument(0)).getGraph());
         when(workflowRunService.claimWorkflowRunResume(anyLong(), any())).thenAnswer(invocation -> claimResult);
-        when(workflowRunService.getWorkflowNodeRunByRunIdAndNodeKey(anyLong(), any(), any())).thenAnswer(invocation ->
+        when(workflowRunService.getWorkflowNodeRunByRunIdAndNodeKeyAndIterationIndex(anyLong(), any(), any())).thenAnswer(invocation ->
                 confirmedNodeRuns.get(invocation.getArgument(0) + "#" + invocation.getArgument(1) + "#" + invocation.getArgument(2)));
 
         executor = new AiWorkflowRunExecutor();
@@ -406,7 +408,7 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         assertTrue(runUpdates.isEmpty());
         assertEquals(nodeRunUpdateCount, nodeRunUpdates.size());
         assertEquals(checkpointWriteCount, checkpointWrites.size());
-        verify(workflowRunService, never()).getWorkflowNodeRunByRunIdAndNodeKey(anyLong(), any(), any());
+        verify(workflowRunService, never()).getWorkflowNodeRunByRunIdAndNodeKeyAndIterationIndex(anyLong(), any(), any());
         assertFalse(executor.isLocalRunning(1L));
     }
 

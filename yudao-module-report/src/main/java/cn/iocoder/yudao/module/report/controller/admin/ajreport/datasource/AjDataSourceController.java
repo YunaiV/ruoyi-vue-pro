@@ -128,7 +128,7 @@ public class AjDataSourceController {
     @GetMapping("/page")
     @Operation(summary = "获得 AJ 数据源分页")
     @PreAuthorize("@ss.hasPermission('report:aj:data-source:query')")
-    public CommonResult<PageResult<AjDataSourceRespVO>> getDataSourcePage(@Valid AjDataSourcePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AjDataSourceRespVO>> getDataSourcePage(@Validated AjDataSourcePageReqVO pageReqVO) {
         PageResult<AjDataSourceDO> pageResult = dataSourceService.getDataSourcePage(pageReqVO);
         PageResult<AjDataSourceRespVO> result = BeanUtils.toBean(pageResult, AjDataSourceRespVO.class);
         result.getList().forEach(item -> item.setConfig(null)); // 分页不返回连接配置

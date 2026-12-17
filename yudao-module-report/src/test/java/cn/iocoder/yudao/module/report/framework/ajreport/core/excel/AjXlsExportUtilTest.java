@@ -154,6 +154,7 @@ public class AjXlsExportUtilTest {
                 // 无法解析的公式：设计器存的旧结果 5 不保留
                 + "{\"r\":8,\"c\":1,\"v\":{\"v\":5,\"f\":\"=SUM((\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
                 + "]}]";
+
         // 调用：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             Sheet sheet = wb.getSheetAt(0);
@@ -213,7 +214,6 @@ public class AjXlsExportUtilTest {
 
         // 调用：预览重算
         AjXlsExportUtil.recalculateFormulas(preview);
-
         // 断言：v.m 按值格式显示重算结果，v.v 是原始值，公式 f 保留
         JSONArray cells = preview.get(0).getJSONArray("celldata");
         JSONObject crossSheet = cells.getJSONObject(1).getJSONObject("v");
@@ -267,7 +267,6 @@ public class AjXlsExportUtilTest {
 
         // 调用
         AjXlsExportUtil.recalculateFormulas(sheets);
-
         // 断言：内容不变
         assertEquals(before, JSON.toJSONString(sheets));
     }
@@ -384,7 +383,6 @@ public class AjXlsExportUtilTest {
 
         // 调用：预览用的公式重算
         AjXlsExportUtil.recalculateFormulas(sheets);
-
         // 断言：LEN 按全部段落计算；富文本单元格的 JSON 不被改写（不补 v.v，各段原样）
         JSONArray cells = sheets.get(0).getJSONArray("celldata");
         assertEquals(richCellsBefore, richTextCells(sheets));
@@ -465,6 +463,7 @@ public class AjXlsExportUtilTest {
                 + "{\"r\":5,\"c\":1,\"v\":{\"v\":\"D\",\"f\":\"=NOT_A_FUNC((\"}},"
                 + "{\"r\":2000000,\"c\":0,\"v\":{\"v\":\"越界\"}},"
                 + "{\"r\":0,\"c\":99999,\"v\":{\"v\":\"越界\"}}]}]";
+
         // 调用：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             // 断言：导出成功，非法内容被忽略或限制
@@ -485,6 +484,7 @@ public class AjXlsExportUtilTest {
                 + "{\"rangeType\":\"range\",\"borderType\":\"border-all\",\"style\":\"5\",\"color\":\"#000000\","
                 + "\"range\":[{\"row\":[-3,0],\"column\":[-3,0]}]}]},"
                 + "\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"A\"}}]}]";
+
         // 调用：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             Sheet sheet = wb.getSheetAt(0);
@@ -502,7 +502,7 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testParseColor() {
-        // 调用，并断言：rgb、rgba、3/6/8 位十六进制转成 RGB 整数，非法值返回 -1
+        // rgb、rgba、3/6/8 位十六进制转成 RGB 整数，非法值返回 -1
         assertEquals(0xff0000, AjXlsExportUtil.parseColor("rgb(255, 0, 0)"));
         assertEquals(0x0a141e, AjXlsExportUtil.parseColor("rgba(10, 20, 30, 0.5)"));
         assertEquals(0xffcc00, AjXlsExportUtil.parseColor("#ffcc00"));
@@ -585,7 +585,6 @@ public class AjXlsExportUtilTest {
             requested.add(url);
             return url.equals(hostUrl) ? png : null;
         });
-
         // 断言：只有非嵌入的地址交给 imageReader，工具本身不读地址
         assertEquals(Arrays.asList("http://10.0.0.1/inner.png", hostUrl), requested.stream().sorted().collect(Collectors.toList()));
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
@@ -620,8 +619,9 @@ public class AjXlsExportUtilTest {
             assertEquals(0, cropped.getCTPicture().getBlipFill().getSrcRect().getT());
         }
 
-        // 调用、断言：不传 imageReader 时只写嵌入的图片
+        // 调用
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
+            // 断言：不传 imageReader 时只写嵌入的图片
             assertEquals(2, pictures(wb.getSheetAt(0)).size());
         }
     }
@@ -657,8 +657,10 @@ public class AjXlsExportUtilTest {
         // 内存写出、流式写出（纯表格导出时默认走流式）的页面设置相同
         for (boolean streaming : new boolean[]{false, true}) {
             String writer = streaming ? "流式" : "内存";
-            // 调用、断言：横向，A4、宽度缩放到一页、高度自动分页
+
+            // 调用
             try (XSSFWorkbook wb = streaming ? streamingRoundTrip(parse(landscape)) : roundTrip(parse(landscape))) {
+                // 断言：横向，A4、宽度缩放到一页、高度自动分页
                 for (Sheet sheet : wb) {
                     assertTrue(sheet.getPrintSetup().getLandscape(), writer);
                     assertEquals(PrintSetup.A4_PAPERSIZE, sheet.getPrintSetup().getPaperSize(), writer);
@@ -667,13 +669,17 @@ public class AjXlsExportUtilTest {
                     assertEquals(0, sheet.getPrintSetup().getFitHeight(), writer);
                 }
             }
-            // 调用、断言：纵向
+
+            // 调用
             try (XSSFWorkbook wb = streaming ? streamingRoundTrip(parse(portrait)) : roundTrip(parse(portrait))) {
+                // 断言：纵向
                 assertFalse(wb.getSheetAt(0).getPrintSetup().getLandscape(), writer);
                 assertEquals(PrintSetup.A4_PAPERSIZE, wb.getSheetAt(0).getPrintSetup().getPaperSize(), writer);
             }
-            // 调用、断言：没有选纸张方向，不写页面设置（同源）
+
+            // 调用
             try (XSSFWorkbook wb = streaming ? streamingRoundTrip(parse(none)) : roundTrip(parse(none))) {
+                // 断言：没有选纸张方向，不写页面设置（同源）
                 assertFalse(((XSSFSheet) wb.getSheetAt(0)).getCTWorksheet().isSetPageSetup(), writer);
                 assertFalse(wb.getSheetAt(0).getFitToPage(), writer);
             }

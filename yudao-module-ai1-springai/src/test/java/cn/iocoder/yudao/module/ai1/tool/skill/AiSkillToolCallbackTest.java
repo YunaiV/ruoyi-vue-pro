@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.ai1.tool.skill;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -21,9 +23,9 @@ public class AiSkillToolCallbackTest {
 
     @Test
     public void testBuildSkillPrompt_usesFrontmatterDescription() {
-        // 准备：模型说明取自 SKILL.md 头信息，缺失时回退到简介
-        List<AiSkillDO> skills = List.of(skill(1L, "a-skill", "简介 A"), skill(2L, "b-skill", "简介 B"));
-        Map<Long, String> descriptions = Map.of(1L, "模型说明 A");
+        // 准备参数：模型说明取自 SKILL.md 头信息，缺失时回退到简介
+        List<AiSkillDO> skills = ImmutableList.of(skill(1L, "a-skill", "简介 A"), skill(2L, "b-skill", "简介 B"));
+        Map<Long, String> descriptions = ImmutableMap.of(1L, "模型说明 A");
 
         // 调用
         String prompt = AiSkillToolCallback.buildSkillPrompt(skills, descriptions);
@@ -35,7 +37,7 @@ public class AiSkillToolCallbackTest {
 
     @Test
     public void testBuildSkillPrompt_longDescriptionsDoNotCrowdOthers() {
-        // 准备：一个超长描述，不能挤掉其它技能的描述
+        // 准备参数：一个超长描述，不能挤掉其它技能的描述
         List<AiSkillDO> skills = new ArrayList<>();
         skills.add(skill(1L, "long-skill", StrUtil.repeat('长', 5000)));
         for (long i = 2; i <= 10; i++) {
@@ -56,7 +58,7 @@ public class AiSkillToolCallbackTest {
 
     @Test
     public void testBuildSkillPrompt_namesExceedBudget() {
-        // 准备：名称合计就超过预算
+        // 准备参数：名称合计就超过预算
         List<AiSkillDO> skills = new ArrayList<>();
         for (long i = 1; i <= 200; i++) {
             skills.add(skill(i, "skill-name-number-" + i, "描述"));

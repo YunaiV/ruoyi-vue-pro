@@ -25,8 +25,20 @@ public interface PostApi {
      */
     void validPostList(Collection<Long> ids);
 
+    /**
+     * 按编号查询岗位列表
+     *
+     * @param ids 岗位编号数组
+     * @return 岗位列表
+     */
     List<PostRespDTO> getPostList(Collection<Long> ids);
 
+    /**
+     * 查询指定编号的岗位 Map
+     *
+     * @param ids 岗位编号数组
+     * @return 岗位 Map
+     */
     default Map<Long, PostRespDTO> getPostMap(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return MapUtil.empty();

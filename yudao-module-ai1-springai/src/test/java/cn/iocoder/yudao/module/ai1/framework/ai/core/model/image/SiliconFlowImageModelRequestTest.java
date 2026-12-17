@@ -38,7 +38,7 @@ public class SiliconFlowImageModelRequestTest {
 
     @Test
     public void testCall_widthHeightAndReferenceImage() {
-        // mock 接口：断言请求体带上宽高对应的 image_size，以及参考图 image
+        // mock 方法：断言请求体带上宽高对应的 image_size，以及参考图 image
         expectRequest("{\"prompt\":\"一只猫\",\"model\":\"Kwai-Kolors/Kolors\",\"image_size\":\"1024x768\","
                 + "\"image\":\"" + REFERENCE_IMAGE + "\"}");
         // 准备参数
@@ -53,7 +53,7 @@ public class SiliconFlowImageModelRequestTest {
 
     @Test
     public void testCall_imageSizeOnly() {
-        // mock 接口：断言未设置宽高时，直接设置的 image_size 也会提交
+        // mock 方法：断言未设置宽高时，直接设置的 image_size 也会提交
         expectRequest("{\"prompt\":\"一只猫\",\"model\":\"Kwai-Kolors/Kolors\",\"image_size\":\"960x1280\"}");
         // 准备参数
         SiliconFlowImageOptions options = SiliconFlowImageOptions.builder().model("Kwai-Kolors/Kolors")

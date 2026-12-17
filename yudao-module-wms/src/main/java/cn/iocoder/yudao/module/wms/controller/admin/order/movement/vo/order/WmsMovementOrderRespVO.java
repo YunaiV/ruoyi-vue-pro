@@ -29,7 +29,7 @@ public class WmsMovementOrderRespVO {
     @ExcelProperty("单据日期")
     private LocalDateTime orderTime;
 
-    @Schema(description = "移库状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "移库状态，参见 WmsOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "移库状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.ORDER_STATUS)
     private Integer status;

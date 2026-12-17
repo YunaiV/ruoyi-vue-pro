@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import type { StudentApi } from '#/api/infra/demo';
+import type { StudentTeacher } from '#/api/infra/demo';
 
-import { ref, watch, nextTick } from 'vue';
+import { ref } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
@@ -13,12 +13,8 @@ import { Tinymce as RichTextarea } from '#/components/tinymce';
 import { getStudentTeacherByStudentId } from '#/api/infra/demo';
 import { ImageUpload, FileUpload } from "#/components/upload";
 
-const props = defineProps<{
-   studentId?: number // 学生编号（主表的关联字段）
-}>()
-
 const formRef = ref();
-const formData = ref<Partial<StudentApi.StudentTeacher>>({
+const formData = ref<Partial<StudentTeacher>>({
                     id: undefined,
                     studentId: undefined,
                     name: undefined,
@@ -40,36 +36,20 @@ const rules: Record<string, Rule[]> = {
                 avatar: [{ required: true, message: '头像不能为空', trigger: 'blur' }],
                 memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
 };
-/** 暴露出表单校验方法和表单值获取方法 */
-defineExpose({
-  validate: async () => await formRef.value?.validate(),
-  getValues: ()=> formData.value,
-});
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-    () => props.studentId,
-    async (val) => {
-      formData.value = {
-        id: undefined,
-        studentId: undefined,
-        name: undefined,
-        description: undefined,
-        birthday: undefined,
-        sex: undefined,
-        enabled: undefined,
-        avatar: undefined,
-        video: undefined,
-        memo: undefined,
-      };
-      if (!val) {
-        return;
-      }
-      await nextTick();
-      formData.value = await getStudentTeacherByStudentId(props.studentId!);
-    },
-    { immediate: true },
-);
+/** 加载学生班主任，不存在时保留可编辑的空表单 */
+async function load(studentId: number) {
+  const data = await getStudentTeacherByStudentId(studentId);
+  if (!data) return;
+  formData.value = data;
+}
+
+/** 校验学生班主任 */
+async function validate() {
+  return await formRef.value?.validate();
+}
+
+defineExpose({ getValues: () => formData.value, load, validate });
 </script>
 
 <template>

@@ -4,7 +4,7 @@ import cn.hutool.core.codec.Base64;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.AiAsrUtils;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import tools.jackson.databind.JsonNode;
 import com.tencentcloudapi.common.CommonClient;
 import com.tencentcloudapi.common.CommonRequest;
@@ -128,7 +128,7 @@ public class TencentTranscriptionModel implements TranscriptionModel {
         }
 
         // 3. 解析：Response.Result
-        JsonNode root = AiSpeechUtils.parseJson(StrUtil.bytes(response, StandardCharsets.UTF_8));
+        JsonNode root = AiTextToSpeechUtils.parseJson(StrUtil.bytes(response, StandardCharsets.UTF_8));
         JsonNode result = root != null ? root.path("Response").path("Result") : null;
         if (result == null || !result.isTextual()) {
             throw new IllegalStateException(StrUtil.format("腾讯云语音识别失败：返回格式不正确，request_id={}",
@@ -146,7 +146,7 @@ public class TencentTranscriptionModel implements TranscriptionModel {
                     ex.getCause().getClass().getSimpleName()));
         }
         return new IllegalStateException(StrUtil.format("腾讯云语音识别失败（{}）：{}，request_id={}", code,
-                AiSpeechUtils.sanitize(ex.getMessage(), secretId, secretKey), requestId));
+                AiTextToSpeechUtils.sanitize(ex.getMessage(), secretId, secretKey), requestId));
     }
 
 }

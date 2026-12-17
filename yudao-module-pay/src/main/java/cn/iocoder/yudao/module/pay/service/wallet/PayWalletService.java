@@ -14,24 +14,26 @@ import cn.iocoder.yudao.module.pay.enums.wallet.PayWalletBizTypeEnum;
 public interface PayWalletService {
 
     /**
-     * 获取钱包信息
+     * 查询钱包，不存在时创建
      * <p>
      * 如果不存在，则创建钱包。由于用户注册时候不会创建钱包
      *
      * @param userId   用户编号
      * @param userType 用户类型
+     * @return 钱包
      */
     PayWalletDO getOrCreateWallet(Long userId, Integer userType);
 
     /**
-     * 获取钱包信息
+     * 查询钱包
      *
-     * @param walletId 钱包 id
+     * @param walletId 钱包编号
+     * @return 钱包
      */
     PayWalletDO getWallet(Long walletId);
 
     /**
-     * 获得会员钱包分页
+     * 查询会员钱包分页
      *
      * @param pageReqVO 分页查询
      * @return 会员钱包分页

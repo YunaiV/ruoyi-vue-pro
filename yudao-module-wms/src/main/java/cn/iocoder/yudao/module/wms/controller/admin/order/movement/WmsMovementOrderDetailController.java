@@ -49,7 +49,7 @@ public class WmsMovementOrderDetailController {
     private WmsWarehouseService warehouseService;
 
     @GetMapping("/list-by-order-id")
-    @Operation(summary = "获得移库单明细列表")
+    @Operation(summary = "查询移库单明细列表")
     @Parameter(name = "orderId", description = "移库单编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:movement-order:query')")
     public CommonResult<List<WmsMovementOrderDetailRespVO>> getMovementOrderDetailListByOrderId(

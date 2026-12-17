@@ -22,6 +22,8 @@ import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.write.AiWriteTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogServiceImpl;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -78,11 +80,11 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
     /**
      * 字典标签：与现库 ai1_write_language / ai1_write_tone 的值一致
      */
-    private static final Map<String, Map<Integer, String>> DICT_LABELS = Map.of(
-            DictTypeConstants.AI_WRITE_LANGUAGE, Map.of(1, "自动", 2, "中文", 3, "英文", 4, "韩语", 5, "日语"),
-            DictTypeConstants.AI_WRITE_TONE, Map.of(1, "自动", 5, "专业"),
-            DictTypeConstants.AI_WRITE_FORMAT, Map.of(1, "自动"),
-            DictTypeConstants.AI_WRITE_LENGTH, Map.of(1, "自动"));
+    private static final Map<String, Map<Integer, String>> DICT_LABELS = ImmutableMap.of(
+            DictTypeConstants.AI_WRITE_LANGUAGE, ImmutableMap.of(1, "自动", 2, "中文", 3, "英文", 4, "韩语", 5, "日语"),
+            DictTypeConstants.AI_WRITE_TONE, ImmutableMap.of(1, "自动", 5, "专业"),
+            DictTypeConstants.AI_WRITE_FORMAT, ImmutableMap.of(1, "自动"),
+            DictTypeConstants.AI_WRITE_LENGTH, ImmutableMap.of(1, "自动"));
 
     @Resource
     private AiWriteServiceImpl writeService;
@@ -127,7 +129,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
         AiWriteGenerateReqVO reqVO = buildReqVO(AiWriteTypeEnum.WRITING).setPrompt("田忌赛马").setOriginalContent("多余");
         assertValid(reqVO);
         List<CommonResult<AiWriteGenerateRespVO>> results = generate(reqVO);
-
         // 断言：返回内容
         assertEquals(1, results.size());
         assertEquals("正文", results.get(0).getData().getContent());
@@ -156,7 +157,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
                 .setSceneParams(translateParams(1, 3).setAudience("多余"));
         assertValid(reqVO);
         generate(reqVO);
-
         // 断言：只保存翻译的键（从数据库读回 scene_params）
         AiWriteDO write = assertWrite(AiWriteTypeEnum.TRANSLATE, "正文", null);
         assertEquals("", write.getPrompt());
@@ -198,7 +198,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
                         .setEmoji(true).setTagCount(5).setMode("润色"));
         assertValid(reqVO);
         generate(reqVO);
-
         // 断言
         AiWriteDO write = assertWrite(AiWriteTypeEnum.XIAOHONGSHU, "正文", null);
         assertNull(write.getOriginalContent());
@@ -225,7 +224,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
                 .setSceneParams(new AiWriteGenerateReqVO.SceneParams().setMode("精简"));
         assertValid(reqVO);
         generate(reqVO);
-
         // 断言
         AiWriteDO write = assertWrite(AiWriteTypeEnum.REWRITE, "正文", null);
         assertNull(write.getLanguage());
@@ -242,7 +240,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
                 .setSceneParams(new AiWriteGenerateReqVO.SceneParams().setRole("后端"));
         assertValid(reqVO);
         generate(reqVO);
-
         // 断言
         AiWriteDO write = assertWrite(AiWriteTypeEnum.WEEKLY_REPORT, "正文", null);
         assertNull(write.getFormat());
@@ -265,7 +262,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<CommonResult<AiWriteGenerateRespVO>> results = writeService.generateWriteContent(
                 buildReqVO(AiWriteTypeEnum.WRITING).setPrompt("主题"), USER_ID).collectList().block(TIMEOUT);
-
         // 断言：原因作为错误帧返回，不回落其它模型、不插入记录、不调用模型
         assertNotNull(results);
         assertEquals(1, results.size());
@@ -284,7 +280,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<CommonResult<AiWriteGenerateRespVO>> results = writeService.generateWriteContent(
                 buildReqVO(AiWriteTypeEnum.WRITING).setPrompt("主题"), USER_ID).collectList().block(TIMEOUT);
-
         // 断言：错误帧带出上游原因，写作记录、请求日志保存错误信息
         assertNotNull(results);
         assertEquals(ErrorCodeConstants.WRITE_GENERATE_FAIL.getCode(), results.get(0).getCode());
@@ -336,11 +331,11 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
     }
 
     private static void assertValid(AiWriteGenerateReqVO reqVO) {
-        assertEquals(Set.of(), validate(reqVO));
+        assertEquals(ImmutableSet.of(), validate(reqVO));
     }
 
     private static void assertInvalid(AiWriteGenerateReqVO reqVO, String message) {
-        assertEquals(Set.of(message), validate(reqVO));
+        assertEquals(ImmutableSet.of(message), validate(reqVO));
     }
 
     /**

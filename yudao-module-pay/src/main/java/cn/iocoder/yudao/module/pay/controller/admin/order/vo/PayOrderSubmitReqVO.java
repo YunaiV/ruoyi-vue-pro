@@ -16,14 +16,14 @@ public class PayOrderSubmitReqVO {
     @NotNull(message = "支付单编号不能为空")
     private Long id;
 
-    @Schema(description = "支付渠道", requiredMode = Schema.RequiredMode.REQUIRED, example = "wx_pub")
+    @Schema(description = "支付渠道，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "wx_pub")
     @NotEmpty(message = "支付渠道不能为空")
     private String channelCode;
 
     @Schema(description = "支付渠道的额外参数，例如说，微信公众号需要传递 openid 参数")
     private Map<String, String> channelExtras;
 
-    @Schema(description = "展示模式", example = "url") // 参见 {@link PayDisplayModeEnum} 枚举。如果不传递，则每个支付渠道使用默认的方式
+    @Schema(description = "展示模式，参见 PayOrderDisplayModeEnum 枚举。不传递时，每个支付渠道使用默认的方式", example = "url")
     private String displayMode;
 
     @Schema(description = "回跳地址")

@@ -14,6 +14,7 @@ import org.redisson.client.codec.StringCodec;
 import org.redisson.config.Config;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -34,7 +35,7 @@ public class AiRedisBlockingReadIntegrationTest {
         // 准备参数
         Config config = new Config();
         config.useSingleServer().setAddress(System.getProperty("ai.integration.redis.address", "redis://127.0.0.1:6379"));
-        // 断言默认命令超时
+        // 断言：默认命令超时
         assertEquals(3000, config.useSingleServer().getTimeout());
         RedissonClient client = Redisson.create(config);
         RStream<String, String> tasks = client.getStream("ai1:p3-test:tasks:" + UUID.randomUUID(), StringCodec.INSTANCE);
@@ -43,17 +44,22 @@ public class AiRedisBlockingReadIntegrationTest {
             // mock 数据
             tasks.createGroup(StreamCreateGroupArgs.name("test-workers").makeStream());
             for (int i = 0; i < 2; i++) {
-                // 调用，并断言 worker 空闲阻塞读
+                // 调用：worker 空闲阻塞读
                 long start = System.nanoTime();
-                assertTrue(tasks.readGroup("test-workers", "test-consumer", StreamReadGroupArgs.neverDelivered()
-                        .count(1).timeout(Duration.ofSeconds(5))).isEmpty());
+                Map<StreamMessageId, Map<String, String>> taskMessages = tasks.readGroup("test-workers", "test-consumer",
+                        StreamReadGroupArgs.neverDelivered().count(1).timeout(Duration.ofSeconds(5)));
                 long workerMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
+                // 断言
+                assertTrue(taskMessages.isEmpty());
                 assertTrue(workerMillis >= 4500, "worker 未等待 5 秒：" + workerMillis);
-                // 调用，并断言 SSE 空闲阻塞读
+
+                // 调用：SSE 空闲阻塞读
                 start = System.nanoTime();
-                assertTrue(results.read(StreamReadArgs.greaterThan(new StreamMessageId(0, 0))
-                        .count(64).timeout(Duration.ofSeconds(5))).isEmpty());
+                Map<StreamMessageId, Map<String, String>> resultMessages = results.read(
+                        StreamReadArgs.greaterThan(new StreamMessageId(0, 0)).count(64).timeout(Duration.ofSeconds(5)));
                 long sseMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
+                // 断言
+                assertTrue(resultMessages.isEmpty());
                 assertTrue(sseMillis >= 4500, "SSE 未等待 5 秒：" + sseMillis);
                 System.out.println("SESS-22 round=" + i + " workerMs=" + workerMillis + " sseMs=" + sseMillis);
             }

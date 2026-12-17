@@ -1,11 +1,16 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.session;
 
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.*;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspacePathsReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
@@ -19,11 +24,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +108,76 @@ public class AiSessionController {
         return success(buildSessionList(list));
     }
 
+    // ==================== 我的：工作空间 ====================
+
+    @GetMapping("/workspace/get-my")
+    @Operation(summary = "获得【我的】会话的工作空间", description = "会话在沙箱里的工作目录：是否可用、文件与目录；会话还没有使用过沙箱时返回不可用、空列表")
+    @Parameter(name = "sessionId", description = "会话编号", required = true, example = "1024")
+    public CommonResult<AiSessionWorkspaceRespVO> getSessionWorkspaceMy(@RequestParam("sessionId") Long sessionId) {
+        return success(sessionService.getSessionWorkspaceMy(getLoginUserId(), sessionId));
+    }
+
+    @PostMapping("/workspace/upload-my")
+    @Operation(summary = "上传文件到【我的】会话的工作空间", description = "同名文件覆盖；unzip 为 true 时把 ZIP 解压到目标目录。"
+            + "会话还没有使用过沙箱时，按智能体的沙箱配置分配实例")
+    @Parameter(name = "sessionId", description = "会话编号", required = true, example = "1024")
+    @Parameter(name = "directory", description = "目标目录，相对会话工作目录；为空表示根目录", example = "data")
+    @Parameter(name = "unzip", description = "是否解压 ZIP", example = "false")
+    public CommonResult<Boolean> uploadSessionWorkspaceFileMy(@RequestParam("sessionId") Long sessionId,
+                                                              @RequestParam(value = "directory", required = false) String directory,
+                                                              @RequestParam(value = "unzip", required = false) Boolean unzip,
+                                                              @RequestParam("file") MultipartFile file) {
+        sessionService.uploadSessionWorkspaceFileMy(getLoginUserId(), sessionId, directory, file,
+                Boolean.TRUE.equals(unzip));
+        return success(true);
+    }
+
+    @DeleteMapping("/workspace/delete-my")
+    @Operation(summary = "删除【我的】会话工作空间里的文件、目录", description = "目录连同其下的内容一起删除；已不存在的跳过")
+    public CommonResult<Boolean> deleteSessionWorkspaceFileListMy(@Valid @RequestBody AiSessionWorkspacePathsReqVO reqVO) {
+        sessionService.deleteSessionWorkspaceFileListMy(getLoginUserId(), reqVO.getSessionId(), reqVO.getPaths());
+        return success(true);
+    }
+
+    @DeleteMapping("/workspace/clear-my")
+    @Operation(summary = "清空【我的】会话的工作空间")
+    @Parameter(name = "sessionId", description = "会话编号", required = true, example = "1024")
+    public CommonResult<Boolean> clearSessionWorkspaceMy(@RequestParam("sessionId") Long sessionId) {
+        sessionService.clearSessionWorkspaceMy(getLoginUserId(), sessionId);
+        return success(true);
+    }
+
+    @GetMapping("/workspace/download-my")
+    @Operation(summary = "下载【我的】会话工作空间里的一个文件", description = "也用于预览")
+    @Parameter(name = "sessionId", description = "会话编号", required = true, example = "1024")
+    @Parameter(name = "path", description = "相对会话工作目录的路径", required = true, example = "output/report.md")
+    public void downloadSessionWorkspaceFileMy(@RequestParam("sessionId") Long sessionId,
+                                               @RequestParam("path") String path,
+                                               HttpServletResponse response) throws IOException {
+        Path file = sessionService.getSessionWorkspaceFileMy(getLoginUserId(), sessionId, path);
+        response.setContentLengthLong(Files.size(file));
+        Files.copy(file, ServletUtils.getAttachmentOutputStream(response, file.getFileName().toString(),
+                MediaType.APPLICATION_OCTET_STREAM_VALUE));
+    }
+
+    @PostMapping("/workspace/download-zip-my")
+    @Operation(summary = "打包下载【我的】会话工作空间里的文件、目录", description = "路径为空时打包全部")
+    public void downloadSessionWorkspaceZipMy(@Valid @RequestBody AiSessionWorkspacePathsReqVO reqVO,
+                                              HttpServletResponse response) throws IOException {
+        try {
+            String fileName = StrUtil.format("workspace-{}.zip", reqVO.getSessionId());
+            OutputStream outputStream = ServletUtils.getAttachmentOutputStream(response, fileName,
+                    MediaType.APPLICATION_OCTET_STREAM_VALUE);
+            sessionService.writeSessionWorkspaceZipMy(getLoginUserId(), reqVO.getSessionId(), reqVO.getPaths(), outputStream);
+        } catch (ServiceException e) {
+            // 会话、路径不正确时还没有开始输出：去掉附件的响应头，按普通的错误响应返回
+            if (!response.isCommitted()) {
+                response.reset();
+            }
+            throw e;
+        }
+    }
+
     // ==================== 管理 ====================
 
     @GetMapping("/page")
@@ -113,8 +195,7 @@ public class AiSessionController {
         if (list.isEmpty()) {
             return Collections.emptyList();
         }
-        Map<Long, AiAgentDO> agentMap = CollectionUtils.convertMap(
-                agentService.getAgentList(convertSet(list, AiSessionDO::getAgentId)), AiAgentDO::getId);
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(convertSet(list, AiSessionDO::getAgentId));
         Map<Long, AiModelDO> modelMap = modelService.getModelMap(convertSet(list, AiSessionDO::getModelId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, AiSessionDO::getUserId));
         return BeanUtils.toBean(list, AiSessionRespVO.class, respVO -> {

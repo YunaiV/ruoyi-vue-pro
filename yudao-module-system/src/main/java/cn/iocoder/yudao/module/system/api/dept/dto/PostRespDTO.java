@@ -12,7 +12,7 @@ import lombok.Data;
 public class PostRespDTO {
 
     /**
-     * 岗位序号
+     * 岗位编号
      */
     private Long id;
     /**

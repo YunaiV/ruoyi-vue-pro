@@ -193,6 +193,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> pptService.generatePpt(USER_ID, reqVO), PPT_IMAGE_MODEL_NOT_SUPPORTED);
+        // 断言
         assertEquals(0L, pptMapper.selectCount());
     }
 
@@ -208,6 +209,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> pptService.generatePpt(USER_ID, reqVO), PPT_IMAGE_MODEL_PLATFORM_MISMATCH,
                 AiPlatformEnum.OPENAI.getPlatform(), AiPlatformEnum.SILICONFLOW.getPlatform());
+        // 断言
         assertEquals(0L, pptMapper.selectCount());
         verify(modelService, never()).getImageModel(any());
     }
@@ -552,6 +554,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> pptService.deletePptMy(dbPpt.getId(), USER_ID), PPT_STATUS_IN_PROGRESS);
+        // 断言
         assertNotNull(pptMapper.selectById(dbPpt.getId()));
     }
 

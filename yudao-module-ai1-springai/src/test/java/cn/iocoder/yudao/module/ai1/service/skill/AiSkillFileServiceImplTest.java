@@ -11,14 +11,19 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.skill.AiSkillFileMapper;
 import cn.iocoder.yudao.module.ai1.enums.skill.AiSkillFileTypeEnum;
 import cn.iocoder.yudao.module.ai1.util.AiSkillUtils;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -86,6 +91,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> skillFileService.createDefaultSkillFileList(
                 new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME).setDescription("> 多行")),
                 SKILL_FILE_SKILL_MD_INVALID, "description 需要写在一行");
+        // 断言
         assertTrue(skillFileMapper.selectListBySkillId(SKILL_ID).isEmpty());
     }
 
@@ -144,7 +150,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "Guide", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
         insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a.md", AiSkillFileTypeEnum.FILE.getType(), false);
 
-        // 调用，并断言：仅大小写不同视为重名
+        // 调用，并断言异常：仅大小写不同视为重名
         assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
                 "guide", AiSkillFileTypeEnum.DIRECTORY.getType())), SKILL_FILE_NAME_DUPLICATE, "guide");
         assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
@@ -301,7 +307,47 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言
         List<AiSkillFileDO> files = skillFileMapper.selectListBySkillId(SKILL_ID);
         assertEquals(2, files.size());
-        assertTrue(files.stream().map(AiSkillFileDO::getId).toList().containsAll(asList(d.getId(), newId)));
+        assertTrue(files.stream().map(AiSkillFileDO::getId).collect(Collectors.toList()).containsAll(asList(d.getId(), newId)));
+    }
+
+    @Test
+    public void testDeleteSkillFile_largeTree() {
+        // mock 数据：a/ 下先有 Short.MAX_VALUE 个空目录，最后是 a/sub/c.txt，广度遍历时 sub 排在最后
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        List<AiSkillFileDO> directories = new ArrayList<>();
+        for (int i = 0; i < Short.MAX_VALUE; i++) {
+            directories.add(AiSkillFileDO.builder().skillId(SKILL_ID).parentId(a.getId()).name("d" + i)
+                    .type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(false).sort(i).build());
+        }
+        skillFileMapper.insertBatch(directories);
+        AiSkillFileDO sub = AiSkillFileDO.builder().skillId(SKILL_ID).parentId(a.getId()).name("sub")
+                .type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(false).sort((int) Short.MAX_VALUE).build();
+        skillFileMapper.insert(sub);
+        AiSkillFileDO c = insertSkillFile(sub.getId(), "c.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+        AiSkillFileDO d = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "d.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 调用
+        skillFileService.deleteSkillFile(a.getId());
+        // 断言：最深处的后代也被删除，同级节点不受影响
+        assertNull(skillFileMapper.selectById(c.getId()));
+        assertEquals(ImmutableList.of(d.getId()), skillFileMapper.selectListBySkillId(SKILL_ID).stream()
+                .map(AiSkillFileDO::getId).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testDeleteSkillFile_cycle() {
+        // mock 数据：异常数据中 a、b 互为父节点，以及同级 d.txt
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        AiSkillFileDO b = insertSkillFile(a.getId(), "b", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        skillFileMapper.updateById(new AiSkillFileDO().setId(a.getId()).setParentId(b.getId()));
+        AiSkillFileDO d = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "d.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 调用
+        skillFileService.deleteSkillFile(a.getId());
+        // 断言：环上的节点都被删除，且正常结束
+        assertNull(skillFileMapper.selectById(a.getId()));
+        assertNull(skillFileMapper.selectById(b.getId()));
+        assertNotNull(skillFileMapper.selectById(d.getId()));
     }
 
     @Test
@@ -389,15 +435,30 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
 
-        // 调用，并断言：文件
-        assertEquals("# 报表格式", skillFileService.readSkillFile(skill, "reference/guide.md"));
-        // 调用，并断言：目录返回子节点
-        assertEquals("路径(reference)是目录，包含：guide.md", skillFileService.readSkillFile(skill, "reference"));
-        // 调用，并断言：不存在
-        assertEquals("技能(order-analysis)中不存在文件(reference/none.md)",
-                skillFileService.readSkillFile(skill, "reference/none.md"));
-        // 调用，并断言：文件路径列表
-        assertEquals(List.of("reference/guide.md"), skillFileService.getSkillFilePathList(SKILL_ID));
+        // 调用：文件
+        String result = skillFileService.readSkillFile(skill, "reference/guide.md");
+        // 断言
+        assertEquals("# 报表格式", result);
+
+        // 调用：目录返回子节点
+        String result2 = skillFileService.readSkillFile(skill, "reference");
+        // 断言
+        assertEquals("路径(reference)是目录，包含：guide.md", result2);
+
+        // 调用：目录列表给出的名称带尾部 /，可原样读取
+        String result3 = skillFileService.readSkillFile(skill, "reference/");
+        // 断言
+        assertEquals("路径(reference/)是目录，包含：guide.md", result3);
+
+        // 调用：不存在
+        String result4 = skillFileService.readSkillFile(skill, "reference/none.md");
+        // 断言
+        assertEquals("技能(order-analysis)中不存在文件(reference/none.md)", result4);
+
+        // 调用：文件路径列表
+        List<String> skillFilePathList = skillFileService.getSkillFilePathList(SKILL_ID);
+        // 断言
+        assertEquals(ImmutableList.of("reference/guide.md"), skillFilePathList);
     }
 
     @Test
@@ -405,10 +466,12 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
 
-        // 调用，并断言：拒绝越界、绝对路径
+        // 调用：越界、绝对路径、空的路径段（含根路径与重复的尾部 /）
         for (String path : asList("../SKILL.md", "reference/../SKILL.md", "/etc/passwd",
-                "reference\\a.md", "./SKILL.md", "reference//a.md")) {
-            assertTrue(skillFileService.readSkillFile(skill, path).startsWith("路径(" + path + ")不合法"), path);
+                "reference\\a.md", "./SKILL.md", "reference//a.md", "/", "//", "reference//")) {
+            String result = skillFileService.readSkillFile(skill, path);
+            // 断言：拒绝
+            assertTrue(result.startsWith("路径(" + path + ")不合法"), path);
         }
     }
 
@@ -419,9 +482,10 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
                 "a:guide.md", AiSkillFileTypeEnum.FILE.getType()));
         skillFileMapper.updateById(new AiSkillFileDO().setId(id).setContent("# 冒号"));
 
-        // 调用，并断言
-        assertEquals("# 冒号", skillFileService.readSkillFile(new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME),
-                "a:guide.md"));
+        // 调用
+        String result = skillFileService.readSkillFile(new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME), "a:guide.md");
+        // 断言
+        assertEquals("# 冒号", result);
     }
 
     // ========== 导入、模型说明 ==========
@@ -431,21 +495,26 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
         String skillMd = "---\nname: order-analysis\ndescription: 订单统计\n---\n# 正文\n";
-        AiSkillUtils.ParsedSkill parsed = new AiSkillUtils.ParsedSkill(SKILL_NAME, "订单统计",
+        AiSkillUtils.ParsedSkill parsed = new AiSkillUtils.ParsedSkill(SKILL_NAME, "订单统计", null,
                 asList("reference", "reference/sub", "docs"),
                 asList(new AiSkillUtils.ParsedFile("SKILL.md", skillMd),
                         new AiSkillUtils.ParsedFile("reference/sub/a.md", "# a"),
-                        new AiSkillUtils.ParsedFile("docs/b.txt", "bb")));
+                        new AiSkillUtils.ParsedFile("docs/b.txt", "bb"),
+                        new AiSkillUtils.ParsedFile("notes.md", "# notes")));
 
         // 调用
         skillFileService.createImportedSkillFileList(skill, parsed);
         // 断言：固定节点锁定，导入的其它节点不锁定，路径与大小正确
         List<AiSkillFileDO> files = skillFileMapper.selectListBySkillId(SKILL_ID);
-        assertEquals(7, files.size());
+        assertEquals(8, files.size());
         assertTrue(files.stream().filter(f -> asList("SKILL.md", "scripts", "reference").contains(f.getName()))
                 .allMatch(AiSkillFileDO::getLocked));
-        assertTrue(files.stream().filter(f -> asList("sub", "docs", "a.md", "b.txt").contains(f.getName()))
+        assertTrue(files.stream().filter(f -> asList("sub", "docs", "a.md", "b.txt", "notes.md").contains(f.getName()))
                 .noneMatch(AiSkillFileDO::getLocked));
+        // 断言：根级的其它节点接在固定节点之后排序，不与固定节点重号
+        Map<String, Integer> rootSorts = files.stream().filter(f -> AiSkillFileDO.PARENT_ID_ROOT.equals(f.getParentId()))
+                .collect(Collectors.toMap(AiSkillFileDO::getName, AiSkillFileDO::getSort));
+        assertEquals(ImmutableMap.of("SKILL.md", 1, "scripts", 2, "reference", 3, "docs", 4, "notes.md", 5), rootSorts);
         assertEquals(StrUtil.utf8Bytes(skillMd).length, files.stream()
                 .filter(f -> "SKILL.md".equals(f.getName())).findFirst().get().getFileSize());
         assertTrue(skillFileService.getSkillFilePathList(SKILL_ID).containsAll(
@@ -461,8 +530,10 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         skillFileMapper.updateById(new AiSkillFileDO().setId(file.getId())
                 .setContent("---\nname: order-analysis\ndescription: 给模型看的说明\n---\n"));
 
-        // 调用，并断言
-        assertEquals("给模型看的说明", skillFileService.getSkillDescriptionMap(Collections.singletonList(SKILL_ID)).get(SKILL_ID));
+        // 调用
+        String result = skillFileService.getSkillDescriptionMap(Collections.singletonList(SKILL_ID)).get(SKILL_ID);
+        // 断言
+        assertEquals("给模型看的说明", result);
     }
 
     // ========== 辅助方法 ==========

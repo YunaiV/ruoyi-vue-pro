@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.cache;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import com.alibaba.fastjson2.JSONArray;
@@ -118,14 +119,14 @@ public class AjDataSetResultCache {
      * 数据集修改、删除后释放它的缓存
      */
     public void invalidateDataSet(Long dataSetId) {
-        cache.asMap().values().removeIf(entry -> Objects.equals(entry.dataSetId, dataSetId));
+        cache.asMap().values().removeIf(entry -> ObjUtil.equals(entry.dataSetId, dataSetId));
     }
 
     /**
      * 数据源修改、删除后释放引用它的数据集的缓存
      */
     public void invalidateDataSource(Long dataSourceId) {
-        cache.asMap().values().removeIf(entry -> Objects.equals(entry.dataSourceId, dataSourceId));
+        cache.asMap().values().removeIf(entry -> ObjUtil.equals(entry.dataSourceId, dataSourceId));
     }
 
     /**

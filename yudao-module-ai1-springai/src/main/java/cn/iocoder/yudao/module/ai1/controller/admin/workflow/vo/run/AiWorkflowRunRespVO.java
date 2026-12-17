@@ -20,6 +20,9 @@ public class AiWorkflowRunRespVO {
     @Schema(description = "工作流名称；工作流已删除时为空", example = "售后问答")
     private String workflowName;
 
+    @Schema(description = "版本号：正式运行使用的工作流版本；为空表示草稿调试", example = "3")
+    private Integer version;
+
     @Schema(description = "状态，参见 AiWorkflowRunStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer status;
 

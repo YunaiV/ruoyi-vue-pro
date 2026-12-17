@@ -33,7 +33,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 public class AdminServerConfiguration {
 
     @Value("${spring.boot.admin.context-path:''}")
-    private String adminSeverContextPath;
+    private String adminServerContextPath;
 
     @Value("${spring.boot.admin.client.username:admin}")
     private String username;
@@ -69,31 +69,31 @@ public class AdminServerConfiguration {
         // 登录成功后的处理器
         SavedRequestAwareAuthenticationSuccessHandler successHandler = new SavedRequestAwareAuthenticationSuccessHandler();
         successHandler.setTargetUrlParameter("redirectTo");
-        successHandler.setDefaultTargetUrl(adminSeverContextPath + "/");
+        successHandler.setDefaultTargetUrl(adminServerContextPath + "/");
 
         // 配置 HttpSecurity 对象
         httpSecurity
                 // 仅匹配 Admin Server 的路径
-                .securityMatcher(adminSeverContextPath + "/**")
+                .securityMatcher(adminServerContextPath + "/**")
                 // 使用独立的 UserDetailsManager
                 .userDetailsService(adminUserDetailsManager)
                 // 授权配置
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(adminSeverContextPath + "/assets/**").permitAll() // 静态资源允许匿名访问
-                        .requestMatchers(adminSeverContextPath + "/login").permitAll() // 登录页面允许匿名访问
+                        .requestMatchers(adminServerContextPath + "/assets/**").permitAll() // 静态资源允许匿名访问
+                        .requestMatchers(adminServerContextPath + "/login").permitAll() // 登录页面允许匿名访问
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll() // 异步请求允许
                         .anyRequest().authenticated() // 其他请求需要认证
                 )
                 // 表单登录配置（用于 Admin UI 访问）
                 .formLogin(form -> form
-                        .loginPage(adminSeverContextPath + "/login")
+                        .loginPage(adminServerContextPath + "/login")
                         .successHandler(successHandler)
                         .permitAll()
                 )
                 // 登出配置
                 .logout(logout -> logout
-                        .logoutUrl(adminSeverContextPath + "/logout")
-                        .logoutSuccessUrl(adminSeverContextPath + "/login")
+                        .logoutUrl(adminServerContextPath + "/logout")
+                        .logoutSuccessUrl(adminServerContextPath + "/login")
                 )
                 // HTTP Basic 认证（用于 Admin Client 注册）
                 .httpBasic(Customizer.withDefaults())
@@ -101,8 +101,8 @@ public class AdminServerConfiguration {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .ignoringRequestMatchers(
-                                adminSeverContextPath + "/instances", // Admin Client 注册端点忽略 CSRF
-                                adminSeverContextPath + "/actuator/**" // Actuator 端点忽略 CSRF
+                                adminServerContextPath + "/instances", // Admin Client 注册端点忽略 CSRF
+                                adminServerContextPath + "/actuator/**" // Actuator 端点忽略 CSRF
                         )
                 )
                 .headers(headers -> headers

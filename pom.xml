@@ -33,6 +33,8 @@
 <!--        <module>yudao-module-im</module>-->
 <!-- 请参考 https://doc.iocoder.cn/ai/build/ 文档，启动 AI Agent 平台（SpringAI）！！！ -->
 <!--        <module>yudao-module-ai1-springai</module>-->
+<!--        <module>yudao-module-ai1-langchain4j</module>-->
+<!--        <module>yudao-module-ai1-agentscope</module>-->
     </modules>
 
     <name>${project.artifactId}</name>

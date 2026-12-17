@@ -5,11 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-/**
- * AI 音乐生成歌词 Request VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 音乐生成歌词 Request VO")
 @Data
 public class AiMusicLyricReqVO {

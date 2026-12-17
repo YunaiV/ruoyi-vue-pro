@@ -1,67 +1,89 @@
 import type { PageParam, PageResult } from '@/http/types'
 import { http } from '@/http/http'
 
-/** 学生联系人信息 */
+/** 学生分页 Request VO */
+export interface InfraStudentPageReqVO extends PageParam {
+  name?: string // 名字
+  birthday?: string // 出生日期
+  sex?: number // 性别
+  enabled?: boolean // 是否有效
+  createTime?: string[] // 创建时间
+}
+
+/** 学生新增/修改 Request VO */
+export interface InfraStudentSaveReqVO {
+  id?: number // 编号
+  name: string // 名字
+  description: string // 简介
+  birthday: number // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video: string // 附件
+  memo: string // 备注
+}
+
+/** 学生 Response VO */
+export interface InfraStudentRespVO {
+  id: number // 编号
+  name: string // 名字
+  description: string // 简介
+  birthday: number // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video: string // 附件
+  memo: string // 备注
+  createTime?: number // 创建时间
+}
+
+/** 学生联系人（后端直接使用 InfraStudentContactDO） */
 export interface StudentContact {
-  id?: number
-  studentId: number
-  name: string
-  description: string
-  birthday: number
-  sex: number
-  enabled: boolean
-  avatar: string
-  video?: string
-  memo: string
-  createTime?: number
+  id?: number // 编号
+  studentId: number // 学生编号
+  name: string // 名字
+  description: string // 简介
+  birthday: number // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video?: string // 附件
+  memo: string // 备注
+  createTime?: number // 创建时间
 }
 
-/** 学生班主任信息 */
+/** 学生班主任（后端直接使用 InfraStudentTeacherDO） */
 export interface StudentTeacher {
-  id?: number
-  studentId: number
-  name: string
-  description: string
-  birthday: number
-  sex: number
-  enabled: boolean
-  avatar: string
-  video?: string
-  memo: string
-  createTime?: number
+  id?: number // 编号
+  studentId: number // 学生编号
+  name: string // 名字
+  description: string // 简介
+  birthday: number // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video?: string // 附件
+  memo: string // 备注
+  createTime?: number // 创建时间
 }
 
-/** 学生信息 */
-export interface Student {
-  id?: number
-  name: string
-  description: string
-  birthday: number
-  sex: number
-  enabled: boolean
-  avatar: string
-  video: string
-  memo: string
-  createTime?: number
+/** 查询学生分页 */
+export function getStudentPage(params: InfraStudentPageReqVO) {
+  return http.get<PageResult<InfraStudentRespVO>>('/infra/student/page', params)
 }
 
-/** 获取学生分页列表 */
-export function getStudentPage(params: PageParam) {
-  return http.get<PageResult<Student>>('/infra/student/page', params)
-}
-
-/** 获取学生详情 */
+/** 查询学生 */
 export function getStudent(id: number) {
-  return http.get<Student>(`/infra/student/get?id=${id}`)
+  return http.get<InfraStudentRespVO>(`/infra/student/get?id=${id}`)
 }
 
-/** 创建学生 */
-export function createStudent(data: Student) {
+/** 新增学生 */
+export function createStudent(data: InfraStudentSaveReqVO) {
   return http.post<number>('/infra/student/create', data)
 }
 
 /** 更新学生 */
-export function updateStudent(data: Student) {
+export function updateStudent(data: InfraStudentSaveReqVO) {
   return http.put<boolean>('/infra/student/update', data)
 }
 
@@ -70,19 +92,17 @@ export function deleteStudent(id: number) {
   return http.delete<boolean>(`/infra/student/delete?id=${id}`)
 }
 
-// ==================== 子表：学生联系人 ====================
-
-/** 获取学生联系人分页列表 */
+/** 查询学生联系人分页 */
 export function getStudentContactPage(params: PageParam & { studentId: number }) {
   return http.get<PageResult<StudentContact>>('/infra/student/student-contact/page', params)
 }
 
-/** 获取学生联系人详情 */
+/** 查询学生联系人 */
 export function getStudentContact(id: number) {
   return http.get<StudentContact>(`/infra/student/student-contact/get?id=${id}`)
 }
 
-/** 创建学生联系人 */
+/** 新增学生联系人 */
 export function createStudentContact(data: StudentContact) {
   return http.post<number>('/infra/student/student-contact/create', data)
 }
@@ -97,19 +117,17 @@ export function deleteStudentContact(id: number) {
   return http.delete<boolean>(`/infra/student/student-contact/delete?id=${id}`)
 }
 
-// ==================== 子表：学生班主任 ====================
-
-/** 获取学生班主任分页列表 */
+/** 查询学生班主任分页 */
 export function getStudentTeacherPage(params: PageParam & { studentId: number }) {
   return http.get<PageResult<StudentTeacher>>('/infra/student/student-teacher/page', params)
 }
 
-/** 获取学生班主任详情 */
+/** 查询学生班主任 */
 export function getStudentTeacher(id: number) {
   return http.get<StudentTeacher>(`/infra/student/student-teacher/get?id=${id}`)
 }
 
-/** 创建学生班主任 */
+/** 新增学生班主任 */
 export function createStudentTeacher(data: StudentTeacher) {
   return http.post<number>('/infra/student/student-teacher/create', data)
 }

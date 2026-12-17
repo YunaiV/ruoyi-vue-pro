@@ -2,10 +2,15 @@ package cn.iocoder.yudao.module.ai1.tool;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
+import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Data;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.part.MessagePart;
@@ -19,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-// TODO @AI：jdk8 兼容性；
 /**
  * AI 工具上下文：一次回复内所有工具共享
  *
@@ -63,6 +67,11 @@ public class AiToolContext {
      * 分块更新：call_agent 创建子会话后，把子会话写到执行中的 tool 分块，供下钻与停止
      */
     private final PartUpdater partUpdater;
+    /**
+     * 是否可以请求用户确认工具调用：用户会话为 true；没有用户可以确认的场景（子 Agent、工作流的 Agent 节点）为 false，
+     * 这时需要确认的工具不执行，见 {@link AiToolConfirmGate}
+     */
+    private final boolean toolConfirmEnabled;
 
     /**
      * 子 Agent 嵌套深度：用户会话为 0，子会话逐层加 1
@@ -80,6 +89,20 @@ public class AiToolContext {
      * 本次执行的沙箱：Agent 绑定沙箱配置、且执行前已确保容器就绪时有值；未绑定或本次不可用时为空
      */
     private final AiSandboxRuntimeBO sandbox;
+    /**
+     * 本条回复的 Hook 链：Agent 没有选用 Hook 时是空链
+     */
+    @Builder.Default
+    private final AiAgentHookChain hookChain = AiAgentHookChain.EMPTY;
+    /**
+     * 最大迭代轮数：一条回复里工具循环的轮数上限，一轮是模型的一次工具调用请求及其执行；0 表示不限制
+     */
+    private final int maxIterations;
+    /**
+     * 已开始的工具循环轮数：每批工具执行之前加一
+     */
+    @Builder.Default
+    private final AtomicInteger iteration = new AtomicInteger();
 
     /**
      * 按工具名统计的调用次数，用于单个工具的每条回复上限
@@ -91,6 +114,11 @@ public class AiToolContext {
      */
     @Builder.Default
     private final Map<String, String> toolTitles = new ConcurrentHashMap<>();
+    /**
+     * 调用前需要用户确认的工具名，由各工具提供者登记；未登记的工具直接执行
+     */
+    @Builder.Default
+    private final Set<String> confirmToolNames = ConcurrentHashMap.newKeySet();
 
     /**
      * 当前这批工具调用：模型响应中的原始调用（编号、名称、入参），在执行这批工具之前由
@@ -113,16 +141,21 @@ public class AiToolContext {
     private final AtomicReference<List<AiSessionMessageDO.ResponsesItem>> completedResponsesItems =
             new AtomicReference<>(Collections.emptyList());
     /**
-     * 工具交给记录器的结构化数据（提问、计划清单）：工具在执行线程内写入，
+     * 工具交给记录器的结构化数据（提问、任务清单）：工具在执行线程内写入，
      * {@link AiToolCallbackRecorder} 登记成功时随分块一起保存，执行结束后清除
      */
     @Builder.Default
     private final ThreadLocal<AiSessionMessageDO.ToolCall> toolCallData = new ThreadLocal<>();
     /**
-     * 本轮是否已登记待回答的提问：InterruptAdvisor 据此在下一次模型请求之前结束本轮
+     * 本轮是否已登记待回答的提问、待确认的工具调用：InterruptAdvisor 据此在下一次模型请求之前结束本轮
      */
     @Builder.Default
     private final AtomicBoolean askPending = new AtomicBoolean();
+    /**
+     * 续接时用户已允许的工具名：续接任务执行这次调用之前写入，{@link AiToolConfirmGate} 取出后不再确认，只生效一次
+     */
+    @Builder.Default
+    private final AtomicReference<String> approvedToolName = new AtomicReference<>();
     /**
      * 当前执行中的 tool 分块编号：由 {@link AiToolCallbackRecorder} 在执行线程内写入，执行结束后清除
      */
@@ -133,6 +166,39 @@ public class AiToolContext {
      */
     @Builder.Default
     private final Set<String> claimedToolCallIds = ConcurrentHashMap.newKeySet();
+
+    /**
+     * 当前这批工具是否已超出最大迭代轮数：超出后工具不再执行，由模型基于已有结果收尾
+     *
+     * @return 是否超出
+     */
+    public boolean isIterationExceeded() {
+        return maxIterations > 0 && iteration.get() > maxIterations;
+    }
+
+    /**
+     * 下一次模型请求生效的工具选择策略：一般是 Agent 的配置；
+     * 配置为「必须使用 / 指定工具」且已达最大迭代轮数时改为「不使用」，让模型基于已有结果收尾，避免无法结束
+     *
+     * @return 工具选择策略，可为空（按自动）
+     */
+    public Integer getToolChoiceStrategy() {
+        Integer strategy = agent != null ? agent.getToolChoiceStrategy() : null;
+        boolean forced = AiToolChoiceStrategyEnum.isRequired(strategy) || AiToolChoiceStrategyEnum.isSpecific(strategy);
+        if (forced && maxIterations > 0 && iteration.get() >= maxIterations) {
+            return AiToolChoiceStrategyEnum.NONE.getStrategy();
+        }
+        return strategy;
+    }
+
+    /**
+     * 工具选择策略为「指定工具」时的工具名称
+     *
+     * @return 工具名称，可为空
+     */
+    public String getToolChoiceName() {
+        return agent != null ? agent.getToolChoiceName() : null;
+    }
 
     /**
      * 递增并返回指定工具在本条回复中的调用次数
@@ -162,6 +228,17 @@ public class AiToolContext {
      */
     public boolean isAskPending() {
         return askPending.get();
+    }
+
+    /**
+     * 取出续接时用户已允许的工具名：与指定工具名一致时清除并返回 true；按内容比较，工具名可能来自不同的字符串实例
+     *
+     * @param toolName 工具名
+     * @return 是否为用户已允许的这次调用
+     */
+    public boolean takeApprovedToolName(String toolName) {
+        return toolName != null && toolName.equals(
+                approvedToolName.getAndUpdate(value -> toolName.equals(value) ? null : value));
     }
 
     /**
@@ -224,8 +301,18 @@ public class AiToolContext {
      * @param content      分块内容
      * @param score        相似度
      */
-    public record ChunkRef(Long id, Long knowledgeId, Long documentId, String documentName,
-                            String content, Double score) {
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ChunkRef {
+
+        private Long id;
+        private Long knowledgeId;
+        private Long documentId;
+        private String documentName;
+        private String content;
+        private Double score;
+
     }
 
     /**

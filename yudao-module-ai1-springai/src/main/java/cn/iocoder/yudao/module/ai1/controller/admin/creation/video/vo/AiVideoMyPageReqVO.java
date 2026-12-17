@@ -6,9 +6,6 @@ import cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 视频【我的】分页 Request VO")
 @Data
 public class AiVideoMyPageReqVO extends PageParam {

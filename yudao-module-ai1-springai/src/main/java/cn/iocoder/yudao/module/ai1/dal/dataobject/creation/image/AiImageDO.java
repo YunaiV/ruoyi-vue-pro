@@ -13,7 +13,7 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -56,7 +56,7 @@ public class AiImageDO extends BaseDO {
     /**
      * 输入图片：参考图、融图、换脸、cref、sref、蒙版
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private List<InputImage> inputImages;
 
     /**
@@ -134,21 +134,21 @@ public class AiImageDO extends BaseDO {
      *
      * 只用于 OpenAI、通义、硅基、Stability 等通用模型
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private Options options;
     /**
      * Midjourney 的绘制参数
      *
      * 只用于 platform = {@link AiPlatformEnum#MIDJOURNEY}
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private MidjourneyOptions midjourneyOptions;
     /**
      * Seedream 的绘制参数
      *
      * 只用于 platform = {@link AiPlatformEnum#BYTEDANCE}
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private SeedreamOptions seedreamOptions;
 
     /**

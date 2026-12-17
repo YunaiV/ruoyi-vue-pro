@@ -32,7 +32,13 @@ public enum BpmUserTaskTimeoutHandlerTypeEnum implements ArrayValuable<Integer> 
      */
     AUTO_JUMP(4, "自动跳转");
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmUserTaskTimeoutHandlerTypeEnum::getType).toArray(Integer[]::new);

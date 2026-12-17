@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.client.s3;
 
+import cn.hutool.core.io.IoUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -54,16 +55,15 @@ public class S3FileClientStreamTest {
             RequestBody body = invocation.getArgument(1);
             requestRef.set(invocation.getArgument(0));
             // SDK 计算签名或校验和、发送时会多次读取请求体，每次都要得到完整内容
-            body.contentStreamProvider().newStream().readAllBytes();
+            IoUtil.readBytes(body.contentStreamProvider().newStream(), false);
             try (InputStream input = body.contentStreamProvider().newStream()) {
-                uploaded.set(input.readAllBytes());
+                uploaded.set(IoUtil.readBytes(input, false));
             }
             return PutObjectResponse.builder().build();
         });
 
         // 调用
         String url = fileClient.upload(new ByteArrayInputStream(content), content.length, "docs/a.txt", "text/plain");
-
         // 断言：按实际长度上传完整内容，不走字节数组上传
         assertEquals("https://static.iocoder.cn/docs/a.txt", url);
         assertArrayEquals(content, uploaded.get());
@@ -119,9 +119,8 @@ public class S3FileClientStreamTest {
         // 调用
         try (InputStream input = fileClient.getStream("docs/a.txt")) {
             assertSame(response, input);
-            assertArrayEquals(new byte[]{1, 2}, input.readAllBytes());
+            assertArrayEquals(new byte[]{1, 2}, IoUtil.readBytes(input, false));
         }
-
         // 断言：调用方关闭时释放 SDK 响应流
         verify(content).close();
     }

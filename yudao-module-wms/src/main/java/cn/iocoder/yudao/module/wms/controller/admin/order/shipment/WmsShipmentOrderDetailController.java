@@ -47,7 +47,7 @@ public class WmsShipmentOrderDetailController {
     private WmsWarehouseService warehouseService;
 
     @GetMapping("/list-by-order-id")
-    @Operation(summary = "获得出库单明细列表")
+    @Operation(summary = "查询出库单明细列表")
     @Parameter(name = "orderId", description = "出库单编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:shipment-order:query')")
     public CommonResult<List<WmsShipmentOrderDetailRespVO>> getShipmentOrderDetailListByOrderId(

@@ -6,7 +6,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.AiAsrUtils;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import tools.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.transcription.AudioTranscription;
@@ -68,9 +68,9 @@ public class BaiduTranscriptionModel implements TranscriptionModel {
         this.apiKey = apiKey;
         this.devPid = Integer.parseInt(devPid);
         this.timeout = timeout;
-        this.webClient = AiSpeechUtils.buildWebClient(
+        this.webClient = AiTextToSpeechUtils.buildWebClient(
                 StrUtil.removeSuffix(StrUtil.blankToDefault(baseUrl, DEFAULT_BASE_URL), "/"),
-                AiSpeechUtils.MAX_JSON_SIZE, headers -> {
+                AiTextToSpeechUtils.MAX_JSON_SIZE, headers -> {
                     headers.setContentType(MediaType.APPLICATION_JSON);
                     headers.setBearerAuth(apiKey);
                 });
@@ -94,11 +94,11 @@ public class BaiduTranscriptionModel implements TranscriptionModel {
                 .put("speech", Base64.encode(audio))
                 .put("len", audio.length)
                 .build();
-        AiSpeechUtils.HttpResult result = AiSpeechUtils.exchange(webClient.post().uri(PATH).bodyValue(body),
+        AiTextToSpeechUtils.HttpResult result = AiTextToSpeechUtils.exchange(webClient.post().uri(PATH).bodyValue(body),
                 timeout, "百度语音识别");
 
         // 3. 解析：err_no 为 0 时，result 为识别结果
-        JsonNode root = AiSpeechUtils.parseJson(result.getBody());
+        JsonNode root = AiTextToSpeechUtils.parseJson(result.getBody());
         JsonNode text = root != null ? root.path("result").path(0) : null;
         if (!result.is2xx() || root == null || root.path("err_no").asInt(-1) != 0 || text == null || !text.isTextual()) {
             String message = root != null ? StrUtil.format("{} {}",
@@ -107,7 +107,7 @@ public class BaiduTranscriptionModel implements TranscriptionModel {
                     : "返回格式不正确";
             log.warn("[BaiduTranscription][识别失败，HTTP {}]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("百度语音识别失败（HTTP {}）：{}",
-                    result.getStatus(), AiSpeechUtils.sanitize(message, apiKey)));
+                    result.getStatus(), AiTextToSpeechUtils.sanitize(message, apiKey)));
         }
         return new AudioTranscriptionResponse(new AudioTranscription(text.asText()));
     }

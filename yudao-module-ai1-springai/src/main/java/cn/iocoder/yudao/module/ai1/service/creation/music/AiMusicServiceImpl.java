@@ -26,7 +26,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
-import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
+import cn.iocoder.yudao.module.ai1.util.AiFileTypeUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
@@ -186,7 +186,7 @@ public class AiMusicServiceImpl implements AiMusicService {
         // 1.1 校验音频：按文件内容识别类型，只接受 mp3、wav；私有存储时使用预签名地址
         String accessUrl = fileApi.presignGetUrlQuietly(reqVO.getFileUrl());
         byte[] content = HttpUtil.downloadBytes(accessUrl);
-        if (!UPLOAD_AUDIO_TYPES.contains(FileTypeUtils.getMineType(content))) {
+        if (!UPLOAD_AUDIO_TYPES.contains(AiFileTypeUtils.getMineType(content))) {
             throw exception(MUSIC_UPLOAD_FILE_INVALID);
         }
         // 1.2 校验模型与其当前密钥
@@ -373,7 +373,7 @@ public class AiMusicServiceImpl implements AiMusicService {
         validateMusicSuccess(validateMusicVisible(id, userId));
 
         // 2. 增加播放次数
-        musicMapper.updatePlayCountIncr(id);
+        musicMapper.updatePlayCountIncrById(id);
     }
 
     /**
@@ -612,7 +612,7 @@ public class AiMusicServiceImpl implements AiMusicService {
     @Transactional(rollbackFor = Exception.class)
     public void splitMusic(AiMusicDO music, List<SunoApi.Clip> clips) {
         // 1. 占位行更新为第 1 首：影响 0 行，说明已被其它执行者拆分，整体跳过
-        int updated = musicMapper.updateByIdAndUnsplit(music.getId(), AiMusicStatusEnum.IN_PROGRESS.getStatus(),
+        int updated = musicMapper.updateByIdAndStatusAndUnsplit(music.getId(), AiMusicStatusEnum.IN_PROGRESS.getStatus(),
                 buildClipMusic(new AiMusicDO(), clips.get(0)));
         if (updated == 0) {
             log.info("[splitMusic][music({}) 已被拆分，跳过]", music.getId());

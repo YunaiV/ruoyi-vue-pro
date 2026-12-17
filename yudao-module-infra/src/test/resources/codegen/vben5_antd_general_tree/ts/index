@@ -1,43 +1,53 @@
-
 import { requestClient } from '#/api/request';
 
-export namespace CategoryApi {
-    /** 分类信息 */
-  export interface Category {
-            id: number; // 编号
-            name?: string; // 名字
-            parentId?: number; // 父编号
-      children?: Category[];
-      }
+/** 分类列表 Request VO */
+export interface InfraCategoryListReqVO {
+  name?: string; // 名字
+}
+
+/** 分类新增/修改 Request VO */
+export interface InfraCategorySaveReqVO {
+  id?: number; // 编号
+  name: string; // 名字
+  parentId: number; // 父编号
+}
+
+/** 分类 Response VO */
+export interface InfraCategoryRespVO {
+  id: number; // 编号
+  name: string; // 名字
+  parentId: number; // 父编号
+  children?: InfraCategoryRespVO[]; // 子节点，前端构建树使用
 }
 
 /** 查询分类列表 */
-export function getCategoryList(params: any) {
-  return requestClient.get<CategoryApi.Category[]>('/infra/category/list', { params });
+export function getCategoryList(params?: InfraCategoryListReqVO) {
+  return requestClient.get<InfraCategoryRespVO[]>('/infra/category/list', {
+    params,
+  });
 }
 
-/** 查询分类详情 */
+/** 查询分类 */
 export function getCategory(id: number) {
-  return requestClient.get<CategoryApi.Category>(`/infra/category/get?id=${id}`);
+  return requestClient.get<InfraCategoryRespVO>(`/infra/category/get?id=${id}`);
 }
 
 /** 新增分类 */
-export function createCategory(data: CategoryApi.Category) {
-  return requestClient.post('/infra/category/create', data);
+export function createCategory(data: InfraCategorySaveReqVO) {
+  return requestClient.post<number>('/infra/category/create', data);
 }
 
-/** 修改分类 */
-export function updateCategory(data: CategoryApi.Category) {
-  return requestClient.put('/infra/category/update', data);
+/** 更新分类 */
+export function updateCategory(data: InfraCategorySaveReqVO) {
+  return requestClient.put<boolean>('/infra/category/update', data);
 }
 
 /** 删除分类 */
 export function deleteCategory(id: number) {
-  return requestClient.delete(`/infra/category/delete?id=${id}`);
+  return requestClient.delete<boolean>(`/infra/category/delete?id=${id}`);
 }
 
-
-/** 导出分类 */
-export function exportCategory(params: any) {
+/** 导出分类 Excel */
+export function exportCategory(params: InfraCategoryListReqVO) {
   return requestClient.download('/infra/category/export-excel', { params });
 }

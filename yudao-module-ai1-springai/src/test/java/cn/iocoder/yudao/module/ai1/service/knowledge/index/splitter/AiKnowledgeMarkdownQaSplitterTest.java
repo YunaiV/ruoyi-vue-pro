@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter;
 
+import cn.hutool.core.util.StrUtil;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -18,12 +20,10 @@ public class AiKnowledgeMarkdownQaSplitterTest {
 
     @Test
     public void testSplitText_empty() {
-        // 准备参数
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
 
-        // 调用，并断言
-        assertEquals(List.of(), splitter.splitText(null));
-        assertEquals(List.of(), splitter.splitText(""));
+        assertEquals(ImmutableList.of(), splitter.splitText(null));
+        assertEquals(ImmutableList.of(), splitter.splitText(""));
     }
 
     @Test
@@ -35,17 +35,17 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         // 调用
         List<String> result = splitter.splitText(text);
         // 断言
-        assertEquals(List.of("一二三四五\n\n六七八九十", "甲乙丙"), result);
+        assertEquals(ImmutableList.of("一二三四五\n\n六七八九十", "甲乙丙"), result);
     }
 
     @Test
     public void testSplitText_englishTokenEstimate() {
-        // 准备参数：英文 1 单词 ≈ 1.3 Token，“hello world”、“foo bar” 各约 2 Token
+        // 英文 1 单词 ≈ 1.3 Token，“hello world”、“foo bar” 各约 2 Token
         String text = "hello world\n\nfoo bar";
 
-        // 调用，并断言：上限 4 时合并，上限 3 时分开
-        assertEquals(List.of(text), new AiKnowledgeMarkdownQaSplitter(4).splitText(text));
-        assertEquals(List.of("hello world", "foo bar"), new AiKnowledgeMarkdownQaSplitter(3).splitText(text));
+        // 上限 4 时合并，上限 3 时分开
+        assertEquals(ImmutableList.of(text), new AiKnowledgeMarkdownQaSplitter(4).splitText(text));
+        assertEquals(ImmutableList.of("hello world", "foo bar"), new AiKnowledgeMarkdownQaSplitter(3).splitText(text));
     }
 
     // ========== 标题识别 ==========
@@ -59,7 +59,7 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         // 调用
         List<String> result = splitter.splitText(text);
         // 断言：首个二级标题之前的内容作为前导块保留
-        assertEquals(List.of("# 一级标题", "## 问题一\n### 小节\n答案一", "## 问题二\n答案二"), result);
+        assertEquals(ImmutableList.of("# 一级标题", "## 问题一\n### 小节\n答案一", "## 问题二\n答案二"), result);
     }
 
     @Test
@@ -70,7 +70,7 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         // 调用
         List<String> result = splitter.splitText("前言：本文档说明\n\n## 问题一\n答案一\n## 问题二\n答案二");
         // 断言
-        assertEquals(List.of("前言：本文档说明", "## 问题一\n答案一", "## 问题二\n答案二"), result);
+        assertEquals(ImmutableList.of("前言：本文档说明", "## 问题一\n答案一", "## 问题二\n答案二"), result);
     }
 
     @Test
@@ -82,7 +82,7 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         // 调用
         List<String> result = splitter.splitText("##\r\n正文\r\n\r\n" + question);
         // 断言：前面的 “##” 行与正文一起作为前导块保留
-        assertEquals(List.of("##\r\n正文", question), result);
+        assertEquals(ImmutableList.of("##\r\n正文", question), result);
     }
 
     @Test
@@ -95,36 +95,36 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         // 调用
         List<String> result = splitter.splitText(first + "\n" + second);
         // 断言：NBSP 行留在上一个答案中
-        assertEquals(List.of(first, second), result);
+        assertEquals(ImmutableList.of(first, second), result);
     }
 
     @Test
     public void testSplitText_trailingHeadingWithoutNewline() {
-        // 准备参数：文件末尾的标题行没有换行
+        // 文件末尾的标题行没有换行
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
 
-        // 调用，并断言：识别为标题，不能把标题行同时当成答案重复输出
-        assertEquals(List.of("## 问题一\n答案一", "## 末尾问题"), splitter.splitText("## 问题一\n答案一\n## 末尾问题"));
-        assertEquals(List.of("## 唯一问题"), splitter.splitText("## 唯一问题"));
+        // 识别为标题，不能把标题行同时当成答案重复输出
+        assertEquals(ImmutableList.of("## 问题一\n答案一", "## 末尾问题"), splitter.splitText("## 问题一\n答案一\n## 末尾问题"));
+        assertEquals(ImmutableList.of("## 唯一问题"), splitter.splitText("## 唯一问题"));
     }
 
     @Test
     public void testSplitText_longSeparatorRun() {
         // 准备参数：标题后超长的空格、制表符
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
-        String text = "##" + " \t".repeat(50_000) + "问题\r\n答案";
+        String text = "##" + StrUtil.repeat(" \t", 50_000) + "问题\r\n答案";
 
         // 调用
         List<String> result = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> splitter.splitText(text));
         // 断言：线性时间完成，不发生回溯
-        assertEquals(List.of(text), result);
+        assertEquals(ImmutableList.of(text), result);
     }
 
     @Test
     public void testSplitText_longBareHeadingLinesNotHeading() {
         // 准备参数：大量没有分隔符的 ## 行，以及 NBSP 分隔的长行，都不应识别为标题
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100_000);
-        String body = "##\n".repeat(20_000) + "##\u00A0" + "\u00A0".repeat(50_000) + "正文";
+        String body = StrUtil.repeat("##\n", 20_000) + "##\u00A0" + StrUtil.repeat("\u00A0", 50_000) + "正文";
         String text = body + "\n## 问题\n答案";
 
         // 调用
@@ -148,7 +148,7 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         // 调用
         List<String> result = splitter.splitText(text);
         // 断言：每个片段都带上去除前导空白的问题
-        assertEquals(List.of("## 问题\n" + paragraph1, "## 问题\n" + paragraph2), result);
+        assertEquals(ImmutableList.of("## 问题\n" + paragraph1, "## 问题\n" + paragraph2), result);
     }
 
     @Test
@@ -160,7 +160,7 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         // 调用
         List<String> result = splitter.splitText("## 问题\n" + answer);
         // 断言：句末标点保留在句子中
-        assertEquals(List.of("## 问题\n一二三四五六七八九十。甲乙丙丁戊己！",
+        assertEquals(ImmutableList.of("## 问题\n一二三四五六七八九十。甲乙丙丁戊己！",
                 "## 问题\n子丑寅卯辰巳午未申酉？春夏秋冬。"), result);
     }
 
@@ -189,8 +189,8 @@ public class AiKnowledgeMarkdownQaSplitterTest {
     public void testSplitText_overlongQuestionStillWithinLimit() {
         // 准备参数：标题本身（200 字）远超 chunkSize = 40
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(40);
-        String question = "问".repeat(200);
-        String answer = "一二三四五六七八九十".repeat(10) + "\n\n" + "甲乙丙丁戊己庚辛壬癸".repeat(3);
+        String question = StrUtil.repeat("问", 200);
+        String answer = StrUtil.repeat("一二三四五六七八九十", 10) + "\n\n" + StrUtil.repeat("甲乙丙丁戊己庚辛壬癸", 3);
 
         // 调用
         List<String> result = assertTimeoutPreemptively(Duration.ofSeconds(5),
@@ -213,7 +213,7 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(40);
 
         // 调用
-        List<String> result = splitter.splitText("## " + "问".repeat(200));
+        List<String> result = splitter.splitText("## " + StrUtil.repeat("问", 200));
         // 断言：只有超长标题、没有正文时，仅保留截断后的标题
         assertEquals(1, result.size());
         assertTrue(estimateChinese(result.get(0)) <= 40);

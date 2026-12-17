@@ -37,7 +37,7 @@ public class PostParseFunction implements IParseFunction {
         // 获取岗位信息
         PostDO post = postService.getPost(Convert.toLong(value));
         if (post == null) {
-            log.warn("[apply][获取岗位{{}}为空", value);
+            log.warn("[apply][postId({}) 岗位不存在]", value);
             return "";
         }
         return post.getName();

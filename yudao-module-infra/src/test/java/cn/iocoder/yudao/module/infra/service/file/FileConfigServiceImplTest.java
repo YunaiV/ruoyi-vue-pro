@@ -100,7 +100,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         fileConfigService.updateFileConfig(reqVO);
-        // 校验是否更新正确
+        // 断言
         FileConfigDO fileConfig = fileConfigMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, fileConfig, "config");
         assertEquals("/yunai2", ((LocalFileClientConfig) fileConfig.getConfig()).getBasePath());
@@ -156,7 +156,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FileConfigSaveReqVO reqVO = randomPojo(FileConfigSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> fileConfigService.updateFileConfig(reqVO), FILE_CONFIG_NOT_EXISTS);
     }
 
@@ -170,7 +170,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         fileConfigService.updateFileConfigMaster(dbFileConfig.getId());
-        // 断言数据
+        // 断言
         assertTrue(fileConfigMapper.selectById(dbFileConfig.getId()).getMaster());
         assertFalse(fileConfigMapper.selectById(masterFileConfig.getId()).getMaster());
         // 验证 cache
@@ -179,7 +179,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateFileConfigMaster_notExists() {
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> fileConfigService.updateFileConfigMaster(randomLongId()), FILE_CONFIG_NOT_EXISTS);
     }
 
@@ -193,7 +193,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         fileConfigService.deleteFileConfig(id);
-        // 校验数据不存在了
+        // 断言
         assertNull(fileConfigMapper.selectById(id));
         // 验证 cache
         assertNull(fileConfigService.getClientCache().getIfPresent(id));
@@ -204,7 +204,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> fileConfigService.deleteFileConfig(id), FILE_CONFIG_NOT_EXISTS);
     }
 
@@ -216,7 +216,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = dbFileConfig.getId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> fileConfigService.deleteFileConfig(id), FILE_CONFIG_DELETE_FAIL_MASTER);
     }
 
@@ -250,13 +250,13 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testFileConfig() throws Exception {
+    public void testTestFileConfig() throws Exception {
         // mock 数据
         FileConfigDO dbFileConfig = randomFileConfigDO().setMaster(false);
         fileConfigMapper.insert(dbFileConfig);// @Sql: 先插入出一条存在的数据
         // 准备参数
         Long id = dbFileConfig.getId();
-        // mock 获得 Client
+        // mock 方法（client）
         FileClient fileClient = mock(FileClient.class);
         when(fileClientFactory.getFileClient(eq(id))).thenReturn(fileClient);
         when(fileClient.upload(any(), any(), any())).thenReturn("https://www.iocoder.cn");
@@ -284,7 +284,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         fileConfigMapper.insert(fileConfig);
         // 准备参数
         Long id = fileConfig.getId();
-        // mock 获得 Client
+        // mock 方法（client）
         FileClient fileClient = new LocalFileClient(id, new LocalFileClientConfig());
         when(fileClientFactory.getFileClient(eq(id))).thenReturn(fileClient);
 
@@ -302,7 +302,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         fileConfigMapper.insert(fileConfig);
         // 准备参数
         Long id = fileConfig.getId();
-        // mock 获得 Client
+        // mock 方法（client）
         FileClient fileClient = new LocalFileClient(id, new LocalFileClientConfig());
         when(fileClientFactory.getFileClient(eq(fileConfig.getId()))).thenReturn(fileClient);
 
@@ -324,7 +324,6 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
             Object parsedConfig = handler.parse(json);
             String legacyJson = json.replace(config.getClass().getName(), "legacy.package." + config.getClass().getSimpleName());
             Object legacyConfig = handler.parse(legacyJson);
-
             // 断言
             assertEquals(config.getClass().getName(), JsonUtils.parseObject(json, "@class", String.class));
             assertEquals(config.getClass(), parsedConfig.getClass());
@@ -342,8 +341,7 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> handler.parse(json));
-
-        // 断言
+        // 断言：未构造未注册的类型，异常信息不包含配置内容
         assertEquals(0, EmptyFileClientConfig.constructed);
         assertFalse(error.getMessage().contains("synthetic-secret"));
     }

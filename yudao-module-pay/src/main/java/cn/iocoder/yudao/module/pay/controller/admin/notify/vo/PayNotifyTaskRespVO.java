@@ -15,9 +15,9 @@ public class PayNotifyTaskRespVO {
     private Long appId;
 
     @Schema(description = "应用名称", example = "wx_pay")
-    private String  appName;
+    private String appName;
 
-    @Schema(description = "通知类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "通知类型，参见 PayNotifyTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Byte type;
 
     @Schema(description = "数据编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "6722")
@@ -32,7 +32,7 @@ public class PayNotifyTaskRespVO {
     @Schema(description = "商户转账编号", example = "26697")
     private String merchantTransferId;
 
-    @Schema(description = "通知状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "通知状态，参见 PayNotifyStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Byte status;
 
     @Schema(description = "下一次通知时间", requiredMode = Schema.RequiredMode.REQUIRED)

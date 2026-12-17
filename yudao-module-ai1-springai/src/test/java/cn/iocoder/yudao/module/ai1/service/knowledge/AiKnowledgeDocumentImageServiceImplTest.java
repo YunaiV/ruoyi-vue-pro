@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
@@ -318,7 +319,7 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         // 空
         assertEquals("", AiKnowledgeDocumentImageServiceImpl.buildChunkContent(new AiKnowledgeDocumentImageDO()));
         // 长度受限
-        String longOcr = "字".repeat(5000);
+        String longOcr = StrUtil.repeat("字", 5000);
         assertEquals(AiKnowledgeDocumentImageServiceImpl.IMAGE_CHUNK_MAX_LENGTH,
                 AiKnowledgeDocumentImageServiceImpl.buildChunkContent(new AiKnowledgeDocumentImageDO().setOcrText(longOcr)).length());
     }
@@ -337,7 +338,7 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, byChunks.size());
         assertTrue(imageService.getKnowledgeDocumentImageListByChunkIds(Collections.emptyList()).isEmpty());
 
-        imageService.updateKnowledgeDocumentImageChunkIdToNullByChunkIds(Collections.singletonList(500L));
+        imageService.updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(Collections.singletonList(500L));
 
         assertNull(imageMapper.selectById(images.get(0).getId()).getChunkId());
         assertEquals(501L, imageMapper.selectById(images.get(1).getId()).getChunkId());
@@ -345,17 +346,17 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteByDocumentId_andKnowledgeId() {
+    public void testDeleteKnowledgeDocumentImageListByDocumentId_andKnowledgeId() {
         imageService.saveKnowledgeDocumentImageList(knowledge(), document(), Arrays.asList(parsed(1), parsed(2)));
         AiKnowledgeDocumentDO other = new AiKnowledgeDocumentDO().setId(11L).setKnowledgeId(KNOWLEDGE_ID);
         imageService.saveKnowledgeDocumentImageList(knowledge(), other, Collections.singletonList(parsed(1)));
 
-        imageService.deleteKnowledgeDocumentImageByDocumentId(DOCUMENT_ID);
+        imageService.deleteKnowledgeDocumentImageListByDocumentId(DOCUMENT_ID);
 
         assertEquals(0, imageService.getKnowledgeDocumentImageCountByDocumentId(DOCUMENT_ID));
         assertEquals(1, imageService.getKnowledgeDocumentImageCountByDocumentId(11L));
 
-        imageService.deleteKnowledgeDocumentImageByKnowledgeId(KNOWLEDGE_ID);
+        imageService.deleteKnowledgeDocumentImageListByKnowledgeId(KNOWLEDGE_ID);
 
         assertEquals(0, imageService.getKnowledgeDocumentImageCountByDocumentId(11L));
     }

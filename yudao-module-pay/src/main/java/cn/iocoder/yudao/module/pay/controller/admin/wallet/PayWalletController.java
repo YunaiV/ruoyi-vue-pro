@@ -35,18 +35,18 @@ public class PayWalletController {
     private PayWalletService payWalletService;
 
     @GetMapping("/get")
+    @Operation(summary = "查询用户钱包")
     @PreAuthorize("@ss.hasPermission('pay:wallet:query')")
-    @Operation(summary = "获得用户钱包明细")
     public CommonResult<PayWalletRespVO> getWallet(PayWalletUserReqVO reqVO) {
         PayWalletDO wallet = payWalletService.getOrCreateWallet(reqVO.getUserId(), MEMBER.getValue());
         return success(PayWalletConvert.INSTANCE.convert02(wallet));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得会员钱包分页")
+    @Operation(summary = "查询会员钱包分页")
     @PreAuthorize("@ss.hasPermission('pay:wallet:query')")
-    public CommonResult<PageResult<PayWalletRespVO>> getWalletPage(@Valid PayWalletPageReqVO pageVO) {
-        PageResult<PayWalletDO> pageResult = payWalletService.getWalletPage(pageVO);
+    public CommonResult<PageResult<PayWalletRespVO>> getWalletPage(@Valid PayWalletPageReqVO pageReqVO) {
+        PageResult<PayWalletDO> pageResult = payWalletService.getWalletPage(pageReqVO);
         return success(PayWalletConvert.INSTANCE.convertPage(pageResult));
     }
 

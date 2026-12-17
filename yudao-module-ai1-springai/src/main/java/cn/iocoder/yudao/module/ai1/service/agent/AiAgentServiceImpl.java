@@ -18,19 +18,28 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.agent.AiAgentMapper;
 import cn.iocoder.yudao.module.ai1.enums.AiPermissionConstants;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiAgentModeEnum;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
+import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai1.service.mcp.AiMcpService;
+import cn.iocoder.yudao.module.ai1.service.tool.AiToolService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.hook.AiHookService;
+import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
+import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
+import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -39,6 +48,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -49,6 +59,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 
@@ -65,14 +76,13 @@ public class AiAgentServiceImpl implements AiAgentService {
     /**
      * 草稿生成的系统指令
      */
-    private static final String DRAFT_SYSTEM_PROMPT = """
-            你是 Agent 配置助手。请根据用户对 Agent 的描述，生成一份 Agent 配置草稿。
-            只输出一个 JSON 对象，不要输出解释或代码块围栏，字段如下：
-            - name：名称，不超过 20 个字
-            - description：一句话描述，不超过 100 个字
-            - welcomeMessage：欢迎语，不超过 100 个字
-            - presetQuestions：预设问题数组，3 到 5 条，每条不超过 30 个字
-            - systemPrompt：系统指令，包含角色定位、能力边界、回答风格与注意事项，使用 Markdown，不超过 1500 个字""";
+    private static final String DRAFT_SYSTEM_PROMPT = "你是 Agent 配置助手。请根据用户对 Agent 的描述，生成一份 Agent 配置草稿。\n"
+            + "只输出一个 JSON 对象，不要输出解释或代码块围栏，字段如下：\n"
+            + "- name：名称，不超过 20 个字\n"
+            + "- description：一句话描述，不超过 100 个字\n"
+            + "- welcomeMessage：欢迎语，不超过 100 个字\n"
+            + "- presetQuestions：预设问题数组，3 到 5 条，每条不超过 30 个字\n"
+            + "- systemPrompt：系统指令，包含角色定位、能力边界、回答风格与注意事项，使用 Markdown，不超过 1500 个字";
     /**
      * 草稿生成的温度
      */
@@ -92,11 +102,23 @@ public class AiAgentServiceImpl implements AiAgentService {
     @Resource
     private AiMcpService mcpService;
     @Resource
+    private AiToolService toolService;
+    @Resource
     private AiKnowledgeService knowledgeService;
     @Resource
     private AiRequestLogService requestLogService;
     @Resource
     private AiSandboxConfigService sandboxConfigService;
+    @Resource
+    private AiSensitiveWordConfigService sensitiveWordConfigService;
+    @Resource
+    private AiHookService hookService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖：工作流删除时要查询是否被 Agent 挂载
+    private AiWorkflowService workflowService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖：定时任务保存时要校验 Agent 可用
+    private AiAutomationService automationService;
 
     @Resource
     private PermissionCommonApi permissionApi;
@@ -105,8 +127,10 @@ public class AiAgentServiceImpl implements AiAgentService {
 
     @Override
     public void deleteAgent(Long id) {
-        // 1. 校验存在
+        // 1.1 校验存在
         validateAgentExists(id);
+        // 1.2 校验没有被定时任务使用
+        automationService.validateAgentNotUsed(id);
 
         // 2. 只删除 Agent
         agentMapper.deleteById(id);
@@ -125,7 +149,7 @@ public class AiAgentServiceImpl implements AiAgentService {
     public void updateAgentPublicStatus(Long id, Boolean publicStatus) {
         // 1. 校验存在；上架时重新校验绑定资源仍可用，且开启能力的绑定只能是已公开的资源（公开 Agent 不得绑定所有者的私有资源）
         AiAgentDO agent = validateAgentExists(id);
-        if (Boolean.TRUE.equals(publicStatus)) {
+        if (Boolean.TRUE.equals(publicStatus) && !AiAgentModeEnum.isA2a(agent.getAgentMode())) {
             validateAgentResourceList(null, agent);
             validateAgentPublicResourceList(null, agent);
         }
@@ -150,9 +174,14 @@ public class AiAgentServiceImpl implements AiAgentService {
 
     @Override
     public void updateAgentMy(AiAgentSaveReqVO updateReqVO, Long userId) {
-        // 1. 构建并校验：归属沿用原 Agent，资源按所有者校验
+        // 1.1 校验存在，且由该用户创建
         AiAgentDO existing = validateAgentEditable(updateReqVO.getId(), userId);
+        // 1.2 校验 Agent 类型：创建时选择，保存后不允许在本地 ReAct、远端 A2A 之间切换
         AiAgentDO updateObj = buildAgent(updateReqVO).setUserId(existing.getUserId());
+        if (AiAgentModeEnum.isA2a(existing.getAgentMode()) != AiAgentModeEnum.isA2a(updateObj.getAgentMode())) {
+            throw invalidParamException("Agent 类型保存后不允许修改");
+        }
+        // 1.3 校验配置：归属沿用原 Agent，资源按所有者校验
         validateAgentConfig(existing, updateObj);
 
         // 2. 更新：归属保持原值，公开状态、状态不允许修改；沙箱配置选择「无」时置空
@@ -185,7 +214,7 @@ public class AiAgentServiceImpl implements AiAgentService {
         AiModelDO model = reqVO.getModelId() != null ? modelService.validateChatModel(null, reqVO.getModelId())
                 : modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType());
         ChatModel chatModel = modelService.getChatModel(model.getId());
-        Prompt prompt = buildDraftPrompt(model, reqVO.getDescription());
+        Prompt prompt = buildDraftPrompt(model, buildDraftUserText(reqVO));
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), userId,
                 AiRequestLogBizTypeEnum.AGENT_DRAFT, null, model);
 
@@ -212,7 +241,19 @@ public class AiAgentServiceImpl implements AiAgentService {
     private static Prompt buildDraftPrompt(AiModelDO model, String description) {
         ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
                 model.getModel(), DRAFT_TEMPERATURE, DRAFT_MAX_TOKENS);
-        return new Prompt(List.of(new SystemMessage(DRAFT_SYSTEM_PROMPT), new UserMessage(description)), options);
+        return new Prompt(ImmutableList.of(new SystemMessage(DRAFT_SYSTEM_PROMPT), new UserMessage(description)), options);
+    }
+
+    /**
+     * 草稿生成的用户输入：只有描述时按描述生成；带现有系统指令时，要求在它的基础上优化
+     */
+    private static String buildDraftUserText(AiAgentDraftGenerateReqVO reqVO) {
+        if (StrUtil.isBlank(reqVO.getSystemPrompt())) {
+            return reqVO.getDescription();
+        }
+        return reqVO.getDescription() + "\n\n请在下面这份现有系统指令的基础上优化 systemPrompt：保留原有的角色、流程与约束，"
+                + "补全缺失的部分，让表达更清晰、更有条理，不要改变它的业务意图；篇幅与原文相当，可以超过上面的字数限制。"
+                + "\n\n<现有系统指令>\n" + reqVO.getSystemPrompt() + "\n</现有系统指令>";
     }
 
     /**
@@ -305,7 +346,7 @@ public class AiAgentServiceImpl implements AiAgentService {
 
     @Override
     public List<AiAgentDO> getAgentSimpleList(Integer status) {
-        return agentMapper.selectSimpleListByStatus(status);
+        return agentMapper.selectListByStatus(status);
     }
 
     @Override
@@ -315,7 +356,9 @@ public class AiAgentServiceImpl implements AiAgentService {
 
     @Override
     public List<AiAgentDO> getAgentListByMemoryEnabled() {
-        return agentMapper.selectListByStatusAndMemoryEnabled(CommonStatusEnum.ENABLE.getStatus(), true);
+        // 远端 A2A 的 Agent 不使用本地的长期记忆
+        return filterList(agentMapper.selectListByStatusAndMemoryEnabled(CommonStatusEnum.ENABLE.getStatus(), true),
+                agent -> !AiAgentModeEnum.isA2a(agent.getAgentMode()));
     }
 
     @Override
@@ -363,8 +406,38 @@ public class AiAgentServiceImpl implements AiAgentService {
     }
 
     @Override
+    public Long getAgentCountByToolIds(Collection<Long> toolIds) {
+        return agentMapper.selectCountByToolIds(toolIds);
+    }
+
+    @Override
+    public List<AiAgentDO> getAgentListByToolIds(Collection<Long> toolIds) {
+        return agentMapper.selectListByToolIds(toolIds);
+    }
+
+    @Override
+    public Long getAgentCountByWorkflowIds(Collection<Long> workflowIds) {
+        return agentMapper.selectCountByWorkflowIds(workflowIds);
+    }
+
+    @Override
     public Long getAgentCountBySandboxConfigId(Long sandboxConfigId) {
         return agentMapper.selectCountBySandboxConfigId(sandboxConfigId);
+    }
+
+    @Override
+    public Long getAgentCountBySensitiveWordConfigId(Long sensitiveWordConfigId) {
+        return agentMapper.selectCountBySensitiveWordConfigId(sensitiveWordConfigId);
+    }
+
+    @Override
+    public Long getAgentCountByHookIds(Collection<Long> hookIds) {
+        return agentMapper.selectCountByHookIds(hookIds);
+    }
+
+    @Override
+    public List<AiAgentDO> getAgentListByHookIds(Collection<Long> hookIds) {
+        return agentMapper.selectListByHookIds(hookIds);
     }
 
     @Override
@@ -383,13 +456,22 @@ public class AiAgentServiceImpl implements AiAgentService {
     // ========== 校验与构建 ==========
 
     /**
-     * 校验 Agent 配置：对话模型属于默认供应商；开启的能力至少选择一个资源，且资源可被 Agent 创建者使用
+     * 校验 Agent 配置：对话模型属于默认供应商；开启的能力至少选择一个资源，且资源可被 Agent 创建者使用。
+     * 远端 A2A 的 Agent 只校验连接配置：本地的模型、系统指令、资源不生效，原样保留、不校验
      *
      * @param existing 保存前的 Agent，创建时为 null
      * @param agent    待保存的 Agent，归属已赋值
      */
     private void validateAgentConfig(AiAgentDO existing, AiAgentDO agent) {
+        // 0. 远端 A2A：只校验连接配置
+        if (AiAgentModeEnum.isA2a(agent.getAgentMode())) {
+            AiA2aUtils.validateConfig(agent.getA2aConfig());
+            return;
+        }
         // 1.1 校验默认模型：启用的对话模型，且属于默认供应商
+        if (agent.getProviderId() == null || agent.getModelId() == null) {
+            throw exception(AGENT_MODEL_REQUIRED);
+        }
         AiModelDO model = modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
         // 1.2 最大 Token 数不能超过默认模型的输出上限；会话改选其它模型时，运行时再按实际模型收紧。
         // 历史数据里模型的上限可能为空或 0：按没有配置处理，不拦截
@@ -399,7 +481,7 @@ public class AiAgentServiceImpl implements AiAgentService {
         }
         // 2. 校验绑定的资源：开启的能力至少选择一个，且资源可被 Agent 创建者使用
         validateAgentResourceList(existing, agent);
-        // 3. 已公开的 Agent 编辑时，新增的绑定只允许公开资源
+        // 3. 已公开的 Agent 编辑时，新增的绑定只允许公开资源；是否已公开按保存前的 Agent 判断
         if (existing != null && Boolean.TRUE.equals(existing.getPublicStatus())) {
             validateAgentPublicResourceList(existing, agent);
         }
@@ -421,6 +503,12 @@ public class AiAgentServiceImpl implements AiAgentService {
         // 2. 校验 MCP
         validateBinding(agent.getMcpEnabled(), agent.getMcpIds(), existing != null ? existing.getMcpIds() : null, AGENT_MCP_REQUIRED,
                 ids -> mcpService.validateMcpListUsable(ids, userId));
+        // 2.2 校验工具
+        validateBinding(agent.getToolEnabled(), agent.getToolIds(), existing != null ? existing.getToolIds() : null, AGENT_TOOL_REQUIRED,
+                ids -> toolService.validateToolListUsable(ids, userId));
+        // 2.3 校验工作流：启用、已发布，且属于 Agent 创建者或已公开
+        validateBinding(agent.getWorkflowEnabled(), agent.getWorkflowIds(), existing != null ? existing.getWorkflowIds() : null,
+                AGENT_WORKFLOW_REQUIRED, ids -> workflowService.validateWorkflowListUsable(ids, userId));
         // 3. 校验知识库
         validateBinding(agent.getKnowledgeEnabled(), agent.getKnowledgeBaseIds(), existing != null ? existing.getKnowledgeBaseIds() : null,
                 AGENT_KNOWLEDGE_REQUIRED, ids -> knowledgeService.validateKnowledgeListUsable(ids, userId));
@@ -432,6 +520,69 @@ public class AiAgentServiceImpl implements AiAgentService {
         if (agent.getSandboxConfigId() != null) {
             sandboxConfigService.validateSandboxConfigUsable(agent.getSandboxConfigId(), userId);
         }
+        // 6. 校验敏感词配置：开启过滤时必须选择已开启的配置；关闭时只校验本次改选的配置
+        Long sensitiveWordConfigId = agent.getSensitiveWordConfigId();
+        if (agent.getSensitiveFilterEnabled()) {
+            if (sensitiveWordConfigId == null) {
+                throw exception(AGENT_SENSITIVE_WORD_CONFIG_REQUIRED);
+            }
+            sensitiveWordConfigService.validateSensitiveWordConfigUsable(sensitiveWordConfigId);
+        } else if (sensitiveWordConfigId != null
+                && (existing == null || ObjUtil.notEqual(sensitiveWordConfigId, existing.getSensitiveWordConfigId()))) {
+            sensitiveWordConfigService.validateSensitiveWordConfigUsable(sensitiveWordConfigId);
+        }
+        // 7. 校验 Hook：只校验本次新增的，须存在且已开启；已选的 Hook 之后被停用时保留选择，运行时跳过
+        hookService.validateHookListUsable(CollUtil.subtractToList(agent.getHookIds(),
+                existing != null ? existing.getHookIds() : null));
+        // 8. 校验工具选择策略：指定工具时，工具名必须是已选用的工具；其它策略不保存工具名
+        if (AiToolChoiceStrategyEnum.isSpecific(agent.getToolChoiceStrategy())) {
+            if (StrUtil.isBlank(agent.getToolChoiceName())) {
+                throw exception(AGENT_TOOL_CHOICE_NAME_REQUIRED);
+            }
+            if (!agent.getToolEnabled() || toolService.getUsableToolList(agent, userId).stream()
+                    .noneMatch(tool -> tool.getCode().equals(agent.getToolChoiceName()))) {
+                throw exception(AGENT_TOOL_CHOICE_NAME_INVALID, agent.getToolChoiceName());
+            }
+        }
+        // 9. 校验上下文压缩参数：0 表示自动
+        AiAgentDO.CompactionConfig compactionConfig = agent.getCompactionConfig();
+        if (compactionConfig != null) {
+            validateCompactionValue("触发 Token 数", compactionConfig.getTriggerTokens(), AiAgentDO.CompactionConfig.TOKENS_MAX);
+            validateCompactionValue("触发消息数", compactionConfig.getTriggerMessages(), AiAgentDO.CompactionConfig.MESSAGES_MAX);
+            validateCompactionValue("保留 Token 数", compactionConfig.getKeepTokens(), AiAgentDO.CompactionConfig.TOKENS_MAX);
+            validateCompactionValue("保留消息数", compactionConfig.getKeepMessages(), AiAgentDO.CompactionConfig.MESSAGES_MAX);
+            if (isPositive(compactionConfig.getTriggerTokens()) && isPositive(compactionConfig.getKeepTokens())
+                    && compactionConfig.getKeepTokens() >= compactionConfig.getTriggerTokens()) {
+                throw exception(AGENT_COMPACTION_CONFIG_INVALID, "保留 Token 数必须小于触发 Token 数");
+            }
+            if (isPositive(compactionConfig.getTriggerMessages()) && isPositive(compactionConfig.getKeepMessages())
+                    && compactionConfig.getKeepMessages() >= compactionConfig.getTriggerMessages()) {
+                throw exception(AGENT_COMPACTION_CONFIG_INVALID, "保留消息数必须小于触发消息数");
+            }
+        }
+    }
+
+    /**
+     * 校验压缩配置的单个数值在 0 ~ max 之间；为空时不校验
+     *
+     * @param name  配置项名称，用于提示
+     * @param value 配置值
+     * @param max   上限
+     */
+    private static void validateCompactionValue(String name, Integer value, int max) {
+        if (value != null && (value < 0 || value > max)) {
+            throw exception(AGENT_COMPACTION_CONFIG_INVALID, name + "必须在 0 ~ " + max + " 之间");
+        }
+    }
+
+    /**
+     * 判断数值是否为正数；为空时返回 false
+     *
+     * @param value 数值
+     * @return 是否为正数
+     */
+    private static boolean isPositive(Integer value) {
+        return value != null && value > 0;
     }
 
     /**
@@ -468,6 +619,14 @@ public class AiAgentServiceImpl implements AiAgentService {
         validatePublicBinding(existing, agent.getMcpEnabled(), existing != null ? existing.getMcpEnabled() : null,
                 agent.getMcpIds(), existing != null ? existing.getMcpIds() : null,
                 mcpService::validateMcpListPublic);
+        // 2.2 校验工具：只允许已公开且启用的工具
+        validatePublicBinding(existing, agent.getToolEnabled(), existing != null ? existing.getToolEnabled() : null,
+                agent.getToolIds(), existing != null ? existing.getToolIds() : null,
+                toolService::validateToolListPublic);
+        // 2.3 校验工作流：只允许已公开、启用并且已发布的工作流
+        validatePublicBinding(existing, agent.getWorkflowEnabled(), existing != null ? existing.getWorkflowEnabled() : null,
+                agent.getWorkflowIds(), existing != null ? existing.getWorkflowIds() : null,
+                workflowService::validateWorkflowListPublic);
         // 3. 校验知识库：只允许已公开且启用的知识库
         validatePublicBinding(existing, agent.getKnowledgeEnabled(), existing != null ? existing.getKnowledgeEnabled() : null,
                 agent.getKnowledgeBaseIds(), existing != null ? existing.getKnowledgeBaseIds() : null,
@@ -510,10 +669,40 @@ public class AiAgentServiceImpl implements AiAgentService {
                 .setSubAgentIds(CollUtil.emptyIfNull(reqVO.getSubAgentIds()))
                 .setSkillIds(CollUtil.emptyIfNull(reqVO.getSkillIds()))
                 .setMcpIds(CollUtil.emptyIfNull(reqVO.getMcpIds()))
+                .setToolEnabled(Boolean.TRUE.equals(reqVO.getToolEnabled()))
+                .setSensitiveFilterEnabled(Boolean.TRUE.equals(reqVO.getSensitiveFilterEnabled()))
+                .setHookIds(CollUtil.distinct(reqVO.getHookIds()))
+                .setVersion(StrUtil.blankToDefault(StrUtil.trim(reqVO.getVersion()), AiAgentDO.VERSION_DEFAULT))
+                .setMaxIterations(ObjUtil.defaultIfNull(reqVO.getMaxIterations(), AiAgentDO.MAX_ITERATIONS_DEFAULT))
+                .setShowToolProcess(!Boolean.FALSE.equals(reqVO.getShowToolProcess()))
+                .setToolChoiceStrategy(ObjUtil.defaultIfNull(reqVO.getToolChoiceStrategy(), AiToolChoiceStrategyEnum.AUTO.getStrategy()))
+                .setToolChoiceName(AiToolChoiceStrategyEnum.isSpecific(reqVO.getToolChoiceStrategy())
+                        ? StrUtil.trimToNull(reqVO.getToolChoiceName()) : null)
+                .setTaskEnabled(!Boolean.FALSE.equals(reqVO.getTaskEnabled()))
+                .setAskQuestionEnabled(!Boolean.FALSE.equals(reqVO.getAskQuestionEnabled()))
+                .setCompactionEnabled(!Boolean.FALSE.equals(reqVO.getCompactionEnabled()))
+                .setCompactionConfig(buildCompactionConfig(reqVO.getCompactionConfig()))
+                .setAgentMode(ObjUtil.defaultIfNull(reqVO.getAgentMode(), AiAgentModeEnum.LOCAL.getMode()))
+                .setA2aConfig(AiAgentModeEnum.isA2a(reqVO.getAgentMode())
+                        ? AiA2aUtils.normalizeConfig(reqVO.getA2aConfig()) : null)
+                .setToolIds(CollUtil.emptyIfNull(reqVO.getToolIds()))
+                .setWorkflowEnabled(Boolean.TRUE.equals(reqVO.getWorkflowEnabled()))
+                .setWorkflowIds(CollUtil.distinct(reqVO.getWorkflowIds()))
                 .setKnowledgeBaseIds(CollUtil.emptyIfNull(reqVO.getKnowledgeBaseIds()))
                 .setPresetQuestions(filterList(CollUtil.emptyIfNull(reqVO.getPresetQuestions()), StrUtil::isNotBlank))
                 .setCategory(ObjUtil.defaultIfNull(reqVO.getCategory(), 0))
                 .setSort(ObjUtil.defaultIfNull(reqVO.getSort(), 0)));
+    }
+
+    /**
+     * 整理上下文压缩参数：四项都没有填时按 null 保存
+     */
+    private static AiAgentDO.CompactionConfig buildCompactionConfig(AiAgentDO.CompactionConfig config) {
+        if (config == null || ObjUtil.isAllEmpty(config.getTriggerTokens(), config.getTriggerMessages(),
+                config.getKeepTokens(), config.getKeepMessages())) {
+            return null;
+        }
+        return config;
     }
 
 }

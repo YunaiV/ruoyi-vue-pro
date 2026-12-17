@@ -94,8 +94,8 @@ public class AiDramaTaskServiceImpl implements AiDramaTaskService {
         }
 
         // 3. 填充项目名称、用户编号，是否超时
-        Map<Long, AiDramaProjectDO> projectMap = convertMap(projectService.getProjectList(
-                convertSet(pageResult.getList(), AiDramaTaskRespVO::getProjectId)), AiDramaProjectDO::getId);
+        Map<Long, AiDramaProjectDO> projectMap = projectService.getProjectMap(
+                convertSet(pageResult.getList(), AiDramaTaskRespVO::getProjectId));
         LocalDateTime timeoutTime = LocalDateTime.now().minusMinutes(TIMEOUT_MINUTES);
         pageResult.getList().forEach(task -> {
             AiDramaProjectDO project = projectMap.get(task.getProjectId());
@@ -122,8 +122,8 @@ public class AiDramaTaskServiceImpl implements AiDramaTaskService {
         switch (type) {
             case APPEARANCE: {
                 PageResult<AiDramaCharacterAppearanceDO> page = assetService.getAppearanceTaskPage(pageParam, reqVO, projectIds);
-                Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterList(
-                        convertSet(page.getList(), AiDramaCharacterAppearanceDO::getCharacterId)), AiDramaCharacterDO::getId);
+                Map<Long, AiDramaCharacterDO> characterMap = assetService.getCharacterMap(
+                        convertSet(page.getList(), AiDramaCharacterAppearanceDO::getCharacterId));
                 return new PageResult<>(convertList(page.getList(), appearance -> {
                     AiDramaCharacterDO character = characterMap.get(appearance.getCharacterId());
                     return buildTask(type, appearance.getId(), character != null ? character.getProjectId() : null,

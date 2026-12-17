@@ -80,7 +80,7 @@ public interface OAuth2GrantService {
     /**
      * 刷新模式
      *
-     * 对应 Spring Security OAuth2 的 ResourceOwnerPasswordTokenGranter 功能
+     * 对应 Spring Security OAuth2 的 RefreshTokenGranter 功能
      *
      * @param refreshToken 刷新令牌
      * @param clientId 客户端编号
@@ -104,8 +104,8 @@ public interface OAuth2GrantService {
      *
      * 对应 Spring Security OAuth2 的 ConsumerTokenServices 的 revokeToken 方法
      *
-     * @param accessToken 访问令牌
      * @param clientId 客户端编号
+     * @param accessToken 访问令牌
      * @return 是否移除到
      */
     boolean revokeToken(String clientId, String accessToken);

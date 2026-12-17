@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.system.service.notify;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -46,7 +47,7 @@ public class NotifyTemplateServiceImpl implements NotifyTemplateService {
     @Override
     public Long createNotifyTemplate(NotifyTemplateSaveReqVO createReqVO) {
         // 校验站内信编码是否重复
-        validateNotifyTemplateCodeDuplicate(null, createReqVO.getCode());
+        validateNotifyTemplateCodeUnique(null, createReqVO.getCode());
 
         // 插入
         NotifyTemplateDO notifyTemplate = BeanUtils.toBean(createReqVO, NotifyTemplateDO.class);
@@ -62,7 +63,7 @@ public class NotifyTemplateServiceImpl implements NotifyTemplateService {
         // 校验存在
         validateNotifyTemplateExists(updateReqVO.getId());
         // 校验站内信编码是否重复
-        validateNotifyTemplateCodeDuplicate(updateReqVO.getId(), updateReqVO.getCode());
+        validateNotifyTemplateCodeUnique(updateReqVO.getId(), updateReqVO.getCode());
 
         // 更新
         NotifyTemplateDO updateObj = BeanUtils.toBean(updateReqVO, NotifyTemplateDO.class);
@@ -70,6 +71,12 @@ public class NotifyTemplateServiceImpl implements NotifyTemplateService {
         notifyTemplateMapper.updateById(updateObj);
     }
 
+    /**
+     * 解析模版内容中的参数，形如 {key}
+     *
+     * @param content 模版内容
+     * @return 参数列表
+     */
     @VisibleForTesting
     public List<String> parseTemplateContentParams(String content) {
         return ReUtil.findAllGroup1(PATTERN_PARAMS, content);
@@ -92,6 +99,11 @@ public class NotifyTemplateServiceImpl implements NotifyTemplateService {
         notifyTemplateMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验站内信模版是否存在
+     *
+     * @param id 模版编号
+     */
     private void validateNotifyTemplateExists(Long id) {
         if (notifyTemplateMapper.selectById(id) == null) {
             throw exception(NOTIFY_TEMPLATE_NOT_EXISTS);
@@ -120,17 +132,21 @@ public class NotifyTemplateServiceImpl implements NotifyTemplateService {
         return notifyTemplateMapper.selectListByStatus(status);
     }
 
+    /**
+     * 校验站内信模版编码是否唯一
+     *
+     * @param id 模版编号，新增时为空
+     * @param code 模版编码
+     */
     @VisibleForTesting
-    void validateNotifyTemplateCodeDuplicate(Long id, String code) {
+    void validateNotifyTemplateCodeUnique(Long id, String code) {
         NotifyTemplateDO template = notifyTemplateMapper.selectByCode(code);
         if (template == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的字典类型
-        if (id == null) {
-            throw exception(NOTIFY_TEMPLATE_CODE_DUPLICATE, code);
-        }
-        if (!template.getId().equals(id)) {
+        // 存在 template 记录的情况下
+        if (id == null // 新增时，说明重复
+                || ObjUtil.notEqual(id, template.getId())) { // 更新时，如果 id 不一致，说明重复
             throw exception(NOTIFY_TEMPLATE_CODE_DUPLICATE, code);
         }
     }

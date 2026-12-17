@@ -33,7 +33,11 @@ public enum AiWorkflowNodeTypeEnum {
     SPEECH("speech", "语音合成"),
     VIDEO("video", "生成视频"),
     MUSIC("music", "生成音乐"),
-    MIND_MAP("mindmap", "思维导图");
+    MIND_MAP("mindmap", "思维导图"),
+    MCP("mcp", "MCP 调用"),
+    TOOL("tool", "工具执行"),
+    INTENT("intent", "意图识别"),
+    CHANNEL("channel", "渠道消息");
 
     /**
      * 类型

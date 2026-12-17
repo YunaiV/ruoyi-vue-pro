@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.word;
 
 import cn.hutool.core.codec.Base64;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -340,7 +341,7 @@ public final class AjWordDocxWriter {
             AjWordDocBody.Ch ch = body.chars.get(i);
             String url = urls[i - start];
             int j = i + 1;
-            while (j < end && body.chars.get(j).run == ch.run && Objects.equals(urls[j - start], url)
+            while (j < end && body.chars.get(j).run == ch.run && ObjUtil.equals(urls[j - start], url)
                     && !isInlineSpecial(body.chars.get(j).c) && !isInlineSpecial(ch.c) && sdtStartingAt(body, j) == null
                     && pageFieldEnd(body, urls, start, j, end) < 0) {
                 j++;
@@ -505,6 +506,9 @@ public final class AjWordDocxWriter {
         }
     }
 
+    /**
+     * 写出域字符（begin、separate、end）：单独占一个 run，沿用域起点的文字样式
+     */
     private void writeFieldChar(XWPFParagraph paragraph, JSONObject ts, STFldCharType.Enum type) {
         XWPFRun run = paragraph.createRun();
         writeRunStyle(run, ts);

@@ -20,7 +20,7 @@ public interface RoleMenuMapper extends BaseMapperX<RoleMenuDO> {
         return selectList(RoleMenuDO::getRoleId, roleId);
     }
 
-    default List<RoleMenuDO> selectListByRoleId(Collection<Long> roleIds) {
+    default List<RoleMenuDO> selectListByRoleIds(Collection<Long> roleIds) {
         return selectList(RoleMenuDO::getRoleId, roleIds);
     }
 

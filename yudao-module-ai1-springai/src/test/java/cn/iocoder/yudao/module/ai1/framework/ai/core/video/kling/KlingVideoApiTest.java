@@ -218,14 +218,41 @@ public class KlingVideoApiTest {
 
     @Test
     public void testCreateTask_timeoutNotResubmitted() throws Exception {
+        // 准备参数：服务端 3 秒后才响应，客户端 500 毫秒超时；先预热 HTTP 客户端，见 warmUpHttpClient
+        warmUpHttpClient();
         try (VideoMockServer server = new VideoMockServer()) {
             server.enqueue(VideoMockServer.Response.json(200, "{}").delay(3000));
             KlingVideoApi api = new KlingVideoApi(server.url(), KlingCredentials.ofApiKey(API_KEY), Duration.ofMillis(500));
+
+            // 调用，并断言异常
             assertThatThrownBy(() -> api.createTask(t2v())).isInstanceOfSatisfying(AiVideoException.class, ex -> {
                 assertTrue(ex.isSubmitOutcomeUnknown());
             });
+            // 断言：服务端收到请求后，再观察 300 毫秒，确认没有重新提交
+            waitForRequests(server, 1, Duration.ofSeconds(10));
             Thread.sleep(300);
             assertEquals(1, server.requests().size());
+        }
+    }
+
+    /**
+     * 预热 HTTP 客户端：冷启动时 Reactor Netty 首次建连要加载类、初始化事件循环，可能超过用例的 500 毫秒超时，
+     * 请求还没发出就已超时，用例无法证明「已发出、不重发」
+     */
+    private static void warmUpHttpClient() throws Exception {
+        try (VideoMockServer server = new VideoMockServer()) {
+            server.enqueueJson(200, "{\"code\":0,\"data\":{\"id\":\"warm-up\"}}");
+            new KlingVideoApi(server.url(), KlingCredentials.ofApiKey(API_KEY)).createTask(t2v());
+        }
+    }
+
+    /**
+     * 等待服务端收到指定数量的请求：超时后返回，由调用方断言实际数量
+     */
+    private static void waitForRequests(VideoMockServer server, int count, Duration timeout) throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (server.requests().size() < count && System.nanoTime() < deadline) {
+            Thread.sleep(20);
         }
     }
 

@@ -289,7 +289,7 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<String> modelIdCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Long> sortCaptor = ArgumentCaptor.forClass(Long.class);
         verify(processDefinitionService, times(3))
-                .updateProcessDefinitionSortByModelId(modelIdCaptor.capture(), sortCaptor.capture());
+                .updateProcessDefinitionListSortByModelId(modelIdCaptor.capture(), sortCaptor.capture());
         assertEquals(Arrays.asList("model-3", "model-2", "model-1"), modelIdCaptor.getAllValues());
         List<Long> sorts = sortCaptor.getAllValues();
         assertTrue(sorts.get(0) > sorts.get(1) && sorts.get(1) > sorts.get(2));

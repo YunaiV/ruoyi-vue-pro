@@ -17,7 +17,13 @@ public enum BpmBoundaryEventTypeEnum {
     DELAY_TIMER_TIMEOUT(2, "延迟器超时"),
     CHILD_PROCESS_TIMEOUT(3, "子流程超时");
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static BpmBoundaryEventTypeEnum typeOf(Integer type) {

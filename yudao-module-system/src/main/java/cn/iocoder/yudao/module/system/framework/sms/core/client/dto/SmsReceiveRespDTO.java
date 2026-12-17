@@ -41,7 +41,7 @@ public class SmsReceiveRespDTO {
     /**
      * 短信日志编号
      *
-     * 对应 SysSmsLogDO 的编号
+     * 对应 SmsLogDO 的编号
      */
     private Long logId;
 

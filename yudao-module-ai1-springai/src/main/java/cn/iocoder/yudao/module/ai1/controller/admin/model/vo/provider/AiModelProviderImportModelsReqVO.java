@@ -25,11 +25,6 @@ public class AiModelProviderImportModelsReqVO {
     @Valid
     private List<Model> models;
 
-    /**
-     * 导入的模型：模型标识、上下文窗口与输出 Token 上限
-     *
-     * @author 芋道源码
-     */
     @Schema(description = "导入的模型")
     @Data
     public static class Model {

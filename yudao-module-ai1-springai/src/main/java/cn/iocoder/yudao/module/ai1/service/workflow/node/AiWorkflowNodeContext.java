@@ -41,7 +41,7 @@ public class AiWorkflowNodeContext {
     @SuppressWarnings("unchecked")
     public Map<String, Object> getParams() {
         Object params = state.get(AiWorkflowRunGraph.STATE_PARAMS_KEY);
-        return params instanceof Map<?, ?> map ? (Map<String, Object>) map : Collections.emptyMap();
+        return params instanceof Map<?, ?> ? (Map<String, Object>) ((Map<?, ?>) params) : Collections.emptyMap();
     }
 
 }

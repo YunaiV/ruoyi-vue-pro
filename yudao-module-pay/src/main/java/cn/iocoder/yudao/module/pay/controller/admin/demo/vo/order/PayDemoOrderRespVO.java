@@ -33,7 +33,7 @@ public class PayDemoOrderRespVO {
     @Schema(description = "订单支付时间")
     private LocalDateTime payTime;
 
-    @Schema(description = "支付渠道", example = "alipay_qr")
+    @Schema(description = "支付渠道，参见 PayChannelEnum 枚举", example = "alipay_qr")
     private String payChannelCode;
 
     @Schema(description = "支付退款编号", example = "23366")

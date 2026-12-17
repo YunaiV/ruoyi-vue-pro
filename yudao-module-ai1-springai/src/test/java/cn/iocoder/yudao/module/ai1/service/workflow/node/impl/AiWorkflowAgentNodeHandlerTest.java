@@ -38,6 +38,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.ai.tool.function.FunctionToolCallback;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,6 +46,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_DISABLE;
@@ -67,7 +69,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * {@link AiWorkflowAgentNodeHandler} 的单元测试：按发起用户复核 Agent 可用、使用 Agent 配置单次回答、工具按发起用户装配并限次、
- * 按 Agent 联网开关装配联网搜索并经工具循环执行
+ * 工具循环的轮数兜底，按 Agent 联网开关装配联网搜索并经工具循环执行，需要用户确认的工具不提供
  *
  * @author 芋道源码
  */
@@ -100,8 +102,8 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_success() {
-        // 准备：Agent 有系统指令、温度，模型可用；MCP 提供一个工具
-        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus())
+        // mock 方法：Agent 有系统指令、温度，模型可用；MCP 提供一个工具
+        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus()).webSearchEnabled(false)
                 .systemPrompt("你是客服").providerId(2L).modelId(3L).temperature(0.3).maxTokens(512).build();
         when(agentService.validateAgentUsable(10L, 1L)).thenReturn(agent);
         AiModelDO model = AiModelDO.builder().id(3L).platform("OPENAI").model("gpt-4o-mini").maxOutputTokens(256).build();
@@ -120,7 +122,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Map<String, Object> inputs = handler.buildInputs(context);
         AiWorkflowNodeResult result = handler.execute(context, inputs);
-
         // 断言：输出
         assertEquals("您好", result.getOutputs().get("text"));
         assertTrue(result.getOutputs().get("usage") instanceof Map);
@@ -150,8 +151,46 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testExecute_confirmToolNotProvided() {
+        // mock 方法：Agent 与模型可用；模型调用普通工具一次后回答
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        AssistantMessage toolCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", "mcp_search", "{}"))).build();
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(toolCall))))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("已查到")))));
+        // mock 方法：MCP 提供一个普通工具和一个需要用户确认的工具，后者登记到 confirmToolNames
+        AtomicInteger mcpCallCount = new AtomicInteger();
+        Function<Map<String, Object>, String> mcpFunction = arguments -> "订单 " + mcpCallCount.incrementAndGet();
+        ToolCallback mcpTool = FunctionToolCallback.builder("mcp_search", mcpFunction).description("d")
+                .inputType(Map.class).inputSchema("{\"type\":\"object\",\"properties\":{}}").build();
+        ToolCallback confirmTool = mock(ToolCallback.class);
+        when(confirmTool.getToolDefinition()).thenReturn(ToolDefinition.builder().name("mcp_delete").description("d").inputSchema("{}").build());
+        when(mcpToolProvider.getToolCallbacks(any())).thenAnswer(invocation -> {
+            ((AiToolContext) invocation.getArgument(0)).getConfirmToolNames().add("mcp_delete");
+            return Arrays.asList(mcpTool, confirmTool);
+        });
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：需要确认的工具不提供给模型，普通工具照常执行
+        assertEquals("已查到", result.getOutputs().get("text"));
+        assertEquals(Collections.singletonList("mcp_search"), result.getInputs().get("tools"));
+        assertEquals(1, mcpCallCount.get());
+        verify(confirmTool, never()).call(any(), any());
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(promptCaptor.capture());
+        List<Message> secondMessages = promptCaptor.getAllValues().get(1).getInstructions();
+        // FunctionToolCallback 默认把返回值序列化为 JSON，String 结果带引号
+        assertEquals("\"订单 1\"", ((ToolResponseMessage) secondMessages.get(secondMessages.size() - 1)).getResponses().get(0).responseData());
+    }
+
+    @Test
     public void testExecute_webSearch() {
-        // 准备：Agent 开启联网，全局联网搜索客户端可用（支持读取网页）；模型先调用 web_search，再基于结果回答
+        // mock 方法：Agent 开启联网，全局联网搜索客户端可用（支持读取网页）；模型先调用 web_search，再基于结果回答
         AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
         when(webSearchClient.isFetchSupported()).thenReturn(true);
         AiWebSearchResponse.WebPage page = new AiWebSearchResponse.WebPage();
@@ -175,7 +214,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
-
         // 断言：输出结构不变，为最终回答；输入快照记录装配的联网工具
         assertEquals("支持七天无理由退货，见 [退货政策](https://example.com/return)", result.getOutputs().get("text"));
         assertEquals(Arrays.asList("text", "usage"), new ArrayList<>(result.getOutputs().keySet()));
@@ -195,7 +233,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_webFetch() {
-        // 准备：Agent 开启联网；模型调用 web_fetch 读取网页，没有会话、不登记结构化引用时也能正常返回
+        // mock 方法：Agent 开启联网；模型调用 web_fetch 读取网页，没有会话、不登记结构化引用时也能正常返回
         AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
         when(webSearchClient.isFetchSupported()).thenReturn(true);
         AiWebFetchResponse fetchResponse = new AiWebFetchResponse();
@@ -215,7 +253,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
-
         // 断言
         assertEquals("运费由买家承担", result.getOutputs().get("text"));
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
@@ -228,7 +265,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_webSearchDisabled() {
-        // 准备：全局客户端可用，但 Agent 未开启联网
+        // mock 方法：全局客户端可用，但 Agent 未开启联网
         AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
         useWebSearchToolProvider(webSearchClient);
         mockAgent(false);
@@ -239,7 +276,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
-
         // 断言：不装配联网工具，不追加联网规则，不访问客户端
         assertEquals("您好", result.getOutputs().get("text"));
         assertEquals(Collections.emptyList(), result.getInputs().get("tools"));
@@ -278,6 +314,50 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testExecute_toolLimitThenAnswer() {
+        // mock 方法：工具调用上限 1 次；模型请求两次工具，第二次得到「已达上限」的提示后正常回答
+        useMaxCallsPerReply(1);
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        ChatResponse toolCallResponse = toolCallResponse("mcp_search");
+        when(chatModel.call(any(Prompt.class))).thenReturn(toolCallResponse).thenReturn(toolCallResponse)
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("基于已有信息回答")))));
+        AtomicInteger mcpCallCount = mockMcpSearchTool();
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：原工具只执行 1 次，超出的调用收到提示，模型随后的回答作为输出
+        assertEquals("基于已有信息回答", result.getOutputs().get("text"));
+        assertEquals(1, mcpCallCount.get());
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(3)).call(promptCaptor.capture());
+        List<Message> lastMessages = promptCaptor.getAllValues().get(2).getInstructions();
+        assertTrue(((ToolResponseMessage) lastMessages.get(lastMessages.size() - 1)).getResponses().get(0)
+                .responseData().contains("已达上限（1 次）"));
+    }
+
+    @Test
+    public void testExecute_toolLoopRoundLimit() {
+        // mock 方法：工具调用上限 2 次；模型忽略「已达上限」的提示，每一轮都请求工具
+        useMaxCallsPerReply(2);
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        when(chatModel.call(any(Prompt.class))).thenReturn(toolCallResponse("mcp_search"));
+        AtomicInteger mcpCallCount = mockMcpSearchTool();
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：第 2 * 2 + 8 = 12 轮结束循环，不再执行工具，以这一轮的回复作为结果
+        verify(chatModel, times(12)).call(any(Prompt.class));
+        assertEquals(2, mcpCallCount.get());
+        assertEquals("", result.getOutputs().get("text"));
+    }
+
+    @Test
     public void testLimitedToolCallback() {
         ToolCallback delegate = mock(ToolCallback.class);
         when(delegate.call(any(), any())).thenReturn("ok");
@@ -296,6 +376,38 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals(300, handler.getTimeoutSeconds(new AiWorkflowRunGraph.Node("agent_1", "agent", null,
                 JSONObject.parseObject("{\"timeoutSeconds\":9999}")))); // 按校验器上限归一
         assertEquals(0, handler.getMaxRetries(node)); // 工具可能有副作用，不重试
+    }
+
+    /**
+     * 设置每次执行的工具调用总次数上限
+     */
+    private void useMaxCallsPerReply(int maxCallsPerReply) {
+        YudaoAiProperties.Session session = new YudaoAiProperties.Session();
+        session.getTool().setMaxCallsPerReply(maxCallsPerReply);
+        when(aiProperties.getSession()).thenReturn(session);
+    }
+
+    /**
+     * MCP 提供一个真实执行的 mcp_search 工具
+     *
+     * @return 工具的执行次数
+     */
+    private AtomicInteger mockMcpSearchTool() {
+        AtomicInteger callCount = new AtomicInteger();
+        Function<Map<String, Object>, String> function = arguments -> "订单 " + callCount.incrementAndGet();
+        ToolCallback mcpTool = FunctionToolCallback.builder("mcp_search", function).description("d")
+                .inputType(Map.class).inputSchema("{\"type\":\"object\",\"properties\":{}}").build();
+        when(mcpToolProvider.getToolCallbacks(any())).thenReturn(Collections.singletonList(mcpTool));
+        return callCount;
+    }
+
+    /**
+     * 只请求调用一次指定工具、没有正文的模型响应
+     */
+    private static ChatResponse toolCallResponse(String toolName) {
+        AssistantMessage toolCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", toolName, "{}"))).build();
+        return new ChatResponse(Collections.singletonList(new Generation(toolCall)));
     }
 
     /**

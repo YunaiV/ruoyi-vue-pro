@@ -38,7 +38,7 @@ public class MailLogDO extends BaseDO implements Serializable {
     private Long id;
 
     /**
-     * 用户编码
+     * 用户编号
      */
     private Long userId;
     /**
@@ -54,7 +54,7 @@ public class MailLogDO extends BaseDO implements Serializable {
     @TableField(typeHandler = StringListTypeHandler.class)
     private List<String> toMails;
     /**
-     * 接收邮箱地址
+     * 抄送邮箱地址
      */
     @TableField(typeHandler = StringListTypeHandler.class)
     private List<String> ccMails;

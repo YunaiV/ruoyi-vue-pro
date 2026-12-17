@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface WmsShipmentOrderService {
 
     /**
-     * 创建出库单
+     * 新增出库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface WmsShipmentOrderService {
     void deleteShipmentOrder(Long id);
 
     /**
-     * 完成出库
+     * 完成出库单
      *
      * @param id 编号
      */
@@ -50,7 +50,7 @@ public interface WmsShipmentOrderService {
     void cancelShipmentOrder(Long id);
 
     /**
-     * 获得出库单
+     * 查询出库单
      *
      * @param id 编号
      * @return 出库单
@@ -58,7 +58,7 @@ public interface WmsShipmentOrderService {
     WmsShipmentOrderDO getShipmentOrder(Long id);
 
     /**
-     * 获得出库单分页
+     * 查询出库单分页
      *
      * @param pageReqVO 分页查询
      * @return 出库单分页
@@ -66,7 +66,7 @@ public interface WmsShipmentOrderService {
     PageResult<WmsShipmentOrderDO> getShipmentOrderPage(WmsShipmentOrderPageReqVO pageReqVO);
 
     /**
-     * 获得指定往来企业的出库单数量
+     * 查询指定往来企业的出库单数量
      *
      * @param merchantId 往来企业编号
      * @return 出库单数量
@@ -74,7 +74,7 @@ public interface WmsShipmentOrderService {
     long getShipmentOrderCountByMerchantId(Long merchantId);
 
     /**
-     * 获得指定仓库的出库单数量
+     * 查询指定仓库的出库单数量
      *
      * @param warehouseId 仓库编号
      * @return 出库单数量

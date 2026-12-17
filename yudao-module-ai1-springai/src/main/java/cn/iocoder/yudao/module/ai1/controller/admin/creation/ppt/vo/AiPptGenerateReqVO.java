@@ -10,9 +10,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI PPT 生成 Request VO")
 @Data
 public class AiPptGenerateReqVO {

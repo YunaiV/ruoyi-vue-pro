@@ -52,7 +52,6 @@ public class AiDeepSeekWebSearchClientTest {
         // 调用
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery(query.toString())
                 .setSummary(true).setCount(10));
-
         // 断言：结果
         assertEquals(1L, response.getTotal());
         AiWebSearchResponse.WebPage page = response.getLists().get(0);
@@ -79,7 +78,6 @@ public class AiDeepSeekWebSearchClientTest {
 
         // 调用
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("无结果").setCount(5));
-
         // 断言
         assertEquals(0L, response.getTotal());
         assertTrue(response.getLists().isEmpty());
@@ -104,7 +102,6 @@ public class AiDeepSeekWebSearchClientTest {
 
         // 调用
         AiWebFetchResponse response = client.fetch("https://example.com/article");
-
         // 断言
         assertEquals("Example article", response.getTitle());
         assertEquals("https://example.com/article", response.getUrl());

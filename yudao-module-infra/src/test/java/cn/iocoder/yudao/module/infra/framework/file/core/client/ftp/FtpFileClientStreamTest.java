@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.client.ftp;
 
 import cn.hutool.core.io.IORuntimeException;
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.extra.ftp.Ftp;
 import cn.hutool.extra.ftp.FtpException;
 import org.apache.commons.net.ftp.FTPClient;
@@ -52,10 +53,9 @@ public class FtpFileClientStreamTest {
 
         // 调用
         try (InputStream input = client.getStream("docs/a.txt")) {
-            assertArrayEquals(new byte[]{1, 2}, input.readAllBytes());
+            assertArrayEquals(new byte[]{1, 2}, IoUtil.readBytes(input, false));
             verify(streamFtp, never()).close();
         }
-
         // 断言：关闭流时结束传输并释放独立连接，不占用共享连接，也不整文件读取
         verify(ftpClient).setFileType(FTPClient.BINARY_FILE_TYPE);
         verify(ftpClient).completePendingCommand();
@@ -154,7 +154,6 @@ public class FtpFileClientStreamTest {
 
         // 调用
         String url = client.upload(content, 3, "docs/a.txt", "text/plain");
-
         // 断言：独立连接边读边写后释放，不使用共享连接
         assertEquals("http://127.0.0.1:48080/admin-api/infra/file/0/get/docs/a.txt", url);
         verify(streamFtp).close();

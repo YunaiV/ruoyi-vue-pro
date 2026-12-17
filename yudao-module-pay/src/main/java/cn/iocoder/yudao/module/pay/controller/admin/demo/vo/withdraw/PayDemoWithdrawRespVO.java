@@ -18,16 +18,16 @@ public class PayDemoWithdrawRespVO {
     @Schema(description = "提现金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "22338")
     private Integer price;
 
-    @Schema(description = "收款人姓名",  example = "test")
+    @Schema(description = "收款人姓名", example = "test")
     private String userName;
 
     @Schema(description = "收款人账号", example = "32167")
     private String userAccount;
 
-    @Schema(description = "提现类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "提现类型，参见 PayDemoWithdrawTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "提现状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "提现状态，参见 PayDemoWithdrawStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer status;
 
     // ========== 转账相关字段 ==========
@@ -35,7 +35,7 @@ public class PayDemoWithdrawRespVO {
     @Schema(description = "转账单编号", example = "23695")
     private Long payTransferId;
 
-    @Schema(description = "转账渠道", example = "wx_lite")
+    @Schema(description = "转账渠道，参见 PayChannelEnum 枚举", example = "wx_lite")
     private String transferChannelCode;
 
     @Schema(description = "转账成功时间")

@@ -277,9 +277,15 @@ public class AjShareServiceImpl implements AjShareService {
 
     @Override
     public void deleteShareListByReportCode(String reportCode) {
-        shareMapper.deleteByReportCode(reportCode);
+        shareMapper.deleteListByReportCode(reportCode);
     }
 
+    /**
+     * 校验分享存在
+     *
+     * @param id 分享编号，为空时按不存在处理
+     * @return 分享
+     */
     private AjShareDO validateShareExists(Long id) {
         AjShareDO share = id == null ? null : shareMapper.selectById(id);
         if (share == null) {
@@ -288,6 +294,11 @@ public class AjShareServiceImpl implements AjShareService {
         return share;
     }
 
+    /**
+     * 获得自身的代理对象，解决类内调用时 AOP 不生效的问题
+     *
+     * @return 自己
+     */
     private AjShareService getSelf() {
         return SpringUtil.getBean(AjShareService.class);
     }

@@ -62,7 +62,6 @@ public class AiSessionMessagePartBufferTest {
         String runningId = buffer.startTool("web_search", "联网搜索", singletonMap("query", "天气"));
         buffer.appendDelta(TEXT, "回答");
         List<AiSessionMessageDO.Part> parts = buffer.freeze();
-
         // 断言：成功的工具保留结果；冻结时执行中的工具改为结果未知
         assertEquals(3, parts.size());
         AiSessionMessageDO.ToolCall success = parts.get(0).getToolCall();

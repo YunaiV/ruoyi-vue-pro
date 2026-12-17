@@ -12,7 +12,7 @@ import java.util.List;
 public interface DatabaseTableService {
 
     /**
-     * 获得表列表，基于表名称 + 表描述进行模糊匹配
+     * 查询表列表，按表名称、表描述模糊匹配
      *
      * @param dataSourceConfigId 数据源配置的编号
      * @param nameLike           表名称，模糊匹配
@@ -22,11 +22,11 @@ public interface DatabaseTableService {
     List<TableInfo> getTableList(Long dataSourceConfigId, String nameLike, String commentLike);
 
     /**
-     * 获得指定表名
+     * 按表名查询表
      *
      * @param dataSourceConfigId 数据源配置的编号
      * @param tableName          表名称
-     * @return 表
+     * @return 表，不存在时为 null
      */
     TableInfo getTable(Long dataSourceConfigId, String tableName);
 

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.volcengine;
 
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.net.URLDecoder;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrPrompt;
@@ -19,7 +20,6 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
 
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
@@ -40,9 +40,8 @@ public class VolcEngineOcrModelTest {
     private static final String SECRET_ACCESS_KEY = "volcTestSecretKey001==";
     private static final String API_KEY = ACCESS_KEY_ID + "|" + SECRET_ACCESS_KEY;
 
-    private static final String SUCCESS_RESPONSE = """
-            {"code":10000,"data":{"line_texts":["火山引擎","通用文字识别 "],"line_rects":[]},\
-            "message":"Success","request_id":"req-volc-1","time_elapsed":"20ms"}""";
+    private static final String SUCCESS_RESPONSE = "{\"code\":10000,\"data\":{\"line_texts\":[\"火山引擎\",\"通用文字识别 \"],\"line_rects\":[]},"
+            + "\"message\":\"Success\",\"request_id\":\"req-volc-1\",\"time_elapsed\":\"20ms\"}";
 
     private static final byte[] IMAGE = ResourceUtil.readBytes("ocr/yudao-ocr-2026.png");
 
@@ -66,7 +65,6 @@ public class VolcEngineOcrModelTest {
         // 调用
         String text = buildModel(" " + ACCESS_KEY_ID + " | " + SECRET_ACCESS_KEY + " ", server)
                 .call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("火山引擎\n通用文字识别", text);
         // 断言：请求
@@ -92,15 +90,16 @@ public class VolcEngineOcrModelTest {
         // 准备参数
         server.enqueue(Response.json(200, "{\"code\":10000,\"data\":{\"line_texts\":[]},\"message\":\"Success\"}"));
 
-        // 调用，并断言
-        assertEquals("", buildModel(API_KEY, server).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput());
+        // 调用
+        String result = buildModel(API_KEY, server).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
+        // 断言
+        assertEquals("", result);
     }
 
     @Test
     public void testCall_businessErrorRateLimited() {
         // 准备参数
-        server.enqueue(Response.json(200, """
-                {"code":50429,"data":null,"message":"Request Has Reached API Limit","request_id":"req-volc-2"}"""));
+        server.enqueue(Response.json(200, "{\"code\":50429,\"data\":null,\"message\":\"Request Has Reached API Limit\",\"request_id\":\"req-volc-2\"}"));
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
@@ -114,10 +113,9 @@ public class VolcEngineOcrModelTest {
     @Test
     public void testCall_signatureError() {
         // 准备参数
-        server.enqueue(Response.json(401, """
-                {"ResponseMetadata":{"RequestId":"req-volc-3","Action":"OCRNormal","Version":"2020-08-26",\
-                "Service":"cv","Region":"cn-north-1","Error":{"CodeN":100010,"Code":"SignatureDoesNotMatch",\
-                "Message":"The request signature we calculated does not match the signature you provided."}}}"""));
+        server.enqueue(Response.json(401, "{\"ResponseMetadata\":{\"RequestId\":\"req-volc-3\",\"Action\":\"OCRNormal\",\"Version\":\"2020-08-26\","
+                + "\"Service\":\"cv\",\"Region\":\"cn-north-1\",\"Error\":{\"CodeN\":100010,\"Code\":\"SignatureDoesNotMatch\","
+                + "\"Message\":\"The request signature we calculated does not match the signature you provided.\"}}}"));
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
@@ -174,7 +172,6 @@ public class VolcEngineOcrModelTest {
             modelA.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
             modelB.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
             modelA.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
-
             // 断言：各自的地址、各自的凭据
             assertEquals(2, server.requests().size());
             assertEquals(1, otherServer.requests().size());
@@ -231,7 +228,6 @@ public class VolcEngineOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：识别出图片中的 YUDAO OCR 2026
         System.out.println("[testCall_live][VolcEngineOcr] " + text);
         String normalized = StrUtil.cleanBlank(text).toUpperCase();

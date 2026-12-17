@@ -225,13 +225,16 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         newShare("withpwd", "scr", "abcd");
         newShare("nopwd", "xls", null);
 
-        // 调用，并断言：大屏分享需要口令
+        // 调用
         AjShareInfoRespVO withPwd = accessService.getShareInfo("withpwd");
+        // 断言：大屏分享需要口令
         assertEquals(SCREEN, withPwd.getReportType());
         assertEquals("名称-scr", withPwd.getReportName());
         assertTrue(withPwd.isPasswordRequired());
-        // 调用，并断言：Excel 分享不需要口令
+
+        // 调用
         AjShareInfoRespVO noPwd = accessService.getShareInfo("nopwd");
+        // 断言：Excel 分享不需要口令
         assertEquals(EXCEL, noPwd.getReportType());
         assertFalse(noPwd.isPasswordRequired());
     }
@@ -246,7 +249,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         AjShareDO noTime = insertShare(shareMapper, "notime", "scr", SCREEN, null, null, "s");
         shareMapper.deleteById(deleted.getId()); // 逻辑删除（撤销）
 
-        // 调用，并断言：各种不可用情形（含不存在、空、null）返回同一错误码和提示，不暴露具体原因
+        // 调用，并断言异常：各种不可用情形（含不存在、空、null）
         Set<Integer> codes = new HashSet<>();
         Set<String> messages = new HashSet<>();
         for (String shareCode : new String[]{"deleted", "expired", "noreport", "notime", "missing", "", null}) {
@@ -254,6 +257,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
             codes.add(ex.getCode());
             messages.add(ex.getMessage());
         }
+        // 断言：返回同一错误码和提示，不暴露具体原因
         assertEquals(Collections.singleton(AJ_SHARE_LINK_INVALID.getCode()), codes);
         assertEquals(Collections.singleton("分享链接已失效"), messages);
         assertNotNull(expired);
@@ -284,7 +288,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AjShareVerifyRespVO resp = accessService.verify(verifyReq("nopwd", null));
-
         // 断言：返回令牌和有效秒数
         assertNotNull(resp.getAccessToken());
         assertTrue(resp.getExpiresIn() > 0 && resp.getExpiresIn() <= 900);
@@ -297,8 +300,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", "abcd");
 
-        // 调用，并断言：分享码正确则签发令牌
-        assertNotNull(accessService.verify(verifyReq("code1", "abcd")).getAccessToken());
+        // 调用：分享码正确则签发令牌
+        String accessToken = accessService.verify(verifyReq("code1", "abcd")).getAccessToken();
+        // 断言
+        assertNotNull(accessToken);
     }
 
     @Test
@@ -340,9 +345,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         newShare("code1", "scr", "abcd");
         String key = "report:aj:share_verify_fail:code1";
 
-        // 调用，并断言：先输错两次，计数为 2
+        // 调用，并断言异常：先输错两次，计数为 2
         assertServiceException(() -> accessService.verify(verifyReq("code1", "x")), AJ_SHARE_VERIFY_FAILED);
         assertServiceException(() -> accessService.verify(verifyReq("code1", "y")), AJ_SHARE_VERIFY_FAILED);
+        // 断言
         assertEquals("2", redis.get(key));
         accessService.verify(verifyReq("code1", "abcd")); // 成功后清零
         assertNull(redis.get(key));
@@ -356,6 +362,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         // mock 数据：报表和一条已过期的分享
         insertReport(reportMapper, "scr", SCREEN);
         insertShare(shareMapper, "expired", "scr", SCREEN, "abcd", LocalDateTime.now().minusSeconds(1), "s");
+
         // 调用，并断言异常：已过期、不存在的分享都返回同一个链接失效错误
         assertLinkInvalid(() -> accessService.verify(verifyReq("expired", "abcd")));
         assertLinkInvalid(() -> accessService.verify(verifyReq("missing", "abcd")));
@@ -370,7 +377,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AjShareVerifyRespVO resp = accessService.verify(verifyReq("soon", null));
-
         // 断言：令牌有效期不晚于分享过期时间，载荷里是分享、报表信息和种子摘要
         assertTrue(resp.getExpiresIn() <= 60, "有效秒数 " + resp.getExpiresIn());
         JWT jwt = JWT.of(resp.getAccessToken());
@@ -393,8 +399,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
 
-        // 调用，并断言
-        assertEquals(900, accessService.verify(verifyReq("code1", null)).getExpiresIn());
+        // 调用
+        long expiresIn = accessService.verify(verifyReq("code1", null)).getExpiresIn();
+        // 断言
+        assertEquals(900, expiresIn);
     }
 
     @Test
@@ -403,6 +411,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
+
         // 调用：以原密钥签发令牌
         String token = tokenOf("code1", null);
         String secret = properties.getShare().getTokenSecret();
@@ -414,8 +423,11 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         } finally {
             properties.getShare().setTokenSecret(secret);
         }
-        // 调用，并断言：恢复密钥后令牌重新有效
-        assertEquals("scr", accessService.validateAccess(token, SCREEN).getCode());
+
+        // 调用
+        String result = accessService.validateAccess(token, SCREEN).getCode();
+        // 断言：恢复密钥后令牌重新有效
+        assertEquals("scr", result);
     }
 
     // ========== validateAccess ==========
@@ -428,7 +440,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
         // 调用：用刚签发的令牌校验，返回校验通过的报表（元数据，不含内容）
         AjReportDO result = accessService.validateAccess(tokenOf("code1", null), SCREEN);
-
         // 断言
         assertEquals(report.getId(), result.getId());
         assertEquals("scr", result.getCode());
@@ -458,19 +469,33 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         String wordToken = tokenOf("code_doc", null);
         String excelToken = tokenOf("code_xls", null);
 
-        // 调用，并断言：Word 令牌只能按 Word 访问；Excel 令牌不能访问 Word
-        assertEquals(WORD, accessService.getShareInfo("code_doc").getReportType());
-        assertEquals("doc", accessService.validateAccess(wordToken, WORD).getCode());
+        // 调用
+        String reportType = accessService.getShareInfo("code_doc").getReportType();
+        String code = accessService.validateAccess(wordToken, WORD).getCode();
+        // 断言：Word 令牌按 Word 访问
+        assertEquals(WORD, reportType);
+        assertEquals("doc", code);
+
+        // 调用，并断言异常：Word 令牌只能按 Word 访问；Excel 令牌不能访问 Word
         assertLinkInvalid(() -> accessService.validateAccess(wordToken, EXCEL));
         assertLinkInvalid(() -> accessService.validateAccess(wordToken, SCREEN));
         assertLinkInvalid(() -> accessService.validateAccess(excelToken, WORD));
 
-        // 调用，并断言异常：分享过期后令牌失效
+        // mock 数据：分享过期
         shareMapper.updateById(new AjShareDO().setId(wordShare.getId()).setExpireTime(LocalDateTime.now().minusSeconds(1)));
+
+        // 调用，并断言异常：令牌失效
         assertLinkInvalid(() -> accessService.validateAccess(wordToken, WORD));
-        // 调用，并断言异常：恢复有效期后可用；撤销（关闭）分享后令牌失效
+
+        // mock 数据：恢复有效期
         shareMapper.updateById(new AjShareDO().setId(wordShare.getId()).setExpireTime(LocalDateTime.now().plusDays(1)));
-        assertEquals("doc", accessService.validateAccess(wordToken, WORD).getCode());
+
+        // 调用
+        String restoredCode = accessService.validateAccess(wordToken, WORD).getCode();
+        // 断言：可用
+        assertEquals("doc", restoredCode);
+
+        // 调用，并断言异常：撤销（关闭）分享后令牌失效
         shareService.deleteShare(wordShare.getId());
         assertLinkInvalid(() -> accessService.validateAccess(wordToken, WORD));
         assertLinkInvalid(() -> accessService.getShareInfo("code_doc"));
@@ -487,9 +512,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
             tokens.put(type, tokenOf("code_" + type, null));
         }
 
-        // 调用，并断言：Excel、Word、PDF 的令牌通过，返回的就是各自那一行（元数据，不含内容），下游按它的编号和类型取内容
+        // 调用：Excel、Word、PDF 的令牌
         for (String type : Arrays.asList(EXCEL, WORD, "pdf")) {
             AjReportDO result = accessService.validateDocumentAccess(tokens.get(type));
+            // 断言：通过，返回的就是各自那一行（元数据，不含内容），下游按它的编号和类型取内容
             assertEquals(reports.get(type).getId(), result.getId());
             assertEquals("r_" + type, result.getCode());
             assertEquals(type, result.getType());
@@ -497,6 +523,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
             // 与按单一类型校验的结果是同一行
             assertEquals(result.getId(), accessService.validateAccess(tokens.get(type), type).getId());
         }
+
         // 调用，并断言异常：大屏、打印模板的令牌不能访问数据报表接口（它们各自的接口仍可用）；空令牌、乱写的令牌同样拒绝
         assertLinkInvalid(() -> accessService.validateDocumentAccess(tokens.get(SCREEN)));
         assertLinkInvalid(() -> accessService.validateDocumentAccess(tokens.get(PRINT)));
@@ -601,6 +628,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         AjShareDelayReqVO delayReqVO = new AjShareDelayReqVO();
         delayReqVO.setId(share.getId());
         delayReqVO.setValidDays(7);
+
         // 调用
         shareService.delayShare(delayReqVO); // 延期不改令牌种子
 
@@ -618,7 +646,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
         // 调用：撤销分享
         shareService.deleteShare(share.getId());
-
         // 断言：令牌和分享详情都失效
         assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN));
         assertLinkInvalid(() -> accessService.getShareInfo("code1"));
@@ -844,11 +871,13 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         createReqVO.setReportCode("scr");
         createReqVO.setValidDays(1);
         createReqVO.setPasswordEnabled(true);
+
         // 调用：通过 Service 创建分享
         AjShareCreateRespVO created = shareService.createShare(createReqVO);
 
-        // 调用，并断言：错误口令被拒绝，创建时返回的口令换取的令牌可通过校验
+        // 调用，并断言异常：错误口令被拒绝，创建时返回的口令换取的令牌可通过校验
         assertServiceException(() -> accessService.verify(verifyReq(created.getCode(), "zzzz-wrong")), AJ_SHARE_VERIFY_FAILED);
+        // 断言
         String token = tokenOf(created.getCode(), created.getPassword());
         assertEquals("scr", accessService.validateAccess(token, SCREEN).getCode());
     }
@@ -865,9 +894,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         createReqVO.setPassword("Ab12xY9");
         AjShareCreateRespVO created = shareService.createShare(createReqVO);
 
-        // 调用，并断言：口令区分大小写；分享编码不能当口令用；自定义口令换取的令牌可通过校验
+        // 调用，并断言异常：口令区分大小写；分享编码不能当口令用；自定义口令换取的令牌可通过校验
         assertServiceException(() -> accessService.verify(verifyReq(created.getCode(), "ab12xy9")), AJ_SHARE_VERIFY_FAILED);
         assertServiceException(() -> accessService.verify(verifyReq(created.getCode(), created.getCode())), AJ_SHARE_VERIFY_FAILED);
+        // 断言
         String token = tokenOf(created.getCode(), "Ab12xY9");
         assertEquals("scr", accessService.validateAccess(token, SCREEN).getCode());
     }
@@ -882,9 +912,9 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         createReqVO.setReportCode("tpl");
         createReqVO.setValidDays(1);
         createReqVO.setPasswordEnabled(true);
+
         // 调用：打印模板可以分享
         AjShareCreateRespVO created = shareService.createShare(createReqVO);
-
         // 断言：详情返回类型 print、名称、需要口令
         AjShareInfoRespVO info = accessService.getShareInfo(created.getCode());
         assertEquals(PRINT, info.getReportType());
@@ -918,8 +948,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         object.setReportCode("scr");
         when(dashboardService.getDashboardForShare(report.getId())).thenReturn(object);
 
-        // 调用，并断言：有效令牌返回大屏对象（按校验通过的报表编号走匿名分享的读取，不做登录校验），无效令牌报链接失效
-        assertSame(object, accessService.getDashboard(tokenOf("code1", null)));
+        // 调用
+        AjDashboardDesignRespVO result = accessService.getDashboard(tokenOf("code1", null));
+        // 断言：有效令牌返回大屏对象（按校验通过的报表编号走匿名分享的读取，不做登录校验），无效令牌报链接失效
+        assertSame(object, result);
         verify(dashboardService, never()).getDashboardDesign(any());
         assertLinkInvalid(() -> accessService.getDashboard("bad-token"));
     }
@@ -969,6 +1001,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         // 准备参数：不带令牌的取数请求
         AjDashboardGetDataReqVO reqVO = new AjDashboardGetDataReqVO();
         reqVO.setSetCode("s1");
+
         // 调用，并断言异常：令牌无效
         assertLinkInvalid(() -> accessService.getDashboardData(null, reqVO));
         // 断言：没有取数
@@ -1022,7 +1055,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
         // 调用：报表重新保存设计后，登记改成了 s2；数据集校验用校验令牌时读到的这一行的登记
         reportMapper.updateById(new AjReportDO().setId(report.getId()).setSetCodes(Collections.singletonList("s2")));
-
         // 断言：s1 不在其中，得到数据集不允许；s2 可以取数
         assertServiceException(() -> accessService.getDashboardData(token, reqVO), AJ_SHARE_DATA_SET_NOT_ALLOWED);
         assertServiceException(() -> accessService.getDashboardDataPage(token, reqVO), AJ_SHARE_DATA_SET_NOT_ALLOWED);
@@ -1059,7 +1091,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String token = tokenOf("code1", null);
-
         // 断言：按已知输入 SHA-256(固定前缀 + 原始种子) 派生的密钥签名，不是直接拿原始种子当密钥；载荷里没有原始种子
         JWT jwt = JWT.of(token);
         assertTrue(jwt.verify(JWTSignerUtil.hs256(DigestUtil.sha256(SIGNING_KEY_DOMAIN + "seed-code1"))));
@@ -1269,9 +1300,13 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
                     LocalDateTime.now().plusDays(1), "seed-share_doc"));
             String token = TenantUtils.execute(TENANT_ID, () -> accessService.verify(verifyReq("share_doc", null)).getAccessToken());
 
-            // 调用，并断言：令牌定位到分享所属的租户，在该租户下按 Word 通过
-            assertEquals(TENANT_ID, accessService.getTenantIdByAccessToken(token));
-            assertEquals("doc", TenantUtils.execute(TENANT_ID, () -> accessService.validateAccess(token, WORD)).getCode());
+            // 调用：令牌定位到分享所属的租户，在该租户下按 Word 通过
+            Long tenantIdByAccessToken = accessService.getTenantIdByAccessToken(token);
+            String code = TenantUtils.execute(TENANT_ID, () -> accessService.validateAccess(token, WORD)).getCode();
+            // 断言
+            assertEquals(TENANT_ID, tenantIdByAccessToken);
+            assertEquals("doc", code);
+
             // 调用，并断言异常：在其它租户下校验（即使有同编码的 Word 报表）统一「链接已失效」
             assertServiceException(() -> TenantUtils.execute(OTHER_TENANT_ID, () -> accessService.validateAccess(token, WORD)),
                     AJ_SHARE_LINK_INVALID);
@@ -1325,7 +1360,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
                     Collections.singletonList(new AjDataSetParamDO().setId(param1.getId()).setName("被改"))));
             assertEquals("p1", TenantUtils.execute(TENANT_ID, () -> dataSetParamMapper.selectById(param1.getId())).getName());
             // 断言：带 setSql 的原生自增 UPDATE，同样只更新当前租户的报表
-            assertEquals(1, TenantUtils.execute(TENANT_ID, () -> reportMapper.updateDownloadCountIncr("scr", AjReportTypeEnum.SCREEN_TYPES)));
+            assertEquals(1, TenantUtils.execute(TENANT_ID, () -> reportMapper.updateDownloadCountIncrByCodeAndTypes("scr", AjReportTypeEnum.SCREEN_TYPES)));
             assertEquals(1L, TenantUtils.execute(TENANT_ID, () -> reportMapper.selectMetaByCode("scr")).getDownloadCount());
             assertEquals(0L, TenantUtils.execute(OTHER_TENANT_ID, () -> reportMapper.selectMetaByCode("scr")).getDownloadCount());
         }

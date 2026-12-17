@@ -166,12 +166,12 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
 
         // 3. 删除向量、全文索引（事务提交后才删除），清空图片关联
         knowledgeIndexService.deleteKnowledgeChunkIndexList(chunk.getKnowledgeId(), Collections.singletonList(chunk));
-        knowledgeDocumentImageService.updateKnowledgeDocumentImageChunkIdToNullByChunkIds(Collections.singletonList(id));
+        knowledgeDocumentImageService.updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(Collections.singletonList(id));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteKnowledgeChunkByDocumentId(Long documentId) {
+    public void deleteKnowledgeChunkListByDocumentId(Long documentId) {
         // 1. 查询需要删除的分段
         List<AiKnowledgeChunkDO> chunks = chunkMapper.selectListByDocumentId(documentId);
         if (CollUtil.isEmpty(chunks)) {
@@ -184,7 +184,7 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
 
         // 3. 删除向量存储中的分段、全文索引（知识库已不存在时仍删除全文索引，事务提交后才删除），清空图片关联
         knowledgeIndexService.deleteKnowledgeChunkIndexList(chunks.get(0).getKnowledgeId(), chunks);
-        knowledgeDocumentImageService.updateKnowledgeDocumentImageChunkIdToNullByChunkIds(chunkIds);
+        knowledgeDocumentImageService.updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(chunkIds);
     }
 
     // ========== 处理链路 ==========

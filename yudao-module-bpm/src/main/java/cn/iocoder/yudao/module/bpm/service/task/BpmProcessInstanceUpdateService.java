@@ -16,7 +16,7 @@ import java.util.Map;
 public interface BpmProcessInstanceUpdateService {
 
     /**
-     * 创建流程实例（提供给前端）
+     * 发起流程实例（提供给前端）
      *
      * @param userId      用户编号
      * @param createReqVO 创建信息
@@ -25,7 +25,7 @@ public interface BpmProcessInstanceUpdateService {
     String createProcessInstance(Long userId, @Valid BpmProcessInstanceCreateReqVO createReqVO);
 
     /**
-     * 创建流程实例（提供给内部）
+     * 发起流程实例（提供给内部）
      *
      * @param userId       用户编号
      * @param createReqDTO 创建信息
@@ -60,7 +60,7 @@ public interface BpmProcessInstanceUpdateService {
     /**
      * 更新 ProcessInstance 的变量
      *
-     * @param id 流程编号
+     * @param id 流程实例编号
      * @param variables 流程变量
      */
     void updateProcessInstanceVariables(String id, Map<String, Object> variables);
@@ -68,7 +68,7 @@ public interface BpmProcessInstanceUpdateService {
     /**
      * 删除 ProcessInstance 的变量
      *
-     * @param id  流程编号
+     * @param id  流程实例编号
      * @param variableNames 流程变量名
      */
     void removeProcessInstanceVariables(String id, Collection<String> variableNames);
@@ -78,14 +78,14 @@ public interface BpmProcessInstanceUpdateService {
     /**
      * 处理 ProcessInstance 完成事件，例如说：审批通过、不通过、取消
      *
-     * @param instance 流程任务
+     * @param instance 流程实例
      */
     void processProcessInstanceCompleted(ProcessInstance instance);
 
     /**
      * 处理 ProcessInstance 开始事件，例如说：流程前置通知
      *
-     * @param instance 流程任务
+     * @param instance 流程实例
      */
     void processProcessInstanceCreated(ProcessInstance instance);
 }

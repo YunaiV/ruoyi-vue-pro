@@ -101,10 +101,10 @@ public class FileServiceImpl implements FileService {
     static boolean PATH_SUFFIX_AS_DIRECTORY = true;
 
     @Resource
-    private FileConfigService fileConfigService;
+    private FileMapper fileMapper;
 
     @Resource
-    private FileMapper fileMapper;
+    private FileConfigService fileConfigService;
 
     @Override
     public PageResult<FileDO> getFilePage(FilePageReqVO pageReqVO) {
@@ -239,6 +239,13 @@ public class FileServiceImpl implements FileService {
         return StrUtil.isNotEmpty(extension) ? name + extension : name;
     }
 
+    /**
+     * 生成上传的文件路径：按配置拼接日期前缀、唯一后缀和目录
+     *
+     * @param name      文件名
+     * @param directory 目录，允许空
+     * @return 文件路径
+     */
     @VisibleForTesting
     String generateUploadPath(String name, String directory) {
         // 1.1 处理 name 和 directory 的合法性
@@ -347,6 +354,13 @@ public class FileServiceImpl implements FileService {
         return type;
     }
 
+    /**
+     * 判断文件类型是否允许上传：在允许的类型内，或是允许的二进制文件
+     *
+     * @param type 文件类型
+     * @param name 文件名
+     * @return 是否允许
+     */
     private static boolean isAllowedFileType(String type, String name) {
         return ALLOWED_FILE_TYPES.contains(type) || isAllowedBinaryFile(type, name);
     }
@@ -414,6 +428,12 @@ public class FileServiceImpl implements FileService {
         fileMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验文件是否存在
+     *
+     * @param id 文件编号
+     * @return 文件
+     */
     private FileDO validateFileExists(Long id) {
         FileDO fileDO = fileMapper.selectById(id);
         if (fileDO == null) {

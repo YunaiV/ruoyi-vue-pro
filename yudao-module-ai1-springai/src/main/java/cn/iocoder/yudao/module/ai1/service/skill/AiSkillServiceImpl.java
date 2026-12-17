@@ -8,6 +8,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillDraftOptimizeReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillDraftReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportGitReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportGitRespVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillImportZipPreviewRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
@@ -41,6 +44,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.FORBIDDEN;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -68,33 +72,32 @@ public class AiSkillServiceImpl implements AiSkillService {
     /**
      * 生成、优化 SKILL.md 的系统提示词
      */
-    private static final String DRAFT_SYSTEM_PROMPT = """
-            你为 Agent 编写技能说明书 SKILL.md。Agent 对话时只先看到技能名称和 description，用来判断是否启用本技能；
-            启用后才读取正文，并按正文决定怎么做、交付什么。请围绕这种用法来写。
-
-            只输出完整的 SKILL.md：不加任何解释，也不要用代码块包裹全文。文档以头信息开头：
-            ---
-            name: <与请求中的技能名称完全相同>
-            description: <写在一行内：完成什么任务，以及用户提出哪些请求、出现哪些信号时应启用>
-            ---
-
-            正文是写给 Agent 的执行指令，用祈使句。按任务的复杂度组织，不必套固定模板：简单任务几段即可；
-            复杂任务只为真正改变做法的分支写“如果……就……”。正文需要讲清：
-            - 何时用、何时不用：与本技能容易混淆的相邻任务要点明。
-            - 需要的输入：缺了哪项就无法开始、应向用户问什么；输入互相冲突时，先确认以哪一项为准。
-            - 怎么做：按实际顺序给出可执行的动作，以及判断每一步已完成的标准。
-            - 交付什么：结果的结构或格式；事实与推断分开写。
-            - 做不到时：结果无法确认时，说明已有依据、未完成的部分和下一步建议。
-
-            约束：
-            - 这是只读的文本技能：不要让 Agent 执行脚本或命令，也不要假设有请求中未提供的工具；scripts/ 下的文件只作为文本参考。
-            - 引用技能内的文件时，只使用请求中“技能内已有文件”列出的相对路径；没有合适的文件就不引用，不要虚构路径。
-            - 不编造业务规则、数据、外部资料，或技能并不具备的能力；信息不足时，在正文中写明需要用户补充什么。
-            - 全文不超过 8000 字，宁可简短，不写空泛的套话。
-
-            生成时：依据技能名称、简介和需求，写出可以直接使用的最小完整版本。
-            改写时：以用户的优化方向为准，尽量只改涉及的部分；保留原文的业务事实、约束，以及仍然有效的示例与引用；
-            可以合并重复的说明，删除指向已不存在文件的引用；name 保持不变。""";
+    private static final String DRAFT_SYSTEM_PROMPT = "你为 Agent 编写技能说明书 SKILL.md。Agent 对话时只先看到技能名称和 description，用来判断是否启用本技能；\n"
+            + "启用后才读取正文，并按正文决定怎么做、交付什么。请围绕这种用法来写。\n"
+            + "\n"
+            + "只输出完整的 SKILL.md：不加任何解释，也不要用代码块包裹全文。文档以头信息开头：\n"
+            + "---\n"
+            + "name: <与请求中的技能名称完全相同>\n"
+            + "description: <写在一行内：完成什么任务，以及用户提出哪些请求、出现哪些信号时应启用>\n"
+            + "---\n"
+            + "\n"
+            + "正文是写给 Agent 的执行指令，用祈使句。按任务的复杂度组织，不必套固定模板：简单任务几段即可；\n"
+            + "复杂任务只为真正改变做法的分支写“如果……就……”。正文需要讲清：\n"
+            + "- 何时用、何时不用：与本技能容易混淆的相邻任务要点明。\n"
+            + "- 需要的输入：缺了哪项就无法开始、应向用户问什么；输入互相冲突时，先确认以哪一项为准。\n"
+            + "- 怎么做：按实际顺序给出可执行的动作，以及判断每一步已完成的标准。\n"
+            + "- 交付什么：结果的结构或格式；事实与推断分开写。\n"
+            + "- 做不到时：结果无法确认时，说明已有依据、未完成的部分和下一步建议。\n"
+            + "\n"
+            + "约束：\n"
+            + "- 这是只读的文本技能：不要让 Agent 执行脚本或命令，也不要假设有请求中未提供的工具；scripts/ 下的文件只作为文本参考。\n"
+            + "- 引用技能内的文件时，只使用请求中“技能内已有文件”列出的相对路径；没有合适的文件就不引用，不要虚构路径。\n"
+            + "- 不编造业务规则、数据、外部资料，或技能并不具备的能力；信息不足时，在正文中写明需要用户补充什么。\n"
+            + "- 全文不超过 8000 字，宁可简短，不写空泛的套话。\n"
+            + "\n"
+            + "生成时：依据技能名称、简介和需求，写出可以直接使用的最小完整版本。\n"
+            + "改写时：以用户的优化方向为准，尽量只改涉及的部分；保留原文的业务事实、约束，以及仍然有效的示例与引用；\n"
+            + "可以合并重复的说明，删除指向已不存在文件的引用；name 保持不变。";
 
     @Resource
     private AiSkillMapper skillMapper;
@@ -121,15 +124,87 @@ public class AiSkillServiceImpl implements AiSkillService {
     }
 
     @Override
-    public Long importSkillMy(byte[] zip, Long userId) {
+    public Long importSkillZipMy(byte[] zip, Long userId, boolean overwrite, boolean updatePermission) {
         // 1. 校验并解析整包（在事务之外）：名称、简介取自 SKILL.md 头信息
         AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip);
 
-        // 2. 写入技能与文件：默认私有、启用；任一失败整体回滚
+        // 2. 写入技能与文件
+        return saveImportedSkill(parsed, userId, overwrite, updatePermission);
+    }
+
+    @Override
+    public AiSkillImportZipPreviewRespVO previewSkillZipImportMy(byte[] zip, Long userId) {
+        // 1. 校验并解析整包：与导入是同一套校验
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip);
+
+        // 2. 拼接解析结果：预览时还不知道是否覆盖，未指定版本时按新建返回默认版本
+        AiSkillUtils.ParsedFile skillMd = CollUtil.findOne(parsed.files(),
+                file -> AiSkillFileDO.NAME_SKILL.equals(file.path()));
+        return new AiSkillImportZipPreviewRespVO().setName(parsed.name()).setDescription(parsed.description())
+                .setVersion(ObjUtil.defaultIfNull(parsed.version(), DEFAULT_VERSION))
+                .setFileCount(parsed.files().size()).setDirectoryCount(parsed.directories().size())
+                .setContent(skillMd.content())
+                .setExists(CollUtil.isNotEmpty(getSameNameSkillList(userId, parsed.name())));
+    }
+
+    @Override
+    public AiSkillImportGitRespVO importSkillGitMy(AiSkillImportGitReqVO importReqVO, Long userId, boolean updatePermission) {
+        // 1. 拉取并解析（在事务之外）：访问令牌只在这次拉取里使用
+        AiSkillUtils.GitFetchResult fetched = AiSkillUtils.fetchGit(importReqVO.getUrl(), importReqVO.getBranch(),
+                importReqVO.getDirectory(), importReqVO.getToken());
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseFiles(fetched.files());
+
+        // 2. 写入技能与文件
+        Long id = saveImportedSkill(parsed, userId, Boolean.TRUE.equals(importReqVO.getOverwrite()), updatePermission);
+        return new AiSkillImportGitRespVO().setId(id).setName(parsed.name()).setFileCount(parsed.files().size())
+                .setSkippedCount(fetched.skippedCount()).setSkippedPaths(fetched.skippedPaths());
+    }
+
+    /**
+     * 写入导入的技能与文件，任一失败整体回滚
+     *
+     * 覆盖：我已有同名技能时，保留编号、状态、公开状态与 Agent 的绑定，替换简介、版本与全部文件；覆盖属于修改，另需更新权限。
+     * 没有同名技能、或不覆盖时新建一个，默认私有、启用。头信息未指定版本时，新建用默认版本，覆盖保留原值
+     *
+     * @param parsed           解析结果
+     * @param userId           用户编号
+     * @param overwrite        是否覆盖我已有的同名技能
+     * @param updatePermission 是否拥有技能更新权限
+     * @return 编号
+     */
+    private Long saveImportedSkill(AiSkillUtils.ParsedSkill parsed, Long userId, boolean overwrite, boolean updatePermission) {
+        // 情况一：覆盖我已有的同名技能；确实有同名技能要覆盖时才校验更新权限
+        List<AiSkillDO> exists = overwrite ? getSameNameSkillList(userId, parsed.name()) : Collections.emptyList();
+        if (!exists.isEmpty() && !updatePermission) {
+            throw exception(FORBIDDEN);
+        }
+        if (exists.size() > 1) {
+            throw exception(SKILL_IMPORT_INVALID,
+                    StrUtil.format("你有 {} 个名为 {} 的技能，无法确定覆盖哪一个；请先删除多余的，或不勾选覆盖", exists.size(), parsed.name()));
+        }
+        if (exists.size() == 1) {
+            AiSkillDO skill = exists.get(0);
+            return transactionTemplate.execute(status -> {
+                // 版本：头信息里没有写时保留原来的
+                skillMapper.updateById(new AiSkillDO().setId(skill.getId()).setDescription(parsed.description())
+                        .setVersion(parsed.version()));
+                skillFileService.deleteSkillFileListBySkillId(skill.getId());
+                skillFileService.createImportedSkillFileList(skill, parsed);
+                return skill.getId();
+            });
+        }
+        // 情况二：新建
         AiSkillDO skill = AiSkillDO.builder().name(parsed.name()).description(parsed.description())
-                .version(DEFAULT_VERSION).status(CommonStatusEnum.ENABLE.getStatus())
+                .version(ObjUtil.defaultIfNull(parsed.version(), DEFAULT_VERSION)).status(CommonStatusEnum.ENABLE.getStatus())
                 .userId(userId).publicStatus(false).build();
         return createSkillWithFiles(skill, created -> skillFileService.createImportedSkillFileList(created, parsed));
+    }
+
+    /**
+     * 获得我名称完全相同的技能：MySQL 默认排序规则比较时忽略大小写，查询后再按原名精确过滤，避免把 foo 覆盖到 Foo
+     */
+    private List<AiSkillDO> getSameNameSkillList(Long userId, String name) {
+        return filterList(skillMapper.selectListByUserIdAndName(userId, name), skill -> name.equals(skill.getName()));
     }
 
     /**
@@ -186,7 +261,8 @@ public class AiSkillServiceImpl implements AiSkillService {
                 || (Boolean.TRUE.equals(skill.getPublicStatus()) && CommonStatusEnum.isEnable(skill.getStatus()))) {
             return skill;
         }
-        throw exception(SKILL_NOT_OWNER);
+        // 无读权限时按不存在处理，不暴露他人私有技能是否存在
+        throw exception(SKILL_NOT_EXISTS);
     }
 
     // ========== 公开与管理 ==========
@@ -291,7 +367,7 @@ public class AiSkillServiceImpl implements AiSkillService {
         // 1.2 校验技能：Agent 仍开启并绑定该技能，技能仍对会话用户可用；名称按获准的技能解析
         AiAgentDO agent = agentService.getAgent(agentId);
         AiSkillDO skill = null;
-        if (agent != null && CommonStatusEnum.isEnable(agent.getStatus()) && Boolean.TRUE.equals(agent.getSkillEnabled())) {
+        if (agent != null && CommonStatusEnum.isEnable(agent.getStatus()) && agent.getSkillEnabled()) {
             skill = CollUtil.findOne(getUsableSkillList(agent, userId),
                     item -> item.getName().equals(skillName.trim()));
         }

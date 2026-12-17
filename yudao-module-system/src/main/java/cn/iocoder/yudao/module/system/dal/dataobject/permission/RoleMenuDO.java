@@ -22,11 +22,15 @@ public class RoleMenuDO extends TenantBaseDO {
     @TableId
     private Long id;
     /**
-     * 角色ID
+     * 角色 ID
+     *
+     * 关联 {@link RoleDO#getId()}
      */
     private Long roleId;
     /**
-     * 菜单ID
+     * 菜单 ID
+     *
+     * 关联 {@link MenuDO#getId()}
      */
     private Long menuId;
 

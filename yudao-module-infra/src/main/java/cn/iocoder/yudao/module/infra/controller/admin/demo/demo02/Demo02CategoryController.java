@@ -35,7 +35,7 @@ public class Demo02CategoryController {
     private Demo02CategoryService demo02CategoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建示例分类")
+    @Operation(summary = "新增示例分类")
     @PreAuthorize("@ss.hasPermission('infra:demo02-category:create')")
     public CommonResult<Long> createDemo02Category(@Valid @RequestBody Demo02CategorySaveReqVO createReqVO) {
         return success(demo02CategoryService.createDemo02Category(createReqVO));
@@ -59,7 +59,7 @@ public class Demo02CategoryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得示例分类")
+    @Operation(summary = "查询示例分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:demo02-category:query')")
     public CommonResult<Demo02CategoryRespVO> getDemo02Category(@RequestParam("id") Long id) {
@@ -68,7 +68,7 @@ public class Demo02CategoryController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得示例分类列表")
+    @Operation(summary = "查询示例分类列表")
     @PreAuthorize("@ss.hasPermission('infra:demo02-category:query')")
     public CommonResult<List<Demo02CategoryRespVO>> getDemo02CategoryList(@Valid Demo02CategoryListReqVO listReqVO) {
         List<Demo02CategoryDO> list = demo02CategoryService.getDemo02CategoryList(listReqVO);

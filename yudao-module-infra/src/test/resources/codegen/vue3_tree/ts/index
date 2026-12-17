@@ -1,44 +1,51 @@
 import request from '@/config/axios'
-import type { Dayjs } from 'dayjs';
 
-/** 分类信息 */
-export interface Category {
-          id: number; // 编号
-          name?: string; // 名字
-          parentId?: number; // 父编号
-    children?: Category[];
-  }
+/** 分类列表 Request VO */
+export interface InfraCategoryListReqVO {
+  name?: string // 名字
+}
 
-// 分类 API
-export const CategoryApi = {
-  // 查询分类列表
-  getCategoryList: async (params) => {
-    return await request.get({ url: `/infra/category/list`, params })
-  },
+/** 分类新增/修改 Request VO */
+export interface InfraCategorySaveReqVO {
+  id?: number // 编号
+  name: string // 名字
+  parentId: number // 父编号
+}
 
-  // 查询分类详情
-  getCategory: async (id: number) => {
-    return await request.get({ url: `/infra/category/get?id=` + id })
-  },
+/** 分类 Response VO */
+export interface InfraCategoryRespVO {
+  id: number // 编号
+  name: string // 名字
+  parentId: number // 父编号
+  children?: InfraCategoryRespVO[] // 子节点，前端构建树使用
+}
 
-  // 新增分类
-  createCategory: async (data: Category) => {
-    return await request.post({ url: `/infra/category/create`, data })
-  },
+/** 查询分类列表 */
+export const getCategoryList = async (params?: InfraCategoryListReqVO) => {
+  return await request.get<InfraCategoryRespVO[]>({ url: `/infra/category/list`, params })
+}
 
-  // 修改分类
-  updateCategory: async (data: Category) => {
-    return await request.put({ url: `/infra/category/update`, data })
-  },
+/** 查询分类 */
+export const getCategory = async (id: number) => {
+  return await request.get<InfraCategoryRespVO>({ url: `/infra/category/get?id=` + id })
+}
 
-  // 删除分类
-  deleteCategory: async (id: number) => {
-    return await request.delete({ url: `/infra/category/delete?id=` + id })
-  },
+/** 新增分类 */
+export const createCategory = async (data: InfraCategorySaveReqVO) => {
+  return await request.post<number>({ url: `/infra/category/create`, data })
+}
 
+/** 更新分类 */
+export const updateCategory = async (data: InfraCategorySaveReqVO) => {
+  return await request.put<boolean>({ url: `/infra/category/update`, data })
+}
 
-  // 导出分类 Excel
-  exportCategory: async (params) => {
-    return await request.download({ url: `/infra/category/export-excel`, params })
-  }
+/** 删除分类 */
+export const deleteCategory = async (id: number) => {
+  return await request.delete<boolean>({ url: `/infra/category/delete?id=` + id })
+}
+
+/** 导出分类 Excel */
+export const exportCategory = async (params: InfraCategoryListReqVO) => {
+  return await request.download<Blob>({ url: `/infra/category/export-excel`, params })
 }

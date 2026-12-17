@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSession
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageSendReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageToolConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import jakarta.validation.Valid;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -32,6 +33,15 @@ public interface AiSessionMessageService {
      * @return SSE 连接
      */
     SseEmitter sendSessionMessageStream(Long userId, @Valid AiSessionMessageSendReqVO sendReqVO);
+
+    /**
+     * 发送消息（不打开 SSE）：与 {@link #sendSessionMessageStream} 相同的校验、落库与投递，用于定时任务等后台调用
+     *
+     * @param userId    用户编号
+     * @param sendReqVO 发送信息
+     * @return 助手消息编号，即结果流标识；可按它查询本轮回复的状态与内容
+     */
+    Long sendSessionMessage(Long userId, @Valid AiSessionMessageSendReqVO sendReqVO);
 
     /**
      * 断线续传（SSE 流式）：校验消息 → 会话 → 用户归属后，从结果流 lastEventId 之后继续转发，不重新生成
@@ -69,6 +79,19 @@ public interface AiSessionMessageService {
      * @param messageId 助手消息编号
      */
     void stopSessionMessageMy(Long userId, Long messageId);
+
+    /**
+     * 确认【我的】助手消息里待确认的工具调用：与回答提问一致，登记允许或拒绝并创建续接占位，投递续接任务；
+     * 允许时续接任务先执行工具，拒绝时把原因作为工具结果，模型据此继续
+     *
+     * 1. 只能确认会话中最后一条、已成功结束的助手消息里待确认的工具调用；之后已发送过新消息时确认已失效
+     * 2. 同一确认已决定时（重复提交、提交后连接中断），不改写，返回原来的续接占位
+     *
+     * @param userId       用户编号
+     * @param confirmReqVO 确认信息
+     * @return 续接占位的助手消息编号，即结果流标识
+     */
+    Long confirmSessionMessageTool(Long userId, @Valid AiSessionMessageToolConfirmReqVO confirmReqVO);
 
     // ========== 查询 ==========
 
@@ -233,6 +256,15 @@ public interface AiSessionMessageService {
      * @param parts 分块
      */
     void updateGeneratingAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts);
+
+    /**
+     * 修改已成功结束的助手消息的分块：续接时保存已允许工具的执行进度与结果
+     *
+     * @param id    助手消息编号
+     * @param parts 分块
+     * @return 是否修改；已不是成功状态时返回 false
+     */
+    boolean updateSuccessAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts);
 
     // ========== 内部：长期记忆归档使用 ==========
 

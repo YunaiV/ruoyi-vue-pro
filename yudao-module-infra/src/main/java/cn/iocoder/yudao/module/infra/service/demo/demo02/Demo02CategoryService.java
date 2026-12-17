@@ -15,7 +15,7 @@ import java.util.List;
 public interface Demo02CategoryService {
 
     /**
-     * 创建示例分类
+     * 新增示例分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -37,7 +37,7 @@ public interface Demo02CategoryService {
     void deleteDemo02Category(Long id);
 
     /**
-     * 获得示例分类
+     * 查询示例分类
      *
      * @param id 编号
      * @return 示例分类
@@ -45,7 +45,7 @@ public interface Demo02CategoryService {
     Demo02CategoryDO getDemo02Category(Long id);
 
     /**
-     * 获得示例分类列表
+     * 查询示例分类列表
      *
      * @param listReqVO 查询条件
      * @return 示例分类列表

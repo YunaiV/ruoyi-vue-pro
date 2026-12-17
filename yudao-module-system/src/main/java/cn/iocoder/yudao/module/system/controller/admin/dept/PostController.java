@@ -41,7 +41,7 @@ public class PostController {
     private PostService postService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建岗位")
+    @Operation(summary = "新增岗位")
     @PreAuthorize("@ss.hasPermission('system:post:create')")
     public CommonResult<Long> createPost(@Valid @RequestBody PostSaveReqVO createReqVO) {
         Long postId = postService.createPost(createReqVO);
@@ -49,7 +49,7 @@ public class PostController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改岗位")
+    @Operation(summary = "更新岗位")
     @PreAuthorize("@ss.hasPermission('system:post:update')")
     public CommonResult<Boolean> updatePost(@Valid @RequestBody PostSaveReqVO updateReqVO) {
         postService.updatePost(updateReqVO);
@@ -73,7 +73,7 @@ public class PostController {
     }
 
     @GetMapping(value = "/get")
-    @Operation(summary = "获得岗位信息")
+    @Operation(summary = "查询岗位")
     @Parameter(name = "id", description = "岗位编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:post:query')")
     public CommonResult<PostRespVO> getPost(@RequestParam("id") Long id) {
@@ -82,7 +82,7 @@ public class PostController {
     }
 
     @GetMapping(value = {"/list-all-simple", "simple-list"})
-    @Operation(summary = "获取岗位全列表", description = "只包含被开启的岗位，主要用于前端的下拉选项")
+    @Operation(summary = "查询岗位精简列表", description = "只包含被开启的岗位，主要用于前端的下拉选项")
     public CommonResult<List<PostSimpleRespVO>> getSimplePostList() {
         // 获得岗位列表，只要开启状态的
         List<PostDO> list = postService.getPostList(null, Collections.singleton(CommonStatusEnum.ENABLE.getStatus()));
@@ -92,7 +92,7 @@ public class PostController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得岗位分页列表")
+    @Operation(summary = "查询岗位分页")
     @PreAuthorize("@ss.hasPermission('system:post:query')")
     public CommonResult<PageResult<PostRespVO>> getPostPage(@Validated PostPageReqVO pageReqVO) {
         PageResult<PostDO> pageResult = postService.getPostPage(pageReqVO);
@@ -100,7 +100,7 @@ public class PostController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "岗位管理")
+    @Operation(summary = "导出岗位 Excel")
     @PreAuthorize("@ss.hasPermission('system:post:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportPostExcel(HttpServletResponse response, @Validated PostPageReqVO reqVO) throws IOException {

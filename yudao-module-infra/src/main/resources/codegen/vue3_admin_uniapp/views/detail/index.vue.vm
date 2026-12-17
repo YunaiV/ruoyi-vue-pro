@@ -1,61 +1,15 @@
-<template>
-  <view class="yd-page-container">
-    <!-- 顶部导航栏 -->
-    <wd-navbar
-      title="${table.classComment}详情"
-      left-arrow placeholder safe-area-inset-top fixed
-      @click-left="handleBack"
-    />
-
-    <!-- 详情内容 -->
-    <view>
-      <wd-cell-group border>
-#foreach($column in $columns)
-  #if ($column.primaryKey || $column.listOperationResult || $column.createOperation || $column.updateOperation)
-    #set ($javaField = $column.javaField)
-    #set ($comment = $column.columnComment)
-    #if ($column.dictType && "" != $column.dictType)
-        <wd-cell title="${comment}">
-          <dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="formData?.${javaField}" />
-        </wd-cell>
-    #elseif ($column.javaType == "LocalDateTime")
-        <wd-cell title="${comment}" :value="formatDateTime(formData?.${javaField}) || '-'" />
-    #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
-        <wd-cell title="${comment}" :value="formData?.${javaField}?.join('、') || '-'" />
-    #else
-        <wd-cell title="${comment}" :value="formData?.${javaField} ?? '-'" />
-    #end
-  #end
-#end
-      </wd-cell-group>
-    </view>
-
-    <!-- 底部操作按钮 -->
-    <view class="yd-detail-footer">
-      <view class="yd-detail-footer-actions">
-        <wd-button
-          v-if="hasAccessByCodes(['${permissionPrefix}:update'])"
-          class="flex-1" type="warning" @click="handleEdit"
-        >
-          编辑
-        </wd-button>
-        <wd-button
-          v-if="hasAccessByCodes(['${permissionPrefix}:delete'])"
-          class="flex-1" type="danger" :loading="deleting" @click="handleDelete"
-        >
-          删除
-        </wd-button>
-      </view>
-    </view>
-  </view>
-</template>
-
+<!-- ${table.classComment}详情页 -->
 <script lang="ts" setup>
 #set ($primaryJavaType = $primaryColumn.javaType.toLowerCase())
 #if(${primaryJavaType} == "long" || ${primaryJavaType} == "integer" || ${primaryJavaType} == "short" || ${primaryJavaType} == "float" || ${primaryJavaType} == "double" || ${primaryJavaType} == "bigdecimal" || ${primaryJavaType} == "byte")
 #set ($primaryTsType = "number")
 #else
 #set ($primaryTsType = "string")
+#end
+#if ($voType == 10)
+#set ($respVOType = "${sceneEnum.prefixClass}${table.className}RespVO")
+#else
+#set ($respVOType = $simpleClassName)
 #end
 #set ($hasDict = 0)
 #foreach($column in $columns)
@@ -65,11 +19,11 @@
 #end
 #set ($hasDateTime = 0)
 #foreach($column in $columns)
-  #if ($hasDateTime == 0 && $column.javaType == "LocalDateTime")
+  #if ($hasDateTime == 0 && $column.javaType == "LocalDateTime" && ($voType != 10 || $column.listOperationResult))
     #set ($hasDateTime = 1)
   #end
 #end
-import type { ${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${respVOType} } from '@/api/${table.moduleName}/${table.businessName}'
 import { onUnload } from '@dcloudio/uni-app'
 import { onMounted, ref } from 'vue'
 import { useDialog } from '@wot-ui/ui/components/wd-dialog'
@@ -83,9 +37,12 @@ import { DICT_TYPE } from '@/utils/constants'
 #if ($hasDateTime == 1)
 import { formatDateTime } from '@/utils/date'
 #end
+#if ($primaryTsType == "number")
+import { parseId } from '@/utils/id'
+#end
 
 const props = defineProps<{
-  id?: ${primaryTsType}
+  id?: string
 }>()
 
 definePage({
@@ -98,8 +55,8 @@ definePage({
 const { hasAccessByCodes } = useAccess()
 const dialog = useDialog()
 const toast = useToast()
-const formData = ref<${simpleClassName}>() // 详情数据
-const deleting = ref(false) // 删除状态
+const detailData = ref<${respVOType}>() // 详情数据
+const deleting = ref(false) // 删除中
 
 /** 返回上一页 */
 function handleBack() {
@@ -108,12 +65,18 @@ function handleBack() {
 
 /** 加载${table.classComment}详情 */
 async function getDetail() {
-  if (!props.id || deleting.value) {
-    return
-  }
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id || deleting.value) return
   try {
     toast.loading('加载中...')
-    formData.value = await get${simpleClassName}(props.id)
+    detailData.value = await get${simpleClassName}(id)
+  } catch (error) {
+    handleBack()
+    throw error
   } finally {
     toast.close()
   }
@@ -121,16 +84,25 @@ async function getDetail() {
 
 /** 编辑${table.classComment} */
 function handleEdit() {
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id) return
   uni.navigateTo({
-    url: `/pages-${table.moduleName}/${table.businessName}/form/index?id=#[[${]]#props.id#[[}]]#`,
+    url: `/pages-${table.moduleName}/${table.businessName}/form/index?id=#[[${]]#id#[[}]]#`,
   })
 }
 
 /** 删除${table.classComment} */
 async function handleDelete() {
-  if (!props.id) {
-    return
-  }
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id) return
   try {
     await dialog.confirm({
       title: '提示',
@@ -141,8 +113,10 @@ async function handleDelete() {
   }
   deleting.value = true
   try {
-    await delete${simpleClassName}(props.id)
+    // 发起删除
+    await delete${simpleClassName}(id)
     toast.success('删除成功')
+    // 通知列表刷新并返回
     uni.$emit('${table.moduleName}:${table.businessName}:reload')
     delay(handleBack)
   } finally {
@@ -161,6 +135,58 @@ onUnload(() => {
   uni.$off('${table.moduleName}:${table.businessName}:reload', getDetail)
 })
 </script>
+
+<template>
+  <view class="yd-page-container">
+    <!-- 导航栏 -->
+    <wd-navbar
+      title="${table.classComment}详情"
+      left-arrow placeholder safe-area-inset-top fixed
+      @click-left="handleBack"
+    />
+
+    <!-- 详情内容 -->
+    <view>
+      <wd-cell-group border>
+#foreach($column in $columns)
+  #if (($voType == 10 && $column.listOperationResult) || ($voType != 10 && ($column.primaryKey || $column.listOperationResult || $column.createOperation || $column.updateOperation)))
+    #set ($javaField = $column.javaField)
+    #set ($comment = $column.columnComment)
+    #if ($column.dictType && "" != $column.dictType)
+        <wd-cell title="${comment}">
+          <dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="detailData?.${javaField}" />
+        </wd-cell>
+    #elseif ($column.javaType == "LocalDateTime")
+        <wd-cell title="${comment}" :value="formatDateTime(detailData?.${javaField})" />
+    #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
+        <wd-cell title="${comment}" :value="detailData?.${javaField}?.join('、')" />
+    #else
+        <wd-cell title="${comment}" :value="detailData?.${javaField}" />
+    #end
+  #end
+#end
+      </wd-cell-group>
+    </view>
+
+    <!-- 底部操作 -->
+    <view class="yd-detail-footer">
+      <view class="yd-detail-footer-actions">
+        <wd-button
+          v-if="hasAccessByCodes(['${permissionPrefix}:update'])"
+          class="flex-1" type="warning" @click="handleEdit"
+        >
+          编辑
+        </wd-button>
+        <wd-button
+          v-if="hasAccessByCodes(['${permissionPrefix}:delete'])"
+          class="flex-1" type="danger" :loading="deleting" @click="handleDelete"
+        >
+          删除
+        </wd-button>
+      </view>
+    </view>
+  </view>
+</template>
 
 <style lang="scss" scoped>
 </style>

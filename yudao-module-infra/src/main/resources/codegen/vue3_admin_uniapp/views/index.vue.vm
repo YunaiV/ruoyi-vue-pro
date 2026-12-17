@@ -1,16 +1,126 @@
+<!-- ${table.classComment}列表页 -->
+<script lang="ts" setup>
+#set ($hasDict = 0)
+#foreach($column in $columns)
+  #if ($hasDict == 0 && $column.listOperationResult && $column.dictType && "" != $column.dictType)
+    #set ($hasDict = 1)
+  #end
+#end
+#set ($primaryJavaType = $primaryColumn.javaType.toLowerCase())
+#if(${primaryJavaType} == "long" || ${primaryJavaType} == "integer" || ${primaryJavaType} == "short" || ${primaryJavaType} == "float" || ${primaryJavaType} == "double" || ${primaryJavaType} == "bigdecimal" || ${primaryJavaType} == "byte")
+#set ($primaryTsType = "number")
+#else
+#set ($primaryTsType = "string")
+#end
+#set ($pageReqVOType = "${sceneEnum.prefixClass}${table.className}PageReqVO")
+#if ($voType == 10)
+#set ($respVOType = "${sceneEnum.prefixClass}${table.className}RespVO")
+#else
+#set ($respVOType = $simpleClassName)
+#end
+#set ($hasDateTime = 0)
+#foreach($column in $columns)
+  #if ($column.listOperationResult)
+    #if ($hasDateTime == 0 && $column.javaType == "LocalDateTime")
+      #set ($hasDateTime = 1)
+    #end
+  #end
+#end
+import type { ${pageReqVOType}, ${respVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import { onUnload } from '@dcloudio/uni-app'
+import { onMounted, ref } from 'vue'
+import { get${simpleClassName}Page } from '@/api/${table.moduleName}/${table.businessName}'
+import { useAccess } from '@/hooks/useAccess'
+import { navigateBackPlus } from '@/utils'
+#if ($hasDict == 1)
+import { DICT_TYPE } from '@/utils/constants'
+#end
+#if ($hasDateTime == 1)
+import { formatDateTime } from '@/utils/date'
+#end
+import SearchForm from './components/search-form.vue'
+
+definePage({
+  style: {
+    navigationBarTitleText: '',
+    navigationStyle: 'custom',
+  },
+})
+
+const { hasAccessByCodes } = useAccess()
+const list = ref<${respVOType}[]>([]) // 列表数据
+const pagingRef = ref<any>() // 分页组件引用
+const queryParams = ref<${pageReqVOType}>({}) // 查询参数
+
+/** 返回上一页 */
+function handleBack() {
+  navigateBackPlus()
+}
+
+/** 加载分页数据 */
+async function queryList(pageNo: number, pageSize: number) {
+  try {
+    const data = await get${simpleClassName}Page({ ...queryParams.value, pageNo, pageSize })
+    pagingRef.value?.completeByTotal(data.list, data.total)
+  } catch {
+    pagingRef.value?.complete(false)
+  }
+}
+
+/** 刷新列表 */
+function handleRefresh() {
+  pagingRef.value?.reload()
+}
+
+/** 搜索列表 */
+function handleQuery(data?: ${pageReqVOType}) {
+  queryParams.value = { ...data }
+  handleRefresh()
+}
+
+/** 重置搜索条件 */
+function handleReset() {
+  handleQuery()
+}
+
+/** 新增${table.classComment} */
+function handleForm() {
+  uni.navigateTo({
+    url: '/pages-${table.moduleName}/${table.businessName}/form/index',
+  })
+}
+
+/** 查看${table.classComment}详情 */
+function handleDetail(id: ${primaryTsType}) {
+  uni.navigateTo({
+    url: `/pages-${table.moduleName}/${table.businessName}/detail/index?id=#[[${]]#id#[[}]]#`,
+  })
+}
+
+/** 初始化 */
+onMounted(() => {
+  uni.$on('${table.moduleName}:${table.businessName}:reload', handleRefresh)
+})
+
+/** 卸载 */
+onUnload(() => {
+  uni.$off('${table.moduleName}:${table.businessName}:reload', handleRefresh)
+})
+</script>
+
 <template>
   <view class="yd-page-container yd-page-container-paging">
-    <!-- 顶部导航栏 -->
+    <!-- 导航栏 -->
     <wd-navbar
       title="${table.classComment}管理"
       left-arrow placeholder safe-area-inset-top fixed
       @click-left="handleBack"
     />
 
-    <!-- 搜索组件 -->
+    <!-- 搜索 -->
     <SearchForm @search="handleQuery" @reset="handleReset" />
 
-    <!-- ${table.classComment}列表 -->
+    <!-- 列表 -->
     <z-paging
       ref="pagingRef"
       v-model="list"
@@ -28,7 +138,7 @@
           v-for="item in list"
           :key="item.${primaryColumn.javaField}"
           class="mb-24rpx overflow-hidden rounded-12rpx bg-white shadow-sm"
-          @click="handleDetail(item)"
+          @click="handleDetail(item.${primaryColumn.javaField})"
         >
           <view class="p-24rpx">
 #set ($titleField = "")
@@ -69,12 +179,12 @@
     #elseif ($javaType == "LocalDateTime")
             <view class="mb-12rpx flex items-center text-28rpx text-[#666]">
               <text class="mr-8rpx text-[#999]">${comment}：</text>
-              <text class="line-clamp-1">{{ formatDateTime(item.${javaField}) || '-' }}</text>
+              <text class="line-clamp-1">{{ formatDateTime(item.${javaField}) }}</text>
             </view>
     #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
             <view class="mb-12rpx flex items-center text-28rpx text-[#666]">
               <text class="mr-8rpx text-[#999]">${comment}：</text>
-              <text class="line-clamp-1">{{ item.${javaField}?.join('、') || '-' }}</text>
+              <text class="line-clamp-1">{{ item.${javaField}?.join('、') }}</text>
             </view>
     #else
             <view class="mb-12rpx flex items-center text-28rpx text-[#666]">
@@ -95,112 +205,10 @@
       position="right-bottom"
       type="primary"
       :expandable="false"
-      @click="handleAdd"
+      @click="handleForm"
     />
   </view>
 </template>
-
-<script lang="ts" setup>
-#set ($hasDict = 0)
-#foreach($column in $columns)
-  #if ($hasDict == 0 && $column.listOperationResult && $column.dictType && "" != $column.dictType)
-    #set ($hasDict = 1)
-  #end
-#end
-#set ($hasDateTime = 0)
-#foreach($column in $columns)
-  #if ($column.listOperationResult)
-    #if ($hasDateTime == 0 && $column.javaType == "LocalDateTime")
-      #set ($hasDateTime = 1)
-    #end
-  #end
-#end
-import type { ${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
-import { onUnload } from '@dcloudio/uni-app'
-import { onMounted, ref } from 'vue'
-import { get${simpleClassName}Page } from '@/api/${table.moduleName}/${table.businessName}'
-import { useAccess } from '@/hooks/useAccess'
-import { navigateBackPlus } from '@/utils'
-#if ($hasDict == 1)
-import { DICT_TYPE } from '@/utils/constants'
-#end
-#if ($hasDateTime == 1)
-import { formatDateTime } from '@/utils/date'
-#end
-import SearchForm from './components/search-form.vue'
-
-definePage({
-  style: {
-    navigationBarTitleText: '',
-    navigationStyle: 'custom',
-  },
-})
-
-const { hasAccessByCodes } = useAccess()
-const list = ref<${simpleClassName}[]>([]) // 列表数据
-const pagingRef = ref<any>() // 分页组件引用
-const queryParams = ref<Record<string, any>>({}) // 查询参数
-
-/** 返回上一页 */
-function handleBack() {
-  navigateBackPlus()
-}
-
-/** 查询${table.classComment}列表 */
-async function queryList(pageNo: number, pageSize: number) {
-  try {
-    const params = {
-      ...queryParams.value,
-      pageNo,
-      pageSize,
-    }
-    const data = await get${simpleClassName}Page(params)
-    pagingRef.value?.completeByTotal(data.list, data.total)
-  } catch {
-    pagingRef.value?.complete(false)
-  }
-}
-
-/** 搜索按钮操作 */
-function handleQuery(data?: Record<string, any>) {
-  queryParams.value = { ...data }
-  reload()
-}
-
-/** 重置按钮操作 */
-function handleReset() {
-  handleQuery()
-}
-
-/** 重新加载 */
-function reload() {
-  pagingRef.value?.reload()
-}
-
-/** 新增${table.classComment} */
-function handleAdd() {
-  uni.navigateTo({
-    url: '/pages-${table.moduleName}/${table.businessName}/form/index',
-  })
-}
-
-/** 查看详情 */
-function handleDetail(item: ${simpleClassName}) {
-  uni.navigateTo({
-    url: `/pages-${table.moduleName}/${table.businessName}/detail/index?id=#[[${]]#item.${primaryColumn.javaField}#[[}]]#`,
-  })
-}
-
-/** 初始化 */
-onMounted(() => {
-  uni.$on('${table.moduleName}:${table.businessName}:reload', reload)
-})
-
-/** 卸载 */
-onUnload(() => {
-  uni.$off('${table.moduleName}:${table.businessName}:reload', reload)
-})
-</script>
 
 <style lang="scss" scoped>
 </style>

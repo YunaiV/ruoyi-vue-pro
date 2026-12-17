@@ -41,14 +41,14 @@ public class ConfigController {
     private ConfigService configService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建参数配置")
+    @Operation(summary = "新增参数配置")
     @PreAuthorize("@ss.hasPermission('infra:config:create')")
     public CommonResult<Long> createConfig(@Valid @RequestBody ConfigSaveReqVO createReqVO) {
         return success(configService.createConfig(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改参数配置")
+    @Operation(summary = "更新参数配置")
     @PreAuthorize("@ss.hasPermission('infra:config:update')")
     public CommonResult<Boolean> updateConfig(@Valid @RequestBody ConfigSaveReqVO updateReqVO) {
         configService.updateConfig(updateReqVO);
@@ -74,7 +74,7 @@ public class ConfigController {
     }
 
     @GetMapping(value = "/get")
-    @Operation(summary = "获得参数配置")
+    @Operation(summary = "查询参数配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:config:query')")
     public CommonResult<ConfigRespVO> getConfig(@RequestParam("id") Long id) {
@@ -97,7 +97,7 @@ public class ConfigController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获取参数配置分页")
+    @Operation(summary = "查询参数配置分页")
     @PreAuthorize("@ss.hasPermission('infra:config:query')")
     public CommonResult<PageResult<ConfigRespVO>> getConfigPage(@Valid ConfigPageReqVO pageReqVO) {
         PageResult<ConfigDO> page = configService.getConfigPage(pageReqVO);
@@ -105,7 +105,7 @@ public class ConfigController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出参数配置")
+    @Operation(summary = "导出参数配置 Excel")
     @PreAuthorize("@ss.hasPermission('infra:config:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportConfigExcel(ConfigPageReqVO exportReqVO,

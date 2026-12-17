@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.util.ReUtil;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenFrontTypeEnum;
@@ -7,10 +8,17 @@ import cn.iocoder.yudao.module.infra.enums.codegen.CodegenTemplateTypeEnum;
 import com.baomidou.mybatisplus.annotation.DbType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,6 +28,38 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author 芋道源码
  */
 public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest {
+
+    /**
+     * API 文件导出的方法和类型
+     */
+    private static final Pattern API_EXPORT_PATTERN = Pattern.compile(
+            "^export (?:const|function|interface) (\\w+)", Pattern.MULTILINE);
+    /**
+     * 页面对生成的 API 文件的具名导入（含 import type）
+     */
+    private static final Pattern API_IMPORT_PATTERN = Pattern.compile(
+            "^import (?:type )?\\{([^}]*)} from '@/api/infra/demo'", Pattern.MULTILINE);
+    /**
+     * 未被 Velocity 解析的指令、变量和原样输出标记
+     */
+    private static final Pattern VELOCITY_RESIDUE_PATTERN = Pattern.compile(
+            "#(?:if|elseif|else|end|foreach|set|macro|parse)\\b|#\\{|#\\[\\[|]]#|\\$!?\\{?(?:table|subTable|column|subColumns|"
+                    + "columns|simpleClassName|classNameVar|subSimpleClassName|subClassNameVar|subJoinColumn|primaryColumn|"
+                    + "treeParentColumn|treeNameColumn|sceneEnum|permissionPrefix|codegenHelper|voType|baseURL)\\b");
+    /**
+     * 单文件组件顶层的 script、template 块
+     */
+    private static final Pattern SCRIPT_BLOCK_PATTERN = Pattern.compile("^<script\\b", Pattern.MULTILINE);
+    private static final Pattern TEMPLATE_BLOCK_PATTERN = Pattern.compile("^<template>", Pattern.MULTILINE);
+    /**
+     * Vben 页面对生成的 API 文件的具名导入（含 import type）
+     */
+    private static final Pattern VBEN_API_IMPORT_PATTERN = Pattern.compile(
+            "^\\s*import (?:type )?\\{([^}]*)} from '#/api/infra/demo'", Pattern.MULTILINE);
+    /**
+     * Vben 旧的 API 命名空间类型，例如 InfraStudentApi.Student
+     */
+    private static final Pattern VBEN_API_NAMESPACE_PATTERN = Pattern.compile("\\b\\w+Api\\.[A-Z]|\\bInfra\\w*Api\\b");
 
     @ParameterizedTest
     @EnumSource(value = CodegenFrontTypeEnum.class, names = {
@@ -115,7 +155,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(contact, teacher), List.of(getColumnList("contact"), getColumnList("teacher")));
+                Arrays.asList(contact, teacher), Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
         // 断言：新增和删除以当前表格为准，不重复追加，新增临时编号不提交
         String form = findFile(result, "/student-contact-form.vue");
         assertTrue(form.contains("getTableData()"));
@@ -130,8 +170,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         result.forEach((path, content) -> {
             if (path.endsWith(".vue") || path.endsWith("data.ts")) {
                 assertFalse(content.contains("#/api/infra/student"), path + "：API 导入必须匹配生成目录");
-                assertFalse(content.contains("VxeTableGridOptions<StudentApi.StudentContact>") && content.contains("import type { InfraStudentApi }"),
-                        path + "：子表命名空间应与导入一致");
+                assertFalse(VBEN_API_NAMESPACE_PATTERN.matcher(content).find(), path + "：子表类型应具名导入，不使用命名空间");
             }
         });
         if (frontType == CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_GENERAL) {
@@ -144,10 +183,46 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         }
         assertTrue(form.contains("function validate(): boolean"));
         assertTrue(form.contains("=== undefined"));
-        assertTrue(form.contains("loadData([])") || form.contains("list.value = []"));
+        // 断言：子表由父表单在同一加载边界内调用 load，不再各自监听关联编号
+        assertTrue(form.contains("async function load(studentId: number) {"));
+        assertFalse(form.contains("watch("));
         String parentForm = findFile(result, "/modules/form.vue");
+        assertTrue(parentForm.contains("await nextTick();\n      const [detail] = await Promise.all(["));
+        assertTrue(parentForm.contains("studentContactFormRef.value!.load(data.id),\n"
+                + "        studentTeacherFormRef.value!.load(data.id),"));
+        String teacherForm = findFile(result, "/student-teacher-form.vue");
+        // 断言：一对一子表查不到时保留空表单，不把 null 写进表单数据
+        assertTrue(teacherForm.contains("if (!data) return;"));
         assertTrue(parentForm.contains("studentContactFormRef.value?.validate()"));
         assertFalse(parentForm.contains("TODO 列表值校验"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CodegenFrontTypeEnum.class, names = {
+            "VUE3_VBEN5_ANTD_SCHEMA", "VUE3_VBEN5_ANTD_GENERAL",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA", "VUE3_VBEN5_ANTDV_NEXT_GENERAL",
+            "VUE3_VBEN5_EP_SCHEMA", "VUE3_VBEN5_EP_GENERAL"})
+    public void testExecute_erpDeleteSelected(CodegenFrontTypeEnum frontType) {
+        // 准备参数
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.MASTER_ERP.getType());
+        CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Collections.singletonList(contact), Collections.singletonList(getColumnList("contact")));
+        // 断言：删除（含批量）当前选中的主表后清空选中，子表不能继续为已删除的主表新增
+        String index = findFile(result, "/index.vue");
+        assertTrue(index.contains("if (selectStudent.value?.id === row.id) {\n      selectStudent.value = undefined;"));
+        assertTrue(index.contains("if (selectStudent.value?.id && checkedIds.value.includes(selectStudent.value.id)) {\n"
+                + "      selectStudent.value = undefined;"));
+        // 断言：没有主表时，子表清空旧数据；schema 的分页查询仍返回分页结构
+        String list = findFile(result, "/student-contact-list.vue");
+        if (frontType.name().endsWith("SCHEMA")) {
+            assertTrue(list.contains("return { list: [], total: 0 };"));
+        } else {
+            assertTrue(list.contains("list.value = [];\n      total.value = 0;"));
+        }
     }
 
     @ParameterizedTest
@@ -161,7 +236,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(contact), List.of(getColumnList("contact")));
+                Collections.singletonList(contact), Collections.singletonList(getColumnList("contact")));
         // 断言：ERP 子表查询实际调用的工具必须导入
         String index = findFile(result, "/index.vue");
         assertTrue(index.contains("<VbenVxeTableToolbar"));
@@ -190,8 +265,16 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
         // 断言
         String form = findFile(result, "/StudentImportForm.vue");
-        assertTrue(form.contains("const res = await StudentApi.importStudent(formData)"));
+        assertTrue(form.contains("import { importStudent, importStudentTemplate } from '@/api/infra/demo'"));
+        assertTrue(form.contains("const res = await importStudent(formData)"));
         assertTrue(form.contains("const data = res.data"));
+        // 断言：列表页的导入入口和 API 具名导出一致
+        String api = findFile(result, "yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
+        assertTrue(api.contains("export const importStudent = async (data: FormData) =>"));
+        assertTrue(api.contains("export const importStudentTemplate = async () =>"));
+        String index = findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/index.vue");
+        assertTrue(index.contains("const importRef = ref<InstanceType<typeof StudentImportForm>>()"));
+        assertTrue(index.contains("@success=\"handleRefresh\""));
     }
 
 
@@ -217,14 +300,331 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
         // 断言：移动端已有分页/失败恢复契约保持有效，避免机械套用 PC 组件写法
         String api = findFile(result, "/index.ts");
-        assertTrue(api.contains("params: PageParam"));
-        assertFalse(api.contains("PageReqVO"));
+        assertTrue(api.contains("export interface InfraStudentPageReqVO extends PageParam {"));
+        assertTrue(api.contains("params: InfraStudentPageReqVO"));
         String list = result.entrySet().stream()
                 .filter(entry -> entry.getKey().endsWith("/index.vue") && entry.getValue().contains("<z-paging"))
                 .findFirst().orElseThrow().getValue();
         assertTrue(list.contains("completeByTotal(data.list, data.total)"));
         assertTrue(list.contains("complete(false)"));
         assertTrue(list.contains("uni.$off("));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "VUE3_ELEMENT_PLUS, ONE", "VUE3_ELEMENT_PLUS, TREE", "VUE3_ELEMENT_PLUS, MASTER_NORMAL",
+            "VUE3_ELEMENT_PLUS, MASTER_ERP", "VUE3_ELEMENT_PLUS, MASTER_INNER",
+            "VUE3_ADMIN_UNIAPP_WOT, ONE", "VUE3_ADMIN_UNIAPP_WOT, TREE", "VUE3_ADMIN_UNIAPP_WOT, MASTER_NORMAL",
+            "VUE3_ADMIN_UNIAPP_WOT, MASTER_ERP", "VUE3_ADMIN_UNIAPP_WOT, MASTER_INNER"})
+    public void testExecute_apiContract(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
+        // 调用
+        Map<String, String> result = executeScene(frontType, templateType);
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        String name = tree ? "分类" : "学生";
+        String voPrefix = tree ? "InfraCategory" : "InfraStudent";
+        String api = findFile(result, "/api/infra/demo/index.ts");
+
+        // 断言：API 具名导出，请求、响应类型沿用后端 VO 名
+        assertFalse(api.matches("(?s).*export const \\w+Api = \\{.*"), "API 使用具名导出，不使用对象出口");
+        assertTrue(api.contains("export interface " + voPrefix + "SaveReqVO {"));
+        assertTrue(api.contains("export interface " + voPrefix + "RespVO {"));
+        if (tree) {
+            assertTrue(api.contains("export interface InfraCategoryListReqVO {"));
+            assertTrue(api.contains("children?: InfraCategoryRespVO[]"));
+            assertTrue(api.contains("/** 查询分类列表 */"));
+            assertFalse(api.contains("PageReqVO"), "树表没有分页请求");
+        } else {
+            assertTrue(api.contains("export interface InfraStudentPageReqVO extends PageParam {"));
+            assertTrue(api.contains("/** 查询学生分页 */"));
+            assertFalse(api.contains("children?:"), "非树表不声明子节点");
+        }
+        // 断言：接口注释统一为查询、新增、更新、删除，不保留等号横幅
+        assertTrue(api.contains("/** 查询" + name + " */"));
+        assertTrue(api.contains("/** 新增" + name + " */"));
+        assertTrue(api.contains("/** 更新" + name + " */"));
+        assertTrue(api.contains("/** 删除" + name + " */"));
+        assertFalse(api.contains("===================="));
+        for (String word : new String[]{"获得", "获取", "创建", "修改" + name, name + "详情"}) {
+            assertFalse(api.contains("/** " + word), "API 注释不再使用：" + word);
+        }
+        // 断言：子表按真实契约区分列表、单条和分页
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            assertTrue(api.contains("/** 查询学生联系人分页 */"));
+            assertTrue(api.contains("/** 新增学生联系人 */"));
+            assertTrue(api.contains("/** 查询学生联系人 */"));
+        } else if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL
+                || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            assertTrue(api.contains("/** 查询学生联系人列表 */"));
+            assertTrue(api.contains("/** 查询学生班主任 */"));
+            assertTrue(api.contains("StudentTeacher | null>"), "一对一子表允许查不到");
+            assertTrue(api.contains("studentContacts?: StudentContact[]"));
+        }
+
+        // 断言：前端文件没有残留的 Velocity 片段，导入的 API 符号都实际导出
+        Set<String> exports = new HashSet<>();
+        Matcher exportMatcher = API_EXPORT_PATTERN.matcher(api);
+        while (exportMatcher.find()) {
+            exports.add(exportMatcher.group(1));
+        }
+        String frontRoot = frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS
+                ? "yudao-ui-admin-vue3/" : "yudao-ui-admin-uniapp/";
+        int importCount = 0;
+        for (Map.Entry<String, String> entry : result.entrySet()) {
+            String path = entry.getKey();
+            String content = entry.getValue();
+            if (!path.startsWith(frontRoot)) {
+                continue;
+            }
+            assertFalse(VELOCITY_RESIDUE_PATTERN.matcher(content).find(), path + "：残留 Velocity 片段");
+            Matcher importMatcher = API_IMPORT_PATTERN.matcher(content);
+            while (importMatcher.find()) {
+                for (String symbol : importMatcher.group(1).split(",")) {
+                    symbol = symbol.trim();
+                    if (symbol.isEmpty()) {
+                        continue;
+                    }
+                    assertTrue(exports.contains(symbol), path + "：导入了 API 未导出的 " + symbol);
+                    importCount++;
+                }
+            }
+            if (path.endsWith(".vue")) {
+                Matcher script = SCRIPT_BLOCK_PATTERN.matcher(content);
+                Matcher template = TEMPLATE_BLOCK_PATTERN.matcher(content);
+                assertTrue(script.find(), path + "：缺少 script");
+                assertTrue(!template.find() || script.start() < template.start(), path + "：script 应在 template 之前");
+            }
+        }
+        assertTrue(importCount > 0, "未匹配到 API 导入");
+
+        // 断言：入口页第一行是整体用途说明
+        String index = frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS
+                ? findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/index.vue")
+                : findFile(result, "yudao-ui-admin-uniapp/src/pages-infra/demo/index.vue");
+        assertTrue(index.startsWith("<!-- " + name + (tree ? "树表页" : "列表页") + " -->\n"));
+        String form = frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS
+                ? findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/" + (tree ? "Category" : "Student") + "Form.vue")
+                : findFile(result, "yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
+        assertTrue(form.startsWith("<!-- " + name + "新增和编辑表单 -->\n"));
+        assertTrue(form.contains("const title = computed(() => `${formData.value.id ? '编辑' : '新增'}" + name + "`)"));
+        if (frontType == CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT) {
+            String detail = findFile(result, "yudao-ui-admin-uniapp/src/pages-infra/demo/detail/index.vue");
+            assertTrue(detail.startsWith("<!-- " + name + "详情页 -->\n"));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "VUE3_VBEN5_ANTD_SCHEMA, ONE", "VUE3_VBEN5_ANTD_SCHEMA, TREE", "VUE3_VBEN5_ANTD_SCHEMA, MASTER_NORMAL",
+            "VUE3_VBEN5_ANTD_SCHEMA, MASTER_ERP", "VUE3_VBEN5_ANTD_SCHEMA, MASTER_INNER",
+            "VUE3_VBEN5_ANTD_GENERAL, ONE", "VUE3_VBEN5_ANTD_GENERAL, TREE", "VUE3_VBEN5_ANTD_GENERAL, MASTER_NORMAL",
+            "VUE3_VBEN5_ANTD_GENERAL, MASTER_ERP", "VUE3_VBEN5_ANTD_GENERAL, MASTER_INNER",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, ONE", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, TREE", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, MASTER_NORMAL",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, MASTER_ERP", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, MASTER_INNER",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL, ONE", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, TREE", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_NORMAL",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_ERP", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_INNER",
+            "VUE3_VBEN5_EP_SCHEMA, ONE", "VUE3_VBEN5_EP_SCHEMA, TREE", "VUE3_VBEN5_EP_SCHEMA, MASTER_NORMAL",
+            "VUE3_VBEN5_EP_SCHEMA, MASTER_ERP", "VUE3_VBEN5_EP_SCHEMA, MASTER_INNER",
+            "VUE3_VBEN5_EP_GENERAL, ONE", "VUE3_VBEN5_EP_GENERAL, TREE", "VUE3_VBEN5_EP_GENERAL, MASTER_NORMAL",
+            "VUE3_VBEN5_EP_GENERAL, MASTER_ERP", "VUE3_VBEN5_EP_GENERAL, MASTER_INNER"})
+    public void testExecute_vbenApiContract(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
+        // 调用
+        Map<String, String> result = executeScene(frontType, templateType);
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        boolean schema = frontType.name().endsWith("_SCHEMA");
+        boolean ele = frontType.name().startsWith("VUE3_VBEN5_EP");
+        String name = tree ? "分类" : "学生";
+        String voPrefix = tree ? "InfraCategory" : "InfraStudent";
+        String className = tree ? "Category" : "Student";
+        String api = findFile(result, "yudao-ui-admin-vben/src/api/infra/demo/index.ts");
+
+        // 断言：API 具名导出，请求、响应类型沿用后端 VO 名，不再使用命名空间
+        assertFalse(api.contains("export namespace"), "API 使用具名导出，不使用命名空间");
+        assertTrue(api.contains("export interface " + voPrefix + "SaveReqVO {"));
+        assertTrue(api.contains("export interface " + voPrefix + "RespVO {"));
+        assertTrue(api.contains("export function get" + className + "(id: number) {\n  return requestClient.get<"
+                + voPrefix + "RespVO>("));
+        assertTrue(api.contains("export function create" + className + "(data: " + voPrefix + "SaveReqVO) {\n"
+                + "  return requestClient.post<number>("));
+        assertTrue(api.contains("export function update" + className + "(data: " + voPrefix + "SaveReqVO) {\n"
+                + "  return requestClient.put<boolean>("));
+        if (tree) {
+            assertTrue(api.contains("export interface InfraCategoryListReqVO {"));
+            assertTrue(api.contains("children?: InfraCategoryRespVO[]"));
+            assertTrue(api.contains("/** 查询分类列表 */\nexport function getCategoryList(params?: InfraCategoryListReqVO) {"));
+            assertFalse(api.contains("@vben/request"), "树表没有分页请求");
+        } else {
+            assertTrue(api.contains("import type { PageParam, PageResult } from '@vben/request';"));
+            assertTrue(api.contains("export interface InfraStudentPageReqVO extends PageParam {"));
+            assertTrue(api.contains("/** 查询学生分页 */\nexport function getStudentPage(params: InfraStudentPageReqVO) {\n"
+                    + "  return requestClient.get<PageResult<InfraStudentRespVO>>("));
+            assertTrue(api.contains("export function exportStudent(params: InfraStudentPageReqVO) {"));
+            // 断言：日期类型跟随各 UI 库的日期组件取值
+            if (ele) {
+                assertFalse(api.contains("Dayjs"));
+                assertTrue(api.contains(": Date | string; // "));
+            } else {
+                assertTrue(api.contains("import type { Dayjs } from 'dayjs';"));
+                assertTrue(api.contains(": Dayjs | string; // "));
+            }
+        }
+        // 断言：接口注释统一为查询、新增、更新、删除，不保留等号横幅
+        assertTrue(api.contains("/** 查询" + name + " */"));
+        assertTrue(api.contains("/** 新增" + name + " */"));
+        assertTrue(api.contains("/** 更新" + name + " */"));
+        assertTrue(api.contains("/** 删除" + name + " */"));
+        assertTrue(api.contains("/** 导出" + name + " Excel */"));
+        assertFalse(api.contains("===================="));
+        for (String word : new String[]{"获得", "获取", "创建", "修改" + name, name + "详情"}) {
+            assertFalse(api.contains("/** " + word), "API 注释不再使用：" + word);
+        }
+        // 断言：子表按真实契约区分列表、单条和分页
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            assertTrue(api.contains("/** 查询学生联系人分页 */\nexport function getStudentContactPage("
+                    + "params: PageParam & { studentId?: number }) {"));
+            assertTrue(api.contains("/** 查询学生联系人 */"));
+            assertTrue(api.contains("/** 新增学生联系人 */\nexport function createStudentContact(data: StudentContact) {"));
+            assertFalse(api.contains("studentContacts?:"), "ERP 子表单独保存");
+        } else if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL
+                || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            assertTrue(api.contains("/** 查询学生联系人列表 */\nexport function getStudentContactListByStudentId(studentId: number) {"));
+            assertTrue(api.contains("/** 查询学生班主任 */\nexport function getStudentTeacherByStudentId(studentId: number) {"));
+            assertTrue(api.contains("requestClient.get<null | StudentTeacher>("), "一对一子表允许查不到");
+            assertTrue(api.contains("studentContacts?: Partial<StudentContact>[]; // 学生联系人列表"));
+            assertTrue(api.contains("studentTeacher?: Partial<StudentTeacher>; // 学生班主任"));
+        }
+
+        // 断言：前端文件没有残留的 Velocity 片段、命名空间类型，导入的 API 符号都实际导出并被使用
+        Set<String> exports = new HashSet<>();
+        Matcher exportMatcher = API_EXPORT_PATTERN.matcher(api);
+        while (exportMatcher.find()) {
+            exports.add(exportMatcher.group(1));
+        }
+        int importCount = 0;
+        for (Map.Entry<String, String> entry : result.entrySet()) {
+            String path = entry.getKey();
+            String content = entry.getValue();
+            if (!path.startsWith("yudao-ui-admin-vben/")) {
+                continue;
+            }
+            assertFalse(VELOCITY_RESIDUE_PATTERN.matcher(content).find(), path + "：残留 Velocity 片段");
+            assertFalse(VBEN_API_NAMESPACE_PATTERN.matcher(content).find(), path + "：不应再使用 API 命名空间类型");
+            assertFalse(content.contains("===================="), path + "：不保留等号横幅");
+            Matcher importMatcher = VBEN_API_IMPORT_PATTERN.matcher(content);
+            while (importMatcher.find()) {
+                for (String symbol : importMatcher.group(1).split(",")) {
+                    symbol = symbol.trim();
+                    if (symbol.isEmpty()) {
+                        continue;
+                    }
+                    assertTrue(exports.contains(symbol), path + "：导入了 API 未导出的 " + symbol);
+                    assertTrue(ReUtil.count(Pattern.compile("\\b" + symbol + "\\b"), content) >= 2,
+                            path + "：导入的 " + symbol + " 未被使用");
+                    importCount++;
+                }
+            }
+            if (path.endsWith(".vue")) {
+                Matcher script = SCRIPT_BLOCK_PATTERN.matcher(content);
+                Matcher template = TEMPLATE_BLOCK_PATTERN.matcher(content);
+                assertTrue(script.find(), path + "：缺少 script");
+                assertTrue(template.find(), path + "：缺少 template");
+                assertTrue(script.start() < template.start(), path + "：script 应在 template 之前");
+                assertFalse(SCRIPT_BLOCK_PATTERN.matcher(content).region(script.end(), content.length()).find(),
+                        path + "：只能有一个顶层 script");
+                assertTrue(content.trim().endsWith("</template>") || content.trim().endsWith("</style>"),
+                        path + "：顶层 template 应完整闭合");
+            }
+        }
+        assertTrue(importCount > 0, "未匹配到 API 导入");
+
+        // 断言：列表页的整体说明和入口职责
+        String index = findFile(result, "yudao-ui-admin-vben/src/views/infra/demo/index.vue");
+        assertTrue(index.startsWith("<!-- " + name + (tree ? "树表页" : "列表页") + " -->\n<script"));
+        assertTrue(index.contains("import type { " + voPrefix + "RespVO } from '#/api/infra/demo';"));
+        assertTrue(index.contains("function handleRefresh() {"));
+        assertTrue(index.contains("/** 删除" + name + " */"));
+        assertTrue(index.contains("// 发起删除"));
+        assertTrue(index.contains("// 刷新列表"));
+        if (tree) {
+            assertTrue(index.contains("/** 新增或编辑分类 */\nfunction handleForm(id?: number, parentId?: number) {"));
+            assertTrue(index.contains("/** 展开或折叠全部分类 */\nfunction handleToggleExpandAll() {"));
+        } else {
+            assertTrue(index.contains("/** 新增或编辑学生 */\nfunction handleForm(id?: number) {"));
+            assertTrue(index.contains("/** 批量删除学生 */"));
+            assertTrue(index.contains("// 发起批量删除"));
+        }
+        for (String legacy : new String[]{"handleCreate", "handleEdit", "handleAppend", "handleExpand(", "getTitle",
+                "/** 创建", "/** 编辑", "刷新表格"}) {
+            assertFalse(index.contains(legacy), "列表页不再使用：" + legacy);
+        }
+
+        // 断言：表单的标题、打开、校验和保存锁流程
+        String form = findFile(result, "yudao-ui-admin-vben/src/views/infra/demo/modules/form.vue");
+        assertTrue(form.startsWith("<!-- " + name + "新增和编辑表单 -->\n<script"));
+        assertTrue(form.contains("const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}" + name + "`);"));
+        assertTrue(form.contains("const emit = defineEmits<{ success: [] }>();"));
+        assertTrue(form.contains(tree ? "useVbenModal<{ id?: number; parentId?: number }>({"
+                : "useVbenModal<{ id?: number }>({"));
+        assertTrue(form.contains("// 校验表单"));
+        // 断言：schema 表单按 Vben 表单 API 返回值判断，general 表单沿用组件库 validate 的抛错中断
+        assertTrue(form.contains(schema ? "const { valid } = await formApi.validate();\n    if (!valid) return;"
+                : "await formRef.value?.validate();"));
+        assertTrue(form.contains("// 提交请求"));
+        assertTrue(form.contains("// 发送操作成功的事件\n      emit('success');"));
+        assertTrue(form.contains("formData.value = { id: data.id };"));
+        assertTrue(form.contains("} catch (error) {\n      await modalApi.close();\n      throw error;\n    } finally {\n"
+                + "      modalApi.unlock();"));
+        for (String legacy : new String[]{"getTitle", "defineEmits(['success'])", "// 拼接子表的数据", "// 校验子表单",
+                "// 关闭并提示", "// 加载数据"}) {
+            assertFalse(form.contains(legacy), "表单不再使用：" + legacy);
+        }
+        if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            assertTrue(form.contains("subTabsName.value = 'studentContact';"), "子表校验失败时切换到对应页签");
+        }
+        if (schema) {
+            String data = findFile(result, "yudao-ui-admin-vben/src/views/infra/demo/data.ts");
+            assertTrue(data.contains("export function useFormSchema(): VbenFormSchema<" + voPrefix + "SaveReqVO>[] {"));
+            assertTrue(data.contains("export function useGridColumns(): VxeTableGridOptions<" + voPrefix + "RespVO>['columns'] {"));
+            assertTrue(form.contains("useVbenForm<" + voPrefix + "SaveReqVO>({"));
+            if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+                assertTrue(data.contains("/** 学生联系人新增/修改的表单 */\nexport function useStudentContactFormSchema(): "
+                        + "VbenFormSchema<StudentContact>[] {"));
+                assertTrue(data.contains("/** 学生联系人列表的字段 */"));
+            } else if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL) {
+                assertTrue(data.contains("/** 学生联系人新增/修改列表的字段 */"));
+                assertTrue(data.contains("/** 学生班主任新增/修改的表单 */"));
+            }
+        }
+
+        // 断言：ERP 子表的新增、编辑入口和表单
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            String list = findFile(result, "/modules/student-contact-list.vue");
+            assertTrue(list.contains("/** 新增或编辑学生联系人 */\nfunction handleForm(id?: number) {"));
+            assertTrue(list.contains("// 刷新子表"));
+            assertFalse(list.contains("handleCreate") || list.contains("handleEdit"));
+            String subForm = findFile(result, "/modules/student-contact-form.vue");
+            assertTrue(subForm.contains("const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}学生联系人`);"));
+            assertTrue(subForm.contains("const emit = defineEmits<{ success: [] }>();"));
+            assertFalse(subForm.contains("getTitle"));
+        }
+    }
+
+    private Map<String, String> executeScene(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
+        if (templateType == CodegenTemplateTypeEnum.TREE) {
+            CodegenTableDO table = getTable("category").setFrontType(frontType.getType())
+                    .setTemplateType(templateType.getType());
+            return codegenEngine.execute(DbType.MYSQL, table, getColumnList("category"), null, null);
+        }
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(templateType.getType());
+        if (templateType == CodegenTemplateTypeEnum.ONE) {
+            return codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
+        }
+        CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+        CodegenTableDO teacher = getTable("teacher").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
+        return codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Arrays.asList(contact, teacher), Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
     }
 
     private static String findFile(Map<String, String> result, String suffix) {

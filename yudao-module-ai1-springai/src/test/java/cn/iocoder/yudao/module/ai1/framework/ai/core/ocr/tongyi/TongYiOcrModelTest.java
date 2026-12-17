@@ -51,13 +51,11 @@ public class TongYiOcrModelTest {
     @Test
     public void testCall_success() {
         // 准备参数
-        server.enqueue(Response.json(200, """
-                {"output":{"choices":[{"finish_reason":"stop","message":{"role":"assistant",\
-                "content":[{"text":"第一行\\r\\n第二行  "}]}}]},"request_id":"req-1"}"""));
+        server.enqueue(Response.json(200, "{\"output\":{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\","
+                + "\"content\":[{\"text\":\"第一行\\r\\n第二行  \"}]}}]},\"request_id\":\"req-1\"}"));
 
         // 调用
         OcrResponse response = buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
-
         // 断言：结果（统一换行、去首尾空白）
         assertEquals("第一行\n第二行", response.getResult().getOutput());
         assertEquals(1, response.getResults().size());
@@ -83,7 +81,6 @@ public class TongYiOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_JPEG, IMAGE)).getResult().getOutput();
-
         // 断言
         assertEquals("ok", text);
         Request request = server.lastRequest();
@@ -99,15 +96,16 @@ public class TongYiOcrModelTest {
         // 准备参数
         server.enqueue(Response.json(200, "{\"output\":{\"choices\":[{\"message\":{\"content\":[]}}]}}"));
 
-        // 调用，并断言
-        assertEquals("", buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput());
+        // 调用
+        String result = buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
+        // 断言
+        assertEquals("", result);
     }
 
     @Test
     public void testCall_unauthorized() {
         // 准备参数：百炼的错误体；消息里故意带上密钥，验证会被去掉
-        server.enqueue(Response.json(401, """
-                {"code":"InvalidApiKey","message":"Invalid API-key provided: sk-tongyi-test-key-123","request_id":"req-401"}"""));
+        server.enqueue(Response.json(401, "{\"code\":\"InvalidApiKey\",\"message\":\"Invalid API-key provided: sk-tongyi-test-key-123\",\"request_id\":\"req-401\"}"));
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
@@ -125,8 +123,7 @@ public class TongYiOcrModelTest {
     @Test
     public void testCall_rateLimited() {
         // 准备参数
-        server.enqueue(Response.json(429, """
-                {"code":"Throttling.RateQuota","message":"Requests rate limit exceeded","request_id":"req-429"}"""));
+        server.enqueue(Response.json(429, "{\"code\":\"Throttling.RateQuota\",\"message\":\"Requests rate limit exceeded\",\"request_id\":\"req-429\"}"));
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
@@ -161,6 +158,7 @@ public class TongYiOcrModelTest {
         assertEquals(OcrException.Type.TIMEOUT, ex.getType());
         assertFalse(ex.getMessage().contains(server.hostAndPort()));
         assertNull(ex.getCause());
+        // 断言
         assertEquals(1, server.requests().size()); // 超时不重发，避免重复计费
     }
 
@@ -210,7 +208,6 @@ public class TongYiOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：识别出图片中的 YUDAO OCR 2026
         System.out.println("[testCall_live][TongYi] " + text);
         String normalized = StrUtil.cleanBlank(text).toUpperCase();

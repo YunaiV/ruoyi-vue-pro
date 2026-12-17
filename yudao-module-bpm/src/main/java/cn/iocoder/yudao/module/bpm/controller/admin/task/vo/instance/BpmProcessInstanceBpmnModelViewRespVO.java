@@ -8,7 +8,7 @@ import lombok.Data;
 import java.util.List;
 import java.util.Set;
 
-@Schema(description = "管理后台 - 流程示例的 BPMN 视图 Response VO")
+@Schema(description = "管理后台 - 流程实例的 BPMN 视图 Response VO")
 @Data
 public class BpmProcessInstanceBpmnModelViewRespVO {
 

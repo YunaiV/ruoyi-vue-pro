@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface WmsCheckOrderService {
 
     /**
-     * 创建盘库单
+     * 新增盘库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface WmsCheckOrderService {
     void deleteCheckOrder(Long id);
 
     /**
-     * 完成盘库
+     * 完成盘库单
      *
      * @param id 编号
      */
@@ -50,7 +50,7 @@ public interface WmsCheckOrderService {
     void cancelCheckOrder(Long id);
 
     /**
-     * 获得盘库单
+     * 查询盘库单
      *
      * @param id 编号
      * @return 盘库单
@@ -58,7 +58,7 @@ public interface WmsCheckOrderService {
     WmsCheckOrderDO getCheckOrder(Long id);
 
     /**
-     * 获得盘库单分页
+     * 查询盘库单分页
      *
      * @param pageReqVO 分页查询
      * @return 盘库单分页
@@ -66,7 +66,7 @@ public interface WmsCheckOrderService {
     PageResult<WmsCheckOrderDO> getCheckOrderPage(WmsCheckOrderPageReqVO pageReqVO);
 
     /**
-     * 获得指定仓库的盘库单数量
+     * 查询指定仓库的盘库单数量
      *
      * @param warehouseId 仓库编号
      * @return 盘库单数量

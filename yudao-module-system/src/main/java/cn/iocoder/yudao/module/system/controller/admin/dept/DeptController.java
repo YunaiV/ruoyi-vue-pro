@@ -33,7 +33,7 @@ public class DeptController {
     private DeptService deptService;
 
     @PostMapping("create")
-    @Operation(summary = "创建部门")
+    @Operation(summary = "新增部门")
     @PreAuthorize("@ss.hasPermission('system:dept:create')")
     public CommonResult<Long> createDept(@Valid @RequestBody DeptSaveReqVO createReqVO) {
         Long deptId = deptService.createDept(createReqVO);
@@ -67,7 +67,7 @@ public class DeptController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获取部门列表")
+    @Operation(summary = "查询部门列表")
     @PreAuthorize("@ss.hasPermission('system:dept:query')")
     public CommonResult<List<DeptRespVO>> getDeptList(@Valid DeptListReqVO reqVO) {
         List<DeptDO> list = deptService.getDeptList(reqVO);
@@ -75,7 +75,7 @@ public class DeptController {
     }
 
     @GetMapping(value = {"/list-all-simple", "/simple-list"})
-    @Operation(summary = "获取部门精简信息列表", description = "只包含被开启的部门，主要用于前端的下拉选项")
+    @Operation(summary = "查询部门精简列表", description = "只包含被开启的部门，主要用于前端的下拉选项")
     public CommonResult<List<DeptSimpleRespVO>> getSimpleDeptList() {
         List<DeptDO> list = deptService.getDeptList(
                 new DeptListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
@@ -83,7 +83,7 @@ public class DeptController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得部门信息")
+    @Operation(summary = "查询部门")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:dept:query')")
     public CommonResult<DeptRespVO> getDept(@RequestParam("id") Long id) {

@@ -400,7 +400,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         knowledgeChunkSplitter.validateAndNormalizeChunkRule(rule);
 
         // 3. 更新：置空的字段需要显式写 null
-        documentMapper.updateNameAndChunkRule(document.getId(), StrUtil.blankToDefault(reqVO.getName(), document.getName()), rule);
+        documentMapper.updateNameAndChunkRuleById(document.getId(), StrUtil.blankToDefault(reqVO.getName(), document.getName()), rule);
     }
 
     @Override
@@ -478,7 +478,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteKnowledgeDocumentByKnowledgeId(Long knowledgeId) {
+    public void deleteKnowledgeDocumentListByKnowledgeId(Long knowledgeId) {
         // 知识库整体删除：不再要求文档不在处理中
         documentMapper.selectListByKnowledgeId(knowledgeId).forEach(this::deleteDocument);
     }
@@ -490,9 +490,9 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
      */
     private void deleteDocument(AiKnowledgeDocumentDO document) {
         // 1. 分段（含向量、全文索引、图片关联）
-        knowledgeChunkService.deleteKnowledgeChunkByDocumentId(document.getId());
+        knowledgeChunkService.deleteKnowledgeChunkListByDocumentId(document.getId());
         // 2. 图片记录
-        knowledgeDocumentImageService.deleteKnowledgeDocumentImageByDocumentId(document.getId());
+        knowledgeDocumentImageService.deleteKnowledgeDocumentImageListByDocumentId(document.getId());
         // 3. 文档
         documentMapper.deleteById(document.getId());
     }

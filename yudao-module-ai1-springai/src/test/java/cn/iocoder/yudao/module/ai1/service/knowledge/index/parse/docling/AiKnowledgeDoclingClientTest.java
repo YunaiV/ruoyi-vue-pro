@@ -1,11 +1,13 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.docling;
 
+import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeDoclingFailureTypeEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeDoclingStatusRespBO;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.docling.AiKnowledgeDoclingClient.DoclingException;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.docling.AiKnowledgeDoclingClient.DoclingOptions;
 import tools.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -80,11 +82,17 @@ public class AiKnowledgeDoclingClientTest {
         receivedApiKeys.computeIfAbsent(path, key -> new CopyOnWriteArrayList<>())
                 .add(String.valueOf(exchange.getRequestHeaders().getFirst("X-Api-Key")));
         switch (path) {
-            case "/health" -> respond(exchange, healthStatus, "{\"status\":\"ok\"}");
-            case "/ready" -> respond(exchange, readyStatus, "{\"status\":\"ok\"}");
-            case "/version" -> respond(exchange, 200, "{\"docling-serve\":\"1.5.0\",\"docling\":\"2.50.0\"}");
-            case "/v1/convert/file/async" -> {
-                byte[] body = exchange.getRequestBody().readAllBytes();
+            case "/health":
+                respond(exchange, healthStatus, "{\"status\":\"ok\"}");
+                break;
+            case "/ready":
+                respond(exchange, readyStatus, "{\"status\":\"ok\"}");
+                break;
+            case "/version":
+                respond(exchange, 200, "{\"docling-serve\":\"1.5.0\",\"docling\":\"2.50.0\"}");
+                break;
+            case "/v1/convert/file/async": {
+                byte[] body = IoUtil.readBytes(exchange.getRequestBody(), false);
                 submittedBodies.add(new String(body, StandardCharsets.ISO_8859_1));
                 int now = activeSubmits.incrementAndGet();
                 maxActive.accumulateAndGet(now, Math::max);
@@ -98,13 +106,19 @@ public class AiKnowledgeDoclingClientTest {
                     activeSubmits.decrementAndGet();
                 }
                 respond(exchange, submitStatus, "{\"task_id\":\"task-1\",\"task_status\":\"pending\"}");
+                break;
             }
-            case "/v1/status/poll/task-1" -> {
+            case "/v1/status/poll/task-1": {
                 String status = pollSequence[Math.min(pollSequenceIndex++, pollSequence.length - 1)];
                 respond(exchange, 200, "{\"task_id\":\"task-1\",\"task_status\":\"" + status + "\"}");
+                break;
             }
-            case "/v1/result/task-1" -> respond(exchange, 200, resultBody);
-            default -> respond(exchange, 404, "{}");
+            case "/v1/result/task-1":
+                respond(exchange, 200, resultBody);
+                break;
+            default:
+                respond(exchange, 404, "{}");
+                break;
         }
     }
 
@@ -122,7 +136,7 @@ public class AiKnowledgeDoclingClientTest {
 
     private static DoclingOptions options() {
         return new DoclingOptions().setFromFormat("pdf").setIncludeImages(true).setDoOcr(true).setDoTableStructure(true)
-                .setOcrLang(List.of("ch_sim", "en")).setPdfBackend("dlparse_v4");
+                .setOcrLang(ImmutableList.of("ch_sim", "en")).setPdfBackend("dlparse_v4");
     }
 
     // ========== 成功流程 ==========
@@ -133,9 +147,9 @@ public class AiKnowledgeDoclingClientTest {
 
         assertEquals("# Title\ntext", result.path("document").path("md_content").asText());
         // 每个请求都带 X-Api-Key
-        assertEquals(List.of(API_KEY), receivedApiKeys.get("/v1/convert/file/async"));
+        assertEquals(ImmutableList.of(API_KEY), receivedApiKeys.get("/v1/convert/file/async"));
         assertTrue(receivedApiKeys.get("/v1/status/poll/task-1").stream().allMatch(API_KEY::equals));
-        assertEquals(List.of(API_KEY), receivedApiKeys.get("/v1/result/task-1"));
+        assertEquals(ImmutableList.of(API_KEY), receivedApiKeys.get("/v1/result/task-1"));
         // 轮询了 pending、started、success 三次
         assertEquals(3, receivedApiKeys.get("/v1/status/poll/task-1").size());
     }
@@ -162,7 +176,7 @@ public class AiKnowledgeDoclingClientTest {
     @Test
     public void testConvert_imageExtractOff_placeholder_ocrOff_noLangNoBackend() {
         DoclingOptions options = new DoclingOptions().setIncludeImages(false).setDoOcr(false).setDoTableStructure(false)
-                .setOcrLang(List.of("ch_sim"));
+                .setOcrLang(ImmutableList.of("ch_sim"));
 
         newClient().convertDocument("a.docx", "X".getBytes(StandardCharsets.UTF_8), options);
 
@@ -179,7 +193,7 @@ public class AiKnowledgeDoclingClientTest {
 
         newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options());
 
-        assertEquals(List.of("null"), receivedApiKeys.get("/v1/convert/file/async"));
+        assertEquals(ImmutableList.of("null"), receivedApiKeys.get("/v1/convert/file/async"));
     }
 
     // ========== 失败映射 ==========

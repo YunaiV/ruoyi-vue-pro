@@ -163,8 +163,7 @@ public interface BpmProcessInstanceConvert {
                 .setStatus(FlowableUtils.getTaskStatus(task)).setReason(FlowableUtils.getTaskReason(task))
                 .setAssigneeUser(buildUser(task.getAssignee(), userMap, deptMap))
                 .setOwnerUser(buildUser(task.getOwner(), userMap, deptMap))));
-        respVO.setBpmnXml(BpmnModelUtils.getBpmnXml(bpmnModel));
-        respVO.setSimpleModel(simpleModel);
+        respVO.setBpmnXml(BpmnModelUtils.getBpmnXml(bpmnModel)).setSimpleModel(simpleModel);
         // 进度信息
         respVO.setUnfinishedTaskActivityIds(unfinishedTaskActivityIds)
                 .setFinishedTaskActivityIds(finishedTaskActivityIds)
@@ -271,9 +270,9 @@ public interface BpmProcessInstanceConvert {
         activityNodes.forEach(approveNode -> {
             if (approveNode.getTasks() != null) {
                 approveNode.getTasks().forEach(task -> {
-                    task.setAssigneeUser(buildUser(task.getAssignee(), userMap, deptMap));
-                    task.setOwnerUser(buildUser(task.getOwner(), userMap, deptMap));
-                    task.setRevisionAssigneeUser(buildUser(task.getRevisionAssignee(), userMap, deptMap));
+                    task.setAssigneeUser(buildUser(task.getAssignee(), userMap, deptMap))
+                            .setOwnerUser(buildUser(task.getOwner(), userMap, deptMap))
+                            .setRevisionAssigneeUser(buildUser(task.getRevisionAssignee(), userMap, deptMap));
                 });
             }
             approveNode.setCandidateUsers(convertList(approveNode.getCandidateUserIds(), userId -> buildUser(userId, userMap, deptMap)));
@@ -281,12 +280,12 @@ public interface BpmProcessInstanceConvert {
 
         // 1.4 待办任务
         if (todoTask != null) {
-            todoTask.setAssigneeUser(buildUser(todoTask.getAssignee(), userMap, deptMap));
-            todoTask.setOwnerUser(buildUser(todoTask.getOwner(), userMap, deptMap));
+            todoTask.setAssigneeUser(buildUser(todoTask.getAssignee(), userMap, deptMap))
+                    .setOwnerUser(buildUser(todoTask.getOwner(), userMap, deptMap));
             if (CollUtil.isNotEmpty(todoTask.getChildren())) {
                 todoTask.getChildren().forEach(childTask -> {
-                    childTask.setAssigneeUser(buildUser(childTask.getAssignee(), userMap, deptMap));
-                    childTask.setOwnerUser(buildUser(childTask.getOwner(), userMap, deptMap));
+                    childTask.setAssigneeUser(buildUser(childTask.getAssignee(), userMap, deptMap))
+                            .setOwnerUser(buildUser(childTask.getOwner(), userMap, deptMap));
                 });
             }
         }
@@ -323,10 +322,9 @@ public interface BpmProcessInstanceConvert {
         List<BpmProcessPrintDataRespVO.Task> approveTasks = new ArrayList<>(tasks.size());
         tasks.forEach(item -> {
             Map<String, Object> taskLocalVariables = item.getTaskLocalVariables();
-            BpmProcessPrintDataRespVO.Task approveTask = new BpmProcessPrintDataRespVO.Task();
-            approveTask.setName(item.getName());
-            approveTask.setId(item.getId());
-            approveTask.setSignPicUrl((String) taskLocalVariables.get(BpmnVariableConstants.TASK_SIGN_PIC_URL));
+            BpmProcessPrintDataRespVO.Task approveTask = new BpmProcessPrintDataRespVO.Task()
+                    .setName(item.getName()).setId(item.getId())
+                    .setSignPicUrl((String) taskLocalVariables.get(BpmnVariableConstants.TASK_SIGN_PIC_URL));
             // 处理人：优先 assignee；向前加签后被跳过等场景，assignee 为空，使用 owner。用户不存在时，展示为空
             AdminUserRespDTO assigneeUser = userMap.get(NumberUtils.parseLong(
                     StrUtil.blankToDefault(item.getAssignee(), item.getOwner())));

@@ -26,7 +26,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -63,18 +62,11 @@ public class AiUsageServiceImpl implements AiUsageService {
     /**
      * 用量趋势补零的最大点数：超过时只返回有数据的时间点，避免按超大时间范围生成大量空点
      */
-    // TODO @AI：是不是忽略掉这个；有点过度了；别的模块都没有的；
     private static final long MAX_TREND_FILL_POINTS = 1000;
-    /**
-     * 【我的】使用概览允许的最大统计天数
-     */
-    // TODO @AI：不限制噢；
-    private static final long MAX_MY_DAYS = 366;
 
     /**
      * 用量趋势按小时统计的时间轴格式
      */
-    // TODO @AI：是不是 dateutils 里面有个 HOUR_FORMATTER
     private static final DateTimeFormatter HOUR_FORMATTER = DateTimeFormatter.ofPattern(FORMAT_YEAR_MONTH_DAY_HOUR);
 
     @Resource
@@ -120,48 +112,38 @@ public class AiUsageServiceImpl implements AiUsageService {
 
     @Override
     public List<AiUsageTrendRespVO> getUsageTrendList(AiUsageReqVO reqVO) {
-        // 1.1 补全时间范围：缺省最近 7 天
+        // 1.1 补全时间范围：两侧都未传时缺省最近 7 天，结束时间截到微秒，避免 MySQL 四舍五入到次日；只传一侧时与汇总一样单边过滤
         boolean hour = AiUsageReqVO.GRANULARITY_HOUR.equals(reqVO.getGranularity());
         LocalDateTime beginTime = ArrayUtil.get(reqVO.getBeginTime(), 0);
         LocalDateTime endTime = ArrayUtil.get(reqVO.getBeginTime(), 1);
-        if (beginTime == null || endTime == null) {
-            endTime = getDayEndTime(LocalDateTime.now());
+        if (beginTime == null && endTime == null) {
+            endTime = getDayEndTime(LocalDateTime.now()).truncatedTo(ChronoUnit.MICROS);
             beginTime = getDayBeginTime(endTime.minusDays(DEFAULT_TREND_DAYS - 1L));
             reqVO.setBeginTime(new LocalDateTime[]{beginTime, endTime});
         }
 
-        // 1.2 生成连续的时间轴：没有数据的时间点计数补 0，缓存命中率、缓存 Token 保持为空。
-        // 点数超过上限时不补零，只返回有数据的时间点（由下方统计结果按需创建）；时间键的字典序即时间顺序，用 TreeMap 保持升序
-        long pointCount = hour ? ChronoUnit.HOURS.between(beginTime.truncatedTo(ChronoUnit.HOURS), endTime) + 1
-                : ChronoUnit.DAYS.between(beginTime.toLocalDate(), endTime.toLocalDate()) + 1;
-        boolean fill = pointCount <= MAX_TREND_FILL_POINTS;
+        // 1.2 生成连续的时间轴：没有数据的时间点计数补 0；只传一侧时间，或超过 MAX_TREND_FILL_POINTS 个点时不补零，只返回有数据的时间点。
+        // 时间键的字典序即时间顺序，用 TreeMap 保持升序
+        ChronoUnit unit = hour ? ChronoUnit.HOURS : ChronoUnit.DAYS;
+        LocalDateTime axisBeginTime = beginTime != null ? beginTime.truncatedTo(unit) : null;
         Map<String, AiUsageTrendRespVO> trendMap = new TreeMap<>();
-        if (fill && hour) {
-            for (LocalDateTime time = beginTime.truncatedTo(ChronoUnit.HOURS); !time.isAfter(endTime); time = time.plusHours(1)) {
-                String key = time.format(HOUR_FORMATTER);
-                trendMap.put(key, new AiUsageTrendRespVO().setTime(key));
-            }
-        } else if (fill) {
-            for (LocalDate date = beginTime.toLocalDate(); !date.isAfter(endTime.toLocalDate()); date = date.plusDays(1)) {
-                String key = date.toString();
+        if (axisBeginTime != null && endTime != null && unit.between(axisBeginTime, endTime) < MAX_TREND_FILL_POINTS) {
+            for (LocalDateTime time = axisBeginTime; !time.isAfter(endTime); time = time.plus(1, unit)) {
+                String key = hour ? time.format(HOUR_FORMATTER) : time.toLocalDate().toString();
                 trendMap.put(key, new AiUsageTrendRespVO().setTime(key));
             }
         }
 
         // 2.1 消息侧：用户与助手消息数
         for (Map<String, Object> row : ignoreCaseList(usageMessageMapper.selectUsageTrendMapList(reqVO, hour))) {
-            AiUsageTrendRespVO trend = getTrend(trendMap, buildTrendKey(row, hour), fill);
-            if (trend != null) {
-                trend.setMessageCount(MapUtil.getLong(row, "message_count", 0L));
-            }
+            trendMap.computeIfAbsent(buildTrendKey(row, hour), key -> new AiUsageTrendRespVO().setTime(key))
+                    .setMessageCount(MapUtil.getLong(row, "message_count", 0L));
         }
         // 2.2 请求侧：产生模型请求的活跃用户、会话，以及请求、失败、Token、缓存命中。
         // 有请求但用量全部未知时 Token 合计为空（不显示为 0）；没有请求的时间点保持补零，明确为 0 的用量仍为 0
         for (Map<String, Object> row : ignoreCaseList(usageMapper.selectTrendMapList(reqVO, hour))) {
-            AiUsageTrendRespVO trend = getTrend(trendMap, buildTrendKey(row, hour), fill);
-            if (trend == null) {
-                continue;
-            }
+            AiUsageTrendRespVO trend = trendMap.computeIfAbsent(buildTrendKey(row, hour),
+                    key -> new AiUsageTrendRespVO().setTime(key));
             Long cacheReadTokens = MapUtil.getLong(row, "cache_read_token_sum");
             Long cacheCoveredInputTokens = MapUtil.getLong(row, "cache_covered_input_token_sum");
             trend.setActiveUserCount(MapUtil.getLong(row, "active_user_count", 0L))
@@ -178,13 +160,6 @@ public class AiUsageServiceImpl implements AiUsageService {
                     .setCacheHitRate(calculateCacheHitRate(cacheReadTokens, cacheCoveredInputTokens));
         }
         return new ArrayList<>(trendMap.values());
-    }
-
-    /**
-     * 获得统计结果对应的时间点：已补零时只取时间轴上的点；未补零时按需创建
-     */
-    private static AiUsageTrendRespVO getTrend(Map<String, AiUsageTrendRespVO> trendMap, String key, boolean fill) {
-        return fill ? trendMap.get(key) : trendMap.computeIfAbsent(key, k -> new AiUsageTrendRespVO().setTime(k));
     }
 
     /**
@@ -244,12 +219,12 @@ public class AiUsageServiceImpl implements AiUsageService {
 
     @Override
     public AiUsageMyRespVO getUsageMy(Long userId, Integer days) {
-        // 1.1 校验：必须是确定的用户，避免用户为空时退化为全量统计；天数在查询前限制在 [1, 366]
+        // 1.1 校验：必须是确定的用户，避免用户为空时退化为全量统计；天数至少 1 天，不限制上限
         if (userId == null) {
             throw exception(UNAUTHORIZED);
         }
-        if (days == null || days < 1 || days > MAX_MY_DAYS) {
-            throw exception(USAGE_DAYS_INVALID, MAX_MY_DAYS);
+        if (days == null || days < 1) {
+            throw exception(USAGE_DAYS_INVALID);
         }
         // 1.2 时间范围：含今天的最近 days 天；上一周期为紧邻的前 days 天。用户范围固定为传入的用户
         LocalDateTime endTime = getDayEndTime(LocalDateTime.now());

@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.ai1.tool.sandbox;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
@@ -7,9 +9,12 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxSkillSnapshotBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
+import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshExecBackend;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolCallback;
+import cn.iocoder.yudao.module.ai1.util.AiSandboxCommandUtils;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.springaicommunity.agent.common.exec.ExecBackend;
 import org.springaicommunity.agent.exec.docker.DockerCliExecBackend;
@@ -36,11 +41,16 @@ import java.util.Set;
  * 2. Runner（宿主机执行，受信部署显式开启）：Shell 经 Agent Utils 的 LocalExecBackend 在宿主机执行（Linux、macOS 为 bash，
  *    Windows 为 cmd.exe），当前目录为宿主机上的会话目录；Read、Write、Edit 复用 Agent Utils 的 FileSystemTools，
  *    Read 限定在会话目录与技能快照，Write、Edit 只限定在会话目录
+ *    远程 Runner：Shell 经 {@link AiSandboxSshExecBackend} 在远程 Linux 主机的临时目录执行，执行前后经 SFTP 同步会话目录与技能快照，
+ *    远端不可用时直接报错，不回退本机执行；Read、Write、Edit 与本机 Runner 相同，访问本机的持久会话目录
  * 3. 后台命令登记到运行信息，本轮执行收尾时按命令结束（Docker 独立实例另外结束容器内全部进程）
- * 4. 技能：有快照时在系统指令里列出技能与快照目录，由 Read 读取、Bash 执行；不再提供 read_skill
+ * 4. 技能：有快照时在系统指令里列出技能与快照目录，由 Read 读取、Bash 执行；不再提供 read_skill。
+ *    沙箱配置关闭了文件读取时不同步快照，技能仍由 read_skill 读取
  * 5. 共享实例：Shell 与同一用户、同一 Agent 的其它会话共用容器，能访问兄弟会话的目录与进程，不是会话间隔离
  * 6. 每次调用前按最新的配置状态与可用用户复核，管理员撤销后下一次调用即失效
  * 7. 不向执行环境传入模型密钥或服务配置
+ * 8. 工具开关：按沙箱配置分别提供命令执行（Bash、BashOutput、KillShell）、文件读取（Read）、文件写入（Write、Edit），
+ *    系统指令只介绍实际提供的工具；配置了允许执行的命令时，Bash 逐段校验命令名，见 {@link AiSandboxCommandUtils}
  *
  * @author 芋道源码
  */
@@ -64,33 +74,54 @@ public class AiSandboxToolProvider implements AiToolProvider {
     }
 
     /**
-     * Runner：FileSystemTools 中只取读、写两类工具；Write、Edit 来自只允许会话目录的实例
+     * 命令执行工具的名称
      */
-    private static final Set<String> RUNNER_WRITE_TOOLS = Set.of(AiSandboxDockerFileToolCallback.WRITE, AiSandboxDockerFileToolCallback.EDIT);
+    static final String BASH = "Bash";
+    /**
+     * 命令执行类工具：由沙箱配置的「命令执行」开关控制
+     */
+    private static final Set<String> SHELL_TOOLS = ImmutableSet.of(BASH, "BashOutput", "KillShell");
+    /**
+     * 文件写入类工具：由沙箱配置的「文件写入」开关控制。Runner 的 Write、Edit 来自只允许会话目录的 FileSystemTools 实例
+     */
+    private static final Set<String> WRITE_TOOLS = ImmutableSet.of(AiSandboxDockerFileToolCallback.WRITE, AiSandboxDockerFileToolCallback.EDIT);
 
-    private static final String SYSTEM_PROMPT = """
-            ## 沙箱
-            你可以在本会话专属的 Linux 容器中工作：
-            - 工作目录是 %1$s，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到
-            - Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束
-            - Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录；查找、批量处理文件用 Bash
-            - 不要尝试访问容器以外的资源，也不要在文件中写入密钥""";
+    // ========== 系统指令：独立实例 ==========
 
-    private static final String SHARED_SYSTEM_PROMPT = """
-            ## 沙箱
-            你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：
-            - 本会话的工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留；%2$s 下的其它目录属于其它会话，不要读取或修改
-            - Bash 在容器内以非 root 用户执行命令，当前目录为 %1$s，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，本次在后台启动的命令会被结束
-            - Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入本会话的工作目录；查找、批量处理文件用 Bash
-            - 不要结束不属于本会话的进程，不要尝试访问容器以外的资源，也不要在文件中写入密钥""";
+    private static final String SYSTEM_PROMPT = "## 沙箱\n"
+            + "你可以在本会话专属的 Linux 容器中工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到";
+    private static final String SYSTEM_PROMPT_BASH = "- Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，"
+            + "能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束";
+    private static final String SYSTEM_PROMPT_RULE = "- 不要尝试访问容器以外的资源，也不要在文件中写入密钥";
 
-    private static final String RUNNER_SYSTEM_PROMPT = """
-            ## 执行环境
-            你可以在服务器主机（%2$s）上工作：
-            - 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留
-            - Bash 通过 %3$s 执行命令，请使用该 Shell 的语法，当前目录为工作目录；本次回复结束时，本次在后台启动的命令会被结束
-            - Read 读取文本文件（可指定起始行与行数，使用绝对路径），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录
-            - 只在工作目录内工作，不要读取或修改工作目录以外的文件，不要结束不是本次启动的进程，也不要在文件中写入密钥""";
+    // ========== 系统指令：共享实例 ==========
+
+    private static final String SHARED_SYSTEM_PROMPT = "## 沙箱\n"
+            + "你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：\n"
+            + "- 本会话的工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留；%2$s 下的其它目录属于其它会话，不要读取或修改";
+    private static final String SHARED_SYSTEM_PROMPT_BASH = "- Bash 在容器内以非 root 用户执行命令，当前目录为 %1$s，可用的命令行工具由镜像决定，"
+            + "能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，本次在后台启动的命令会被结束";
+    private static final String SHARED_SYSTEM_PROMPT_RULE = "- 不要结束不属于本会话的进程，不要尝试访问容器以外的资源，也不要在文件中写入密钥";
+
+    // ========== 系统指令：Runner ==========
+
+    private static final String RUNNER_SYSTEM_PROMPT = "## 执行环境\n"
+            + "你可以在服务器主机（%2$s）上工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留";
+    private static final String RUNNER_SYSTEM_PROMPT_BASH = "- Bash 通过 %1$s 执行命令，请使用该 Shell 的语法，当前目录为工作目录；"
+            + "本次回复结束时，本次在后台启动的命令会被结束";
+    private static final String RUNNER_SYSTEM_PROMPT_RULE = "- 只在工作目录内工作，不要读取或修改工作目录以外的文件，不要结束不是本次启动的进程，也不要在文件中写入密钥";
+
+    // ========== 系统指令：远程 Runner ==========
+
+    private static final String REMOTE_SYSTEM_PROMPT = "## 执行环境\n"
+            + "你可以在远程 Linux 主机上工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留";
+    private static final String REMOTE_SYSTEM_PROMPT_BASH = "- Bash 在远程 Linux 主机上通过 bash 执行命令：每条命令在独立的临时目录中运行，"
+            + "开始时是工作目录与技能文件的快照，命令结束后工作目录内的文件改动才同步回来；工作目录以外的文件、安装的软件、"
+            + "环境变量等状态都不保留；命令中工作目录、技能目录的绝对路径由执行器映射，优先使用相对路径；"
+            + "本次回复结束时，本次在后台启动的命令会被结束";
 
     @Resource
     private AiSandboxConfigService sandboxConfigService;
@@ -109,16 +140,42 @@ public class AiSandboxToolProvider implements AiToolProvider {
         // 2. 构建库工具：按执行后端分别构建 Shell 与文件工具
         List<ToolCallback> delegates = AiSandboxBackendTypeEnum.isRunner(sandbox.getBackendType())
                 ? buildRunnerToolCallbacks(sandbox) : buildDockerToolCallbacks(sandbox);
-        // 3. 包装：每次调用前复核权限、调用后刷新活跃时间；Docker 结果中的宿主目录换回 /workspace
+        // 3. 过滤并包装：只保留沙箱配置开启的工具；每次调用前复核权限、调用后刷新活跃时间；Docker 结果中的宿主目录换回 /workspace
         List<ToolCallback> callbacks = new ArrayList<>(delegates.size());
         for (ToolCallback delegate : delegates) {
+            String name = delegate.getToolDefinition().name();
+            if (!isToolEnabled(name, sandbox.isShellEnabled(), sandbox.isReadEnabled(), sandbox.isWriteEnabled())) {
+                continue;
+            }
             callbacks.add(new AiSandboxToolCallback(delegate, sandbox, sandboxConfigService, sandboxInstanceService));
-            String title = TOOL_TITLES.get(delegate.getToolDefinition().name());
+            String title = TOOL_TITLES.get(name);
             if (title != null) {
-                context.getToolTitles().put(delegate.getToolDefinition().name(), title);
+                context.getToolTitles().put(name, title);
             }
         }
         return callbacks;
+    }
+
+    /**
+     * 按沙箱配置的工具开关，判断工具是否提供；开关为空（历史配置）按开启处理
+     *
+     * @param name         工具名
+     * @param shellEnabled 是否提供命令执行工具
+     * @param readEnabled  是否提供文件读取工具
+     * @param writeEnabled 是否提供文件写入工具
+     * @return 是否提供
+     */
+    static boolean isToolEnabled(String name, Boolean shellEnabled, Boolean readEnabled, Boolean writeEnabled) {
+        if (SHELL_TOOLS.contains(name)) {
+            return ObjUtil.notEqual(shellEnabled, false);
+        }
+        if (AiSandboxDockerFileToolCallback.READ.equals(name)) {
+            return ObjUtil.notEqual(readEnabled, false);
+        }
+        if (WRITE_TOOLS.contains(name)) {
+            return ObjUtil.notEqual(writeEnabled, false);
+        }
+        return true;
     }
 
     /**
@@ -141,17 +198,19 @@ public class AiSandboxToolProvider implements AiToolProvider {
     }
 
     /**
-     * Runner：Shell 在宿主机的会话目录执行；Read 允许会话目录与本轮的技能快照，Write、Edit 只允许会话目录
+     * Runner：Shell 在宿主机或远程 Linux 主机执行；Read 允许本机的会话目录与本轮的技能快照，Write、Edit 只允许本机的会话目录
      */
     private static List<ToolCallback> buildRunnerToolCallbacks(AiSandboxRuntimeBO sandbox) {
-        // 1. Shell：宿主机的默认 Shell，当前目录为会话目录；后台命令登记到运行信息，供本轮收尾结束
+        // 1. Shell：本机为宿主机的默认 Shell，当前目录为会话目录；远程经 SSH 执行，不回退本机。后台命令登记到运行信息，供本轮收尾结束
         Path workingDirectory = sandbox.getSessionWorkspacePath();
-        ExecBackend execBackend = new AiSandboxTrackingExecBackend(AiSandboxRunnerShell.buildExecBackend(workingDirectory),
-                sandbox.getBackgroundHandles());
+        AiSandboxSkillSnapshotBO snapshot = sandbox.getSkillSnapshot();
+        ExecBackend shellBackend = AiSandboxBackendTypeEnum.isRunnerRemote(sandbox.getBackendType())
+                ? new AiSandboxSshExecBackend(sandbox.getRemoteConfig(), workingDirectory, snapshot != null ? snapshot.getHostPath() : null)
+                : AiSandboxRunnerShell.buildExecBackend(workingDirectory);
+        ExecBackend execBackend = new AiSandboxTrackingExecBackend(shellBackend, sandbox.getBackgroundHandles());
         List<ToolCallback> callbacks = new ArrayList<>();
         Collections.addAll(callbacks, ToolCallbacks.from(ShellTools.builder().execBackend(execBackend).build()));
         // 2.1 Read：会话目录 + 技能快照（宿主路径）
-        AiSandboxSkillSnapshotBO snapshot = sandbox.getSkillSnapshot();
         FileSystemTools readTools = snapshot != null
                 ? FileSystemTools.builder().workingDirectory(workingDirectory).allowedDirectories(workingDirectory, snapshot.getHostPath()).build()
                 : FileSystemTools.builder().workingDirectory(workingDirectory).allowedDirectory(workingDirectory).build();
@@ -163,7 +222,7 @@ public class AiSandboxToolProvider implements AiToolProvider {
         // 2.2 Write、Edit：只有会话目录，技能快照只读
         FileSystemTools writeTools = FileSystemTools.builder().workingDirectory(workingDirectory).allowedDirectory(workingDirectory).build();
         for (ToolCallback callback : ToolCallbacks.from(writeTools)) {
-            if (RUNNER_WRITE_TOOLS.contains(callback.getToolDefinition().name())) {
+            if (WRITE_TOOLS.contains(callback.getToolDefinition().name())) {
                 callbacks.add(callback);
             }
         }
@@ -176,17 +235,32 @@ public class AiSandboxToolProvider implements AiToolProvider {
         if (sandbox == null || toolCallbacks.isEmpty()) {
             return null;
         }
-        // 1. 执行环境说明
-        String prompt;
-        if (AiSandboxBackendTypeEnum.isRunner(sandbox.getBackendType())) {
-            prompt = String.format(RUNNER_SYSTEM_PROMPT, sandbox.getContainerWorkingDirectory(),
-                    AiSandboxRunnerShell.getOsName(), AiSandboxRunnerShell.getShellName());
+        // 1. 执行环境说明：工作目录 + 实际提供的工具 + 约束
+        boolean runner = AiSandboxBackendTypeEnum.isRunner(sandbox.getBackendType());
+        boolean remote = AiSandboxBackendTypeEnum.isRunnerRemote(sandbox.getBackendType());
+        String workingDirectory = sandbox.getContainerWorkingDirectory();
+        List<String> lines = new ArrayList<>();
+        if (remote) {
+            lines.add(String.format(REMOTE_SYSTEM_PROMPT, workingDirectory));
+        } else if (runner) {
+            lines.add(String.format(RUNNER_SYSTEM_PROMPT, workingDirectory, AiSandboxRunnerShell.getOsName()));
         } else if (sandbox.isShared()) {
-            prompt = String.format(SHARED_SYSTEM_PROMPT, sandbox.getContainerWorkingDirectory(), AiSandboxDockerClient.CONTAINER_WORKSPACE);
+            lines.add(String.format(SHARED_SYSTEM_PROMPT, workingDirectory, AiSandboxDockerClient.CONTAINER_WORKSPACE));
         } else {
-            prompt = String.format(SYSTEM_PROMPT, sandbox.getContainerWorkingDirectory());
+            lines.add(String.format(SYSTEM_PROMPT, workingDirectory));
         }
-        // 2. 技能：同步失败时说明本轮没有技能；有快照时列出技能与快照目录
+        if (sandbox.isShellEnabled()) {
+            lines.add(remote ? REMOTE_SYSTEM_PROMPT_BASH
+                    : runner ? String.format(RUNNER_SYSTEM_PROMPT_BASH, AiSandboxRunnerShell.getShellName())
+                    : sandbox.isShared() ? String.format(SHARED_SYSTEM_PROMPT_BASH, workingDirectory) : SYSTEM_PROMPT_BASH);
+        }
+        String filePrompt = buildFilePrompt(sandbox, runner);
+        if (filePrompt != null) {
+            lines.add(filePrompt);
+        }
+        lines.add(runner ? RUNNER_SYSTEM_PROMPT_RULE : sandbox.isShared() ? SHARED_SYSTEM_PROMPT_RULE : SYSTEM_PROMPT_RULE);
+        String prompt = CollUtil.join(lines, "\n");
+        // 2. 技能：同步失败时说明本轮没有技能
         if (sandbox.getSkillError() != null) {
             return prompt + "\n\n## 可用技能\n" + sandbox.getSkillError() + "，不要尝试读取或执行之前的技能文件";
         }
@@ -194,10 +268,32 @@ public class AiSandboxToolProvider implements AiToolProvider {
         if (snapshot == null) {
             return prompt;
         }
+        // 3. 有快照时列出技能与快照目录；没有提供命令执行时不引导运行脚本
         return prompt + "\n\n" + AiSkillToolCallback.buildSkillPrompt(snapshot.getSkills(), snapshot.getDescriptions(), String.format(
                 "技能文件在只读目录 %1$s 下，每个技能一个子目录（「技能名/SKILL.md」，脚本在其下的 scripts 目录）："
-                        + "需要时先用 Read 读取对应的 SKILL.md，再按说明读取其它文件，或用 Bash 运行其中的脚本；不要修改技能目录，产物写到工作目录。",
+                        + (sandbox.isShellEnabled()
+                        ? "需要时先用 Read 读取对应的 SKILL.md，再按说明读取其它文件，或用 Bash 运行其中的脚本；不要修改技能目录，产物写到工作目录。"
+                        + (remote ? "Bash 中技能目录也可用环境变量 AI1_SKILLS_DIR 引用。" : "")
+                        : "需要时先用 Read 读取对应的 SKILL.md，再按说明读取其它文件；本沙箱没有提供命令执行工具，不能运行其中的脚本；不要修改技能目录。"),
                 snapshot.getPath()));
+    }
+
+    /**
+     * 文件工具的说明：只介绍实际提供的 Read 与 Write、Edit；都没有提供时返回 null
+     */
+    private static String buildFilePrompt(AiSandboxRuntimeBO sandbox, boolean runner) {
+        if (!sandbox.isReadEnabled() && !sandbox.isWriteEnabled()) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        if (sandbox.isReadEnabled()) {
+            parts.add(runner ? "Read 读取文本文件（可指定起始行与行数，使用绝对路径）" : "Read 读取文本文件（可指定起始行与行数）");
+        }
+        if (sandbox.isWriteEnabled()) {
+            parts.add("Write 写入文件、Edit 替换文件中的文本，只能写入" + (sandbox.isShared() ? "本会话的工作目录" : "工作目录"));
+        }
+        // Docker 的镜像里有查找、文本处理命令；Runner 的命令由宿主机决定，不做引导
+        return "- " + CollUtil.join(parts, "，") + (!runner && sandbox.isShellEnabled() ? "；查找、批量处理文件用 Bash" : "");
     }
 
 }

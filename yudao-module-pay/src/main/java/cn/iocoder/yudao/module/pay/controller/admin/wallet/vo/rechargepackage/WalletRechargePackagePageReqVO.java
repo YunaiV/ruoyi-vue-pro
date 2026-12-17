@@ -16,7 +16,7 @@ public class WalletRechargePackagePageReqVO extends PageParam {
     @Schema(description = "套餐名", example = "李四")
     private String name;
 
-    @Schema(description = "状态", example = "2")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "2")
     private Integer status;
 
     @Schema(description = "创建时间")

@@ -37,7 +37,7 @@ public class DictDataDO extends BaseDO {
     /**
      * 字典类型
      *
-     * 冗余 {@link DictDataDO#getDictType()}
+     * 冗余 {@link DictTypeDO#getType()}
      */
     private String dictType;
     /**

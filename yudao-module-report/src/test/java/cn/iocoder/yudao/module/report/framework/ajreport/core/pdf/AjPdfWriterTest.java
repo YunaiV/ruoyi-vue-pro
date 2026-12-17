@@ -132,7 +132,6 @@ public class AjPdfWriterTest {
 
         // 调用
         byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder);
-
         // 断言：页序、页尺寸（底图页以底图为准）
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertEquals(3, document.getNumberOfPages());
@@ -191,7 +190,6 @@ public class AjPdfWriterTest {
 
         // 调用：没有可用字体
         byte[] pdf = AjPdfWriter.write(snapshot, loader, null, NO_FONT);
-
         // 断言：A4 一页，三张图片，没有字体
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertEquals(1, document.getNumberOfPages());
@@ -216,7 +214,6 @@ public class AjPdfWriterTest {
 
         // 调用
         byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder);
-
         // 断言：表头、格式化后的单元格
         try (PDDocument document = Loader.loadPDF(pdf)) {
             String text = AjPdfImporterTest.text(document, 1);
@@ -275,7 +272,6 @@ public class AjPdfWriterTest {
         // 调用：后台、公开输出都分页
         for (boolean publicOutput : new boolean[]{false, true}) {
             byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder, publicOutput);
-
             // 断言：14 / 14 / 7 行，每页重复表头，没有遗漏、重复；标题只在首页，签收栏只在末页，页码按物理页
             try (PDDocument document = Loader.loadPDF(pdf)) {
                 assertEquals(3, document.getNumberOfPages());
@@ -310,7 +306,6 @@ public class AjPdfWriterTest {
 
         // 调用：后台
         byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder);
-
         // 断言：26 / 26 / 23 行加一页签收栏；每页都是底图第 1 页
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertEquals(4, document.getNumberOfPages());
@@ -324,8 +319,11 @@ public class AjPdfWriterTest {
                 assertEquals(p == 4, text.contains("末页签收栏"), text);
             }
         }
-        // 调用：公开输出；断言：同样 4 页，每页一张底图图片，底图文字不可检索
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(snapshot, null, null, fontFinder, true))) {
+
+        // 调用：公开输出
+        byte[] publicPdf = AjPdfWriter.write(snapshot, null, null, fontFinder, true);
+        // 断言：同样 4 页，每页一张底图图片，底图文字不可检索
+        try (PDDocument document = Loader.loadPDF(publicPdf)) {
             assertEquals(4, document.getNumberOfPages());
             for (int p = 1; p <= 4; p++) {
                 assertEquals(1, imageCount(document.getPage(p - 1)));
@@ -342,13 +340,17 @@ public class AjPdfWriterTest {
                 new JSONObject[][]{{pagedTable("tb", 35, 106, 362)}});
         assertServiceException(() -> AjPdfWriter.write(cropped, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页的表格需要分页，但页面设置了裁剪（cropBox）：新增的各页会裁掉已有明细，请去掉裁剪");
-        // 调用：裁剪框覆盖整页，等于不裁剪；断言：正常分页导出 3 页
+        // 准备参数：裁剪框覆盖整页，等于不裁剪
         AjPdfSystemFontFinder fontFinder = AjWordTestFixtures.requireSystemFont();
         JSONObject whole = snapshot(null, new JSONObject[]{page("p-1", null).fluentPut("cropBox", new JSONObject()
                 .fluentPut("left", 0).fluentPut("top", 0).fluentPut("width", 600).fluentPut("height", 850))},
                 new JSONObject[][]{{pagedTable("tb", 35, 106, 362)}});
         whole.getJSONObject("document").put("margins", JSONArray.of(40, 40, 40, 40));
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(whole, null, null, fontFinder))) {
+
+        // 调用
+        byte[] wholePdf = AjPdfWriter.write(whole, null, null, fontFinder);
+        // 断言：正常分页导出 3 页
+        try (PDDocument document = Loader.loadPDF(wholePdf)) {
             assertEquals(3, document.getNumberOfPages());
         }
     }
@@ -369,6 +371,7 @@ public class AjPdfWriterTest {
                 "表后元素 t 另起一页后仍超出页面"};
         for (int i = 0; i < cases.length; i++) {
             JSONObject snapshot = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{cases[i]});
+
             // 调用，并断言异常：不截断，列出行数与原因
             ServiceException ex = assertThrows(ServiceException.class, () -> AjPdfWriter.write(snapshot, null, null, NO_FONT));
             assertEquals(AJ_PDF_TEMPLATE_UNSUPPORTED.getCode(), ex.getCode());
@@ -392,7 +395,6 @@ public class AjPdfWriterTest {
 
         // 调用
         byte[] pdf = AjPdfWriter.write(snapshot, null, null, NO_FONT);
-
         // 断言：空白页、尺寸同底图第 2 页；旋转、裁剪框（左上角原点换成 PDF 坐标）
         try (PDDocument document = Loader.loadPDF(pdf)) {
             PDPage page = document.getPage(0);
@@ -426,6 +428,7 @@ public class AjPdfWriterTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> AjPdfWriter.write(snapshot, null, null, NO_FONT));
         assertEquals(AJ_PDF_TEMPLATE_UNSUPPORTED.getCode(), ex.getCode());
         String message = ex.getMessage();
+        // 断言
         assertTrue(message.contains("水印"), message);
         assertTrue(message.contains("第 1 页的「二维码」元素 qr（qrcode）"), message);
         assertTrue(message.contains("元素 rich（text） 的富文本片段"), message);
@@ -447,26 +450,32 @@ public class AjPdfWriterTest {
         JSONObject outOfRange = snapshot(AjPdfImporterTest.basePdf(false), new JSONObject[]{page("p-1", 3)}, new JSONObject[][]{{}});
         assertServiceException(() -> AjPdfWriter.write(outOfRange, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页引用的底图第 3 页不存在（底图共 2 页）");
+        // 断言
         JSONObject noBase = snapshot(null, new JSONObject[]{page("p-1", 1)}, new JSONObject[][]{{}});
         assertServiceException(() -> AjPdfWriter.write(noBase, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页引用了底图第 1 页，但快照里没有底图");
+
         // 调用，并断言异常：图片地址读不到（不属于文件服务）、格式不支持
         JSONObject unreadable = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{
                 element("img", "image").fluentPut("src", "http://10.0.0.1/a.png")}});
         assertServiceException(() -> AjPdfWriter.write(unreadable, url -> null, null, NO_FONT), AJ_PDF_EXPORT_FAILED,
                 "图片元素 img 的图片读取失败（地址只能是文件服务里的文件）");
+        // 断言
         JSONObject svg = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{
                 element("img", "image").fluentPut("src", "data:image/svg+xml;base64," + Base64.encode("<svg/>"))}});
         assertServiceException(() -> AjPdfWriter.write(svg, null, null, NO_FONT), AJ_PDF_EXPORT_FAILED,
                 "图片元素 img 的格式不支持（支持 PNG、JPEG、GIF、BMP）");
+
         // 调用，并断言异常：不是 PDF 快照、没有页面、页记录缺失
         assertServiceException(() -> AjPdfWriter.write(new JSONObject().fluentPut("schema", "univer-doc"), null, null, NO_FONT),
                 AJ_PDF_TEMPLATE_UNSUPPORTED, "不是 PDF 快照（schema 为 univer-doc）");
         assertServiceException(() -> AjPdfWriter.write(new JSONObject(), null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED, "快照没有页面");
+        // 断言
         JSONObject missingPage = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{}});
         missingPage.getJSONObject("document").getJSONArray("pageOrder").add("p-x");
         assertServiceException(() -> AjPdfWriter.write(missingPage, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 2 页（p-x）没有页面记录");
+
         // 调用，并断言异常：有文字但找不到中文字体，同 Excel、Word 导出 PDF
         JSONObject withText = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{text("t", "文字", null)}});
         assertServiceException(() -> AjPdfWriter.write(withText, null, null, NO_FONT), AJ_EXCEL_PDF_FONT_NOT_FOUND);
@@ -660,7 +669,6 @@ public class AjPdfWriterTest {
 
         // 调用：公开输出
         byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder, true);
-
         // 断言：一页，尺寸同底图；底图（含可见注释）为一张 144 DPI 的图片，叠加的文字可检索，底图文字不再是文字
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertEquals(1, document.getNumberOfPages());
@@ -699,8 +707,10 @@ public class AjPdfWriterTest {
         });
         JSONObject imported = AjPdfImporter.read(file, "a.pdf").getSnapshot();
 
-        // 调用：匿名分享输出（底图栅格化）；断言：同导入接受，不因单精度误差按裁剪拒绝
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(imported, null, null, NO_FONT, true))) {
+        // 调用：匿名分享输出（底图栅格化）
+        byte[] sharePdf = AjPdfWriter.write(imported, null, null, NO_FONT, true);
+        // 断言：同导入接受，不因单精度误差按裁剪拒绝
+        try (PDDocument document = Loader.loadPDF(sharePdf)) {
             assertEquals(2, document.getNumberOfPages());
             assertEquals(600, document.getPage(0).getMediaBox().getWidth(), 0.01);
             assertEquals(0, document.getPage(1).getRotation());
@@ -715,13 +725,17 @@ public class AjPdfWriterTest {
         });
         JSONObject cropped = snapshot(stale, new JSONObject[]{page("p-1", 1)}, new JSONObject[][]{{}});
         JSONObject rotated = snapshot(stale, new JSONObject[]{page("p-1", 2)}, new JSONObject[][]{{}});
+
         // 调用，并断言异常：匿名输出照常拒绝，判定同导入
         assertServiceException(() -> AjPdfWriter.write(cropped, null, null, NO_FONT, true), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "底图第 1 页自带裁剪框（CropBox）：裁掉的内容仍在底图里，匿名分享暂不支持，请把底图裁好（或去掉裁剪）后重新导入");
         assertServiceException(() -> AjPdfWriter.write(rotated, null, null, NO_FONT, true), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "底图第 2 页带旋转（/Rotate 45）：匿名分享暂不支持，请把底图转正后重新导入");
-        // 断言：后台输出照常（底图原样保留裁剪框）
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(cropped, null, null, NO_FONT))) {
+
+        // 调用：后台输出
+        byte[] croppedPdf = AjPdfWriter.write(cropped, null, null, NO_FONT);
+        // 断言：照常（底图原样保留裁剪框）
+        try (PDDocument document = Loader.loadPDF(croppedPdf)) {
             assertEquals(599.99, document.getPage(0).getCropBox().getWidth(), 0.01);
         }
     }
@@ -733,15 +747,20 @@ public class AjPdfWriterTest {
                 .setItem(COSName.MEDIA_BOX, AjPdfImporterTest.box("12", "24", "607", "866")));
         JSONObject snapshot = snapshot(base, new JSONObject[]{page("p-1", 1)}, new JSONObject[][]{{}});
 
-        // 调用：后台输出；断言：底图页原样保留页面框
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(snapshot, null, null, NO_FONT))) {
+        // 调用：后台输出
+        byte[] adminPdf = AjPdfWriter.write(snapshot, null, null, NO_FONT);
+        // 断言：底图页原样保留页面框
+        try (PDDocument document = Loader.loadPDF(adminPdf)) {
             PDRectangle mediaBox = document.getPage(0).getMediaBox();
             assertEquals(12, mediaBox.getLowerLeftX(), 0.01);
             assertEquals(24, mediaBox.getLowerLeftY(), 0.01);
             assertEquals(595, mediaBox.getWidth(), 0.01);
         }
-        // 调用：匿名分享输出；断言：照常栅格化，不因原点报错，新页尺寸同底图页面框
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(snapshot, null, null, NO_FONT, true))) {
+
+        // 调用：匿名分享输出
+        byte[] sharePdf = AjPdfWriter.write(snapshot, null, null, NO_FONT, true);
+        // 断言：照常栅格化，不因原点报错，新页尺寸同底图页面框
+        try (PDDocument document = Loader.loadPDF(sharePdf)) {
             PDPage page = document.getPage(0);
             assertEquals(1, document.getNumberOfPages());
             assertEquals(595, page.getMediaBox().getWidth(), 0.01);
@@ -769,11 +788,15 @@ public class AjPdfWriterTest {
                 "底图第 1 页自带裁剪框（CropBox）：裁掉的内容仍在底图里，匿名分享暂不支持，请把底图裁好（或去掉裁剪）后重新导入");
         assertServiceException(() -> AjPdfWriter.write(rotated, null, null, NO_FONT, true), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "底图第 2 页带旋转（/Rotate 90）：匿名分享暂不支持，请把底图转正后重新导入");
-        // 断言：后台输出照常（底图原样保留裁剪框、旋转）
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(cropped, null, null, NO_FONT))) {
+
+        // 调用：后台输出
+        byte[] croppedPdf = AjPdfWriter.write(cropped, null, null, NO_FONT);
+        byte[] rotatedPdf = AjPdfWriter.write(rotated, null, null, NO_FONT);
+        // 断言：照常（底图原样保留裁剪框、旋转）
+        try (PDDocument document = Loader.loadPDF(croppedPdf)) {
             assertEquals(300, document.getPage(0).getCropBox().getHeight(), 0.01);
         }
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(rotated, null, null, NO_FONT))) {
+        try (PDDocument document = Loader.loadPDF(rotatedPdf)) {
             assertEquals(90, document.getPage(0).getRotation());
         }
 
@@ -782,9 +805,11 @@ public class AjPdfWriterTest {
                 .fluentPut("left", 10).fluentPut("top", 20).fluentPut("width", 100).fluentPut("height", 50))}, new JSONObject[][]{{}});
         assertServiceException(() -> AjPdfWriter.write(blank, null, null, NO_FONT, true), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页设置了裁剪（cropBox）：匿名分享不支持页面裁剪，裁掉的内容仍会留在文件里，请去掉裁剪");
+        // 断言
         try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(blank, null, null, NO_FONT))) {
             assertEquals(100, document.getPage(0).getCropBox().getWidth(), 0.01);
         }
+
         // 调用：公开输出没有底图时同后台（不渲染，叠加照常）
         JSONObject plain = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{
                 element("r", "shape").fluentPut("shapeType", "rect").fluentPut("fillColor", "#ff0000")}});
@@ -825,7 +850,6 @@ public class AjPdfWriterTest {
 
         // 调用：只画底图、注释外观，不需要字体
         byte[] pdf = AjPdfWriter.write(snapshot, null, null, NO_FONT);
-
         // 断言：只有一页；底图内容、可见注释的外观画进页面，隐藏注释不画；页面上不再有注释对象
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertEquals(1, document.getNumberOfPages());
@@ -853,7 +877,6 @@ public class AjPdfWriterTest {
 
         // 调用
         byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder);
-
         // 断言：两页都有底图，叠加的文字互不串页
         try (PDDocument document = Loader.loadPDF(pdf)) {
             String first = AjPdfImporterTest.text(document, 1);
@@ -871,14 +894,19 @@ public class AjPdfWriterTest {
                 new JSONObject[][]{{}});
         assertServiceException(() -> AjPdfWriter.write(cropped, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页裁剪了底图页（cropBox）：裁剪只改变显示范围，裁掉的底图内容仍会留在导出文件里，请去掉裁剪，或把底图裁好后重新导入");
-        // 调用：裁剪框覆盖整页，等于不裁剪；断言：正常导出，不写裁剪框
+        // 准备参数：裁剪框覆盖整页，等于不裁剪
         JSONObject whole = snapshot(AjPdfImporterTest.basePdf(false), new JSONObject[]{page("p-1", 2).fluentPut("cropBox",
                 new JSONObject().fluentPut("left", 0).fluentPut("top", 0).fluentPut("width", 300).fluentPut("height", 200))},
                 new JSONObject[][]{{}});
-        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(whole, null, null, NO_FONT))) {
+
+        // 调用
+        byte[] wholePdf = AjPdfWriter.write(whole, null, null, NO_FONT);
+        // 断言：正常导出，不写裁剪框
+        try (PDDocument document = Loader.loadPDF(wholePdf)) {
             assertEquals(300, document.getPage(0).getCropBox().getWidth(), 0.01);
             assertFalse(document.getPage(0).getCOSObject().containsKey(COSName.CROP_BOX));
         }
+
         // 调用，并断言异常：表格高度放不下表头和一行（不再按 1 行算而压到下方元素）；贴近页面底部同样
         JSONObject columns = new JSONObject().fluentPut("header", "名称").fluentPut("field", "name");
         JSONObject low = element("tb", "table").fluentPut("columns", JSONArray.of(columns)).fluentPut("rows", JSONArray.of(JSONArray.of("A")));
@@ -886,6 +914,7 @@ public class AjPdfWriterTest {
         JSONObject shortTable = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{low}});
         assertServiceException(() -> AjPdfWriter.write(shortTable, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页的元素 tb（table） 的高度（或到页面底部的空间）放不下表头和一行数据，请加大表格高度或上移表格");
+        // 断言
         JSONObject bottom = element("tb", "table").fluentPut("columns", JSONArray.of(columns)).fluentPut("rows", JSONArray.of(JSONArray.of("A")));
         bottom.getJSONObject("transform").fluentPut("top", 800).put("height", 200);
         JSONObject bottomTable = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{bottom}});

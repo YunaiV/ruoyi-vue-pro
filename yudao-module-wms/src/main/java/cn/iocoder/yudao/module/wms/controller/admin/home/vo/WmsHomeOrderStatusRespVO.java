@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class WmsHomeOrderStatusRespVO {
 
-    @Schema(description = "状态值", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "单据状态，参见 WmsOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "单据数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")

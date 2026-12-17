@@ -15,10 +15,12 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxConfigMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxInstanceMapper;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxInstanceStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxSshAuthTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerException;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
+import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshClient;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -41,19 +43,22 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 
 /**
  * AI 沙箱配置 Service 实现类
  *
- * 1. 请求结构（必填、长度、枚举、Docker 镜像格式）由 {@link AiSandboxConfigSaveReqVO} 校验；
- *    这里校验依赖部署与运行环境的部分：Runner 开关、工作目录根的路径规则与部署基准、名称唯一、可用用户
- * 2. 执行后端创建后不能修改；Runner 不保存镜像、后端参数、闲置回收时间，也不开启复用
- * 3. 测试只做探测：Docker 用临时容器读写探测目录，Runner 用宿主机 Shell 执行一条命令，均不保存配置
+ * 1. 请求结构（必填、长度、枚举、Docker 镜像格式、远程连接字段）由 {@link AiSandboxConfigSaveReqVO} 校验；
+ *    这里校验依赖部署与运行环境的部分：Runner 开关、工作目录根的路径规则与部署基准、名称唯一、可用用户、远程认证凭据
+ * 2. 执行后端创建后不能修改；Runner 不保存闲置回收时间，也不开启复用；本机 Runner 不保存后端参数，远程 Runner 只保存 SSH 连接
+ * 3. 远程 Runner 只保存当前认证方式的密码或私钥；保存、测试都以请求里的为准，不沿用已保存的，避免旧凭据被带到新的目标主机
+ * 4. 测试只做探测：Docker 用临时容器读写探测目录，本机 Runner 用宿主机 Shell 执行一条命令，远程 Runner 按主机指纹连接远程主机，均不保存配置
  *
  * @author 芋道源码
  */
@@ -97,7 +102,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     public Long createSandboxConfig(AiSandboxConfigSaveReqVO createReqVO) {
         // 1. 校验
         AiSandboxConfigDO config = buildSandboxConfig(createReqVO).setId(null);
-        validateSandboxConfig(null, config);
+        validateSandboxConfig(config);
 
         // 2. 插入
         sandboxConfigMapper.insert(config);
@@ -112,7 +117,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             throw exception(SANDBOX_CONFIG_BACKEND_TYPE_LOCKED);
         }
         AiSandboxConfigDO updateObj = buildSandboxConfig(updateReqVO);
-        validateSandboxConfig(updateReqVO.getId(), updateObj);
+        validateSandboxConfig(updateObj);
 
         // 2. 更新：可选字段显式写入，允许置空
         sandboxConfigMapper.updateForSave(updateObj);
@@ -139,7 +144,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             throw exception(SANDBOX_CONFIG_USED_BY_AGENT);
         }
         // 1.3 Docker 仍有未回收的容器时禁止删除：已回收的实例保留，会话之后再执行时提示配置不存在。
-        //     Runner 没有容器，实例一直「使用中」、不参与回收，不阻断；实例目录仍随会话删除清理
+        //     Runner（本机、远程）没有容器，实例一直「使用中」、不参与回收，不阻断；实例目录仍随会话删除清理
         if (AiSandboxBackendTypeEnum.isDocker(config.getBackendType())
                 && CollUtil.isNotEmpty(sandboxInstanceMapper.selectListBySandboxConfigIdsAndStatusNot(
                 Collections.singleton(id), AiSandboxInstanceStatusEnum.RECYCLED.getStatus()))) {
@@ -150,6 +155,12 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         sandboxConfigMapper.deleteById(id);
     }
 
+    /**
+     * 校验沙箱配置存在
+     *
+     * @param id 编号
+     * @return 沙箱配置
+     */
     private AiSandboxConfigDO validateSandboxConfigExists(Long id) {
         AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
         if (config == null) {
@@ -196,14 +207,14 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         if (!CommonStatusEnum.isEnable(config.getStatus())) {
             return "沙箱配置已停用";
         }
-        if (!AiSandboxBackendTypeEnum.isSupported(config.getBackendType())) {
+        if (AiSandboxBackendTypeEnum.valueOf(config.getBackendType()) == null) {
             return "沙箱执行后端不支持";
         }
         if (getWorkspaceBase() == null) {
             return "服务未配置沙箱工作目录基准";
         }
-        // Runner：部署配置未开启、宿主机缺少 Shell 时不可用，不改走其它后端
-        if (AiSandboxBackendTypeEnum.isRunner(config.getBackendType())) {
+        // 本机 Runner：部署配置未开启、宿主机缺少 Shell 时不可用，不改走其它后端
+        if (AiSandboxBackendTypeEnum.isRunnerLocal(config.getBackendType())) {
             if (!runnerEnabled) {
                 return "服务未开启 Runner（宿主机执行）";
             }
@@ -211,6 +222,10 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             if (shellReason != null) {
                 return shellReason;
             }
+        }
+        // 远程 Runner：共用部署开关；远程主机的连通性在执行时校验，不可用时直接失败，不回退本机
+        if (AiSandboxBackendTypeEnum.isRunnerRemote(config.getBackendType()) && !runnerEnabled) {
+            return "服务未开启 Runner（远程执行）";
         }
         // 空表示不授权任何用户：沙箱可执行任意命令，漏选不扩大到全租户
         if (userId == null || !CollUtil.contains(config.getUserIds(), userId)) {
@@ -251,6 +266,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         return "工作目录根必须是 " + base + " 下直属的目录";
     }
 
+    /**
+     * 获得部署配置的工作目录基准
+     *
+     * @return 规范化后的绝对路径；未配置、不是绝对路径或路径不合法时为 null
+     */
     private Path getWorkspaceBase() {
         if (StrUtil.isBlank(workspaceBase)) {
             return null;
@@ -283,10 +303,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         } catch (IOException | RuntimeException e) {
             return respVO.setMessage("工作目录根不可写：" + e.getMessage()).setElapsedMs(System.currentTimeMillis() - startTime);
         }
-        // 3. Runner：用实际的宿主机 Shell 在探测目录执行一条命令
+        // 3. Runner：本机用实际的宿主机 Shell 在探测目录执行一条命令；远程按主机指纹连接远程主机
         if (AiSandboxBackendTypeEnum.isRunner(config.getBackendType())) {
             try {
-                return testRunner(respVO, probeDirectory).setElapsedMs(System.currentTimeMillis() - startTime);
+                return (AiSandboxBackendTypeEnum.isRunnerLocal(config.getBackendType()) ? testRunner(respVO, probeDirectory)
+                        : testRunnerRemote(respVO, config.getBackendConfig())).setElapsedMs(System.currentTimeMillis() - startTime);
             } finally {
                 deleteProbeDirectory(probeDirectory);
             }
@@ -298,7 +319,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             String probeText = IdUtil.fastSimpleUUID();
             AiSandboxConfigDO.BackendConfig backendConfig = ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig());
             AiSandboxDockerClient.CommandResult result = dockerClient.runProbeContainer(AiSandboxDockerClient.ContainerSpec.builder()
-                    .image(config.getImage()).hostDirectory(probeDirectory)
+                    .image(backendConfig.getImage()).hostDirectory(probeDirectory)
                     .user(dockerClient.prepareContainerUser(probeDirectory))
                     .cpus(backendConfig.getCpus()).memoryMb(backendConfig.getMemoryMb())
                     .pidsLimit(backendConfig.getPidsLimit()).networkEnabled(backendConfig.getNetworkEnabled()).build(),
@@ -309,7 +330,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             }
             // 4.3 宿主侧读回：确认工作目录根确实挂载进了容器
             Path probeFile = probeDirectory.resolve(".probe");
-            if (!Files.exists(probeFile) || !probeText.equals(Files.readString(probeFile, StandardCharsets.UTF_8))) {
+            if (!Files.exists(probeFile) || !probeText.equals(new String(Files.readAllBytes(probeFile), StandardCharsets.UTF_8))) {
                 return respVO.setMessage("临时容器写入 /workspace 后，宿主侧没有读到相同内容：请确认工作目录根位于 Docker 可挂载的路径")
                         .setElapsedMs(System.currentTimeMillis() - startTime);
             }
@@ -346,9 +367,31 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
                 + AiSandboxRunnerShell.getShellName() + " 可执行命令。Runner 直接在宿主机上执行，不做隔离，只用于受信部署");
     }
 
+    /**
+     * 测试远程 Runner：按主机指纹校验后登录远程主机并探测；失败原因由 SSH 客户端脱敏，不含凭据
+     *
+     * @param respVO        测试结果，在其上写入结论
+     * @param backendConfig 远程连接
+     * @return 测试结果
+     */
+    private static AiSandboxConfigTestRespVO testRunnerRemote(AiSandboxConfigTestRespVO respVO, AiSandboxConfigDO.BackendConfig backendConfig) {
+        try {
+            AiSandboxSshClient.test(backendConfig);
+        } catch (RuntimeException e) {
+            return respVO.setMessage("远程主机连接失败：" + e.getMessage());
+        }
+        return respVO.setSuccess(true).setMessage("工作目录根可写；远程主机 " + backendConfig.getHost() + ":" + backendConfig.getPort()
+                + " 连接成功，主机指纹已校验。远程 Runner 直接在该主机上执行，不做隔离，只用于受信部署");
+    }
+
+    /**
+     * 删除测试时创建的探测目录：先删子项再删目录，失败只记日志，不影响测试结果
+     *
+     * @param directory 探测目录
+     */
     private static void deleteProbeDirectory(Path directory) {
         try (Stream<Path> paths = Files.walk(directory, new FileVisitOption[0])) {
-            List<Path> list = new ArrayList<>(paths.toList());
+            List<Path> list = new ArrayList<>(paths.collect(Collectors.toList()));
             list.sort(Comparator.reverseOrder());
             for (Path path : list) {
                 Files.deleteIfExists(path);
@@ -360,12 +403,17 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
 
     // ========== 校验与构建 ==========
 
-    private void validateSandboxConfig(Long id, AiSandboxConfigDO config) {
-        // 1. 字段：执行后端、工作目录根
+    /**
+     * 校验保存的沙箱配置：字段、名称唯一、可用用户，以及开启时的前提
+     *
+     * @param config 由请求构建的配置；编号新增时为 null
+     */
+    private void validateSandboxConfig(AiSandboxConfigDO config) {
+        // 1. 字段：执行后端、工作目录根、远程认证凭据
         validateSandboxConfigFields(config);
-        // 2. 名称同租户唯一
+        // 2. 名称唯一
         AiSandboxConfigDO sameName = sandboxConfigMapper.selectByName(config.getName());
-        if (sameName != null && ObjUtil.notEqual(sameName.getId(), id)) {
+        if (sameName != null && ObjUtil.notEqual(sameName.getId(), config.getId())) {
             throw exception(SANDBOX_CONFIG_NAME_DUPLICATE, config.getName());
         }
         // 3. 可用用户：只能选择本租户存在的用户（用户表按租户隔离）
@@ -404,10 +452,19 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         if (rootReason != null) {
             throw exception(SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE, rootReason);
         }
+        // 3. 远程 Runner：须填写当前认证方式的凭据
+        if (AiSandboxBackendTypeEnum.isRunnerRemote(config.getBackendType())) {
+            validateRemoteCredential(config.getBackendConfig());
+        }
     }
 
+    /**
+     * 校验执行后端已定义；Runner（本机、远程）还要求部署配置显式开启
+     *
+     * @param config 沙箱配置
+     */
     private void validateBackendType(AiSandboxConfigDO config) {
-        if (!AiSandboxBackendTypeEnum.isSupported(config.getBackendType())) {
+        if (AiSandboxBackendTypeEnum.valueOf(config.getBackendType()) == null) {
             throw exception(SANDBOX_CONFIG_BACKEND_UNSUPPORTED, config.getBackendType());
         }
         if (AiSandboxBackendTypeEnum.isRunner(config.getBackendType()) && !runnerEnabled) {
@@ -415,6 +472,23 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
+    /**
+     * 校验远程 Runner 填写了当前认证方式的凭据：密码或私钥
+     *
+     * @param backendConfig 由请求构建的远程连接
+     */
+    private static void validateRemoteCredential(AiSandboxConfigDO.BackendConfig backendConfig) {
+        boolean password = AiSandboxSshAuthTypeEnum.isPassword(backendConfig.getAuthType());
+        if (StrUtil.isEmpty(password ? backendConfig.getPassword() : backendConfig.getPrivateKey())) {
+            throw exception(SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, password ? "登录密码" : "私钥");
+        }
+    }
+
+    /**
+     * 校验沙箱配置可以开启：执行后端可用，且至少选择了一个可用用户
+     *
+     * @param config 沙箱配置
+     */
     private void validateSandboxConfigEnable(AiSandboxConfigDO config) {
         validateBackendType(config);
         if (CollUtil.isEmpty(config.getUserIds())) {
@@ -423,8 +497,9 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     }
 
     /**
-     * 由请求构建配置：去掉名称、镜像、工作目录根两端的空白，可用用户去空去重；
-     * Docker 补默认的闲置回收时间与后端参数，其它后端不保存容器字段
+     * 由请求构建配置：去掉名称、镜像、工作目录根两端的空白，可用用户去空去重；工具开关为空时默认开启，允许执行的命令去重；
+     * Docker 补默认的闲置回收时间，只保存容器字段；远程 Runner 只保存 SSH 字段，端口默认 22，凭据只保留当前认证方式的一项；
+     * 本机 Runner 不保存后端参数
      *
      * @param reqVO 保存、测试的请求
      * @return 配置；编号沿用请求
@@ -434,18 +509,34 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         boolean docker = AiSandboxBackendTypeEnum.isDocker(reqVO.getBackendType());
         AiSandboxConfigDO config = BeanUtils.toBean(reqVO, AiSandboxConfigDO.class)
                 .setName(StrUtil.trim(reqVO.getName()))
-                .setImage(StrUtil.trim(reqVO.getImage()))
                 .setWorkspaceRoot(StrUtil.trim(reqVO.getWorkspaceRoot()))
                 .setUserIds(CollUtil.isEmpty(reqVO.getUserIds()) ? Collections.emptyList()
                         : CollUtil.distinct(CollUtil.removeNull(new ArrayList<>(reqVO.getUserIds()))))
-                .setReuseEnabled(docker && Boolean.TRUE.equals(reqVO.getReuseEnabled()));
-        // 2.1 Docker：闲置回收时间默认 1200 秒，后端参数为空时各项取默认值
+                .setReuseEnabled(docker && Boolean.TRUE.equals(reqVO.getReuseEnabled()))
+                .setShellEnabled(ObjUtil.defaultIfNull(reqVO.getShellEnabled(), true))
+                .setReadEnabled(ObjUtil.defaultIfNull(reqVO.getReadEnabled(), true))
+                .setWriteEnabled(ObjUtil.defaultIfNull(reqVO.getWriteEnabled(), true))
+                .setAllowedShellCommands(CollUtil.isEmpty(reqVO.getAllowedShellCommands()) ? Collections.emptyList()
+                        : CollUtil.distinct(convertList(reqVO.getAllowedShellCommands(), StrUtil::trim)));
+        // 2.1 Docker：闲置回收时间默认 1200 秒，后端参数为空时各项取默认值；只保存容器字段
+        AiSandboxConfigDO.BackendConfig backendConfig = ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig());
         if (docker) {
             return config.setIdleTimeoutSeconds(ObjUtil.defaultIfNull(config.getIdleTimeoutSeconds(), DEFAULT_IDLE_TIMEOUT_SECONDS))
-                    .setBackendConfig(ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig()));
+                    .setBackendConfig(AiSandboxConfigDO.BackendConfig.builder().image(StrUtil.trim(backendConfig.getImage()))
+                            .cpus(backendConfig.getCpus()).memoryMb(backendConfig.getMemoryMb()).pidsLimit(backendConfig.getPidsLimit())
+                            .networkEnabled(backendConfig.getNetworkEnabled()).build());
         }
-        // 2.2 其它后端：不保存容器字段
-        return config.setImage(null).setBackendConfig(null).setIdleTimeoutSeconds(null);
+        // 2.2 远程 Runner：只保存 SSH 字段，端口默认 22；凭据只保留当前认证方式的一项
+        if (AiSandboxBackendTypeEnum.isRunnerRemote(reqVO.getBackendType())) {
+            boolean password = AiSandboxSshAuthTypeEnum.isPassword(backendConfig.getAuthType());
+            return config.setIdleTimeoutSeconds(null).setBackendConfig(AiSandboxConfigDO.BackendConfig.builder().host(StrUtil.trim(backendConfig.getHost()))
+                    .port(ObjUtil.defaultIfNull(backendConfig.getPort(), AiSandboxSshClient.DEFAULT_PORT)).username(StrUtil.trim(backendConfig.getUsername()))
+                    .authType(backendConfig.getAuthType()).password(password ? backendConfig.getPassword() : null)
+                    .privateKey(password ? null : backendConfig.getPrivateKey())
+                    .hostKeyFingerprint(StrUtil.trim(backendConfig.getHostKeyFingerprint())).build());
+        }
+        // 2.3 本机 Runner：不保存后端参数
+        return config.setBackendConfig(null).setIdleTimeoutSeconds(null);
     }
 
 }

@@ -4,16 +4,14 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.dict.core.DictFrameworkUtils;
 import cn.iocoder.yudao.module.system.enums.DictTypeConstants;
 import com.mzt.logapi.service.IParseFunction;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * 行业的 {@link IParseFunction} 实现类
+ * 性别的 {@link IParseFunction} 实现类
  *
  * @author HUIHUI
  */
 @Component
-@Slf4j
 public class SexParseFunction implements IParseFunction {
 
     public static final String NAME = "getSex";

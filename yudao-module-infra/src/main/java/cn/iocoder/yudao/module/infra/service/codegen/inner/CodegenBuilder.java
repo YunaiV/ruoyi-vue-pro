@@ -27,7 +27,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 /**
  * 代码生成器的 Builder，负责：
  * 1. 将数据库的表 {@link TableInfo} 定义，构建成 {@link CodegenTableDO}
- * 2. 将数据库的列 {@link TableField} 构定义，建成 {@link CodegenColumnDO}
+ * 2. 将数据库的列 {@link TableField} 定义，构建成 {@link CodegenColumnDO}
  */
 @Component
 public class CodegenBuilder {
@@ -66,7 +66,7 @@ public class CodegenBuilder {
      */
     public static final String TENANT_ID_FIELD = "tenantId";
     /**
-     * {@link cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO} 的字段
+     * {@link BaseDO} 的字段
      */
     public static final Set<String> BASE_DO_FIELDS = new HashSet<>();
     /**
@@ -133,6 +133,15 @@ public class CodegenBuilder {
         table.setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
     }
 
+    /**
+     * 将数据库的列 {@link TableField} 数组构建成 {@link CodegenColumnDO} 数组
+     *
+     * 按数据库的列顺序设置 ordinalPosition，从 1 开始，并初始化 CRUD、UI、示例等默认字段
+     *
+     * @param tableId     表编号
+     * @param tableFields 数据库的列数组
+     * @return 字段定义数组
+     */
     public List<CodegenColumnDO> buildColumns(Long tableId, List<TableField> tableFields) {
         List<CodegenColumnDO> columns = convertList(tableFields, this::buildColumn);
         int index = 1;

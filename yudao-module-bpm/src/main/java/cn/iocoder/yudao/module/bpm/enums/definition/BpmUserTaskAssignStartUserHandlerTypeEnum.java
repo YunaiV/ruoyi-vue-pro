@@ -21,6 +21,9 @@ public enum BpmUserTaskAssignStartUserHandlerTypeEnum implements ArrayValuable<I
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmUserTaskAssignStartUserHandlerTypeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 类型
+     */
     private final Integer type;
 
     @Override

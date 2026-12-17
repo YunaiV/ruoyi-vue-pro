@@ -111,8 +111,6 @@ public class InfraStudentServiceImpl implements InfraStudentService {
         return studentMapper.selectPage(pageReqVO);
     }
 
-    // ==================== 子表（学生联系人） ====================
-
     @Override
     public List<InfraStudentContactDO> getStudentContactListByStudentId(Long studentId) {
         return studentContactMapper.selectListByStudentId(studentId);
@@ -156,8 +154,6 @@ public class InfraStudentServiceImpl implements InfraStudentService {
 	private void deleteStudentContactByStudentIds(List<Long> studentIds) {
         studentContactMapper.deleteByStudentIds(studentIds);
 	}
-
-    // ==================== 子表（学生班主任） ====================
 
     @Override
     public InfraStudentTeacherDO getStudentTeacherByStudentId(Long studentId) {

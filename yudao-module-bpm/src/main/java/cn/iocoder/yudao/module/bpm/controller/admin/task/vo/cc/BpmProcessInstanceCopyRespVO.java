@@ -30,7 +30,7 @@ public class BpmProcessInstanceCopyRespVO {
     @Schema(description = "流程活动的名字", requiredMode = Schema.RequiredMode.REQUIRED)
     private String activityName;
 
-    @Schema(description = "流程活动的编号")
+    @Schema(description = "流程任务的编号")
     private String taskId;
 
     @Schema(description = "抄送人意见")

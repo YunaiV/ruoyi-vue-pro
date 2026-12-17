@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface WmsItemCategoryService {
 
     /**
-     * 创建商品分类
+     * 新增商品分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -50,7 +50,7 @@ public interface WmsItemCategoryService {
     WmsItemCategoryDO validateItemCategoryExists(Long id);
 
     /**
-     * 获得商品分类
+     * 查询商品分类
      *
      * @param id 编号
      * @return 商品分类
@@ -58,7 +58,7 @@ public interface WmsItemCategoryService {
     WmsItemCategoryDO getItemCategory(Long id);
 
     /**
-     * 获得商品分类列表
+     * 查询符合条件的商品分类列表
      *
      * @param listReqVO 查询条件
      * @return 商品分类列表
@@ -66,7 +66,7 @@ public interface WmsItemCategoryService {
     List<WmsItemCategoryDO> getItemCategoryList(WmsItemCategoryListReqVO listReqVO);
 
     /**
-     * 按编号集合获得商品分类列表
+     * 按编号查询商品分类列表
      *
      * @param ids 编号集合
      * @return 商品分类列表
@@ -74,7 +74,7 @@ public interface WmsItemCategoryService {
     List<WmsItemCategoryDO> getItemCategoryList(Collection<Long> ids);
 
     /**
-     * 获得指定商品分类及其所有子分类编号集合
+     * 查询指定商品分类及其所有子分类的编号集合
      *
      * @param id 商品分类编号
      * @return 商品分类编号集合；当 id 为空时，返回 null
@@ -82,7 +82,7 @@ public interface WmsItemCategoryService {
     Set<Long> getSelfAndChildItemCategoryIdList(Long id);
 
     /**
-     * 按编号集合获得商品分类 Map
+     * 查询指定编号的商品分类 Map
      *
      * @param ids 编号集合
      * @return 商品分类 Map

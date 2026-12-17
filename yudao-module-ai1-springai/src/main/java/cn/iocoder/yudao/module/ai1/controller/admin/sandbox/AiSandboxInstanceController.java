@@ -15,10 +15,10 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.util.AiSandboxWorkspaceUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.collect.ImmutableList;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,8 +33,6 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 
 /**
- * 管理后台 - AI 沙箱实例 Controller
- *
  * @author 芋道源码
  */
 @Tag(name = "管理后台 - AI 沙箱实例")
@@ -54,7 +52,7 @@ public class AiSandboxInstanceController {
     @GetMapping("/page")
     @Operation(summary = "获得沙箱实例分页", description = "沙箱实例页签使用：可按沙箱配置筛选，已回收的实例仍可查，附带所属的未删除会话")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
-    public CommonResult<PageResult<AiSandboxInstanceRespVO>> getSandboxInstancePage(@Valid AiSandboxInstancePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSandboxInstanceRespVO>> getSandboxInstancePage(@Validated AiSandboxInstancePageReqVO pageReqVO) {
         PageResult<AiSandboxInstanceDO> pageResult = sandboxInstanceService.getSandboxInstancePage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
@@ -63,14 +61,13 @@ public class AiSandboxInstanceController {
         Map<Long, List<AiSessionDO>> sessionMap = sandboxInstanceService.getSessionListMapByInstanceIds(
                 convertSet(pageResult.getList(), AiSandboxInstanceDO::getId));
         List<AiSessionDO> sessions = convertListByFlatMap(sessionMap.values(), Collection::stream);
-        List<AiAgentDO> agents = agentService.getAgentList(convertSet(sessions, AiSessionDO::getAgentId));
-        Map<Long, AiAgentDO> agentMap = convertMap(agents, AiAgentDO::getId);
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(convertSet(sessions, AiSessionDO::getAgentId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(sessions, AiSessionDO::getUserId));
         // 2. 转换实例分页，再逐个补充共享形态、会话、所属用户与 Agent
         PageResult<AiSandboxInstanceRespVO> voPageResult = BeanUtils.toBean(pageResult, AiSandboxInstanceRespVO.class);
         voPageResult.getList().forEach(instance -> {
             instance.setShared(AiSandboxWorkspaceUtils.isShared(instance.getWorkspacePath()));
-            List<AiSessionDO> instanceSessions = sessionMap.getOrDefault(instance.getId(), List.of());
+            List<AiSessionDO> instanceSessions = sessionMap.getOrDefault(instance.getId(), ImmutableList.of());
             instance.setSessions(convertList(instanceSessions, session -> new AiSandboxInstanceRespVO.Session()
                     .setId(session.getId()).setTitle(session.getTitle())));
             // 共享实例的会话都属于同一用户、同一 Agent，取任一会话展示

@@ -1,31 +1,42 @@
 package cn.iocoder.yudao.module.ai1.service.session;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IORuntimeException;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionCreateMyReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateModelReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
+import cn.iocoder.yudao.module.ai1.dal.redis.session.AiSessionWorkspaceLockRedisDAO;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiAgentModeEnum;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionNoticeStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxWorkspaceBO;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionEventManager;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
+import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSessionWorkspaceUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +47,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -46,6 +65,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -53,6 +73,10 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_NOT_EXISTS;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_SUB_AGENT_READ_ONLY;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKSPACE_FILE_NOT_EXISTS;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKSPACE_FILE_OPERATE_FAIL;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKSPACE_PATH_INVALID;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKSPACE_UNAVAILABLE;
 
 /**
  * AI 会话 Service 实现类
@@ -66,6 +90,9 @@ public class AiSessionServiceImpl implements AiSessionService {
 
     @Resource
     private AiSessionMapper sessionMapper;
+
+    @Resource
+    private AiSessionWorkspaceLockRedisDAO sessionWorkspaceLockRedisDAO;
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -82,6 +109,8 @@ public class AiSessionServiceImpl implements AiSessionService {
     private AiSessionStreamRuntime sessionStreamRuntime;
     @Resource
     private AiSessionEventManager sessionEventManager;
+    @Resource
+    private AiSandboxInstanceService sandboxInstanceService;
 
     // ========== 我的 ==========
 
@@ -112,12 +141,12 @@ public class AiSessionServiceImpl implements AiSessionService {
         // 2.1 更新标题、置顶：标题为空时不修改，取消置顶时清空置顶时间
         String title = StrUtil.trimToNull(updateReqVO.getTitle());
         if (title != null || updateReqVO.getPinned() != null) {
-            sessionMapper.updateTitleAndPinned(updateReqVO.getId(), title, updateReqVO.getPinned());
+            sessionMapper.updateTitleAndPinnedById(updateReqVO.getId(), title, updateReqVO.getPinned());
         }
         // 2.2 更新联网搜索、思考档位：字段为空时不修改，思考档位为空串时清空；不改变会话的活跃时间
         String reasoningLevel = StrUtil.trim(updateReqVO.getReasoningLevel());
         if (updateReqVO.getWebSearch() != null || reasoningLevel != null) {
-            sessionMapper.updateSettings(updateReqVO.getId(), updateReqVO.getWebSearch(), reasoningLevel);
+            sessionMapper.updateWebSearchAndReasoningLevelById(updateReqVO.getId(), updateReqVO.getWebSearch(), reasoningLevel);
         }
     }
 
@@ -131,7 +160,7 @@ public class AiSessionServiceImpl implements AiSessionService {
         }
 
         // 2. 显式写入，支持置空；思考档位恢复为模型默认
-        sessionMapper.updateModelId(updateReqVO.getId(), updateReqVO.getModelId());
+        sessionMapper.updateModelIdById(updateReqVO.getId(), updateReqVO.getModelId());
     }
 
     @Override
@@ -204,6 +233,171 @@ public class AiSessionServiceImpl implements AiSessionService {
     @Override
     public List<AiSessionDO> getSessionListByUserId(Long userId, Long agentId) {
         return sessionMapper.selectListByUserId(userId, agentId);
+    }
+
+    // ========== 我的：工作空间 ==========
+
+    @Override
+    public AiSessionWorkspaceRespVO getSessionWorkspaceMy(Long userId, Long sessionId) {
+        // 1. 校验会话属于当前用户
+        AiSessionDO session = validateSessionMy(userId, sessionId);
+        AiAgentDO agent = agentService.getAgent(session.getAgentId());
+        AiSessionWorkspaceRespVO respVO = new AiSessionWorkspaceRespVO().setAvailable(false)
+                .setWritable(isWorkspaceWritable(session, agent)).setFiles(new ArrayList<>());
+
+        // 2. 会话的工作目录：还没有使用过沙箱时没有，不创建
+        AiSandboxWorkspaceBO workspace;
+        try {
+            workspace = sandboxInstanceService.getSessionWorkspace(session, agent, false);
+        } catch (ServiceException e) {
+            return respVO.setWritable(false).setReason(e.getMessage());
+        }
+        if (workspace == null) {
+            return respVO.setReason(respVO.getWritable() ? null : "智能体没有开启代码沙箱");
+        }
+
+        // 3. 列出全部文件与目录
+        return respVO.setAvailable(true).setBackendType(workspace.getBackendType())
+                .setWorkingDirectory(workspace.getWorkingDirectory())
+                .setFiles(AiSessionWorkspaceUtils.listFiles(workspace.getSessionWorkspacePath()));
+    }
+
+    @Override
+    public void uploadSessionWorkspaceFileMy(Long userId, Long sessionId, String directory, MultipartFile file, boolean unzip) {
+        // 1.1 校验会话属于当前用户，且可写
+        AiSessionDO session = validateSessionMyWritable(userId, sessionId);
+        // 1.2 校验文件名
+        String name = AiSessionWorkspaceUtils.validateFileName(file.getOriginalFilename());
+
+        // 2. 会话的工作目录：还没有使用过沙箱时分配实例
+        AiSandboxWorkspaceBO workspace = getWorkspaceForWrite(session);
+        Path root = workspace.getSessionWorkspacePath();
+        // Docker：新建的目录、文件交给容器用户，沙箱里的命令可以改写
+        Consumer<Path> onCreate = AiSandboxBackendTypeEnum.isDocker(workspace.getBackendType())
+                ? sandboxInstanceService::grantSandboxWorkspacePath : null;
+        Path targetDirectory = AiSessionWorkspaceUtils.resolveDirectory(root, directory);
+        AiSessionWorkspaceUtils.createDirectories(root, targetDirectory, onCreate);
+
+        // 3.1 解压：先存成临时文件再读取，解压完删除
+        if (unzip) {
+            File tempFile = null;
+            try {
+                tempFile = FileUtil.createTempFile();
+                file.transferTo(tempFile);
+                AiSessionWorkspaceUtils.unzip(root, targetDirectory, tempFile.toPath(), onCreate);
+            } catch (IOException | IORuntimeException e) {
+                log.warn("[uploadSessionWorkspaceFileMy][会话({}) 压缩包({}) 保存失败]", sessionId, name, e);
+                throw exception(SESSION_WORKSPACE_FILE_OPERATE_FAIL, "保存压缩包失败");
+            } finally {
+                FileUtil.del(tempFile);
+            }
+            return;
+        }
+        // 3.2 保存文件：同名文件覆盖
+        Path target = AiSessionWorkspaceUtils.resolvePath(root,
+                AiSessionWorkspaceUtils.getRelativePath(root, targetDirectory.resolve(name)));
+        try (InputStream in = file.getInputStream()) {
+            AiSessionWorkspaceUtils.writeFile(root, target, in, onCreate);
+        } catch (IOException e) {
+            log.warn("[uploadSessionWorkspaceFileMy][会话({}) 文件({}) 读取失败]", sessionId, name, e);
+            throw exception(SESSION_WORKSPACE_FILE_OPERATE_FAIL, "读取上传的文件失败");
+        }
+    }
+
+    @Override
+    public void deleteSessionWorkspaceFileListMy(Long userId, Long sessionId, List<String> paths) {
+        if (CollUtil.isEmpty(paths)) {
+            throw exception(SESSION_WORKSPACE_PATH_INVALID, "请选择要删除的文件");
+        }
+        // 1. 校验会话属于当前用户，且可写；工作目录须已存在
+        AiSessionDO session = validateSessionMyWritable(userId, sessionId);
+        Path root = getWorkspaceForRead(session).getSessionWorkspacePath();
+        // 2. 先全部解析，再删除：有一个路径不正确时都不删
+        List<Path> targets = new ArrayList<>(paths.size());
+        paths.forEach(path -> targets.add(AiSessionWorkspaceUtils.resolvePath(root, path)));
+        targets.forEach(AiSessionWorkspaceUtils::delete);
+    }
+
+    @Override
+    public void clearSessionWorkspaceMy(Long userId, Long sessionId) {
+        // 1. 校验会话属于当前用户，且可写；工作目录须已存在
+        AiSessionDO session = validateSessionMyWritable(userId, sessionId);
+        Path root = getWorkspaceForRead(session).getSessionWorkspacePath();
+        // 2. 清空
+        AiSessionWorkspaceUtils.clear(root);
+    }
+
+    @Override
+    public Path getSessionWorkspaceFileMy(Long userId, Long sessionId, String path) {
+        // 1. 校验会话属于当前用户；工作目录须已存在
+        AiSessionDO session = validateSessionMy(userId, sessionId);
+        Path root = getWorkspaceForRead(session).getSessionWorkspacePath();
+        // 2. 须是会话目录内的普通文件
+        Path target = AiSessionWorkspaceUtils.resolvePath(root, path);
+        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+            throw exception(SESSION_WORKSPACE_FILE_NOT_EXISTS);
+        }
+        return target;
+    }
+
+    @Override
+    public void writeSessionWorkspaceZipMy(Long userId, Long sessionId, List<String> paths, OutputStream out) throws IOException {
+        // 1. 校验会话属于当前用户；工作目录须已存在
+        AiSessionDO session = validateSessionMy(userId, sessionId);
+        Path root = getWorkspaceForRead(session).getSessionWorkspacePath();
+        // 2. 解析路径后打包；为空表示全部
+        List<Path> targets = new ArrayList<>();
+        CollUtil.emptyIfNull(paths).forEach(path -> targets.add(AiSessionWorkspaceUtils.resolvePath(root, path)));
+        AiSessionWorkspaceUtils.zip(root, targets, out);
+    }
+
+    /**
+     * 工作空间是否可以上传：不是子 Agent 的会话，且会话已有沙箱实例、或智能体开启了代码沙箱
+     */
+    private static boolean isWorkspaceWritable(AiSessionDO session, AiAgentDO agent) {
+        return session.getParentSessionId() == null
+                && (session.getSandboxInstanceId() != null || (agent != null && agent.getSandboxConfigId() != null));
+    }
+
+    /**
+     * 获得会话已有的工作目录：没有时抛出异常
+     */
+    private AiSandboxWorkspaceBO getWorkspaceForRead(AiSessionDO session) {
+        AiSandboxWorkspaceBO workspace = sandboxInstanceService.getSessionWorkspace(session,
+                agentService.getAgent(session.getAgentId()), false);
+        if (workspace == null) {
+            throw exception(SESSION_WORKSPACE_UNAVAILABLE, "会话还没有工作目录");
+        }
+        return workspace;
+    }
+
+    /**
+     * 获得会话的工作目录，没有时创建：会话还没有使用过沙箱时，按智能体的沙箱配置分配实例
+     *
+     * 分配实例要求同一会话串行：多个文件并发上传时用会话级的锁串行，持锁后重读会话；等待不限时，可被中断。
+     * 回复生成中时生成链路自己会分配，这里不抢着分配，提示稍后再试
+     */
+    private AiSandboxWorkspaceBO getWorkspaceForWrite(AiSessionDO session) {
+        AiAgentDO agent = agentService.getAgent(session.getAgentId());
+        // 1. 已有工作目录：直接使用
+        AiSandboxWorkspaceBO workspace = sandboxInstanceService.getSessionWorkspace(session, agent, false);
+        if (workspace != null) {
+            return workspace;
+        }
+        // 2. 没有：加锁后创建
+        try {
+            return sessionWorkspaceLockRedisDAO.lockSession(session.getId(), () -> {
+                AiSessionDO latest = getSession(session.getId());
+                if (latest.getSandboxInstanceId() == null
+                        && CollUtil.isNotEmpty(sessionMessageService.getGeneratingAssistantMessageIdList(session.getId()))) {
+                    throw exception(SESSION_WORKSPACE_UNAVAILABLE, "回复生成中，工作目录正在准备，请稍后重试");
+                }
+                return sandboxInstanceService.getSessionWorkspace(latest, agent, true);
+            });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw exception(SESSION_WORKSPACE_UNAVAILABLE, "上传已中断，请重试");
+        }
     }
 
     // ========== 查询 ==========
@@ -289,13 +483,14 @@ public class AiSessionServiceImpl implements AiSessionService {
         if (sessionMessageService.lockGeneratingAssistantMessage(parent.getMessageId(), parent.getSessionId()) == null) {
             throw new IllegalStateException("上层回复已结束");
         }
-        // 1.3 子 Agent 的默认模型：需开启且为对话模型
-        AiModelDO model = modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
+        // 1.3 子 Agent 的默认模型：需开启且为对话模型；远端 A2A 的 Agent 没有本地模型
+        boolean a2a = AiAgentModeEnum.isA2a(agent.getAgentMode());
+        AiModelDO model = a2a ? null : modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
 
         // 2. 子会话：只读，属于同一用户；后台执行时等待通知，同步执行的结果就是原工具结果
         AiSessionDO session = new AiSessionDO().setAgentId(agent.getId()).setUserId(parent.getUserId())
                 .setTitle(StrUtil.maxLength(StrUtil.cleanBlank(description), AiSessionDO.TITLE_MAX_LENGTH - 3))
-                .setPinned(false).setWebSearch(parent.isWebSearch() && Boolean.TRUE.equals(agent.getWebSearchEnabled()))
+                .setPinned(false).setWebSearch(parent.isWebSearch() && agent.getWebSearchEnabled())
                 .setParentSessionId(parent.getSessionId()).setParentMessageId(parent.getMessageId())
                 .setParentToolCallId(toolCallId)
                 .setNoticeStatus(background ? AiSessionNoticeStatusEnum.PENDING.getStatus() : null);
@@ -305,7 +500,8 @@ public class AiSessionServiceImpl implements AiSessionService {
         sessionMessageService.createSessionMessage(new AiSessionMessageDO().setSessionId(session.getId())
                 .setRole(AiSessionMessageRoleEnum.USER.getRole()).setParts(AiSessionUtils.buildTextParts(prompt))
                 .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
-                .setModelId(model.getId()).setModel(model.getModel()).setWebSearch(session.getWebSearch()));
+                .setModelId(a2a ? null : model.getId()).setModel(a2a ? AiA2aUtils.getModelName(agent) : model.getModel())
+                .setWebSearch(session.getWebSearch()));
         AiSessionMessageDO assistantMessage = new AiSessionMessageDO().setSessionId(session.getId())
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
                 .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
@@ -340,8 +536,7 @@ public class AiSessionServiceImpl implements AiSessionService {
         }
         Map<Long, AiSessionMessageDO> messageMap = convertMap(sessionMessageService.getAssistantMessageListBySessionIds(
                 convertSet(children, AiSessionDO::getId)), AiSessionMessageDO::getSessionId);
-        Map<Long, AiAgentDO> agentMap = convertMap(agentService.getAgentList(convertSet(children, AiSessionDO::getAgentId)),
-                AiAgentDO::getId);
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(convertSet(children, AiSessionDO::getAgentId));
 
         // 2. 只读取已结束的：按条件更新为已通知，并发读取时只有一方更新成功
         int maxLength = aiProperties.getSession().getSubAgent().getResultMaxLength();
@@ -434,6 +629,12 @@ public class AiSessionServiceImpl implements AiSessionService {
         return getAssistantMessageSession(sessionMessageService.getSessionMessage(messageId));
     }
 
+    /**
+     * 获得 assistant 消息所在的会话
+     *
+     * @param message 消息
+     * @return 会话；消息为空、不是 assistant 消息、会话已删除时为 null
+     */
     private AiSessionDO getAssistantMessageSession(AiSessionMessageDO message) {
         if (message == null || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
             return null;
@@ -603,6 +804,12 @@ public class AiSessionServiceImpl implements AiSessionService {
         return previousAsk == null || ObjUtil.notEqual(previousAsk.getContinuationMessageId(), replies.get(index).getId());
     }
 
+    /**
+     * 判断会话是否有已结束、但完成通知仍待处理的子会话
+     *
+     * @param sessionId 父会话编号
+     * @return 是否存在通知待处理、且 assistant 消息已不在生成中的子会话
+     */
     private boolean hasFinishedPendingChild(Long sessionId) {
         List<AiSessionDO> children = sessionMapper.selectListByParentSessionIdAndNoticeStatus(sessionId,
                 AiSessionNoticeStatusEnum.PENDING.getStatus());

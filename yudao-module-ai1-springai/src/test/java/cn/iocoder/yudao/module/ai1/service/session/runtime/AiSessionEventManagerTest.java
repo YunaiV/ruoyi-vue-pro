@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -56,7 +57,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
         ArgumentCaptor<MessageListener<String>> listener = ArgumentCaptor.forClass(MessageListener.class);
         verify(topic).addListener(eq(String.class), listener.capture());
         try {
-            // 准备：两个会话各一条跟随连接
+            // mock 方法：两个会话各一条跟随连接
             SseEmitter first = mock(SseEmitter.class);
             SseEmitter second = mock(SseEmitter.class);
             Runnable firstTrigger = mock(Runnable.class);
@@ -68,7 +69,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
             verify(first, never()).onCompletion(any());
 
             // 调用：会话 1 的子 Agent 结束（发布的内容经 Redis 原样送到各节点）
-            manager.publishSubAgent(1L, Map.of("sessionId", 11, "status", 20));
+            manager.publishSubAgent(1L, ImmutableMap.of("sessionId", 11, "status", 20));
             ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
             verify(topic).publish(payload.capture());
             listener.getValue().onMessage(SESSION_EVENT_TOPIC, payload.getValue());
@@ -80,22 +81,28 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
             }));
             verifyNoInteractions(second, secondTrigger);
 
-            // 调用：会话 2 有新的回复（例如自动续轮）；断言：只触发复查，不下发事件
+            // 调用：会话 2 有新的回复（例如自动续轮）
             manager.publish(2L);
+            // 断言：广播到主题
             verify(topic, times(2)).publish(payload.capture());
+
+            // 调用：收到广播
             listener.getValue().onMessage(SESSION_EVENT_TOPIC, payload.getValue());
+            // 断言：只触发复查，不下发事件
             verify(secondTrigger, timeout(5000)).run();
             verify(second, never()).send(any(SseEmitter.SseEventBuilder.class));
 
-            // 调用：心跳；断言：每个连接都发送
+            // 调用：心跳
             ReflectionTestUtils.invokeMethod(manager, "sendHeartbeats");
+            // 断言：每个连接都发送
             verify(first).send(event("ping"));
             verify(second).send(event("ping"));
 
-            // 调用：会话 1 的连接移除后再有事件；断言：发送线程按顺序处理，会话 2 触发时会话 1 的事件已处理完，已移除的不再送达
+            // 调用：会话 1 的连接移除后再有事件
             manager.removeSubscriber(1L, first);
             listener.getValue().onMessage(SESSION_EVENT_TOPIC, "{\"sessionId\":1}");
             listener.getValue().onMessage(SESSION_EVENT_TOPIC, "{\"sessionId\":2}");
+            // 断言：发送线程按顺序处理，会话 2 触发时会话 1 的事件已处理完，已移除的不再送达
             verify(secondTrigger, timeout(5000).times(2)).run();
             verify(firstTrigger, times(1)).run();
         } finally {
@@ -109,15 +116,16 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
         AiSessionEventManager manager = createManager(redissonClient);
         SseEmitter emitter = mock(SseEmitter.class);
         Runnable trigger = mock(Runnable.class);
-        // 准备：连接已结束（再发送抛出），或客户端已断开
+        // mock 方法：连接已结束（再发送抛出），或客户端已断开
         doThrow(new IllegalStateException("ResponseBodyEmitter has already completed")).when(emitter)
                 .send(any(SseEmitter.SseEventBuilder.class));
         manager.addSubscriber(1L, emitter, trigger);
 
-        // 调用：心跳发送失败；断言：已移除，之后的心跳、事件都不再送达
+        // 调用：心跳发送失败
         ReflectionTestUtils.invokeMethod(manager, "sendHeartbeats");
         ReflectionTestUtils.invokeMethod(manager, "sendHeartbeats");
         ReflectionTestUtils.invokeMethod(manager, "handle", "{\"sessionId\":1}");
+        // 断言：已移除，之后的心跳、事件都不再送达
         verify(emitter, times(1)).send(any(SseEmitter.SseEventBuilder.class));
         verifyNoInteractions(trigger);
     }
@@ -131,8 +139,9 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
         manager.addSubscriber(1L, mock(SseEmitter.class), failed);
         manager.addSubscriber(1L, mock(SseEmitter.class), other);
 
-        // 调用：一个连接的复查失败；断言：只记录日志，同一会话的其他连接照常触发
-        assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(manager, "handle", "{\"sessionId\":1}"));
+        // 调用：一个连接的复查失败
+        ReflectionTestUtils.invokeMethod(manager, "handle", "{\"sessionId\":1}");
+        // 断言：只记录日志，同一会话的其他连接照常触发
         verify(other).run();
     }
 
@@ -185,7 +194,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
         when(redissonClient.getTopic(SESSION_EVENT_TOPIC, StringCodec.INSTANCE)).thenReturn(topic);
         when(topic.publish(anyString())).thenThrow(new IllegalStateException("Redis 不可用"));
         assertDoesNotThrow(() -> manager.publish(1L));
-        assertDoesNotThrow(() -> manager.publishSubAgent(1L, Map.of("sessionId", 11)));
+        assertDoesNotThrow(() -> manager.publishSubAgent(1L, ImmutableMap.of("sessionId", 11)));
     }
 
     @Test
@@ -199,7 +208,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
         first.start();
         second.start();
         try {
-            // 准备：连接在节点 1
+            // mock 方法：连接在节点 1
             SseEmitter emitter = mock(SseEmitter.class);
             SseEmitter other = mock(SseEmitter.class);
             Runnable trigger = mock(Runnable.class);
@@ -208,7 +217,7 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
             first.addSubscriber(2L, other, otherTrigger);
 
             // 调用：节点 2 发布（例如子 Agent 在节点 2 结束）
-            second.publishSubAgent(1L, Map.of("sessionId", 11));
+            second.publishSubAgent(1L, ImmutableMap.of("sessionId", 11));
             // 断言：经 Redis 送达节点 1 的连接；其他会话不收到
             verify(trigger, timeout(5000)).run();
             verify(emitter).send(event("subagent_done"));

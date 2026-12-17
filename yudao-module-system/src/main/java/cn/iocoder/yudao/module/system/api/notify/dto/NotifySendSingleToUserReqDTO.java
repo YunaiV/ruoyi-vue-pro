@@ -21,7 +21,7 @@ public class NotifySendSingleToUserReqDTO {
     private Long userId;
 
     /**
-     * 站内信模板编号
+     * 站内信模板编码
      */
     @NotEmpty(message = "站内信模板编号不能为空")
     private String templateCode;
@@ -30,4 +30,5 @@ public class NotifySendSingleToUserReqDTO {
      * 站内信模板参数
      */
     private Map<String, Object> templateParams;
+
 }

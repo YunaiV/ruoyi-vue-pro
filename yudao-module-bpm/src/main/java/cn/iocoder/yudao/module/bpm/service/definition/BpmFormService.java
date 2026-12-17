@@ -20,7 +20,7 @@ import java.util.Map;
 public interface BpmFormService {
 
     /**
-     * 创建动态表单
+     * 新增动态表单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface BpmFormService {
     void deleteForm(Long id);
 
     /**
-     * 获得动态表单
+     * 查询动态表单
      *
      * @param id 编号
      * @return 动态表单
@@ -50,32 +50,32 @@ public interface BpmFormService {
     BpmFormDO getForm(Long id);
 
     /**
-     * 获得动态表单列表
+     * 查询全部动态表单列表
      *
      * @return 动态表单列表
      */
     List<BpmFormDO> getFormList();
 
     /**
-     * 获得动态表单列表
+     * 按编号查询动态表单列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 动态表单列表
      */
     List<BpmFormDO> getFormList(Collection<Long> ids);
 
     /**
-     * 获得动态表单 Map
+     * 查询指定编号的动态表单 Map
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 动态表单 Map
      */
     default Map<Long, BpmFormDO> getFormMap(Collection<Long> ids) {
-        return CollectionUtils.convertMap(this.getFormList(ids), BpmFormDO::getId);
+        return CollectionUtils.convertMap(getFormList(ids), BpmFormDO::getId);
     }
 
     /**
-     * 获得动态表单分页
+     * 查询动态表单分页
      *
      * @param pageReqVO 分页查询
      * @return 动态表单分页

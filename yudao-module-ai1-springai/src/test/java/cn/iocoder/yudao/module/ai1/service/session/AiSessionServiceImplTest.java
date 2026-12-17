@@ -6,12 +6,15 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSession
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateModelReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
+import cn.iocoder.yudao.module.ai1.dal.redis.session.AiSessionWorkspaceLockRedisDAO;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionNoticeStatusEnum;
@@ -20,6 +23,9 @@ import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxWorkspaceBO;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionEventManager;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
@@ -28,17 +34,27 @@ import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.redisson.client.RedisTimeoutException;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,10 +62,10 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -57,6 +73,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_EXI
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_NOT_EXISTS;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_SUB_AGENT_READ_ONLY;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKSPACE_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -66,7 +83,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AiSessionServiceImpl.class, AiSessionMessageServiceImpl.class, YudaoAiProperties.class})
+@Import({AiSessionServiceImpl.class, AiSessionMessageServiceImpl.class, AiSessionWorkspaceLockRedisDAO.class,
+        YudaoAiProperties.class})
 public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 100L;
@@ -96,9 +114,15 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiKnowledgeDocumentService knowledgeDocumentService;
     @MockitoBean
+    private AiSensitiveWordConfigService sensitiveWordConfigService;
+    @MockitoBean
     private AiSessionStreamRuntime sessionStreamRuntime;
     @MockitoBean
     private AiSessionEventManager sessionEventManager;
+    @MockitoBean
+    private AiSandboxInstanceService sandboxInstanceService;
+    @MockitoBean
+    private RedissonClient redissonClient;
 
     @Test
     public void testCreateSessionMy_success() {
@@ -362,7 +386,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         } finally {
             aiProperties.getSession().getSubAgent().setMaxDepth(maxDepth);
         }
-
         // 断言：删除不受最大嵌套深度限制，调低前创建的更深子会话也先上层后下层取消、删除
         List<Long> ids = Arrays.asList(rootId, childId, grandchildId, leafId);
         ids.forEach(id -> assertNull(sessionMapper.selectById(id)));
@@ -396,7 +419,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertFalse(update.isDone());
         release.countDown();
         delete.get(10, TimeUnit.SECONDS);
-
         // 断言：删除提交后才执行，子会话已随上层会话删除
         assertEquals(0, update.get(10, TimeUnit.SECONDS));
         assertNull(sessionMapper.selectById(rootId));
@@ -432,9 +454,9 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         insertSubAgentSession(200L, rootId);
 
         assertEquals(Collections.singletonList(rootId),
-                sessionService.getSessionListByUserId(100L, null).stream().map(AiSessionDO::getId).toList());
+                sessionService.getSessionListByUserId(100L, null).stream().map(AiSessionDO::getId).collect(Collectors.toList()));
         assertEquals(Collections.singletonList(rootId),
-                sessionService.getSessionPage(new AiSessionPageReqVO()).getList().stream().map(AiSessionDO::getId).toList());
+                sessionService.getSessionPage(new AiSessionPageReqVO()).getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
         assertEquals(Collections.singletonList(100L), sessionService.getUserIdListByAgentId(1L));
     }
 
@@ -444,6 +466,120 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
                 .setParentMessageId(1L).setParentToolCallId("call_1");
         sessionMapper.insert(session);
         return session.getId();
+    }
+
+    // ========== 工作空间 ==========
+
+    @Test
+    public void testGetSessionWorkspaceMy_noWorkspace() {
+        // mock 数据：智能体开启了代码沙箱，会话还没有使用过沙箱
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        when(agentService.getAgent(AGENT_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID).setSandboxConfigId(1L));
+
+        // 调用
+        AiSessionWorkspaceRespVO respVO = sessionService.getSessionWorkspaceMy(USER_ID, id);
+        // 断言：不可用、可上传、空列表；不创建工作目录
+        assertFalse(respVO.getAvailable());
+        assertTrue(respVO.getWritable());
+        assertNull(respVO.getReason());
+        assertTrue(respVO.getFiles().isEmpty());
+        verify(sandboxInstanceService).getSessionWorkspace(any(), any(), eq(false));
+        verify(sandboxInstanceService, never()).getSessionWorkspace(any(), any(), eq(true));
+    }
+
+    @Test
+    public void testGetSessionWorkspaceMy_notOwner() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+
+        // 调用，并断言异常：其他用户的会话
+        assertServiceException(() -> sessionService.getSessionWorkspaceMy(200L, id), SESSION_NOT_EXISTS);
+        verifyNoInteractions(sandboxInstanceService);
+    }
+
+    @Test
+    public void testUploadSessionWorkspaceFileMy_subAgentReadOnly() {
+        // mock 数据：子 Agent 会话只读
+        Long rootId = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        Long childId = insertSubAgentSession(USER_ID, rootId);
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.uploadSessionWorkspaceFileMy(USER_ID, childId, null,
+                new MockMultipartFile("file", "a.txt", null, "a".getBytes(StandardCharsets.UTF_8)), false),
+                SESSION_SUB_AGENT_READ_ONLY);
+        verifyNoInteractions(sandboxInstanceService, redissonClient);
+    }
+
+    @Test
+    public void testGetSessionWorkspaceMy_success(@TempDir Path root) throws Exception {
+        // mock 数据：会话已有工作目录，其中有 2001 个文件
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        for (int i = 0; i < 2001; i++) {
+            Files.write(root.resolve("f" + i + ".txt"), new byte[0]);
+        }
+        // mock 方法
+        when(agentService.getAgent(AGENT_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID).setSandboxConfigId(1L));
+        when(sandboxInstanceService.getSessionWorkspace(any(), any(), eq(false))).thenReturn(new AiSandboxWorkspaceBO()
+                .setSessionWorkspacePath(root).setWorkingDirectory("/workspace")
+                .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType()));
+
+        // 调用
+        AiSessionWorkspaceRespVO respVO = sessionService.getSessionWorkspaceMy(USER_ID, id);
+        // 断言：全部列出
+        assertTrue(respVO.getAvailable());
+        assertTrue(respVO.getWritable());
+        assertEquals(AiSandboxBackendTypeEnum.DOCKER.getType(), respVO.getBackendType());
+        assertEquals("/workspace", respVO.getWorkingDirectory());
+        assertEquals(2001, respVO.getFiles().size());
+    }
+
+    @Test
+    public void testUploadSessionWorkspaceFileMy_generating() throws Exception {
+        // mock 数据：会话还没有沙箱实例，回复生成中
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        insertMessage(id, AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.GENERATING, null);
+        // mock 方法：取得会话级的锁
+        RLock lock = mock(RLock.class);
+        when(redissonClient.getLock("ai1:session:workspace-initialize-lock:" + id)).thenReturn(lock);
+        when(lock.isHeldByCurrentThread()).thenReturn(true);
+
+        // 调用，并断言异常：不抢着分配实例，提示稍后再试
+        assertServiceException(() -> sessionService.uploadSessionWorkspaceFileMy(USER_ID, id, null,
+                new MockMultipartFile("file", "a.txt", null, "a".getBytes(StandardCharsets.UTF_8)), false),
+                SESSION_WORKSPACE_UNAVAILABLE, "回复生成中，工作目录正在准备，请稍后重试");
+        // 断言：可中断地等待锁，之后释放；不分配实例
+        verify(lock).lockInterruptibly();
+        verify(lock).unlock();
+        verify(sandboxInstanceService, never()).getSessionWorkspace(any(), any(), eq(true));
+    }
+
+    @Test
+    public void testUploadSessionWorkspaceFileMy_interrupted() throws Exception {
+        // mock 数据：会话还没有沙箱实例
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        // mock 方法：等待会话级的锁时被中断
+        RLock lock = mock(RLock.class);
+        when(redissonClient.getLock("ai1:session:workspace-initialize-lock:" + id)).thenReturn(lock);
+        doThrow(new InterruptedException()).when(lock).lockInterruptibly();
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.uploadSessionWorkspaceFileMy(USER_ID, id, null,
+                new MockMultipartFile("file", "a.txt", null, "a".getBytes(StandardCharsets.UTF_8)), false),
+                SESSION_WORKSPACE_UNAVAILABLE, "上传已中断，请重试");
+        // 断言：保留中断标记（同时清除，不影响后续用例）；没有取得锁，不释放、不分配实例
+        assertTrue(Thread.interrupted());
+        verify(lock, never()).unlock();
+        verify(sandboxInstanceService, never()).getSessionWorkspace(any(), any(), eq(true));
+    }
+
+    @Test
+    public void testGetSessionWorkspaceFileMy_unavailable() {
+        // mock 数据：会话还没有工作目录
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.getSessionWorkspaceFileMy(USER_ID, id, "a.txt"),
+                SESSION_WORKSPACE_UNAVAILABLE, "会话还没有工作目录");
     }
 
     @Test
@@ -475,13 +611,13 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 调用：按 Agent 筛选，置顶在前
         List<AiSessionDO> list = sessionService.getSessionListByUserId(100L, 1L);
         // 断言
-        assertEquals(Arrays.asList(id1, id2), list.stream().map(AiSessionDO::getId).toList());
+        assertEquals(Arrays.asList(id1, id2), list.stream().map(AiSessionDO::getId).collect(Collectors.toList()));
 
         // 调用：不传 Agent 时返回本人全部会话
         list = sessionService.getSessionListByUserId(100L, null);
         // 断言
         assertEquals(new HashSet<>(Arrays.asList(id1, id2, id4)),
-                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+                new HashSet<>(list.stream().map(AiSessionDO::getId).collect(Collectors.toList())));
     }
 
     @Test
@@ -496,7 +632,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         List<AiSessionDO> list = sessionService.getSessionListByAgentIdAndUserId(1L, 100L);
         // 断言
         assertEquals(new HashSet<>(Arrays.asList(id1, id2)),
-                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+                new HashSet<>(list.stream().map(AiSessionDO::getId).collect(Collectors.toList())));
     }
 
     @Test
@@ -507,8 +643,10 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
         sessionService.createSessionMy(300L, new AiSessionCreateMyReqVO().setAgentId(2L));
 
-        // 调用，并断言：去重并按用户编号升序
-        assertEquals(Arrays.asList(100L, 200L), sessionService.getUserIdListByAgentId(1L));
+        // 调用：去重并按用户编号升序
+        List<Long> userIdListByAgentId = sessionService.getUserIdListByAgentId(1L);
+        // 断言
+        assertEquals(Arrays.asList(100L, 200L), userIdListByAgentId);
     }
 
     @Test
@@ -521,12 +659,12 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 调用：不传 Agent 时跨 Agent 查询
         PageResult<AiSessionDO> pageResult = sessionService.getSessionPage(new AiSessionPageReqVO());
         // 断言
-        assertEquals(Arrays.asList(id3, id2, id1), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+        assertEquals(Arrays.asList(id3, id2, id1), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
 
         // 调用：按 Agent、用户筛选
         pageResult = sessionService.getSessionPage(new AiSessionPageReqVO().setAgentId(2L).setUserId(100L));
         // 断言
-        assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+        assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
     }
 
     // ========== 子 Agent：创建 ==========
@@ -600,7 +738,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         insertMessage(generating.getId(), AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.GENERATING, null);
         AiSessionDO sync = insertSession(root.getId(), null);
         insertMessage(sync.getId(), AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.SUCCESS, "同步结果");
-        when(agentService.getAgentList(any())).thenReturn(List.of(new AiAgentDO().setId(CHILD_AGENT_ID).setName("调研")));
+        when(agentService.getAgentMap(any())).thenReturn(ImmutableMap.of(CHILD_AGENT_ID, new AiAgentDO().setId(CHILD_AGENT_ID).setName("调研")));
 
         List<AiSessionMessageDO.Notice> notices = sessionService.consumeSubAgentNoticeList(root.getId(), reply.getId());
 
@@ -661,7 +799,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(sessionEventManager).publishSubAgent(eq(root.getId()), eventCaptor.capture());
         Map<?, ?> event = (Map<?, ?>) eventCaptor.getValue();
-        assertEquals(Set.of("sessionId", "status", "totalTokens"), event.keySet());
+        assertEquals(ImmutableSet.of("sessionId", "status", "totalTokens"), event.keySet());
         assertEquals(childMessage.getSessionId(), event.get("sessionId"));
         assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), event.get("status"));
 
@@ -987,16 +1125,16 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
     private AiSessionMessageDO insertAskMessage(Long sessionId, AiSessionMessageStatusEnum status, boolean answered) {
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("call_ask").setToolName("ask_question")
-                .setArguments("{}").setQuestions(new ArrayList<>(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", "方案",
-                        List.of(new AiSessionMessageDO.AskOption("A", "快")), false))));
+                .setArguments("{}").setQuestions(new ArrayList<>(ImmutableList.of(new AiSessionMessageDO.AskQuestion("选哪个？", "方案",
+                        ImmutableList.of(new AiSessionMessageDO.AskOption("A", "快")), false))));
         if (answered) {
             AiSessionMessageDO.AskAnswer answer = new AiSessionMessageDO.AskAnswer();
-            answer.setOptions(List.of("A"));
-            ask.setAnswers(List.of(answer));
+            answer.setOptions(ImmutableList.of("A"));
+            ask.setAnswers(ImmutableList.of(answer));
         }
         AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(sessionId)
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(status.getStatus())
-                .setParts(new ArrayList<>(List.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
+                .setParts(new ArrayList<>(ImmutableList.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
                         .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask)))));
         sessionMessageMapper.insert(message);
         return message;

@@ -55,21 +55,21 @@ public interface AiKnowledgeDocumentImageService {
      *
      * @param chunkIds 分段编号
      */
-    void updateKnowledgeDocumentImageChunkIdToNullByChunkIds(Collection<Long> chunkIds);
+    void updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(Collection<Long> chunkIds);
 
     /**
      * 删除文档下全部图片记录
      *
      * @param documentId 文档编号
      */
-    void deleteKnowledgeDocumentImageByDocumentId(Long documentId);
+    void deleteKnowledgeDocumentImageListByDocumentId(Long documentId);
 
     /**
      * 删除知识库下全部图片记录
      *
      * @param knowledgeId 知识库编号
      */
-    void deleteKnowledgeDocumentImageByKnowledgeId(Long knowledgeId);
+    void deleteKnowledgeDocumentImageListByKnowledgeId(Long knowledgeId);
 
     /**
      * 获得图片

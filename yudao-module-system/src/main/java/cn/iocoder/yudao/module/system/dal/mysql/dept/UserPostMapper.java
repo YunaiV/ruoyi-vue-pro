@@ -21,7 +21,7 @@ public interface UserPostMapper extends BaseMapperX<UserPostDO> {
         return selectList(UserPostDO::getUserId, userId);
     }
 
-    default void deleteByUserIdAndPostId(Long userId, Collection<Long> postIds) {
+    default void deleteListByUserIdAndPostIds(Long userId, Collection<Long> postIds) {
         delete(new LambdaQueryWrapperX<UserPostDO>()
                 .eq(UserPostDO::getUserId, userId)
                 .in(UserPostDO::getPostId, postIds));
@@ -31,7 +31,7 @@ public interface UserPostMapper extends BaseMapperX<UserPostDO> {
         return selectList(UserPostDO::getPostId, postIds);
     }
 
-    default void deleteByUserId(Long userId) {
+    default void deleteListByUserId(Long userId) {
         delete(Wrappers.lambdaUpdate(UserPostDO.class).eq(UserPostDO::getUserId, userId));
     }
 }

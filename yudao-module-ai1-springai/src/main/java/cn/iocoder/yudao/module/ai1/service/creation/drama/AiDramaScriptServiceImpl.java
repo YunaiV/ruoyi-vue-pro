@@ -358,8 +358,8 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     }
 
     @Override
-    public void deleteScriptByProjectId(Long projectId) {
-        scriptMapper.deleteByProjectId(projectId);
+    public void deleteScriptListByProjectId(Long projectId) {
+        scriptMapper.deleteListByProjectId(projectId);
     }
 
     // ========== 同步生成 ==========

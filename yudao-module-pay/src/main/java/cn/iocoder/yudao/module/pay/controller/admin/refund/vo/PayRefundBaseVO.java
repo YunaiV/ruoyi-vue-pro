@@ -21,7 +21,7 @@ public class PayRefundBaseVO {
     @Schema(description = "渠道编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
     private Long channelId;
 
-    @Schema(description = "渠道编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "wx_app")
+    @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "wx_app")
     private String channelCode;
 
     @Schema(description = "订单编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -40,7 +40,7 @@ public class PayRefundBaseVO {
 
     // ========== 退款相关字段 ==========
 
-    @Schema(description = "退款状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "退款状态，参见 PayRefundStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "支付金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")

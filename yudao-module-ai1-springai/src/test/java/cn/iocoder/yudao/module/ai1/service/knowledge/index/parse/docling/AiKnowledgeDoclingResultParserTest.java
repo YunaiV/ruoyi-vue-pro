@@ -33,31 +33,29 @@ public class AiKnowledgeDoclingResultParserTest {
      * 构造一份 DoclingDocument：章节 2.3 下有一张带图注的图，章节 2.4 下有一张无图注的图，另有一张 body 未引用的图和一张占位图
      */
     private static String resultJson() {
-        String json = """
-                {
-                  "name": "manual", "schema_name": "DoclingDocument", "version": "1.7.0",
-                  "origin": {"mimetype": "application/pdf", "filename": "manual.pdf"},
-                  "body": {"children": [
-                    {"$ref": "#/texts/0"}, {"$ref": "#/groups/0"}, {"$ref": "#/texts/3"}, {"$ref": "#/pictures/1"}
-                  ]},
-                  "groups": [{"children": [{"$ref": "#/pictures/0"}, {"$ref": "#/texts/2"}]}],
-                  "texts": [
-                    {"label": "section_header", "text": "2.3 证照管理"},
-                    {"label": "text", "text": "正文"},
-                    {"label": "caption", "text": "图 5 合格证列表"},
-                    {"label": "section_header", "text": "2.4 其他"}
-                  ],
-                  "tables": [{"label": "table"}],
-                  "pictures": [
-                    {"image": {"uri": "%s", "mimetype": "image/png"}, "captions": [{"$ref": "#/texts/2"}],
-                     "prov": [{"page_no": 3}]},
-                    {"image": {"uri": "%s"}, "captions": [], "prov": [{"page_no": 4}]},
-                    {"image": {"uri": "%s"}, "captions": []},
-                    {"image": {"uri": "placeholder"}, "captions": []}
-                  ],
-                  "pages": {"1": {}, "2": {}, "3": {}, "4": {}}
-                }
-                """.formatted(dataUri(), dataUri(), dataUri());
+        String json = String.format("{\n"
+                + "  \"name\": \"manual\", \"schema_name\": \"DoclingDocument\", \"version\": \"1.7.0\",\n"
+                + "  \"origin\": {\"mimetype\": \"application/pdf\", \"filename\": \"manual.pdf\"},\n"
+                + "  \"body\": {\"children\": [\n"
+                + "    {\"$ref\": \"#/texts/0\"}, {\"$ref\": \"#/groups/0\"}, {\"$ref\": \"#/texts/3\"}, {\"$ref\": \"#/pictures/1\"}\n"
+                + "  ]},\n"
+                + "  \"groups\": [{\"children\": [{\"$ref\": \"#/pictures/0\"}, {\"$ref\": \"#/texts/2\"}]}],\n"
+                + "  \"texts\": [\n"
+                + "    {\"label\": \"section_header\", \"text\": \"2.3 证照管理\"},\n"
+                + "    {\"label\": \"text\", \"text\": \"正文\"},\n"
+                + "    {\"label\": \"caption\", \"text\": \"图 5 合格证列表\"},\n"
+                + "    {\"label\": \"section_header\", \"text\": \"2.4 其他\"}\n"
+                + "  ],\n"
+                + "  \"tables\": [{\"label\": \"table\"}],\n"
+                + "  \"pictures\": [\n"
+                + "    {\"image\": {\"uri\": \"%s\", \"mimetype\": \"image/png\"}, \"captions\": [{\"$ref\": \"#/texts/2\"}],\n"
+                + "     \"prov\": [{\"page_no\": 3}]},\n"
+                + "    {\"image\": {\"uri\": \"%s\"}, \"captions\": [], \"prov\": [{\"page_no\": 4}]},\n"
+                + "    {\"image\": {\"uri\": \"%s\"}, \"captions\": []},\n"
+                + "    {\"image\": {\"uri\": \"placeholder\"}, \"captions\": []}\n"
+                + "  ],\n"
+                + "  \"pages\": {\"1\": {}, \"2\": {}, \"3\": {}, \"4\": {}}\n"
+                + "}\n", dataUri(), dataUri(), dataUri());
         String md = "# 手册\\n\\n![Image](" + dataUri() + ")\\n\\n<!-- image -->\\n\\n\\n\\n正文";
         return "{\"status\":\"success\",\"processing_time\":1.5,\"document\":{\"filename\":\"manual.pdf\","
                 + "\"md_content\":\"" + md + "\",\"json_content\":" + json + "}}";
@@ -135,20 +133,18 @@ public class AiKnowledgeDoclingResultParserTest {
     @Test
     public void testParse_selfAndCyclicGroupReferences_doNotLoopForever() {
         // 构造 groups/0 引用自己、groups/1 与 groups/2 互相引用，图片仍能按顺序取到且只取一次
-        String json = """
-                {
-                  "body": {"children": [{"$ref": "#/groups/0"}, {"$ref": "#/groups/1"}]},
-                  "groups": [
-                    {"children": [{"$ref": "#/groups/0"}, {"$ref": "#/pictures/0"}]},
-                    {"children": [{"$ref": "#/groups/2"}]},
-                    {"children": [{"$ref": "#/groups/1"}, {"$ref": "#/pictures/1"}]}
-                  ],
-                  "texts": [], "tables": [],
-                  "pictures": [
-                    {"image": {"uri": "%s"}}, {"image": {"uri": "%s"}}
-                  ]
-                }
-                """.formatted(dataUri(), dataUri());
+        String json = String.format("{\n"
+                + "  \"body\": {\"children\": [{\"$ref\": \"#/groups/0\"}, {\"$ref\": \"#/groups/1\"}]},\n"
+                + "  \"groups\": [\n"
+                + "    {\"children\": [{\"$ref\": \"#/groups/0\"}, {\"$ref\": \"#/pictures/0\"}]},\n"
+                + "    {\"children\": [{\"$ref\": \"#/groups/2\"}]},\n"
+                + "    {\"children\": [{\"$ref\": \"#/groups/1\"}, {\"$ref\": \"#/pictures/1\"}]}\n"
+                + "  ],\n"
+                + "  \"texts\": [], \"tables\": [],\n"
+                + "  \"pictures\": [\n"
+                + "    {\"image\": {\"uri\": \"%s\"}}, {\"image\": {\"uri\": \"%s\"}}\n"
+                + "  ]\n"
+                + "}\n", dataUri(), dataUri());
 
         AiKnowledgeDocumentParseRespBO bo = assertTimeoutPreemptively(Duration.ofSeconds(5), () ->
                 AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(
@@ -209,37 +205,34 @@ public class AiKnowledgeDoclingResultParserTest {
         // 第 2 页：TOPLEFT bbox l=50,t=5,r=90,b=15 → 像素 (100,10) 起 80x20，蓝色
         String page1 = pageDataUri(200, 100, Color.RED, 20, 20, 40, 40);
         String page2 = pageDataUri(200, 100, Color.BLUE, 100, 10, 80, 20);
-        String json = """
-                {
-                  "body": {"children": [
-                    {"$ref": "#/texts/0"}, {"$ref": "#/pictures/0"}, {"$ref": "#/texts/1"},
-                    {"$ref": "#/texts/2"}, {"$ref": "#/pictures/1"}
-                  ]},
-                  "texts": [
-                    {"label": "section_header", "text": "2.3 证照管理"},
-                    {"label": "caption", "text": "图 5 合格证列表"},
-                    {"label": "section_header", "text": "2.4 其他"}
-                  ],
-                  "tables": [],
-                  "pictures": [
-                    {"image": null, "captions": [{"$ref": "#/texts/1"}],
-                     "prov": [{"page_no": 1, "bbox": {"l": 10, "t": 40, "r": 30, "b": 20, "coord_origin": "BOTTOMLEFT"}}]},
-                    {"image": null, "captions": [],
-                     "prov": [{"page_no": 2, "bbox": {"l": 50, "t": 5, "r": 90, "b": 15, "coord_origin": "TOPLEFT"}}]}
-                  ],
-                  "pages": {
-                    "1": {"page_no": 1, "size": {"width": 100, "height": 50},
-                          "image": {"mimetype": "image/png", "dpi": 144, "size": {"width": 200, "height": 100}, "uri": "%s"}},
-                    "2": {"page_no": 2, "size": {"width": 100, "height": 50},
-                          "image": {"mimetype": "image/png", "dpi": 144, "size": {"width": 200, "height": 100}, "uri": "%s"}}
-                  }
-                }
-                """.formatted(page1, page2);
+        String json = String.format("{\n"
+                + "  \"body\": {\"children\": [\n"
+                + "    {\"$ref\": \"#/texts/0\"}, {\"$ref\": \"#/pictures/0\"}, {\"$ref\": \"#/texts/1\"},\n"
+                + "    {\"$ref\": \"#/texts/2\"}, {\"$ref\": \"#/pictures/1\"}\n"
+                + "  ]},\n"
+                + "  \"texts\": [\n"
+                + "    {\"label\": \"section_header\", \"text\": \"2.3 证照管理\"},\n"
+                + "    {\"label\": \"caption\", \"text\": \"图 5 合格证列表\"},\n"
+                + "    {\"label\": \"section_header\", \"text\": \"2.4 其他\"}\n"
+                + "  ],\n"
+                + "  \"tables\": [],\n"
+                + "  \"pictures\": [\n"
+                + "    {\"image\": null, \"captions\": [{\"$ref\": \"#/texts/1\"}],\n"
+                + "     \"prov\": [{\"page_no\": 1, \"bbox\": {\"l\": 10, \"t\": 40, \"r\": 30, \"b\": 20, \"coord_origin\": \"BOTTOMLEFT\"}}]},\n"
+                + "    {\"image\": null, \"captions\": [],\n"
+                + "     \"prov\": [{\"page_no\": 2, \"bbox\": {\"l\": 50, \"t\": 5, \"r\": 90, \"b\": 15, \"coord_origin\": \"TOPLEFT\"}}]}\n"
+                + "  ],\n"
+                + "  \"pages\": {\n"
+                + "    \"1\": {\"page_no\": 1, \"size\": {\"width\": 100, \"height\": 50},\n"
+                + "          \"image\": {\"mimetype\": \"image/png\", \"dpi\": 144, \"size\": {\"width\": 200, \"height\": 100}, \"uri\": \"%s\"}},\n"
+                + "    \"2\": {\"page_no\": 2, \"size\": {\"width\": 100, \"height\": 50},\n"
+                + "          \"image\": {\"mimetype\": \"image/png\", \"dpi\": 144, \"size\": {\"width\": 200, \"height\": 100}, \"uri\": \"%s\"}}\n"
+                + "  }\n"
+                + "}\n", page1, page2);
         String md = "# 手册\\n\\n![Image](" + page1 + ")\\n\\n正文";
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, md);
-
         // 断言：Markdown 仍移除 base64 图片
         assertEquals("# 手册\n\n正文", result.getMdContent());
         // 断言：按阅读顺序裁出 2 张，元数据保留
@@ -284,21 +277,18 @@ public class AiKnowledgeDoclingResultParserTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(page, "png", out);
         String pageUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(out.toByteArray());
-        String json = """
-                {
-                  "body": {"children": [{"$ref": "#/pictures/1"}, {"$ref": "#/pictures/0"}]},
-                  "texts": [], "tables": [],
-                  "pictures": [
-                    {"prov": [{"page_no": 1, "bbox": {"l": 0, "t": 50, "r": 100, "b": 25, "coord_origin": "BOTTOMLEFT"}}]},
-                    {"prov": [{"page_no": 1, "bbox": {"l": 0, "t": 25, "r": 100, "b": 0, "coord_origin": "BOTTOMLEFT"}}]}
-                  ],
-                  "pages": {"1": {"size": {"width": 100, "height": 50}, "image": {"uri": "%s"}}}
-                }
-                """.formatted(pageUri);
+        String json = String.format("{\n"
+                + "  \"body\": {\"children\": [{\"$ref\": \"#/pictures/1\"}, {\"$ref\": \"#/pictures/0\"}]},\n"
+                + "  \"texts\": [], \"tables\": [],\n"
+                + "  \"pictures\": [\n"
+                + "    {\"prov\": [{\"page_no\": 1, \"bbox\": {\"l\": 0, \"t\": 50, \"r\": 100, \"b\": 25, \"coord_origin\": \"BOTTOMLEFT\"}}]},\n"
+                + "    {\"prov\": [{\"page_no\": 1, \"bbox\": {\"l\": 0, \"t\": 25, \"r\": 100, \"b\": 0, \"coord_origin\": \"BOTTOMLEFT\"}}]}\n"
+                + "  ],\n"
+                + "  \"pages\": {\"1\": {\"size\": {\"width\": 100, \"height\": 50}, \"image\": {\"uri\": \"%s\"}}}\n"
+                + "}\n", pageUri);
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
-
         // 断言：第一张为 pictures/1（下半页蓝），第二张为 pictures/0（上半页红）；page.image.size 缺失时按页面图实际像素换算
         assertEquals(2, result.getImages().size());
         BufferedImage first = readImage(result.getImages().get(0).getBytes());
@@ -312,19 +302,16 @@ public class AiKnowledgeDoclingResultParserTest {
     @Test
     public void testParse_pictureDataUriPreferredOverPageImage() throws IOException {
         // 准备参数：图元自带 data URI，同时页面图存在
-        String json = """
-                {
-                  "body": {"children": [{"$ref": "#/pictures/0"}]},
-                  "texts": [], "tables": [],
-                  "pictures": [{"image": {"uri": "%s", "mimetype": "image/png"},
-                    "prov": [{"page_no": 1, "bbox": {"l": 0, "t": 50, "r": 100, "b": 0, "coord_origin": "BOTTOMLEFT"}}]}],
-                  "pages": {"1": {"size": {"width": 100, "height": 50}, "image": {"uri": "%s"}}}
-                }
-                """.formatted(dataUri(), pageDataUri(200, 100, Color.RED, 0, 0, 1, 1));
+        String json = String.format("{\n"
+                + "  \"body\": {\"children\": [{\"$ref\": \"#/pictures/0\"}]},\n"
+                + "  \"texts\": [], \"tables\": [],\n"
+                + "  \"pictures\": [{\"image\": {\"uri\": \"%s\", \"mimetype\": \"image/png\"},\n"
+                + "    \"prov\": [{\"page_no\": 1, \"bbox\": {\"l\": 0, \"t\": 50, \"r\": 100, \"b\": 0, \"coord_origin\": \"BOTTOMLEFT\"}}]}],\n"
+                + "  \"pages\": {\"1\": {\"size\": {\"width\": 100, \"height\": 50}, \"image\": {\"uri\": \"%s\"}}}\n"
+                + "}\n", dataUri(), pageDataUri(200, 100, Color.RED, 0, 0, 1, 1));
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
-
         // 断言：直接使用图元自带的图片，不裁剪
         assertEquals(1, result.getImages().size());
         assertArrayEquals(PNG, result.getImages().get(0).getBytes());
@@ -333,23 +320,20 @@ public class AiKnowledgeDoclingResultParserTest {
     @Test
     public void testParse_placeholderAndReferencedWithoutPageImage_noImages() {
         // 准备参数：占位模式（图元、页面都无图）与引用模式的相对文件名（页面无图），均无法取到图片
-        String json = """
-                {
-                  "body": {"children": [{"$ref": "#/pictures/0"}, {"$ref": "#/pictures/1"}]},
-                  "texts": [], "tables": [],
-                  "pictures": [
-                    {"image": null,
-                     "prov": [{"page_no": 1, "bbox": {"l": 0, "t": 50, "r": 100, "b": 0, "coord_origin": "BOTTOMLEFT"}}]},
-                    {"image": {"uri": "image_000000_abc.png", "mimetype": "image/png"},
-                     "prov": [{"page_no": 1, "bbox": {"l": 0, "t": 50, "r": 100, "b": 0, "coord_origin": "BOTTOMLEFT"}}]}
-                  ],
-                  "pages": {"1": {"size": {"width": 100, "height": 50}}}
-                }
-                """;
+        String json = "{\n"
+                + "  \"body\": {\"children\": [{\"$ref\": \"#/pictures/0\"}, {\"$ref\": \"#/pictures/1\"}]},\n"
+                + "  \"texts\": [], \"tables\": [],\n"
+                + "  \"pictures\": [\n"
+                + "    {\"image\": null,\n"
+                + "     \"prov\": [{\"page_no\": 1, \"bbox\": {\"l\": 0, \"t\": 50, \"r\": 100, \"b\": 0, \"coord_origin\": \"BOTTOMLEFT\"}}]},\n"
+                + "    {\"image\": {\"uri\": \"image_000000_abc.png\", \"mimetype\": \"image/png\"},\n"
+                + "     \"prov\": [{\"page_no\": 1, \"bbox\": {\"l\": 0, \"t\": 50, \"r\": 100, \"b\": 0, \"coord_origin\": \"BOTTOMLEFT\"}}]}\n"
+                + "  ],\n"
+                + "  \"pages\": {\"1\": {\"size\": {\"width\": 100, \"height\": 50}}}\n"
+                + "}\n";
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "# 手册\\n\\n<!-- image -->\\n\\n正文");
-
         // 断言
         assertTrue(result.getImages().isEmpty());
         assertEquals("# 手册\n\n正文", result.getMdContent());
@@ -358,30 +342,27 @@ public class AiKnowledgeDoclingResultParserTest {
     @Test
     public void testParse_invalidPageImageOrBbox_skipped() throws IOException {
         // 准备参数：第 1 页页面图损坏；第 2 页 bbox 完全在页面外；第 3 页缺少 bbox；第 4 页正常
-        String json = """
-                {
-                  "body": {"children": [
-                    {"$ref": "#/pictures/0"}, {"$ref": "#/pictures/1"}, {"$ref": "#/pictures/2"}, {"$ref": "#/pictures/3"}
-                  ]},
-                  "texts": [], "tables": [],
-                  "pictures": [
-                    {"prov": [{"page_no": 1, "bbox": {"l": 0, "t": 50, "r": 100, "b": 0, "coord_origin": "BOTTOMLEFT"}}]},
-                    {"prov": [{"page_no": 2, "bbox": {"l": 200, "t": 50, "r": 300, "b": 0, "coord_origin": "BOTTOMLEFT"}}]},
-                    {"prov": [{"page_no": 3}]},
-                    {"prov": [{"page_no": 4, "bbox": {"l": 0, "t": 50, "r": 100, "b": 0, "coord_origin": "BOTTOMLEFT"}}]}
-                  ],
-                  "pages": {
-                    "1": {"size": {"width": 100, "height": 50}, "image": {"uri": "data:image/png;base64,bm90LWEtcG5n"}},
-                    "2": {"size": {"width": 100, "height": 50}, "image": {"uri": "%1$s"}},
-                    "3": {"size": {"width": 100, "height": 50}, "image": {"uri": "%1$s"}},
-                    "4": {"size": {"width": 100, "height": 50}, "image": {"uri": "%1$s"}}
-                  }
-                }
-                """.formatted(pageDataUri(200, 100, Color.RED, 0, 0, 200, 100));
+        String json = String.format("{\n"
+                + "  \"body\": {\"children\": [\n"
+                + "    {\"$ref\": \"#/pictures/0\"}, {\"$ref\": \"#/pictures/1\"}, {\"$ref\": \"#/pictures/2\"}, {\"$ref\": \"#/pictures/3\"}\n"
+                + "  ]},\n"
+                + "  \"texts\": [], \"tables\": [],\n"
+                + "  \"pictures\": [\n"
+                + "    {\"prov\": [{\"page_no\": 1, \"bbox\": {\"l\": 0, \"t\": 50, \"r\": 100, \"b\": 0, \"coord_origin\": \"BOTTOMLEFT\"}}]},\n"
+                + "    {\"prov\": [{\"page_no\": 2, \"bbox\": {\"l\": 200, \"t\": 50, \"r\": 300, \"b\": 0, \"coord_origin\": \"BOTTOMLEFT\"}}]},\n"
+                + "    {\"prov\": [{\"page_no\": 3}]},\n"
+                + "    {\"prov\": [{\"page_no\": 4, \"bbox\": {\"l\": 0, \"t\": 50, \"r\": 100, \"b\": 0, \"coord_origin\": \"BOTTOMLEFT\"}}]}\n"
+                + "  ],\n"
+                + "  \"pages\": {\n"
+                + "    \"1\": {\"size\": {\"width\": 100, \"height\": 50}, \"image\": {\"uri\": \"data:image/png;base64,bm90LWEtcG5n\"}},\n"
+                + "    \"2\": {\"size\": {\"width\": 100, \"height\": 50}, \"image\": {\"uri\": \"%1$s\"}},\n"
+                + "    \"3\": {\"size\": {\"width\": 100, \"height\": 50}, \"image\": {\"uri\": \"%1$s\"}},\n"
+                + "    \"4\": {\"size\": {\"width\": 100, \"height\": 50}, \"image\": {\"uri\": \"%1$s\"}}\n"
+                + "  }\n"
+                + "}\n", pageDataUri(200, 100, Color.RED, 0, 0, 200, 100));
 
         // 调用
         AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
-
         // 断言：只保留第 4 页的整页裁剪，sort 连续
         assertEquals(1, result.getImages().size());
         assertEquals(4, result.getImages().get(0).getPageNo());

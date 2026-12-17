@@ -86,7 +86,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         deptService.updateDept(reqVO);
-        // 校验是否更新正确
+        // 断言
         DeptDO deptDO = deptMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, deptDO);
     }
@@ -101,7 +101,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         deptService.deleteDept(id);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(deptMapper.selectById(id));
     }
 
@@ -118,7 +118,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // 插入子部门
         deptMapper.insert(childrenDeptDO);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.deleteDept(parentDept.getId()), DEPT_EXITS_CHILDREN);
     }
 
@@ -139,10 +139,10 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         deptService.deleteDeptList(ids, userId);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(deptMapper.selectById(deptDO1.getId()));
         assertNull(deptMapper.selectById(deptDO2.getId()));
-        // 校验使用传入的用户编号，获取数据权限
+        // 断言：使用传入的用户编号，获取数据权限
         verify(permissionService).getDeptDataPermission(eq(userId));
     }
 
@@ -188,9 +188,9 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         deptDataPermission.setDeptIds(asSet(deptDO1.getId()));
         when(permissionService.getDeptDataPermission(eq(userId))).thenReturn(deptDataPermission);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.deleteDeptList(ids, userId), DEPT_NOT_IN_SCOPE, deptDO2.getId());
-        // 校验整体拒绝，范围内的部门也未被删除
+        // 断言：整体拒绝，范围内的部门也未被删除
         assertNotNull(deptMapper.selectById(deptDO1.getId()));
         assertNotNull(deptMapper.selectById(deptDO2.getId()));
     }
@@ -208,8 +208,9 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         deptDataPermission.setSelf(true);
         when(permissionService.getDeptDataPermission(eq(userId))).thenReturn(deptDataPermission);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.deleteDeptList(ids, userId), DEPT_NOT_IN_SCOPE, deptDO.getId());
+        // 断言：部门未被删除
         assertNotNull(deptMapper.selectById(deptDO.getId()));
     }
 
@@ -230,7 +231,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         deptService.deleteDeptList(ids, userId);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(deptMapper.selectById(deptDO1.getId()));
         assertNull(deptMapper.selectById(deptDO2.getId()));
     }
@@ -252,7 +253,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         deptService.deleteDeptList(ids, userId);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(deptMapper.selectById(deptDO1.getId()));
         assertNull(deptMapper.selectById(deptDO2.getId()));
     }
@@ -276,7 +277,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
-        // 校验数据不存在了，且未获取目标租户的数据权限
+        // 断言：数据不存在了，且未获取目标租户的数据权限
         assertNull(deptMapper.selectById(deptDO.getId()));
         verify(permissionService, never()).getDeptDataPermission(anyLong());
     }
@@ -292,7 +293,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
         // 调用（忽略数据权限）
         DataPermissionUtils.executeIgnore(() -> deptService.deleteDeptList(ids, userId));
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(deptMapper.selectById(deptDO.getId()));
         verify(permissionService, never()).getDeptDataPermission(anyLong());
     }
@@ -302,7 +303,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.validateParentDept(id, id),
                 DEPT_PARENT_ERROR);
     }
@@ -317,12 +318,11 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
             o.setParentId(parentDept.getId());
         });
         deptMapper.insert(childDept);
-
         // 准备参数
         Long id = parentDept.getId();
         Long parentId = childDept.getId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.validateParentDept(id, parentId), DEPT_PARENT_IS_CHILD);
     }
 
@@ -331,13 +331,12 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         DeptDO deptDO = randomPojo(DeptDO.class);
         deptMapper.insert(deptDO);
-
         // 准备参数
         Long id = randomLongId();
         Long parentId = deptDO.getParentId();
         String name = deptDO.getName();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.validateDeptNameUnique(id, parentId, name),
                 DEPT_NAME_DUPLICATE);
     }
@@ -462,7 +461,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(randomLongId());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.validateDeptList(ids), DEPT_NOT_FOUND);
     }
 
@@ -474,7 +473,7 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(deptDO.getId());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.validateDeptList(ids), DEPT_NOT_ENABLE, deptDO.getName());
     }
 

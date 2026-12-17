@@ -69,12 +69,22 @@
             <groupId>cn.iocoder.boot</groupId>
             <artifactId>yudao-spring-boot-starter-excel</artifactId>
         </dependency>
+        <!-- 敏感词检测：sensitive-word（trie 树匹配，与 IM 模块一致），版本由 yudao-dependencies 统一管理 -->
+        <dependency>
+            <groupId>com.github.houbb</groupId>
+            <artifactId>sensitive-word</artifactId>
+        </dependency>
 
         <!-- Spring AI Model 模型接入 -->
         <dependency>
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-starter-model-openai</artifactId>
             <exclusions>
+                <!-- 两条均排除，由 SpringDoc 统一提供 swagger-annotations-jakarta 版本，避免 Schema.$dynamicRef() NoSuchMethodError -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
                 <exclusion>
                     <groupId>io.swagger.core.v3</groupId>
                     <artifactId>swagger-annotations-jakarta</artifactId>
@@ -84,6 +94,13 @@
         <dependency>
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-starter-model-anthropic</artifactId>
+            <exclusions>
+                <!-- 同上，排除非 Jakarta 的 swagger-annotations -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>cn.iocoder.spring-ai</groupId>
@@ -122,6 +139,13 @@
             <!-- 火山方舟：豆包 Seedream 绘图 -->
             <groupId>com.volcengine</groupId>
             <artifactId>volcengine-java-sdk-ark-runtime</artifactId>
+            <exclusions>
+                <!-- 同上，排除非 Jakarta 的 swagger-annotations -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- OCR 文字识别：腾讯云、火山引擎官方 SDK（阿里百炼、硅基流动、百度走 HTTP，无需额外依赖） -->
         <dependency>
@@ -263,16 +287,44 @@
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>yudao-spring-ai-agent-utils-docker-cli</artifactId>
         </dependency>
+        <dependency>
+            <!-- 沙箱：远程 Runner 经 SSH 执行命令、SFTP 传输文件 -->
+            <groupId>com.github.mwiede</groupId>
+            <artifactId>jsch</artifactId>
+        </dependency>
 
         <!-- LangGraph4j：AI 工作流图引擎 -->
         <dependency>
             <groupId>cn.iocoder.langgraph4j</groupId>
             <artifactId>langgraph4j-core</artifactId>
         </dependency>
+        <!-- TODO @AI：要不要额外支持 AI 工作流，可以 groovy 噢？也就说，工作流、自定义工具，都可以 bean、js、javascript、groovy？ -->
         <!-- Rhino：AI 工作流「JS 代码」节点，解释模式 + 拒绝全部 Java 类 -->
         <dependency>
             <groupId>org.mozilla</groupId>
             <artifactId>rhino</artifactId>
+        </dependency>
+        <!-- Groovy：AI 自定义工具、自定义 Hook 的 JAVA 脚本，由 GroovyClassLoader 加载 -->
+        <dependency>
+            <groupId>org.apache.groovy</groupId>
+            <artifactId>groovy</artifactId>
+        </dependency>
+
+        <!-- A2A：远端 A2A 智能体的客户端，A2A 官方 Java SDK（协议 0.3，JSON-RPC 绑定） -->
+        <dependency>
+            <groupId>io.github.a2asdk</groupId>
+            <artifactId>a2a-java-sdk-client</artifactId>
+        </dependency>
+        <!-- A2A 的 Nacos 注册中心：按需引入；没有引入时，连接方式为「Nacos 注册中心」的 Agent 调用会报错 -->
+        <dependency>
+            <groupId>com.alibaba.nacos</groupId>
+            <artifactId>nacos-client</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Skill 从 Git 仓库导入：JGit，纯 Java 实现，不依赖服务器上安装 git -->
+        <dependency>
+            <groupId>org.eclipse.jgit</groupId>
+            <artifactId>org.eclipse.jgit</artifactId>
         </dependency>
     </dependencies>
 

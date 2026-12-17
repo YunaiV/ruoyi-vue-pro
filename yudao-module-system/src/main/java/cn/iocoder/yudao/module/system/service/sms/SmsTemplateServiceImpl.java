@@ -54,19 +54,19 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
 
     @Override
     public Long createSmsTemplate(SmsTemplateSaveReqVO createReqVO) {
-        // 校验短信渠道
+        // 1.1 校验短信渠道
         SmsChannelDO channelDO = validateSmsChannel(createReqVO.getChannelId());
-        // 校验短信编码是否重复
+        // 1.2 校验短信编码是否重复
         validateSmsTemplateCodeDuplicate(null, createReqVO.getCode());
-        // 校验短信模板
+        // 1.3 校验短信模板
         validateApiTemplate(createReqVO.getChannelId(), createReqVO.getApiTemplateId());
 
-        // 插入
+        // 2. 插入
         SmsTemplateDO template = BeanUtils.toBean(createReqVO, SmsTemplateDO.class);
         template.setParams(parseTemplateContentParams(template.getContent()));
         template.setChannelCode(channelDO.getCode());
         smsTemplateMapper.insert(template);
-        // 返回
+        // 3. 返回
         return template.getId();
     }
 
@@ -74,16 +74,16 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
     @CacheEvict(cacheNames = RedisKeyConstants.SMS_TEMPLATE,
             allEntries = true) // allEntries 清空所有缓存，因为可能修改到 code 字段，不好清理
     public void updateSmsTemplate(SmsTemplateSaveReqVO updateReqVO) {
-        // 校验存在
+        // 1.1 校验存在
         validateSmsTemplateExists(updateReqVO.getId());
-        // 校验短信渠道
+        // 1.2 校验短信渠道
         SmsChannelDO channelDO = validateSmsChannel(updateReqVO.getChannelId());
-        // 校验短信编码是否重复
+        // 1.3 校验短信编码是否重复
         validateSmsTemplateCodeDuplicate(updateReqVO.getId(), updateReqVO.getCode());
-        // 校验短信模板
+        // 1.4 校验短信模板
         validateApiTemplate(updateReqVO.getChannelId(), updateReqVO.getApiTemplateId());
 
-        // 更新
+        // 2. 更新
         SmsTemplateDO updateObj = BeanUtils.toBean(updateReqVO, SmsTemplateDO.class);
         updateObj.setParams(parseTemplateContentParams(updateObj.getContent()));
         updateObj.setChannelCode(channelDO.getCode());
@@ -96,7 +96,7 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
     public void deleteSmsTemplate(Long id) {
         // 校验存在
         validateSmsTemplateExists(id);
-        // 更新
+        // 删除
         smsTemplateMapper.deleteById(id);
     }
 
@@ -107,6 +107,11 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
         smsTemplateMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验短信模板是否存在
+     *
+     * @param id 短信模板编号
+     */
     private void validateSmsTemplateExists(Long id) {
         if (smsTemplateMapper.selectById(id) == null) {
             throw exception(SMS_TEMPLATE_NOT_EXISTS);
@@ -140,6 +145,12 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
         return smsTemplateMapper.selectCountByChannelId(channelId);
     }
 
+    /**
+     * 校验短信渠道是否存在且已开启
+     *
+     * @param channelId 渠道编号
+     * @return 短信渠道
+     */
     @VisibleForTesting
     public SmsChannelDO validateSmsChannel(Long channelId) {
         SmsChannelDO channelDO = smsChannelService.getSmsChannel(channelId);
@@ -152,17 +163,23 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
         return channelDO;
     }
 
+    /**
+     * 校验短信模板编码是否重复
+     *
+     * @param id 短信模板编号，新增时为空
+     * @param code 短信模板编码
+     */
     @VisibleForTesting
     public void validateSmsTemplateCodeDuplicate(Long id, String code) {
         SmsTemplateDO template = smsTemplateMapper.selectByCode(code);
         if (template == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的字典类型
+        // 如果 id 为空，说明不用比较是否为相同 id 的短信模板
         if (id == null) {
             throw exception(SMS_TEMPLATE_CODE_DUPLICATE, code);
         }
-        if (!template.getId().equals(id)) {
+        if (ObjUtil.notEqual(template.getId(), id)) {
             throw exception(SMS_TEMPLATE_CODE_DUPLICATE, code);
         }
     }
@@ -175,7 +192,7 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
      */
     @VisibleForTesting
     void validateApiTemplate(Long channelId, String apiTemplateId) {
-        // 获得短信模板
+        // 获得短信客户端
         SmsClient smsClient = smsChannelService.getSmsClient(channelId);
         Assert.notNull(smsClient, String.format("短信客户端(%d) 不存在", channelId));
         SmsTemplateRespDTO template;
@@ -203,6 +220,12 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
         return StrUtil.format(content, params);
     }
 
+    /**
+     * 解析短信模板内容中的参数
+     *
+     * @param content 短信模板内容
+     * @return 参数列表
+     */
     @VisibleForTesting
     List<String> parseTemplateContentParams(String content) {
         return ReUtil.findAllGroup1(PATTERN_PARAMS, content);

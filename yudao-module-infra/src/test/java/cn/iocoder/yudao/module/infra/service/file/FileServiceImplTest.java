@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.file;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
@@ -44,6 +45,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.*;
 
+/**
+ * {@link FileServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import({FileServiceImpl.class})
 public class FileServiceImplTest extends BaseDbUnitTest {
 
@@ -106,7 +112,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         String name = "单测文件名";
         String directory = randomString();
         String type = "image/jpeg";
-        // mock Master 文件客户端
+        // mock 方法（Master 文件客户端）
         FileClient client = mock(FileClient.class);
         when(fileConfigService.getMasterFileClient()).thenReturn(client);
         String url = randomString();
@@ -117,6 +123,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             return true;
         }), eq(type))).thenReturn(url);
         when(client.getId()).thenReturn(10L);
+
         // 调用
         String result = fileService.createFile(content, name, directory, type);
         // 断言
@@ -137,7 +144,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
     public void testCreateFile_success_02() throws Exception {
         // 准备参数
         byte[] content = ResourceUtil.readBytes("file/erweima.jpg");
-        // mock Master 文件客户端
+        // mock 方法（Master 文件客户端）
         String type = "image/jpeg";
         FileClient client = mock(FileClient.class);
         when(fileConfigService.getMasterFileClient()).thenReturn(client);
@@ -149,6 +156,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             return true;
         }), eq(type))).thenReturn(url);
         when(client.getId()).thenReturn(10L);
+
         // 调用
         String result = fileService.createFile(content, null, null, null);
         // 断言
@@ -310,7 +318,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             // 调用，并断言异常
             assertServiceException(() -> fileService.createFile(content, "头像.jpg", null, "image/jpeg"),
                     FILE_TYPE_NOT_ALLOWED);
-            // 断言未上传文件、未保存记录
+            // 断言：未上传文件、未保存记录
             verifyNoInteractions(fileConfigService);
             assertEquals(0L, fileMapper.selectCount());
         }
@@ -324,7 +332,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
             // 调用，并断言异常
             assertServiceException(() -> fileService.createFile(content, name, null, "image/jpeg"), FILE_TYPE_NOT_ALLOWED);
-            // 校验调用
+            // 断言：未调用文件存储器
             verifyNoInteractions(fileConfigService);
         }
     }
@@ -353,6 +361,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateFile_typeNotAllowed_binContent() {
+        // 准备参数：可执行文件、脚本、HTML、SVG、图片，都不是 .bin 固件内容
         byte[] elf = buildFirmwareContent();
         System.arraycopy(new byte[]{0x7F, 'E', 'L', 'F', 2, 1, 1}, 0, elf, 0, 7);
         elf[16] = 2; // e_type = ET_EXEC
@@ -367,7 +376,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             // 调用，并断言异常：.bin 的内容，必须是无法识别为其他类型的二进制
             assertServiceException(() -> fileService.createFile(content, "固件.bin", null, "application/octet-stream"),
                     FILE_TYPE_NOT_ALLOWED);
-            // 断言未上传文件、未保存记录
+            // 断言：未上传文件、未保存记录
             verifyNoInteractions(fileConfigService);
             assertEquals(0L, fileMapper.selectCount());
         }
@@ -382,7 +391,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             // 调用，并断言异常
             assertServiceException(() -> fileService.createFile(content, name, null, "application/octet-stream"),
                     FILE_TYPE_NOT_ALLOWED);
-            // 断言未上传文件、未保存记录
+            // 断言：未上传文件、未保存记录
             verifyNoInteractions(fileConfigService);
             assertEquals(0L, fileMapper.selectCount());
         }
@@ -409,7 +418,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> fileService.createFile(content, "头像.jpg", null, null), FILE_IS_EMPTY);
-        // 校验调用
+        // 断言：未调用文件存储器
         verifyNoInteractions(fileConfigService);
     }
 
@@ -445,7 +454,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
                 "test.so", "test.dump", "test.sh", "test.bin.exe"}) {
             // 调用，并断言异常
             assertServiceException(() -> fileService.presignPutUrl(name, null), FILE_TYPE_NOT_ALLOWED);
-            // 校验调用
+            // 断言：未调用文件存储器
             verifyNoInteractions(fileConfigService);
         }
     }
@@ -455,7 +464,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         String first = "https://example.com/docs/a,b.jpg";
         String second = "https://example.com/docs/c.png";
-        List<String> urls = List.of(first, second, first);
+        List<String> urls = Arrays.asList(first, second, first);
         // mock 方法
         FileClient client = mock(FileClient.class);
         when(fileConfigService.getMasterFileClient()).thenReturn(client);
@@ -465,7 +474,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<String> result = fileService.presignGetUrlList(urls, 300);
         // 断言
-        assertEquals(List.of("signed-first", "signed-second", "signed-first"), result);
+        assertEquals(Arrays.asList("signed-first", "signed-second", "signed-first"), result);
         verify(fileConfigService).getMasterFileClient();
     }
 
@@ -474,7 +483,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         FileDO dbFile = randomPojo(FileDO.class, o -> o.setConfigId(10L).setPath("tudou.jpg"));
         fileMapper.insert(dbFile);// @Sql: 先插入出一条存在的数据
-        // mock Master 文件客户端
+        // mock 方法（文件客户端）
         FileClient client = mock(FileClient.class);
         when(fileConfigService.getFileClient(eq(10L))).thenReturn(client);
         // 准备参数
@@ -482,9 +491,8 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         fileService.deleteFile(id);
-        // 校验数据不存在了
+        // 断言
         assertNull(fileMapper.selectById(id));
-        // 校验调用
         verify(client).delete(eq("tudou.jpg"));
     }
 
@@ -493,7 +501,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> fileService.deleteFile(id), FILE_NOT_EXISTS);
     }
 
@@ -600,7 +608,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         FileDO result = fileService.getFileByConfigIdAndPath(10L, "avatar/中文 100%+文件.jpg");
-
         // 断言
         AssertUtils.assertPojoEquals(latestFile, result);
     }
@@ -616,7 +623,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long fileId = fileService.createFile(reqVO);
-
         // 断言
         FileDO file = fileMapper.selectById(fileId);
         assertEquals("avatar/test.jpg", file.getPath());
@@ -640,7 +646,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
             // 调用，并断言异常
             assertServiceException(() -> fileService.createFile(reqVO), FILE_TYPE_NOT_ALLOWED);
-            // 断言未保存记录
+            // 断言：未保存记录
             assertEquals(0L, fileMapper.selectCount());
         }
     }
@@ -657,7 +663,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long fileId = fileService.createFile(reqVO);
-
         // 断言
         FileDO file = fileMapper.selectById(fileId);
         assertEquals("iot/ota/firmware.bin", file.getPath());
@@ -681,7 +686,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
             // 调用，并断言异常
             assertServiceException(() -> fileService.createFile(reqVO), FILE_TYPE_NOT_ALLOWED);
-            // 断言未保存记录
+            // 断言：未保存记录
             assertEquals(0L, fileMapper.selectCount());
         }
     }
@@ -720,7 +725,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/yyyyMMdd/{时间戳+随机数}/test.jpg
         assertTrue(path.startsWith(directory + "/"));
@@ -738,7 +742,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/yyyyMMdd/test.jpg
         assertTrue(path.startsWith(directory + "/"));
@@ -756,7 +759,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/{时间戳+随机数}/test.jpg
         assertTrue(path.startsWith(directory + "/"));
@@ -773,7 +775,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/test.jpg
         assertEquals(directory + "/" + name, path);
@@ -789,7 +790,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/yyyyMMdd/{时间戳+随机数}/test
         assertTrue(path.startsWith(directory + "/"));
@@ -806,7 +806,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：yyyyMMdd/{时间戳+随机数}/test.jpg
         assertTrue(path.matches("\\d{8}/\\d+/test\\.jpg"));
@@ -823,7 +822,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/yyyyMMdd/test_{时间戳+随机数}.jpg
         assertTrue(path.matches(directory + "/\\d{8}/test_\\d+\\.jpg"));
@@ -840,7 +838,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/test_{时间戳+随机数}.jpg
         assertTrue(path.matches(directory + "/test_\\d+\\.jpg"));
@@ -857,7 +854,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：avatar/yyyyMMdd/test_{时间戳+随机数}
         assertTrue(path.matches(directory + "/\\d{8}/test_\\d+"));
@@ -895,7 +891,6 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String path = fileService.generateUploadPath(name, directory);
-
         // 断言
         // 格式为：yyyyMMdd/{时间戳+随机数}/test.jpg
         assertTrue(path.matches("\\d{8}/\\d+/test\\.jpg"));
@@ -924,7 +919,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             }
 
         };
-        // mock Master 文件客户端：上传时校验此前只读取了头部，并读取上传的完整内容
+        // mock 方法（Master 文件客户端）：上传时校验此前只读取了头部，并读取上传的完整内容
         FileClient client = mock(FileClient.class);
         when(fileConfigService.getMasterFileClient()).thenReturn(client);
         when(client.getId()).thenReturn(10L);
@@ -933,19 +928,18 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         when(client.upload(any(InputStream.class), eq((long) content.length),
                 argThat(path -> path.matches("\\d{8}/\\d+/大文件\\.jpg")), eq("image/jpeg"))).thenAnswer(invocation -> {
             readBeforeUpload.set(readCount.get());
-            uploaded.set(invocation.<InputStream>getArgument(0).readAllBytes());
+            uploaded.set(IoUtil.readBytes(invocation.<InputStream>getArgument(0), false));
             return "https://www.iocoder.cn/大文件.jpg";
         });
 
         // 调用
         String url = fileService.createFile(source, content.length, "大文件.jpg", null, "text/plain");
-
         // 断言：上传前只读取了有限的头部，上传内容完整且头部未丢失；不走字节数组上传
         assertEquals("https://www.iocoder.cn/大文件.jpg", url);
         assertTrue(readBeforeUpload.get() < content.length / 2, "上传前不应整体读取文件：" + readBeforeUpload.get());
         assertArrayEquals(content, uploaded.get());
         verify(client, never()).upload(any(byte[].class), anyString(), anyString());
-        // 校验数据：类型以实际内容为准，不信任传入的 type
+        // 断言：类型以实际内容为准，不信任传入的 type
         FileDO file = fileMapper.selectOne(FileDO::getUrl, url);
         assertEquals(10L, file.getConfigId());
         assertEquals("image/jpeg", file.getType());
@@ -956,7 +950,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
     public void testCreateFileStream_nameEmpty() throws Exception {
         // 准备参数
         byte[] content = ResourceUtil.readBytes("file/erweima.jpg");
-        // mock Master 文件客户端
+        // mock 方法（Master 文件客户端）
         FileClient client = mock(FileClient.class);
         when(fileConfigService.getMasterFileClient()).thenReturn(client);
         when(client.getId()).thenReturn(10L);
@@ -964,13 +958,12 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         when(client.upload(any(InputStream.class), eq((long) content.length), argThat(path -> path.matches(
                 "\\d{8}/\\d+/6318848e882d8a7e7e82789d87608f684ee52d41966bfc8cad3ce15aad2b970e\\.jpg")),
                 eq("image/jpeg"))).thenAnswer(invocation -> {
-            uploaded.set(invocation.<InputStream>getArgument(0).readAllBytes());
+            uploaded.set(IoUtil.readBytes(invocation.<InputStream>getArgument(0), false));
             return "https://www.iocoder.cn/sha256.jpg";
         });
 
         // 调用：与字节数组入口一致，name 为空时按内容摘要命名
         String url = fileService.createFile(new ByteArrayInputStream(content), content.length, null, null, null);
-
         // 断言
         assertEquals("https://www.iocoder.cn/sha256.jpg", url);
         assertArrayEquals(content, uploaded.get());
@@ -986,7 +979,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             // 调用，并断言异常
             assertServiceException(() -> fileService.createFile(new ByteArrayInputStream(content), content.length,
                     "头像.jpg", null, "image/jpeg"), FILE_TYPE_NOT_ALLOWED);
-            // 断言未上传文件、未保存记录
+            // 断言：未上传文件、未保存记录
             verifyNoInteractions(fileConfigService);
             assertEquals(0L, fileMapper.selectCount());
         }
@@ -999,7 +992,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
                 "头像.jpg", null, null), FILE_IS_EMPTY);
         assertServiceException(() -> fileService.createFile(new ByteArrayInputStream(new byte[0]), 10,
                 "头像.jpg", null, null), FILE_IS_EMPTY);
-        // 校验调用
+        // 断言：未调用文件存储器
         verifyNoInteractions(fileConfigService);
     }
 
@@ -1007,7 +1000,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
     public void testCreateFileStream_uploadFailed() throws Exception {
         // 准备参数
         byte[] content = ResourceUtil.readBytes("file/erweima.jpg");
-        // mock 上传失败
+        // mock 方法（上传失败）
         FileClient client = mock(FileClient.class);
         when(fileConfigService.getMasterFileClient()).thenReturn(client);
         when(client.upload(any(InputStream.class), anyLong(), anyString(), anyString()))
@@ -1016,7 +1009,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertThrows(IOException.class, () -> fileService.createFile(new ByteArrayInputStream(content),
                 content.length, "test.jpg", null, null));
-        // 断言未保存记录
+        // 断言：未保存记录
         assertEquals(0L, fileMapper.selectCount());
     }
 
@@ -1031,7 +1024,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言：直接返回客户端的文件流，不读取整个内容
         assertSame(content, fileService.getFileStream(10L, "tudou.jpg"));
         verify(client, never()).getContent(anyString());
-        // 路径不合法
+        // 调用，并断言异常：路径不合法
         assertServiceException(() -> fileService.getFileStream(10L, "../tudou.jpg"), FILE_PATH_INVALID);
     }
 

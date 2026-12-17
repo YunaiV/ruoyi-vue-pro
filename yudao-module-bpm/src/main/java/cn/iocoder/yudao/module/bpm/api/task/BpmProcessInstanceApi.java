@@ -13,7 +13,7 @@ import java.util.Map;
 public interface BpmProcessInstanceApi {
 
     /**
-     * 创建流程实例（提供给内部）
+     * 发起流程实例（提供给内部）
      *
      * @param userId 用户编号
      * @param reqDTO 创建信息

@@ -17,7 +17,6 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
@@ -68,8 +67,8 @@ public class AiWorkflowConditionNodeHandler implements AiWorkflowNodeHandler {
                 // 1.1 计算左值、右值（整串只是一个引用时保留原始类型），比较
                 JSONObject condition = (JSONObject) conditionItem;
                 Object left = evaluate(condition.getString(CONFIG_CONDITION_LEFT), context.getState());
-                Object right = condition.get(CONFIG_CONDITION_RIGHT) instanceof String rightText
-                        ? evaluate(rightText, context.getState()) : null;
+                Object right = condition.get(CONFIG_CONDITION_RIGHT) instanceof String
+                        ? evaluate(((String) condition.get(CONFIG_CONDITION_RIGHT)), context.getState()) : null;
                 String operator = condition.getString(CONFIG_CONDITION_OPERATOR);
                 boolean result = compare(left, operator, right);
                 Map<String, Object> conditionResult = new LinkedHashMap<>();
@@ -119,20 +118,34 @@ public class AiWorkflowConditionNodeHandler implements AiWorkflowNodeHandler {
         if (operatorEnum == null) {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "不支持的比较方式(" + operator + ")");
         }
-        return switch (operatorEnum) {
-            case EQ -> isEqual(left, right);
-            case NE -> !isEqual(left, right);
-            case GT -> compareNumber(left, operator, right) > 0;
-            case GTE -> compareNumber(left, operator, right) >= 0;
-            case LT -> compareNumber(left, operator, right) < 0;
-            case LTE -> compareNumber(left, operator, right) <= 0;
-            case CONTAINS -> contains(left, right);
-            case NOT_CONTAINS -> !contains(left, right);
-            case STARTS_WITH -> formatValue(left).startsWith(formatValue(right));
-            case ENDS_WITH -> formatValue(left).endsWith(formatValue(right));
-            case EMPTY -> ObjUtil.isEmpty(left);
-            case NOT_EMPTY -> ObjUtil.isNotEmpty(left);
-        };
+        switch (operatorEnum) {
+            case EQ:
+                return isEqual(left, right);
+            case NE:
+                return !isEqual(left, right);
+            case GT:
+                return compareNumber(left, operator, right) > 0;
+            case GTE:
+                return compareNumber(left, operator, right) >= 0;
+            case LT:
+                return compareNumber(left, operator, right) < 0;
+            case LTE:
+                return compareNumber(left, operator, right) <= 0;
+            case CONTAINS:
+                return contains(left, right);
+            case NOT_CONTAINS:
+                return !contains(left, right);
+            case STARTS_WITH:
+                return formatValue(left).startsWith(formatValue(right));
+            case ENDS_WITH:
+                return formatValue(left).endsWith(formatValue(right));
+            case EMPTY:
+                return ObjUtil.isEmpty(left);
+            case NOT_EMPTY:
+                return ObjUtil.isNotEmpty(left);
+            default:
+                throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "不支持的比较方式(" + operator + ")");
+        }
     }
 
     /**
@@ -144,7 +157,7 @@ public class AiWorkflowConditionNodeHandler implements AiWorkflowNodeHandler {
         if (leftNumber != null && rightNumber != null) {
             return leftNumber.compareTo(rightNumber) == 0;
         }
-        return Objects.equals(formatValue(left), formatValue(right));
+        return ObjUtil.equals(formatValue(left), formatValue(right));
     }
 
     /**
@@ -168,7 +181,8 @@ public class AiWorkflowConditionNodeHandler implements AiWorkflowNodeHandler {
      */
     private static boolean contains(Object left, Object right) {
         String rightText = formatValue(right);
-        if (left instanceof Collection<?> collection) {
+        if (left instanceof Collection<?>) {
+            Collection<?> collection = (Collection<?>) left;
             return collection.stream().anyMatch(item -> formatValue(item).equals(rightText));
         }
         return formatValue(left).contains(rightText);

@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * OAuth2 刷新令牌
+ * OAuth2 刷新令牌 DO
  *
  * @author 芋道源码
  */
@@ -23,7 +23,7 @@ import java.util.List;
 public class OAuth2RefreshTokenDO extends TenantBaseDO {
 
     /**
-     * 编号，数据库字典
+     * 编号，数据库自增
      */
     private Long id;
     /**
@@ -43,7 +43,7 @@ public class OAuth2RefreshTokenDO extends TenantBaseDO {
     /**
      * 客户端编号
      *
-     * 关联 {@link OAuth2ClientDO#getId()}
+     * 关联 {@link OAuth2ClientDO#getClientId()}
      */
     private String clientId;
     /**

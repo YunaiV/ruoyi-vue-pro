@@ -20,7 +20,7 @@ public interface ApiAccessLogService {
     void createApiAccessLog(ApiAccessLogCreateReqDTO createReqDTO);
 
     /**
-     * 获得 API 访问日志
+     * 查询 API 访问日志
      *
      * @param id 编号
      * @return API 访问日志
@@ -28,7 +28,7 @@ public interface ApiAccessLogService {
     ApiAccessLogDO getApiAccessLog(Long id);
 
     /**
-     * 获得 API 访问日志分页
+     * 查询 API 访问日志分页
      *
      * @param pageReqVO 分页查询
      * @return API 访问日志分页
@@ -40,6 +40,7 @@ public interface ApiAccessLogService {
      *
      * @param exceedDay   超过多少天就进行清理
      * @param deleteLimit 清理的间隔条数
+     * @return 删除条数
      */
     Integer cleanApiAccessLog(Integer exceedDay, Integer deleteLimit);
 

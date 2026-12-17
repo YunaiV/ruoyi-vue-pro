@@ -43,7 +43,7 @@ public interface BpmTaskUpdateService {
     /**
      * 将指定流程实例的、进行中的流程任务，移动到结束节点
      *
-     * @param processInstanceId 流程编号
+     * @param processInstanceId 流程实例编号
      * @param reason 原因
      */
     void moveTaskToEnd(String processInstanceId, String reason);
@@ -52,7 +52,7 @@ public interface BpmTaskUpdateService {
      * 将任务退回到指定的 targetDefinitionKey 位置
      *
      * @param userId 用户编号
-     * @param reqVO  退回的任务key和当前所在的任务ID
+     * @param reqVO  退回请求，包括当前任务编号、退回的目标任务 Key
      */
     void returnTask(Long userId, BpmTaskReturnReqVO reqVO);
 
@@ -68,23 +68,23 @@ public interface BpmTaskUpdateService {
      * 将指定任务委派给其他人处理，等接收人处理后再回到原审批人手中审批
      *
      * @param userId 用户编号
-     * @param reqVO  被委派人和被委派的任务编号理由参数
+     * @param reqVO  委派请求，包括任务编号、被委派人、委派理由
      */
     void delegateTask(Long userId, BpmTaskDelegateReqVO reqVO);
 
     /**
-     * 任务加签
+     * 加签任务
      *
-     * @param userId 被加签的用户和任务 ID，加签类型
-     * @param reqVO  当前用户 ID
+     * @param userId 当前用户编号
+     * @param reqVO  加签请求，包括任务编号、被加签的用户、加签类型
      */
     void createSignTask(Long userId, BpmTaskSignCreateReqVO reqVO);
 
     /**
-     * 任务减签
+     * 减签任务
      *
-     * @param userId 当前用户ID
-     * @param reqVO  被减签的任务 ID，理由
+     * @param userId 当前用户编号
+     * @param reqVO  减签请求，包括被减签的任务编号、理由
      */
     void deleteSignTask(Long userId, BpmTaskSignDeleteReqVO reqVO);
 
@@ -92,7 +92,7 @@ public interface BpmTaskUpdateService {
      * 抄送任务
      *
      * @param userId 用户编号
-     * @param reqVO  通过请求
+     * @param reqVO  抄送请求
      */
     void copyTask(Long userId, @Valid BpmTaskCopyReqVO reqVO);
 
@@ -142,7 +142,7 @@ public interface BpmTaskUpdateService {
     /**
      * 处理 Task 审批超时事件，可能会处理多个当前审批中的任务
      *
-     * @param processInstanceId 流程示例编号
+     * @param processInstanceId 流程实例编号
      * @param taskDefineKey     任务 Key
      * @param handlerType       处理类型，参见 {@link BpmUserTaskTimeoutHandlerTypeEnum}
      */
@@ -151,7 +151,7 @@ public interface BpmTaskUpdateService {
     /**
      * 处理 ChildProcess 子流程的审批超时事件
      *
-     * @param processInstanceId 流程示例编号
+     * @param processInstanceId 流程实例编号
      * @param taskDefineKey     任务 Key
      */
     void processChildProcessTimeout(String processInstanceId, String taskDefineKey);
@@ -162,7 +162,7 @@ public interface BpmTaskUpdateService {
      * 1. Simple 模型 HTTP 回调请求触发器节点的回调，触发流程继续执行
      * 2. Simple 模型延迟器节点，到时触发流程继续执行
      *
-     * @param processInstanceId 流程示例编号
+     * @param processInstanceId 流程实例编号
      * @param taskDefineKey     任务 Key
      */
     void triggerTask(String processInstanceId, String taskDefineKey);

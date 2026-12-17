@@ -7,8 +7,6 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 管理后台 - UReport2 报表模板保存 Request VO
- *
  * @author 芋道源码
  */
 @Schema(description = "管理后台 - UReport2 报表模板保存 Request VO")

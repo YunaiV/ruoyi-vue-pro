@@ -2,8 +2,12 @@ package cn.iocoder.yudao.module.ai1.service.creation.video;
 
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.creation.video.vo.AiVideoGenerateReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.creation.video.vo.AiVideoMyPageReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.creation.video.vo.AiVideoPublicPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.creation.video.vo.AiVideoUpdateReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
@@ -19,14 +23,23 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiVideoUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Spy;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -127,6 +140,7 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：不插入
         assertServiceException(() -> videoService.generateVideo(USER_ID, reqVO), VIDEO_MODEL_TYPE_ERROR);
+        // 断言
         verify(videoMapper, never()).insert(any(AiVideoDO.class));
     }
 
@@ -142,6 +156,7 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> videoService.generateVideo(USER_ID, reqVO), VIDEO_MODEL_PLATFORM_MISMATCH,
                 AiPlatformEnum.MINIMAX.getPlatform(), AiPlatformEnum.ALIBABA.getPlatform());
+        // 断言
         verify(videoMapper, never()).insert(any(AiVideoDO.class));
     }
 
@@ -154,6 +169,7 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：不插入
         assertServiceException(() -> videoService.generateVideo(USER_ID, reqVO), VIDEO_PARAMS_INVALID,
                 "数字人口播、动作模仿目前只支持字节跳动（即梦）的模型");
+        // 断言
         verify(videoMapper, never()).insert(any(AiVideoDO.class));
     }
 
@@ -186,6 +202,7 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：不插入、不提交
         assertServiceException(() -> videoService.generateVideo(USER_ID, reqVO), VIDEO_PARAMS_INVALID, "尾帧必须与首帧一起使用");
+        // 断言
         verify(videoMapper, never()).insert(any(AiVideoDO.class));
     }
 
@@ -265,19 +282,19 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         // 可灵：不提交参考素材
         AiVideoDO kling = new AiVideoDO().setType(AiVideoTypeEnum.GENERATE.getType()).setMode(AiVideoModeEnum.REFERENCE.getMode())
                 .setPlatform(AiPlatformEnum.KLING.getPlatform()).setModel("kling-2.6").setPrompt("海边的日落").setDuration(5)
-                .setInputUrls(Map.of("reference_image", List.of("https://files.example.com/a.png")));
+                .setInputUrls(ImmutableMap.of("reference_image", ImmutableList.of("https://files.example.com/a.png")));
         assertServiceException(() -> videoService.buildVideoSubmitter(kling, new AiModelProviderDO()),
                 VIDEO_PARAMS_INVALID, "模型(kling-2.6)不支持参考图");
         // Veo：只提交参考图
         AiVideoDO veo = veoVideo("veo-3.1-fast-generate-001").setMode(AiVideoModeEnum.REFERENCE.getMode())
-                .setInputUrls(Map.of("reference_audio", List.of("https://files.example.com/v.mp3")));
+                .setInputUrls(ImmutableMap.of("reference_audio", ImmutableList.of("https://files.example.com/v.mp3")));
         assertServiceException(() -> videoService.buildVideoSubmitter(veo, veoProvider(VERTEX_URL)),
                 VIDEO_PARAMS_INVALID, "模型(veo-3.1-fast-generate-001)不支持参考音频");
         // 海螺：只提交 1 张主体参考图
         when(fileApi.presignGetUrlQuietly(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         AiVideoDO hailuo = new AiVideoDO().setType(AiVideoTypeEnum.GENERATE.getType()).setMode(AiVideoModeEnum.REFERENCE.getMode())
                 .setPlatform(AiPlatformEnum.MINIMAX.getPlatform()).setModel("MiniMax-Hailuo-02").setPrompt("海边的日落")
-                .setInputUrls(Map.of("reference_image", List.of("https://files.example.com/a.png", "https://files.example.com/b.png")));
+                .setInputUrls(ImmutableMap.of("reference_image", ImmutableList.of("https://files.example.com/a.png", "https://files.example.com/b.png")));
         assertServiceException(() -> videoService.buildVideoSubmitter(hailuo, new AiModelProviderDO()),
                 VIDEO_PARAMS_INVALID, "模型(MiniMax-Hailuo-02)的主体参考图最多 1 张");
     }
@@ -440,8 +457,10 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
                 .setStatus(AiVideoStatusEnum.SUCCESS.getStatus()).setPublicStatus(true);
         when(videoMapper.selectById(VIDEO_ID)).thenReturn(video);
 
-        // 调用，并断言
-        assertSame(video, videoService.getVideoDetail(VIDEO_ID, USER_ID));
+        // 调用
+        AiVideoDO result = videoService.getVideoDetail(VIDEO_ID, USER_ID);
+        // 断言
+        assertSame(video, result);
     }
 
     @Test
@@ -449,6 +468,7 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> videoService.updateVideo(new AiVideoUpdateReqVO().setId(VIDEO_ID).setPublicStatus(true)),
                 VIDEO_NOT_EXISTS);
+        // 断言
         verify(videoMapper, never()).updateById(any(AiVideoDO.class));
     }
 
@@ -487,6 +507,7 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> videoService.deleteVideoMy(VIDEO_ID, USER_ID), VIDEO_STATUS_NOT_FINISHED);
+        // 断言
         verify(videoMapper, never()).deleteById(any(Long.class));
     }
 
@@ -550,6 +571,118 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<AiVideoDO> captor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoMapper).updateByIdAndStatus(eq(VIDEO_ID), eq(whereStatus), captor.capture());
         return captor.getValue();
+    }
+
+    // ========== 实际数据库 ==========
+
+    /**
+     * 在 H2 中验证 Mapper 的查询条件与条件更新：公开作品过滤、本人分页按类型、超时只处理未结束的
+     *
+     * 外层用例的 Mapper 为 mock，只能核对调用参数；本类从 Service 入口读写真实数据
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @Import(AiVideoServiceImpl.class)
+    class DbTest extends BaseDbUnitTest {
+
+        // 与外层的 mock 同名：本类内是 Spring 容器中的真实实现
+        @Resource
+        private AiVideoServiceImpl videoService;
+        @Resource
+        private AiVideoMapper videoMapper;
+
+        @MockitoBean
+        private AiModelService modelService;
+        @MockitoBean
+        private AiModelProviderService modelProviderService;
+        @MockitoBean
+        private FileApi fileApi;
+
+        @Test
+        public void testGetVideoPublicPage() {
+            // mock 数据：公开已完成的生成、口播各一个；私有已完成、公开已失败各一个
+            AiVideoDO generate = insertVideo(o -> o.setPrompt("海边日落").setPublicStatus(true));
+            AiVideoDO avatar = insertVideo(o -> o.setType(AiVideoTypeEnum.AVATAR.getType()).setPrompt("产品介绍").setPublicStatus(true));
+            insertVideo(o -> o.setPrompt("海边日落私有"));
+            insertVideo(o -> o.setPrompt("海边日落失败").setPublicStatus(true).setStatus(AiVideoStatusEnum.FAIL.getStatus()));
+            // 准备参数
+            AiVideoPublicPageReqVO reqVO = new AiVideoPublicPageReqVO();
+            reqVO.setPrompt("海边");
+
+            // 调用
+            PageResult<AiVideoDO> pageResult = videoService.getVideoPublicPage(reqVO);
+            // 断言：只返回公开且已完成的，按提示词模糊匹配
+            assertEquals(1, pageResult.getTotal());
+            assertEquals(generate.getId(), pageResult.getList().get(0).getId());
+
+            // 准备参数：按类型
+            reqVO = new AiVideoPublicPageReqVO();
+            reqVO.setType(AiVideoTypeEnum.AVATAR.getType());
+
+            // 调用
+            pageResult = videoService.getVideoPublicPage(reqVO);
+            // 断言
+            assertEquals(1, pageResult.getTotal());
+            assertEquals(avatar.getId(), pageResult.getList().get(0).getId());
+        }
+
+        @Test
+        public void testGetVideoMyPage() {
+            // mock 数据：本人的生成（私有）、口播（失败）各一个，他人公开的生成一个
+            AiVideoDO generate = insertVideo(o -> {});
+            insertVideo(o -> o.setType(AiVideoTypeEnum.AVATAR.getType()).setStatus(AiVideoStatusEnum.FAIL.getStatus()));
+            insertVideo(o -> o.setUserId(OTHER_USER_ID).setPublicStatus(true));
+            // 准备参数
+            AiVideoMyPageReqVO reqVO = new AiVideoMyPageReqVO();
+            reqVO.setType(AiVideoTypeEnum.GENERATE.getType());
+
+            // 调用
+            PageResult<AiVideoDO> pageResult = videoService.getVideoMyPage(USER_ID, reqVO);
+            // 断言：只返回本人、该类型的，不限公开、状态
+            assertEquals(1, pageResult.getTotal());
+            assertEquals(generate.getId(), pageResult.getList().get(0).getId());
+
+            // 调用：不传类型
+            pageResult = videoService.getVideoMyPage(USER_ID, new AiVideoMyPageReqVO());
+            // 断言：返回本人全部
+            assertEquals(2, pageResult.getTotal());
+        }
+
+        @Test
+        public void testTimeoutVideo() {
+            // mock 数据：超时的待处理、生成中、转存中、已完成各一个，未超时的生成中一个
+            LocalDateTime expiredTime = LocalDateTime.now().minusMinutes(AiVideoServiceImpl.TIMEOUT_MINUTES + 1);
+            AiVideoDO pending = insertVideo(o -> o.setStatus(AiVideoStatusEnum.PENDING.getStatus()).setCreateTime(expiredTime));
+            AiVideoDO inProgress = insertVideo(o -> o.setStatus(AiVideoStatusEnum.IN_PROGRESS.getStatus()).setCreateTime(expiredTime));
+            AiVideoDO saving = insertVideo(o -> o.setStatus(AiVideoStatusEnum.SAVING.getStatus()).setCreateTime(expiredTime));
+            AiVideoDO success = insertVideo(o -> o.setCreateTime(expiredTime));
+            AiVideoDO recent = insertVideo(o -> o.setStatus(AiVideoStatusEnum.IN_PROGRESS.getStatus()));
+
+            // 调用
+            int count = videoService.timeoutVideo();
+            // 断言：只有超时且未结束的置为已失败
+            assertEquals(3, count);
+            for (AiVideoDO video : Arrays.asList(pending, inProgress, saving)) {
+                AiVideoDO dbVideo = videoMapper.selectById(video.getId());
+                assertEquals(AiVideoStatusEnum.FAIL.getStatus(), dbVideo.getStatus());
+                assertEquals("任务超时", dbVideo.getErrorMessage());
+            }
+            assertEquals(AiVideoStatusEnum.SUCCESS.getStatus(), videoMapper.selectById(success.getId()).getStatus());
+            assertEquals(AiVideoStatusEnum.IN_PROGRESS.getStatus(), videoMapper.selectById(recent.getId()).getStatus());
+        }
+
+        /**
+         * 插入视频：默认本人、视频生成、已完成、私有
+         */
+        private AiVideoDO insertVideo(Consumer<AiVideoDO> consumer) {
+            AiVideoDO video = new AiVideoDO().setUserId(USER_ID).setType(AiVideoTypeEnum.GENERATE.getType())
+                    .setModelId(MODEL_ID).setProviderId(PROVIDER_ID).setModel("veo-3").setPrompt("海边日落")
+                    .setStatus(AiVideoStatusEnum.SUCCESS.getStatus()).setPublicStatus(false);
+            consumer.accept(video);
+            videoMapper.insert(video);
+            return video;
+        }
+
     }
 
 }

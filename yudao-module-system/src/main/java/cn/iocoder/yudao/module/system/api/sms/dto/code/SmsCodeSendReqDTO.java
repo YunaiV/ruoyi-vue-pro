@@ -24,6 +24,8 @@ public class SmsCodeSendReqDTO {
     private String mobile;
     /**
      * 发送场景
+     *
+     * 枚举 {@link SmsSceneEnum}
      */
     @NotNull(message = "发送场景不能为空")
     @InEnum(SmsSceneEnum.class)

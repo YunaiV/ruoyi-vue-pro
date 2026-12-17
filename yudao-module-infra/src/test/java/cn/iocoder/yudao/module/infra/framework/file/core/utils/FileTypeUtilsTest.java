@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.utils;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.hutool.core.util.StrUtil;
 import org.apache.tika.Tika;
 import org.apache.tika.detect.CompositeDetector;
 import org.apache.tika.detect.Detector;
@@ -23,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link FileTypeUtils} 的单元测试
+ *
+ * @author 芋道源码
  */
 public class FileTypeUtilsTest {
 
@@ -34,7 +38,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "中文 100%+文件.txt", content);
-
         // 断言
         assertEquals("attachment;filename=\"__ 100%+__.txt\";"
                 + "filename*=UTF-8''%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.txt",
@@ -53,15 +56,14 @@ public class FileTypeUtilsTest {
 
         // 调用
         String type = FileTypeUtils.getMineType(input, "二维码.jpg");
-
         // 断言：按文件头部识别类型，探测后流回到起点，后续读取得到完整内容
         assertEquals("image/jpeg", type);
-        assertArrayEquals(content, input.readAllBytes());
+        assertArrayEquals(content, IoUtil.readBytes(input, false));
     }
 
     @Test
     public void testGetMineType_streamWithoutMarkRejected() {
-        // 不支持 mark / reset 的流会在探测时吞掉头部，直接拒绝
+        // 准备参数：不支持 mark / reset 的流会在探测时吞掉头部，直接拒绝
         InputStream input = new InputStream() {
 
             @Override
@@ -71,6 +73,7 @@ public class FileTypeUtilsTest {
 
         };
 
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> FileTypeUtils.getMineType(input, "a.txt"));
     }
 
@@ -158,7 +161,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "二维码.jpg", new ByteArrayInputStream(content));
-
         // 断言：普通位图 inline 展示，不加沙箱，非 ASCII 文件名编码，正文完整
         assertEquals("image/jpeg", response.getContentType());
         assertEquals("inline;filename=\"___.jpg\";filename*=UTF-8''%E4%BA%8C%E7%BB%B4%E7%A0%81.jpg",
@@ -177,7 +179,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "演示.mp4", new ByteArrayInputStream(content));
-
         // 断言：流式输出完整正文；长度未知且不支持 Range，不声明 Content-Length / Accept-Ranges
         assertEquals("video/mp4", response.getContentType());
         assertTrue(response.getHeader("Content-Disposition").startsWith("attachment;"));
@@ -202,7 +203,6 @@ public class FileTypeUtilsTest {
 
             // 调用
             FileTypeUtils.writeAttachment(response, document[0], new ByteArrayInputStream(content));
-
             // 断言：保留原类型，直接打开时按附件下载，嵌入时按沙箱执行，正文完整
             assertEquals(document[2], response.getContentType());
             assertEquals(document[3], response.getHeader("Content-Disposition"));
@@ -216,7 +216,7 @@ public class FileTypeUtilsTest {
     public void testWriteAttachment_streamFakeImageNameDetectContent() throws Exception {
         // 准备参数：SVG 内容伪装成 png 文件名，正文超过探测上限，且文件流不支持 mark / reset
         MockHttpServletResponse response = new MockHttpServletResponse();
-        byte[] content = ("<svg xmlns=\"http://www.w3.org/2000/svg\"><desc>" + "a".repeat(512 * 1024)
+        byte[] content = ("<svg xmlns=\"http://www.w3.org/2000/svg\"><desc>" + StrUtil.repeat('a', 512 * 1024)
                 + "</desc><script>alert(1)</script></svg>").getBytes(StandardCharsets.UTF_8);
         InputStream input = new FilterInputStream(new ByteArrayInputStream(content)) {
 
@@ -229,7 +229,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "图标.png", input);
-
         // 断言：以内容识别的 SVG 类型为准，按附件下载；两次探测都不吞掉头部，正文完整
         assertEquals("image/svg+xml", response.getContentType());
         assertEquals("attachment;filename=\"__.png\";filename*=UTF-8''%E5%9B%BE%E6%A0%87.png",
@@ -247,7 +246,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "test.ppj", new ByteArrayInputStream(content));
-
         // 断言：仅按内容识别为 XML 时以内容为准，不按图片 inline
         assertEquals("application/xml", response.getContentType());
         assertEquals("attachment;filename=\"test.ppj\";filename*=UTF-8''test.ppj",
@@ -265,7 +263,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "头像.jpg", content);
-
         // 断言：普通位图保持 inline，可直接预览
         assertEquals("image/jpeg", response.getContentType());
         assertEquals("inline;filename=\"__.jpg\";filename*=UTF-8''%E5%A4%B4%E5%83%8F.jpg",
@@ -291,7 +288,6 @@ public class FileTypeUtilsTest {
 
             // 调用
             FileTypeUtils.writeAttachment(response, document[0], content);
-
             // 断言：保留原类型，直接打开时按附件下载，嵌入时按沙箱执行
             assertEquals(document[2], response.getContentType());
             assertEquals(document[3], response.getHeader("Content-Disposition"));
@@ -310,7 +306,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "图标.png", content);
-
         // 断言：以内容识别的 SVG 类型为准，按附件下载
         assertEquals("image/svg+xml", response.getContentType());
         assertEquals("attachment;filename=\"__.png\";filename*=UTF-8''%E5%9B%BE%E6%A0%87.png",
@@ -327,7 +322,6 @@ public class FileTypeUtilsTest {
 
         // 调用
         FileTypeUtils.writeAttachment(response, "test.ppj", content);
-
         // 断言：仅按内容识别为 XML 时以内容为准，不按图片 inline
         assertEquals("application/xml", response.getContentType());
         assertEquals("attachment;filename=\"test.ppj\";filename*=UTF-8''test.ppj",

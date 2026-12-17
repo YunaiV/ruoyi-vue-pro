@@ -6,7 +6,9 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxInstanceDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxWorkspaceBO;
 
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +62,32 @@ public interface AiSandboxInstanceService {
      * @param runtime 运行信息
      */
     void updateSandboxActiveTime(AiSandboxRuntimeBO runtime);
+
+    /**
+     * 获得会话的工作目录，供会话的「工作空间」读写文件；只校验目录，不启动容器
+     *
+     * 1. 会话还没有使用过沙箱（没有关联实例）、或共享实例里本会话的子目录还没有创建：
+     *    create 为 false 时返回 null；为 true 时按 Agent 的沙箱配置分配实例（同 {@link #ensureSandboxInitialized}）、补建子目录
+     * 2. 已关联实例：校验实例目录仍然可用
+     *
+     * create 为 true 时调用方需保证同一会话串行，且在会话的租户上下文中调用
+     *
+     * @param session 会话
+     * @param agent   Agent；只在需要分配实例时使用，可为空
+     * @param create  没有工作目录时是否创建
+     * @return 工作目录；没有且不创建时返回 null
+     * @throws cn.iocoder.yudao.framework.common.exception.ServiceException
+     *         工作目录不可用（Agent 没有开启沙箱、无权、目录已清理或当前节点访问不到等）
+     */
+    AiSandboxWorkspaceBO getSessionWorkspace(AiSessionDO session, AiAgentDO agent, boolean create);
+
+    /**
+     * 把工作目录里新建的目录、文件交给容器用户，沙箱里的命令才能改写；JVM 不是以 root 运行时容器用户与 JVM 相同，不需要处理。
+     * 失败时只记录日志
+     *
+     * @param path 宿主侧的目录或文件
+     */
+    void grantSandboxWorkspacePath(Path path);
 
     /**
      * 获得沙箱实例分页

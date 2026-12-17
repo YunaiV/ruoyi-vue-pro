@@ -46,7 +46,7 @@ public class BpmCommentController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/list-by-process-instance-id")
-    @Operation(summary = "获得指定流程实例的评论列表")
+    @Operation(summary = "查询指定流程实例的评论列表")
     @Parameter(name = "processInstanceId", description = "流程实例的编号", required = true)
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<List<BpmCommentRespVO>> getCommentListByProcessInstanceId(
@@ -71,7 +71,7 @@ public class BpmCommentController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建流程评论")
+    @Operation(summary = "新增流程评论")
     @PreAuthorize("@ss.hasPermission('bpm:task:update')")
     public CommonResult<Boolean> createComment(@Valid @RequestBody BpmCommentCreateReqVO reqVO) {
         commentService.createComment(reqVO);

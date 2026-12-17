@@ -285,9 +285,11 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         assertEquals(AJ_SHARE_LINK_INVALID.getCode().intValue(), missing.getIntValue("code"), missing.toJSONString());
         verify(shareAccessService, never()).validateDocumentAccess(isNull());
         verifyNoInteractions(documentService, reportService);
-        // 默认请求头
-        // 调用，并断言：默认请求头携带令牌时通过
-        assertEquals(0, perform(defaultMvc, get(API_PREFIX + "/document").header("Aj-Share-Token", "good-token")).getIntValue("code"));
+
+        // 调用：默认请求头携带令牌
+        int code = perform(defaultMvc, get(API_PREFIX + "/document").header("Aj-Share-Token", "good-token")).getIntValue("code");
+        // 断言：通过
+        assertEquals(0, code);
         verify(shareAccessService).validateDocumentAccess("good-token");
 
         // 配置了其他请求头：按配置的请求头取令牌，默认请求头不再生效
@@ -570,6 +572,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：两个打印接口都只认 print 类型的令牌
         assertServiceException(() -> controller.getPrint("excel-token"), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.getPrintData("excel-token", printReq()), AJ_SHARE_LINK_INVALID);
+        // 断言
         verify(shareAccessService, times(2)).validateAccess("excel-token", "print");
         verify(shareAccessService, never()).validateDocumentAccess("excel-token"); // 不会退而求其次按别的类型放行
 
@@ -590,7 +593,6 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
 
         // 调用
         AjSharePrintRespVO resp = controller.getPrint("print-token").getData();
-
         // 断言：模板编号只取自校验令牌时确认的报表；返回名称、固定类型 print、版式内容和是否关联数据集，不含数据集编码、编号、备注
         assertEquals("发货单", resp.getReportName());
         assertEquals("print", resp.getReportType());
@@ -622,7 +624,6 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         AjSharePrintReqVO reqVO = printReq();
         assertSame(rows, controller.getPrintData("print-token", reqVO).getData());
         assertTrue(controller.getPrintData("print-token", null).getData().isEmpty());
-
         // 断言：模板编号只取自校验令牌时确认的报表，在分享所属的租户下执行
         assertEquals(Arrays.asList(SHARE_TENANT_ID, SHARE_TENANT_ID), tenantIdsInGate);
         verify(printService, never()).getPrintDataForShare(eq(99L), any());

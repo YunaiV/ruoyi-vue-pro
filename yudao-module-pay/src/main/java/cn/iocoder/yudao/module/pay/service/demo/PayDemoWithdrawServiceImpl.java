@@ -134,8 +134,8 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
     }
 
     @Override
-    public PageResult<PayDemoWithdrawDO> getDemoWithdrawPage(PageParam pageVO) {
-        return demoTransferMapper.selectPage(pageVO);
+    public PageResult<PayDemoWithdrawDO> getDemoWithdrawPage(PageParam pageReqVO) {
+        return demoTransferMapper.selectPage(pageReqVO);
     }
 
     @Override

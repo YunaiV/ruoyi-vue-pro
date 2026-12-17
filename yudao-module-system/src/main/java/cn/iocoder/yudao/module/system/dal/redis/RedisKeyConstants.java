@@ -79,7 +79,7 @@ public interface RedisKeyConstants {
      * 站内信模版的缓存
      * <p>
      * KEY 格式：notify_template:{code}
-     * VALUE 数据格式：String 模版信息
+     * VALUE 数据类型：String 模版信息
      */
     String NOTIFY_TEMPLATE = "notify_template";
 
@@ -87,7 +87,7 @@ public interface RedisKeyConstants {
      * 邮件账号的缓存
      * <p>
      * KEY 格式：mail_account:{id}
-     * VALUE 数据格式：String 账号信息
+     * VALUE 数据类型：String 账号信息
      */
     String MAIL_ACCOUNT = "mail_account";
 
@@ -95,7 +95,7 @@ public interface RedisKeyConstants {
      * 邮件模版的缓存
      * <p>
      * KEY 格式：mail_template:{code}
-     * VALUE 数据格式：String 模版信息
+     * VALUE 数据类型：String 模版信息
      */
     String MAIL_TEMPLATE = "mail_template";
 
@@ -103,7 +103,7 @@ public interface RedisKeyConstants {
      * 短信模版的缓存
      * <p>
      * KEY 格式：sms_template:{id}
-     * VALUE 数据格式：String 模版信息
+     * VALUE 数据类型：String 模版信息
      */
     String SMS_TEMPLATE = "sms_template";
 
@@ -114,6 +114,7 @@ public interface RedisKeyConstants {
      * VALUE 数据类型：String 已预占的校验次数
      */
     String SMS_CODE_VALIDATE_COUNT = "sms_code_validate_count:%d";
+
     /**
      * 短信验证码 IP 每日发送数量的缓存
      * <p>
@@ -121,6 +122,7 @@ public interface RedisKeyConstants {
      * VALUE 数据类型：String 当日发送数量
      */
     String SMS_CODE_SEND_IP_COUNT = "sms_code_send_ip_count:%s:%s";
+
     /**
      * 短信验证码 IP 每小时发送数量的缓存
      * <p>
@@ -131,9 +133,9 @@ public interface RedisKeyConstants {
 
     /**
      * 小程序订阅模版的缓存
-     *
+     * <p>
      * KEY 格式：wxa_subscribe_template:{userType}
-     * VALUE 数据格式 String, 模版信息
+     * VALUE 数据类型：String 模版信息
      */
     String WXA_SUBSCRIBE_TEMPLATE = "wxa_subscribe_template";
 

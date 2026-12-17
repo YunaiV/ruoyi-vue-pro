@@ -63,7 +63,6 @@ public class AiKeenableWebSearchClientTest {
         // 调用
         AiWebSearchResponse response = buildClient(null).search(new AiWebSearchRequest()
                 .setQuery("  " + QUERY + "  ").setSummary(true).setCount(100));
-
         // 断言：结果
         assertEquals(2L, response.getTotal());
         AiWebSearchResponse.WebPage page = response.getLists().get(0);
@@ -94,7 +93,6 @@ public class AiKeenableWebSearchClientTest {
 
         // 调用
         AiWebSearchResponse response = buildClient(null).search(new AiWebSearchRequest().setQuery(QUERY));
-
         // 断言：不返回 summary，不传 max_results
         assertNull(response.getLists().get(0).getSummary());
         assertFalse(JsonUtils.parseTree(server.lastRequest().body()).has("max_results"));
@@ -107,7 +105,6 @@ public class AiKeenableWebSearchClientTest {
 
         // 调用
         buildClient(null).search(new AiWebSearchRequest().setQuery(QUERY).setCount(0));
-
         // 断言：max_results 不小于 1
         assertEquals(1, JsonUtils.parseTree(server.lastRequest().body()).get("max_results").asInt());
     }
@@ -119,7 +116,6 @@ public class AiKeenableWebSearchClientTest {
 
         // 调用：application.yaml 中的示例 API Key，视为未配置
         AiWebSearchResponse response = buildClient(" sk-xxxx ").search(new AiWebSearchRequest().setQuery(QUERY));
-
         // 断言
         assertEquals(0L, response.getTotal());
         assertEquals("/v1/search/public", server.lastRequest().path());
@@ -133,7 +129,6 @@ public class AiKeenableWebSearchClientTest {
 
         // 调用
         buildClient("keen_test").search(new AiWebSearchRequest().setQuery(QUERY));
-
         // 断言：使用正式接口
         Request request = server.lastRequest();
         assertEquals("/v1/search", request.path());
@@ -151,6 +146,7 @@ public class AiKeenableWebSearchClientTest {
                 () -> buildClient("keen_bad").search(new AiWebSearchRequest().setQuery(QUERY)));
         assertTrue(ex.getMessage().contains("status = 401"));
         assertFalse(ex.getMessage().contains("keen_bad"));
+        // 断言
         assertEquals(1, server.requests().size());
     }
 
@@ -166,6 +162,7 @@ public class AiKeenableWebSearchClientTest {
         assertTrue(ex.getMessage().contains("status = 429, rate limited"));
         assertFalse(ex.getMessage().contains(QUERY));
         assertFalse(ex.getMessage().contains("Rate limit exceeded"));
+        // 断言
         assertEquals(1, server.requests().size());
     }
 
@@ -201,7 +198,6 @@ public class AiKeenableWebSearchClientTest {
 
         // 调用
         AiWebFetchResponse response = buildClient(null).fetch(URL);
-
         // 断言：结果
         assertEquals("页面标题", response.getTitle());
         assertEquals(URL, response.getUrl());
@@ -241,7 +237,6 @@ public class AiKeenableWebSearchClientTest {
         // 调用：未指定平台
         YudaoAiProperties properties = new YudaoAiProperties().setWebSearch(new YudaoAiProperties.WebSearch()
                 .setEnable(true).setApiKey("sk-xxxx"));
-
         // 断言：仍为 DeepSeek
         assertInstanceOf(AiDeepSeekWebSearchClient.class, new AiAutoConfiguration().webSearchClient(properties));
     }
@@ -251,7 +246,6 @@ public class AiKeenableWebSearchClientTest {
         // 调用：显式指定 keenable
         YudaoAiProperties properties = new YudaoAiProperties().setWebSearch(new YudaoAiProperties.WebSearch()
                 .setEnable(true).setPlatform(AiWebSearchPlatformEnum.KEENABLE).setApiKey("sk-xxxx"));
-
         // 断言
         assertInstanceOf(AiKeenableWebSearchClient.class, new AiAutoConfiguration().webSearchClient(properties));
     }

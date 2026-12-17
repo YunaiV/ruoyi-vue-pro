@@ -31,7 +31,7 @@ public interface PayNotifyService {
     int executeNotify() throws InterruptedException;
 
     /**
-     * 获得回调通知
+     * 查询回调通知
      *
      * @param id 编号
      * @return 回调通知
@@ -39,7 +39,7 @@ public interface PayNotifyService {
     PayNotifyTaskDO getNotifyTask(Long id);
 
     /**
-     * 获得回调通知分页
+     * 查询回调通知分页
      *
      * @param pageReqVO 分页查询
      * @return 回调通知分页
@@ -47,7 +47,7 @@ public interface PayNotifyService {
     PageResult<PayNotifyTaskDO> getNotifyTaskPage(PayNotifyTaskPageReqVO pageReqVO);
 
     /**
-     * 获得回调日志列表
+     * 按任务编号查询回调日志列表
      *
      * @param taskId 任务编号
      * @return 日志列表

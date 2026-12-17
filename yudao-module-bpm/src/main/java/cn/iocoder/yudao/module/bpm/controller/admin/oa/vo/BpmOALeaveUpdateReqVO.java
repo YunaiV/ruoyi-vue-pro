@@ -19,7 +19,7 @@ public class BpmOALeaveUpdateReqVO {
     @NotNull(message = "请假表单主键不能为空")
     private Long id;
 
-    @Schema(description = "请假类型-参见 bpm_oa_type 枚举", example = "1")
+    @Schema(description = "请假类型，参见 bpm_oa_leave_type 字典", example = "1")
     private Integer type;
 
     @Schema(description = "原因", example = "阅读芋道源码")

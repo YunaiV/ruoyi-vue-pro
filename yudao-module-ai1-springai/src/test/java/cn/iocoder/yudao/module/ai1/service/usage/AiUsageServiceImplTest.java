@@ -295,6 +295,82 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         assertEquals(3L, list.get(1).getMessageCount());
     }
 
+    /**
+     * 只传起点：与汇总一样单边过滤，不重置为最近 7 天，只返回有数据的时间点
+     */
+    @Test
+    public void testGetUsageTrendList_beginOnly() {
+        // mock 数据
+        mockData();
+
+        // 调用：只传起点
+        AiUsageReqVO reqVO = new AiUsageReqVO();
+        reqVO.setBeginTime(new LocalDateTime[]{LocalDateTime.of(2026, 11, 21, 0, 0, 0), null});
+        List<AiUsageTrendRespVO> list = usageService.getUsageTrendList(reqVO);
+        AiUsageSummaryRespVO summary = usageService.getUsageSummary(reqVO);
+        // 断言：只有起点之后的一天，与汇总一致
+        assertEquals(1, list.size());
+        assertEquals("2026-11-21", list.get(0).getTime());
+        assertEquals(3L, list.get(0).getMessageCount());
+        assertEquals(2L, list.get(0).getRequestCount());
+        assertEquals(summary.getMessageCount(), list.get(0).getMessageCount());
+        assertEquals(summary.getRequestCount(), list.get(0).getRequestCount());
+    }
+
+    /**
+     * 只传终点：与汇总一样单边过滤，不重置为最近 7 天，只返回有数据的时间点
+     */
+    @Test
+    public void testGetUsageTrendList_endOnly() {
+        // mock 数据
+        mockData();
+
+        // 调用：只传终点
+        AiUsageReqVO reqVO = new AiUsageReqVO();
+        reqVO.setBeginTime(new LocalDateTime[]{null, LocalDateTime.of(2026, 11, 20, 23, 59, 59)});
+        List<AiUsageTrendRespVO> list = usageService.getUsageTrendList(reqVO);
+        AiUsageSummaryRespVO summary = usageService.getUsageSummary(reqVO);
+        // 断言：只有终点之前的一天，与汇总一致
+        assertEquals(1, list.size());
+        assertEquals("2026-11-20", list.get(0).getTime());
+        assertEquals(2L, list.get(0).getMessageCount());
+        assertEquals(1L, list.get(0).getRequestCount());
+        assertEquals(30L, list.get(0).getTotalTokens());
+        assertEquals(summary.getMessageCount(), list.get(0).getMessageCount());
+        assertEquals(summary.getRequestCount(), list.get(0).getRequestCount());
+    }
+
+    /**
+     * 两侧都未传：缺省最近 7 天（含今天），结束时间截到微秒；回写的条件与汇总一致
+     */
+    @Test
+    public void testGetUsageTrendList_defaultRange() {
+        // mock 数据：今天零点一条；7 天前一条，不在最近 7 天内
+        LocalDateTime today = getDayBeginTime(LocalDateTime.now());
+        Long session = insertSession(1L, 1L);
+        insertMessage(session, today, 7L);
+        insertMessage(session, today.minusDays(7), 7L);
+        insertLog(1L, session, 1L, 7L, today, 1L, 1L, 2L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 100L);
+        insertLog(1L, session, 1L, 7L, today.minusDays(7), 1L, 1L, 2L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 100L);
+
+        // 调用
+        AiUsageReqVO reqVO = new AiUsageReqVO();
+        List<AiUsageTrendRespVO> list = usageService.getUsageTrendList(reqVO);
+        AiUsageSummaryRespVO summary = usageService.getUsageSummary(reqVO);
+        // 断言：时间范围为最近 7 天，结束时间截到微秒
+        assertEquals(today.minusDays(6), reqVO.getBeginTime()[0]);
+        assertEquals(today.plusDays(1).minusNanos(1000), reqVO.getBeginTime()[1]);
+        // 断言：7 个点连续补零，只有今天有数据，与汇总一致
+        assertEquals(7, list.size());
+        assertEquals(today.minusDays(6).toLocalDate().toString(), list.get(0).getTime());
+        assertEquals(0L, list.get(0).getMessageCount());
+        assertEquals(today.toLocalDate().toString(), list.get(6).getTime());
+        assertEquals(1L, list.get(6).getMessageCount());
+        assertEquals(1L, list.get(6).getRequestCount());
+        assertEquals(1L, summary.getMessageCount());
+        assertEquals(1L, summary.getRequestCount());
+    }
+
     @Test
     public void testGetUsageDetailPage_user() {
         // mock 数据
@@ -402,6 +478,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 断言：成功、失败、取消都计入；只有 Agent 1、2
         assertEquals(2L, summary.getActiveAgentCount());
         assertEquals(4L, summary.getRequestCount());
+
         // 调用：按用户筛选
         reqVO.setUserId(2L);
         assertEquals(1L, usageService.getUsageSummary(reqVO).getActiveAgentCount());
@@ -442,11 +519,11 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         reqVO.setDimension(AiUsageReqVO.DIMENSION_AGENT);
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<AiUsageDetailRespVO> list = usageService.getUsageDetailPage(reqVO).getList();
-        AiUsageDetailRespVO agent1 = list.stream().filter(detail -> detail.getAgentId() == 1L).findFirst().orElseThrow();
+        AiUsageDetailRespVO agent1 = list.stream().filter(detail -> detail.getAgentId() == 1L).findFirst().get();
         assertEquals(2L, agent1.getCacheCoveredRequestCount());
         assertEquals(2L, agent1.getCacheEligibleRequestCount());
         assertEquals(new BigDecimal("26.67"), agent1.getCacheHitRate());
-        AiUsageDetailRespVO agent2 = list.stream().filter(detail -> detail.getAgentId() == 2L).findFirst().orElseThrow();
+        AiUsageDetailRespVO agent2 = list.stream().filter(detail -> detail.getAgentId() == 2L).findFirst().get();
         assertEquals(0L, agent2.getCacheCoveredRequestCount());
         assertEquals(2L, agent2.getCacheEligibleRequestCount());
         assertNull(agent2.getCacheHitRate());
@@ -574,15 +651,30 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUsageMy_invalidParams() {
-        // 调用，并断言：没有用户编号
+        // 调用，并断言异常：没有用户编号
         assertServiceException(() -> usageService.getUsageMy(null, 7), UNAUTHORIZED);
-        // 调用，并断言：天数为空、超出 1 ~ 366
-        assertServiceException(() -> usageService.getUsageMy(1L, null), USAGE_DAYS_INVALID, 366);
-        assertServiceException(() -> usageService.getUsageMy(1L, 0), USAGE_DAYS_INVALID, 366);
-        assertServiceException(() -> usageService.getUsageMy(1L, 367), USAGE_DAYS_INVALID, 366);
-        // 调用，并断言：边界 1、366 可用
-        assertEquals(1, usageService.getUsageMy(1L, 1).getTrends().size());
-        assertEquals(366, usageService.getUsageMy(1L, 366).getTrends().size());
+
+        // 调用，并断言异常：天数为空、小于 1
+        assertServiceException(() -> usageService.getUsageMy(1L, null), USAGE_DAYS_INVALID);
+        assertServiceException(() -> usageService.getUsageMy(1L, 0), USAGE_DAYS_INVALID);
+        assertServiceException(() -> usageService.getUsageMy(1L, -1), USAGE_DAYS_INVALID);
+    }
+
+    /**
+     * 天数不限制上限：补零点数以内按天数返回连续趋势；超过时只返回有数据的时间点
+     */
+    @Test
+    public void testGetUsageMy_noDaysLimit() {
+        // 调用：下限 1 天、超过 366 天、超过 1000 天
+        AiUsageMyRespVO minUsage = usageService.getUsageMy(1L, 1);
+        AiUsageMyRespVO yearUsage = usageService.getUsageMy(1L, 367);
+        AiUsageMyRespVO largeUsage = usageService.getUsageMy(1L, 1001);
+        // 断言：按天数补零；超过补零点数时没有数据则不生成空点
+        assertEquals(1, minUsage.getTrends().size());
+        assertEquals(367, yearUsage.getDays());
+        assertEquals(367, yearUsage.getTrends().size());
+        assertEquals(1001, largeUsage.getDays());
+        assertEquals(0, largeUsage.getTrends().size());
     }
 
     /**
@@ -619,12 +711,12 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         PageResult<AiUsageDetailRespVO> page = usageService.getUsageDetailPage(reqVO);
         // 断言：模型 7 只有用量未知的请求，模型 8 明确为 0
         assertEquals(2L, page.getTotal());
-        AiUsageDetailRespVO model7 = page.getList().stream().filter(o -> o.getModelId() == 7L).findFirst().orElseThrow();
+        AiUsageDetailRespVO model7 = page.getList().stream().filter(o -> o.getModelId() == 7L).findFirst().get();
         assertEquals(1L, model7.getRequestCount());
         assertNull(model7.getInputTokens());
         assertNull(model7.getOutputTokens());
         assertNull(model7.getTotalTokens());
-        AiUsageDetailRespVO model8 = page.getList().stream().filter(o -> o.getModelId() == 8L).findFirst().orElseThrow();
+        AiUsageDetailRespVO model8 = page.getList().stream().filter(o -> o.getModelId() == 8L).findFirst().get();
         assertEquals(0L, model8.getInputTokens());
         assertEquals(0L, model8.getTotalTokens());
     }
