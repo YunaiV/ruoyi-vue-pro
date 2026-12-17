@@ -1,16 +1,13 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.a2a;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import com.alibaba.nacos.api.ai.AiFactory;
 import com.alibaba.nacos.api.ai.AiService;
 import com.alibaba.nacos.api.ai.model.a2a.AgentCardDetailInfo;
-import com.alibaba.nacos.api.ai.model.a2a.AgentInterface;
-import com.fasterxml.jackson.core.type.TypeReference;
-import io.a2a.spec.AgentCard;
-import io.a2a.util.Utils;
+import org.a2aproject.sdk.grpc.utils.JSONRPCUtils;
+import org.a2aproject.sdk.grpc.utils.ProtoUtils;
+import org.a2aproject.sdk.spec.AgentCard;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Properties;
@@ -41,14 +38,7 @@ public class AiA2aNacosCardResolver {
             if (card == null) {
                 throw new IllegalStateException("Nacos 中没有名为 " + config.getAgentName() + " 的 Agent");
             }
-            // 新版注册的 Agent Card 只有 supportedInterfaces：补上 SDK（A2A 0.3）要求的 url
-            if (StrUtil.isBlank(card.getUrl())) {
-                AgentInterface agentInterface = CollUtil.getFirst(card.getSupportedInterfaces());
-                if (agentInterface != null) {
-                    card.setUrl(agentInterface.getUrl());
-                }
-            }
-            return Utils.unmarshalFrom(JsonUtils.toJsonString(card), new TypeReference<AgentCard>() {});
+            return toAgentCard(card);
         } finally {
             try {
                 aiService.shutdown();
@@ -56,6 +46,14 @@ public class AiA2aNacosCardResolver {
                 log.warn("[getAgentCard][Nacos 客户端关闭失败：{}]", e.getMessage());
             }
         }
+    }
+
+    /** 将注册中心的卡片转换为 SDK 使用的协议对象。 */
+    static AgentCard toAgentCard(AgentCardDetailInfo card) throws Exception {
+        // Nacos 返回的卡片可能带注册中心扩展字段，按 SDK 的 Agent Card 解析规则忽略
+        org.a2aproject.sdk.grpc.AgentCard.Builder builder = org.a2aproject.sdk.grpc.AgentCard.newBuilder();
+        JSONRPCUtils.parseJsonString(JsonUtils.toJsonString(card), builder, "", true);
+        return ProtoUtils.FromProto.agentCard(builder);
     }
 
 }

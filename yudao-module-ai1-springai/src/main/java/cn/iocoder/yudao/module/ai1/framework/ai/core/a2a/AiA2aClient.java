@@ -10,34 +10,36 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.enums.agent.AiA2aTypeEnum;
 import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
 import com.google.common.collect.ImmutableList;
-import io.a2a.A2A;
-import io.a2a.client.Client;
-import io.a2a.client.ClientEvent;
-import io.a2a.client.MessageEvent;
-import io.a2a.client.TaskEvent;
-import io.a2a.client.TaskUpdateEvent;
-import io.a2a.client.config.ClientConfig;
-import io.a2a.client.transport.jsonrpc.JSONRPCTransport;
-import io.a2a.client.transport.jsonrpc.JSONRPCTransportConfig;
-import io.a2a.client.transport.spi.interceptors.ClientCallContext;
-import io.a2a.spec.A2AClientError;
-import io.a2a.spec.A2AClientException;
-import io.a2a.spec.AgentCard;
-import io.a2a.spec.Artifact;
-import io.a2a.spec.Message;
-import io.a2a.spec.Part;
-import io.a2a.spec.Task;
-import io.a2a.spec.TaskArtifactUpdateEvent;
-import io.a2a.spec.TaskIdParams;
-import io.a2a.spec.TaskStatus;
-import io.a2a.spec.TaskStatusUpdateEvent;
-import io.a2a.spec.TextPart;
-import io.a2a.spec.UpdateEvent;
+import org.a2aproject.sdk.A2A;
+import org.a2aproject.sdk.client.Client;
+import org.a2aproject.sdk.client.ClientEvent;
+import org.a2aproject.sdk.client.MessageEvent;
+import org.a2aproject.sdk.client.TaskEvent;
+import org.a2aproject.sdk.client.TaskUpdateEvent;
+import org.a2aproject.sdk.client.config.ClientConfig;
+import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransport;
+import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransportConfig;
+import org.a2aproject.sdk.client.transport.spi.interceptors.ClientCallContext;
+import org.a2aproject.sdk.spec.A2AClientError;
+import org.a2aproject.sdk.spec.A2AClientException;
+import org.a2aproject.sdk.spec.AgentCard;
+import org.a2aproject.sdk.spec.AgentInterface;
+import org.a2aproject.sdk.spec.Artifact;
+import org.a2aproject.sdk.spec.Message;
+import org.a2aproject.sdk.spec.Part;
+import org.a2aproject.sdk.spec.Task;
+import org.a2aproject.sdk.spec.TaskArtifactUpdateEvent;
+import org.a2aproject.sdk.spec.CancelTaskParams;
+import org.a2aproject.sdk.spec.TaskStatus;
+import org.a2aproject.sdk.spec.TaskStatusUpdateEvent;
+import org.a2aproject.sdk.spec.TextPart;
+import org.a2aproject.sdk.spec.UpdateEvent;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -48,7 +50,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_A2A_CALL_FAIL;
 
 /**
- * 远端 A2A 智能体的客户端：基于 A2A 官方 Java SDK（io.a2a，A2A 协议 0.3，JSON-RPC 绑定）
+ * 远端 A2A 智能体的客户端：基于 A2A 官方 Java SDK（A2A 协议 1.0，JSON-RPC 绑定）
  *
  * 只做客户端：读取 Agent Card → 发送一条用户消息 → 把远端的回复折算成正文增量。每次调用新建、用完关闭，不缓存连接
  *
@@ -88,6 +90,11 @@ public class AiA2aClient {
                               Consumer<String> deltaConsumer, Runnable activeChecker) {
         // 1. 读取 Agent Card
         AgentCard card = getAgentCard(config);
+        // 只向声明支持 1.0 的 JSON-RPC 接口发送消息，避免将 1.0 请求发到 0.3 地址
+        AgentInterface endpoint = card.supportedInterfaces().stream()
+                .filter(item -> "JSONRPC".equals(item.protocolBinding()) && "1.0".equals(item.protocolVersion()))
+                .findFirst().orElseThrow(() -> exception(AGENT_A2A_CALL_FAIL, "远端未提供 A2A 1.0 JSON-RPC 接口"));
+        card = AgentCard.builder(card).supportedInterfaces(Collections.singletonList(endpoint)).build();
         // 鉴权请求头：读取 Agent Card、发送消息都带上；Nacos 注册中心没有这一项
         Map<String, String> headers = AiA2aTypeEnum.isNacos(config.getType()) ? Collections.emptyMap()
                 : MapUtil.emptyIfNull(config.getAuthHeaders());
@@ -193,8 +200,8 @@ public class AiA2aClient {
             TaskEvent taskEvent = (TaskEvent) event;
             Task task = taskEvent.getTask();
             StringBuilder artifactText = new StringBuilder();
-            CollUtil.emptyIfNull(task.getArtifacts()).forEach(artifact -> artifactText.append(getText(artifact)));
-            collector.onTask(task.getId(), getState(task.getStatus()), getStatusText(task.getStatus()), artifactText.toString());
+            CollUtil.emptyIfNull(task.artifacts()).forEach(artifact -> artifactText.append(getText(artifact)));
+            collector.onTask(task.id(), getState(task.status()), getStatusText(task.status()), artifactText.toString());
             return;
         }
         // 情况三：任务的产物分块、状态更新
@@ -203,10 +210,10 @@ public class AiA2aClient {
             UpdateEvent updateEvent = taskUpdateEvent.getUpdateEvent();
             if (updateEvent instanceof TaskArtifactUpdateEvent) {
                 TaskArtifactUpdateEvent artifactUpdateEvent = (TaskArtifactUpdateEvent) updateEvent;
-                collector.onArtifactUpdate(getText(artifactUpdateEvent.getArtifact()));
+                collector.onArtifactUpdate(getText(artifactUpdateEvent.artifact()));
             } else if (updateEvent instanceof TaskStatusUpdateEvent) {
                 TaskStatusUpdateEvent statusUpdateEvent = (TaskStatusUpdateEvent) updateEvent;
-                collector.onStatusUpdate(getState(statusUpdateEvent.getStatus()), getStatusText(statusUpdateEvent.getStatus()));
+                collector.onStatusUpdate(getState(statusUpdateEvent.status()), getStatusText(statusUpdateEvent.status()));
             }
         }
     }
@@ -215,7 +222,12 @@ public class AiA2aClient {
      * 获得任务状态的取值；没有状态时返回 null
      */
     private static String getState(TaskStatus status) {
-        return status != null && status.state() != null ? status.state().asString() : null;
+        if (status == null || status.state() == null) {
+            return null;
+        }
+        // SDK 1.0 使用 TASK_STATE_INPUT_REQUIRED 等枚举，收集器沿用 input-required 等状态值
+        String state = StrUtil.removePrefix(status.state().name(), "TASK_STATE_");
+        return "UNSPECIFIED".equals(state) ? "unknown" : state.toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
     /**
@@ -229,7 +241,7 @@ public class AiA2aClient {
      * 获得消息的文本；消息为空时返回 null
      */
     private static String getText(Message message) {
-        return message != null ? getText(message.getParts()) : null;
+        return message != null ? getText(message.parts()) : null;
     }
 
     /**
@@ -245,9 +257,9 @@ public class AiA2aClient {
     private static String getText(List<Part<?>> parts) {
         StringBuilder text = new StringBuilder();
         CollUtil.emptyIfNull(parts).forEach(part -> {
-            if (part instanceof TextPart && ((TextPart) part).getText() != null) {
+            if (part instanceof TextPart && ((TextPart) part).text() != null) {
                 TextPart textPart = (TextPart) part;
-                text.append(textPart.getText());
+                text.append(textPart.text());
             }
         });
         return text.toString();
@@ -263,7 +275,7 @@ public class AiA2aClient {
         // 停止生成时线程带着中断标志，先清除再发请求，之后恢复
         boolean interrupted = Thread.interrupted();
         try {
-            client.cancelTask(new TaskIdParams(taskId), callContext);
+            client.cancelTask(new CancelTaskParams(taskId), callContext);
         } catch (Exception e) {
             log.warn("[cancelTaskQuietly][远端任务({}) 取消失败：{}]", taskId, getErrorMessage(e));
         } finally {
