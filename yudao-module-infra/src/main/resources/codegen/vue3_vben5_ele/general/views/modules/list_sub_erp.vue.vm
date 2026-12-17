@@ -5,22 +5,6 @@
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($subIndex))
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
-#set ($inputEnable = false)
-#set ($selectEnable = false)
-#set ($datePickerEnable = false)
-#set ($dictOptionsEnable = false)
-#foreach ($column in $subColumns)
-  #if ($column.listOperation && $column.htmlType == "input")
-    #set ($inputEnable = true)
-  #elseif ($column.listOperation && ($column.htmlType == "select" || $column.htmlType == "radio" || $column.htmlType == "checkbox"))
-    #set ($selectEnable = true)
-    #if ("" != $column.dictType)
-      #set ($dictOptionsEnable = true)
-    #end
-  #elseif ($column.listOperation && $column.htmlType == "datetime")
-    #set ($datePickerEnable = true)
-  #end
-#end
 <script lang="ts" setup>
   import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
@@ -31,9 +15,6 @@
 #end
 
   import { DICT_TYPE } from '@vben/constants';
-#if ($table.templateType == 11 && $dictOptionsEnable)
-  import { getDictOptions } from '@vben/hooks';
-#end
 import { formatDateTime } from '@vben/utils';
 
   import { DictTag } from '#/components/dict-tag';
@@ -43,7 +24,7 @@ import { formatDateTime } from '@vben/utils';
     import { ContentWrap, useVbenModal } from '@vben/common-ui';
     import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
     import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
-    import { ElMessage, ElLoading, ElButton, ElPagination, ElForm, ElFormItem#if ($datePickerEnable), ElDatePicker#end#if ($selectEnable), ElSelect, ElOption#end#if ($inputEnable), ElInput#end } from 'element-plus';
+    import { ElMessage, ElLoading, ElButton, ElPagination } from 'element-plus';
     import { Plus#if ($deleteBatchEnable), Trash2#end } from '@vben/icons';
     import { $t } from '#/locales';
 #else
@@ -52,7 +33,9 @@ import { formatDateTime } from '@vben/utils';
 
 #if ($table.templateType == 11)## erp
     import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${table.moduleName}/${table.businessName}';
-    import { cloneDeep#if ($deleteBatchEnable), isEmpty#end } from '@vben/utils';
+#if ($deleteBatchEnable)
+    import { isEmpty } from '@vben/utils';
+#end
   #else
   #if ($subTable.subJoinMany)## 一对多
   import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
@@ -134,28 +117,10 @@ function handleRowCheckboxChange({
   const total = ref(0) // 列表的总页数
 #end
 #if ($table.templateType == 11)## erp
-  const queryFormRef = ref() // 搜索的表单
   const queryParams = reactive({
       pageNo: 1,
       pageSize: 10,
-      #foreach ($column in $subColumns)
-          #if ($column.listOperation)
-                      $column.javaField: undefined,
-          #end
-      #end
-  })
-
-/** 搜索子表 */
-async function handleQuery() {
-  queryParams.pageNo = 1
-  await handleRefresh()
-}
-
-/** 重置搜索条件 */
-async function handleReset() {
-  queryFormRef.value.resetFields()
-  await handleQuery()
-}
+})
 #end
 /** 刷新子表 */
 async function handleRefresh() {
@@ -171,18 +136,10 @@ async function handleRefresh() {
     }
       ## 特殊：树表专属逻辑（树不需要分页接口）
       #if ($table.templateType == 11)## erp
-        const params = cloneDeep(queryParams) as any;
-          #foreach ($column in $subColumns)
-              #if ($column.listOperation)
-                  #if ($column.htmlType == "datetime" || $column.listOperationCondition == "BETWEEN")
-                    if (params.${column.javaField} && Array.isArray(params.${column.javaField})) {
-                      params.${column.javaField} = (params.${column.javaField} as string[]).join(',');
-                    }
-                  #end
-              #end
-          #end
-        params.${subJoinColumn.javaField} = props.${subJoinColumn.javaField};
-        const data = await get${subSimpleClassName}Page(params)
+        const data = await get${subSimpleClassName}Page({
+          ...queryParams,
+          ${subJoinColumn.javaField}: props.${subJoinColumn.javaField},
+        })
         list.value = data.list
         total.value = data.total
       #else
@@ -230,94 +187,6 @@ onMounted(handleRefresh);
     #if ($table.templateType == 11)## erp
       <FormModal @success="handleRefresh" />
       <div class="h-[600px]">
-        <ContentWrap v-if="!hiddenSearchBar">
-          <!-- 搜索工作栏 -->
-          <ElForm
-              :model="queryParams"
-              ref="queryFormRef"
-              inline
-          >
-              #foreach($column in $subColumns)
-                  #if ($column.listOperation)
-                      #set ($dictType = $column.dictType)
-                      #set ($javaField = $column.javaField)
-                      #set ($javaType = $column.javaType)
-                      #set ($comment = $column.columnComment)
-                      #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                          #set ($dictMethod = "string")
-                      #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                          #set ($dictMethod = "number")
-                      #elseif ($javaType == "String")
-                          #set ($dictMethod = "string")
-                      #elseif ($javaType == "Boolean")
-                          #set ($dictMethod = "boolean")
-                      #end
-                      #if ($column.htmlType == "input")
-                        <ElFormItem label="${comment}">
-                          <ElInput
-                              v-model="queryParams.${javaField}"
-                              placeholder="请输入${comment}"
-                              clearable
-                              @keyup.enter="handleQuery"
-                              class="!w-[240px]"
-                          />
-                        </ElFormItem>
-                      #elseif ($column.htmlType == "select" || $column.htmlType == "radio" || $column.htmlType == "checkbox")
-                        <ElFormItem label="${comment}">
-                          <ElSelect
-                              v-model="queryParams.${javaField}"
-                              placeholder="请选择${comment}"
-                              clearable
-                              class="!w-[240px]"
-                          >
-                              #if ("" != $dictType)## 设置了 dictType 数据字典的情况
-                                <ElOption
-                                    v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
-                                    :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
-                                    :value="dict.value"
-                                    :label="dict.label"
-                                />
-                              #else## 未设置 dictType 数据字典的情况
-                                <ElOption label="请选择字典生成" value="" />
-                              #end
-                          </ElSelect>
-                        </ElFormItem>
-                      #elseif($column.htmlType == "datetime")
-                          #if ($column.listOperationCondition != "BETWEEN")## 非范围
-                            <ElFormItem label="${comment}">
-                              <ElDatePicker
-                                  v-model="queryParams.${javaField}"
-                                  value-format="YYYY-MM-DD"
-                                  placeholder="选择${comment}"
-                                  clearable
-                                  class="!w-[240px]"
-                              />
-                            </ElFormItem>
-                          #else## 范围
-                            <ElFormItem label="${comment}">
-                              <ElDatePicker
-                                  v-model="queryParams.${javaField}"
-                                  type="daterange"
-                                  value-format="YYYY-MM-DD"
-                                  range-separator="至"
-                                  start-placeholder="开始日期"
-                                  end-placeholder="结束日期"
-                                  class="!w-[240px]"
-                              />
-                            </ElFormItem>
-                          #end
-                      #end
-                  #end
-              #end
-            <ElFormItem>
-              <ElButton class="ml-2" @click="handleReset"> 重置 </ElButton>
-              <ElButton class="ml-2" @click="handleQuery" type="primary">
-                搜索
-              </ElButton>
-            </ElFormItem>
-          </ElForm>
-        </ContentWrap>
-
         <!-- 列表 -->
         <ContentWrap title="${table.classComment}">
           <template #extra>
