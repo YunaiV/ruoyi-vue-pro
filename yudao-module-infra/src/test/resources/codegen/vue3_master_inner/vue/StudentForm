@@ -83,7 +83,7 @@ const dialogVisible = ref(false) // 弹窗的是否展示
 const dialogTitle = ref('') // 弹窗的标题
 const formLoading = ref(false) // 表单的加载中：1）修改时的数据加载；2）提交的按钮禁用
 const formType = ref('') // 表单的类型：create - 新增；update - 修改
-const formData = ref({
+const defaultData = {
   id: undefined,
   name: undefined,
   description: undefined,
@@ -93,7 +93,8 @@ const formData = ref({
   avatar: undefined,
   video: '',
   memo: undefined
-})
+}
+const formData = ref({ ...defaultData })
 const formRules = reactive({
   name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
   description: [{ required: true, message: '简介不能为空', trigger: 'blur' }],
@@ -171,17 +172,7 @@ const submitForm = async () => {
 
 /** 重置表单 */
 const resetForm = () => {
-  formData.value = {
-    id: undefined,
-    name: undefined,
-    description: undefined,
-    birthday: undefined,
-    sex: undefined,
-    enabled: undefined,
-    avatar: undefined,
-    video: '',
-    memo: undefined
-  }
+  formData.value = { ...defaultData }
   formRef.value?.resetFields()
 }
 </script>

@@ -173,8 +173,10 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
             assertTrue(list.contains("<VbenVxeTableToolbar"));
             assertTrue(list.contains("</VbenVxeTableToolbar>"));
             assertFalse(list.contains("</TableToolbar>"));
-            assertTrue(list.contains("cloneDeep(queryParams)"));
-            assertTrue(list.matches("(?s).*import\\s*\\{[^}]*\\bcloneDeep\\b[^}]*}\\s*from '@vben/utils'.*"));
+            assertTrue(list.contains("getStudentContactPage({"));
+            assertTrue(list.contains("...queryParams,"));
+            assertTrue(list.contains("studentId: props.studentId"));
+            assertFalse(list.contains("cloneDeep"));
         }
         assertTrue(list.contains("formatDateTime(row."));
         assertTrue(list.matches("(?s).*import\\s*\\{[^}]*\\bformatDateTime\\b[^}]*}\\s*from '@vben/utils'.*"));

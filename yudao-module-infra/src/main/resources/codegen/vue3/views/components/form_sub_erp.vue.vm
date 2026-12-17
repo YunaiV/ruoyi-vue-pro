@@ -124,21 +124,26 @@ const dialogVisible = ref(false) // 弹窗的是否展示
 const dialogTitle = ref('') // 弹窗的标题
 const formLoading = ref(false) // 表单的加载中：1）修改时的数据加载；2）提交的按钮禁用
 const formType = ref('') // 表单的类型：create - 新增；update - 修改
-const formData = ref({
+## 多选框需要独立数组，文件上传组件使用空字符串
+#macro (vue3SubFormDefaultValue $column)#if ($codegenHelper.isLongCollection($column))[] as string[]#elseif ($column.htmlType == "checkbox")[]#elseif ($column.htmlType == "fileUpload")''#{else}undefined#end#end
+#set ($formArrayDefault = false)
 #foreach ($column in $subColumns)
-    #if ($column.createOperation || $column.updateOperation)
-      #if ($codegenHelper.isLongCollection($column))## Long 集合：元素使用字符串，需要声明类型，避免推断为 never[]
-  $column.javaField: [] as string[],
-      #elseif ($column.htmlType == "checkbox")
-  $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## UploadFile 的 modelValue 不允许 undefined，使用空字符串
-  $column.javaField: '',
-      #else
-  $column.javaField: undefined,
-      #end
+    #if (($column.createOperation || $column.updateOperation) && ($column.htmlType == "checkbox" || $codegenHelper.isLongCollection($column)))
+        #set ($formArrayDefault = true)
     #end
 #end
-})
+#if ($formArrayDefault)
+const formData = ref(buildDefaultData())
+#else
+const defaultData = {
+#foreach ($column in $subColumns)
+    #if ($column.createOperation || $column.updateOperation)
+  $column.javaField: #vue3SubFormDefaultValue($column),
+    #end
+#end
+}
+const formData = ref({ ...defaultData })
+#end
 const formRules = reactive({
 #foreach ($column in $subColumns)
     #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
@@ -152,6 +157,19 @@ const formRules = reactive({
 #end
 })
 const formRef = ref() // 表单 Ref
+#if ($formArrayDefault)
+
+/** 构建表单默认值，含数组字段时每次返回新对象 */
+function buildDefaultData() {
+  return {
+#foreach ($column in $subColumns)
+    #if ($column.createOperation || $column.updateOperation)
+    $column.javaField: #vue3SubFormDefaultValue($column),
+    #end
+#end
+  }
+}
+#end
 
 /** 打开弹窗 */
 const open = async (type: string, id?: number, ${subJoinColumn.javaField}?: number) => {
@@ -205,19 +223,11 @@ const submitForm = async () => {
 
 /** 重置表单 */
 const resetForm = () => {
-  formData.value = {
-#foreach ($column in $subColumns)
-  #if ($column.createOperation || $column.updateOperation)
-      #if ($column.htmlType == "checkbox")
-    $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## UploadFile 的 modelValue 不允许 undefined，使用空字符串
-    $column.javaField: '',
-      #else
-    $column.javaField: undefined,
-      #end
-  #end
+#if ($formArrayDefault)
+  formData.value = buildDefaultData()
+#else
+  formData.value = { ...defaultData }
 #end
-  }
   formRef.value?.resetFields()
 }
 </script>
