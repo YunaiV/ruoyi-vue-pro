@@ -105,15 +105,17 @@
         <spring-ai.version>2.1.1-jdk8-preview-20261206</spring-ai.version>
         <spring-ai-alibaba.version>1.1.2.2-jdk8-20261119</spring-ai-alibaba.version>
         <tinyflow.version>1.2.6</tinyflow.version>
-        <!-- https://mvnrepository.com/artifact/com.volcengine/volcengine-java-sdk-ark-runtime -->
-        <!-- 注意：使用 volcengine-java-sdk-ark-runtime 系列（2.0.0 起兼容 Jackson 2.20+ 的 PropertyNamingStrategies），
-             与 TinyFlow 间接依赖的同名构件统一为该版本；不使用 com.volcengine:ark-runtime（0.17.0 仍引用已移除的 SNAKE_CASE） -->
+        <langchain4j.version>1.25.0-jdk8-preview-20261202</langchain4j.version>
+        <agentscope-a2a-sdk.version>2.1.0-jdk8-preview-20261202</agentscope-a2a-sdk.version> <!-- A2A Java SDK 1.5 的 JDK8 版本 -->
+        <jgit.version>5.13.5.202508271544-r</jgit.version> <!-- JDK8 只能使用 5.13.X，6.X 起需要 JDK11 -->
+        <nacos-client.version>3.3.0</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.221</volc-sdk.version>
         <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
         <!-- 注意：显式声明，覆盖 TinyFlow（agents-flex-image-qwen）间接引入的 2.18.2 -->
         <dashscope-sdk.version>2.23.6</dashscope-sdk.version>
+        <langgraph4j.version>1.9.10-jdk8-20261128</langgraph4j.version>
     </properties>
 
     <dependencyManagement>
@@ -927,6 +929,39 @@
                 <artifactId>tinyflow-java-core</artifactId> <!-- AI 工作流 -->
                 <version>${tinyflow.version}</version>
             </dependency>
+            <!-- A2A SDK 的 JSON-RPC 编解码需要 Gson Strictness，Boot 2 默认版本缺少该类 -->
+            <dependency>
+                <groupId>com.google.code.gson</groupId>
+                <artifactId>gson</artifactId>
+                <version>2.15.0</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.iocoder.agentscope</groupId>
+                <artifactId>agentscope-a2a-sdk-java8</artifactId> <!-- AI 远端 A2A 智能体的客户端（LangChain4j 制品），A2A 官方 Java SDK 的 JDK8 版本 -->
+                <version>${agentscope-a2a-sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.eclipse.jgit</groupId>
+                <artifactId>org.eclipse.jgit</artifactId> <!-- AI 技能从 Git 仓库导入 -->
+                <version>${jgit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.nacos</groupId>
+                <artifactId>nacos-client</artifactId> <!-- AI 远端 A2A 智能体的 Nacos 注册中心，按需引入 -->
+                <version>${nacos-client.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.iocoder.langchain4j</groupId>
+                <artifactId>langchain4j-bom</artifactId> <!-- AI Agent 平台（LangChain4j） -->
+                <version>${langchain4j.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tika</groupId>
+                <artifactId>tika-parsers-standard-package</artifactId> <!-- 文件内容的解析 -->
+                <version>${tika-core.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.alibaba</groupId>
                 <artifactId>dashscope-sdk-java</artifactId> <!-- 阿里百炼 DashScope 官方 SDK -->
@@ -957,6 +992,12 @@
                 <artifactId>tencentcloud-sdk-java-tts</artifactId> <!-- 腾讯云语音合成 -->
                 <version>${tencentcloud-sdk.version}</version>
             </dependency>
+            <dependency>
+                <groupId>cn.iocoder.langgraph4j</groupId>
+                <artifactId>langgraph4j-core</artifactId> <!-- AI 工作流图引擎 -->
+                <version>${langgraph4j.version}</version>
+            </dependency>
+
         </dependencies>
     </dependencyManagement>
 

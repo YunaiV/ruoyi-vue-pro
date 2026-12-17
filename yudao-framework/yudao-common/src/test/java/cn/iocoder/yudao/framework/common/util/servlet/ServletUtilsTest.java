@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.io.IOException;
+import java.io.OutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -46,6 +47,22 @@ public class ServletUtilsTest {
         assertEquals("attachment;filename=%E9%94%80%E5%94%AE%E6%8A%A5%E8%A1%A8+2026.pdf",
                 response.contentDispositionOnWrite);
         assertEquals(CONTENT.length, response.contentLengthOnWrite);
+        assertArrayEquals(CONTENT, response.mock.getContentAsByteArray());
+    }
+
+    @Test
+    public void testGetAttachmentOutputStream() throws IOException {
+        // 准备参数
+        RecordingResponse response = new RecordingResponse();
+
+        // 调用：分两次写出，模拟流式输出
+        OutputStream out = ServletUtils.getAttachmentOutputStream(response, "工作空间.zip", "application/octet-stream");
+        out.write(CONTENT, 0, 1);
+        out.write(CONTENT, 1, CONTENT.length - 1);
+        // 断言：写内容时，内容类型、中文附件名已设置；长度未知，不设置内容长度
+        assertEquals("application/octet-stream", response.contentTypeOnWrite);
+        assertEquals("attachment;filename=%E5%B7%A5%E4%BD%9C%E7%A9%BA%E9%97%B4.zip", response.contentDispositionOnWrite);
+        assertNull(response.contentLengthOnWrite);
         assertArrayEquals(CONTENT, response.mock.getContentAsByteArray());
     }
 
