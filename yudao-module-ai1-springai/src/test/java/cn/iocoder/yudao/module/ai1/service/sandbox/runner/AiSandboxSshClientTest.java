@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox.runner;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
@@ -11,17 +12,23 @@ import com.jcraft.jsch.ChannelSftp;
 import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.Session;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -181,6 +188,148 @@ public class AiSandboxSshClientTest extends BaseMockitoUnitTest {
         // 断言：不写入、不清理主机返回的路径
         verify(client, never()).openSftp();
         verify(client, never()).executeQuietly(anyString());
+    }
+
+    @Test
+    public void testIsWindowsTempDirectory() {
+        assertTrue(AiSandboxSshClient.isWindowsTempDirectory("C:\\Users\\张 三\\AppData\\Local\\Temp\\ai1-probe-ab12cd34", "ai1-probe-"));
+        assertTrue(AiSandboxSshClient.isWindowsTempDirectory("D:\\ai1-probe-AB12cd34", "ai1-probe-"));
+        // 非盘符绝对路径、带 . 或 ..、带换行或其它输出、非固定模板的返回值都不接受
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory(null, "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("\\\\server\\share\\ai1-probe-ab12cd34", "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("C:\\Temp\\..\\ai1-probe-ab12cd34", "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("C:\\Temp\\ . \\ai1-probe-ab12cd34", "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("C:/Temp/ai1-probe-ab12cd34", "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("C:\\Temp\\ai1-probe-abc", "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("C:\\Temp\\ai1-probe-ab12cd34\\x", "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("motd\nC:\\Temp\\ai1-probe-ab12cd34", "ai1-probe-"));
+        assertFalse(AiSandboxSshClient.isWindowsTempDirectory("C:\\Temp\\ai1-sandbox-ab12cd34", "ai1-probe-"));
+    }
+
+    @Test
+    public void testBuildPowerShellCommand() {
+        // 准备参数：脚本带中文、单双引号、换行与 cmd 的特殊字符
+        String script = "Write-Output '中文 \"q\" & | % ^'\nexit 3";
+
+        // 调用
+        String command = AiSandboxSshClient.buildPowerShellCommand(script);
+        // 断言：只有固定的参数与 Base64，默认 Shell 是 cmd、PowerShell、bash 时都不需要转义
+        assertTrue(AiSandboxSshClient.isPowerShellCommand(command));
+        String encoded = command.substring(command.lastIndexOf(' ') + 1);
+        assertTrue(encoded.matches("[A-Za-z0-9+/=]+"), encoded);
+        // 断言：解码后是 UTF-8 输出设置加原脚本
+        String decoded = decodePowerShell(command);
+        assertTrue(decoded.contains("[Console]::OutputEncoding"), decoded);
+        assertTrue(decoded.endsWith(script), decoded);
+        assertFalse(AiSandboxSshClient.isPowerShellCommand("uname -s"));
+    }
+
+    @Test
+    public void testQuotePowerShell() {
+        assertEquals("'C:\\a b\\x'", AiSandboxSshClient.quotePowerShell("C:\\a b\\x"));
+        // PowerShell 也把弯引号当作单引号
+        assertEquals("'it''s ‘‘x’’ $a'", AiSandboxSshClient.quotePowerShell("it's ‘x’ $a"));
+    }
+
+    @Test
+    public void testToSftpPath() {
+        assertEquals("/C:/Users/u/Temp/a.txt", AiSandboxSshClient.toSftpPath("C:\\Users\\u\\Temp\\a.txt"));
+        assertEquals("/tmp/ai1-sandbox-ab12cd34/a.txt", AiSandboxSshClient.toSftpPath("/tmp/ai1-sandbox-ab12cd34/a.txt"));
+    }
+
+    @Test
+    public void testDetectWindows() {
+        AiSandboxSshClient client = spy(new AiSandboxSshClient(session, buildConfig(22)));
+        // 情况一：uname 返回 Linux，不再探测 PowerShell
+        doReturn("Linux\n").when(client).execute("uname -s");
+        assertFalse(client.detectWindows());
+        verify(client, never()).execute(argThat(AiSandboxSshClient::isPowerShellCommand));
+        // 情况二：没有 uname（默认 Shell 为 cmd 或 PowerShell），PowerShell 确认是 Windows
+        doThrow(new RuntimeException("'uname' 不是内部或外部命令")).when(client).execute("uname -s");
+        doReturn("Win32NT").when(client).execute(argThat(AiSandboxSshClient::isPowerShellCommand));
+        assertTrue(client.detectWindows());
+        // 情况三：Git Bash 等兼容层的 uname，仍按 Windows 确认
+        doReturn("MINGW64_NT-10.0-19045\n").when(client).execute("uname -s");
+        assertTrue(client.detectWindows());
+        // 情况四：其它类 Unix 系统不按 Windows 处理，测试连接时再要求是 Linux
+        doReturn("Darwin\n").when(client).execute("uname -s");
+        assertFalse(client.detectWindows());
+        // 情况五：两者都无法确认
+        doThrow(new RuntimeException("not found")).when(client).execute("uname -s");
+        doThrow(new RuntimeException("powershell.exe: not found")).when(client).execute(argThat(AiSandboxSshClient::isPowerShellCommand));
+        RuntimeException exception = assertThrows(RuntimeException.class, client::detectWindows);
+        assertTrue(exception.getMessage().contains("需要 Linux（bash）或 Windows（OpenSSH + PowerShell）"), exception.getMessage());
+    }
+
+    @Test
+    public void testProbe_windows() throws Exception {
+        // mock 方法：远端是 Windows，按脚本内容分别返回临时目录、读回 SFTP 写入的内容
+        String directory = "C:\\Users\\张三\\AppData\\Local\\Temp\\ai1-probe-ab12cd34";
+        AiSandboxSshClient client = spy(new AiSandboxSshClient(session, buildConfig(22)));
+        ReflectionTestUtils.setField(client, "windows", true);
+        ChannelSftp sftp = mock(ChannelSftp.class);
+        AtomicReference<String> written = new AtomicReference<>();
+        doAnswer(invocation -> {
+            written.set(IoUtil.readUtf8(invocation.<InputStream>getArgument(0)));
+            return null;
+        }).when(sftp).put(any(InputStream.class), anyString());
+        doReturn(sftp).when(client).openSftp();
+        doAnswer(invocation -> {
+            String script = decodePowerShell(invocation.getArgument(0));
+            return script.contains("GetTempPath") ? directory + "\r\n" : written.get();
+        }).when(client).execute(argThat(AiSandboxSshClient::isPowerShellCommand));
+        doNothing().when(client).executeQuietly(anyString());
+
+        // 调用
+        client.probe();
+        // 断言：不执行 uname；SFTP 按 /C:/... 写入带中文的探测文本，并由 PowerShell 读回
+        verify(client, never()).execute("uname -s");
+        verify(sftp).put(any(InputStream.class), eq("/C:/Users/张三/AppData/Local/Temp/ai1-probe-ab12cd34/probe.txt"));
+        assertTrue(written.get().contains("中文"), written.get());
+        // 断言：只删除本次的探测文件，再删除本次的空目录
+        ArgumentCaptor<String> cleanup = ArgumentCaptor.forClass(String.class);
+        verify(client).executeQuietly(cleanup.capture());
+        assertTrue(decodePowerShell(cleanup.getValue()).endsWith("[IO.File]::Delete('" + directory + "\\probe.txt'); [IO.Directory]::Delete('"
+                + directory + "')"), cleanup.getValue());
+    }
+
+    @Test
+    public void testProbe_windowsInvalidDirectory() {
+        // mock 方法：临时目录不是固定模板（含 ..）
+        AiSandboxSshClient client = spy(new AiSandboxSshClient(session, buildConfig(22)));
+        ReflectionTestUtils.setField(client, "windows", true);
+        doReturn("C:\\Temp\\..\\ai1-probe-ab12cd34").when(client).execute(argThat(AiSandboxSshClient::isPowerShellCommand));
+
+        // 调用，并断言异常：不写入、不清理主机返回的路径
+        RuntimeException exception = assertThrows(RuntimeException.class, client::probe);
+        assertTrue(exception.getMessage().contains("创建临时目录失败"), exception.getMessage());
+        verify(client, never()).openSftp();
+        verify(client, never()).executeQuietly(anyString());
+    }
+
+    @Test
+    public void testExecute_powerShellInputEof() throws Exception {
+        // mock 方法
+        mockExecChannel("ok", "", 0);
+        AiSandboxSshClient client = new AiSandboxSshClient(session, buildConfig(22));
+
+        // 调用：PowerShell 命令提供空输入（立即 EOF），其它命令不提供输入
+        client.execute(AiSandboxSshClient.buildPowerShellCommand("'ok'"));
+        client.execute("echo ok");
+        // 断言
+        ArgumentCaptor<InputStream> captor = ArgumentCaptor.forClass(InputStream.class);
+        verify(channel, times(2)).setInputStream(captor.capture());
+        assertNotNull(captor.getAllValues().get(0));
+        assertEquals(-1, captor.getAllValues().get(0).read());
+        assertNull(captor.getAllValues().get(1));
+    }
+
+    /**
+     * 解码 {@link AiSandboxSshClient#buildPowerShellCommand} 构建的命令中的脚本
+     */
+    static String decodePowerShell(String command) {
+        assertTrue(AiSandboxSshClient.isPowerShellCommand(command), command);
+        return new String(Base64.getDecoder().decode(command.substring(command.lastIndexOf(' ') + 1)), StandardCharsets.UTF_16LE);
     }
 
     /**

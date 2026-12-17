@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxSkillSnapshotBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
+import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshExecBackend;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
@@ -18,6 +19,7 @@ import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolCallback;
 import cn.iocoder.yudao.module.ai1.util.AiSandboxCommandUtils;
 import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import cn.iocoder.yudao.module.ai1.tool.AiAgentTool;
 import io.agentscope.core.tool.AgentTool;
 import org.springframework.stereotype.Component;
@@ -39,8 +41,9 @@ import java.util.Set;
  * 2. Runner（宿主机执行，受信部署显式开启）：Shell 在宿主机执行（Linux、macOS 为 bash，Windows 为 cmd.exe），
  *    当前目录为宿主机上的会话目录；Read、Write、Edit 见 {@link AiSandboxRunnerFileToolCallback}，
  *    Read 限定在会话目录与技能快照，Write、Edit 只限定在会话目录
- *    远程 Runner：Shell 经 {@link AiSandboxSshExecBackend} 在远程 Linux 主机的临时目录执行，执行前后经 SFTP 同步会话目录与技能快照，
- *    远端不可用时直接报错，不回退本机执行；Read、Write、Edit 与本机 Runner 相同，访问本机的持久会话目录
+ *    远程 Runner：Shell 经 {@link AiSandboxSshExecBackend} 在远程 Linux（bash）或 Windows（PowerShell）主机的临时目录执行，执行前后经 SFTP 同步会话目录与技能快照，
+ *    远端不可用时直接报错，不回退本机执行；Read、Write、Edit 与本机 Runner 相同，访问本机的持久会话目录。
+ *    提供 Shell 时，生成系统指令前连接判断一次远端系统（本轮复用），系统指令直接说明实际的系统与命令语法
  * 3. 后台命令登记到运行信息，本轮执行收尾时按命令结束（Docker 独立实例另外结束容器内全部进程）
  * 4. 技能：有快照时在系统指令里列出技能与快照目录，由 Read 读取、Bash 执行；不再提供 read_skill。
  *    沙箱配置关闭了文件读取时不同步快照，技能仍由 read_skill 读取
@@ -52,6 +55,7 @@ import java.util.Set;
  *
  * @author 芋道源码
  */
+@Slf4j
 @Component
 public class AiSandboxToolProvider implements AiToolProvider {
 
@@ -114,12 +118,18 @@ public class AiSandboxToolProvider implements AiToolProvider {
     // ========== 系统指令：远程 Runner ==========
 
     private static final String REMOTE_SYSTEM_PROMPT = "## 执行环境\n"
-            + "你可以在远程 Linux 主机上工作：\n"
+            + "你可以在远程%2$s主机上工作：\n"
             + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留";
-    private static final String REMOTE_SYSTEM_PROMPT_BASH = "- Bash 在远程 Linux 主机上通过 bash 执行命令：每条命令在独立的临时目录中运行，"
+    private static final String REMOTE_SYSTEM_PROMPT_BASH = "- Bash 在远程%1$s：每条命令在独立的临时目录中运行，"
             + "开始时是工作目录与技能文件的快照，命令结束后工作目录内的文件改动才同步回来；工作目录以外的文件、安装的软件、"
             + "环境变量等状态都不保留；命令中工作目录、技能目录的绝对路径由执行器映射，优先使用相对路径；"
             + "本次回复结束时，本次在后台启动的命令会被结束";
+    /**
+     * 远程主机的系统与 Shell：按连接时判断的结果说明；无法连接时同时说明两种
+     */
+    private static final String REMOTE_SHELL_LINUX = " Linux 主机上通过 bash 执行命令";
+    private static final String REMOTE_SHELL_WINDOWS = " Windows 主机上通过 Windows PowerShell 5.1 执行命令，请使用 PowerShell 的语法（输出与读写文件默认 UTF-8）";
+    private static final String REMOTE_SHELL_UNKNOWN = "主机上执行命令（暂时无法连接远程主机确认系统：Linux 通过 bash 执行，Windows 通过 Windows PowerShell 5.1 执行）";
 
     @Resource
     private AiSandboxConfigService sandboxConfigService;
@@ -192,7 +202,7 @@ public class AiSandboxToolProvider implements AiToolProvider {
     }
 
     /**
-     * Runner：Shell 在宿主机或远程 Linux 主机执行；Read 允许本机的会话目录与本轮的技能快照，Write、Edit 只允许本机的会话目录
+     * Runner：Shell 在宿主机或远程 Linux、Windows 主机执行；Read 允许本机的会话目录与本轮的技能快照，Write、Edit 只允许本机的会话目录
      */
     private static List<AiAgentTool> buildRunnerToolCallbacks(AiSandboxRuntimeBO sandbox) {
         // 1. Shell：本机为宿主机的默认 Shell，当前目录为会话目录；远程经 SSH 执行，不回退本机。后台命令登记到运行信息，供本轮收尾结束
@@ -218,9 +228,12 @@ public class AiSandboxToolProvider implements AiToolProvider {
         boolean runner = AiSandboxBackendTypeEnum.isRunner(sandbox.getBackendType());
         boolean remote = AiSandboxBackendTypeEnum.isRunnerRemote(sandbox.getBackendType());
         String workingDirectory = sandbox.getContainerWorkingDirectory();
+        // 远程且提供 Shell 时才连接判断远端系统；只有文件工具时访问本机目录，不连接
+        Boolean remoteWindows = remote && sandbox.isShellEnabled() ? getRemoteWindows(sandbox) : null;
         List<String> lines = new ArrayList<>();
         if (remote) {
-            lines.add(String.format(REMOTE_SYSTEM_PROMPT, workingDirectory));
+            lines.add(String.format(REMOTE_SYSTEM_PROMPT, workingDirectory,
+                    remoteWindows == null ? "" : remoteWindows ? " Windows " : " Linux "));
         } else if (runner) {
             lines.add(String.format(RUNNER_SYSTEM_PROMPT, workingDirectory, AiSandboxRunnerShell.getOsName()));
         } else if (sandbox.isShared()) {
@@ -229,7 +242,8 @@ public class AiSandboxToolProvider implements AiToolProvider {
             lines.add(String.format(SYSTEM_PROMPT, workingDirectory));
         }
         if (sandbox.isShellEnabled()) {
-            lines.add(remote ? REMOTE_SYSTEM_PROMPT_BASH
+            lines.add(remote ? String.format(REMOTE_SYSTEM_PROMPT_BASH,
+                    remoteWindows == null ? REMOTE_SHELL_UNKNOWN : remoteWindows ? REMOTE_SHELL_WINDOWS : REMOTE_SHELL_LINUX)
                     : runner ? String.format(RUNNER_SYSTEM_PROMPT_BASH, AiSandboxRunnerShell.getShellName())
                     : sandbox.isShared() ? String.format(SHARED_SYSTEM_PROMPT_BASH, workingDirectory) : SYSTEM_PROMPT_BASH);
         }
@@ -252,9 +266,26 @@ public class AiSandboxToolProvider implements AiToolProvider {
                 "技能文件在只读目录 %1$s 下，每个技能一个子目录（「技能名/SKILL.md」，脚本在其下的 scripts 目录）："
                         + (sandbox.isShellEnabled()
                         ? "需要时先用 Read 读取对应的 SKILL.md，再按说明读取其它文件，或用 Bash 运行其中的脚本；不要修改技能目录，产物写到工作目录。"
-                        + (remote ? "Bash 中技能目录也可用环境变量 AI1_SKILLS_DIR 引用。" : "")
+                        + (!remote ? "" : Boolean.TRUE.equals(remoteWindows) ? "Bash 中技能目录也可用环境变量 $env:AI1_SKILLS_DIR 引用。"
+                        : "Bash 中技能目录也可用环境变量 AI1_SKILLS_DIR 引用" + (remoteWindows == null ? "（PowerShell 中为 $env:AI1_SKILLS_DIR）。" : "。"))
                         : "需要时先用 Read 读取对应的 SKILL.md，再按说明读取其它文件；本沙箱没有提供命令执行工具，不能运行其中的脚本；不要修改技能目录。"),
                 snapshot.getPath()));
+    }
+
+    /**
+     * 远程 Runner 的远端是否是 Windows：本轮首次需要时连接判断，结果记在运行信息中复用
+     *
+     * @return 是否是 Windows；无法连接或系统不支持时为 null，具体错误由命令执行时返回
+     */
+    private static Boolean getRemoteWindows(AiSandboxRuntimeBO sandbox) {
+        if (sandbox.getRemoteWindows() == null) {
+            try {
+                sandbox.setRemoteWindows(AiSandboxSshClient.isWindowsHost(sandbox.getRemoteConfig()));
+            } catch (RuntimeException e) {
+                log.warn("[getRemoteWindows][沙箱配置({}) 判断远程主机的系统失败：{}]", sandbox.getSandboxConfigId(), e.getMessage());
+            }
+        }
+        return sandbox.getRemoteWindows();
     }
 
     /**

@@ -368,20 +368,21 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     }
 
     /**
-     * 测试远程 Runner：按主机指纹校验后登录远程主机并探测；失败原因由 SSH 客户端脱敏，不含凭据
+     * 测试远程 Runner：按主机指纹校验后登录远程主机，自动判断 Linux、Windows 并探测；失败原因由 SSH 客户端脱敏，不含凭据
      *
      * @param respVO        测试结果，在其上写入结论
      * @param backendConfig 远程连接
      * @return 测试结果
      */
     private static AiSandboxConfigTestRespVO testRunnerRemote(AiSandboxConfigTestRespVO respVO, AiSandboxConfigDO.BackendConfig backendConfig) {
+        String os;
         try {
-            AiSandboxSshClient.test(backendConfig);
+            os = AiSandboxSshClient.test(backendConfig);
         } catch (RuntimeException e) {
             return respVO.setMessage("远程主机连接失败：" + e.getMessage());
         }
         return respVO.setSuccess(true).setMessage("工作目录根可写；远程主机 " + backendConfig.getHost() + ":" + backendConfig.getPort()
-                + " 连接成功，主机指纹已校验。远程 Runner 直接在该主机上执行，不做隔离，只用于受信部署");
+                + "（" + os + "）连接成功，主机指纹已校验，SFTP 读写正常。远程 Runner 直接在该主机上执行，不做隔离，只用于受信部署");
     }
 
     /**

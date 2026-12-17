@@ -9,9 +9,11 @@ import com.jcraft.jsch.SftpATTRS;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -25,7 +27,9 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -43,6 +47,8 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKS
  * 2. 回写按快照的内容哈希比对新增、修改、删除（修改时间只到秒，不可靠）：执行期间本地有改动的保留本地，远端版本另存为冲突副本；Skills 不回写
  * 3. 冲突与单个文件的失败汇总后抛出异常，其余变更照常回写
  * 4. 不信任远端：不跟随、不同步符号链接和特殊文件，文件名逐个校验，文件数、层级、总大小都有上限，超出时整体放弃，不改本地
+ * 5. Windows 远端：临时根建在远端用户的临时目录下，按固定模板校验；Windows 不允许的文件名、只有大小写不同的重名不上传也不计入快照，
+ *    留在本地不受回写影响；不设置执行位与只读权限；清理时不进入符号链接、目录联接
  *
  * @author 芋道源码
  */
@@ -71,6 +77,33 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
      */
     private static final Pattern REMOTE_ROOT_PATTERN = Pattern.compile("^/tmp/ai1-sandbox-[A-Za-z0-9]{8}$");
     /**
+     * Windows 远程临时根的名称前缀：完整路径按 {@link AiSandboxSshClient#isWindowsTempDirectory} 校验
+     */
+    static final String WINDOWS_ROOT_PREFIX = "ai1-sandbox-";
+    /**
+     * Windows 不允许的文件名：设备名（可带扩展名）、含禁用字符或控制字符、以点或空格结尾
+     */
+    private static final Pattern WINDOWS_INVALID_NAME_PATTERN = Pattern.compile(
+            "(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\\..*)?|.*[:\"<>|\\x00-\\x1F].*|.*[. ]");
+    /**
+     * Windows 清理临时根的脚本：%1$s 为临时根。逐项删除，不进入符号链接、目录联接，只删除链接本身；删除前去掉只读属性
+     */
+    private static final String WINDOWS_REMOVE_SCRIPT = String.join("\n",
+            "$ErrorActionPreference = 'Stop'",
+            "function Remove-Ai1Tree([string] $path) {",
+            "    foreach ($item in [IO.Directory]::GetFileSystemEntries($path)) {",
+            "        $attributes = [IO.File]::GetAttributes($item)",
+            "        $directory = ($attributes -band [IO.FileAttributes]::Directory) -ne 0",
+            "        if (($attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {",
+            "            if ($directory) { Remove-Ai1Tree $item }",
+            "            [IO.File]::SetAttributes($item, [IO.FileAttributes]::Normal)",
+            "        }",
+            "        if ($directory) { [IO.Directory]::Delete($item) } else { [IO.File]::Delete($item) }",
+            "    }",
+            "}",
+            "$root = %1$s",
+            "if ([IO.Directory]::Exists($root)) { Remove-Ai1Tree $root; [IO.Directory]::Delete($root) }");
+    /**
      * 冲突副本的后缀：远端版本另存为「原文件名 + 后缀」
      */
     private static final String CONFLICT_SUFFIX = ".remote";
@@ -82,8 +115,13 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
     private final AiSandboxSshClient client;
     private final Path workspace;
     /**
-     * 远程临时根
+     * 远端是否是 Windows
      */
+    private final boolean windows;
+    /**
+     * 远程临时根：远端系统的路径格式，Windows 为 C:\...\ai1-sandbox-XXXXXXXX
+     */
+    @Getter
     private final String root;
     /**
      * 远程工作目录的绝对路径
@@ -104,9 +142,11 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
     private AiSandboxSshWorkspace(AiSandboxSshClient client, Path workspace, String root, boolean hasSkills) {
         this.client = client;
         this.workspace = workspace;
+        this.windows = client.isWindows();
         this.root = root;
-        this.directory = root + "/workspace";
-        this.skillsDirectory = hasSkills ? root + "/skills" : null;
+        String separator = windows ? "\\" : "/";
+        this.directory = root + separator + "workspace";
+        this.skillsDirectory = hasSkills ? root + separator + "skills" : null;
     }
 
     /**
@@ -118,18 +158,20 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
      * @return 远程工作目录
      */
     public static AiSandboxSshWorkspace prepare(AiSandboxSshClient client, Path workspace, Path skills) {
-        String root = StrUtil.trim(client.execute(MKTEMP_COMMAND));
-        if (root == null || !REMOTE_ROOT_PATTERN.matcher(root).matches()) {
+        boolean windows = client.isWindows();
+        String root = StrUtil.trim(client.execute(windows ? AiSandboxSshClient.buildPowerShellCommand(
+                AiSandboxSshClient.buildWindowsMktempScript(WINDOWS_ROOT_PREFIX)) : MKTEMP_COMMAND));
+        if (!isRemoteRoot(root, windows)) {
             throw exception(SANDBOX_UNAVAILABLE, "远程临时目录不正确");
         }
         AiSandboxSshWorkspace result = new AiSandboxSshWorkspace(client, workspace, root, skills != null);
         try {
-            Tree<LocalFile> snapshot = scan(workspace);
-            Tree<LocalFile> skillsTree = skills != null ? scan(skills) : null;
+            Tree<LocalFile> snapshot = scan(workspace, windows);
+            Tree<LocalFile> skillsTree = skills != null ? scan(skills, windows) : null;
             result.runSftp("上传", sftp -> {
-                upload(sftp, workspace, result.directory, snapshot, false);
+                upload(sftp, workspace, result.toSftpPath(result.directory), snapshot, false, windows);
                 if (skillsTree != null) {
-                    upload(sftp, skills, result.skillsDirectory, skillsTree, true);
+                    upload(sftp, skills, result.toSftpPath(result.skillsDirectory), skillsTree, true, windows);
                 }
             });
             result.snapshot = snapshot;
@@ -150,7 +192,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
         runSftp("回写", sftp -> {
             // 1. 先完整列出远程工作目录：超出上限时整体放弃，不改本地
             Tree<SftpATTRS> remote = new Tree<>();
-            listRemote(sftp, directory, "", remote);
+            listRemote(sftp, toSftpPath(directory), "", remote);
             // 2. 远端已删除的文件：本地未改动的才删除
             for (Map.Entry<String, LocalFile> entry : snapshot.files.entrySet()) {
                 if (!remote.files.containsKey(entry.getKey())) {
@@ -197,15 +239,45 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
         }
         closed = true;
         // 只清理本类按模板创建的目录
-        if (!REMOTE_ROOT_PATTERN.matcher(root).matches()) {
+        if (!isRemoteRoot(root, windows)) {
             return;
         }
         try {
-            // Skills 为只读，先恢复写权限才能删除
-            client.execute("chmod -R u+w -- " + quote(root) + " 2>/dev/null; rm -rf -- " + quote(root));
+            // Linux 的 Skills 为只读，先恢复写权限才能删除
+            client.execute(windows ? AiSandboxSshClient.buildPowerShellCommand(String.format(WINDOWS_REMOVE_SCRIPT,
+                    AiSandboxSshClient.quotePowerShell(root)))
+                    : "chmod -R u+w -- " + quote(root) + " 2>/dev/null; rm -rf -- " + quote(root));
         } catch (RuntimeException e) {
             log.warn("[close][远程临时目录({}) 清理失败：{}]", root, e.getMessage());
         }
+    }
+
+    /**
+     * 在远程临时根下写入文件（例如说 Windows 的执行脚本），不在工作目录内，不会回写
+     *
+     * @param name    文件名
+     * @param content 文件内容，按 UTF-8 写入
+     * @return 文件在远端的绝对路径
+     */
+    public String writeRootFile(String name, String content) {
+        String path = root + (windows ? "\\" : "/") + name;
+        runSftp("写入", sftp -> sftp.put(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), toSftpPath(path)));
+        return path;
+    }
+
+    /**
+     * 判断远程临时根是否是按固定模板创建的目录
+     */
+    private static boolean isRemoteRoot(String root, boolean windows) {
+        return windows ? AiSandboxSshClient.isWindowsTempDirectory(root, WINDOWS_ROOT_PREFIX)
+                : root != null && REMOTE_ROOT_PATTERN.matcher(root).matches();
+    }
+
+    /**
+     * 远端路径转为 SFTP 路径：Windows 为 /C:/... 形式，Linux 原样返回
+     */
+    private String toSftpPath(String path) {
+        return windows ? AiSandboxSshClient.toSftpPath(path) : path;
     }
 
     // ==================== 回写 ====================
@@ -220,11 +292,12 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
         try {
             // 1. 下载并比对：修改时间只到秒，同一秒内写入等长的内容只能靠哈希识别
             MessageDigest digest = SecureUtil.sha256().getDigest();
-            try (InputStream in = sftp.get(directory + "/" + path); OutputStream out = Files.newOutputStream(temp)) {
+            try (InputStream in = sftp.get(toSftpPath(directory) + "/" + path); OutputStream out = Files.newOutputStream(temp)) {
                 copy(in, out, attrs.getSize(), digest);
             }
-            boolean executable = isExecutable(attrs);
             LocalFile origin = snapshot.files.get(path);
+            // Windows 没有执行位（SFTP 按扩展名模拟），沿用快照
+            boolean executable = windows ? origin != null && origin.executable : isExecutable(attrs);
             if (origin != null && origin.executable == executable && Arrays.equals(origin.hash, digest.digest())) {
                 return;
             }
@@ -335,9 +408,13 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
 
     /**
      * 扫描本地目录：不跟随符号链接，只收录普通文件与目录；读取失败时抛出异常，不带着缺失的文件执行
+     *
+     * 远端是 Windows 时，跳过 Windows 不允许的文件名，以及与已收录的路径只有大小写不同的文件、目录：
+     * 它们不上传、不计入快照，回写时不会被当作远端已删除
      */
-    private static Tree<LocalFile> scan(Path root) {
+    private static Tree<LocalFile> scan(Path root, boolean windows) {
         Tree<LocalFile> tree = new Tree<>();
+        Set<String> windowsPaths = new HashSet<>();
         try {
             Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
 
@@ -346,20 +423,37 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
                     if (dir.equals(root)) {
                         return FileVisitResult.CONTINUE;
                     }
-                    if (!isValidName(dir.getFileName().toString())) {
+                    String path = AiSessionWorkspaceUtils.getRelativePath(root, dir);
+                    if (!isValidName(dir.getFileName().toString()) || !isWindowsAccepted(path)) {
                         return FileVisitResult.SKIP_SUBTREE;
                     }
-                    tree.addDirectory(AiSessionWorkspaceUtils.getRelativePath(root, dir));
+                    tree.addDirectory(path);
                     return FileVisitResult.CONTINUE;
                 }
 
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
-                    if (attributes.isRegularFile() && isValidName(file.getFileName().toString())) {
-                        tree.addFile(AiSessionWorkspaceUtils.getRelativePath(root, file), attributes.size(),
+                    if (!attributes.isRegularFile() || !isValidName(file.getFileName().toString())) {
+                        return FileVisitResult.CONTINUE;
+                    }
+                    String path = AiSessionWorkspaceUtils.getRelativePath(root, file);
+                    if (isWindowsAccepted(path)) {
+                        tree.addFile(path, attributes.size(),
                                 new LocalFile(attributes.lastModifiedTime().toMillis(), isExecutable(file)));
                     }
                     return FileVisitResult.CONTINUE;
+                }
+
+                /**
+                 * 远端是 Windows 时，判断路径能否原样建在远端：最后一级名称合法，且忽略大小写后没有重名
+                 */
+                private boolean isWindowsAccepted(String path) {
+                    if (!windows) {
+                        return true;
+                    }
+                    String name = path.substring(path.lastIndexOf('/') + 1);
+                    return !WINDOWS_INVALID_NAME_PATTERN.matcher(name).matches()
+                            && windowsPaths.add(path.toUpperCase(Locale.ROOT));
                 }
 
                 @Override
@@ -394,9 +488,11 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
 
     /**
      * 上传目录树，同时计算内容哈希记入快照；只读时文件、目录都去掉写权限
+     *
+     * Windows 不设置权限：OpenSSH 只把写权限映射为只读属性，执行位没有意义；Skills 不回写，只读由提示约束
      */
     private static void upload(ChannelSftp sftp, Path localRoot, String remoteRoot, Tree<LocalFile> tree,
-                               boolean readOnly) throws Exception {
+                               boolean readOnly, boolean windows) throws Exception {
         sftp.mkdir(remoteRoot);
         for (String path : tree.directories) {
             sftp.mkdir(remoteRoot + "/" + path);
@@ -413,9 +509,11 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
             file.hash = digest.digest();
             remaining -= file.size;
             sftp.setMtime(remotePath, (int) (file.mtime / 1000));
-            sftp.chmod((file.executable ? 0111 : 0) | (readOnly ? 0444 : 0644), remotePath);
+            if (!windows) {
+                sftp.chmod((file.executable ? 0111 : 0) | (readOnly ? 0444 : 0644), remotePath);
+            }
         }
-        if (readOnly) {
+        if (readOnly && !windows) {
             List<String> directories = new ArrayList<>(tree.directories);
             for (int i = directories.size() - 1; i >= 0; i--) {
                 sftp.chmod(0555, remoteRoot + "/" + directories.get(i));

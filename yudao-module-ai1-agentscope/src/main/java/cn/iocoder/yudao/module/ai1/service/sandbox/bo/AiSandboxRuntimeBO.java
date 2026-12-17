@@ -47,6 +47,10 @@ public class AiSandboxRuntimeBO {
     @ToString.Exclude
     private AiSandboxConfigDO.BackendConfig remoteConfig;
     /**
+     * 远程 Runner 的远端是否是 Windows：提供 Shell 时，生成系统指令前连接判断一次，本轮复用；为空表示未判断或无法连接
+     */
+    private Boolean remoteWindows;
+    /**
      * 沙箱实例编号
      */
     private Long instanceId;

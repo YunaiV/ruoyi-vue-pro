@@ -14,12 +14,14 @@ import org.springaicommunity.agent.common.exec.ExecHandle;
 import org.springaicommunity.agent.common.exec.ExecResult;
 import org.springaicommunity.agent.common.exec.ExecSpec;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,7 +31,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 经 SSH 在远程 Linux 执行命令的 {@link ExecBackend}
+ * 经 SSH 在远程 Linux、Windows 执行命令的 {@link ExecBackend}
  *
  * 1. 每条命令新建 SSH 连接，并把本地工作目录、Skills 经 SFTP 同步到远端独立的临时目录，命令在其中由 bash 执行；
  *    命令结束（含超时、主动结束）后把工作目录的变更取回本地，再清理远端临时目录。远端不可用时明确失败，不改在本机执行
@@ -38,6 +40,10 @@ import java.util.regex.Pattern;
  * 3. 结束 SSH 通道不会结束远端命令：每条命令以环境变量 {@link #EXEC_ID_ENV} 标记唯一编号，命令结束时按编号查找遗留的后代进程，
  *    超时、被中断、主动结束时先放结束标记再结束进程（先 TERM，片刻后 KILL），与 Docker 执行后端一致
  * 4. 标准输出、标准错误各自只保留最近 {@link #MAX_OUTPUT_BYTES} 字节，超出时省略较早的输出
+ * 5. 远端是 Windows 时（连接时自动判断，调用方无需区分）：命令按 Windows PowerShell 5.1 语法执行。命令与环境变量按 Base64 写进脚本，
+ *    经 SFTP 放在远程临时根下，由 -EncodedCommand 引导执行，不经过 cmd、PowerShell 的引号解析与命令行长度限制；输出为 UTF-8。
+ *    脚本把自身放进 Job Object（退出或被结束时一并结束全部子进程），并登记进程编号与启动时间；结束时只按登记且启动时间一致的进程处理，
+ *    不按进程名或命令行匹配；Job Object 不可用时，按父进程编号与创建时间找出仍在进程树上的后代一并结束
  *
  * @author 芋道源码
  */
@@ -69,6 +75,101 @@ public class AiSandboxSshExecBackend implements ExecBackend {
             "for i in 1 2; do p=$(pids \"$1\"); [ -n \"$p\" ] || break; sleep 1; done",
             "p=$(pids \"$1\"); [ -z \"$p\" ] || kill -KILL $p 2>/dev/null",
             "rm -f \"$2\"",
+            "exit 0");
+    /**
+     * Windows 执行脚本的文件名：放在远程临时根下，不在工作目录内
+     */
+    static final String WINDOWS_SCRIPT_NAME = "exec.ps1";
+    /**
+     * Windows 把当前进程放进 Job Object 的 C# 代码：作业设置为最后一个句柄关闭时结束其中全部进程，
+     * 句柄只由脚本进程持有，所以脚本退出或被结束时子进程一并结束。JOBOBJECT_EXTENDED_LIMIT_INFORMATION 的 LimitFlags 偏移为 16
+     */
+    private static final String WINDOWS_JOB_TYPE = String.join("\n",
+            "using System;",
+            "using System.Runtime.InteropServices;",
+            "public static class Ai1ExecJob {",
+            "    [DllImport(\"kernel32.dll\")] static extern IntPtr CreateJobObjectW(IntPtr attributes, IntPtr name);",
+            "    [DllImport(\"kernel32.dll\")] static extern bool SetInformationJobObject(IntPtr job, int type, IntPtr info, int length);",
+            "    [DllImport(\"kernel32.dll\")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);",
+            "    [DllImport(\"kernel32.dll\")] static extern IntPtr GetCurrentProcess();",
+            "    public static bool Bind() {",
+            "        IntPtr job = CreateJobObjectW(IntPtr.Zero, IntPtr.Zero);",
+            "        if (job == IntPtr.Zero) return false;",
+            "        int length = IntPtr.Size == 8 ? 144 : 112;",
+            "        IntPtr info = Marshal.AllocHGlobal(length);",
+            "        try {",
+            "            for (int i = 0; i < length; i++) Marshal.WriteByte(info, i, 0);",
+            "            Marshal.WriteInt32(info, 16, 0x2000);",
+            "            return SetInformationJobObject(job, 9, info, length) && AssignProcessToJobObject(job, GetCurrentProcess());",
+            "        } finally {",
+            "            Marshal.FreeHGlobal(info);",
+            "        }",
+            "    }",
+            "}");
+    /**
+     * Windows 执行脚本：%1$s 远程临时根，%2$s 工作目录，%3$s 设置环境变量的语句，%4$s 命令文本的表达式
+     *
+     * 1. 先绑定 Job Object，再登记「进程编号 启动时间 是否绑定」到 exec.pid，之后才检查结束标记 exec.killed，
+     *    与结束脚本「先放标记再读登记」配合，保证启动前、启动中被结束的命令不会漏掉
+     * 2. 读写文件的 cmdlet 与 > 重定向默认 UTF-8（Windows PowerShell 5.1 默认写 UTF-16、按 ANSI 读无 BOM 的文件）
+     * 3. 退出码：命令里 exit 的值；最后一条语句失败时为外部程序的退出码，没有时为 1；未捕获的终止错误为 1；否则为 0
+     */
+    private static final String WINDOWS_EXEC_SCRIPT = String.join("\n",
+            "$ErrorActionPreference = 'Continue'",
+            "$PSDefaultParameterValues['Out-File:Encoding'] = 'utf8'",
+            "$PSDefaultParameterValues['Set-Content:Encoding'] = 'utf8'",
+            "$PSDefaultParameterValues['Add-Content:Encoding'] = 'utf8'",
+            "$PSDefaultParameterValues['Get-Content:Encoding'] = 'utf8'",
+            "$ai1Root = %1$s",
+            "$ai1Job = 0",
+            // C# 代码不含单引号，直接作为单引号字符串
+            "try { Add-Type -ErrorAction Stop -TypeDefinition '" + WINDOWS_JOB_TYPE + "'; if ([Ai1ExecJob]::Bind()) { $ai1Job = 1 } } catch {}",
+            "[IO.File]::WriteAllText($ai1Root + '\\exec.pid', [string]$PID + ' ' + (Get-Process -Id $PID).StartTime.ToFileTimeUtc() + ' ' + $ai1Job)",
+            "if ([IO.File]::Exists($ai1Root + '\\exec.killed')) { exit 143 }",
+            "Set-Location -LiteralPath %2$s",
+            "[Environment]::CurrentDirectory = (Get-Location).ProviderPath",
+            "%3$s$global:LASTEXITCODE = 0",
+            "$ai1Ok = $true",
+            "try { . ([ScriptBlock]::Create(%4$s + \"`n\" + '$ai1Ok = $?')) } catch { [Console]::Error.WriteLine(($_ | Out-String).Trim()); exit 1 }",
+            "if ($ai1Ok) { exit 0 }",
+            "if ($LASTEXITCODE) { exit $LASTEXITCODE }",
+            "exit 1");
+    /**
+     * Windows 结束脚本：%1$s 远程临时根，%2$s 为 1 时先放结束标记（命令可能尚未启动）
+     *
+     * 只处理 exec.pid 登记的进程，且启动时间一致（防止进程编号被复用）。已绑定 Job Object 时结束脚本进程即可；
+     * 未绑定时按父进程编号找后代，子进程的创建时间不早于父进程（防止误认复用编号的进程），编号已被复用时只认复用前创建的子进程
+     */
+    private static final String WINDOWS_KILL_SCRIPT = String.join("\n",
+            "$ErrorActionPreference = 'SilentlyContinue'",
+            "$root = %1$s",
+            "if (%2$s) { [IO.File]::WriteAllText($root + '\\exec.killed', '') }",
+            "$file = $root + '\\exec.pid'",
+            "if (-not [IO.File]::Exists($file)) { exit 0 }",
+            "$v = [IO.File]::ReadAllText($file).Trim().Split(' ')",
+            "if ($v.Length -ne 3) { exit 0 }",
+            "$p = Get-Process -Id ([int]$v[0])",
+            "$alive = $p -and $p.StartTime.ToFileTimeUtc() -eq [long]$v[1]",
+            "$ids = @()",
+            "if ($v[2] -ne '1') {",
+            "    $limit = if ($p -and -not $alive) { $p.StartTime.ToUniversalTime() } else { [DateTime]::MaxValue }",
+            "    $all = @(Get-CimInstance Win32_Process)",
+            "    $queue = New-Object Collections.Queue",
+            "    $queue.Enqueue(@([int]$v[0], [DateTime]::FromFileTimeUtc([long]$v[1]), $limit))",
+            "    while ($queue.Count -gt 0) {",
+            "        $n = $queue.Dequeue()",
+            "        foreach ($c in $all) {",
+            "            $t = $c.CreationDate.ToUniversalTime()",
+            "            if ($c.ParentProcessId -eq $n[0] -and $c.ProcessId -ne $n[0] -and $t -ge $n[1] -and $t -lt $n[2]) {",
+            "                $ids += $c.ProcessId",
+            "                $queue.Enqueue(@($c.ProcessId, $t, [DateTime]::MaxValue))",
+            "            }",
+            "        }",
+            "    }",
+            "}",
+            "if ($alive) { Stop-Process -Id $p.Id -Force }",
+            "foreach ($id in $ids) { Stop-Process -Id $id -Force }",
+            "if ($alive) { Wait-Process -Id $p.Id -Timeout 5 }",
             "exit 0");
     /**
      * 环境变量名的格式
@@ -184,12 +285,18 @@ public class AiSandboxSshExecBackend implements ExecBackend {
         ChannelExec channel = null;
         try {
             remote = AiSandboxSshWorkspace.prepare(client, workspace, skills);
-            Map<String, String> toRemote = buildPathMapping(workspace.toString(), remote.getDirectory(),
-                    skills != null ? skills.toString() : null, remote.getSkillsDirectory());
-            Map<String, String> toLocal = buildPathMapping(remote.getDirectory(), workspace.toString(),
-                    remote.getSkillsDirectory(), skills != null ? skills.toString() : null);
-            channel = client.openExec(buildRemoteCommand(spec, id, remote, toRemote));
+            boolean windows = client.isWindows();
+            Map<Pattern, String> toRemote = buildPathMapping(workspace.toString(), remote.getDirectory(),
+                    skills != null ? skills.toString() : null, remote.getSkillsDirectory(), false);
+            Map<Pattern, String> toLocal = buildPathMapping(remote.getDirectory(), workspace.toString(),
+                    remote.getSkillsDirectory(), skills != null ? skills.toString() : null, windows);
+            channel = client.openExec(windows ? buildWindowsCommand(spec, remote, toRemote)
+                    : buildRemoteCommand(spec, id, remote, toRemote));
             RemoteCommand command = new RemoteCommand(id, client, remote, channel, toLocal);
+            if (windows) {
+                // 立即发送 EOF：PowerShell 与读取输入的命令不会一直等待
+                channel.setInputStream(new ByteArrayInputStream(new byte[0]));
+            }
             channel.setOutputStream(command.stdout);
             channel.setErrStream(command.stderr);
             channel.connect(CONNECT_TIMEOUT_MILLIS);
@@ -198,7 +305,7 @@ public class AiSandboxSshExecBackend implements ExecBackend {
             // 执行请求可能已送达远端，按标记结束，避免遗留远端命令
             if (channel != null) {
                 channel.disconnect();
-                killRemote(client, id, true);
+                killRemote(client, remote, id, true);
             }
             closeQuietly(remote, id);
             closeQuietly(client, id);
@@ -211,7 +318,7 @@ public class AiSandboxSshExecBackend implements ExecBackend {
      * 构建远端执行的命令：进入远端临时工作目录，以安全引用的环境变量经包装脚本由 bash 执行；进程标记放在最后，不被同名变量覆盖
      */
     private static String buildRemoteCommand(ExecSpec spec, String id, AiSandboxSshWorkspace remote,
-                                             Map<String, String> toRemote) {
+                                             Map<Pattern, String> toRemote) {
         List<String> args = new ArrayList<>(Arrays.asList("exec", "env"));
         spec.env().forEach((name, value) -> args.add(quote(name + "=" + replacePaths(value, toRemote))));
         if (remote.getSkillsDirectory() != null) {
@@ -224,13 +331,48 @@ public class AiSandboxSshExecBackend implements ExecBackend {
     }
 
     /**
-     * 按进程标记结束远端命令及其后代进程；原连接不可用时（例如网络中断）另建连接再结束
+     * 构建 Windows 远端执行的命令：执行脚本经 SFTP 写入远程临时根，命令只负责由 PowerShell 读取并执行它
+     */
+    private static String buildWindowsCommand(ExecSpec spec, AiSandboxSshWorkspace remote, Map<Pattern, String> toRemote) {
+        StringBuilder env = new StringBuilder();
+        spec.env().forEach((name, value) -> env.append(buildWindowsEnv(name, replacePaths(value, toRemote))));
+        if (remote.getSkillsDirectory() != null) {
+            env.append(buildWindowsEnv(SKILLS_DIR_ENV, remote.getSkillsDirectory()));
+        }
+        String script = String.format(WINDOWS_EXEC_SCRIPT, AiSandboxSshClient.quotePowerShell(remote.getRoot()),
+                AiSandboxSshClient.quotePowerShell(remote.getDirectory()), env, toPowerShellText(replacePaths(spec.command(), toRemote)));
+        String path = remote.writeRootFile(WINDOWS_SCRIPT_NAME, script);
+        return AiSandboxSshClient.buildPowerShellCommand(". ([ScriptBlock]::Create([IO.File]::ReadAllText("
+                + AiSandboxSshClient.quotePowerShell(path) + ")))");
+    }
+
+    /**
+     * 构建 Windows 设置环境变量的语句：变量名已按 {@link #ENV_NAME_PATTERN} 校验，值按 Base64 传入
+     */
+    private static String buildWindowsEnv(String name, String value) {
+        return "[Environment]::SetEnvironmentVariable('" + name + "', " + toPowerShellText(value) + ")\n";
+    }
+
+    /**
+     * 把任意文本转为 PowerShell 表达式：按 UTF-8 Base64 嵌入，不受引号、换行、中文影响
+     */
+    static String toPowerShellText(String value) {
+        return "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"
+                + Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8)) + "'))";
+    }
+
+    /**
+     * 结束远端命令及其后代进程：Linux 按进程标记，Windows 按执行脚本登记的进程；原连接不可用时（例如网络中断）另建连接再结束
      *
+     * @param remote  远程工作目录：Windows 的登记文件、结束标记在其临时根下
      * @param running 命令是否可能仍在运行；是时先放结束标记，防止尚未启动的命令稍后启动
      * @return 失败原因；成功时为 null
      */
-    private String killRemote(AiSandboxSshClient client, String id, boolean running) {
-        String command = "bash -c " + quote(KILL_SCRIPT) + " kill " + quote(EXEC_ID_ENV + "=" + id)
+    private String killRemote(AiSandboxSshClient client, AiSandboxSshWorkspace remote, String id, boolean running) {
+        String command = client.isWindows()
+                ? AiSandboxSshClient.buildPowerShellCommand(String.format(WINDOWS_KILL_SCRIPT,
+                        AiSandboxSshClient.quotePowerShell(remote.getRoot()), running ? 1 : 0))
+                : "bash -c " + quote(KILL_SCRIPT) + " kill " + quote(EXEC_ID_ENV + "=" + id)
                 + " " + quote(buildKillMarkFile(id)) + (running ? " 1" : "");
         try {
             client.execute(command);
@@ -255,27 +397,36 @@ public class AiSandboxSshExecBackend implements ExecBackend {
     }
 
     /**
-     * 构建路径映射，较长的源路径在前，避免嵌套目录被较短的路径先替换
+     * 构建路径映射，较长的源路径在前，避免嵌套目录被较短的路径先替换；只匹配完整的路径段，例如 /ws/1 不匹配 /ws/10
+     *
+     * @param windowsFrom 源路径是否是 Windows 路径：是时忽略大小写，并同时匹配正斜杠的写法
      */
-    private static Map<String, String> buildPathMapping(String workspaceFrom, String workspaceTo,
-                                                        String skillsFrom, String skillsTo) {
+    private static Map<Pattern, String> buildPathMapping(String workspaceFrom, String workspaceTo,
+                                                         String skillsFrom, String skillsTo, boolean windowsFrom) {
         Map<String, String> mapping = new LinkedHashMap<>();
         mapping.put(workspaceFrom, workspaceTo);
         if (skillsFrom != null && skillsTo != null) {
             mapping.put(skillsFrom, skillsTo);
         }
-        Map<String, String> sorted = new LinkedHashMap<>();
+        if (windowsFrom) {
+            for (Map.Entry<String, String> entry : new ArrayList<>(mapping.entrySet())) {
+                mapping.put(entry.getKey().replace('\\', '/'), entry.getValue());
+            }
+        }
+        int flags = windowsFrom ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0;
+        Map<Pattern, String> sorted = new LinkedHashMap<>();
         mapping.entrySet().stream().sorted(Comparator.comparingInt(entry -> -entry.getKey().length()))
-                .forEach(entry -> sorted.put(entry.getKey(), entry.getValue()));
+                .forEach(entry -> sorted.put(Pattern.compile(Pattern.quote(entry.getKey()) + "(?![\\w.-])", flags),
+                        entry.getValue()));
         return sorted;
     }
 
     /**
-     * 替换文本中的路径：只替换完整的路径段，例如 /ws/1 不匹配 /ws/10
+     * 替换文本中的路径
      */
-    static String replacePaths(String text, Map<String, String> mapping) {
-        for (Map.Entry<String, String> entry : mapping.entrySet()) {
-            text = text.replaceAll(Pattern.quote(entry.getKey()) + "(?![\\w.-])", Matcher.quoteReplacement(entry.getValue()));
+    static String replacePaths(String text, Map<Pattern, String> mapping) {
+        for (Map.Entry<Pattern, String> entry : mapping.entrySet()) {
+            text = entry.getKey().matcher(text).replaceAll(Matcher.quoteReplacement(entry.getValue()));
         }
         return text;
     }
@@ -331,7 +482,7 @@ public class AiSandboxSshExecBackend implements ExecBackend {
         /**
          * 远端路径到本地路径的映射，用于输出
          */
-        private final Map<String, String> toLocal;
+        private final Map<Pattern, String> toLocal;
         /**
          * 标准输出
          */
@@ -390,7 +541,7 @@ public class AiSandboxSshExecBackend implements ExecBackend {
             try {
                 // 1. 结束远端命令；已正常结束时只清理它遗留的后台进程
                 boolean running = !channel.isClosed() && channel.getExitStatus() < 0;
-                appendNotice(killRemote(client, id, running));
+                appendNotice(killRemote(client, remote, id, running));
                 channel.disconnect();
                 exitCode = channel.getExitStatus();
                 if (!running && exitCode < 0) {

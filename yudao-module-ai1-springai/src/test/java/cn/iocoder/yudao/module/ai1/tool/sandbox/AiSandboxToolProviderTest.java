@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxSkillSnapshotBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
+import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshExecBackend;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import com.google.common.collect.ImmutableList;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
+import org.mockito.MockedStatic;
 import org.springaicommunity.agent.common.exec.ExecBackend;
 import org.springaicommunity.agent.common.exec.ExecHandle;
 import org.springframework.ai.tool.ToolCallback;
@@ -346,15 +348,48 @@ public class AiSandboxToolProviderTest {
         assertTrue(tools.get("Read").call(JsonUtils.toJsonString(ImmutableMap.of("filePath", skillFile.toString()))).contains("skill-doc"));
         tools.get("Write").call(JsonUtils.toJsonString(ImmutableMap.of("filePath", sessionDir.resolve("w.txt").toString(), "content", "远程")));
         assertEquals("远程", new String(Files.readAllBytes(sessionDir.resolve("w.txt")), StandardCharsets.UTF_8));
-        // 断言：提示词说明远程 Linux、独立临时目录与同步、路径映射与技能目录环境变量，不按本机主机描述
-        String prompt = provider.getSystemPrompt(remoteContext, callbacks);
+        // 断言：提示词直接说明远程 Linux 与 bash、独立临时目录与同步、路径映射与技能目录环境变量，不按本机主机描述；本轮只连接判断一次系统
+        String prompt;
+        try (MockedStatic<AiSandboxSshClient> client = mockStatic(AiSandboxSshClient.class)) {
+            client.when(() -> AiSandboxSshClient.isWindowsHost(remoteConfig)).thenReturn(false);
+            prompt = provider.getSystemPrompt(remoteContext, callbacks);
+            assertEquals(prompt, provider.getSystemPrompt(remoteContext, callbacks));
+            client.verify(() -> AiSandboxSshClient.isWindowsHost(remoteConfig), times(1));
+        }
         assertTrue(prompt.contains("远程 Linux 主机") && prompt.contains(sessionDir.toString()), prompt);
+        assertTrue(prompt.contains("通过 bash 执行命令") && !prompt.contains("PowerShell") && !prompt.contains("uname"), prompt);
         assertTrue(prompt.contains("独立的临时目录") && prompt.contains("命令结束后") && prompt.contains("优先使用相对路径"), prompt);
         assertTrue(prompt.contains("AI1_SKILLS_DIR") && prompt.contains(skillRoot.toString()), prompt);
         assertFalse(prompt.contains("服务器主机"), prompt);
         // 断言：凭据不出现在运行信息的 toString 中
         assertFalse(sandbox.toString().contains("secret-pwd"), sandbox.toString());
         verifyNoInteractions(dockerClient);
+    }
+
+    @Test
+    public void testRemoteRunner_promptByRemoteOs() {
+        Path sessionDir = tempDir.resolve("root/1/79");
+        Path skillRoot = tempDir.resolve("root/1/skills/79/79/abc");
+        AiSandboxConfigDO.BackendConfig remoteConfig = AiSandboxConfigDO.BackendConfig.builder().host("10.0.0.3").build();
+        List<ToolCallback> callbacks = ImmutableList.of(mock(ToolCallback.class));
+        try (MockedStatic<AiSandboxSshClient> client = mockStatic(AiSandboxSshClient.class)) {
+            // 1. Windows：直接说明 PowerShell 的语法与技能目录变量，不让模型自行判断系统
+            client.when(() -> AiSandboxSshClient.isWindowsHost(remoteConfig)).thenReturn(true);
+            String windows = provider.getSystemPrompt(buildContext(buildRemoteSandbox(remoteConfig, sessionDir, skillRoot, true)), callbacks);
+            assertTrue(windows.contains("远程 Windows 主机") && windows.contains("通过 Windows PowerShell 5.1 执行命令，请使用 PowerShell 的语法"), windows);
+            assertTrue(windows.contains("$env:AI1_SKILLS_DIR") && !windows.contains("通过 bash") && !windows.contains("uname"), windows);
+
+            // 2. 无法连接：说明两种系统，不抛出
+            client.when(() -> AiSandboxSshClient.isWindowsHost(remoteConfig)).thenThrow(new RuntimeException("连接失败"));
+            String unknown = provider.getSystemPrompt(buildContext(buildRemoteSandbox(remoteConfig, sessionDir, skillRoot, true)), callbacks);
+            assertTrue(unknown.contains("远程主机上工作") && unknown.contains("暂时无法连接远程主机确认系统"), unknown);
+            assertTrue(unknown.contains("Linux 通过 bash 执行") && unknown.contains("Windows 通过 Windows PowerShell 5.1 执行") && !unknown.contains("uname"), unknown);
+
+            // 3. 没有提供 Shell：只有本机的文件工具，不连接远端
+            String fileOnly = provider.getSystemPrompt(buildContext(buildRemoteSandbox(remoteConfig, sessionDir, skillRoot, false)), callbacks);
+            assertTrue(fileOnly.contains("远程主机上工作") && !fileOnly.contains("Bash 在远程"), fileOnly);
+            client.verify(() -> AiSandboxSshClient.isWindowsHost(remoteConfig), times(2));
+        }
     }
 
     // ========== 公共 ==========
@@ -551,6 +586,16 @@ public class AiSandboxToolProviderTest {
 
     private static AiToolContext buildContext(AiSandboxRuntimeBO sandbox) {
         return AiToolContext.builder().tenantId(TENANT_ID).userId(USER_ID).sandbox(sandbox).build();
+    }
+
+    private static AiSandboxRuntimeBO buildRemoteSandbox(AiSandboxConfigDO.BackendConfig remoteConfig, Path sessionDir,
+                                                         Path skillRoot, boolean shellEnabled) {
+        return AiSandboxRuntimeBO.builder().tenantId(TENANT_ID).userId(USER_ID).sandboxConfigId(CONFIG_ID)
+                .backendType(AiSandboxBackendTypeEnum.RUNNER_REMOTE.getType()).remoteConfig(remoteConfig).instanceId(79L).sessionId(79L)
+                .workspacePath(sessionDir).sessionWorkspacePath(sessionDir).containerWorkingDirectory(sessionDir.toString())
+                .skillSnapshot(AiSandboxSkillSnapshotBO.builder().hostPath(skillRoot).path(skillRoot.toString())
+                        .skills(ImmutableList.of(new AiSkillDO().setId(1L).setName("demo"))).descriptions(ImmutableMap.of()).build())
+                .shellEnabled(shellEnabled).readEnabled(true).writeEnabled(true).build();
     }
 
 }

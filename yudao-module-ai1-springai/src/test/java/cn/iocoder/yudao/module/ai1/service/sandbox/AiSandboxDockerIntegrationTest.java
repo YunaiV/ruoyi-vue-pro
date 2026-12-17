@@ -379,7 +379,8 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
     @Test
     public void testReuseEnabled() throws Exception {
         AiSandboxConfigDO config = insertConfig(true);
-        AiAgentDO agent = new AiAgentDO().setId(1L).setSandboxConfigId(config.getId());
+        // skillEnabled 与库表一致非空（NOT NULL DEFAULT FALSE）：共享实例同步技能时按它判断
+        AiAgentDO agent = new AiAgentDO().setId(1L).setSandboxConfigId(config.getId()).setSkillEnabled(false);
         // 共享实例在技能同步锁内按编号重读 Agent
         when(agentService.getAgent(1L)).thenReturn(agent);
         AiSessionDO session1 = insertSession();
