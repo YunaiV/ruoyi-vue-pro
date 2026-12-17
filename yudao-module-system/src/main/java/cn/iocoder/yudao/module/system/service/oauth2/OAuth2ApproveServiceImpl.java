@@ -87,13 +87,16 @@ public class OAuth2ApproveServiceImpl implements OAuth2ApproveService {
         return approveDOs;
     }
 
+    /**
+     * 保存批准记录：先按用户、客户端、授权范围更新，没有记录时再插入
+     */
     @VisibleForTesting
     void saveApprove(Long userId, Integer userType, String clientId,
                      String scope, Boolean approved, LocalDateTime expireTime) {
         // 先更新
         OAuth2ApproveDO approveDO = new OAuth2ApproveDO().setUserId(userId).setUserType(userType)
                 .setClientId(clientId).setScope(scope).setApproved(approved).setExpiresTime(expireTime);
-        if (oauth2ApproveMapper.update(approveDO) == 1) {
+        if (oauth2ApproveMapper.updateByUserIdAndUserTypeAndClientIdAndScope(approveDO) == 1) {
             return;
         }
         // 没有更新到记录，说明不存在，改为插入

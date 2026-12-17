@@ -63,6 +63,9 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
     private RuntimeService runtimeService;
 
     @Resource
+    private BpmProcessIdRedisDAO processIdRedisDAO;
+
+    @Resource
     private BpmProcessDefinitionService processDefinitionService;
     @Resource
     private BpmProcessInstanceQueryService processInstanceQueryService;
@@ -77,9 +80,6 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
 
     @Resource
     private BpmProcessInstanceEventPublisher processInstanceEventPublisher;
-
-    @Resource
-    private BpmProcessIdRedisDAO processIdRedisDAO;
 
     // ========== Update 写入相关方法 ==========
 
@@ -154,6 +154,16 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
         });
     }
 
+    /**
+     * 发起流程实例
+     *
+     * @param userId                   发起人编号
+     * @param definition               流程定义
+     * @param variables                流程变量
+     * @param businessKey              业务标识
+     * @param startUserSelectAssignees 发起人自选审批人
+     * @return 流程实例编号
+     */
     private String createProcessInstance0(Long userId, ProcessDefinition definition,
                                           Map<String, Object> variables, String businessKey,
                                           Map<String, List<Long>> startUserSelectAssignees) {
@@ -176,7 +186,7 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
         // 1.3 校验发起人自选审批人
         validateStartUserSelectAssignees(userId, definition, startUserSelectAssignees, variables);
 
-        // 2. 创建流程实例
+        // 2. 设置流程变量
         if (variables == null) {
             variables = new HashMap<>();
         }
@@ -191,7 +201,7 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
                     startUserSelectAssignees);
         }
 
-        // 3. 创建流程
+        // 3. 构建流程实例
         ProcessInstanceBuilder processInstanceBuilder = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionId(definition.getId())
                 .businessKey(businessKey)
@@ -208,6 +218,14 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
         return instance.getId();
     }
 
+    /**
+     * 校验发起人自选审批人：预测会执行到的发起人自选节点，都需要选择存在的审批人
+     *
+     * @param userId                   发起人编号
+     * @param definition               流程定义
+     * @param startUserSelectAssignees 发起人自选审批人
+     * @param variables                流程变量，用于预测流程走向
+     */
     private void validateStartUserSelectAssignees(Long userId, ProcessDefinition definition,
                                                   Map<String, List<Long>> startUserSelectAssignees,
                                                   Map<String, Object> variables) {
@@ -238,6 +256,15 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
         });
     }
 
+    /**
+     * 生成流程实例的名字：开启标题设置时，按标题模板生成；否则，使用流程定义的名字
+     *
+     * @param userId         发起人编号
+     * @param definition     流程定义
+     * @param definitionInfo 流程定义信息
+     * @param variables      流程变量
+     * @return 流程实例的名字
+     */
     private String generateProcessInstanceName(Long userId,
                                                ProcessDefinition definition,
                                                BpmProcessDefinitionInfoDO definitionInfo,
@@ -302,6 +329,12 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
                 BpmReasonEnum.CANCEL_PROCESS_INSTANCE_BY_ADMIN.format(user.getNickname(), cancelReqVO.getReason()));
     }
 
+    /**
+     * 取消流程实例，包括它的子流程实例
+     *
+     * @param id     流程实例编号
+     * @param reason 取消原因
+     */
     private void updateProcessInstanceCancel(String id, String reason) {
         // 1. 更新流程实例 status
         runtimeService.setVariable(id, BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS,

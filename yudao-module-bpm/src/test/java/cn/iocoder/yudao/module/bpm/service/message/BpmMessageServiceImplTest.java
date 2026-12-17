@@ -15,6 +15,7 @@ import org.mockito.Mock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link BpmMessageServiceImpl} 的单元测试
@@ -35,8 +36,8 @@ public class BpmMessageServiceImplTest extends BaseMockitoUnitTest {
 
     @BeforeEach
     public void setUp() {
-        org.mockito.Mockito.when(webProperties.getAdminUi()).thenReturn(adminUi);
-        org.mockito.Mockito.when(adminUi.getUrl()).thenReturn("http://localhost:48080");
+        when(webProperties.getAdminUi()).thenReturn(adminUi);
+        when(adminUi.getUrl()).thenReturn("http://localhost:48080");
     }
 
     @Test

@@ -11,7 +11,7 @@ import lombok.Data;
 public class DemoReceiveMessage {
 
     /**
-     * 接收人的编号
+     * 发送人的编号
      */
     private Long fromUserId;
     /**

@@ -119,7 +119,7 @@ public interface AjReportService {
      *
      * @param reportCode 报表编码
      */
-    void increaseDownloadCount(String reportCode);
+    void updateReportDownloadCountIncr(String reportCode);
 
     /**
      * 校验当前登录用户在报表的可见范围内

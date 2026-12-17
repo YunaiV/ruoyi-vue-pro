@@ -11,7 +11,7 @@ import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 
 /**
- * 社交绑定 Request DTO，使用 code 授权码
+ * 取消绑定社交用户 Request DTO
  *
  * @author 芋道源码
  */
@@ -27,6 +27,8 @@ public class SocialUserUnbindReqDTO {
     private Long userId;
     /**
      * 用户类型
+     *
+     * 枚举 {@link UserTypeEnum}
      */
     @InEnum(UserTypeEnum.class)
     @NotNull(message = "用户类型不能为空")
@@ -34,6 +36,8 @@ public class SocialUserUnbindReqDTO {
 
     /**
      * 社交平台的类型
+     *
+     * 枚举 {@link SocialTypeEnum}
      */
     @InEnum(SocialTypeEnum.class)
     @NotNull(message = "社交平台的类型不能为空")

@@ -127,8 +127,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         mockPermissions(false, true);
         MockHttpServletRequest request = buildRequest(uri, SAVED_FILE);
 
-        // 调用，并断言
-        assertAllowed(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertAllowed(request, response, chain);
     }
 
     @Test
@@ -138,8 +142,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         MockHttpServletRequest request = buildRequest("/admin/ureport/preview", SAVED_FILE);
         request.setContextPath("/admin");
 
-        // 调用，并断言
-        assertAllowed(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertAllowed(request, response, chain);
     }
 
     @ParameterizedTest
@@ -173,8 +181,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         mockPermissions(false, true);
         MockHttpServletRequest request = buildRequest(uri, SAVED_FILE);
 
-        // 调用，并断言
-        assertForbidden(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertForbidden(request, response, chain);
     }
 
     @ParameterizedTest
@@ -192,8 +204,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         mockPermissions(false, true);
         MockHttpServletRequest request = buildRequest("/ureport/preview", file);
 
-        // 调用，并断言
-        assertForbidden(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertForbidden(request, response, chain);
     }
 
     @Test
@@ -202,8 +218,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         mockPermissions(false, true);
         MockHttpServletRequest request = buildRequest("/ureport/pdf/newPaging", null);
 
-        // 调用，并断言
-        assertForbidden(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertForbidden(request, response, chain);
     }
 
     @ParameterizedTest
@@ -217,8 +237,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         // 设计权限可访问设计中的报表
         MockHttpServletRequest request = buildRequest(uri, "p");
 
-        // 调用，并断言
-        assertAllowed(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertAllowed(request, response, chain);
     }
 
     @Test
@@ -227,8 +251,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         mockPermissions(false, false);
         MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
 
-        // 调用，并断言
-        assertForbidden(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertForbidden(request, response, chain);
     }
 
     @Test
@@ -237,8 +265,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         SecurityContextHolder.clearContext();
         MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
 
-        // 调用，并断言：不放行，也不校验权限
-        assertRejected(request, UNAUTHORIZED.getCode());
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言：不放行，也不校验权限
+        assertRejected(response, chain, UNAUTHORIZED.getCode());
         verify(securityFrameworkService, never()).hasPermission(any());
     }
 
@@ -249,8 +281,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
                 .setUserType(UserTypeEnum.MEMBER.getValue()), new MockHttpServletRequest());
         MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
 
-        // 调用，并断言：不放行，也不校验权限
-        assertRejected(request, FORBIDDEN.getCode());
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言：不放行，也不校验权限
+        assertRejected(response, chain, FORBIDDEN.getCode());
         verify(securityFrameworkService, never()).hasPermission(any());
     }
 
@@ -264,8 +300,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         TenantContextHolder.setIgnore(true);
         MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
 
-        // 调用，并断言：不放行，也不校验租户、权限
-        assertRejected(request, BAD_REQUEST.getCode());
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言：不放行，也不校验租户、权限
+        assertRejected(response, chain, BAD_REQUEST.getCode());
         verify(tenantFrameworkService, never()).validTenant(any());
         verify(securityFrameworkService, never()).hasPermission(any());
         // 断言：恢复请求之前的租户上下文
@@ -291,8 +331,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
             request.addParameter("tenantId", paramTenantId);
         }
 
-        // 调用，并断言：不放行，也不校验租户、权限
-        assertRejected(request, FORBIDDEN.getCode());
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言：不放行，也不校验租户、权限
+        assertRejected(response, chain, FORBIDDEN.getCode());
         verify(tenantFrameworkService, never()).validTenant(any());
         verify(securityFrameworkService, never()).hasPermission(any());
         // 断言：恢复请求之前的租户上下文
@@ -378,9 +422,10 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         IOException exception = new IOException("导出失败");
         doThrow(exception).when(chain).doFilter(any(), any());
 
-        // 调用，并断言：过滤链的异常原样抛出，不经过权限校验的异常处理
+        // 调用，并断言异常：过滤链的异常原样抛出
         assertSame(exception, assertThrows(IOException.class,
                 () -> filter.doFilter(request, new MockHttpServletResponse(), chain)));
+        // 断言：不经过权限校验的异常处理
         verify(globalExceptionHandler, never()).allExceptionHandler(any(), any());
         // 断言：恢复请求之前的租户上下文
         assertEquals(OLD_TENANT_ID, TenantContextHolder.getTenantId());
@@ -396,8 +441,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         // mock 方法：权限校验异常
         when(securityFrameworkService.hasPermission(UREPORT2_DESIGN)).thenThrow(new IllegalStateException("权限服务不可用"));
 
-        // 调用，并断言
-        assertErrorLogWithoutSensitiveData(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertErrorLogWithoutSensitiveData(request, response, chain);
     }
 
     @Test
@@ -409,8 +458,12 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         // mock 方法：租户校验异常
         doThrow(new IllegalStateException("租户服务不可用")).when(tenantFrameworkService).validTenant(eq(1L));
 
-        // 调用，并断言
-        assertErrorLogWithoutSensitiveData(request);
+        // 调用
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        // 断言
+        assertErrorLogWithoutSensitiveData(request, response, chain);
     }
 
     /**
@@ -430,18 +483,15 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         return request;
     }
 
-    private void assertErrorLogWithoutSensitiveData(MockHttpServletRequest request) throws Exception {
-        // 调用
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(request, response, chain);
-        // 断言：不放行，返回系统异常
+    private void assertErrorLogWithoutSensitiveData(MockHttpServletRequest request, MockHttpServletResponse response,
+            MockFilterChain chain) throws Exception {
+        // 不放行，返回系统异常
         assertNull(chain.getRequest());
         CommonResult<?> result = JsonUtils.parseObject(response.getContentAsString(), CommonResult.class);
         assertNotNull(result);
         assertEquals(INTERNAL_SERVER_ERROR.getCode(), result.getCode());
 
-        // 断言：记录了异常日志，保留 URL、请求方法、登录用户等定位信息
+        // 记录了异常日志，保留 URL、请求方法、登录用户等定位信息
         ArgumentCaptor<ApiErrorLogCreateReqDTO> errorLogCaptor = ArgumentCaptor.forClass(ApiErrorLogCreateReqDTO.class);
         verify(apiErrorLogApi).createApiErrorLogAsync(errorLogCaptor.capture());
         ApiErrorLogCreateReqDTO errorLog = errorLogCaptor.getValue();
@@ -449,13 +499,13 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         assertEquals("POST", errorLog.getRequestMethod());
         assertEquals(1L, errorLog.getUserId());
         assertEquals(UserTypeEnum.ADMIN.getValue(), errorLog.getUserType());
-        // 断言：异常日志不包含请求参数、请求体中的敏感数据
+        // 异常日志不包含请求参数、请求体中的敏感数据
         String errorLogJson = JsonUtils.toJsonString(errorLog);
         assertFalse(errorLogJson.contains(FAKE_TOKEN), errorLogJson);
         assertFalse(errorLogJson.contains(FAKE_PASSWORD), errorLogJson);
         assertFalse(errorLogJson.contains(FAKE_BODY_PASSWORD), errorLogJson);
 
-        // 断言：原请求未改变，参数、请求体仍可读取
+        // 原请求未改变，参数、请求体仍可读取
         assertEquals(FAKE_TOKEN, request.getParameter("token"));
         assertEquals(FAKE_CONTENT, request.getParameter("content"));
         assertEquals(FAKE_BODY, StreamUtils.copyToString(request.getInputStream(), StandardCharsets.UTF_8));
@@ -474,10 +524,8 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         return request;
     }
 
-    private void assertAllowed(MockHttpServletRequest request) throws Exception {
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(request, response, chain);
+    private static void assertAllowed(MockHttpServletRequest request, MockHttpServletResponse response,
+            MockFilterChain chain) throws Exception {
         assertInstanceOf(UReport2SessionRequestWrapper.class, chain.getRequest(),
                 () -> "应放行：" + request.getRequestURI());
         assertEquals("", response.getContentAsString());
@@ -487,20 +535,15 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         return (ThreadLocal<?>) ReflectionTestUtils.getField(UReport2ReportDefinitionCache.class, "PENDING_VERSIONS");
     }
 
-    private void assertForbidden(MockHttpServletRequest request) throws Exception {
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(request, response, chain);
+    private static void assertForbidden(MockHttpServletRequest request, MockHttpServletResponse response,
+            MockFilterChain chain) throws Exception {
         assertNull(chain.getRequest(), () -> "应拒绝：" + request.getRequestURI());
         CommonResult<?> result = JsonUtils.parseObject(response.getContentAsString(), CommonResult.class);
         assertNotNull(result);
         assertEquals(FORBIDDEN.getCode(), result.getCode());
     }
 
-    private void assertRejected(MockHttpServletRequest request, Integer code) throws Exception {
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(request, response, chain);
+    private static void assertRejected(MockHttpServletResponse response, MockFilterChain chain, Integer code) throws Exception {
         assertNull(chain.getRequest());
         CommonResult<?> result = JsonUtils.parseObject(response.getContentAsString(), CommonResult.class);
         assertNotNull(result);

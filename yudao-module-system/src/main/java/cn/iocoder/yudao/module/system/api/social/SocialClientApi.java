@@ -25,7 +25,7 @@ public interface SocialClientApi {
     String getAuthorizeUrl(Integer socialType, Integer userType, String redirectUri);
 
     /**
-     * 获得指定用户类型下，已具备授权配置的社交平台类型列表
+     * 查询指定用户类型下，已具备授权配置的社交平台类型列表
      *
      * 只返回平台类型，不包含任何凭据；只判断配置完整，不请求社交平台校验凭据
      *
@@ -63,8 +63,9 @@ public interface SocialClientApi {
     byte[] getWxaQrcode(@Valid SocialWxQrcodeReqDTO reqVO);
 
     /**
-     * 获得微信小程订阅模板
+     * 获得微信小程序订阅模板
      *
+     * @param userType 用户类型
      * @return 小程序订阅消息模版
      */
     List<SocialWxaSubscribeTemplateRespDTO> getWxaSubscribeTemplateList(Integer userType);

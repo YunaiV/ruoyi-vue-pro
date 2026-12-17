@@ -12,11 +12,10 @@ import cn.iocoder.yudao.module.pay.dal.mysql.wallet.PayWalletTransactionMapper;
 import cn.iocoder.yudao.module.pay.dal.redis.no.PayNoRedisDAO;
 import cn.iocoder.yudao.module.pay.enums.wallet.PayWalletBizTypeEnum;
 import cn.iocoder.yudao.module.pay.service.wallet.bo.WalletTransactionCreateReqBO;
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
 import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.module.pay.controller.app.wallet.vo.transaction.AppPayWalletTransactionPageReqVO.TYPE_EXPENSE;
@@ -28,7 +27,6 @@ import static cn.iocoder.yudao.module.pay.controller.app.wallet.vo.transaction.A
  * @author jason
  */
 @Service
-@Slf4j
 @Validated
 public class PayWalletTransactionServiceImpl implements PayWalletTransactionService {
 
@@ -48,24 +46,24 @@ public class PayWalletTransactionServiceImpl implements PayWalletTransactionServ
 
     @Override
     public PageResult<PayWalletTransactionDO> getWalletTransactionPage(Long userId, Integer userType,
-                                                                       AppPayWalletTransactionPageReqVO pageVO) {
+                                                                       AppPayWalletTransactionPageReqVO pageReqVO) {
         PayWalletDO wallet = payWalletService.getOrCreateWallet(userId, userType);
-        return payWalletTransactionMapper.selectPage(wallet.getId(), pageVO.getType(), pageVO, pageVO.getCreateTime());
+        return payWalletTransactionMapper.selectPage(wallet.getId(), pageReqVO.getType(), pageReqVO, pageReqVO.getCreateTime());
     }
 
     @Override
-    public PageResult<PayWalletTransactionDO> getWalletTransactionPage(PayWalletTransactionPageReqVO pageVO) {
+    public PageResult<PayWalletTransactionDO> getWalletTransactionPage(PayWalletTransactionPageReqVO pageReqVO) {
         // 基于 userId + userType 查询钱包
-        if (pageVO.getWalletId() == null
-            && ObjectUtil.isAllNotEmpty(pageVO.getUserId(), pageVO.getUserType())) {
-            PayWalletDO wallet = payWalletService.getOrCreateWallet(pageVO.getUserId(), pageVO.getUserType());
+        if (pageReqVO.getWalletId() == null
+            && ObjectUtil.isAllNotEmpty(pageReqVO.getUserId(), pageReqVO.getUserType())) {
+            PayWalletDO wallet = payWalletService.getOrCreateWallet(pageReqVO.getUserId(), pageReqVO.getUserType());
             if (wallet != null) {
-                pageVO.setWalletId(wallet.getId());
+                pageReqVO.setWalletId(wallet.getId());
             }
         }
 
         // 查询分页
-        return payWalletTransactionMapper.selectPage(pageVO.getWalletId(), null, pageVO, null);
+        return payWalletTransactionMapper.selectPage(pageReqVO.getWalletId(), null, pageReqVO, null);
     }
 
     @Override

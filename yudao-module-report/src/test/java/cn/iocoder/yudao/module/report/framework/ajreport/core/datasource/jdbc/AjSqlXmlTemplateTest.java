@@ -197,7 +197,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         String evil = "x' or '1'='1 -- <if test=\"1\">${a}</if> #{a}";
         BoundSql boundSql = parse("select id from t_demo_order <where><if test=\"name != null\">and name = #{name}"
                 + " and nick = '${name}' and code = ${name}</if></where>", ctx("name", evil, "a", "A"));
-
         // 断言：语句结构不变，参数值原样作为 3 个绑定值
         assertEquals("select id from t_demo_order WHERE name = ? and nick = ? and code = ?", normalize(boundSql.getSql()));
         assertEquals(Arrays.asList(evil, evil, evil), AjSqlTemplate.getArgs(boundSql));
@@ -208,7 +207,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         // 调用：Pro 里 ${} 是文本替换（order by ${col} 会拼进列名），这里仍按芋道规则绑定
         BoundSql boundSql = parse("select id from t_demo_order <where><if test=\"id != null\">id = ${id}</if></where>"
                 + " order by ${col}", ctx("id", "7", "col", "amount desc"));
-
         // 断言：都是绑定值；引号外数字串按数字
         assertEquals("select id from t_demo_order WHERE id = ? order by ?", normalize(boundSql.getSql()));
         assertEquals(Arrays.asList(7L, "amount desc"), AjSqlTemplate.getArgs(boundSql));
@@ -233,7 +231,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
                         + "<foreach collection=\"codes\" item=\"c\" open=\"(\" separator=\",\" close=\")\">${c}</foreach>"
                         + " and role in <foreach collection=\"loginRoleCodes\" item=\"r\" open=\"(\" separator=\",\" close=\")\">${r}</foreach>",
                 MYSQL_URL, values, values, null, Collections.singleton("loginRoleCodes"));
-
         // 断言：带引号的元素按字符串，不带的数字串按数字；服务端参数的项不转数字
         // 同 MyBatis：foreach 的 open、各项、separator、close 之间补空格
         assertEquals("select id from t_demo_order where code in ( ? , ? ) and role in ( ? , ? )", normalize(boundSql.getSql()));
@@ -246,7 +243,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         Map<String, Object> values = ctx("cond", "and amount > ${min} <if test=\"1\">x</if>", "min", "5", "on", true);
         BoundSql boundSql = AjSqlTemplate.parse("select id from t_demo_order where 1 = 1 <if test=\"on\">${cond}</if>",
                 MYSQL_URL, values, values, Collections.singleton("cond"), null);
-
         // 断言：片段按原规则拼入，片段里的占位符仍绑定；片段里的 <if> 原样（交给数据库），不是标签
         assertEquals("select id from t_demo_order where 1 = 1 and amount > ? <if test=\"1\">x</if>", normalize(boundSql.getSql()));
         assertEquals(Collections.singletonList(5L), AjSqlTemplate.getArgs(boundSql));
@@ -335,7 +331,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         // 调用：#{a} 生成内部占位符 #1
         BoundSql boundSql = AjSqlTemplate.parse("select id from t_demo_order where x = #{a} <if test=\"a != null\">${cond}</if>",
                 MYSQL_URL, values, values, Collections.singleton("cond"), null);
-
         // 断言：模板里的 #{a} 绑定 a 的值；片段里的 ${#1} 取调用方自己的 #1，各自保留；调用方参数表不被改写
         assertEquals("select id from t_demo_order where x = ? and y = ?", normalize(boundSql.getSql()));
         assertEquals(Arrays.asList("A", "caller"), AjSqlTemplate.getArgs(boundSql));
@@ -352,7 +347,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         BoundSql boundSql = AjSqlTemplate.parse("select id from t_demo_order where code = #{a} and id in "
                         + "<foreach collection=\"ids\" item=\"id\" open=\"(\" separator=\",\" close=\")\">#{id}</foreach>",
                 MYSQL_URL, values, values, fragmentNames, null);
-
         // 断言：内部占位符只按值绑定，不拼入同名片段的文本
         assertEquals("select id from t_demo_order where code = ? and id in ( ? , ? )", normalize(boundSql.getSql()));
         assertEquals(Arrays.asList("A", 1, 2), AjSqlTemplate.getArgs(boundSql));
@@ -409,7 +403,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
                 + "<if test=\"names != null\"> and (<foreach collection=\"names\" item=\"v\" separator=\" or \">"
                 + "name like '%${v}%'</foreach>)</if></where>";
         BoundSql boundSql = parse(template, ctx("name", "n", "names", Arrays.asList("a", "b")));
-
         // 断言：字符串、注释里的文字原样；字符串里的 ${循环变量} 仍按当前项绑定；N'…' 前缀与字符串不分开
         assertEquals("select '#{status}' as label, '<if test=\"x\">' as html, concat('%', ?, '%') as n, N'中文' as c"
                 + " from t_demo_order -- #{ignored} <if> WHERE name like ? and (name like ? or name like ?)",
@@ -434,6 +427,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
             assertFalse(AjSqlXmlTemplate.isXmlTemplate("select $body$<where> #{x} $$ </where>$body$ as html from t", url), url);
             assertFalse(AjSqlXmlTemplate.isXmlTemplate("select $a_1$<foreach collection=\"ids\">$a_1$ from t", url), url);
         }
+
         // 调用：--#dynamic 模板的美元引用里写着标签、#{}：不被当作 XML 模板，仍按动态 SQL
         String dynamic = "--#dynamic\nselect $tag$<if test=\"a\">#{a} --#end$tag$ as html from t\n--#if a\nwhere a = ${a}\n--#end";
         assertFalse(AjSqlXmlTemplate.isXmlTemplate(dynamic, PG_URL));
@@ -459,20 +453,24 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         String template = "select $$<if test=\"x\">#{a} &lt; 1</if>$$ as html, $fn$ a<b $fn$ as f from t_demo_order"
                 + "<where><if test=\"name != null\"> and name = #{name}</if></where>";
 
-        // 调用，并断言：条件成立时保留；美元引用原样
+        // 调用
         BoundSql withName = AjSqlTemplate.parse(template, PG_URL, ctx("name", "n"), null, null, null);
+        // 断言：条件成立时保留；美元引用原样
         assertEquals("select $$<if test=\"x\">#{a} &lt; 1</if>$$ as html, $fn$ a<b $fn$ as f from t_demo_order WHERE name = ?",
                 normalize(withName.getSql()));
         assertEquals(Collections.singletonList("n"), AjSqlTemplate.getArgs(withName));
-        // 调用，并断言：条件不成立时整段 where 不出现，美元引用仍原样
+
+        // 调用
         BoundSql withoutName = AjSqlTemplate.parse(template, PG_URL, ctx(), null, null, null);
+        // 断言：条件不成立时整段 where 不出现，美元引用仍原样
         assertEquals("select $$<if test=\"x\">#{a} &lt; 1</if>$$ as html, $fn$ a<b $fn$ as f from t_demo_order",
                 normalize(withoutName.getSql()));
         assertTrue(AjSqlTemplate.getArgs(withoutName).isEmpty());
 
-        // 调用，并断言：<script> 显式开启仍同 MyBatis，美元引用里的标签同样展开
+        // 调用
         BoundSql script = AjSqlTemplate.parse("<script>select $$<if test=\"a != null\">x</if>$$</script>", PG_URL,
                 ctx("a", 1), null, null, null);
+        // 断言：<script> 显式开启仍同 MyBatis，美元引用里的标签同样展开
         assertEquals("select $$ x $$", normalize(script.getSql()));
     }
 
@@ -484,6 +482,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
             assertFalse(AjSqlXmlTemplate.isXmlTemplate("select E'a\\' <where> #{x}' from t", url), url);
             assertFalse(AjSqlXmlTemplate.isXmlTemplate("select e'\\\\' || E'\\' <if test=\"a\">' from t", url), url);
         }
+
         // 调用：LIKE'C:\' 的 E 不是完整前缀，字符串到 \' 结束，之后的标签照常识别；没有 E'…' 的方言同原来
         assertTrue(AjSqlXmlTemplate.isXmlTemplate("select * from t where p LIKE'C:\\' <if test=\"a\">x</if>", PG_URL));
         assertTrue(AjSqlXmlTemplate.isXmlTemplate("select E'a\\' <where>x</where>", null));
@@ -492,19 +491,25 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         String template = "select E'it\\'s <if test=\"x\"> #{a}' as label, 'C:\\' as path from t_demo_order"
                 + "<where><if test=\"name != null\"> and name = #{name}</if>"
                 + "<if test=\"code != null\"> and code = '${code}'</if></where>";
-        // 调用，并断言：条件成立时保留，字面量原样
+
+        // 调用
         BoundSql withName = AjSqlTemplate.parse(template, PG_URL, ctx("name", "n", "code", "c1"), null, null, null);
+        // 断言：条件成立时保留，字面量原样
         assertEquals("select E'it\\'s <if test=\"x\"> #{a}' as label, 'C:\\' as path from t_demo_order"
                 + " WHERE name = ? and code = ?", normalize(withName.getSql()));
         assertEquals(Arrays.asList("n", "c1"), AjSqlTemplate.getArgs(withName));
-        // 调用，并断言：条件不成立时 where 整段不出现
+
+        // 调用
         BoundSql without = AjSqlTemplate.parse(template, PG_URL, ctx(), null, null, null);
+        // 断言：条件不成立时 where 整段不出现
         assertEquals("select E'it\\'s <if test=\"x\"> #{a}' as label, 'C:\\' as path from t_demo_order",
                 normalize(without.getSql()));
         assertTrue(AjSqlTemplate.getArgs(without).isEmpty());
-        // 调用，并断言：<script> 显式开启时展开后的 E'…' 同样整段跳过
+
+        // 调用
         BoundSql script = AjSqlTemplate.parse("<script>select E'it\\'s' as a from t <if test=\"id != null\">where id = ${id}</if>"
                 + "</script>", PG_URL, ctx("id", 1), null, null, null);
+        // 断言：<script> 显式开启时展开后的 E'…' 同样整段跳过
         assertEquals("select E'it\\'s' as a from t where id = ?", normalize(script.getSql()));
         assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(script));
     }
@@ -517,9 +522,10 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         assertFalse(AjSqlXmlTemplate.isXmlTemplate("select * from t where a</if or 1>0", PG_URL));
         BoundSql plain = parse("select * from t where amount<choose AND b>${b}", ctx("b", 1));
         assertEquals("select * from t where amount<choose AND b>?", plain.getSql());
-        // 调用，并断言：同一模板里既有真实标签又有这类比较：比较原样
+        // 调用
         BoundSql mixed = parse("select * from t where amount<choose AND b > 0 <if test=\"a != null\">and a = #{a}</if>",
                 ctx("a", 1));
+        // 断言：同一模板里既有真实标签又有这类比较：比较原样
         assertEquals("select * from t where amount<choose AND b > 0 and a = ?", normalize(mixed.getSql()));
         assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(mixed));
 
@@ -568,6 +574,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         }
         assertServiceExceptionCode(() -> parse(nestedForeach(), ctx("groups", nCopies(100, hundred))),
                 AJ_DATA_SET_SQL_XML_INVALID);
+
         // 调用：循环次数在上限内，但展开后的 SQL 超过字符上限
         StringBuilder column = new StringBuilder();
         for (int i = 0; i < 200; i++) {
@@ -579,6 +586,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         }
         assertServiceExceptionCode(() -> parse("select 1 <foreach collection=\"items\" item=\"i\" separator=\" or \">"
                 + column + " = #{i}</foreach>", ctx("items", items)), AJ_DATA_SET_SQL_XML_INVALID);
+
         // 调用：标签嵌套、表达式嵌套超过上限
         StringBuilder deep = new StringBuilder("select 1 ");
         for (int i = 0; i <= AjSqlXmlTemplate.MAX_DEPTH; i++) {
@@ -640,7 +648,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
 
         // 调用：在 256KB 的小线程栈里展开（平铺链递归求值时会栈溢出）
         String sql = runWithSmallStack(() -> normalize(parse(template, params).getSql()));
-
         // 断言：结果正确，没有 StackOverflowError 穿出
         assertEquals("select 1 from t WHERE o = 1 and n = 1 and p = 1 and c = 1 and d = 1", sql);
     }

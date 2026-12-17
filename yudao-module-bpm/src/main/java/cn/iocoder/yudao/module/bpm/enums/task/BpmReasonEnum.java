@@ -40,6 +40,9 @@ public enum BpmReasonEnum {
     CANCEL_BY_WITHDRAW("前一任务撤回，系统自动取消"),
     ;
 
+    /**
+     * 原因
+     */
     private final String reason;
 
     /**

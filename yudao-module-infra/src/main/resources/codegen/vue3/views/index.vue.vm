@@ -1,6 +1,204 @@
+<!-- ${table.classComment}#if ( $table.templateType == 2 )树表页#{else}列表页#end -->
+<script setup lang="ts">
+#if ( $table.templateType == 2 )
+#set ($queryReqVOType = "${sceneEnum.prefixClass}${table.className}ListReqVO")
+#else
+#set ($queryReqVOType = "${sceneEnum.prefixClass}${table.className}PageReqVO")
+#end
+#if ( $voType == 10 )
+#set ($respVOType = "${sceneEnum.prefixClass}${table.className}RespVO")
+#else
+#set ($respVOType = $simpleClassName)
+#end
+import type { FormInstance } from 'element-plus'
+import type { ${queryReqVOType}, ${respVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+#if ($table.templateType != 2 && $deleteBatchEnable)
+import { isEmpty } from '@/utils/is'
+#end
+import { dateFormatter } from '@/utils/formatTime'
+#if ($importEnable)
+import ${simpleClassName}ImportForm from './${simpleClassName}ImportForm.vue'
+#end
+## 特殊：树表专属逻辑
+#if ( $table.templateType == 2 )
+import { handleTree } from '@/utils/tree'
+#end
+import download from '@/utils/download'
+import {
+  delete${simpleClassName},
+#if ($table.templateType != 2 && $deleteBatchEnable)
+  delete${simpleClassName}List,
+#end
+  export${simpleClassName},
+#if ( $table.templateType == 2 )
+  get${simpleClassName}List
+#else
+  get${simpleClassName}Page
+#end
+} from '@/api/${table.moduleName}/${table.businessName}'
+import ${simpleClassName}Form from './${simpleClassName}Form.vue'
+## 特殊：主子表专属逻辑
+#if ( $table.templateType != 10 )
+#foreach ($subSimpleClassName in $subSimpleClassNames)
+import ${subSimpleClassName}List from './components/${subSimpleClassName}List.vue'
+#end
+#end
+
+defineOptions({ name: '${table.className}' })
+
+const message = useMessage()
+const { t } = useI18n()
+
+const loading = ref(true)
+const list = ref<${respVOType}[]>([])
+## 特殊：树表专属逻辑（树不需要分页接口）
+#if ( $table.templateType != 2 )
+const total = ref(0)
+#end
+const queryParams = reactive<${queryReqVOType}>({
+## 特殊：树表专属逻辑（树不需要分页接口）
+#if ( $table.templateType != 2 )
+  pageNo: 1,
+  pageSize: 10,
+#end
+  #foreach ($column in $columns)
+    #if ($column.listOperation)
+      #if ($column.listOperationCondition == "BETWEEN" && !$codegenHelper.isCollection($column))## 范围查询：使用数组
+  $column.javaField: [],
+      #else
+  $column.javaField: undefined,
+      #end
+    #end
+  #end
+})
+const queryFormRef = ref<FormInstance>()
+const exportLoading = ref(false)
+const formRef = ref<InstanceType<typeof ${simpleClassName}Form>>()
+#if ($importEnable)
+const importRef = ref<InstanceType<typeof ${simpleClassName}ImportForm>>()
+#end
+
+/** 刷新列表 */
+async function handleRefresh() {
+  loading.value = true
+  try {
+## 特殊：树表专属逻辑（树不需要分页接口）
+  #if ( $table.templateType == 2 )
+    const data = await get${simpleClassName}List(queryParams)
+    list.value = handleTree(data, 'id', '${treeParentColumn.javaField}')
+  #else
+    const data = await get${simpleClassName}Page(queryParams)
+    list.value = data.list
+    total.value = data.total
+  #end
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 搜索列表 */
+async function handleQuery() {
+#if ( $table.templateType != 2 )
+  queryParams.pageNo = 1
+#end
+  await handleRefresh()
+}
+
+/** 重置搜索条件 */
+async function handleReset() {
+  queryFormRef.value?.resetFields()
+  await handleQuery()
+}
+
+/** 新增或编辑${table.classComment} */
+function handleForm(id?: number) {
+  return formRef.value?.open(id)
+}
+
+/** 删除${table.classComment} */
+async function handleDelete(id: number) {
+  try {
+    await message.delConfirm()
+    // 发起删除
+    await delete${simpleClassName}(id)
+    message.success(t('common.delSuccess'))
+    // 刷新列表
+    await handleRefresh()
+  } catch {}
+}
+#if ($table.templateType != 2 && $deleteBatchEnable)
+
+/** 记录勾选的${table.classComment}编号 */
+const checkedIds = ref<number[]>([])
+function handleRowCheckboxChange(records: ${respVOType}[]) {
+  checkedIds.value = records.map((item) => item.id!)
+}
+
+/** 批量删除${table.classComment} */
+async function handleDeleteBatch() {
+  try {
+    await message.delConfirm()
+    // 发起批量删除
+    await delete${simpleClassName}List(checkedIds.value)
+    checkedIds.value = []
+    message.success(t('common.delSuccess'))
+    // 刷新列表
+    await handleRefresh()
+  } catch {}
+}
+#end
+#if ($importEnable)
+
+/** 导入${table.classComment} */
+function handleImport() {
+  importRef.value?.open()
+}
+#end
+
+/** 导出${table.classComment} */
+async function handleExport() {
+  try {
+    await message.exportConfirm()
+    exportLoading.value = true
+    // 发起导出
+    const data = await export${simpleClassName}(queryParams)
+    download.excel(data, '${table.classComment}.xls')
+  } catch {
+  } finally {
+    exportLoading.value = false
+  }
+}
+## 特殊：主子表专属逻辑
+#if ( $table.templateType == 11 )
+
+/** 选中${table.classComment}，联动下方子表 */
+const currentRow = ref<${respVOType}>()
+function handleCurrentChange(row: ${respVOType} | null) {
+  currentRow.value = row ?? undefined
+}
+#end
+## 特殊：树表专属逻辑
+#if ( $table.templateType == 2 )
+
+/** 展开或折叠全部${table.classComment} */
+const isExpandAll = ref(true) // 是否展开，默认全部展开
+const refreshTable = ref(true) // 重新渲染表格状态
+async function handleToggleExpandAll() {
+  refreshTable.value = false
+  isExpandAll.value = !isExpandAll.value
+  await nextTick()
+  refreshTable.value = true
+}
+#end
+
+/** 初始化 */
+onMounted(handleRefresh)
+</script>
+
 <template>
+  <!-- 搜索 -->
   <ContentWrap>
-    <!-- 搜索工作栏 -->
     <el-form
       class="-mb-15px"
       :model="queryParams"
@@ -85,11 +283,11 @@
     #end
       <el-form-item>
         <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleReset"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
         <el-button
           type="primary"
           plain
-          @click="openForm('create')"
+          @click="handleForm()"
           v-hasPermi="['${permissionPrefix}:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" /> 新增
@@ -115,7 +313,7 @@
         </el-button>
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
-        <el-button type="danger" plain @click="toggleExpandAll">
+        <el-button type="danger" plain @click="handleToggleExpandAll">
           <Icon icon="ep:sort" class="mr-5px" /> 展开/折叠
         </el-button>
 #end
@@ -225,7 +423,7 @@
           <el-button
             link
             type="primary"
-            @click="openForm('update', scope.row.id)"
+            @click="handleForm(scope.row.id)"
             v-hasPermi="['${permissionPrefix}:update']"
           >
             编辑
@@ -241,22 +439,25 @@
         </template>
       </el-table-column>
     </el-table>
+## 特殊：树表专属逻辑（树不需要分页）
+#if ( $table.templateType != 2 )
     <!-- 分页 -->
     <Pagination
       :total="total"
       v-model:page="queryParams.pageNo"
       v-model:limit="queryParams.pageSize"
-      @pagination="getList"
+      @pagination="handleRefresh"
     />
+#end
   </ContentWrap>
 #if ($importEnable)
 
   <!-- 导入弹窗 -->
-  <${simpleClassName}ImportForm ref="importRef" @success="getList" />
+  <${simpleClassName}ImportForm ref="importRef" @success="handleRefresh" />
 #end
 
-  <!-- 表单弹窗：添加/修改 -->
-  <${simpleClassName}Form ref="formRef" @success="getList" />
+  <!-- 表单弹窗 -->
+  <${simpleClassName}Form ref="formRef" @success="handleRefresh" />
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 11 && $subTables && $subTables.size() > 0 )
   <!-- 子表的列表 -->
@@ -268,186 +469,10 @@
         #set ($subSimpleClassName = $subSimpleClassNames.get($index))
         #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
       <el-tab-pane label="${subTable.classComment}" name="$subClassNameVar">
-        <${subSimpleClassName}List :${subJoinColumn_strikeCase}="currentRow.id" />
+        <${subSimpleClassName}List :${subJoinColumn_strikeCase}="currentRow?.id" />
       </el-tab-pane>
       #end
     </el-tabs>
   </ContentWrap>
 #end
 </template>
-
-<script setup lang="ts">
-import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
-import { isEmpty } from '@/utils/is'
-import { dateFormatter } from '@/utils/formatTime'
-#if ($importEnable)
-import ${simpleClassName}ImportForm from './${simpleClassName}ImportForm.vue'
-#end
-## 特殊：树表专属逻辑
-#if ( $table.templateType == 2 )
-import { handleTree } from '@/utils/tree'
-#end
-import download from '@/utils/download'
-import { ${simpleClassName}Api, ${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
-import ${simpleClassName}Form from './${simpleClassName}Form.vue'
-## 特殊：主子表专属逻辑
-#if ( $table.templateType != 10 )
-#foreach ($subSimpleClassName in $subSimpleClassNames)
-import ${subSimpleClassName}List from './components/${subSimpleClassName}List.vue'
-#end
-#end
-
-/** ${table.classComment} 列表 */
-defineOptions({ name: '${table.className}' })
-
-const message = useMessage() // 消息弹窗
-const { t } = useI18n() // 国际化
-
-const loading = ref(true) // 列表的加载中
-const list = ref<${simpleClassName}[]>([]) // 列表的数据
-## 特殊：树表专属逻辑（树不需要分页接口）
-#if ( $table.templateType != 2 )
-const total = ref(0) // 列表的总页数
-#end
-const queryParams = reactive({
-## 特殊：树表专属逻辑（树不需要分页接口）
-#if ( $table.templateType != 2 )
-  pageNo: 1,
-  pageSize: 10,
-#end
-  #foreach ($column in $columns)
-    #if ($column.listOperation)
-      #if ($column.listOperationCondition == "BETWEEN" && !$codegenHelper.isCollection($column))## 范围查询：使用数组
-  $column.javaField: [],
-      #else
-  $column.javaField: undefined,
-      #end
-    #end
-  #end
-})
-const queryFormRef = ref() // 搜索的表单
-const exportLoading = ref(false) // 导出的加载中
-#if ($importEnable)
-const importRef = ref() // ${table.classComment} 导入组件的 Ref
-#end
-
-/** 查询列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-## 特殊：树表专属逻辑（树不需要分页接口）
-  #if ( $table.templateType == 2 )
-    const data = await ${simpleClassName}Api.get${simpleClassName}List(queryParams)
-    list.value = handleTree(data, 'id', '${treeParentColumn.javaField}')
-  #else
-    const data = await ${simpleClassName}Api.get${simpleClassName}Page(queryParams)
-    list.value = data.list
-    total.value = data.total
-  #end
-  } finally {
-    loading.value = false
-  }
-}
-
-/** 搜索按钮操作 */
-const handleQuery = () => {
-  queryParams.pageNo = 1
-  getList()
-}
-
-/** 重置按钮操作 */
-const resetQuery = () => {
-  queryFormRef.value.resetFields()
-  handleQuery()
-}
-
-/** 添加/修改操作 */
-const formRef = ref()
-const openForm = (type: string, id?: number) => {
-  formRef.value.open(type, id)
-}
-#if ($importEnable)
-
-/** 导入按钮操作 */
-const handleImport = () => {
-  importRef.value.open()
-}
-#end
-
-/** 删除按钮操作 */
-const handleDelete = async (id: number) => {
-  try {
-    // 删除的二次确认
-    await message.delConfirm()
-    // 发起删除
-    await ${simpleClassName}Api.delete${simpleClassName}(id)
-    message.success(t('common.delSuccess'))
-#if ( $table.templateType == 11 )
-    currentRow.value = {}
-#end
-    // 刷新列表
-    await getList()
-  } catch {}
-}
-
-#if ($table.templateType != 2 && $deleteBatchEnable)
-/** 批量删除${table.classComment} */
-const handleDeleteBatch = async () => {
-  try {
-    // 删除的二次确认
-    await message.delConfirm()
-    await ${simpleClassName}Api.delete${simpleClassName}List(checkedIds.value);
-    checkedIds.value = [];
-    message.success(t('common.delSuccess'))
-    await getList();
-  } catch {}
-}
-
-const checkedIds = ref<number[]>([])
-const handleRowCheckboxChange = (records: ${simpleClassName}[]) => {
-  checkedIds.value = records.map((item) => item.id!);
-}
-#end
-
-/** 导出按钮操作 */
-const handleExport = async () => {
-  try {
-    // 导出的二次确认
-    await message.exportConfirm()
-    // 发起导出
-    exportLoading.value = true
-    const data = await ${simpleClassName}Api.export${simpleClassName}(queryParams)
-    download.excel(data, '${table.classComment}.xls')
-  } catch {
-  } finally {
-    exportLoading.value = false
-  }
-}
-## 特殊：主子表专属逻辑
-#if ( $table.templateType == 11 )
-
-/** 选中行操作 */
-const currentRow = ref<Partial<${simpleClassName}>>({}) // 选中行
-const handleCurrentChange = (row) => {
-  currentRow.value = row
-}
-#end
-## 特殊：树表专属逻辑
-#if ( $table.templateType == 2 )
-
-/** 展开/折叠操作 */
-const isExpandAll = ref(true) // 是否展开，默认全部展开
-const refreshTable = ref(true) // 重新渲染表格状态
-const toggleExpandAll = async () => {
-  refreshTable.value = false
-  isExpandAll.value = !isExpandAll.value
-  await nextTick()
-  refreshTable.value = true
-}
-#end
-
-/** 初始化 **/
-onMounted(() => {
-  getList()
-})
-</script>

@@ -4,6 +4,104 @@
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
+<script setup lang="ts">
+import type { FormInstance, FormRules } from 'element-plus'
+import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+#if ( $subTable.subJoinMany )
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+#else
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+#end
+
+const formLoading = ref(false)
+const formData = ref<any#if ( $subTable.subJoinMany )[]#end>(#if ( $subTable.subJoinMany )[]#else{}#end)
+const formRules = reactive<FormRules>({
+#foreach ($column in $subColumns)
+    #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
+        #set($comment=$column.columnComment)
+        #if ($codegenHelper.isCollection($column))## 集合字段：使用 array 类型校验，避免空数组通过必填校验
+  $column.javaField: [{ required: true, type: 'array', message: '${comment}不能为空', trigger: 'change' }],
+        #else
+  $column.javaField: [{ required: true, message: '${comment}不能为空', trigger: #if($column.htmlType == 'select')'change'#else'blur'#end }],
+        #end
+    #end
+#end
+})
+const formRef = ref<FormInstance>()
+
+/** 加载${subTable.classComment}，由主表编辑时和主表一起加载 */
+async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
+  formLoading.value = true
+  try {
+#if ( $subTable.subJoinMany )
+    formData.value = await get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField})
+#if ($codegenHelper.hasCollectionFormColumn($subColumns))
+    // 多选字段：历史数据可能为 null，归一化为空数组
+    formData.value.forEach((row) => {
+  #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+      row.${column.javaField} = (row.${column.javaField} ?? []).map(String)
+#else
+      row.${column.javaField} = row.${column.javaField} ?? []
+#end
+  #end
+    })
+#end
+#else
+    const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField})
+    // 未维护${subTable.classComment}时保留空表单
+    if (!data) return
+    formData.value = data
+#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+    formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
+#else
+    formData.value.${column.javaField} = formData.value.${column.javaField} ?? [] // 多选字段：历史数据可能为 null
+#end
+#end
+#end
+  } finally {
+    formLoading.value = false
+  }
+}
+#if ( $subTable.subJoinMany )
+
+/** 添加${subTable.classComment} */
+function handleAdd() {
+  formData.value.push({
+#foreach ($column in $subColumns)
+    #if ($column.createOperation || $column.updateOperation)
+      #if ($column.id == $subJoinColumn.id)## 关联字段由后端随主表保存时设置
+      #elseif ($column.htmlType == "checkbox")
+    $column.javaField: [],
+      #else
+    $column.javaField: undefined,
+      #end
+  #end
+#end
+  })
+}
+
+/** 移除${subTable.classComment} */
+function handleRemove(index: number) {
+  formData.value.splice(index, 1)
+}
+#end
+
+/** 校验${subTable.classComment}，字段校验不通过时返回 false */
+function validate() {
+  return formRef.value!.validate(() => undefined)
+}
+
+/** 获取${subTable.classComment} */
+function getData() {
+  return formData.value
+}
+
+defineExpose({ load, validate, getData })
+</script>
+
 <template>
 #if ( $subTable.subJoinMany )## 情况一：一对多，table + form
   <el-form
@@ -150,7 +248,7 @@
 #end
       <el-table-column align="center" fixed="right" label="操作" width="60">
         <template #default="{ $index }">
-          <el-button @click="handleDelete($index)" link>—</el-button>
+          <el-button @click="handleRemove($index)" link>—</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -265,124 +363,3 @@
   </el-form>
 #end
 </template>
-<script setup lang="ts">
-import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
-import type { FormRules } from 'element-plus'
-import { ${simpleClassName}Api } from '@/api/${table.moduleName}/${table.businessName}'
-
-const props = defineProps<{
-  ${subJoinColumn.javaField}?: number // ${subJoinColumn.columnComment}（主表的关联字段）
-}>()
-const formLoading = ref(false) // 表单的加载中
-const formData = ref<any#if ( $subTable.subJoinMany )[]#end>(#if ( $subTable.subJoinMany )[]#else{}#end)
-const formRules = reactive<FormRules>({
-#foreach ($column in $subColumns)
-    #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
-        #set($comment=$column.columnComment)
-        #if ($codegenHelper.isCollection($column))## 集合字段：使用 array 类型校验，避免空数组通过必填校验
-  $column.javaField: [{ required: true, type: 'array', message: '${comment}不能为空', trigger: 'change' }],
-        #else
-  $column.javaField: [{ required: true, message: '${comment}不能为空', trigger: #if($column.htmlType == 'select')'change'#else'blur'#end }],
-        #end
-    #end
-#end
-})
-const formRef = ref() // 表单 Ref
-
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-  () => props.${subJoinColumn.javaField},
-  async (val) => {
-    // 1. 重置表单
-#if ( $subTable.subJoinMany )
-    formData.value = []
-#else
-    formData.value = {
-    #foreach ($column in $subColumns)
-      #if ($column.createOperation || $column.updateOperation)
-        #if ($column.htmlType == "checkbox")
-      $column.javaField: [],
-        #else
-      $column.javaField: undefined,
-        #end
-      #end
-    #end
-    }
-#end
-    // 2. val 非空，则加载数据
-    if (!val) {
-      return;
-    }
-    try {
-      formLoading.value = true
-#if ( $subTable.subJoinMany )
-      formData.value = await ${simpleClassName}Api.get${subSimpleClassName}ListBy${SubJoinColumnName}(val)
-#if ($codegenHelper.hasCollectionFormColumn($subColumns))
-      // 多选字段：历史数据可能为 null，归一化为空数组
-      formData.value.forEach((row) => {
-  #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-        row.${column.javaField} = (row.${column.javaField} ?? []).map(String)
-#else
-        row.${column.javaField} = row.${column.javaField} ?? []
-#end
-  #end
-      })
-#end
-#else
-      const data = await ${simpleClassName}Api.get${subSimpleClassName}By${SubJoinColumnName}(val)
-      if (!data) {
-        return
-      }
-      formData.value = data
-#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-      formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
-#else
-      formData.value.${column.javaField} = formData.value.${column.javaField} ?? [] // 多选字段：历史数据可能为 null
-#end
-#end
-#end
-    } finally {
-      formLoading.value = false
-    }
-  },
-  { immediate: true }
-)
-#if ( $subTable.subJoinMany )
-
-/** 新增按钮操作 */
-const handleAdd = () => {
-  const row = {
-#foreach ($column in $subColumns)
-    #if ($column.createOperation || $column.updateOperation)
-      #if ($column.htmlType == "checkbox")
-    $column.javaField: [],
-      #else
-    $column.javaField: undefined,
-      #end
-  #end
-#end
-  }
-  row.${subJoinColumn.javaField} = props.${subJoinColumn.javaField} as any
-  formData.value.push(row)
-}
-
-/** 删除按钮操作 */
-const handleDelete = (index) => {
-  formData.value.splice(index, 1)
-}
-#end
-
-/** 表单校验 */
-const validate = () => {
-  return formRef.value.validate()
-}
-
-/** 表单值 */
-const getData = () => {
-  return formData.value
-}
-
-defineExpose({ validate, getData })
-</script>

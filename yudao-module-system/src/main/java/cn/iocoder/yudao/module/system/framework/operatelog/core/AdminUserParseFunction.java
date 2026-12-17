@@ -38,7 +38,7 @@ public class AdminUserParseFunction implements IParseFunction {
         // 获取用户信息
         AdminUserDO user = adminUserService.getUser(Convert.toLong(value));
         if (user == null) {
-            log.warn("[apply][获取用户{{}}为空", value);
+            log.warn("[apply][userId({}) 用户不存在]", value);
             return "";
         }
         // 返回格式 芋道源码(13888888888)

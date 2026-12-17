@@ -263,12 +263,10 @@ public class MenuServiceImpl implements MenuService {
     }
 
     /**
-     * 校验菜单是否合法
-     * <p>
-     * 1. 校验相同父菜单编号下，是否存在相同的菜单名
+     * 校验相同父菜单下，菜单名是否唯一
      *
-     * @param name     菜单名字
      * @param parentId 父菜单编号
+     * @param name     菜单名字
      * @param id       菜单编号
      */
     @VisibleForTesting
@@ -277,17 +275,14 @@ public class MenuServiceImpl implements MenuService {
         if (menu == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的菜单
-        if (id == null) {
-            throw exception(MENU_NAME_DUPLICATE);
-        }
-        if (!menu.getId().equals(id)) {
+        // id 为空表示新增，查到同名菜单即重复
+        if (ObjUtil.notEqual(menu.getId(), id)) {
             throw exception(MENU_NAME_DUPLICATE);
         }
     }
 
     /**
-     * 校验菜单组件名是否合法
+     * 校验菜单组件名是否唯一
      *
      * @param componentName 组件名
      * @param id            菜单编号
@@ -301,11 +296,8 @@ public class MenuServiceImpl implements MenuService {
         if (menu == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的菜单
-        if (id == null) {
-            throw exception(MENU_COMPONENT_NAME_DUPLICATE);
-        }
-        if (!menu.getId().equals(id)) {
+        // id 为空表示新增，查到同组件名的菜单即重复
+        if (ObjUtil.notEqual(menu.getId(), id)) {
             throw exception(MENU_COMPONENT_NAME_DUPLICATE);
         }
     }

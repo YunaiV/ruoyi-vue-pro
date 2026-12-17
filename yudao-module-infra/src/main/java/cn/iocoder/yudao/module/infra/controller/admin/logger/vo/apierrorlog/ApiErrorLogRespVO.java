@@ -27,7 +27,7 @@ public class ApiErrorLogRespVO {
     @ExcelProperty("用户编号")
     private Long userId;
 
-    @Schema(description = "用户类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "用户类型，参见 UserTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "用户类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.USER_TYPE)
     private Integer userType;
@@ -92,7 +92,7 @@ public class ApiErrorLogRespVO {
     @ExcelProperty("异常发生的方法所在行")
     private Integer exceptionLineNumber;
 
-    @Schema(description = "处理状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "处理状态，参见 ApiErrorLogProcessStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "处理状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.API_ERROR_LOG_PROCESS_STATUS)
     private Integer processStatus;

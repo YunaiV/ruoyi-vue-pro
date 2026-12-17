@@ -38,7 +38,7 @@ public class ApiErrorLogController {
     private ApiErrorLogService apiErrorLogService;
 
     @PutMapping("/update-status")
-    @Operation(summary = "更新 API 错误日志的状态")
+    @Operation(summary = "更新 API 错误日志的处理状态")
     @Parameters({
             @Parameter(name = "id", description = "编号", required = true, example = "1024"),
             @Parameter(name = "processStatus", description = "处理状态", required = true, example = "1")
@@ -51,7 +51,7 @@ public class ApiErrorLogController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 API 错误日志")
+    @Operation(summary = "查询 API 错误日志")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:api-error-log:query')")
     public CommonResult<ApiErrorLogRespVO> getApiErrorLog(@RequestParam("id") Long id) {
@@ -60,7 +60,7 @@ public class ApiErrorLogController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 API 错误日志分页")
+    @Operation(summary = "查询 API 错误日志分页")
     @PreAuthorize("@ss.hasPermission('infra:api-error-log:query')")
     public CommonResult<PageResult<ApiErrorLogRespVO>> getApiErrorLogPage(@Valid ApiErrorLogPageReqVO pageReqVO) {
         PageResult<ApiErrorLogDO> pageResult = apiErrorLogService.getApiErrorLogPage(pageReqVO);

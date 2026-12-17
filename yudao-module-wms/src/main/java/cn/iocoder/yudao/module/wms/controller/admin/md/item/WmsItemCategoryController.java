@@ -30,7 +30,7 @@ public class WmsItemCategoryController {
     private WmsItemCategoryService categoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建商品分类")
+    @Operation(summary = "新增商品分类")
     @PreAuthorize("@ss.hasPermission('wms:item-category:create')")
     public CommonResult<Long> createItemCategory(@Valid @RequestBody WmsItemCategorySaveReqVO createReqVO) {
         return success(categoryService.createItemCategory(createReqVO));
@@ -54,7 +54,7 @@ public class WmsItemCategoryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得商品分类")
+    @Operation(summary = "查询商品分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:item-category:query')")
     public CommonResult<WmsItemCategoryRespVO> getItemCategory(@RequestParam("id") Long id) {
@@ -63,7 +63,7 @@ public class WmsItemCategoryController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得商品分类列表")
+    @Operation(summary = "查询商品分类列表")
     @PreAuthorize("@ss.hasPermission('wms:item-category:query')")
     public CommonResult<List<WmsItemCategoryRespVO>> getItemCategoryList(@Valid WmsItemCategoryListReqVO listReqVO) {
         List<WmsItemCategoryDO> list = categoryService.getItemCategoryList(listReqVO);
@@ -71,7 +71,7 @@ public class WmsItemCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得商品分类精简列表", description = "主要用于前端下拉")
+    @Operation(summary = "查询商品分类精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:item-category:query')")
     public CommonResult<List<WmsItemCategoryRespVO>> getItemCategorySimpleList() {
         List<WmsItemCategoryDO> list = categoryService.getItemCategoryList(new WmsItemCategoryListReqVO());

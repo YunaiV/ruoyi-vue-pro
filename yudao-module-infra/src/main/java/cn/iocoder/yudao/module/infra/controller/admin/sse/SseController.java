@@ -57,7 +57,7 @@ public class SseController {
     private SseMessageSender sseMessageSender;
 
     @GetMapping("/get-config")
-    @Operation(summary = "获得 SSE 配置", description = "SSE 页面建立连接使用；通知推送弹窗也通过 websocketEnabled、sseEnabled 判断可选的推送方式")
+    @Operation(summary = "查询 SSE 配置", description = "SSE 页面建立连接使用；通知推送弹窗也通过 websocketEnabled、sseEnabled 判断可选的推送方式")
     public CommonResult<SseConfigRespVO> getSseConfig() {
         SseConfigRespVO respVO = new SseConfigRespVO();
         respVO.setWebsocketEnabled(webSocketProperties != null);

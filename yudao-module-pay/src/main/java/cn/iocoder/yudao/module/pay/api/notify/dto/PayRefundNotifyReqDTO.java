@@ -20,7 +20,7 @@ import javax.validation.constraints.NotNull;
 public class PayRefundNotifyReqDTO {
 
     /**
-     * 商户退款单编号
+     * 商户订单编号
      */
     @NotEmpty(message = "商户退款单编号不能为空")
     private String merchantOrderId;

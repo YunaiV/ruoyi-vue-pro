@@ -41,7 +41,7 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock NotifyTemplateService 的方法
+        // mock 方法（NotifyTemplateService）
         NotifyTemplateDO template = randomPojo(NotifyTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -51,7 +51,7 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
         String content = randomString();
         when(notifyTemplateService.formatNotifyTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock NotifyMessageService 的方法
+        // mock 方法（NotifyMessageService）
         Long messageId = randomLongId();
         when(notifyMessageService.createNotifyMessage(eq(userId), eq(UserTypeEnum.ADMIN.getValue()),
                 eq(template), eq(content), eq(templateParams))).thenReturn(messageId);
@@ -69,7 +69,7 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock NotifyTemplateService 的方法
+        // mock 方法（NotifyTemplateService）
         NotifyTemplateDO template = randomPojo(NotifyTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -79,7 +79,7 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
         String content = randomString();
         when(notifyTemplateService.formatNotifyTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock NotifyMessageService 的方法
+        // mock 方法（NotifyMessageService）
         Long messageId = randomLongId();
         when(notifyMessageService.createNotifyMessage(eq(userId), eq(UserTypeEnum.MEMBER.getValue()),
                 eq(template), eq(content), eq(templateParams))).thenReturn(messageId);
@@ -91,17 +91,17 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
     }
 
     /**
-     * 发送成功，当短信模板开启时
+     * 发送成功，当站内信模板开启时
      */
     @Test
-    public void testSendSingleNotify_successWhenMailTemplateEnable() {
+    public void testSendSingleNotify_successWhenNotifyTemplateEnable() {
         // 准备参数
         Long userId = randomLongId();
         Integer userType = randomEle(UserTypeEnum.values()).getValue();
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock NotifyTemplateService 的方法
+        // mock 方法（NotifyTemplateService）
         NotifyTemplateDO template = randomPojo(NotifyTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -111,7 +111,7 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
         String content = randomString();
         when(notifyTemplateService.formatNotifyTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock NotifyMessageService 的方法
+        // mock 方法（NotifyMessageService）
         Long messageId = randomLongId();
         when(notifyMessageService.createNotifyMessage(eq(userId), eq(userType),
                 eq(template), eq(content), eq(templateParams))).thenReturn(messageId);
@@ -123,17 +123,17 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
     }
 
     /**
-     * 发送成功，当短信模板关闭时
+     * 不发送，当站内信模板关闭时
      */
     @Test
-    public void testSendSingleMail_successWhenSmsTemplateDisable() {
+    public void testSendSingleNotify_templateDisable() {
         // 准备参数
         Long userId = randomLongId();
         Integer userType = randomEle(UserTypeEnum.values()).getValue();
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock NotifyTemplateService 的方法
+        // mock 方法（NotifyTemplateService）
         NotifyTemplateDO template = randomPojo(NotifyTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.DISABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -143,7 +143,7 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         Long resultMessageId = notifySendService.sendSingleNotify(userId, userType, templateCode, templateParams);
-        // 断言
+        // 断言：不格式化内容，也不创建站内信
         assertNull(resultMessageId);
         verify(notifyTemplateService, never()).formatNotifyTemplateContent(anyString(), anyMap());
         verify(notifyMessageService, never()).createNotifyMessage(anyLong(), anyInt(), any(), anyString(), anyMap());
@@ -156,13 +156,13 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock NotifyTemplateService 的方法
+        // mock 方法（NotifyTemplateService）
         when(notifyTemplateService.getNotifyTemplateByCodeFromCache(eq(templateCode))).thenReturn(null);
 
         // 调用，并断言异常
         assertServiceException(() -> notifySendService.sendSingleNotifyToAdmin(userId, templateCode, templateParams),
                 NOTIFY_TEMPLATE_NOT_EXISTS);
-        // 断言
+        // 断言：不格式化内容，也不创建站内信
         verify(notifyTemplateService, never()).formatNotifyTemplateContent(anyString(), anyMap());
         verify(notifyMessageService, never()).createNotifyMessage(anyLong(), anyInt(), any(), anyString(), anyMap());
     }
@@ -171,7 +171,6 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
     public void testValidateNotifyTemplate_notExists() {
         // 准备参数
         String templateCode = randomString();
-        // mock 方法
 
         // 调用，并断言异常
         assertServiceException(() -> notifySendService.validateNotifyTemplate(templateCode),
@@ -179,12 +178,11 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testCheckTemplateParams_paramMiss() {
+    public void testValidateTemplateParams_paramMiss() {
         // 准备参数
         NotifyTemplateDO template = randomPojo(NotifyTemplateDO.class,
                 o -> o.setParams(Lists.newArrayList("code")));
         Map<String, Object> templateParams = new HashMap<>();
-        // mock 方法
 
         // 调用，并断言异常
         assertServiceException(() -> notifySendService.validateTemplateParams(template, templateParams),
@@ -193,15 +191,12 @@ class NotifySendServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testSendBatchNotify() {
-        // 准备参数
-        // mock 方法
-
-        // 调用
+        // 调用，并断言异常
         UnsupportedOperationException exception = Assertions.assertThrows(
                 UnsupportedOperationException.class,
                 () -> notifySendService.sendBatchNotify(null, null, null, null, null)
         );
-        // 断言
+        // 断言：异常提示
         assertEquals("暂时不支持该操作，感兴趣可以实现该功能哟！", exception.getMessage());
     }
 

@@ -13,19 +13,17 @@ import cn.iocoder.yudao.module.pay.service.channel.PayChannelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.Resource;
+import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import javax.annotation.Resource;
-import javax.validation.Valid;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
-@Slf4j
 @Tag(name = "管理后台 - 支付应用信息")
 @RestController
 @RequestMapping("/pay/app")
@@ -38,14 +36,14 @@ public class PayAppController {
     private PayChannelService channelService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建支付应用信息")
+    @Operation(summary = "新增支付应用")
     @PreAuthorize("@ss.hasPermission('pay:app:create')")
     public CommonResult<Long> createApp(@Valid @RequestBody PayAppCreateReqVO createReqVO) {
         return success(appService.createApp(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "更新支付应用信息")
+    @Operation(summary = "更新支付应用")
     @PreAuthorize("@ss.hasPermission('pay:app:update')")
     public CommonResult<Boolean> updateApp(@Valid @RequestBody PayAppUpdateReqVO updateReqVO) {
         appService.updateApp(updateReqVO);
@@ -61,7 +59,7 @@ public class PayAppController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除支付应用信息")
+    @Operation(summary = "删除支付应用")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('pay:app:delete')")
     public CommonResult<Boolean> deleteApp(@RequestParam("id") Long id) {
@@ -70,7 +68,7 @@ public class PayAppController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得支付应用信息")
+    @Operation(summary = "查询支付应用")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pay:app:query')")
     public CommonResult<PayAppRespVO> getApp(@RequestParam("id") Long id) {
@@ -79,30 +77,30 @@ public class PayAppController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得支付应用信息分页")
+    @Operation(summary = "查询支付应用分页")
     @PreAuthorize("@ss.hasPermission('pay:app:query')")
-    public CommonResult<PageResult<PayAppPageItemRespVO>> getAppPage(@Valid PayAppPageReqVO pageVO) {
-        // 得到应用分页列表
-        PageResult<PayAppDO> pageResult = appService.getAppPage(pageVO);
+    public CommonResult<PageResult<PayAppPageItemRespVO>> getAppPage(@Valid PayAppPageReqVO pageReqVO) {
+        // 1. 查询支付应用分页
+        PageResult<PayAppDO> pageResult = appService.getAppPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty());
         }
 
-        // 得到所有的应用编号，查出所有的渠道，并移除未启用的渠道
+        // 2. 查询应用的全部渠道，并移除未启用的渠道
         List<PayChannelDO> channels = channelService.getChannelListByAppIds(
                 convertList(pageResult.getList(), PayAppDO::getId));
         channels.removeIf(channel -> !CommonStatusEnum.isEnable(channel.getStatus()));
 
-        // 拼接后返回
+        // 3. 拼接返回
         return success(PayAppConvert.INSTANCE.convertPage(pageResult, channels));
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得应用列表")
+    @Operation(summary = "查询支付应用列表")
     @PreAuthorize("@ss.hasPermission('pay:merchant:query')")
     public CommonResult<List<PayAppRespVO>> getAppList() {
-        List<PayAppDO> appListDO = appService.getAppList();
-        return success(PayAppConvert.INSTANCE.convertList(appListDO));
+        List<PayAppDO> list = appService.getAppList();
+        return success(PayAppConvert.INSTANCE.convertList(list));
     }
 
 }

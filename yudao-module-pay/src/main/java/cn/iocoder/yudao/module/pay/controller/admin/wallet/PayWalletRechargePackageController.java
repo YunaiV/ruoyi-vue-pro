@@ -32,7 +32,7 @@ public class PayWalletRechargePackageController {
     private PayWalletRechargePackageService walletRechargePackageService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建钱包充值套餐")
+    @Operation(summary = "新增钱包充值套餐")
     @PreAuthorize("@ss.hasPermission('pay:wallet-recharge-package:create')")
     public CommonResult<Long> createWalletRechargePackage(@Valid @RequestBody WalletRechargePackageCreateReqVO createReqVO) {
         return success(walletRechargePackageService.createWalletRechargePackage(createReqVO));
@@ -56,7 +56,7 @@ public class PayWalletRechargePackageController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得钱包充值套餐")
+    @Operation(summary = "查询钱包充值套餐")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pay:wallet-recharge-package:query')")
     public CommonResult<WalletRechargePackageRespVO> getWalletRechargePackage(@RequestParam("id") Long id) {
@@ -65,10 +65,10 @@ public class PayWalletRechargePackageController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得钱包充值套餐分页")
+    @Operation(summary = "查询钱包充值套餐分页")
     @PreAuthorize("@ss.hasPermission('pay:wallet-recharge-package:query')")
-    public CommonResult<PageResult<WalletRechargePackageRespVO>> getWalletRechargePackagePage(@Valid WalletRechargePackagePageReqVO pageVO) {
-        PageResult<PayWalletRechargePackageDO> pageResult = walletRechargePackageService.getWalletRechargePackagePage(pageVO);
+    public CommonResult<PageResult<WalletRechargePackageRespVO>> getWalletRechargePackagePage(@Valid WalletRechargePackagePageReqVO pageReqVO) {
+        PageResult<PayWalletRechargePackageDO> pageResult = walletRechargePackageService.getWalletRechargePackagePage(pageReqVO);
         return success(PayWalletRechargePackageConvert.INSTANCE.convertPage(pageResult));
     }
 

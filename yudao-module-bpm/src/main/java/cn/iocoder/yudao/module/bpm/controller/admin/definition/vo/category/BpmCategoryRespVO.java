@@ -21,7 +21,7 @@ public class BpmCategoryRespVO {
     @Schema(description = "分类描述", requiredMode = Schema.RequiredMode.REQUIRED, example = "你猜")
     private String description;
 
-    @Schema(description = "分类状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分类状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "分类排序", requiredMode = Schema.RequiredMode.REQUIRED)

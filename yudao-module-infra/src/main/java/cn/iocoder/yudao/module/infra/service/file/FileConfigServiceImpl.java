@@ -66,11 +66,10 @@ public class FileConfigServiceImpl implements FileConfigService {
             });
 
     @Resource
-    private FileClientFactory fileClientFactory;
-
-    @Resource
     private FileConfigMapper fileConfigMapper;
 
+    @Resource
+    private FileClientFactory fileClientFactory;
     @Resource
     private Validator validator;
 
@@ -173,7 +172,7 @@ public class FileConfigServiceImpl implements FileConfigService {
     }
 
     /**
-     * 清空指定文件配置
+     * 清空指定文件配置的客户端缓存
      *
      * @param id     配置编号
      * @param master 是否主配置
@@ -187,6 +186,12 @@ public class FileConfigServiceImpl implements FileConfigService {
         }
     }
 
+    /**
+     * 校验文件配置是否存在
+     *
+     * @param id 配置编号
+     * @return 文件配置
+     */
     private FileConfigDO validateFileConfigExists(Long id) {
         FileConfigDO config = fileConfigMapper.selectById(id);
         if (config == null) {

@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface BpmCategoryService {
 
     /**
-     * 创建流程分类
+     * 新增流程分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,15 +42,15 @@ public interface BpmCategoryService {
     void deleteCategory(Long id);
 
     /**
-     * 获得流程分类
+     * 查询流程分类
      *
      * @param id 编号
-     * @return BPM 流程分类
+     * @return 流程分类
      */
     BpmCategoryDO getCategory(Long id);
 
     /**
-     * 获得流程分类分页
+     * 查询流程分类分页
      *
      * @param pageReqVO 分页查询
      * @return 流程分类分页
@@ -58,9 +58,9 @@ public interface BpmCategoryService {
     PageResult<BpmCategoryDO> getCategoryPage(BpmCategoryPageReqVO pageReqVO);
 
     /**
-     * 获得流程分类 Map，基于指定编码
+     * 查询指定编码的流程分类 Map
      *
-     * @param codes 编号数组
+     * @param codes 编码数组
      * @return 流程分类 Map
      */
     default Map<String, BpmCategoryDO> getCategoryMap(Collection<String> codes) {
@@ -68,7 +68,7 @@ public interface BpmCategoryService {
     }
 
     /**
-     * 获得流程分类列表，基于指定编码
+     * 按编码查询流程分类列表
      *
      * @param codes 编码数组
      * @return 流程分类列表
@@ -76,7 +76,7 @@ public interface BpmCategoryService {
     List<BpmCategoryDO> getCategoryListByCodes(Collection<String> codes);
 
     /**
-     * 获得流程分类列表，基于指定状态
+     * 查询指定状态的流程分类列表
      *
      * @param status 状态
      * @return 流程分类列表

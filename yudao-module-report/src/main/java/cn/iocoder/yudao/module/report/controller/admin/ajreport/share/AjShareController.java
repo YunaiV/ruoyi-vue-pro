@@ -46,7 +46,7 @@ public class AjShareController {
     @GetMapping("/page")
     @Operation(summary = "获得 AJ 报表分享分页")
     @PreAuthorize("@ss.hasPermission('report:aj:share:query')")
-    public CommonResult<PageResult<AjShareRespVO>> getSharePage(@Valid AjSharePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AjShareRespVO>> getSharePage(@Validated AjSharePageReqVO pageReqVO) {
         PageResult<AjShareDO> pageResult = shareService.getSharePage(pageReqVO);
         return success(new PageResult<>(convertList(pageResult.getList(), share -> BeanUtils.toBean(share, AjShareRespVO.class,
                 respVO -> respVO.setPasswordEnabled(StrUtil.isNotEmpty(share.getPassword())))), pageResult.getTotal()));

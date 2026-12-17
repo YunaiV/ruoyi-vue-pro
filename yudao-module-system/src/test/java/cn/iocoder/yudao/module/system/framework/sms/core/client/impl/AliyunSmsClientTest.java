@@ -40,7 +40,7 @@ public class AliyunSmsClientTest extends BaseMockitoUnitTest {
     private final AliyunSmsClient smsClient = new AliyunSmsClient(properties);
 
     @Test
-    public void tesSendSms_success() throws Throwable {
+    public void testSendSms_success() throws Throwable {
         try (MockedStatic<HttpUtils> httpUtilsMockedStatic = mockStatic(HttpUtils.class)) {
             // 准备参数
             Long sendLogId = randomLongId();
@@ -67,7 +67,7 @@ public class AliyunSmsClientTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void tesSendSms_fail() throws Throwable {
+    public void testSendSms_fail() throws Throwable {
         try (MockedStatic<HttpUtils> httpUtilsMockedStatic = mockStatic(HttpUtils.class)) {
             // 准备参数
             Long sendLogId = randomLongId();
@@ -108,7 +108,6 @@ public class AliyunSmsClientTest extends BaseMockitoUnitTest {
                 "    \"out_id\" : \"67890\"\n" +
                 "  }\n" +
                 "]";
-        // mock 方法
 
         // 调用
         List<SmsReceiveRespDTO> statuses = smsClient.parseSmsReceiveStatus(text);

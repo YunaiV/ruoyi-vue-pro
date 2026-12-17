@@ -19,11 +19,11 @@ import java.util.Map;
 public interface CodegenService {
 
     /**
-     * 基于数据库的表结构，创建代码生成器的表定义
+     * 基于数据库的表结构，新增代码生成器的表和字段定义
      *
      * @param author 作者
      * @param reqVO  表信息
-     * @return 创建的表定义的编号数组
+     * @return 新增的表定义的编号数组
      */
     List<Long> createCodegenList(String author, CodegenCreateListReqVO reqVO);
 
@@ -56,7 +56,7 @@ public interface CodegenService {
     void deleteCodegenList(List<Long> tableIds);
 
     /**
-     * 获得表定义列表
+     * 查询表定义列表
      *
      * @param dataSourceConfigId 数据源配置的编号
      * @return 表定义列表
@@ -64,7 +64,7 @@ public interface CodegenService {
     List<CodegenTableDO> getCodegenTableList(Long dataSourceConfigId);
 
     /**
-     * 获得表定义分页
+     * 查询表定义分页
      *
      * @param pageReqVO 分页条件
      * @return 表定义分页
@@ -72,7 +72,7 @@ public interface CodegenService {
     PageResult<CodegenTableDO> getCodegenTablePage(CodegenTablePageReqVO pageReqVO);
 
     /**
-     * 获得表定义
+     * 查询表定义
      *
      * @param id 表编号
      * @return 表定义
@@ -80,10 +80,10 @@ public interface CodegenService {
     CodegenTableDO getCodegenTable(Long id);
 
     /**
-     * 获得指定表的字段定义数组
+     * 查询指定表的字段定义列表
      *
      * @param tableId 表编号
-     * @return 字段定义数组
+     * @return 字段定义列表
      */
     List<CodegenColumnDO> getCodegenColumnListByTableId(Long tableId);
 
@@ -96,7 +96,7 @@ public interface CodegenService {
     Map<String, String> generateCodes(Long tableId);
 
     /**
-     * 获得数据库自带的表定义列表
+     * 查询数据库自带的表定义列表
      *
      * @param dataSourceConfigId 数据源的配置编号
      * @param name               表名称

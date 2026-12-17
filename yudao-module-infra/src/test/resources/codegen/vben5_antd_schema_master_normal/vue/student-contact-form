@@ -1,23 +1,19 @@
 <script lang="ts" setup>
-   import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-  import type { InfraStudentApi } from '#/api/infra/demo';
+import type { VxeTableGridOptions } from '#/adapter/vxe-table';
+import type { StudentContact } from '#/api/infra/demo';
 
-  import { h, watch, nextTick } from 'vue';
+import { h } from 'vue';
 
-  import { $t } from '#/locales';
+import { $t } from '#/locales';
 
- import { Plus } from "@vben/icons";
+import { Plus } from "@vben/icons";
 import { Button, DatePicker, Input, message, RadioGroup, Select, Textarea } from 'ant-design-vue';
 import { ImageUpload, FileUpload } from "#/components/upload";
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { useStudentContactGridEditColumns } from '../data';
 import { getStudentContactListByStudentId } from '#/api/infra/demo';
 
-const props = defineProps<{
-   studentId?: number // 学生编号（主表的关联字段）
-}>()
-
- const [Grid, gridApi] = useVbenVxeGrid({
+const [Grid, gridApi] = useVbenVxeGrid({
 gridOptions: {
   columns: useStudentContactGridEditColumns(),
   border: true,
@@ -33,21 +29,26 @@ gridOptions: {
   toolbarConfig: {
     enabled: false,
   },
-} as VxeTableGridOptions<InfraStudentApi.StudentContact>,
+} as VxeTableGridOptions<StudentContact>,
 });
 
-/** 添加学生联系人 */
-const handleAdd = async () => {
-  await gridApi.grid.insertAt({} as InfraStudentApi.StudentContact, -1);
+/** 加载学生联系人 */
+async function load(studentId: number) {
+  await gridApi.grid.loadData(await getStudentContactListByStudentId(studentId));
 }
 
-/** 删除学生联系人 */
-const handleDelete =  async (row: InfraStudentApi.StudentContact) => {
+/** 添加学生联系人 */
+async function handleAdd() {
+  await gridApi.grid.insertAt({} as StudentContact, -1);
+}
+
+/** 移除学生联系人 */
+async function handleRemove(row: StudentContact) {
   await gridApi.grid.remove(row);
 }
 
-/** 获取当前子表数据，新增行不提交表格生成的临时编号 */
-function getData(): Partial<InfraStudentApi.StudentContact>[] {
+/** 获取学生联系人，新增行不提交表格生成的临时编号 */
+function getData(): Partial<StudentContact>[] {
   const { fullData } = gridApi.grid.getTableData();
   const inserted = new Set(gridApi.grid.getInsertRecords());
   return fullData.map((row) =>
@@ -55,7 +56,7 @@ function getData(): Partial<InfraStudentApi.StudentContact>[] {
   );
 }
 
-/** 校验子表必填字段 */
+/** 校验学生联系人 */
 function validate(): boolean {
   for (const [index, row] of getData().entries()) {
     if (
@@ -125,26 +126,12 @@ function validate(): boolean {
   return true;
 }
 
-defineExpose({ getData, validate });
-
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-    () => props.studentId,
-    async (val) => {
-      await nextTick();
-      if (!val) {
-        await gridApi.grid.loadData([]);
-        return;
-      }
-      await gridApi.grid.loadData(await getStudentContactListByStudentId(props.studentId!));
-    },
-    { immediate: true },
-);
+defineExpose({ getData, load, validate });
 </script>
 
 <template>
-   <Grid class="mx-4">
-                 <template #name="{ row }">
+  <Grid class="mx-4">
+                <template #name="{ row }">
                   <Input v-model:value="row.name" />
                 </template>
                 <template #description="{ row }">
@@ -182,7 +169,7 @@ watch(
           size="small"
           type="link"
           danger
-          @click="handleDelete(row as InfraStudentApi.StudentContact)"
+          @click="handleRemove(row as StudentContact)"
           v-access:code="['infra:student:delete']"
       >
         {{ $t('ui.actionTitle.delete') }}

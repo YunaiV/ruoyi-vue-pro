@@ -159,7 +159,6 @@ public class AjXlsPdfWriterTest {
         try (XSSFWorkbook wb = workbook(reportJson(5, 0))) {
             // 调用：写出 PDF（不配置字体路径，用系统字体）
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
-
             // 断言：是 PDF，文本与数字格式正确，只转第一个工作表，字体以子集形式嵌入
             assertTrue(new String(pdf, 0, 5).startsWith("%PDF"));
             try (PDDocument document = PDDocument.load(pdf)) {
@@ -198,7 +197,6 @@ public class AjXlsPdfWriterTest {
         try (XSSFWorkbook wb = workbook(reportJson(120, 0))) {
             // 调用：写出 PDF
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
-
             // 断言：分成多页且均为 A4 纵向，首末行都在，合并单元格的文本只出现一次
             try (PDDocument document = PDDocument.load(pdf)) {
                 assertTrue(document.getNumberOfPages() >= 3, "页数：" + document.getNumberOfPages());
@@ -224,6 +222,7 @@ public class AjXlsPdfWriterTest {
         try (XSSFWorkbook wb = workbook(reportJson(3, 10))) {
             // 断言：源工作簿首行只有 A1 一个单元格（稀疏首行）
             assertEquals(1, wb.getSheetAt(0).getRow(0).getLastCellNum());
+
             // 调用：写出 PDF
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
             try (PDDocument document = PDDocument.load(pdf)) {
@@ -443,6 +442,7 @@ public class AjXlsPdfWriterTest {
         // 准备参数：取探测到的第一个字体文件作为配置路径
         File font = finder.find().get(0);
         // 系统探测返回空，只靠配置路径
+
         // 调用：加载字体
         try (PDDocument document = new PDDocument();
              AjPdfFont loaded = AjPdfFontLoader.load(document, font.getPath(), Collections::emptyList)) {

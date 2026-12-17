@@ -19,7 +19,7 @@ public class WmsMovementOrderPageReqVO extends PageParam {
     @Schema(description = "移库单号", example = "YK202605110001")
     private String no;
 
-    @Schema(description = "单据状态", example = "0")
+    @Schema(description = "单据状态，参见 WmsOrderStatusEnum 枚举", example = "0")
     @InEnum(WmsOrderStatusEnum.class)
     private Integer status;
 

@@ -81,6 +81,9 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     @Resource
     private DictDataApi dictDataApi;
 
+    /**
+     * 按数据源族登记执行器；同一族出现两个执行器时启动失败
+     */
     @PostConstruct
     private void init() {
         executors.forEach(executor -> {
@@ -168,6 +171,12 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         ids.forEach(id -> getSelf().deleteDataSource(id));
     }
 
+    /**
+     * 校验数据源存在
+     *
+     * @param id 数据源编号
+     * @return 数据源
+     */
     private AjDataSourceDO validateDataSourceExists(Long id) {
         AjDataSourceDO dataSource = dataSourceMapper.selectById(id);
         if (dataSource == null) {
@@ -176,12 +185,23 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         return dataSource;
     }
 
+    /**
+     * 校验数据源编码在当前租户未删除的数据源里唯一
+     *
+     * @param code 数据源编码
+     */
     private void validateCodeUnique(String code) {
         if (dataSourceMapper.selectByCode(code) != null) {
             throw exception(AJ_DATA_SOURCE_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 校验数据源类型是支持的类型
+     *
+     * @param value 数据源类型
+     * @return 数据源类型枚举
+     */
     private static AjDataSourceTypeEnum validateType(String value) {
         AjDataSourceTypeEnum type = AjDataSourceTypeEnum.of(value);
         if (type == null) {
@@ -238,7 +258,7 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         if (CollUtil.isEmpty(types)) {
             return Collections.emptyList();
         }
-        return dataSourceMapper.selectList(status, types);
+        return dataSourceMapper.selectListByStatusAndTypes(status, types);
     }
 
     @Override
@@ -323,6 +343,11 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         getExecutor(type).validateConfig(type, config);
     }
 
+    /**
+     * 获得自身的代理对象，解决类内调用时 AOP 不生效的问题
+     *
+     * @return 自己
+     */
     private AjDataSourceServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

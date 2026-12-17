@@ -38,7 +38,7 @@ public class LoginLogController {
     private LoginLogService loginLogService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得登录日志")
+    @Operation(summary = "查询登录日志")
     @PreAuthorize("@ss.hasPermission('system:login-log:query')")
     public CommonResult<LoginLogRespVO> getLoginLog(@RequestParam("id") Long id) {
         LoginLogDO loginLog = loginLogService.getLoginLog(id);
@@ -46,7 +46,7 @@ public class LoginLogController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得登录日志分页列表")
+    @Operation(summary = "查询登录日志分页")
     @PreAuthorize("@ss.hasPermission('system:login-log:query')")
     public CommonResult<PageResult<LoginLogRespVO>> getLoginLogPage(@Valid LoginLogPageReqVO pageReqVO) {
         PageResult<LoginLogDO> pageResult = loginLogService.getLoginLogPage(pageReqVO);

@@ -15,7 +15,13 @@ public enum BpmProcessListenerTypeEnum {
     EXECUTION("execution", "执行监听器"),
     TASK("task", "任务执行器");
 
+    /**
+     * 类型
+     */
     private final String type;
+    /**
+     * 名字
+     */
     private final String name;
 
 }

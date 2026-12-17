@@ -59,11 +59,10 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock adminUserService 的方法
+        // mock 方法（adminUserService）
         AdminUserDO user = randomPojo(AdminUserDO.class, o -> o.setMobile("15601691300"));
         when(adminUserService.getUser(eq(userId))).thenReturn(user);
-
-        // mock SmsTemplateService 的方法
+        // mock 方法（smsTemplateService）
         SmsTemplateDO template = randomPojo(SmsTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -73,10 +72,10 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         String content = randomString();
         when(smsTemplateService.formatSmsTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock SmsChannelService 的方法
+        // mock 方法（smsChannelService）
         SmsChannelDO smsChannel = randomPojo(SmsChannelDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         when(smsChannelService.getSmsChannel(eq(template.getChannelId()))).thenReturn(smsChannel);
-        // mock SmsLogService 的方法
+        // mock 方法（smsLogService）
         Long smsLogId = randomLongId();
         when(smsLogService.createSmsLog(eq(user.getMobile()), eq(userId), eq(UserTypeEnum.ADMIN.getValue()), eq(Boolean.TRUE), eq(template),
                 eq(content), eq(templateParams))).thenReturn(smsLogId);
@@ -85,24 +84,23 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         Long resultSmsLogId = smsSendService.sendSingleSmsToAdmin(null, userId, templateCode, templateParams);
         // 断言
         assertEquals(smsLogId, resultSmsLogId);
-        // 断言调用
+        // 断言：调用
         verify(smsProducer).sendSmsSendMessage(eq(smsLogId), eq(user.getMobile()),
                 eq(template.getChannelId()), eq(template.getApiTemplateId()),
                 eq(Lists.newArrayList(new KeyValue<>("code", "1234"), new KeyValue<>("op", "login"))));
     }
 
     @Test
-    public void testSendSingleSmsToUser() {
+    public void testSendSingleSmsToMember() {
         // 准备参数
         Long userId = randomLongId();
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock memberService 的方法
+        // mock 方法（memberService）
         String mobile = "15601691300";
         when(memberService.getMemberUserMobile(eq(userId))).thenReturn(mobile);
-
-        // mock SmsTemplateService 的方法
+        // mock 方法（smsTemplateService）
         SmsTemplateDO template = randomPojo(SmsTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -112,10 +110,10 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         String content = randomString();
         when(smsTemplateService.formatSmsTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock SmsChannelService 的方法
+        // mock 方法（smsChannelService）
         SmsChannelDO smsChannel = randomPojo(SmsChannelDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         when(smsChannelService.getSmsChannel(eq(template.getChannelId()))).thenReturn(smsChannel);
-        // mock SmsLogService 的方法
+        // mock 方法（smsLogService）
         Long smsLogId = randomLongId();
         when(smsLogService.createSmsLog(eq(mobile), eq(userId), eq(UserTypeEnum.MEMBER.getValue()), eq(Boolean.TRUE), eq(template),
                 eq(content), eq(templateParams))).thenReturn(smsLogId);
@@ -124,7 +122,7 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         Long resultSmsLogId = smsSendService.sendSingleSmsToMember(null, userId, templateCode, templateParams);
         // 断言
         assertEquals(smsLogId, resultSmsLogId);
-        // 断言调用
+        // 断言：调用
         verify(smsProducer).sendSmsSendMessage(eq(smsLogId), eq(mobile),
                 eq(template.getChannelId()), eq(template.getApiTemplateId()),
                 eq(Lists.newArrayList(new KeyValue<>("code", "1234"), new KeyValue<>("op", "login"))));
@@ -142,7 +140,7 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock SmsTemplateService 的方法
+        // mock 方法（smsTemplateService）
         SmsTemplateDO template = randomPojo(SmsTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -152,10 +150,10 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         String content = randomString();
         when(smsTemplateService.formatSmsTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock SmsChannelService 的方法
+        // mock 方法（smsChannelService）
         SmsChannelDO smsChannel = randomPojo(SmsChannelDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         when(smsChannelService.getSmsChannel(eq(template.getChannelId()))).thenReturn(smsChannel);
-        // mock SmsLogService 的方法
+        // mock 方法（smsLogService）
         Long smsLogId = randomLongId();
         when(smsLogService.createSmsLog(eq(mobile), eq(userId), eq(userType), eq(Boolean.TRUE), eq(template),
                 eq(content), eq(templateParams))).thenReturn(smsLogId);
@@ -164,7 +162,7 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         Long resultSmsLogId = smsSendService.sendSingleSms(mobile, userId, userType, templateCode, templateParams);
         // 断言
         assertEquals(smsLogId, resultSmsLogId);
-        // 断言调用
+        // 断言：调用
         verify(smsProducer).sendSmsSendMessage(eq(smsLogId), eq(mobile),
                 eq(template.getChannelId()), eq(template.getApiTemplateId()),
                 eq(Lists.newArrayList(new KeyValue<>("code", "1234"), new KeyValue<>("op", "login"))));
@@ -182,7 +180,7 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
-        // mock SmsTemplateService 的方法
+        // mock 方法（smsTemplateService）
         SmsTemplateDO template = randomPojo(SmsTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.DISABLE.getStatus());
             o.setContent("验证码为{code}, 操作为{op}");
@@ -192,10 +190,10 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         String content = randomString();
         when(smsTemplateService.formatSmsTemplateContent(eq(template.getContent()), eq(templateParams)))
                 .thenReturn(content);
-        // mock SmsChannelService 的方法
+        // mock 方法（smsChannelService）
         SmsChannelDO smsChannel = randomPojo(SmsChannelDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         when(smsChannelService.getSmsChannel(eq(template.getChannelId()))).thenReturn(smsChannel);
-        // mock SmsLogService 的方法
+        // mock 方法（smsLogService）
         Long smsLogId = randomLongId();
         when(smsLogService.createSmsLog(eq(mobile), eq(userId), eq(userType), eq(Boolean.FALSE), eq(template),
                 eq(content), eq(templateParams))).thenReturn(smsLogId);
@@ -204,16 +202,15 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         Long resultSmsLogId = smsSendService.sendSingleSms(mobile, userId, userType, templateCode, templateParams);
         // 断言
         assertEquals(smsLogId, resultSmsLogId);
-        // 断言调用
+        // 断言：调用
         verify(smsProducer, times(0)).sendSmsSendMessage(anyLong(), anyString(),
                 anyLong(), any(), anyList());
     }
 
     @Test
-    public void testCheckSmsTemplateValid_notExists() {
+    public void testValidateSmsTemplate_notExists() {
         // 准备参数
         String templateCode = randomString();
-        // mock 方法
 
         // 调用，并断言异常
         assertServiceException(() -> smsSendService.validateSmsTemplate(templateCode),
@@ -226,7 +223,6 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         SmsTemplateDO template = randomPojo(SmsTemplateDO.class,
                 o -> o.setParams(Lists.newArrayList("code")));
         Map<String, Object> templateParams = new HashMap<>();
-        // mock 方法
 
         // 调用，并断言异常
         assertServiceException(() -> smsSendService.buildTemplateParams(template, templateParams),
@@ -234,26 +230,20 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testCheckMobile_notExists() {
-        // 准备参数
-        // mock 方法
-
+    public void testValidateMobile_notExists() {
         // 调用，并断言异常
         assertServiceException(() -> smsSendService.validateMobile(null),
                 SMS_SEND_MOBILE_NOT_EXISTS);
     }
 
     @Test
-    public void testSendBatchNotify() {
-        // 准备参数
-        // mock 方法
-
-        // 调用
+    public void testSendBatchSms() {
+        // 调用，并断言异常
         UnsupportedOperationException exception = Assertions.assertThrows(
                 UnsupportedOperationException.class,
                 () -> smsSendService.sendBatchSms(null, null, null, null, null)
         );
-        // 断言
+        // 断言：异常信息
         assertEquals("暂时不支持该操作，感兴趣可以实现该功能哟！", exception.getMessage());
     }
 
@@ -262,10 +252,10 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
     public void testDoSendSms() throws Throwable {
         // 准备参数
         SmsSendMessage message = randomPojo(SmsSendMessage.class);
-        // mock SmsClientFactory 的方法
+        // mock 方法（smsChannelService）
         SmsClient smsClient = spy(SmsClient.class);
         when(smsChannelService.getSmsClient(eq(message.getChannelId()))).thenReturn(smsClient);
-        // mock SmsClient 的方法
+        // mock 方法（smsClient）
         SmsSendRespDTO sendResult = randomPojo(SmsSendRespDTO.class);
         when(smsClient.sendSms(eq(message.getLogId()), eq(message.getMobile()), eq(message.getApiTemplateId()),
                 eq(message.getTemplateParams()))).thenReturn(sendResult);
@@ -283,10 +273,10 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         String channelCode = randomString();
         String text = randomString();
-        // mock SmsClientFactory 的方法
+        // mock 方法（smsChannelService）
         SmsClient smsClient = mock(SmsClient.class);
         when(smsChannelService.getSmsClient(eq(channelCode))).thenReturn(smsClient);
-        // mock SmsClient 的方法：一条成功、一条失败
+        // mock 方法（smsClient）：一条成功、一条失败
         SmsReceiveRespDTO successResult = new SmsReceiveRespDTO().setSuccess(true)
                 .setErrorCode("DELIVRD").setErrorMsg("用户接收成功").setMobile("15601691300")
                 .setReceiveTime(LocalDateTime.of(2026, 1, 2, 3, 4, 5))

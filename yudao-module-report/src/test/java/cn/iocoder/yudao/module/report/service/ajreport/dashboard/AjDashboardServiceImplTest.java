@@ -179,9 +179,10 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, meta("scr").getVersion());
         assertNull(contentOf("scr"));
 
-        // 调用，并断言返回值：从未保存过的大屏也用报表当前版本 0 保存，返回新版本 1
-        assertEquals(1, save(sampleObject("scr")));
-
+        // 调用：从未保存过的大屏也用报表当前版本 0 保存
+        Integer version = save(sampleObject("scr"));
+        // 断言：返回新版本 1
+        assertEquals(1, version);
         // 断言：版本号加一，数据集登记由组件推导
         AjReportDO saved = meta("scr");
         assertEquals(1, saved.getVersion());
@@ -221,7 +222,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         save(sampleObject("scr"));
-
         // 断言：第二个组件的 value 为空对象、options 为空：后端原样读回，不补空对象（缺省值由前端 dashboardContent.ts 统一补）
         JSONObject widget = widgetsOf(readContent("scr")).getJSONObject(1);
         assertEquals("widget-empty", widget.getString("type"));
@@ -266,7 +266,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         save(object);
-
         // 断言：读回的组件顺序与保存时一致
         JSONArray widgets = widgetsOf(readContent("scr"));
         assertEquals("widget-empty", widgets.getJSONObject(0).getString("type"));
@@ -281,6 +280,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：顶层没有版本号；dashboard 里的版本号不作数
         assertServiceException(() -> dashboardService.designDashboard(designReq(noVersion)), AJ_REPORT_VERSION_REQUIRED);
+        // 断言
         dashboardOf(noVersion).put("version", 0);
         assertServiceException(() -> dashboardService.designDashboard(designReq(noVersion)), AJ_REPORT_VERSION_REQUIRED);
         assertNull(contentOf("scr"));
@@ -405,7 +405,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         JSONObject copySave = sampleObject("scr_copy", 0).fluentPut("reportId", copyId);
         dashboardOf(copySave).put("title", "副本标题");
         assertEquals(1, dashboardService.designDashboard(designReq(copySave)));
-
         // 断言：副本已更新，源大屏不受影响
         JSONObject copyDashboard = dashboardOf(readContent("scr_copy"));
         assertEquals("副本标题", copyDashboard.getString("title"));
@@ -428,7 +427,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         reportService.updateReport(updateInfoReq(empty.getId(), "scr2", 0), AjReportTypeEnum.SCREEN_TYPES);
         assertEquals(2, meta("scr").getVersion());
         assertEquals(1, meta("scr2").getVersion());
-
         // 断言：两个旧页面保存都冲突，内容没有被改动
         assertServiceException(() -> dashboardService.designDashboard(designReq(designedPage)), AJ_DATA_VERSION_CONFLICT);
         assertServiceException(() -> dashboardService.designDashboard(designReq(emptyPage)), AJ_DATA_VERSION_CONFLICT);
@@ -461,7 +459,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         assertEquals(1, dashboardService.designDashboard(designReq(report.getId(), "scr", 0, content)));
-
         // 断言：库里、登录详情、匿名分享都是请求里的原文；编号、版本号只在详情顶层，取报表行
         assertEquals(content, contentOf("scr"));
         AjDashboardDesignRespVO result = dashboardService.getDashboardDesign("scr");
@@ -505,11 +502,11 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 + "[{\"widgetId\":\"w-dst\",\"paramsConfig\":[{\"originKey\":\"value\",\"targetKey\":\"area\"}]}]}}},"
                 + "{\"type\":\"widget-barchart\",\"value\":{\"setup\":{\"widgetId\":\"w-dst\"},"
                 + "\"data\":{\"dataType\":\"dynamicData\",\"dynamicData\":{\"setCode\":\"s1\"}}}}]}");
+
         // 调用：保存两次
         assertEquals(1, save(object));
         object.put("version", 1);
         assertEquals(2, save(object));
-
         // 断言：联动配置按 widgetId 关联，重新保存后仍然有效
         JSONArray widgets = widgetsOf(readContent("scr"));
         JSONObject linkage = setupOf(widgets, 0).getJSONArray("componentLinkage").getJSONObject(0);
@@ -542,7 +539,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         assertEquals(1, save(object));
-
         // 断言：登记按组件顺序去重，含逗号的编码原样往返
         List<String> expected = Arrays.asList("d1", "a,b", "top");
         assertEquals(expected, meta("scr").getSetCodes());
@@ -553,6 +549,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, save(second));
         // 断言：登记随之更新
         assertEquals(Collections.singletonList("a,b"), meta("scr").getSetCodes());
+
         // 调用：所有组件都没有引用数据集
         second = sampleObject("scr", 2);
         second.put("widgets", JSONArray.of(widgetsOf(object).get(6)));
@@ -573,7 +570,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         assertEquals(1, save(object));
-
         // 断言：库里的内容超过 16 MiB，完整读回
         assertTrue(contentOf("big_scr").length() > 16 * 1024 * 1024);
         JSONArray widgets = widgetsOf(readContent("big_scr"));
@@ -610,8 +606,9 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 数据：同编码重建报表
         AjReportDO recreated = insertReport(reportMapper, "scr", SCREEN);
 
-        // 调用，并断言：读不到旧设计（content 为空，版本号是新报表的 0），可以重新首次保存
+        // 调用
         AjDashboardDesignRespVO empty = dashboardService.getDashboardDesign("scr");
+        // 断言：读不到旧设计（content 为空，版本号是新报表的 0），可以重新首次保存
         assertNull(empty.getContent());
         assertEquals(recreated.getId(), empty.getReportId());
         assertEquals(0, empty.getVersion());
@@ -629,6 +626,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 数据：报表已被逻辑删除
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
         reportService.deleteReport(report.getId(), AjReportTypeEnum.SCREEN_TYPES);
+
         // 调用，并断言异常
         assertServiceException(() -> save(sampleObject("scr")), AJ_REPORT_NOT_EXISTS);
     }
@@ -651,7 +649,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDesignReqVO_validation() {
-        // 调用，并断言
         // 保存接口的必填由 VO 的校验注解负责（Controller 上 @Valid）：报表编号、编码、设计内容；设计内容里的字段不做校验
         ValidationUtils.validate(designReq(sampleObject("scr", 0).fluentPut("reportId", 1L)));
         ValidationUtils.validate(designReq(1L, StrUtil.repeat('a', 50), 0, "{}"));
@@ -677,8 +674,9 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetDashboard_notExists_returnsEmptyObject() {
-        // 调用，并断言：报表不存在返回空对象（没有报表编号，设计器据此不允许保存）
+        // 调用
         AjDashboardDesignRespVO none = dashboardService.getDashboardDesign("none");
+        // 断言：报表不存在返回空对象（没有报表编号，设计器据此不允许保存）
         assertNull(none.getReportId());
         assertNull(none.getReportCode());
         assertNull(none.getVersion());
@@ -687,10 +685,15 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // mock 数据：类型不是大屏的报表
         insertReport(reportMapper, "xls", EXCEL);
-        // 调用，并断言：同样返回空对象
-        assertNull(dashboardService.getDashboardDesign("xls").getReportId());
-        assertNull(dashboardService.getDashboardDesign("xls").getReportCode());
-        assertNull(dashboardService.getDashboardForShare(meta("xls").getId()).getReportId());
+
+        // 调用：同样返回空对象
+        Long reportId = dashboardService.getDashboardDesign("xls").getReportId();
+        String reportCode = dashboardService.getDashboardDesign("xls").getReportCode();
+        Long reportId2 = dashboardService.getDashboardForShare(meta("xls").getId()).getReportId();
+        // 断言
+        assertNull(reportId);
+        assertNull(reportCode);
+        assertNull(reportId2);
     }
 
     @Test
@@ -698,9 +701,11 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 数据：登记报表，但还没有保存设计
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
 
-        // 调用，并断言：顶层始终有 reportId、reportCode、version（新建为 0），content 为 null
-        for (AjDashboardDesignRespVO result : Arrays.asList(dashboardService.getDashboardDesign("scr"),
-                dashboardService.getDashboardForShare(meta("scr").getId()))) {
+        // 调用：管理端、匿名分享读取设计
+        List<AjDashboardDesignRespVO> results = Arrays.asList(dashboardService.getDashboardDesign("scr"),
+                dashboardService.getDashboardForShare(meta("scr").getId()));
+        // 断言：顶层始终有 reportId、reportCode、version（新建为 0），content 为 null
+        for (AjDashboardDesignRespVO result : results) {
             assertEquals(report.getId(), result.getReportId());
             assertEquals("scr", result.getReportCode());
             assertEquals(0, result.getVersion());
@@ -716,7 +721,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AjDashboardDesignRespVO result = dashboardService.getDashboardDesign("scr");
-
         // 断言：元信息在顶层，content 原样是库里的 {dashboard, widgets}
         assertEquals(report.getId(), result.getReportId());
         assertEquals("scr", result.getReportCode());
@@ -763,6 +767,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：范围外的登录用户、没有登录用户都被拒
         login(200L);
         assertServiceException(() -> dashboardService.getDashboardDesign("scr"), AJ_REPORT_NO_ACCESS);
+        // 断言
         SecurityContextHolder.clearContext();
         assertServiceException(() -> dashboardService.getDashboardDesign("scr"), AJ_REPORT_NO_ACCESS);
         // 范围内的用户可以
@@ -813,7 +818,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用：保存带适配方式的大屏
         save(object);
-
         // 断言：作为普通字段按整数存进内容、回读；复制报表时随内容一起复制
         assertEquals(3, contentJson("scr").getJSONObject("dashboard").getIntValue("fitMode"));
         assertEquals(3, dashboardOf(readContent("scr")).getIntValue("fitMode"));
@@ -928,7 +932,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<Map<String, Object>> data = dashboardService.getChartDataList(reqVO);
-
         // 断言
         // 同源：取数结果原样返回，不按图表类型转换
         assertEquals(2, data.size());
@@ -946,9 +949,11 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 接口走 Jackson：数据行输出为普通 JSON 对象数组，同改造前
         // mock 方法：数据集返回一行
         mockData("s1", row("xAxis", "a", "value", 1));
-        // 调用，并断言：数据行序列化为普通 JSON 对象数组
-        assertEquals("[{\"xAxis\":\"a\",\"value\":1}]",
-                JsonUtils.toJsonString(dashboardService.getChartDataList(chartReq("widget-barchart", "s1"))));
+
+        // 调用
+        String result = JsonUtils.toJsonString(dashboardService.getChartDataList(chartReq("widget-barchart", "s1")));
+        // 断言：数据行序列化为普通 JSON 对象数组
+        assertEquals("[{\"xAxis\":\"a\",\"value\":1}]", result);
     }
 
     private AjDashboardGetDataReqVO timeLineReq(String particles, String start, String end) {
@@ -979,7 +984,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<Map<String, Object>> data = dashboardService.getChartDataList(reqVO);
-
         // 断言：缺失的日期补行，其余字段为 0
         assertEquals(Arrays.asList("2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"), column(data, "day"));
         assertEquals(Arrays.asList(5, 0, 7, 0), column(data, "cnt")); // 补数据：其余字段为 0
@@ -992,6 +996,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     public void testGetChartDataList_timeLineByMonthYearAndHour() {
         // mock 方法：只有 2024-02 有数据
         mockData("t1", row("day", "2024-02", "cnt", 1));
+
         // 调用：按月补全
         List<Map<String, Object>> months = dashboardService.getChartDataList(
                 timeLineReq("xAxis-month", "2024-01-15 10:00:00", "2024-03-20 10:00:00"));
@@ -1001,6 +1006,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // mock 方法：只有 2023 年有数据
         mockData("t1", row("day", "2023", "cnt", 2));
+
         // 调用：按年补全
         List<Map<String, Object>> years = dashboardService.getChartDataList(
                 timeLineReq("xAxis-year", "2022-06-01 00:00:00", "2024-01-01 00:00:00"));
@@ -1010,6 +1016,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // mock 方法：只有 2024-01-01 01 点有数据
         mockData("t1", row("day", "2024-01-01 01", "cnt", 9));
+
         // 调用：按小时补全
         List<Map<String, Object>> hours = dashboardService.getChartDataList(
                 timeLineReq("xAxis-hour", "2024-01-01 00:10:00", "2024-01-01 02:50:00"));
@@ -1022,6 +1029,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     public void testGetChartDataList_timeLineByMinute() {
         // mock 方法：只有 23:59 有数据
         mockData("t1", row("day", "2024-01-01 23:59", "cnt", 4));
+
         // 调用：按分钟补全，跨天
         List<Map<String, Object>> minutes = dashboardService.getChartDataList(
                 timeLineReq("xAxis-minute", "2024-01-01 23:58:30", "2024-01-02 00:01:10"));
@@ -1041,6 +1049,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     public void testGetChartDataList_timeLineMinuteBudget() {
         // mock 方法
         mockData("t1", row("day", "2024-01-01 00:00", "cnt", 1));
+
         // 调用：管理后台按分钟补全，恰好 10000 个点（00:00 起 9999 分钟后为 01-07 22:39），照常补全
         List<Map<String, Object>> full = dashboardService.getChartDataList(
                 timeLineReq("xAxis-minute", "2024-01-01 00:00:00", "2024-01-07 22:39:59"));
@@ -1073,10 +1082,10 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 row("day", "2024-01-01T10:03:00+08:00", "cnt", 4, "region", "西南"),
                 row("day", "2024-01-01 10:04", "cnt", 5, "region", "东北"),
                 row("day", "无效时间", "cnt", 9, "region", "坏数据"));
+
         // 调用：按分钟补全 10:00 到 10:05
         List<Map<String, Object>> data = dashboardService.getChartDataList(
                 timeLineReq("xAxis-minute", "2024-01-01 10:00:00", "2024-01-01 10:05:00"));
-
         // 断言：按分钟归桶，时间字段输出为分钟（同补的点），同一分钟两行都保留、其余字段不变；认不出的行不参与
         assertEquals(Arrays.asList("2024-01-01 10:00", "2024-01-01 10:00", "2024-01-01 10:01", "2024-01-01 10:02",
                 "2024-01-01 10:03", "2024-01-01 10:04", "2024-01-01 10:05"), column(data, "day"));
@@ -1102,6 +1111,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 起止在同一天：只有一个点（源先加一步再比较，这种情况死循环）
         // mock 方法：同一天有两行数据
         mockData("t1", row("day", "2024-01-01", "cnt", 1), row("day", "2024-01-01", "cnt", 2));
+
         // 调用：起止在同一天
         List<Map<String, Object>> data = dashboardService.getChartDataList(
                 timeLineReq("xAxis-day", "2024-01-01 08:00:00", "2024-01-01 20:00:00"));
@@ -1114,6 +1124,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 有效的闰日照常补全
         // mock 方法
         mockData("t1", row("day", "2024-02-29", "cnt", 3));
+
         // 调用
         List<Map<String, Object>> data = dashboardService.getChartDataList(
                 timeLineReq("xAxis-day", "2024-02-28 00:00:00", "2024-03-01 00:00:00"));
@@ -1131,14 +1142,20 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         AjDashboardGetDataReqVO reqVO = timeLineReq("xAxis-day", null, null);
         reqVO.setContextData(Collections.singletonMap("p", "v"));
         reqVO.setTimes(new LocalDateTime[]{LocalDateTime.of(2024, 1, 1, 0, 0), LocalDateTime.of(2024, 1, 2, 0, 0)});
-        // 调用，并断言：用请求里的起止时间补全
-        assertEquals(Arrays.asList("2024-01-01", "2024-01-02"), column(dashboardService.getChartDataList(reqVO), "day"));
+
+        // 调用：用请求里的起止时间补全
+        List<Object> result = column(dashboardService.getChartDataList(reqVO), "day");
+        // 断言
+        assertEquals(Arrays.asList("2024-01-01", "2024-01-02"), result);
 
         // 准备参数：contextData 与请求都带起止时间
         AjDashboardGetDataReqVO both = timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-01-03 00:00:00");
         both.setTimes(new LocalDateTime[]{LocalDateTime.of(2024, 1, 1, 0, 0), LocalDateTime.of(2024, 1, 2, 0, 0)});
-        // 调用，并断言：以 contextData 的 01-01 到 01-03 为准，共 3 个点
-        assertEquals(3, dashboardService.getChartDataList(both).size());
+
+        // 调用：以 contextData 的 01-01 到 01-03 为准，共 3 个点
+        int size = dashboardService.getChartDataList(both).size();
+        // 断言
+        assertEquals(3, size);
     }
 
     @Test
@@ -1153,7 +1170,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 调用：匿名分享取数，再后台取数
         dashboardService.getChartDataListForShare(timeLineReq("xAxis-day", null, null));
         dashboardService.getChartDataList(timeLineReq("xAxis-day", null, null));
-
         // 断言：匿名分享的取数按匿名执行，结束后恢复，随后的后台取数不受影响
         assertEquals(Arrays.asList(true, false), shareFlags);
         assertFalse(AjShareSecurityUtils.isShareExecution());
@@ -1174,7 +1190,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<Map<String, Object>> page = dashboardService.getChartDataPage(reqVO);
-
         // 断言：当页行、总数原样返回，不补全时间轴；分页参数随查询参数交给数据集
         assertEquals(25L, page.getTotal());
         assertEquals(2, page.getList().size());
@@ -1208,7 +1223,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 调用：匿名分享分页取数，再后台分页取数
         dashboardService.getChartDataPageForShare(chartReq("widget-table", "t1"));
         dashboardService.getChartDataPage(chartReq("widget-table", "t1"));
-
         // 断言：匿名分享的取数按匿名执行，结束后恢复
         assertEquals(Arrays.asList(true, false), shareFlags);
         assertFalse(AjShareSecurityUtils.isShareExecution());
@@ -1219,28 +1233,56 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 方法：数据集返回一行
         List<JSONObject> rows = Arrays.asList(row("day", "2024-01-01", "cnt", 5));
         when(dataSetService.getDataSetDataPage(eq("t1"), any())).thenReturn(new PageResult<>(rows, 1L));
-        // 调用，并断言
+
+        // 调用
         // 没有起止时间、粒度不认识、起点晚于终点、时间格式不对：原样返回
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-day", null, null)));
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-week", "2024-01-01 00:00:00", "2024-01-04 00:00:00")));
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-04 00:00:00", "2024-01-01 00:00:00")));
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-day", "bad", "2024-01-01 00:00:00")));
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01", "2024-01-04 00:00:00")));
+        List<Map<String, Object>> chartDataList = dashboardService.getChartDataList(timeLineReq("xAxis-day", null, null));
+        List<Map<String, Object>> chartDataList2 = dashboardService.getChartDataList(timeLineReq("xAxis-week", "2024-01-01 00:00:00", "2024-01-04 00:00:00"));
+        List<Map<String, Object>> chartDataList3 = dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-04 00:00:00", "2024-01-01 00:00:00"));
+        List<Map<String, Object>> chartDataList4 = dashboardService.getChartDataList(timeLineReq("xAxis-day", "bad", "2024-01-01 00:00:00"));
+        List<Map<String, Object>> chartDataList5 = dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01", "2024-01-04 00:00:00"));
         // 形状正确但日期不存在：严格解析，不修正成 2024-02-29
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-02-30 00:00:00")));
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-day", "2023-02-29 00:00:00", "2023-03-01 00:00:00")));
-        assertEquals(rows, dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01 24:00:00", "2024-01-02 00:00:00")));
+        List<Map<String, Object>> chartDataList6 = dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-02-30 00:00:00"));
+        List<Map<String, Object>> chartDataList7 = dashboardService.getChartDataList(timeLineReq("xAxis-day", "2023-02-29 00:00:00", "2023-03-01 00:00:00"));
+        List<Map<String, Object>> chartDataList8 = dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01 24:00:00", "2024-01-02 00:00:00"));
+        // 断言
+        assertEquals(rows, chartDataList);
+        assertEquals(rows, chartDataList2);
+        assertEquals(rows, chartDataList3);
+        assertEquals(rows, chartDataList4);
+        assertEquals(rows, chartDataList5);
+        assertEquals(rows, chartDataList6);
+        assertEquals(rows, chartDataList7);
+        assertEquals(rows, chartDataList8);
+
+        // 准备参数
         // 数据为空（源会下标越界）、没有 chartProperties、没有 contextData：原样返回
         when(dataSetService.getDataSetDataPage(eq("t1"), any())).thenReturn(new PageResult<>(new ArrayList<>(), 0L));
-        assertTrue(dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-01-04 00:00:00")).isEmpty());
+
+        // 调用
+        boolean empty = dashboardService.getChartDataList(timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-01-04 00:00:00")).isEmpty();
+        // 断言
+        assertTrue(empty);
+
+        // 准备参数
         when(dataSetService.getDataSetDataPage(eq("t1"), any())).thenReturn(new PageResult<>(rows, 1L));
         AjDashboardGetDataReqVO noProperties = timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-01-04 00:00:00");
         noProperties.setChartProperties(null);
-        assertEquals(rows, dashboardService.getChartDataList(noProperties));
+
+        // 调用
+        List<Map<String, Object>> chartDataList9 = dashboardService.getChartDataList(noProperties);
+        // 断言
+        assertEquals(rows, chartDataList9);
+
+        // 准备参数
         AjDashboardGetDataReqVO noContext = timeLineReq("xAxis-day", null, null);
         noContext.setContextData(null);
         noContext.setTimes(new LocalDateTime[]{LocalDateTime.of(2024, 1, 1, 0, 0), LocalDateTime.of(2024, 1, 4, 0, 0)});
-        assertEquals(rows, dashboardService.getChartDataList(noContext));
+
+        // 调用
+        List<Map<String, Object>> chartDataList10 = dashboardService.getChartDataList(noContext);
+        // 断言
+        assertEquals(rows, chartDataList10);
     }
 
     @Test
@@ -1250,10 +1292,11 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         List<JSONObject> rows = Arrays.asList(row("day", "2010-06-15", "cnt", 5));
         when(dataSetService.getDataSetDataPage(eq("t1"), any())).thenReturn(new PageResult<>(rows, 1L));
 
-        // 调用，并断言
+        // 调用
         // 管理后台：同源，不限制点数，按天补全整个区间
         List<Map<String, Object>> data = dashboardService.getChartDataList(
                 timeLineReq("xAxis-day", "2000-01-01 00:00:00", "2030-01-01 00:00:00"));
+        // 断言
         assertEquals(10959, data.size());
         assertEquals("2000-01-01", data.get(0).get("day"));
         assertEquals("2030-01-01", data.get(data.size() - 1).get("day"));
@@ -1279,8 +1322,9 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         reportService.deleteReport(old.getId(), AjReportTypeEnum.SCREEN_TYPES);
         AjReportDO recreated = insertReport(reportMapper, "scr", SCREEN);
 
-        // 调用，并断言：校验令牌时确认的旧编号读不到新报表（空对象）；新编号才读得到
+        // 调用
         AjDashboardDesignRespVO oldRead = dashboardService.getDashboardForShare(old.getId());
+        // 断言：校验令牌时确认的旧编号读不到新报表（空对象）；新编号才读得到
         assertNull(oldRead.getReportId());
         assertNull(oldRead.getReportCode());
         assertNull(oldRead.getContent());
@@ -1297,6 +1341,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：登录导出同详情，关闭的大屏按不存在；不计下载次数
         assertServiceException(() -> dashboardService.exportDashboard("scr", 1), AJ_REPORT_NOT_EXISTS);
+        // 断言
         assertEquals(0L, meta("scr").getDownloadCount());
     }
 
@@ -1389,15 +1434,22 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         list.setContextData(Collections.<String, Object>singletonMap("undeclared", 1));
         AjDashboardGetDataReqVO page = chartReqOf("scr", "widget-table", "any_set");
 
-        // 调用，并断言：可以取任意数据集，不限制参数（设计器要预览未保存的组件）
-        assertEquals(1, dashboardService.getChartDataList(list).size());
-        assertEquals(1L, dashboardService.getChartDataPage(page).getTotal());
+        // 调用：设计器要预览未保存的组件
+        List<Map<String, Object>> listData = dashboardService.getChartDataList(list);
+        PageResult<Map<String, Object>> pageData = dashboardService.getChartDataPage(page);
+        // 断言：可以取任意数据集，不限制参数
+        assertEquals(1, listData.size());
+        assertEquals(1L, pageData.getTotal());
         assertEquals(Arrays.asList(false, false), declaredOnly);
         verify(dataSetService).getDataSetDataPage("any_set", list.getContextData());
 
-        // 关闭的报表，有设计权限的人还能取
+        // mock 数据：关闭报表
         reportMapper.updateById(new AjReportDO().setId(report.getId()).setStatus(CommonStatusEnum.DISABLE.getStatus()));
-        assertEquals(1, dashboardService.getChartDataList(list).size());
+
+        // 调用
+        List<Map<String, Object>> disabledData = dashboardService.getChartDataList(list);
+        // 断言：有设计权限的人还能取
+        assertEquals(1, disabledData.size());
     }
 
     @Test
@@ -1416,9 +1468,12 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
             return new PageResult<>(Arrays.asList(row("v", 1)), 1L);
         });
 
-        // 调用，并断言：报表登记过的数据集可以取，且只接受声明的参数（登录用户仍是后台身份，不是匿名分享）
-        assertEquals(1, dashboardService.getChartDataList(chartReqOf("scr", "widget-barchart", "s1")).size());
-        assertEquals(1L, dashboardService.getChartDataPage(chartReqOf("scr", "widget-table", "s1")).getTotal());
+        // 调用
+        List<Map<String, Object>> listData = dashboardService.getChartDataList(chartReqOf("scr", "widget-barchart", "s1"));
+        PageResult<Map<String, Object>> pageData = dashboardService.getChartDataPage(chartReqOf("scr", "widget-table", "s1"));
+        // 断言：报表登记过的数据集可以取，且只接受声明的参数（登录用户仍是后台身份，不是匿名分享）
+        assertEquals(1, listData.size());
+        assertEquals(1L, pageData.getTotal());
         assertEquals(Arrays.asList("true,false", "true,false"), flags);
         assertFalse(AjShareSecurityUtils.isDeclaredParamsOnly()); // 结束后恢复
 
@@ -1436,6 +1491,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：报表不存在、不是大屏
         assertServiceException(() -> dashboardService.getChartDataList(chartReqOf("none", "widget-barchart", "s1")),
                 AJ_REPORT_NOT_EXISTS);
+        // 断言
         insertReport(reportMapper, "xls", EXCEL);
         assertServiceException(() -> dashboardService.getChartDataList(chartReqOf("xls", "widget-barchart", "s1")),
                 AJ_DASHBOARD_REPORT_TYPE_INVALID, "xls");
@@ -1446,6 +1502,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 AJ_REPORT_NOT_EXISTS);
         assertServiceException(() -> dashboardService.getChartDataPage(chartReqOf("scr", "widget-table", "s1")),
                 AJ_REPORT_NOT_EXISTS);
+        // 断言
         verify(dataSetService, times(1)).getDataSetDataPage(any(), any());
     }
 
@@ -1520,7 +1577,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出完整包
         byte[] zip = dashboardService.exportDashboard("scr", 2);
-
         // 断言：zip 的目录结构、图片、dashboard.json、dataset.json 和下载次数
         Map<String, byte[]> entries = readZip(zip);
         // 结构：<顶层目录>/dashboard.json、<顶层目录>/image/<36 位编号>.png、<顶层目录>/dataset.json
@@ -1575,7 +1631,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出不含数据集
         byte[] zip = dashboardService.exportDashboard("scr", 0);
-
         // 断言：没有 dataset.json，也不读数据集定义；动态数据组件改为静态数据；下载次数加一
         Map<String, byte[]> entries = readZip(zip);
         String top = entries.keySet().iterator().next().split("/")[0];
@@ -1594,10 +1649,10 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 数据：保存大屏，准备图片读取
         prepareDesignedDashboard("scr");
 
-        // 调用，并断言：showDataSet 传 1 或不传，都保留数据集引用且不带 dataset.json
+        // 调用：showDataSet 传 1 或不传
         for (Integer showDataSet : new Integer[]{1, null}) {
             Map<String, byte[]> entries = readZip(dashboardService.exportDashboard("scr", showDataSet));
-
+            // 断言：都保留数据集引用且不带 dataset.json
             String top = entries.keySet().iterator().next().split("/")[0];
             assertFalse(entries.containsKey(top + "/dataset.json"));
             assertEquals(3, entries.size()); // dashboard.json + 背景图 + 组件图片
@@ -1661,7 +1716,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<String, byte[]> entries = readZip(dashboardService.exportDashboard("scr", 0));
-
         // 断言：不是图片的组件图保留原地址，zip 里只有 dashboard.json 和背景图
         String top = entries.keySet().iterator().next().split("/")[0];
         JSONObject json = JSON.parseObject(new String(entries.get(top + "/dashboard.json"), "UTF-8"));
@@ -1685,12 +1739,11 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 方法：每张图片都读到 20 MiB
         byte[] big = Arrays.copyOf(PNG, 20 * 1024 * 1024);
         imageUtilsMock.when(() -> AjDashboardImageUtils.read(startsWith("http://files.test/big"), anyLong())).thenReturn(big);
-        // 准备：记录导出前的临时目录
+        // 准备参数：记录导出前的临时目录
         Set<String> tmpDirsBefore = exportTmpDirs();
 
         // 调用：导出
         byte[] zip = dashboardService.exportDashboard("big", 0);
-
         // 断言：dashboard.json 在最前，只打包前 5 张图片且大小完整，第 6 张保留原地址，临时目录已清理
         // 逐条读取，只统计大小，不把图片读进内存
         Map<String, Long> sizes = new LinkedHashMap<>();
@@ -1744,12 +1797,15 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> dashboardService.exportDashboard("none", 1), AJ_REPORT_NOT_EXISTS);
         // mock 数据：类型不是大屏的报表
         insertReport(reportMapper, "xls", EXCEL);
+
         // 调用，并断言异常：按编码和大屏类型取不到，同报表不存在（不读其他类型报表的内容）
         assertServiceException(() -> dashboardService.exportDashboard("xls", 1), AJ_REPORT_NOT_EXISTS);
         // mock 数据：大屏报表，但还没有设计
         insertReport(reportMapper, "scr", SCREEN);
+
         // 调用，并断言异常，下载次数不变
         assertServiceException(() -> dashboardService.exportDashboard("scr", 1), AJ_DASHBOARD_NOT_DESIGNED);
+        // 断言
         assertEquals(0L, reportMapper.selectMetaByCode("scr").getDownloadCount());
     }
 
@@ -1812,7 +1868,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：图片地址换成新上传的地址，options 原样保存，每张图片只上传一次
         JSONObject result = readContent("target");
         assertEquals("导入的", dashboardOf(result).getString("title"));
@@ -1849,7 +1904,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：背景图、同一图片的多处引用换成新地址，外链和 ZIP 里没有的图片保留原地址，每张图只上传一次
         JSONObject result = readContent("target");
         assertEquals("http://new.test/b.png", dashboardOf(result).getString("backgroundImageUrl"));
@@ -1879,7 +1933,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：地址格式不匹配，保留原地址，不上传
         JSONObject result = readContent("target");
         assertEquals("http://10.0.0.1:9095/file/download/" + id, dashboardOf(result).getString("backgroundImageUrl"));
@@ -1903,12 +1956,12 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(false);
         when(fileApi.createFile(any(byte[].class), anyString())).thenReturn("http://new.test/1.png", "http://new.test/2.png");
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_QUERY)).thenReturn(true);
+
         // 调用：导出
         byte[] zip = dashboardService.exportDashboard("scr", 2); // 完整包，带数据集定义
 
         // 调用：导入到 copy
         dashboardService.importDashboard("copy", new MockMultipartFile("file", "x.zip", "application/zip", zip));
-
         // 断言
         JSONObject result = readContent("copy");
         assertEquals("http://new.test/1.png", dashboardOf(result).getString("backgroundImageUrl"));
@@ -1963,7 +2016,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出（包含数据集引用）
         byte[] zip = dashboardService.exportDashboard("scr", 1);
-
         // 断言：dashboard.json 与设计内容一致
         Map<String, byte[]> entries = readZip(zip);
         String top = entries.keySet().iterator().next().split("/")[0];
@@ -1996,7 +2048,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用：覆盖导入
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：按库里版本更新，版本号加一，内容整体被文件覆盖
         assertEquals(3, meta("target").getVersion());
         assertEquals(JSON.parseObject(json), contentJson("target"));
@@ -2018,7 +2069,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：版本号为 1，数据集登记由组件推导，带 1 可以继续保存
         AjDashboardDesignRespVO result = dashboardService.getDashboardDesign("target");
         assertEquals(1, result.getVersion());
@@ -2040,7 +2090,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 调用：导出再导入
         byte[] zip = dashboardService.exportDashboard("scr", 1);
         dashboardService.importDashboard("target", new MockMultipartFile("file", "x.zip", "application/zip", zip));
-
         // 断言
         assertEquals(Arrays.asList("a,b", "c,d"), meta("target").getSetCodes());
         assertEquals(1, meta("target").getVersion());
@@ -2063,7 +2112,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出
         byte[] zip = dashboardService.exportDashboard("sld", 0);
-
         // 断言：image1 打包并改写为 image/<编号>，image2 本地默认图原样保留
         Map<String, byte[]> entries = readZip(zip);
         String top = entries.keySet().iterator().next().split("/")[0];
@@ -2078,9 +2126,9 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         insertReport(reportMapper, "sld2", SCREEN);
         // mock 方法：文件服务上传后返回新地址
         when(fileApi.createFile(any(byte[].class), anyString())).thenReturn("http://new.test/s1.png");
+
         // 调用：导入
         dashboardService.importDashboard("sld2", new MockMultipartFile("file", "x.zip", "application/zip", zip));
-
         // 断言：image1 换成新地址，image2 原样，options 原样保存，只上传一次
         JSONArray widgets = widgetsOf(readContent("sld2"));
         assertEquals("http://new.test/s1.png", setupOf(widgets, 0).getString("image1"));
@@ -2220,7 +2268,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：只绑定新键名，其余忽略，null 元素原样交给数据集 Service
         AjDataSetDefinitionBO expected = new AjDataSetDefinitionBO().setCode("s1").setName("x").setType("sql").setStatus(1)
                 .setDataSetParams(Arrays.asList(null, new AjDataSetDefinitionBO.Param().setName("p").setSort(2)))
@@ -2253,7 +2300,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         entries.put("top/dataset.json", JsonUtils.toJsonByte(Collections.singletonList(new AjDataSetDefinitionBO()
                 .setCode("s1").setName("x").setType("sql").setQuery(query)
                 .setDataSetTransforms(Collections.singletonList(new AjDataSetDefinitionBO.Transform().setType("js").setTransformScript(script))))));
-        // 准备：临时把 JsonUtils 换成带 XSS 清理的 ObjectMapper，结束后还原
+        // 准备参数：临时把 JsonUtils 换成带 XSS 清理的 ObjectMapper，结束后还原
         ObjectMapper original = JsonUtils.getObjectMapper();
         JsonUtils.init(new ObjectMapper().registerModule(new SimpleModule().addDeserializer(String.class,
                 new XssStringJsonDeserializer(new XssProperties(), new AntPathMatcher(), new JsoupXssCleaner()))));
@@ -2265,7 +2312,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         } finally {
             JsonUtils.init(original);
         }
-
         // 断言：查询、脚本逐字保留，没有被 XSS 清理
         verify(dataSetService).importDataSetDefinitionList(argThat(list -> query.equals(list.get(0).getQuery())
                 && script.equals(list.get(0).getDataSetTransforms().get(0).getTransformScript())));
@@ -2281,7 +2327,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：大屏已保存，没有检查任何权限
         assertNotNull(contentOf("target"));
         verify(securityFrameworkService, never()).hasPermission(anyString());
@@ -2291,6 +2336,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     public void testImportDashboard_limitsAndInvalidFiles() {
         // mock 数据：目标报表
         insertReport(reportMapper, "target", SCREEN);
+
         // 调用，并断言异常：逐个构造非法 ZIP（条目数、路径穿越、文件类型、缺文件、dashboard.json、图片内容），都被拒绝且不写入
         // 条目数
         Map<String, byte[]> many = new LinkedHashMap<>();
@@ -2360,7 +2406,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dashboardService.importDashboard("target", zipFile(entries));
-
         // 断言：没被引用的图片不上传
         verify(fileApi, never()).createFile(any(byte[].class), anyString());
     }
@@ -2370,10 +2415,12 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/dashboard.json", utf8(dashboardJson("", "")));
+
         // 调用，并断言异常：目标报表不存在
         assertServiceException(() -> dashboardService.importDashboard("none", zipFile(entries)), AJ_REPORT_NOT_EXISTS);
         // mock 数据：类型不是大屏的报表
         insertReport(reportMapper, "xls", EXCEL);
+
         // 调用，并断言异常
         assertServiceException(() -> dashboardService.importDashboard("xls", zipFile(entries)),
                 AJ_DASHBOARD_REPORT_TYPE_INVALID, "xls");

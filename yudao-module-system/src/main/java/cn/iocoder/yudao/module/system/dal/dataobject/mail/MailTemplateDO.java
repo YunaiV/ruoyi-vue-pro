@@ -32,7 +32,7 @@ public class MailTemplateDO extends BaseDO {
      */
     private String name;
     /**
-     * 模版编号
+     * 模版编码
      */
     private String code;
     /**

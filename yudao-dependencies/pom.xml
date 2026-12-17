@@ -105,15 +105,19 @@
         <spring-ai.version>2.1.1-jdk8-preview-20261206</spring-ai.version>
         <spring-ai-alibaba.version>1.1.2.2-jdk8-20261119</spring-ai-alibaba.version>
         <tinyflow.version>1.2.6</tinyflow.version>
-        <!-- https://mvnrepository.com/artifact/com.volcengine/volcengine-java-sdk-ark-runtime -->
-        <!-- 注意：使用 volcengine-java-sdk-ark-runtime 系列（2.0.0 起兼容 Jackson 2.20+ 的 PropertyNamingStrategies），
-             与 TinyFlow 间接依赖的同名构件统一为该版本；不使用 com.volcengine:ark-runtime（0.17.0 仍引用已移除的 SNAKE_CASE） -->
+        <langchain4j.version>1.25.0-jdk8-preview-20261202</langchain4j.version>
+        <langchain4j-official.version>1.25.0</langchain4j-official.version>
+        <mcp-sdk.version>2.2.0</mcp-sdk.version>
+        <a2a-java-sdk.version>0.3.3.Final</a2a-java-sdk.version>
+        <jgit.version>7.6.0.202603022253-r</jgit.version>
+        <nacos-client.version>3.3.0</nacos-client.version>
         <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.221</volc-sdk.version>
         <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
         <!-- 注意：显式声明，覆盖 TinyFlow（agents-flex-image-qwen）间接引入的 2.18.2 -->
         <dashscope-sdk.version>2.23.6</dashscope-sdk.version>
+        <langgraph4j.version>1.9.10-jdk8-20261128</langgraph4j.version>
     </properties>
 
     <dependencyManagement>
@@ -928,6 +932,58 @@
                 <version>${tinyflow.version}</version>
             </dependency>
             <dependency>
+                <groupId>io.github.a2asdk</groupId>
+                <artifactId>a2a-java-sdk-client</artifactId> <!-- AI 远端 A2A 智能体的客户端（Spring AI、LangChain4j 制品） -->
+                <version>${a2a-java-sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.eclipse.jgit</groupId>
+                <artifactId>org.eclipse.jgit</artifactId> <!-- AI 技能从 Git 仓库导入 -->
+                <version>${jgit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.nacos</groupId>
+                <artifactId>nacos-client</artifactId> <!-- AI 远端 A2A 智能体的 Nacos 注册中心，按需引入 -->
+                <version>${nacos-client.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.iocoder.langchain4j</groupId>
+                <artifactId>langchain4j-bom</artifactId> <!-- AI Agent 平台（LangChain4j） -->
+                <version>${langchain4j.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-anthropic</artifactId> <!-- LangChain4j 官方 Anthropic 模块，使用时排除官方 core -->
+                <version>${langchain4j-official.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-google-ai-gemini</artifactId> <!-- LangChain4j 官方 Gemini 模块，使用时排除官方 core -->
+                <version>${langchain4j-official.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-ollama</artifactId> <!-- LangChain4j 官方 Ollama 模块，使用时排除官方 core -->
+                <version>${langchain4j-official.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.modelcontextprotocol.sdk</groupId>
+                <artifactId>mcp-core</artifactId> <!-- MCP Java SDK -->
+                <version>${mcp-sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.modelcontextprotocol.sdk</groupId>
+                <artifactId>mcp-json-jackson2</artifactId> <!-- MCP Java SDK 的 Jackson 2 序列化 -->
+                <version>${mcp-sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tika</groupId>
+                <artifactId>tika-parsers-standard-package</artifactId> <!-- 文件内容的解析 -->
+                <version>${tika-core.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>com.alibaba</groupId>
                 <artifactId>dashscope-sdk-java</artifactId> <!-- 阿里百炼 DashScope 官方 SDK -->
                 <version>${dashscope-sdk.version}</version>
@@ -957,6 +1013,12 @@
                 <artifactId>tencentcloud-sdk-java-tts</artifactId> <!-- 腾讯云语音合成 -->
                 <version>${tencentcloud-sdk.version}</version>
             </dependency>
+            <dependency>
+                <groupId>cn.iocoder.langgraph4j</groupId>
+                <artifactId>langgraph4j-core</artifactId> <!-- AI 工作流图引擎 -->
+                <version>${langgraph4j.version}</version>
+            </dependency>
+
         </dependencies>
     </dependencyManagement>
 

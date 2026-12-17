@@ -52,7 +52,7 @@ public class SocialWxQrcodeReqDTO {
     private Integer width;
 
     /**
-     * 是否需要透明底色
+     * 是否自动配置线条颜色
      */
     private Boolean autoColor;
     /**

@@ -24,7 +24,7 @@ public class PayOrderBaseVO {
     @Schema(description = "渠道编号", example = "2048")
     private Long channelId;
 
-    @Schema(description = "渠道编码", example = "wx_app")
+    @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", example = "wx_app")
     private String channelCode;
 
     @Schema(description = "商户订单编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "888")
@@ -53,7 +53,7 @@ public class PayOrderBaseVO {
     @Schema(description = "渠道手续金额，单位：分", example = "100")
     private Integer channelFeePrice;
 
-    @Schema(description = "支付状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "支付状态，参见 PayOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "支付状态不能为空")
     private Integer status;
 

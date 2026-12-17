@@ -39,7 +39,7 @@ public class Demo03StudentErpController {
     private Demo03StudentErpService demo03StudentErpService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建学生")
+    @Operation(summary = "新增学生")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:create')")
     public CommonResult<Long> createDemo03Student(@Valid @RequestBody Demo03StudentErpSaveReqVO createReqVO) {
         return success(demo03StudentErpService.createDemo03Student(createReqVO));
@@ -72,7 +72,7 @@ public class Demo03StudentErpController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得学生")
+    @Operation(summary = "查询学生")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<Demo03StudentErpRespVO> getDemo03Student(@RequestParam("id") Long id) {
@@ -81,7 +81,7 @@ public class Demo03StudentErpController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得学生分页")
+    @Operation(summary = "查询学生分页")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<PageResult<Demo03StudentErpRespVO>> getDemo03StudentPage(@Valid Demo03StudentErpPageReqVO pageReqVO) {
         PageResult<Demo03StudentDO> pageResult = demo03StudentErpService.getDemo03StudentPage(pageReqVO);
@@ -101,10 +101,8 @@ public class Demo03StudentErpController {
                 BeanUtils.toBean(list, Demo03StudentErpRespVO.class));
     }
 
-    // ==================== 子表（学生课程） ====================
-
     @GetMapping("/demo03-course/page")
-    @Operation(summary = "获得学生课程分页")
+    @Operation(summary = "查询学生课程分页")
     @Parameter(name = "studentId", description = "学生编号")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<PageResult<Demo03CourseDO>> getDemo03CoursePage(PageParam pageReqVO,
@@ -113,7 +111,7 @@ public class Demo03StudentErpController {
     }
 
     @PostMapping("/demo03-course/create")
-    @Operation(summary = "创建学生课程")
+    @Operation(summary = "新增学生课程")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:create')")
     public CommonResult<Long> createDemo03Course(@Valid @RequestBody Demo03CourseDO demo03Course) {
         return success(demo03StudentErpService.createDemo03Course(demo03Course));
@@ -146,17 +144,15 @@ public class Demo03StudentErpController {
     }
 
     @GetMapping("/demo03-course/get")
-    @Operation(summary = "获得学生课程")
+    @Operation(summary = "查询学生课程")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<Demo03CourseDO> getDemo03Course(@RequestParam("id") Long id) {
         return success(demo03StudentErpService.getDemo03Course(id));
     }
 
-    // ==================== 子表（学生班级） ====================
-
     @GetMapping("/demo03-grade/page")
-    @Operation(summary = "获得学生班级分页")
+    @Operation(summary = "查询学生班级分页")
     @Parameter(name = "studentId", description = "学生编号")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<PageResult<Demo03GradeDO>> getDemo03GradePage(PageParam pageReqVO,
@@ -165,7 +161,7 @@ public class Demo03StudentErpController {
     }
 
     @PostMapping("/demo03-grade/create")
-    @Operation(summary = "创建学生班级")
+    @Operation(summary = "新增学生班级")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:create')")
     public CommonResult<Long> createDemo03Grade(@Valid @RequestBody Demo03GradeDO demo03Grade) {
         return success(demo03StudentErpService.createDemo03Grade(demo03Grade));
@@ -198,7 +194,7 @@ public class Demo03StudentErpController {
     }
 
     @GetMapping("/demo03-grade/get")
-    @Operation(summary = "获得学生班级")
+    @Operation(summary = "查询学生班级")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<Demo03GradeDO> getDemo03Grade(@RequestParam("id") Long id) {

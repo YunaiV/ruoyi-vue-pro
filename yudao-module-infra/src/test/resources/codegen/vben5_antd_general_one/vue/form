@@ -1,6 +1,7 @@
+<!-- 学生新增和编辑表单 -->
 <script lang="ts" setup>
 import type { Rule } from 'ant-design-vue/es/form';
-import type { StudentApi } from '#/api/infra/demo';
+import type { InfraStudentSaveReqVO } from '#/api/infra/demo';
 
 import { computed, ref } from 'vue';
 
@@ -14,10 +15,10 @@ import { message, Form, Input, Textarea, Select, RadioGroup, Radio, DatePicker }
 import { $t } from '#/locales';
 import { getStudent, createStudent, updateStudent } from '#/api/infra/demo';
 
-const emit = defineEmits(['success']);
+const emit = defineEmits<{ success: [] }>();
 
 const formRef = ref();
-const formData = ref<Partial<StudentApi.Student>>({
+const formData = ref<Partial<InfraStudentSaveReqVO>>({
         id: undefined,
         name: undefined,
         description: undefined,
@@ -38,11 +39,7 @@ const rules: Record<string, Rule[]> = {
         video: [{ required: true, message: '附件不能为空', trigger: 'blur' }],
         memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
 };
-const getTitle = computed(() => {
-  return formData.value?.id
-    ? $t('ui.actionTitle.edit', ['学生'])
-    : $t('ui.actionTitle.create', ['学生']);
-});
+const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}学生`);
 
 
 /** 重置表单 */
@@ -62,16 +59,17 @@ function resetForm() {
 }
 
 
-const [Modal, modalApi] = useVbenModal({
+const [Modal, modalApi] = useVbenModal<{ id?: number }>({
   async onConfirm() {
+    // 校验表单
     await formRef.value?.validate();
-        modalApi.lock();
-    // 提交表单
-    const data = formData.value as StudentApi.Student;
-        try {
+    modalApi.lock();
+    try {
+      // 提交请求
+      const data = formData.value as InfraStudentSaveReqVO;
       await (formData.value?.id ? updateStudent(data) : createStudent(data));
-      // 关闭并提示
       await modalApi.close();
+      // 发送操作成功的事件
       emit('success');
       message.success({
         content: $t('ui.actionMessage.operationSuccess'),
@@ -85,26 +83,24 @@ const [Modal, modalApi] = useVbenModal({
       resetForm()
       return;
     }
-    // 加载数据
-    let data = modalApi.getData() as StudentApi.Student;
-    if (!data) {
-      return;
+    const data = modalApi.getData();
+    if (!data?.id) return;
+    formData.value = { id: data.id };
+    modalApi.lock();
+    try {
+      formData.value = await getStudent(data.id);
+    } catch (error) {
+      await modalApi.close();
+      throw error;
+    } finally {
+      modalApi.unlock();
     }
-    if (data.id) {
-      modalApi.lock();
-      try {
-        data = await getStudent(data.id);
-      } finally {
-        modalApi.unlock();
-      }
-    }
-    formData.value = data;
   },
 });
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="title">
     <Form
       ref="formRef"
       :model="formData"
@@ -157,5 +153,5 @@ const [Modal, modalApi] = useVbenModal({
               <RichTextarea v-model="formData.memo" height="500px" />
             </Form.Item>
     </Form>
-      </Modal>
+  </Modal>
 </template>

@@ -17,7 +17,7 @@ import java.util.List;
 public interface BpmUserGroupService {
 
     /**
-     * 创建用户组
+     * 新增用户组
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface BpmUserGroupService {
     void deleteUserGroup(Long id);
 
     /**
-     * 获得用户组
+     * 查询用户组
      *
      * @param id 编号
      * @return 用户组
@@ -47,15 +47,15 @@ public interface BpmUserGroupService {
     BpmUserGroupDO getUserGroup(Long id);
 
     /**
-     * 获得用户组列表
+     * 按编号查询用户组列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 用户组列表
      */
     List<BpmUserGroupDO> getUserGroupList(Collection<Long> ids);
 
     /**
-     * 获得指定状态的用户组列表
+     * 查询指定状态的用户组列表
      *
      * @param status 状态
      * @return 用户组列表
@@ -63,7 +63,7 @@ public interface BpmUserGroupService {
     List<BpmUserGroupDO> getUserGroupListByStatus(Integer status);
 
     /**
-     * 获得用户组分页
+     * 查询用户组分页
      *
      * @param pageReqVO 分页查询
      * @return 用户组分页

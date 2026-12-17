@@ -2,53 +2,78 @@ import type { PageParam, PageResult } from '@vben/request';
 
 import { requestClient } from '#/api/request';
 
-export namespace StudentApi {
-    /** 学生信息 */
-  export interface Student {
-            id: number; // 编号
-            name?: string; // 名字
-            description?: string; // 简介
-            birthday?: Date | string; // 出生日期
-            sex?: number; // 性别
-            enabled?: boolean; // 是否有效
-            avatar?: string; // 头像
-            video?: string; // 附件
-            memo?: string; // 备注
-      }
+/** 学生分页 Request VO */
+export interface InfraStudentPageReqVO extends PageParam {
+  name?: string; // 名字
+  birthday?: string; // 出生日期
+  sex?: number; // 性别
+  enabled?: boolean; // 是否有效
+  createTime?: string[]; // 创建时间
+}
+
+/** 学生新增/修改 Request VO */
+export interface InfraStudentSaveReqVO {
+  id?: number; // 编号
+  name: string; // 名字
+  description: string; // 简介
+  birthday: Date | string; // 出生日期
+  sex: number; // 性别
+  enabled: boolean; // 是否有效
+  avatar: string; // 头像
+  video: string; // 附件
+  memo: string; // 备注
+}
+
+/** 学生 Response VO */
+export interface InfraStudentRespVO {
+  id: number; // 编号
+  name: string; // 名字
+  description: string; // 简介
+  birthday: Date | string; // 出生日期
+  sex: number; // 性别
+  enabled: boolean; // 是否有效
+  avatar: string; // 头像
+  video: string; // 附件
+  memo: string; // 备注
+  createTime?: Date | string; // 创建时间
 }
 
 /** 查询学生分页 */
-export function getStudentPage(params: PageParam) {
-  return requestClient.get<PageResult<StudentApi.Student>>('/infra/student/page', { params });
+export function getStudentPage(params: InfraStudentPageReqVO) {
+  return requestClient.get<PageResult<InfraStudentRespVO>>('/infra/student/page', {
+    params,
+  });
 }
 
-/** 查询学生详情 */
+/** 查询学生 */
 export function getStudent(id: number) {
-  return requestClient.get<StudentApi.Student>(`/infra/student/get?id=${id}`);
+  return requestClient.get<InfraStudentRespVO>(`/infra/student/get?id=${id}`);
 }
 
 /** 新增学生 */
-export function createStudent(data: StudentApi.Student) {
-  return requestClient.post('/infra/student/create', data);
+export function createStudent(data: InfraStudentSaveReqVO) {
+  return requestClient.post<number>('/infra/student/create', data);
 }
 
-/** 修改学生 */
-export function updateStudent(data: StudentApi.Student) {
-  return requestClient.put('/infra/student/update', data);
+/** 更新学生 */
+export function updateStudent(data: InfraStudentSaveReqVO) {
+  return requestClient.put<boolean>('/infra/student/update', data);
 }
 
 /** 删除学生 */
 export function deleteStudent(id: number) {
-  return requestClient.delete(`/infra/student/delete?id=${id}`);
+  return requestClient.delete<boolean>(`/infra/student/delete?id=${id}`);
 }
 
 /** 批量删除学生 */
 export function deleteStudentList(ids: number[]) {
-  return requestClient.delete(`/infra/student/delete-list?ids=${ids.join(',')}`)
+  return requestClient.delete<boolean>(
+    `/infra/student/delete-list?ids=${ids.join(',')}`,
+  );
 }
 
-/** 导出学生 */
-export function exportStudent(params: any) {
+/** 导出学生 Excel */
+export function exportStudent(params: InfraStudentPageReqVO) {
   return requestClient.download('/infra/student/export-excel', { params });
 }
 

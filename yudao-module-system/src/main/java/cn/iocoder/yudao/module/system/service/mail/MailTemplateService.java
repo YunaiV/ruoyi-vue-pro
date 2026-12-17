@@ -18,22 +18,22 @@ import java.util.Map;
 public interface MailTemplateService {
 
     /**
-     * 邮件模版创建
+     * 新增邮件模版
      *
-     * @param createReqVO 邮件信息
+     * @param createReqVO 邮件模版信息
      * @return 编号
      */
     Long createMailTemplate(@Valid MailTemplateSaveReqVO createReqVO);
 
     /**
-     * 邮件模版修改
+     * 更新邮件模版
      *
-     * @param updateReqVO 邮件信息
+     * @param updateReqVO 邮件模版信息
      */
     void updateMailTemplate(@Valid MailTemplateSaveReqVO updateReqVO);
 
     /**
-     * 邮件模版删除
+     * 删除邮件模版
      *
      * @param id 编号
      */
@@ -47,7 +47,7 @@ public interface MailTemplateService {
     void deleteMailTemplateList(List<Long> ids);
 
     /**
-     * 获取邮件模版
+     * 查询邮件模版
      *
      * @param id 编号
      * @return 邮件模版
@@ -55,30 +55,30 @@ public interface MailTemplateService {
     MailTemplateDO getMailTemplate(Long id);
 
     /**
-     * 获取邮件模版分页
+     * 查询邮件模版分页
      *
-     * @param pageReqVO 模版信息
-     * @return 邮件模版分页信息
+     * @param pageReqVO 分页查询
+     * @return 邮件模版分页
      */
     PageResult<MailTemplateDO> getMailTemplatePage(MailTemplatePageReqVO pageReqVO);
 
     /**
-     * 获取邮件模板数组
+     * 查询全部邮件模版列表
      *
-     * @return 模版数组
+     * @return 邮件模版列表
      */
     List<MailTemplateDO> getMailTemplateList();
 
     /**
-     * 获取指定状态的邮件模版数组
+     * 查询指定状态的邮件模版列表
      *
      * @param status 状态
-     * @return 邮件模版数组
+     * @return 邮件模版列表
      */
     List<MailTemplateDO> getMailTemplateListByStatus(Integer status);
 
     /**
-     * 从缓存中获取邮件模版
+     * 从缓存中查询指定编码的邮件模版
      *
      * @param code 模板编码
      * @return 邮件模板
@@ -86,16 +86,16 @@ public interface MailTemplateService {
     MailTemplateDO getMailTemplateByCodeFromCache(String code);
 
     /**
-     * 邮件模版内容合成
+     * 格式化邮件模版内容
      *
-     * @param content 邮件模版
+     * @param content 邮件模版内容
      * @param params 合成参数
      * @return 格式化后的内容
      */
     String formatMailTemplateContent(String content, Map<String, Object> params);
 
     /**
-     * 获得指定邮件账号下的邮件模板数量
+     * 查询指定邮箱账号下的邮件模版数量
      *
      * @param accountId 账号编号
      * @return 数量

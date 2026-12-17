@@ -39,7 +39,7 @@ public class JobLogController {
     private JobLogService jobLogService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得定时任务日志")
+    @Operation(summary = "查询定时任务日志")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:job:query')")
     public CommonResult<JobLogRespVO> getJobLog(@RequestParam("id") Long id) {
@@ -48,7 +48,7 @@ public class JobLogController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得定时任务日志分页")
+    @Operation(summary = "查询定时任务日志分页")
     @PreAuthorize("@ss.hasPermission('infra:job:query')")
     public CommonResult<PageResult<JobLogRespVO>> getJobLogPage(@Valid JobLogPageReqVO pageVO) {
         PageResult<JobLogDO> pageResult = jobLogService.getJobLogPage(pageVO);

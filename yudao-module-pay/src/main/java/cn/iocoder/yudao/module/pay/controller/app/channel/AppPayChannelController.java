@@ -29,7 +29,7 @@ public class AppPayChannelController {
     private PayChannelService channelService;
 
     @GetMapping("/get-enable-code-list")
-    @Operation(summary = "获得指定应用的开启的支付渠道编码列表")
+    @Operation(summary = "查询指定应用已开启的支付渠道编码列表")
     @Parameter(name = "appId", description = "应用编号", required = true, example = "1")
     public CommonResult<Set<String>> getEnableChannelCodeList(@RequestParam("appId") Long appId) {
         List<PayChannelDO> channels = channelService.getEnableChannelList(appId);

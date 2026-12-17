@@ -32,7 +32,7 @@ public class PayDemoWithdrawController {
     private PayDemoWithdrawService demoWithdrawService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建示例提现单")
+    @Operation(summary = "新增示例提现单")
     public CommonResult<Long> createDemoWithdraw(@Valid @RequestBody PayDemoWithdrawCreateReqVO createReqVO) {
         Long id = demoWithdrawService.createDemoWithdraw(createReqVO);
         return success(id);
@@ -40,22 +40,22 @@ public class PayDemoWithdrawController {
 
     @PostMapping("/transfer")
     @Operation(summary = "提现单转账")
-    @Parameter(name = "id", required = true, description = "提现单编号", example = "1024")
+    @Parameter(name = "id", description = "提现单编号", required = true, example = "1024")
     public CommonResult<Long> transferDemoWithdraw(@RequestParam("id") Long id) {
         Long payTransferId = demoWithdrawService.transferDemoWithdraw(id, getLoginUserId());
         return success(payTransferId);
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得示例提现单分页")
-    public CommonResult<PageResult<PayDemoWithdrawRespVO>> getDemoWithdrawPage(@Valid PageParam pageVO) {
-        PageResult<PayDemoWithdrawDO> pageResult = demoWithdrawService.getDemoWithdrawPage(pageVO);
+    @Operation(summary = "查询示例提现单分页")
+    public CommonResult<PageResult<PayDemoWithdrawRespVO>> getDemoWithdrawPage(@Valid PageParam pageReqVO) {
+        PageResult<PayDemoWithdrawDO> pageResult = demoWithdrawService.getDemoWithdrawPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, PayDemoWithdrawRespVO.class));
     }
 
     @PostMapping("/update-transferred")
     @Operation(summary = "更新示例提现单的转账状态") // 由 pay-module 转账服务，进行回调
-    @PermitAll // 无需登录，安全由 PayDemoTransferService 内部校验实现
+    @PermitAll // 无需登录，安全由 PayDemoWithdrawService 内部校验实现
     public CommonResult<Boolean> updateDemoWithdrawTransferred(@RequestBody PayTransferNotifyReqDTO notifyReqDTO) {
         demoWithdrawService.updateDemoWithdrawTransferred(Long.valueOf(notifyReqDTO.getMerchantTransferId()),
                 notifyReqDTO.getPayTransferId());

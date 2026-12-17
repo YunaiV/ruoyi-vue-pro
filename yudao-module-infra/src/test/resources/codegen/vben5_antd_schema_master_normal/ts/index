@@ -3,108 +3,123 @@ import type { Dayjs } from 'dayjs';
 
 import { requestClient } from '#/api/request';
 
-export namespace InfraStudentApi {
-  /** 学生联系人信息 */
-  export interface StudentContact {
-            id: number; // 编号
-            studentId?: number; // 学生编号
-            name?: string; // 名字
-            description?: string; // 简介
-            birthday?: string | Dayjs; // 出生日期
-            sex?: number; // 性别
-            enabled?: boolean; // 是否有效
-            avatar?: string; // 头像
-            video: string; // 附件
-            memo?: string; // 备注
-  }
+/** 学生分页 Request VO */
+export interface InfraStudentPageReqVO extends PageParam {
+  name?: string; // 名字
+  birthday?: string; // 出生日期
+  sex?: number; // 性别
+  enabled?: boolean; // 是否有效
+  createTime?: string[]; // 创建时间
+}
 
-  /** 学生班主任信息 */
-  export interface StudentTeacher {
-            id: number; // 编号
-            studentId?: number; // 学生编号
-            name?: string; // 名字
-            description?: string; // 简介
-            birthday?: string | Dayjs; // 出生日期
-            sex?: number; // 性别
-            enabled?: boolean; // 是否有效
-            avatar?: string; // 头像
-            video: string; // 附件
-            memo?: string; // 备注
-  }
+/** 学生新增/修改 Request VO */
+export interface InfraStudentSaveReqVO {
+  id?: number; // 编号
+  name: string; // 名字
+  description: string; // 简介
+  birthday: Dayjs | string; // 出生日期
+  sex: number; // 性别
+  enabled: boolean; // 是否有效
+  avatar: string; // 头像
+  video: string; // 附件
+  memo: string; // 备注
+  studentContacts?: Partial<StudentContact>[]; // 学生联系人列表
+  studentTeacher?: Partial<StudentTeacher>; // 学生班主任
+}
 
-  /** 学生信息 */
-  export interface Student {
-    id: number; // 编号
-    name?: string; // 名字
-    description?: string; // 简介
-    birthday?: string | Dayjs; // 出生日期
-    sex?: number; // 性别
-    enabled?: boolean; // 是否有效
-    avatar?: string; // 头像
-    video?: string; // 附件
-    memo?: string; // 备注
-        studentContacts?: Partial<StudentContact>[] // 提交时：新增的学生联系人还没有编号
-        studentTeacher?: Partial<StudentTeacher> // 提交时：新增的学生班主任还没有编号
-  }
+/** 学生 Response VO */
+export interface InfraStudentRespVO {
+  id: number; // 编号
+  name: string; // 名字
+  description: string; // 简介
+  birthday: Dayjs | string; // 出生日期
+  sex: number; // 性别
+  enabled: boolean; // 是否有效
+  avatar: string; // 头像
+  video: string; // 附件
+  memo: string; // 备注
+  createTime?: Dayjs | string; // 创建时间
+}
+
+/** 学生联系人（后端直接使用 InfraStudentContactDO） */
+export interface StudentContact {
+  id?: number; // 编号
+  studentId?: number; // 学生编号
+  name: string; // 名字
+  description: string; // 简介
+  birthday: Dayjs | string; // 出生日期
+  sex: number; // 性别
+  enabled: boolean; // 是否有效
+  avatar: string; // 头像
+  video?: string; // 附件
+  memo: string; // 备注
+  createTime?: Dayjs | string; // 创建时间
+}
+
+/** 学生班主任（后端直接使用 InfraStudentTeacherDO） */
+export interface StudentTeacher {
+  id?: number; // 编号
+  studentId?: number; // 学生编号
+  name: string; // 名字
+  description: string; // 简介
+  birthday: Dayjs | string; // 出生日期
+  sex: number; // 性别
+  enabled: boolean; // 是否有效
+  avatar: string; // 头像
+  video?: string; // 附件
+  memo: string; // 备注
+  createTime?: Dayjs | string; // 创建时间
 }
 
 /** 查询学生分页 */
-export function getStudentPage(params: PageParam) {
-  return requestClient.get<PageResult<InfraStudentApi.Student>>(
-    '/infra/student/page',
-    { params },
-  );
+export function getStudentPage(params: InfraStudentPageReqVO) {
+  return requestClient.get<PageResult<InfraStudentRespVO>>('/infra/student/page', {
+    params,
+  });
 }
 
-/** 查询学生详情 */
+/** 查询学生 */
 export function getStudent(id: number) {
-  return requestClient.get<InfraStudentApi.Student>(
-    `/infra/student/get?id=${id}`,
-  );
+  return requestClient.get<InfraStudentRespVO>(`/infra/student/get?id=${id}`);
 }
 
 /** 新增学生 */
-export function createStudent(data: InfraStudentApi.Student) {
-  return requestClient.post('/infra/student/create', data);
+export function createStudent(data: InfraStudentSaveReqVO) {
+  return requestClient.post<number>('/infra/student/create', data);
 }
 
-/** 修改学生 */
-export function updateStudent(data: InfraStudentApi.Student) {
-  return requestClient.put('/infra/student/update', data);
+/** 更新学生 */
+export function updateStudent(data: InfraStudentSaveReqVO) {
+  return requestClient.put<boolean>('/infra/student/update', data);
 }
 
 /** 删除学生 */
 export function deleteStudent(id: number) {
-  return requestClient.delete(`/infra/student/delete?id=${id}`);
+  return requestClient.delete<boolean>(`/infra/student/delete?id=${id}`);
 }
 
 /** 批量删除学生 */
 export function deleteStudentList(ids: number[]) {
-  return requestClient.delete(
+  return requestClient.delete<boolean>(
     `/infra/student/delete-list?ids=${ids.join(',')}`,
   );
 }
 
-/** 导出学生 */
-export function exportStudent(params: any) {
+/** 导出学生 Excel */
+export function exportStudent(params: InfraStudentPageReqVO) {
   return requestClient.download('/infra/student/export-excel', { params });
 }
 
-
-// ==================== 子表（学生联系人） ====================
-
-/** 获得学生联系人列表 */
+/** 查询学生联系人列表 */
 export function getStudentContactListByStudentId(studentId: number) {
-  return requestClient.get<InfraStudentApi.StudentContact[]>(
+  return requestClient.get<StudentContact[]>(
     `/infra/student/student-contact/list-by-student-id?studentId=${studentId}`,
   );
 }
 
-// ==================== 子表（学生班主任） ====================
-
-/** 获得学生班主任 */
+/** 查询学生班主任 */
 export function getStudentTeacherByStudentId(studentId: number) {
-  return requestClient.get<InfraStudentApi.StudentTeacher>(
+  return requestClient.get<null | StudentTeacher>(
     `/infra/student/student-teacher/get-by-student-id?studentId=${studentId}`,
   );
 }

@@ -29,7 +29,7 @@ public class UserPostDO extends BaseDO {
      */
     private Long userId;
     /**
-     * 角色 ID
+     * 岗位 ID
      *
      * 关联 {@link PostDO#getId()}
      */

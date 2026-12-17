@@ -32,7 +32,7 @@ public class UserProfileUpdateReqVO {
     @InEnum(value = SexEnum.class, message = "用户性别必须是 {value}")
     private Integer sex;
 
-    @Schema(description = "角色头像", example = "https://www.iocoder.cn/1.png")
+    @Schema(description = "用户头像", example = "https://www.iocoder.cn/1.png")
     @URL(message = "头像地址格式不正确")
     private String avatar;
 

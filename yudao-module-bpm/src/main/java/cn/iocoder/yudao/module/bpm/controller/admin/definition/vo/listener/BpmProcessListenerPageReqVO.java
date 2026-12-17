@@ -13,13 +13,13 @@ public class BpmProcessListenerPageReqVO extends PageParam {
     @Schema(description = "监听器名字", example = "赵六")
     private String name;
 
-    @Schema(description = "监听器类型", example = "execution")
+    @Schema(description = "监听器类型，参见 BpmProcessListenerTypeEnum 枚举", example = "execution")
     private String type;
 
     @Schema(description = "监听事件", example = "start")
     private String event;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

@@ -26,7 +26,7 @@ public class BpmCategorySaveReqVO {
     @NotEmpty(message = "分类标志不能为空")
     private String code;
 
-    @Schema(description = "分类状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分类状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "分类状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

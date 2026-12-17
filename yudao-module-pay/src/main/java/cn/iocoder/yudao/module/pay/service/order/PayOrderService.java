@@ -24,7 +24,7 @@ import java.util.List;
 public interface PayOrderService {
 
     /**
-     * 获得支付订单
+     * 查询支付订单
      *
      * @param id 编号
      * @return 支付订单
@@ -32,7 +32,7 @@ public interface PayOrderService {
     PayOrderDO getOrder(Long id);
 
     /**
-     * 获得支付订单
+     * 按支付订单号查询支付订单
      *
      * @param no 支付订单号
      * @return 支付订单
@@ -40,7 +40,7 @@ public interface PayOrderService {
     PayOrderDO getOrderByNo(String no);
 
     /**
-     * 获得支付订单
+     * 按应用编号和商户订单编号查询支付订单
      *
      * @param appId           应用编号
      * @param merchantOrderId 商户订单编号
@@ -49,7 +49,7 @@ public interface PayOrderService {
     PayOrderDO getOrderByAppIdAndMerchantOrderId(Long appId, String merchantOrderId);
 
     /**
-     * 获得支付订单列表
+     * 按编号查询支付订单列表
      *
      * @param ids 编号数组
      * @return 支付订单列表
@@ -57,7 +57,7 @@ public interface PayOrderService {
     List<PayOrderDO> getOrderList(Collection<Long> ids);
 
     /**
-     * 获得指定应用的订单数量
+     * 查询指定应用的支付订单数量
      *
      * @param appId 应用编号
      * @return 订单数量
@@ -65,7 +65,7 @@ public interface PayOrderService {
     Long getOrderCountByAppId(Long appId);
 
     /**
-     * 获得支付订单分页
+     * 查询支付订单分页
      *
      * @param pageReqVO 分页查询
      * @return 支付订单分页
@@ -73,7 +73,7 @@ public interface PayOrderService {
     PageResult<PayOrderDO> getOrderPage(PayOrderPageReqVO pageReqVO);
 
     /**
-     * 获得支付订单列表, 用于 Excel 导出
+     * 查询符合条件的支付订单列表，用于 Excel 导出
      *
      * @param exportReqVO 查询条件
      * @return 支付订单列表
@@ -124,7 +124,7 @@ public interface PayOrderService {
     void updatePayOrderPrice(Long id, Integer payPrice);
 
     /**
-     * 获得支付订单拓展
+     * 查询支付订单拓展
      *
      * @param id 编号
      * @return 支付订单拓展
@@ -132,7 +132,7 @@ public interface PayOrderService {
     PayOrderExtensionDO getOrderExtension(Long id);
 
     /**
-     * 获得支付订单拓展
+     * 按拓展单号查询支付订单拓展
      *
      * @param no 支付订单拓展的 no
      * @return 支付订单拓展

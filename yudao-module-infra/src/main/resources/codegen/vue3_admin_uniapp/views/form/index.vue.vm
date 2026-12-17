@@ -1,8 +1,525 @@
+<!-- ${table.classComment}新增和编辑表单 -->
+<script lang="ts" setup>
+import type { FormInstance } from '@wot-ui/ui/components/wd-form/types'
+#set ($primaryJavaType = $primaryColumn.javaType.toLowerCase())
+#if(${primaryJavaType} == "long" || ${primaryJavaType} == "integer" || ${primaryJavaType} == "short" || ${primaryJavaType} == "float" || ${primaryJavaType} == "double" || ${primaryJavaType} == "bigdecimal" || ${primaryJavaType} == "byte")
+#set ($primaryTsType = "number")
+#else
+#set ($primaryTsType = "string")
+#end
+#if ($voType == 10)
+#set ($saveReqVOType = "${sceneEnum.prefixClass}${table.className}SaveReqVO")
+#set ($respVOType = "${sceneEnum.prefixClass}${table.className}RespVO")
+#else
+#set ($saveReqVOType = $simpleClassName)
+#set ($respVOType = $simpleClassName)
+#end
+#set ($hasDict = 0)
+#set ($hasDate = 0)
+#set ($hasDateTime = 0)
+#set ($hasSubDate = 0)
+#set ($hasGetDictOptions = 0)
+#set ($hasGetIntDictOptions = 0)
+#set ($hasGetStrDictOptions = 0)
+#set ($hasGetBoolDictOptions = 0)
+#foreach ($column in $columns)
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && ($column.htmlType == "select" || $column.htmlType == "radio")
+      && $column.dictType && "" != $column.dictType)
+#set ($hasDict = 1)
+#if ($column.htmlType == "radio" && ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short"))
+#set ($hasGetIntDictOptions = 1)
+#elseif ($column.htmlType == "radio" && $column.javaType == "String")
+#set ($hasGetStrDictOptions = 1)
+#elseif (($column.htmlType == "select" || $column.htmlType == "radio") && $column.javaType == "Boolean")
+#set ($hasGetBoolDictOptions = 1)
+#elseif ($column.htmlType == "radio")
+#set ($hasGetDictOptions = 1)
+#end
+#end
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && $codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)
+#set ($hasDict = 1)
+#if ($column.javaType == "String" || $column.javaType == "Long")## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
+#set ($hasGetStrDictOptions = 1)
+#else
+#set ($hasGetIntDictOptions = 1)
+#end
+#end
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate"))
+#set ($hasDate = 1)
+#end
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && ${column.javaType.toLowerCase()} == "localdatetime")
+#set ($hasDateTime = 1)
+#end
+#end
+#if ($table.templateType == 10 || $table.templateType == 12)
+#foreach ($subColumns in $subColumnsList)
+#foreach ($column in $subColumns)
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && ($column.htmlType == "select" || $column.htmlType == "radio")
+      && $column.dictType && "" != $column.dictType)
+#set ($hasDict = 1)
+#if ($column.htmlType == "radio" && ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short"))
+#set ($hasGetIntDictOptions = 1)
+#elseif ($column.htmlType == "radio" && $column.javaType == "String")
+#set ($hasGetStrDictOptions = 1)
+#elseif (($column.htmlType == "select" || $column.htmlType == "radio") && $column.javaType == "Boolean")
+#set ($hasGetBoolDictOptions = 1)
+#elseif ($column.htmlType == "radio")
+#set ($hasGetDictOptions = 1)
+#end
+#end
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && $codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)
+#set ($hasDict = 1)
+#if ($column.javaType == "String" || $column.javaType == "Long")## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
+#set ($hasGetStrDictOptions = 1)
+#else
+#set ($hasGetIntDictOptions = 1)
+#end
+#end
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate"))
+#set ($hasDate = 1)
+#set ($hasSubDate = 1)
+#end
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
+      && ${column.javaType.toLowerCase()} == "localdatetime")
+#set ($hasDateTime = 1)
+#set ($hasSubDate = 1)
+#end
+#end
+#end
+#end
+import type {
+#if ($table.templateType == 2 && $respVOType != $saveReqVOType)
+  ${respVOType},
+#end
+  ${saveReqVOType},
+#if ($table.templateType == 10 || $table.templateType == 12)
+#foreach ($subSimpleClassName in $subSimpleClassNames)
+  ${subSimpleClassName},
+#end
+#end
+} from '@/api/${table.moduleName}/${table.businessName}'
+import { computed, onMounted, ref } from 'vue'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
+#if ($table.templateType == 10 || $table.templateType == 12)
+import {
+  create${simpleClassName},
+  get${simpleClassName},
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subJoinColumn = $subJoinColumns.get($index))
+#set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + $subJoinColumn.javaField.substring(1))
+#if ($subTable.subJoinMany)
+  get${subSimpleClassName}ListBy${SubJoinColumnName},
+#else
+  get${subSimpleClassName}By${SubJoinColumnName},
+#end
+#end
+  update${simpleClassName},
+} from '@/api/${table.moduleName}/${table.businessName}'
+#elseif ($table.templateType == 2)
+import { create${simpleClassName}, get${simpleClassName}, get${simpleClassName}List, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+#else
+import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+#end
+#if ($hasGetDictOptions == 1 || $hasGetIntDictOptions == 1 || $hasGetStrDictOptions == 1 || $hasGetBoolDictOptions == 1)
+#set ($dictImportNames = "")
+#if ($hasGetDictOptions == 1)
+#set ($dictImportNames = "${dictImportNames}getDictOptions, ")
+#end
+#if ($hasGetIntDictOptions == 1)
+#set ($dictImportNames = "${dictImportNames}getIntDictOptions, ")
+#end
+#if ($hasGetStrDictOptions == 1)
+#set ($dictImportNames = "${dictImportNames}getStrDictOptions, ")
+#end
+#if ($hasGetBoolDictOptions == 1)
+#set ($dictImportNames = "${dictImportNames}getBoolDictOptions, ")
+#end
+#set ($dictImportNames = $dictImportNames.trim())
+#set ($dictImportNames = $dictImportNames.substring(0, $dictImportNames.length() - 1))
+import { $dictImportNames } from '@/hooks/useDict'
+#end
+import { delay, navigateBackPlus } from '@/utils'
+#if ($hasDict == 1)
+import { DICT_TYPE } from '@/utils/constants'
+#end
+#if ($hasDate == 1 || $hasDateTime == 1)
+#set ($dateImportNames = "")
+#if ($hasDate == 1)
+#set ($dateImportNames = "${dateImportNames}formatDate, ")
+#end
+#if ($hasDateTime == 1)
+#set ($dateImportNames = "${dateImportNames}formatDateTime, ")
+#end
+#set ($dateImportNames = $dateImportNames.trim())
+#set ($dateImportNames = $dateImportNames.substring(0, $dateImportNames.length() - 1))
+import { $dateImportNames } from '@/utils/date'
+#end
+#if ($primaryTsType == "number")
+import { parseId } from '@/utils/id'
+#end
+#if ($table.templateType == 2)
+import { handleTree } from '@/utils/tree'
+#end
+import { createFormSchema } from '@/utils/wot'
+
+const props = defineProps<{
+  id?: string
+#if ($table.templateType == 2)
+  ${treeParentColumn.javaField}?: string
+#end
+}>()
+
+definePage({
+  style: {
+    navigationBarTitleText: '',
+    navigationStyle: 'custom',
+  },
+})
+
+const toast = useToast()
+const title = computed(() => `#[[${]]#formData.value.${primaryColumn.javaField} ? '编辑' : '新增'}${table.classComment}`)
+const formData = ref<Partial<${saveReqVOType}>>({
+#foreach($column in $columns)
+#if (($column.createOperation || $column.updateOperation) || $column.primaryKey)
+#set ($javaType = $column.javaType.toLowerCase())
+#set ($javaFieldLower = $column.javaField.toLowerCase())
+#set ($optional = $column.nullable || $column.primaryKey || $javaFieldLower == "createtime" || $javaFieldLower == "updatetime")
+#if ($column.primaryKey)
+  ${column.javaField}: undefined,
+#elseif($table.templateType == 2 && $column.id == $treeParentColumn.id)
+#if ($primaryTsType == "number")
+  ${column.javaField}: parseId(props.${column.javaField}),
+#else
+  ${column.javaField}: props.${column.javaField},
+#end
+#elseif($codegenHelper.isCollection($column))
+  ${column.javaField}: [],
+#elseif(($column.htmlType == "select" || $column.htmlType == "radio") && $column.dictType && "" != $column.dictType)
+  ${column.javaField}: undefined,
+#elseif(${javaType} == "long" || ${javaType} == "integer" || ${javaType} == "short" || ${javaType} == "float" || ${javaType} == "double" || ${javaType} == "bigdecimal" || ${javaType} == "byte")
+#if($column.nullable)
+  ${column.javaField}: undefined,
+#else
+  ${column.javaField}: 0,
+#end
+#elseif(${javaType} == "boolean")
+  ${column.javaField}: false,
+#elseif(${javaType} == "date" || ${javaType} == "localdate" || ${javaType} == "localdatetime")
+  ${column.javaField}: undefined,
+#else
+  ${column.javaField}: '',
+#end
+#end
+#end
+}) // 表单数据
+const formLoading = ref(false) // 表单加载或提交中
+#if ($table.templateType == 10 || $table.templateType == 12)
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subClassNameVar = $subClassNameVars.get($index))
+#set ($subColumns = $subColumnsList.get($index))
+#set ($subJoinColumn = $subJoinColumns.get($index))
+#if ($subTable.subJoinMany)
+const ${subClassNameVar}s = ref<Partial<${subSimpleClassName}>[]>([]) // ${subTable.classComment}数据
+#else
+const ${subClassNameVar} = ref<Partial<${subSimpleClassName}> | null>(null) // ${subTable.classComment}数据
+#end
+#end
+#end
+#foreach($column in $columns)
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime"))
+const ${column.javaField}Visible = ref(false) // ${column.columnComment}选择器状态
+#end
+#end
+#if ($hasSubDate == 1)
+const subDateVisible = ref<Record<string, boolean>>({}) // 子表日期选择器状态
+#end
+const formSchema = createFormSchema({
+#foreach($column in $columns)
+#set ($javaFieldLower = $column.javaField.toLowerCase())
+#if (($column.createOperation || $column.updateOperation) && !$column.nullable && !$column.primaryKey
+        && $javaFieldLower != "createtime" && $javaFieldLower != "updatetime")
+  ${column.javaField}: [{ required: true, message: '${column.columnComment}不能为空' }],
+#end
+#end
+}) // 表单校验规则
+const formRef = ref<FormInstance>() // 表单组件引用
+#if ($table.templateType == 2)
+const treeData = ref<${respVOType}[]>([]) // 上级${table.classComment}树
+#end
+
+#if ($table.templateType == 10 || $table.templateType == 12)
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subClassNameVar = $subClassNameVars.get($index))
+#set ($subColumns = $subColumnsList.get($index))
+#set ($subJoinColumn = $subJoinColumns.get($index))
+#if ($subTable.subJoinMany)
+#set ($subClassNameVar = $subClassNameVars.get($index))
+#set ($subColumns = $subColumnsList.get($index))
+#set ($subJoinColumn = $subJoinColumns.get($index))
+/** 添加${subTable.classComment} */
+function handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Add() {
+  ${subClassNameVar}s.value.push({
+#foreach ($column in $subColumns)
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey && $column.id != $subJoinColumn.id)
+#set ($javaType = $column.javaType.toLowerCase())
+#if($codegenHelper.isCollection($column))
+    ${column.javaField}: [],
+#elseif((($column.htmlType == "select" || $column.htmlType == "radio") && $column.dictType && "" != $column.dictType) || $javaType == "date" || $javaType == "localdate" || $javaType == "localdatetime")
+    ${column.javaField}: undefined,
+#else
+    ${column.javaField}:#if($column.nullable) undefined#elseif($javaType == "long" || $javaType == "integer" || $javaType == "short" || $javaType == "float" || $javaType == "double" || $javaType == "bigdecimal" || $javaType == "byte") 0#elseif($javaType == "boolean") false#else ''#end,
+#end
+#end
+#end
+  })
+}
+
+/** 移除${subTable.classComment} */
+function handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Remove(index: number) {
+  ${subClassNameVar}s.value.splice(index, 1)
+}
+
+#else
+/** 初始化${subTable.classComment} */
+function handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Init() {
+  ${subClassNameVar}.value = {
+#foreach ($column in $subColumns)
+#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey && $column.id != $subJoinColumn.id)
+#set ($javaType = $column.javaType.toLowerCase())
+#if($codegenHelper.isCollection($column))
+    ${column.javaField}: [],
+#elseif((($column.htmlType == "select" || $column.htmlType == "radio") && $column.dictType && "" != $column.dictType) || $javaType == "date" || $javaType == "localdate" || $javaType == "localdatetime")
+    ${column.javaField}: undefined,
+#else
+    ${column.javaField}:#if($column.nullable) undefined#elseif($javaType == "long" || $javaType == "integer" || $javaType == "short" || $javaType == "float" || $javaType == "double" || $javaType == "bigdecimal" || $javaType == "byte") 0#elseif($javaType == "boolean") false#else ''#end,
+#end
+#end
+#end
+  }
+}
+
+#end
+#end
+/** 判断子表字段是否未填写 */
+function isEmptySubValue(value: unknown) {
+#if ($codegenHelper.hasSubCollectionFormColumn($subColumnsList))## 集合字段：空数组视为未填写
+  return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)
+#else
+  return value === undefined || value === null || value === ''
+#end
+}
+
+/** 校验子表数据 */
+function validateSubTables() {
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subClassNameVar = $subClassNameVars.get($index))
+#set ($subColumns = $subColumnsList.get($index))
+#set ($subJoinColumn = $subJoinColumns.get($index))
+#if ($subTable.subJoinMany)
+  for (let index = 0; index < ${subClassNameVar}s.value.length; index++) {
+    const item = ${subClassNameVar}s.value[index]!
+#foreach ($column in $subColumns)
+#set ($javaFieldLower = $column.javaField.toLowerCase())
+#if (($column.createOperation || $column.updateOperation) && !$column.nullable && !$column.primaryKey
+          && $column.id != $subJoinColumn.id && $javaFieldLower != "createtime" && $javaFieldLower != "updatetime")
+    if (isEmptySubValue(item.${column.javaField})) {
+      toast.warning(`${subTable.classComment}第#[[${]]#index + 1#[[}]]#项的${column.columnComment}不能为空`)
+      return false
+    }
+#end
+#end
+  }
+#else
+  if (${subClassNameVar}.value) {
+#foreach ($column in $subColumns)
+#set ($javaFieldLower = $column.javaField.toLowerCase())
+#if (($column.createOperation || $column.updateOperation) && !$column.nullable && !$column.primaryKey
+          && $column.id != $subJoinColumn.id && $javaFieldLower != "createtime" && $javaFieldLower != "updatetime")
+    if (isEmptySubValue(${subClassNameVar}.value.${column.javaField})) {
+      toast.warning('${subTable.classComment}的${column.columnComment}不能为空')
+      return false
+    }
+#end
+#end
+  }
+#end
+#end
+  return true
+}
+
+#end
+/** 返回上一页 */
+function handleBack() {
+  navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
+}
+
+#if ($table.templateType == 2)
+/** 加载上级${table.classComment}树 */
+async function getTree() {
+  const data = await get${simpleClassName}List()
+  treeData.value = [{
+    ${primaryColumn.javaField}: 0,
+    ${treeNameColumn.javaField}: '顶级${table.classComment}',
+    ${treeParentColumn.javaField}: 0,
+    children: handleTree(data, '${primaryColumn.javaField}', '${treeParentColumn.javaField}'),
+  } as ${respVOType}]
+}
+
+#end
+/** 加载${table.classComment}详情 */
+async function getDetail() {
+  if (props.id === undefined) return
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id) return handleBack()
+  formData.value.${primaryColumn.javaField} = id
+  formLoading.value = true
+  try {
+#if ($table.templateType == 10 || $table.templateType == 12)
+    const [data#foreach ($subTable in $subTables)#set ($index = $foreach.count - 1), ${subClassNameVars.get($index)}Data#end] = await Promise.all([
+      get${simpleClassName}(id),
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subJoinColumn = $subJoinColumns.get($index))
+#set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + $subJoinColumn.javaField.substring(1))
+#if ($subTable.subJoinMany)
+      get${subSimpleClassName}ListBy${SubJoinColumnName}(id),
+#else
+      get${subSimpleClassName}By${SubJoinColumnName}(id),
+#end
+#end
+    ])
+    formData.value = data
+#foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+    formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
+#else
+    formData.value.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
+#end
+#end
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subClassNameVar = $subClassNameVars.get($index))
+#set ($subColumns = $subColumnsList.get($index))
+#if ($subTable.subJoinMany)
+    ${subClassNameVar}s.value = ${subClassNameVar}Data
+#if ($codegenHelper.hasCollectionFormColumn($subColumns))
+    ${subClassNameVar}s.value.forEach((item) => {
+#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+      item.${column.javaField} = (item.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
+#else
+      item.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
+#end
+#end
+    })
+#end
+#else
+    ${subClassNameVar}.value = ${subClassNameVar}Data || null
+#if ($codegenHelper.hasCollectionFormColumn($subColumns))
+    if (${subClassNameVar}.value) {
+#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+      ${subClassNameVar}.value.${column.javaField} = (${subClassNameVar}.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
+#else
+      ${subClassNameVar}.value.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
+#end
+#end
+    }
+#end
+#end
+#end
+#else
+    formData.value = await get${simpleClassName}(id)
+#foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+    formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
+#else
+    formData.value.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
+#end
+#end
+#end
+  } catch (error) {
+    handleBack()
+    throw error
+  } finally {
+    formLoading.value = false
+  }
+}
+
+/** 提交表单 */
+async function handleSubmit() {
+  if (props.id !== undefined && !formData.value.${primaryColumn.javaField}) return
+  // 校验表单
+  const { valid } = await formRef.value.validate()
+  if (!valid) return
+#if ($table.templateType == 10 || $table.templateType == 12)
+  if (!validateSubTables()) return
+#end
+  formLoading.value = true
+  try {
+    // 提交请求
+#if ($table.templateType == 10 || $table.templateType == 12)
+    const data = {
+      ...formData.value,
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subClassNameVar = $subClassNameVars.get($index))
+      ${subClassNameVar}#if($subTable.subJoinMany)s#end: ${subClassNameVar}#if($subTable.subJoinMany)s#end.value,
+#end
+    } as ${saveReqVOType}
+#else
+    const data = formData.value as ${saveReqVOType}
+#end
+    if (formData.value.${primaryColumn.javaField}) {
+      await update${simpleClassName}(data)
+      toast.success('修改成功')
+    } else {
+      await create${simpleClassName}(data)
+      toast.success('新增成功')
+    }
+    // 通知列表刷新并返回
+    uni.$emit('${table.moduleName}:${table.businessName}:reload')
+    delay(handleBack)
+  } finally {
+    formLoading.value = false
+  }
+}
+
+/** 初始化 */
+#if ($table.templateType == 2)
+onMounted(() => {
+  getTree()
+  getDetail()
+})
+#else
+onMounted(getDetail)
+#end
+</script>
+
 <template>
   <view class="yd-page-container">
-    <!-- 顶部导航栏 -->
+    <!-- 导航栏 -->
     <wd-navbar
-      :title="getTitle"
+      :title="title"
       left-arrow placeholder safe-area-inset-top fixed
       @click-left="handleBack"
     />
@@ -177,7 +694,7 @@
       <view class="mt-20rpx flex items-center justify-between px-24rpx py-16rpx">
         <text class="text-28rpx text-[#333] font-semibold">${subTable.classComment}</text>
 #if ($subTable.subJoinMany)
-        <wd-button size="small" type="primary" variant="plain" @click="add${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}">
+        <wd-button size="small" type="primary" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Add">
           添加
         </wd-button>
 #else
@@ -186,7 +703,7 @@
           size="small"
           type="primary"
           variant="plain"
-          @click="add${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}()"
+          @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Init"
         >
           添加
         </wd-button>
@@ -203,7 +720,7 @@
           class="mb-20rpx rounded-12rpx bg-white p-24rpx shadow-sm"
         >
           <view class="mb-16rpx flex justify-end">
-            <wd-button size="small" type="danger" variant="plain" @click="remove${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}(index)">
+            <wd-button size="small" type="danger" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Remove(index)">
               删除
             </wd-button>
           </view>
@@ -468,7 +985,7 @@
 #end
     </view>
 
-    <!-- 底部保存按钮 -->
+    <!-- 底部操作 -->
     <view class="yd-detail-footer">
       <wd-button
         type="primary"
@@ -481,483 +998,6 @@
     </view>
   </view>
 </template>
-
-<script lang="ts" setup>
-import type { FormInstance } from '@wot-ui/ui/components/wd-form/types'
-#set ($primaryJavaType = $primaryColumn.javaType.toLowerCase())
-#if(${primaryJavaType} == "long" || ${primaryJavaType} == "integer" || ${primaryJavaType} == "short" || ${primaryJavaType} == "float" || ${primaryJavaType} == "double" || ${primaryJavaType} == "bigdecimal" || ${primaryJavaType} == "byte")
-#set ($primaryTsType = "number")
-#else
-#set ($primaryTsType = "string")
-#end
-#set ($hasDict = 0)
-#set ($hasDate = 0)
-#set ($hasDateTime = 0)
-#set ($hasSubDate = 0)
-#set ($hasGetDictOptions = 0)
-#set ($hasGetIntDictOptions = 0)
-#set ($hasGetStrDictOptions = 0)
-#set ($hasGetBoolDictOptions = 0)
-#foreach ($column in $columns)
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && ($column.htmlType == "select" || $column.htmlType == "radio")
-      && $column.dictType && "" != $column.dictType)
-#set ($hasDict = 1)
-#if ($column.htmlType == "radio" && ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short"))
-#set ($hasGetIntDictOptions = 1)
-#elseif ($column.htmlType == "radio" && $column.javaType == "String")
-#set ($hasGetStrDictOptions = 1)
-#elseif (($column.htmlType == "select" || $column.htmlType == "radio") && $column.javaType == "Boolean")
-#set ($hasGetBoolDictOptions = 1)
-#elseif ($column.htmlType == "radio")
-#set ($hasGetDictOptions = 1)
-#end
-#end
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && $codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)
-#set ($hasDict = 1)
-#if ($column.javaType == "String" || $column.javaType == "Long")## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-#set ($hasGetStrDictOptions = 1)
-#else
-#set ($hasGetIntDictOptions = 1)
-#end
-#end
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate"))
-#set ($hasDate = 1)
-#end
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && ${column.javaType.toLowerCase()} == "localdatetime")
-#set ($hasDateTime = 1)
-#end
-#end
-#if ($table.templateType == 10 || $table.templateType == 12)
-#foreach ($subColumns in $subColumnsList)
-#foreach ($column in $subColumns)
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && ($column.htmlType == "select" || $column.htmlType == "radio")
-      && $column.dictType && "" != $column.dictType)
-#set ($hasDict = 1)
-#if ($column.htmlType == "radio" && ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short"))
-#set ($hasGetIntDictOptions = 1)
-#elseif ($column.htmlType == "radio" && $column.javaType == "String")
-#set ($hasGetStrDictOptions = 1)
-#elseif (($column.htmlType == "select" || $column.htmlType == "radio") && $column.javaType == "Boolean")
-#set ($hasGetBoolDictOptions = 1)
-#elseif ($column.htmlType == "radio")
-#set ($hasGetDictOptions = 1)
-#end
-#end
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && $codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)
-#set ($hasDict = 1)
-#if ($column.javaType == "String" || $column.javaType == "Long")## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-#set ($hasGetStrDictOptions = 1)
-#else
-#set ($hasGetIntDictOptions = 1)
-#end
-#end
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate"))
-#set ($hasDate = 1)
-#set ($hasSubDate = 1)
-#end
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey
-      && ${column.javaType.toLowerCase()} == "localdatetime")
-#set ($hasDateTime = 1)
-#set ($hasSubDate = 1)
-#end
-#end
-#end
-#end
-import type {
-  ${simpleClassName},
-#if ($table.templateType == 10 || $table.templateType == 12)
-#foreach ($subSimpleClassName in $subSimpleClassNames)
-  ${subSimpleClassName},
-#end
-#end
-} from '@/api/${table.moduleName}/${table.businessName}'
-import { computed, onMounted, ref } from 'vue'
-import { useToast } from '@wot-ui/ui/components/wd-toast'
-#if ($table.templateType == 10 || $table.templateType == 12)
-import {
-  create${simpleClassName},
-  get${simpleClassName},
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subJoinColumn = $subJoinColumns.get($index))
-#set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + $subJoinColumn.javaField.substring(1))
-#if ($subTable.subJoinMany)
-  get${subSimpleClassName}ListBy${SubJoinColumnName},
-#else
-  get${subSimpleClassName}By${SubJoinColumnName},
-#end
-#end
-  update${simpleClassName},
-} from '@/api/${table.moduleName}/${table.businessName}'
-#elseif ($table.templateType == 2)
-import { create${simpleClassName}, get${simpleClassName}, get${simpleClassName}List, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
-#else
-import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
-#end
-#if ($hasGetDictOptions == 1 || $hasGetIntDictOptions == 1 || $hasGetStrDictOptions == 1 || $hasGetBoolDictOptions == 1)
-#set ($dictImportNames = "")
-#if ($hasGetDictOptions == 1)
-#set ($dictImportNames = "${dictImportNames}getDictOptions, ")
-#end
-#if ($hasGetIntDictOptions == 1)
-#set ($dictImportNames = "${dictImportNames}getIntDictOptions, ")
-#end
-#if ($hasGetStrDictOptions == 1)
-#set ($dictImportNames = "${dictImportNames}getStrDictOptions, ")
-#end
-#if ($hasGetBoolDictOptions == 1)
-#set ($dictImportNames = "${dictImportNames}getBoolDictOptions, ")
-#end
-#set ($dictImportNames = $dictImportNames.trim())
-#set ($dictImportNames = $dictImportNames.substring(0, $dictImportNames.length() - 1))
-import { $dictImportNames } from '@/hooks/useDict'
-#end
-import { delay, navigateBackPlus } from '@/utils'
-#if ($hasDict == 1)
-import { DICT_TYPE } from '@/utils/constants'
-#end
-#if ($hasDate == 1 || $hasDateTime == 1)
-#set ($dateImportNames = "")
-#if ($hasDate == 1)
-#set ($dateImportNames = "${dateImportNames}formatDate, ")
-#end
-#if ($hasDateTime == 1)
-#set ($dateImportNames = "${dateImportNames}formatDateTime, ")
-#end
-#set ($dateImportNames = $dateImportNames.trim())
-#set ($dateImportNames = $dateImportNames.substring(0, $dateImportNames.length() - 1))
-import { $dateImportNames } from '@/utils/date'
-#end
-import { createFormSchema } from '@/utils/wot'
-#if ($table.templateType == 2)
-import { handleTree } from '@/utils/tree'
-#end
-
-const props = defineProps<{
-  id?: ${primaryTsType}
-#if ($table.templateType == 2)
-  ${treeParentColumn.javaField}?: ${primaryTsType}
-#end
-}>()
-
-definePage({
-  style: {
-    navigationBarTitleText: '',
-    navigationStyle: 'custom',
-  },
-})
-
-const toast = useToast()
-const getTitle = computed(() => props.id ? '编辑${table.classComment}' : '新增${table.classComment}')
-const formLoading = ref(false) // 表单提交状态
-const formData = ref<Partial<${simpleClassName}>>({
-#foreach($column in $columns)
-#if (($column.createOperation || $column.updateOperation) || $column.primaryKey)
-#set ($javaType = $column.javaType.toLowerCase())
-#set ($javaFieldLower = $column.javaField.toLowerCase())
-#set ($optional = $column.nullable || $column.primaryKey || $javaFieldLower == "createtime" || $javaFieldLower == "updatetime")
-#if ($column.primaryKey)
-  ${column.javaField}: undefined,
-#elseif($table.templateType == 2 && $column.id == $treeParentColumn.id)
-  ${column.javaField}: props.${column.javaField} ?? 0,
-#elseif($codegenHelper.isCollection($column))
-  ${column.javaField}: [],
-#elseif(($column.htmlType == "select" || $column.htmlType == "radio") && $column.dictType && "" != $column.dictType)
-  ${column.javaField}: undefined,
-#elseif(${javaType} == "long" || ${javaType} == "integer" || ${javaType} == "short" || ${javaType} == "float" || ${javaType} == "double" || ${javaType} == "bigdecimal" || ${javaType} == "byte")
-#if($column.nullable)
-  ${column.javaField}: undefined,
-#else
-  ${column.javaField}: 0,
-#end
-#elseif(${javaType} == "boolean")
-  ${column.javaField}: false,
-#elseif(${javaType} == "date" || ${javaType} == "localdate" || ${javaType} == "localdatetime")
-  ${column.javaField}: undefined,
-#else
-  ${column.javaField}: '',
-#end
-#end
-#end
-}) // 表单数据
-#if ($table.templateType == 10 || $table.templateType == 12)
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subClassNameVar = $subClassNameVars.get($index))
-#set ($subColumns = $subColumnsList.get($index))
-#set ($subJoinColumn = $subJoinColumns.get($index))
-#if ($subTable.subJoinMany)
-const ${subClassNameVar}s = ref<Partial<${subSimpleClassName}>[]>([]) // ${subTable.classComment}数据
-#else
-const ${subClassNameVar} = ref<Partial<${subSimpleClassName}> | null>(null) // ${subTable.classComment}数据
-#end
-#end
-#end
-#foreach($column in $columns)
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime"))
-const ${column.javaField}Visible = ref(false) // ${column.columnComment}选择器状态
-#end
-#end
-#if ($hasSubDate == 1)
-const subDateVisible = ref<Record<string, boolean>>({}) // 子表日期选择器状态
-#end
-const formSchema = createFormSchema({
-#foreach($column in $columns)
-#set ($javaFieldLower = $column.javaField.toLowerCase())
-#if (($column.createOperation || $column.updateOperation) && !$column.nullable && !$column.primaryKey
-        && $javaFieldLower != "createtime" && $javaFieldLower != "updatetime")
-  ${column.javaField}: [{ required: true, message: '${column.columnComment}不能为空' }],
-#end
-#end
-}) // 表单校验规则
-const formRef = ref<FormInstance>() // 表单组件引用
-#if ($table.templateType == 2)
-const treeData = ref<${simpleClassName}[]>([]) // 父级树形选项
-#end
-
-#if ($table.templateType == 10 || $table.templateType == 12)
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subClassNameVar = $subClassNameVars.get($index))
-#set ($subColumns = $subColumnsList.get($index))
-#set ($subJoinColumn = $subJoinColumns.get($index))
-#if ($subTable.subJoinMany)
-#set ($subClassNameVar = $subClassNameVars.get($index))
-#set ($subColumns = $subColumnsList.get($index))
-#set ($subJoinColumn = $subJoinColumns.get($index))
-/** 添加${subTable.classComment} */
-function add${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}() {
-  ${subClassNameVar}s.value.push({
-#foreach ($column in $subColumns)
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey && $column.id != $subJoinColumn.id)
-#set ($javaType = $column.javaType.toLowerCase())
-#if($codegenHelper.isCollection($column))
-    ${column.javaField}: [],
-#elseif((($column.htmlType == "select" || $column.htmlType == "radio") && $column.dictType && "" != $column.dictType) || $javaType == "date" || $javaType == "localdate" || $javaType == "localdatetime")
-    ${column.javaField}: undefined,
-#else
-    ${column.javaField}:#if($column.nullable) undefined#elseif($javaType == "long" || $javaType == "integer" || $javaType == "short" || $javaType == "float" || $javaType == "double" || $javaType == "bigdecimal" || $javaType == "byte") 0#elseif($javaType == "boolean") false#else ''#end,
-#end
-#end
-#end
-  })
-}
-
-/** 删除${subTable.classComment} */
-function remove${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}(index: number) {
-  ${subClassNameVar}s.value.splice(index, 1)
-}
-
-#else
-/** 添加${subTable.classComment} */
-function add${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}() {
-  ${subClassNameVar}.value = {
-#foreach ($column in $subColumns)
-#if (($column.createOperation || $column.updateOperation) && !$column.primaryKey && $column.id != $subJoinColumn.id)
-#set ($javaType = $column.javaType.toLowerCase())
-#if($codegenHelper.isCollection($column))
-    ${column.javaField}: [],
-#elseif((($column.htmlType == "select" || $column.htmlType == "radio") && $column.dictType && "" != $column.dictType) || $javaType == "date" || $javaType == "localdate" || $javaType == "localdatetime")
-    ${column.javaField}: undefined,
-#else
-    ${column.javaField}:#if($column.nullable) undefined#elseif($javaType == "long" || $javaType == "integer" || $javaType == "short" || $javaType == "float" || $javaType == "double" || $javaType == "bigdecimal" || $javaType == "byte") 0#elseif($javaType == "boolean") false#else ''#end,
-#end
-#end
-#end
-  }
-}
-
-#end
-#end
-/** 校验主子表数据 */
-function isEmptySubValue(value: unknown) {
-#if ($codegenHelper.hasSubCollectionFormColumn($subColumnsList))## 集合字段：空数组视为未填写
-  return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)
-#else
-  return value === undefined || value === null || value === ''
-#end
-}
-
-function validateSubTables() {
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subClassNameVar = $subClassNameVars.get($index))
-#set ($subColumns = $subColumnsList.get($index))
-#set ($subJoinColumn = $subJoinColumns.get($index))
-#if ($subTable.subJoinMany)
-  for (let index = 0; index < ${subClassNameVar}s.value.length; index++) {
-    const item = ${subClassNameVar}s.value[index]!
-#foreach ($column in $subColumns)
-#set ($javaFieldLower = $column.javaField.toLowerCase())
-#if (($column.createOperation || $column.updateOperation) && !$column.nullable && !$column.primaryKey
-          && $column.id != $subJoinColumn.id && $javaFieldLower != "createtime" && $javaFieldLower != "updatetime")
-    if (isEmptySubValue(item.${column.javaField})) {
-      toast.warning(`${subTable.classComment}第#[[${]]#index + 1#[[}]]#项的${column.columnComment}不能为空`)
-      return false
-    }
-#end
-#end
-  }
-#else
-  if (${subClassNameVar}.value) {
-#foreach ($column in $subColumns)
-#set ($javaFieldLower = $column.javaField.toLowerCase())
-#if (($column.createOperation || $column.updateOperation) && !$column.nullable && !$column.primaryKey
-          && $column.id != $subJoinColumn.id && $javaFieldLower != "createtime" && $javaFieldLower != "updatetime")
-    if (isEmptySubValue(${subClassNameVar}.value.${column.javaField})) {
-      toast.warning('${subTable.classComment}的${column.columnComment}不能为空')
-      return false
-    }
-#end
-#end
-  }
-#end
-#end
-  return true
-}
-
-#end
-/** 返回上一页 */
-function handleBack() {
-  navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
-}
-
-/** 加载${table.classComment}详情 */
-async function getDetail() {
-  if (!props.id) {
-    return
-  }
-#if ($table.templateType == 10 || $table.templateType == 12)
-  const [data#foreach ($subTable in $subTables)#set ($index = $foreach.count - 1), ${subClassNameVars.get($index)}Data#end] = await Promise.all([
-    get${simpleClassName}(props.id),
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subJoinColumn = $subJoinColumns.get($index))
-#set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + $subJoinColumn.javaField.substring(1))
-#if ($subTable.subJoinMany)
-    get${subSimpleClassName}ListBy${SubJoinColumnName}(props.id),
-#else
-    get${subSimpleClassName}By${SubJoinColumnName}(props.id),
-#end
-#end
-  ])
-  formData.value = data
-#foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-  formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
-#else
-  formData.value.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
-#end
-#end
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subClassNameVar = $subClassNameVars.get($index))
-#set ($subColumns = $subColumnsList.get($index))
-#if ($subTable.subJoinMany)
-  ${subClassNameVar}s.value = ${subClassNameVar}Data || []
-#if ($codegenHelper.hasCollectionFormColumn($subColumns))
-  ${subClassNameVar}s.value.forEach((item) => {
-#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-    item.${column.javaField} = (item.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
-#else
-    item.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
-#end
-#end
-  })
-#end
-#else
-  ${subClassNameVar}.value = ${subClassNameVar}Data || null
-#if ($codegenHelper.hasCollectionFormColumn($subColumns))
-  if (${subClassNameVar}.value) {
-#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-    ${subClassNameVar}.value.${column.javaField} = (${subClassNameVar}.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
-#else
-    ${subClassNameVar}.value.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
-#end
-#end
-  }
-#end
-#end
-#end
-#else
-  formData.value = await get${simpleClassName}(props.id)
-#foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-  formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
-#else
-  formData.value.${column.javaField} ??= [] // 多选字段：历史数据可能为 null
-#end
-#end
-#end
-}
-
-/** 提交表单 */
-async function handleSubmit() {
-  const { valid } = await formRef.value.validate()
-  if (!valid) {
-    return
-  }
-#if ($table.templateType == 10 || $table.templateType == 12)
-  if (!validateSubTables()) {
-    return
-  }
-#end
-
-  formLoading.value = true
-  try {
-#if ($table.templateType == 10 || $table.templateType == 12)
-    const data = {
-      ...formData.value,
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subClassNameVar = $subClassNameVars.get($index))
-      ${subClassNameVar}#if($subTable.subJoinMany)s#end: ${subClassNameVar}#if($subTable.subJoinMany)s#end.value,
-#end
-    } as ${simpleClassName}
-#else
-    const data = formData.value as ${simpleClassName}
-#end
-    if (props.id) {
-      await update${simpleClassName}(data)
-      toast.success('修改成功')
-    } else {
-      await create${simpleClassName}(data)
-      toast.success('新增成功')
-    }
-    uni.$emit('${table.moduleName}:${table.businessName}:reload')
-    delay(handleBack)
-  } finally {
-    formLoading.value = false
-  }
-}
-
-/** 初始化 */
-onMounted(async () => {
-#if ($table.templateType == 2)
-  const data = await get${simpleClassName}List()
-  treeData.value = [{
-    ${primaryColumn.javaField}: 0,
-    ${treeNameColumn.javaField}: '顶级${table.classComment}',
-    ${treeParentColumn.javaField}: 0,
-    children: handleTree(data, '${primaryColumn.javaField}', '${treeParentColumn.javaField}'),
-  } as ${simpleClassName}]
-#end
-  getDetail()
-})
-</script>
 
 <style lang="scss" scoped>
 </style>

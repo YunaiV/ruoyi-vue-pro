@@ -14,7 +14,7 @@ import java.util.List;
 public interface DataSourceConfigService {
 
     /**
-     * 创建数据源配置
+     * 新增数据源配置
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -43,7 +43,7 @@ public interface DataSourceConfigService {
     void deleteDataSourceConfigList(List<Long> ids);
 
     /**
-     * 获得数据源配置
+     * 查询数据源配置
      *
      * @param id 编号
      * @return 数据源配置
@@ -51,7 +51,7 @@ public interface DataSourceConfigService {
     DataSourceConfigDO getDataSourceConfig(Long id);
 
     /**
-     * 获得数据源配置列表
+     * 查询数据源配置列表（含 master 数据源）
      *
      * @return 数据源配置列表
      */

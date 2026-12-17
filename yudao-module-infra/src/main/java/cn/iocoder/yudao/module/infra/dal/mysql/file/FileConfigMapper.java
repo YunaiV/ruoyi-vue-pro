@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigP
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 文件配置 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface FileConfigMapper extends BaseMapperX<FileConfigDO> {
 

@@ -67,7 +67,7 @@ public class WmsMovementOrderController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建移库单")
+    @Operation(summary = "新增移库单")
     @PreAuthorize("@ss.hasPermission('wms:movement-order:create')")
     public CommonResult<Long> createMovementOrder(@Valid @RequestBody WmsMovementOrderSaveReqVO createReqVO) {
         return success(movementOrderService.createMovementOrder(createReqVO));
@@ -91,7 +91,7 @@ public class WmsMovementOrderController {
     }
 
     @PutMapping("/complete")
-    @Operation(summary = "完成移库")
+    @Operation(summary = "完成移库单")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('wms:movement-order:complete')")
     public CommonResult<Boolean> completeMovementOrder(@RequestParam("id") Long id) {
@@ -109,7 +109,7 @@ public class WmsMovementOrderController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得移库单")
+    @Operation(summary = "查询移库单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:movement-order:query')")
     public CommonResult<WmsMovementOrderRespVO> getMovementOrder(@RequestParam("id") Long id) {
@@ -126,7 +126,7 @@ public class WmsMovementOrderController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得移库单分页")
+    @Operation(summary = "查询移库单分页")
     @PreAuthorize("@ss.hasPermission('wms:movement-order:query')")
     public CommonResult<PageResult<WmsMovementOrderRespVO>> getMovementOrderPage(
             @Valid WmsMovementOrderPageReqVO pageReqVO) {

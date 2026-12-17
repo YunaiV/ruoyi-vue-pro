@@ -8,8 +8,6 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 
 /**
- * 管理后台 - UReport2 报表模板保存 Request VO
- *
  * @author 芋道源码
  */
 @Schema(description = "管理后台 - UReport2 报表模板保存 Request VO")

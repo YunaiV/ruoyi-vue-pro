@@ -1,0 +1,94 @@
+{
+  "name" : "02-reasoning-then-text",
+  "description" : "先思考后正文：reasoning 分块排在 text 分块之前",
+  "rounds" : [ {
+    "reasoning" : [ "先想", "一下" ],
+    "text" : [ "结论", "如下" ],
+    "inputTokens" : 9,
+    "outputTokens" : 11
+  } ],
+  "expect" : {
+    "requests" : [ [ {
+      "role" : "system",
+      "text" : "你是 客服 的智能助手。"
+    }, {
+      "role" : "user",
+      "text" : "你好"
+    } ] ],
+    "requestTools" : [ [ ] ],
+    "events" : [ {
+      "type" : "ping",
+      "data" : "\"\""
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "reasoning",
+        "text" : "先想"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p1",
+        "partType" : "reasoning",
+        "text" : "一下"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p2",
+        "partType" : "text",
+        "text" : "结论"
+      }
+    }, {
+      "type" : "delta",
+      "data" : {
+        "partId" : "p2",
+        "partType" : "text",
+        "text" : "如下"
+      }
+    }, {
+      "type" : "usage",
+      "data" : {
+        "modelId" : 2,
+        "model" : "gpt-4o",
+        "inputTokens" : 9,
+        "outputTokens" : 11,
+        "totalTokens" : 20
+      }
+    }, {
+      "type" : "done",
+      "data" : {
+        "status" : 1
+      }
+    } ],
+    "message" : {
+      "id" : 1024,
+      "status" : 1,
+      "parts" : [ {
+        "id" : "p1",
+        "type" : "reasoning",
+        "text" : "先想一下"
+      }, {
+        "id" : "p2",
+        "type" : "text",
+        "text" : "结论如下"
+      } ],
+      "chunkIds" : [ ],
+      "webSearchPages" : [ ],
+      "modelId" : 2,
+      "model" : "gpt-4o",
+      "inputTokens" : 9,
+      "outputTokens" : 11,
+      "totalTokens" : 20
+    },
+    "requestLog" : {
+      "count" : 1,
+      "status" : 20,
+      "inputTokens" : 9,
+      "outputTokens" : 11,
+      "totalTokens" : 20
+    },
+    "toolExecutions" : { }
+  }
+}

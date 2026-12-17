@@ -94,7 +94,7 @@ public class AjDocumentController {
     @GetMapping("/page")
     @Operation(summary = "获得 AJ 数据报表分页", description = "不按可见范围过滤；只含列表展示的字段")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:document:query', 'report:aj:document:design')")
-    public CommonResult<PageResult<AjReportRespVO>> getDocumentPage(@Valid AjReportPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AjReportRespVO>> getDocumentPage(@Validated AjReportPageReqVO pageReqVO) {
         return success(documentService.getDocumentPage(pageReqVO));
     }
 

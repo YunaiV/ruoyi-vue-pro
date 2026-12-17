@@ -52,7 +52,7 @@ public class BpmUserGroupServiceImpl implements BpmUserGroupService {
     @Override
     public void deleteUserGroup(Long id) {
         // 校验存在
-        this.validateUserGroupExists(id);
+        validateUserGroupExists(id);
         // 删除
         userGroupMapper.deleteById(id);
     }

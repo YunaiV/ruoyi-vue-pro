@@ -30,7 +30,8 @@ public interface PermissionService {
     /**
      * 判断是否有角色，任一一个即可
      *
-     * @param roles 角色数组
+     * @param userId 用户编号
+     * @param roles  角色数组
      * @return 是否
      */
     boolean hasAnyRoles(Long userId, String... roles);
@@ -38,7 +39,7 @@ public interface PermissionService {
     // ========== 角色-菜单的相关方法  ==========
 
     /**
-     * 设置角色菜单
+     * 赋予角色菜单
      *
      * @param roleId  角色编号
      * @param menuIds 菜单编号集合
@@ -60,7 +61,7 @@ public interface PermissionService {
     void processMenuDeleted(Long menuId);
 
     /**
-     * 获得角色拥有的菜单编号集合
+     * 查询角色拥有的菜单编号集合
      *
      * @param roleId 角色编号
      * @return 菜单编号集合
@@ -70,7 +71,7 @@ public interface PermissionService {
     }
 
     /**
-     * 获得角色们拥有的菜单编号集合
+     * 查询角色们拥有的菜单编号集合
      *
      * @param roleIds 角色编号数组
      * @return 菜单编号集合
@@ -78,19 +79,19 @@ public interface PermissionService {
     Set<Long> getMenuIdListByRoleIds(Collection<Long> roleIds);
 
     /**
-     * 获得拥有指定菜单的角色编号数组，从缓存中获取
+     * 查询拥有指定菜单的角色编号集合，从缓存中获取
      *
      * @param menuId 菜单编号
-     * @return 角色编号数组
+     * @return 角色编号集合
      */
     Set<Long> getMenuRoleIdListByMenuIdFromCache(Long menuId);
 
     // ========== 用户-角色的相关方法  ==========
 
     /**
-     * 设置用户角色
+     * 赋予用户角色
      *
-     * @param userId  角色编号
+     * @param userId  用户编号
      * @param roleIds 角色编号集合
      */
     void assignUserRole(Long userId, Set<Long> roleIds);
@@ -103,7 +104,7 @@ public interface PermissionService {
     void processUserDeleted(Long userId);
 
     /**
-     * 获得拥有多个角色的用户编号集合
+     * 查询拥有指定角色的用户编号集合
      *
      * @param roleIds 角色编号集合
      * @return 用户编号集合
@@ -111,7 +112,7 @@ public interface PermissionService {
     Set<Long> getUserIdListByRoleIds(Collection<Long> roleIds);
 
     /**
-     * 获得用户拥有的角色编号集合
+     * 查询用户拥有的角色编号集合
      *
      * @param userId 用户编号
      * @return 角色编号集合
@@ -119,7 +120,7 @@ public interface PermissionService {
     Set<Long> getUserRoleIdListByUserId(Long userId);
 
     /**
-     * 获得用户拥有的角色编号集合，从缓存中获取
+     * 查询用户拥有的角色编号集合，从缓存中获取
      *
      * @param userId 用户编号
      * @return 角色编号集合
@@ -127,17 +128,17 @@ public interface PermissionService {
     Set<Long> getUserRoleIdListByUserIdFromCache(Long userId);
 
     /**
-     * 获得用户拥有的角色，并且这些角色是开启状态的，从缓存中获取
+     * 查询用户拥有的、开启状态的角色列表，从缓存中获取
      *
      * @param userId 用户编号
-     * @return 用户拥有的角色
+     * @return 角色列表
      */
     List<RoleDO> getEnableUserRoleListByUserIdFromCache(Long userId);
 
     // ========== 用户-部门的相关方法  ==========
 
     /**
-     * 设置角色的数据权限
+     * 赋予角色数据权限
      *
      * @param roleId           角色编号
      * @param dataScope        数据范围
@@ -146,7 +147,7 @@ public interface PermissionService {
     void assignRoleDataScope(Long roleId, Integer dataScope, Set<Long> dataScopeDeptIds);
 
     /**
-     * 获得登陆用户的部门数据权限
+     * 查询用户的部门数据权限
      *
      * @param userId 用户编号
      * @return 部门数据权限

@@ -84,7 +84,6 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("test_client_id");
         when(oauth2ClientService.validateOAuth2ClientFromCache(eq("test_client_id"), eq("test_client_secret"), eq(granType), eq(new ArrayList<>()), eq(redirectUri))).thenReturn(client);
-
         // mock 方法（访问令牌）
         OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class)
                 .setExpiresTime(LocalDateTimeUtil.offset(LocalDateTime.now(), 30000L, ChronoUnit.MILLIS));
@@ -112,7 +111,6 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("test_client_id");
         when(oauth2ClientService.validateOAuth2ClientFromCache(eq("test_client_id"), eq("test_client_secret"),
                 eq(granType), eq(Lists.newArrayList("write", "read")), isNull())).thenReturn(client);
-
         // mock 方法（访问令牌）
         OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class)
                 .setExpiresTime(LocalDateTimeUtil.offset(LocalDateTime.now(), 30000L, ChronoUnit.MILLIS));
@@ -139,7 +137,6 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("test_client_id");
         when(oauth2ClientService.validateOAuth2ClientFromCache(eq("test_client_id"), eq("test_client_secret"),
                 eq(granType), eq(Lists.newArrayList()), isNull())).thenReturn(client);
-
         // mock 方法（访问令牌）
         OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class)
                 .setExpiresTime(LocalDateTimeUtil.offset(LocalDateTime.now(), 30000L, ChronoUnit.MILLIS));
@@ -156,7 +153,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testPostAccessToken_implicit() {
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> oauth2OpenController.postAccessToken(null,
                         OAuth2GrantTypeEnum.IMPLICIT.getGrantType(), null, null, null,
                         null, null, null, null),
@@ -196,7 +193,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         // 断言
         assertEquals(0, result.getCode());
         assertPojoEquals(accessTokenDO, result.getData());
-        assertEquals(1653485731L, result.getData().getExp()); // 执行过程会过去几毫秒
+        assertEquals(1653485731L, result.getData().getExp()); // 毫秒时间戳除以 1000，向下取整
     }
 
     @Test
@@ -224,7 +221,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testApproveOrDeny_grantTypeError() {
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> oauth2OpenController.approveOrDeny(randomString(), null,
                         null, null, null, null),
                 new ErrorCode(400, "response_type 参数值只允许 code 和 token"));
@@ -280,7 +277,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String scope = "{\"read\": true, \"write\": false}";
         String redirectUri = "https://www.iocoder.cn";
         String state = "test";
-        // mock 方法（client)
+        // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId(clientId).setAdditionalInformation(null);
         when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId), isNull(), eq("implicit"),
                 eq(asSet("read", "write")), eq(redirectUri))).thenReturn(client);
@@ -312,7 +309,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String scope = "{\"read\": true, \"write\": false}";
         String redirectUri = "https://www.iocoder.cn";
         String state = "test";
-        // mock 方法（client)
+        // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId(clientId).setAdditionalInformation(null);
         when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId), isNull(), eq("authorization_code"),
                 eq(asSet("read", "write")), eq(redirectUri))).thenReturn(client);

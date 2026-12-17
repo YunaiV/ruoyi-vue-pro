@@ -23,10 +23,6 @@ public class FileUploadReqVO {
     @AssertTrue(message = "文件目录不正确")
     @JsonIgnore
     public boolean isDirectoryValid() {
-        return isDirectoryValid(directory);
-    }
-
-    public static boolean isDirectoryValid(String directory) {
         return FilePathUtils.isDirectoryValid(directory);
     }
 

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { Rule } from 'ant-design-vue/es/form';
-import type { StudentApi } from '#/api/infra/demo';
+import type { StudentTeacher } from '#/api/infra/demo';
 
 import { computed, ref } from 'vue';
 
@@ -15,15 +15,12 @@ import { $t } from '#/locales';
 
 import { getStudentTeacher, createStudentTeacher, updateStudentTeacher } from '#/api/infra/demo';
 
-const emit = defineEmits(['success']);
-const getTitle = computed(() => {
-  return formData.value?.id
-      ? $t('ui.actionTitle.edit', ['学生班主任'])
-      : $t('ui.actionTitle.create', ['学生班主任']);
-});
+const emit = defineEmits<{ success: [] }>();
+
+const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}学生班主任`);
 
 const formRef = ref();
-const formData = ref<Partial<StudentApi.StudentTeacher>>({
+const formData = ref<Partial<StudentTeacher>>({
           id: undefined,
           studentId: undefined,
           name: undefined,
@@ -46,17 +43,17 @@ const rules: Record<string, Rule[]> = {
         memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
 };
 
-const [Modal, modalApi] = useVbenModal({
+const [Modal, modalApi] = useVbenModal<{ id?: number; studentId: number }>({
   async onConfirm() {
+    // 校验表单
     await formRef.value?.validate();
-
     modalApi.lock();
-    // 提交表单
-    const data = formData.value as StudentApi.StudentTeacher;
     try {
+      // 提交请求
+      const data = formData.value as StudentTeacher;
       await (formData.value?.id ? updateStudentTeacher(data) : createStudentTeacher(data));
-      // 关闭并提示
       await modalApi.close();
+      // 发送操作成功的事件
       emit('success');
       message.success({
         content: $t('ui.actionMessage.operationSuccess'),
@@ -70,22 +67,20 @@ const [Modal, modalApi] = useVbenModal({
       resetForm()
       return;
     }
-
-    // 加载数据
-    let data = modalApi.getData() as StudentApi.StudentTeacher;
-    if (!data) {
-      return;
-    }
+    const data = modalApi.getData();
+    if (!data) return;
+    formData.value = { id: data.id, studentId: data.studentId };
     if (data.id) {
       modalApi.lock();
       try {
-        data = await getStudentTeacher(data.id);
+        formData.value = await getStudentTeacher(data.id);
+      } catch (error) {
+        await modalApi.close();
+        throw error;
       } finally {
         modalApi.unlock();
       }
     }
-    // 设置到 values
-    formData.value = data;
   },
 });
 
@@ -108,7 +103,7 @@ function resetForm(){
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="title">
     <Form
       ref="formRef"
       :model="formData"

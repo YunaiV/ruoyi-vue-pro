@@ -9,21 +9,18 @@
 #else
 #set ($subFormColumns = $subColumns)
 #end
-#set ($apiName = "${table.moduleName.substring(0,1).toUpperCase()}${table.moduleName.substring(1)}${simpleClassName}Api")
 #set ($hasRequiredColumn = $codegenHelper.hasFormRequiredColumn($codegenHelper.excludeColumn($subColumns, $subJoinColumn)))## 是否有必填字段（排除 join 字段）
 <script lang="ts" setup>
-#if ($subTable.subJoinMany) ## 一对多
-  import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-  import type { ${apiName} } from '#/api/${table.moduleName}/${table.businessName}';
+#if ($subTable.subJoinMany)## 一对多
+import type { VxeTableGridOptions } from '#/adapter/vxe-table';
+import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-  import { watch, nextTick } from 'vue';
-
-  import { $t } from '#/locales';
+import { $t } from '#/locales';
 #else
-  import { watch, nextTick } from 'vue';
+import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 #end
 
-#if ($subTable.subJoinMany) ## 一对多
+#if ($subTable.subJoinMany)## 一对多
 import { Plus } from "@vben/icons";
 import { ElButton#if ($codegenHelper.hasFormHtmlType($subFormColumns, "checkbox")), ElCheckbox, ElCheckboxGroup#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "datetime")), ElDatePicker#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "input") || $codegenHelper.hasFormHtmlType($subFormColumns, "textarea") || $codegenHelper.hasFormHtmlType($subFormColumns, "editor")), ElInput#end#if ($hasRequiredColumn), ElMessage#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "select")), ElOption#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "radio")), ElRadio, ElRadioGroup#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "select")), ElSelect#end } from 'element-plus';
 #if ($codegenHelper.hasFormHtmlType($subFormColumns, "imageUpload") && $codegenHelper.hasFormHtmlType($subFormColumns, "fileUpload"))
@@ -42,11 +39,7 @@ import { use${subSimpleClassName}FormSchema } from '../data';
 import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
 #end
 
-const props = defineProps<{
-   ${subJoinColumn.javaField}?: number // ${subJoinColumn.columnComment}（主表的关联字段）
-}>()
-
-#if ($subTable.subJoinMany) ## 一对多
+#if ($subTable.subJoinMany)## 一对多
 const [Grid, gridApi] = useVbenVxeGrid({
 gridOptions: {
   columns: use${subSimpleClassName}GridEditColumns(),
@@ -63,21 +56,41 @@ gridOptions: {
   toolbarConfig: {
     enabled: false,
   },
-} as VxeTableGridOptions<${apiName}.${subSimpleClassName}>,
+} as VxeTableGridOptions<${subSimpleClassName}>,
 });
 
-/** 添加${subTable.classComment} */
-const onAdd = async () => {
-  await gridApi.grid.insertAt({} as ${apiName}.${subSimpleClassName}, -1);
+/** 加载${subTable.classComment} */
+async function load(${subJoinColumn.javaField}: number) {
+#if ($codegenHelper.hasCollectionFormColumn($subColumns))
+  const list = await get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField});
+  // 多选字段：历史数据可能为 null，归一化为空数组
+  list.forEach((row) => {
+#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+    row.${column.javaField} = (row.${column.javaField} ?? []).map(String);
+#else
+    row.${column.javaField} ??= [];
+#end
+#end
+  });
+  await gridApi.grid.loadData(list);
+#else
+  await gridApi.grid.loadData(await get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField}));
+#end
 }
 
-/** 删除${subTable.classComment} */
-const onDelete =  async (row: ${apiName}.${subSimpleClassName}) => {
+/** 添加${subTable.classComment} */
+async function handleAdd() {
+  await gridApi.grid.insertAt({} as ${subSimpleClassName}, -1);
+}
+
+/** 移除${subTable.classComment} */
+async function handleRemove(row: ${subSimpleClassName}) {
   await gridApi.grid.remove(row);
 }
 
-/** 获取当前子表数据，新增行不提交表格生成的临时编号 */
-function getData(): Partial<${apiName}.${subSimpleClassName}>[] {
+/** 获取${subTable.classComment}，新增行不提交表格生成的临时编号 */
+function getData(): Partial<${subSimpleClassName}>[] {
   const { fullData } = gridApi.grid.getTableData();
   const inserted = new Set(gridApi.grid.getInsertRecords());
   return fullData.map((row) =>
@@ -85,7 +98,7 @@ function getData(): Partial<${apiName}.${subSimpleClassName}>[] {
   );
 }
 
-/** 校验子表必填字段 */
+/** 校验${subTable.classComment} */
 function validate(): boolean {
 #if ($hasRequiredColumn)
   for (const [index, row] of getData().entries()) {
@@ -107,38 +120,9 @@ function validate(): boolean {
   return true;
 }
 
-defineExpose({ getData, validate });
-
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-    () => props.${subJoinColumn.javaField},
-    async (val) => {
-      await nextTick();
-      if (!val) {
-        await gridApi.grid.loadData([]);
-        return;
-      }
-#if ($codegenHelper.hasCollectionFormColumn($subColumns))
-      const list = await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-      // 多选字段：历史数据可能为 null，归一化为空数组
-      list.forEach((row) => {
-#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-        row.${column.javaField} = (row.${column.javaField} ?? []).map(String);
+defineExpose({ getData, load, validate });
 #else
-        row.${column.javaField} ??= [];
-#end
-#end
-      });
-      await gridApi.grid.loadData(list);
-#else
-      await gridApi.grid.loadData(await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!));
-#end
-    },
-    { immediate: true },
-);
-#else
-const [Form, formApi] = useVbenForm({
+const [Form, formApi] = useVbenForm<${subSimpleClassName}>({
   commonConfig: {
     componentProps: {
       class: 'w-full',
@@ -151,52 +135,37 @@ const [Form, formApi] = useVbenForm({
   showDefaultActions: false
 });
 
-/** 暴露出表单校验方法和表单值获取方法 */
-defineExpose({
-  validate: async () => {
-    const { valid } = await formApi.validate();
-    return valid;
-  },
-  getValues: formApi.getValues,
-});
-
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-    () => props.${subJoinColumn.javaField},
-    async (val) => {
-      await nextTick();
-      await formApi.resetForm();
-      if (!val) {
-        return;
-      }
-#if ($codegenHelper.hasCollectionFormColumn($subColumns))
-      const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-      if (data) {
+/** 加载${subTable.classComment}，不存在时保留空表单 */
+async function load(${subJoinColumn.javaField}: number) {
+  const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField});
+  if (!data) return;
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-        data.${column.javaField} = (data.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
+  data.${column.javaField} = (data.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
 #else
-        data.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
+  data.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
 #end
 #end
-      }
-      await formApi.setValues(data);
-#else
-      await formApi.setValues(await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!));
-#end
-    },
-    { immediate: true },
-);
+  await formApi.setValues(data);
+}
+
+/** 校验${subTable.classComment} */
+async function validate() {
+  const { valid } = await formApi.validate();
+  return valid;
+}
+
+defineExpose({ getValues: formApi.getValues, load, validate });
 #end
 </script>
 
 <template>
-#if ($subTable.subJoinMany) ## 一对多
+#if ($subTable.subJoinMany)## 一对多
   <Grid class="mx-4">
       #foreach($column in $subColumns)
           #if ($column.createOperation || $column.updateOperation)
               #set ($javaField = $column.javaField)
-              #if ( $column.id == $subJoinColumn.id) ## 特殊：忽略主子表的 join 字段，不用填写
+              #if ( $column.id == $subJoinColumn.id)## 特殊：忽略主子表的 join 字段，不用填写
               #elseif ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
                 <template #${javaField}="{ row }">
                   <ElInput v-model="row.${javaField}" />
@@ -255,14 +224,14 @@ watch(
             type: 'danger', link: true,
             icon: ACTION_ICON.DELETE,
             auth: ['${permissionPrefix}:delete'],
-            onClick: onDelete.bind(null, row as ${apiName}.${subSimpleClassName}),
+            onClick: handleRemove.bind(null, row as ${subSimpleClassName}),
           },
         ]"
       />
     </template>
   </Grid>
   <div class="flex justify-center -mt-4">
-    <ElButton :icon="Plus" type="primary" plain @click="onAdd" v-access:code="['${subTable.moduleName}:${simpleClassName_strikeCase}:create']">
+    <ElButton :icon="Plus" type="primary" plain @click="handleAdd" v-access:code="['${subTable.moduleName}:${simpleClassName_strikeCase}:create']">
       {{ $t('ui.actionTitle.create', ['${subTable.classComment}']) }}
     </ElButton>
   </div>

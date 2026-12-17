@@ -40,7 +40,6 @@ public class JobLogServiceImplTest extends BaseDbUnitTest {
                 reqVO.getHandlerName(), reqVO.getHandlerParam(), reqVO.getExecuteIndex());
         // 断言
         assertNotNull(id);
-        // 校验记录的属性是否正确
         JobLogDO job = jobLogMapper.selectById(id);
         assertEquals(JobLogStatusEnum.RUNNING.getStatus(), job.getStatus());
     }
@@ -62,7 +61,7 @@ public class JobLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         jobLogService.updateJobLogResultAsync(logId, endTime, duration, success, result);
-        // 校验记录的属性是否正确
+        // 断言
         JobLogDO dbLog = jobLogMapper.selectById(log.getId());
         assertEquals(endTime, dbLog.getEndTime());
         assertEquals(duration, dbLog.getDuration());
@@ -87,7 +86,7 @@ public class JobLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         jobLogService.updateJobLogResultAsync(logId, endTime, duration, success, result);
-        // 校验记录的属性是否正确
+        // 断言
         JobLogDO dbLog = jobLogMapper.selectById(log.getId());
         assertEquals(endTime, dbLog.getEndTime());
         assertEquals(duration, dbLog.getDuration());
@@ -132,7 +131,7 @@ public class JobLogServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetJobPage() {
+    public void testGetJobLogPage() {
         // mock 数据
         JobLogDO dbJobLog = randomPojo(JobLogDO.class, o -> {
             o.setExecuteIndex(1);

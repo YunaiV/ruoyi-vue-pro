@@ -29,7 +29,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
 
 /**
- * 邮箱发送 Service 实现类
+ * 邮件发送 Service 实现类
  *
  * @author wangjingyi
  * @since 2022-03-21
@@ -149,7 +149,7 @@ public class MailSendServiceImpl implements MailSendService {
     public void doSendMail(MailSendMessage message) {
         // 1. 创建发送账号
         MailAccountDO account = validateMailAccount(message.getAccountId());
-        MailAccount mailAccount  = buildMailAccount(account, message.getNickname());
+        MailAccount mailAccount = buildMailAccount(account, message.getNickname());
         // 2. 发送邮件
         try {
             String messageId = MailUtil.send(mailAccount, message.getToMails(), message.getCcMails(), message.getBccMails(),
@@ -174,6 +174,12 @@ public class MailSendServiceImpl implements MailSendService {
                 .setTimeout(account.getTimeout());
     }
 
+    /**
+     * 校验邮件模版存在，并返回该模版
+     *
+     * @param templateCode 模版编码
+     * @return 邮件模版
+     */
     @VisibleForTesting
     MailTemplateDO validateMailTemplate(String templateCode) {
         // 获得邮件模板。考虑到效率，从缓存中获取
@@ -185,6 +191,12 @@ public class MailSendServiceImpl implements MailSendService {
         return template;
     }
 
+    /**
+     * 校验邮箱账号存在，并返回该账号
+     *
+     * @param accountId 邮箱账号编号
+     * @return 邮箱账号
+     */
     @VisibleForTesting
     MailAccountDO validateMailAccount(Long accountId) {
         // 获得邮箱账号。考虑到效率，从缓存中获取
@@ -199,7 +211,7 @@ public class MailSendServiceImpl implements MailSendService {
     /**
      * 校验邮件参数是否缺失
      *
-     * @param template 邮箱模板
+     * @param template 邮件模版
      * @param templateParams 参数列表
      */
     @VisibleForTesting

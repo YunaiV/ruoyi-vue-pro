@@ -41,7 +41,8 @@ public class BpmFormDeleteTrigger implements BpmTrigger {
     @Override
     public void execute(String processInstanceId, String param) {
         // 1. 解析删除流程表单数据配置
-        List<BpmSimpleModelNodeVO.TriggerSetting.FormTriggerSetting> settings = JsonUtils.parseObject(param, new TypeReference<List<BpmSimpleModelNodeVO.TriggerSetting.FormTriggerSetting>>() {});
+        List<BpmSimpleModelNodeVO.TriggerSetting.FormTriggerSetting> settings = JsonUtils.parseObject(param,
+                new TypeReference<List<BpmSimpleModelNodeVO.TriggerSetting.FormTriggerSetting>>() {});
         if (CollUtil.isEmpty(settings)) {
             log.error("[execute][流程({}) 删除流程表单数据触发器配置为空]", processInstanceId);
             return;

@@ -8,6 +8,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * {@link BpmOALeaveStatusListener} 的单元测试
@@ -43,7 +44,7 @@ public class BpmOALeaveStatusListenerTest extends BaseMockitoUnitTest {
         // 调用
         leaveStatusListener.onApplicationEvent(event);
         // 断言
-        org.mockito.Mockito.verifyNoInteractions(leaveService);
+        verifyNoInteractions(leaveService);
     }
 
 }

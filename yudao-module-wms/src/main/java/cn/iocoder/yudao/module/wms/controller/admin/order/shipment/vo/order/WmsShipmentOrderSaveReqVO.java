@@ -25,7 +25,7 @@ public class WmsShipmentOrderSaveReqVO {
     @Size(max = 64, message = "出库单号长度不能超过 64 个字符")
     private String no;
 
-    @Schema(description = "出库类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "201")
+    @Schema(description = "出库类型，参见 WmsShipmentOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "201")
     @NotNull(message = "出库类型不能为空")
     @InEnum(WmsShipmentOrderTypeEnum.class)
     private Integer type;

@@ -86,8 +86,9 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L));
         tenantMapper.insert(tenant);
 
-        // 调用，并断言业务异常
+        // 调用
         List<Long> result = tenantService.getTenantIdList();
+        // 断言
         assertEquals(Collections.singletonList(1L), result);
     }
 
@@ -124,7 +125,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
                 .setExpireTime(LocalDateTime.now().plusDays(1)));
         tenantMapper.insert(tenant);
 
-        // 调用，并断言业务异常
+        // 调用，无需断言
         tenantService.validateTenant(1L);
     }
 
@@ -468,4 +469,5 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
             verify(handler).handle(asSet(100L, 101L));
         }
     }
+
 }

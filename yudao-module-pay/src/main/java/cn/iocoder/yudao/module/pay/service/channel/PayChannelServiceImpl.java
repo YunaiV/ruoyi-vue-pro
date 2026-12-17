@@ -16,12 +16,11 @@ import cn.iocoder.yudao.module.pay.framework.pay.core.client.PayClientFactory;
 import cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.NonePayClientConfig;
 import cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay.AlipayPayClientConfig;
 import cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.weixin.WxPayClientConfig;
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.Resource;
+import javax.validation.Validator;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
-import javax.validation.Validator;
 import java.util.Collection;
 import java.util.List;
 
@@ -34,7 +33,6 @@ import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.*;
  * @author aquan
  */
 @Service
-@Slf4j
 @Validated
 public class PayChannelServiceImpl implements PayChannelService {
 

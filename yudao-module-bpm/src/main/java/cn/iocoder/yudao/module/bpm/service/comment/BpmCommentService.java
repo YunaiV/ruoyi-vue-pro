@@ -15,7 +15,7 @@ import java.util.List;
 public interface BpmCommentService {
 
     /**
-     * 获得指定流程实例的评论列表
+     * 查询指定流程实例的评论列表
      *
      * @param processInstanceId 流程实例的编号
      * @return 评论列表
@@ -23,14 +23,14 @@ public interface BpmCommentService {
     List<Comment> getCommentListByProcessInstanceId(String processInstanceId);
 
     /**
-     * 创建流程评论
+     * 新增流程评论
      *
      * @param reqVO 评论请求
      */
     void createComment(@Valid BpmCommentCreateReqVO reqVO);
 
     /**
-     * 创建流程评论
+     * 新增流程评论
      *
      * @param taskId            任务编号
      * @param processInstanceId 流程实例编号

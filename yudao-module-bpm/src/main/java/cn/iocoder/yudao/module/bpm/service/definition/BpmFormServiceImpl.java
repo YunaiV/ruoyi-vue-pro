@@ -33,7 +33,7 @@ public class BpmFormServiceImpl implements BpmFormService {
 
     @Override
     public Long createForm(BpmFormSaveReqVO createReqVO) {
-        this.validateFields(createReqVO.getFields());
+        validateFields(createReqVO.getFields());
         // 插入
         BpmFormDO form = BeanUtils.toBean(createReqVO, BpmFormDO.class);
         formMapper.insert(form);
@@ -54,7 +54,7 @@ public class BpmFormServiceImpl implements BpmFormService {
     @Override
     public void deleteForm(Long id) {
         // 校验存在
-        this.validateFormExists(id);
+        validateFormExists(id);
         // 删除
         formMapper.deleteById(id);
     }

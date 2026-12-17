@@ -34,7 +34,7 @@ public class OperateLogRespDTO implements VO {
      */
     private String userName;
     /**
-     * 用户类型
+     * 用户类型，参见 UserTypeEnum 枚举
      */
     private Integer userType;
     /**

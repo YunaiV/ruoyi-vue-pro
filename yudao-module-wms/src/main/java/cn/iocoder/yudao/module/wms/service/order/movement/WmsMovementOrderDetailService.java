@@ -14,7 +14,7 @@ import java.util.List;
 public interface WmsMovementOrderDetailService {
 
     /**
-     * 创建移库单明细列表
+     * 新增移库单明细列表
      *
      * @param orderId 移库单编号
      * @param reqVO 移库单保存信息
@@ -37,7 +37,7 @@ public interface WmsMovementOrderDetailService {
     void deleteMovementOrderDetailByOrderId(Long orderId);
 
     /**
-     * 按移库单编号获得明细列表
+     * 按移库单编号查询明细列表
      *
      * @param orderId 移库单编号
      * @return 明细列表
@@ -45,7 +45,7 @@ public interface WmsMovementOrderDetailService {
     List<WmsMovementOrderDetailDO> getMovementOrderDetailListByOrderId(Long orderId);
 
     /**
-     * 按移库单编号集合获得明细列表
+     * 按移库单编号集合查询明细列表
      *
      * @param orderIds 移库单编号集合
      * @return 明细列表
@@ -61,7 +61,7 @@ public interface WmsMovementOrderDetailService {
     List<WmsMovementOrderDetailDO> validateMovementOrderDetailListExists(Long orderId);
 
     /**
-     * 获得指定 SKU 的移库单明细数量
+     * 查询指定 SKU 的移库单明细数量
      *
      * @param skuId SKU 编号
      * @return 移库单明细数量

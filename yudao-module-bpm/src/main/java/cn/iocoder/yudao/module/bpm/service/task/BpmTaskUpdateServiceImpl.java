@@ -953,6 +953,9 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         return node1.equals(JSON_VALUE_COMPARATOR, node2);
     }
 
+    /**
+     * 判断表单字段权限，是否为可编辑
+     */
     private static boolean isWritePermission(String permission) {
         return String.valueOf(BpmFieldPermissionEnum.WRITE.getPermission()).equals(permission);
     }
@@ -1042,6 +1045,14 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                 .changeState();
     }
 
+    /**
+     * 获取退回后需要预测的任务节点，即退回后会再次执行的节点
+     *
+     * @param bpmnModel     流程模型
+     * @param currentTask   当前任务
+     * @param targetElement 退回的目标节点
+     * @return 需要预测的任务定义 Key 集合
+     */
     private Set<String> getNeedSimulateTaskDefinitionKeys(BpmnModel bpmnModel, Task currentTask, FlowElement targetElement) {
         // 1. 获取需要预测的任务的 definition key。因为当前任务还没完成，也需要预测
         Set<String> taskDefinitionKeys = CollUtil.newHashSet(currentTask.getTaskDefinitionKey());

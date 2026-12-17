@@ -71,7 +71,7 @@ class OAuth2CodeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testConsumeAuthorizationCode_null() {
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> oauth2CodeService.consumeAuthorizationCode(randomString()),
                 OAUTH2_CODE_NOT_EXISTS);
     }
@@ -85,7 +85,7 @@ class OAuth2CodeServiceImplTest extends BaseDbUnitTest {
                 .setExpiresTime(LocalDateTime.now().minusDays(1));
         oauth2CodeMapper.insert(codeDO);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> oauth2CodeService.consumeAuthorizationCode(code),
                 OAUTH2_CODE_EXPIRE);
     }
@@ -101,6 +101,7 @@ class OAuth2CodeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         OAuth2CodeDO result = oauth2CodeService.consumeAuthorizationCode(code);
+        // 断言
         assertPojoEquals(codeDO, result);
         assertNull(oauth2CodeMapper.selectByCode(code));
     }

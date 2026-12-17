@@ -113,10 +113,8 @@ public interface BpmModelConvert {
 
     default BpmModelSaveReqVO convertToSaveReqVO(Model model) {
         BpmModelMetaInfoVO metaInfo = parseMetaInfo(model);
-        BpmModelSaveReqVO reqVO = new BpmModelSaveReqVO();
-        reqVO.setKey(model.getKey());
-        reqVO.setName(model.getName());
-        reqVO.setCategory(model.getCategory());
+        BpmModelSaveReqVO reqVO = new BpmModelSaveReqVO().setKey(model.getKey()).setName(model.getName())
+                .setCategory(model.getCategory());
         if (metaInfo != null) {
             BeanUtils.copyProperties(metaInfo, reqVO);
         }

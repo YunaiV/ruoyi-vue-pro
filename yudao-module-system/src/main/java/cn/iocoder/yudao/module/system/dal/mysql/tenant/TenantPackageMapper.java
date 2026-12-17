@@ -33,4 +33,5 @@ public interface TenantPackageMapper extends BaseMapperX<TenantPackageDO> {
     default TenantPackageDO selectByName(String name) {
         return selectOne(TenantPackageDO::getName, name);
     }
+
 }

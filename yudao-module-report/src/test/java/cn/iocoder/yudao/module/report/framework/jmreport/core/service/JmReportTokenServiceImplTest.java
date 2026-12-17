@@ -317,7 +317,7 @@ public class JmReportTokenServiceImplTest extends BaseMockitoUnitTest {
             throw exception;
         });
 
-        // 调用，并断言：原异常照常抛出，不被包装
+        // 调用，并断言异常：原异常照常抛出，不被包装
         IllegalStateException actual = assertThrows(IllegalStateException.class,
                 () -> jmReportTokenService.verifyToken(token));
         assertSame(exception, actual);

@@ -9,7 +9,7 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 
 /**
- * API 访问日志的 API 接口
+ * API 错误日志的 API 实现类
  *
  * @author 芋道源码
  */

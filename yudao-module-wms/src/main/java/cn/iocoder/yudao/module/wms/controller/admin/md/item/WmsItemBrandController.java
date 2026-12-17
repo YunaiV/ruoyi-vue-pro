@@ -37,7 +37,7 @@ public class WmsItemBrandController {
     private WmsItemBrandService brandService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建商品品牌")
+    @Operation(summary = "新增商品品牌")
     @PreAuthorize("@ss.hasPermission('wms:item-brand:create')")
     public CommonResult<Long> createItemBrand(@Valid @RequestBody WmsItemBrandSaveReqVO createReqVO) {
         return success(brandService.createItemBrand(createReqVO));
@@ -61,7 +61,7 @@ public class WmsItemBrandController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得商品品牌")
+    @Operation(summary = "查询商品品牌")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:item-brand:query')")
     public CommonResult<WmsItemBrandRespVO> getItemBrand(@RequestParam("id") Long id) {
@@ -70,7 +70,7 @@ public class WmsItemBrandController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得商品品牌分页")
+    @Operation(summary = "查询商品品牌分页")
     @PreAuthorize("@ss.hasPermission('wms:item-brand:query')")
     public CommonResult<PageResult<WmsItemBrandRespVO>> getItemBrandPage(@Valid WmsItemBrandPageReqVO pageReqVO) {
         PageResult<WmsItemBrandDO> pageResult = brandService.getItemBrandPage(pageReqVO);
@@ -78,7 +78,7 @@ public class WmsItemBrandController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得商品品牌精简列表", description = "主要用于前端下拉")
+    @Operation(summary = "查询商品品牌精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:item-brand:query')")
     public CommonResult<List<WmsItemBrandRespVO>> getItemBrandSimpleList() {
         List<WmsItemBrandDO> list = brandService.getItemBrandList();

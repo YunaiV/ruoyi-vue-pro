@@ -17,7 +17,7 @@ import java.util.List;
 public interface JobService {
 
     /**
-     * 创建定时任务
+     * 新增定时任务
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -68,7 +68,7 @@ public interface JobService {
     void deleteJobList(List<Long> ids) throws SchedulerException;
 
     /**
-     * 获得定时任务
+     * 查询定时任务
      *
      * @param id 编号
      * @return 定时任务
@@ -76,7 +76,7 @@ public interface JobService {
     JobDO getJob(Long id);
 
     /**
-     * 获得定时任务分页
+     * 查询定时任务分页
      *
      * @param pageReqVO 分页查询
      * @return 定时任务分页

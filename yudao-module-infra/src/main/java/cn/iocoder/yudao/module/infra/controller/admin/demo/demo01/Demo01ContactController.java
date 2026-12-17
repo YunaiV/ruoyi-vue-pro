@@ -37,7 +37,7 @@ public class Demo01ContactController {
     private Demo01ContactService demo01ContactService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建示例联系人")
+    @Operation(summary = "新增示例联系人")
     @PreAuthorize("@ss.hasPermission('infra:demo01-contact:create')")
     public CommonResult<Long> createDemo01Contact(@Valid @RequestBody Demo01ContactSaveReqVO createReqVO) {
         return success(demo01ContactService.createDemo01Contact(createReqVO));
@@ -70,7 +70,7 @@ public class Demo01ContactController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得示例联系人")
+    @Operation(summary = "查询示例联系人")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:demo01-contact:query')")
     public CommonResult<Demo01ContactRespVO> getDemo01Contact(@RequestParam("id") Long id) {
@@ -79,7 +79,7 @@ public class Demo01ContactController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得示例联系人分页")
+    @Operation(summary = "查询示例联系人分页")
     @PreAuthorize("@ss.hasPermission('infra:demo01-contact:query')")
     public CommonResult<PageResult<Demo01ContactRespVO>> getDemo01ContactPage(@Valid Demo01ContactPageReqVO pageReqVO) {
         PageResult<Demo01ContactDO> pageResult = demo01ContactService.getDemo01ContactPage(pageReqVO);

@@ -32,6 +32,7 @@ public class ApiAccessLogServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetApiAccessLogPage() {
+        // mock 数据
         ApiAccessLogDO apiAccessLogDO = randomPojo(ApiAccessLogDO.class, o -> {
             o.setUserId(2233L);
             o.setUserType(UserTypeEnum.ADMIN.getValue());
@@ -97,13 +98,13 @@ public class ApiAccessLogServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateApiAccessLog() {
         // 准备参数
-        ApiAccessLogCreateReqDTO createDTO = randomPojo(ApiAccessLogCreateReqDTO.class);
+        ApiAccessLogCreateReqDTO createReqDTO = randomPojo(ApiAccessLogCreateReqDTO.class);
 
         // 调用
-        apiAccessLogService.createApiAccessLog(createDTO);
+        apiAccessLogService.createApiAccessLog(createReqDTO);
         // 断言
         ApiAccessLogDO apiAccessLogDO = apiAccessLogMapper.selectOne(null);
-        assertPojoEquals(createDTO, apiAccessLogDO);
+        assertPojoEquals(createReqDTO, apiAccessLogDO);
     }
 
 }

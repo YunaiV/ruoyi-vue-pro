@@ -64,7 +64,7 @@ public class AjPdfSnapshotFillerTest {
 
     @Test
     public void testCollectSetCodes() {
-        // 准备参数：绑定字段、各种占位符、列表、富文本、二维码；{{page}} 与普通花括号文字不算
+        // 绑定字段、各种占位符、列表、富文本、二维码；{{page}} 与普通花括号文字不算
         JSONObject snapshot = snapshot(text("t1", "单号 ${order.no}", null), text("t2", "", "customer.name"),
                 text("t3", "第 {{page}} 页 {plain} #{items.name}", null).fluentPut("richSpans", JSONArray.of(new JSONObject().fluentPut("text", "${rich.a}"))),
                 element("l1", "list").fluentPut("items", JSONArray.of("{listset.x}")),
@@ -72,7 +72,7 @@ public class AjPdfSnapshotFillerTest {
                 element("tb", "table").fluentPut("bindingField", "rows"),
                 element("i1", "image").fluentPut("fieldKey", "img.src"));
 
-        // 调用，并断言：数据集编码按出现顺序；单花括号的 {plain} 也按路径收集（取数时不在登记范围就不取）
+        // 数据集编码按出现顺序；单花括号的 {plain} 也按路径收集（取数时不在登记范围就不取）
         assertEquals(Arrays.asList("order", "customer", "items", "plain", "rich", "listset", "qr", "rows", "img"),
                 new ArrayList<>(AjPdfSnapshotFiller.collectSetCodes(snapshot)));
     }
@@ -98,7 +98,6 @@ public class AjPdfSnapshotFillerTest {
 
         // 调用
         AjPdfSnapshotFiller.fill(snapshot, data());
-
         // 断言：文本
         assertEquals("张三", elementOf(snapshot, "bound").getString("content"));
         assertEquals("1234.50", elementOf(snapshot, "boundEmpty").getString("content"));
@@ -128,7 +127,6 @@ public class AjPdfSnapshotFillerTest {
 
         // 调用
         AjPdfSnapshotFiller.fill(snapshot, new HashMap<>());
-
         // 断言：占位符、静态行原样保留
         assertEquals("${order.no} {order.no}", elementOf(snapshot, "t").getString("content"));
         assertEquals(JSON.parseArray("[[\"样例\"]]"), elementOf(snapshot, "table").getJSONArray("rows"));
@@ -155,7 +153,6 @@ public class AjPdfSnapshotFillerTest {
 
         // 调用
         AjPdfSnapshotFiller.project(snapshot);
-
         // 断言：只剩顺序里、不隐藏的元素，顺序改写；不在页面顺序里的页面去掉；资源只留被引用的与字体
         assertEquals(new LinkedHashSet<>(Arrays.asList("visible", "img")),
                 editState.getJSONObject("elementsByPage").getJSONObject("page-1").keySet());
@@ -176,7 +173,6 @@ public class AjPdfSnapshotFillerTest {
 
         // 调用
         AjPdfSnapshotFiller.fill(snapshot, data());
-
         // 断言：绑定的图片地址写进 src，去掉 resourceId（导出、浏览器都按 resourceId 优先）；没有值的不变
         assertEquals("https://files.example.com/logo.png", elementOf(snapshot, "bound").getString("src"));
         assertFalse(elementOf(snapshot, "bound").containsKey("resourceId"));

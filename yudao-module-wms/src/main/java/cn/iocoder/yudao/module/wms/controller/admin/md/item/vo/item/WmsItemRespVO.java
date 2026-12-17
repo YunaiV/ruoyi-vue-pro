@@ -18,7 +18,7 @@ public class WmsItemRespVO {
     @ExcelProperty("编号")
     private Long id;
 
-    @Schema(description = "商品编号", example = "ITEM001")
+    @Schema(description = "商品编码", example = "ITEM001")
     @ExcelProperty("商品编号")
     private String code;
 

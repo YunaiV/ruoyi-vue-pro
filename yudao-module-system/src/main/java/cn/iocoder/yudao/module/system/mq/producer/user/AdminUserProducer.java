@@ -1,18 +1,16 @@
 package cn.iocoder.yudao.module.system.mq.producer.user;
 
 import cn.iocoder.yudao.module.system.api.message.user.AdminUserProfileUpdateMessage;
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.Resource;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
 
 /**
  * 管理员用户 Producer
  *
  * @author 芋道源码
  */
-@Slf4j
 @Component
 public class AdminUserProducer {
 

@@ -32,7 +32,7 @@ public interface AjShareMapper extends BaseMapperX<AjShareDO> {
         return selectOne(AjShareDO::getCode, code);
     }
 
-    default int deleteByReportCode(String reportCode) {
+    default int deleteListByReportCode(String reportCode) {
         return delete(AjShareDO::getReportCode, reportCode);
     }
 

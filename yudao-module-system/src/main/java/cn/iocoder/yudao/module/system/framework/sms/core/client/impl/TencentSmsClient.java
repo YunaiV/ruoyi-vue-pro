@@ -74,10 +74,20 @@ public class TencentSmsClient extends AbstractSmsClient {
         Assert.isTrue(keys.length == 2, "腾讯云短信 apiKey 配置格式错误，请配置 为[secretId sdkAppId]");
     }
 
+    /**
+     * 获得 SDK AppId，即 apiKey 空格后的部分
+     *
+     * @return SDK AppId
+     */
     private String getSdkAppId() {
         return StrUtil.subAfter(properties.getApiKey(), " ", true);
     }
 
+    /**
+     * 获得 SecretId，即 apiKey 空格前的部分
+     *
+     * @return SecretId
+     */
     private String getApiKey() {
         return StrUtil.subBefore(properties.getApiKey(), " ", true);
     }
@@ -114,7 +124,7 @@ public class TencentSmsClient extends AbstractSmsClient {
     @Override
     public List<SmsReceiveRespDTO> parseSmsReceiveStatus(String text) {
         JSONArray statuses = JSONUtil.parseArray(text);
-        // 字段参考
+        // 字段参考 https://cloud.tencent.com/document/product/382/52077
         return convertList(statuses, status -> {
             JSONObject statusObj = (JSONObject) status;
             return new SmsReceiveRespDTO()
@@ -145,6 +155,12 @@ public class TencentSmsClient extends AbstractSmsClient {
                 .setAuditReason(statusResult.get("ReviewReply").toString());
     }
 
+    /**
+     * 将腾讯云的模板审核状态，转换成 {@link SmsTemplateAuditStatusEnum}
+     *
+     * @param templateStatus 腾讯云的模板审核状态
+     * @return 审核状态
+     */
     @VisibleForTesting
     Integer convertSmsTemplateAuditStatus(int templateStatus) {
         switch (templateStatus) {
@@ -196,6 +212,13 @@ public class TencentSmsClient extends AbstractSmsClient {
         return JSONUtil.parseObj(responseBody);
     }
 
+    /**
+     * 计算 HmacSHA256 签名
+     *
+     * @param key 密钥
+     * @param msg 待签名内容
+     * @return 签名结果
+     */
     private static byte[] hmac256(byte[] key, String msg) {
         return DigestUtil.hmac(HmacAlgorithm.HmacSHA256, key).digest(msg);
     }

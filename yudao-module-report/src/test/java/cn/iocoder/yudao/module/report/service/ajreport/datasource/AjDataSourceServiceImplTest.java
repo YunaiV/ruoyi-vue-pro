@@ -235,7 +235,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = service.createDataSource(reqVO);
-
         // 断言
         AjDataSourceDO db = mapper.selectById(id);
         assertEquals("ds1", db.getCode());
@@ -267,7 +266,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = service.createDataSource(reqVO);
-
         // 断言：编号由数据库生成，已有数据源不受影响（连接池按数据源编号复用）
         assertNotEquals(existsId, id);
         assertEquals("ds1", mapper.selectById(existsId).getCode());
@@ -282,9 +280,12 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         AjDataSourceSaveReqVO enabled = saveReq("d0", "mysql", jdbcConfig(MYSQL_URL, "root", "p"));
         enabled.setStatus(CommonStatusEnum.ENABLE.getStatus());
 
-        // 调用，并断言：状态按请求保存
-        assertEquals(CommonStatusEnum.DISABLE.getStatus(), mapper.selectById(service.createDataSource(disabled)).getStatus());
-        assertEquals(CommonStatusEnum.ENABLE.getStatus(), mapper.selectById(service.createDataSource(enabled)).getStatus());
+        // 调用：状态按请求保存
+        int status = mapper.selectById(service.createDataSource(disabled)).getStatus();
+        int status2 = mapper.selectById(service.createDataSource(enabled)).getStatus();
+        // 断言
+        assertEquals(CommonStatusEnum.DISABLE.getStatus(), status);
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(), status2);
     }
 
     @Test
@@ -292,7 +293,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用：口令分别为空串、不传
         Long emptyId = createMysql("e1", "");
         Long absentId = createMysql("e2", null);
-
         // 断言：空串原样保存，不传则不写入 password 键
         assertEquals("", storedConfig(emptyId).getString("password"));
         assertFalse(storedConfig(absentId).containsKey("password"));
@@ -305,7 +305,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         Long jdbcId = createMysql("enc1", "ENC(abc)");
         Long httpId = service.createDataSource(saveReq("enc2", "http",
                 httpConfig("http://api.example.com/data", "POST", "", "ENC(abc)")));
-
         // 断言
         assertEquals("ENC(abc)", storedConfig(jdbcId).getString("password"));
         assertEquals("ENC(abc)", storedConfig(httpId).getString("body"));
@@ -318,7 +317,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = createHttp("h1", header);
-
         // 断言：请求头、请求体等原样保存
         JSONObject stored = storedConfig(id);
         assertEquals(header, stored.getString("header"));
@@ -347,7 +345,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testCreate_http_emptyHeaderKeptEmpty() {
         // 调用：请求头为空串
         Long id = createHttp("h3", "");
-
         // 断言：空串保持为空
         assertEquals("", storedConfig(id).getString("header"));
     }
@@ -357,7 +354,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用：Elasticsearch SQL 类型使用 HTTP 配置
         Long id = service.createDataSource(saveReq("es1", "elasticsearch_sql",
                 httpConfig("http://api.example.com/_xpack/sql?format=json", "POST", "{\"Content-Type\":\"application/json\"}", "{\"query\":\"select 1\"}")));
-
         // 断言
         assertEquals("elasticsearch_sql", mapper.selectById(id).getType());
     }
@@ -393,6 +389,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         for (String bad : Arrays.asList("not json", "[1,2]", "\"str\"", "{\"a\":", "123")) {
             assertThrows(JSONException.class, () -> service.createDataSource(saveReq("j1", "mysql", bad)), bad);
         }
+
         // 调用，并断言异常
         // 文本 null 解析出空对象，按空配置拒绝，不能静默通过
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("j1", "mysql", "null")), AJ_DATA_SOURCE_CONFIG_INVALID);
@@ -410,6 +407,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：缺必填键报参数必填，提示信息指出具体的键
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r1", "mysql", noDriver.toJSONString())), AJ_PARAM_REQUIRED);
+        // 断言
         ServiceExceptionHolder.assertMessageContains(() -> service.createDataSource(saveReq("r1", "mysql", noDriver.toJSONString())), "driverName");
         ServiceExceptionHolder.assertMessageContains(() -> service.createDataSource(saveReq("r1", "mysql", noUrl.toJSONString())), "jdbcUrl");
         // 断言：未落库
@@ -420,17 +418,19 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testCreate_http_missingRequiredKeys() {
         // 准备参数：完整的 HTTP 配置
         String full = httpConfig("http://api.example.com/x", "GET", "", "");
+
         // 调用，并断言异常：逐个去掉必填键，提示信息指出缺失的键
         for (String key : Arrays.asList("apiUrl", "method", "header", "body")) {
             JSONObject config = JSONObject.parseObject(full);
             config.remove(key);
             ServiceExceptionHolder.assertMessageContains(() -> service.createDataSource(saveReq("m_" + key, "http", config.toJSONString())), key);
         }
-        // 调用，并断言不抛异常
-        // header、body 只要键存在，空串也可以
-        assertDoesNotThrow(() -> service.createDataSource(saveReq("m_ok", "http", full)));
+
+        // 调用：header、body 只要键存在，空串也可以
+        Long id = service.createDataSource(saveReq("m_ok", "http", full));
         // 断言：仅成功创建 1 条
         assertEquals(1, mapper.selectCount());
+        assertNotNull(mapper.selectById(id));
     }
 
     @Test
@@ -443,21 +443,21 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testReqVO_configTooLong() {
-        // 准备参数：超长配置与恰好等于上限的配置
+        // 超长配置与恰好等于上限的配置
         // 连接配置的长度由请求 VO 校验（不超过 config 列长度 2048），保存、测试连接都覆盖；Service 不再判断长度
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         String tooLong = jdbcConfig(MYSQL_URL, "root", StrUtil.repeat('p', AjDataSourceDO.CONFIG_MAX_LENGTH));
         assertTrue(tooLong.length() > AjDataSourceDO.CONFIG_MAX_LENGTH);
         String maxLength = StrUtil.repeat('x', AjDataSourceDO.CONFIG_MAX_LENGTH);
 
-        // 调用，并断言：保存请求 VO 超长被拒，恰好等于上限通过
+        // 保存请求 VO 超长被拒，恰好等于上限通过
         Set<ConstraintViolation<AjDataSourceSaveReqVO>> saveViolations = validator.validateProperty(
                 saveReq("long1", "mysql", tooLong), "config");
         assertEquals(1, saveViolations.size());
         assertEquals("连接配置长度不能超过 2048", saveViolations.iterator().next().getMessage());
         assertTrue(validator.validateProperty(saveReq("long1", "mysql", maxLength), "config").isEmpty());
 
-        // 调用，并断言：测试连接请求 VO 同样校验长度
+        // 测试连接请求 VO 同样校验长度
         AjDataSourceTestReqVO testReqVO = new AjDataSourceTestReqVO();
         testReqVO.setType("mysql");
         testReqVO.setConfig(tooLong);
@@ -492,7 +492,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_noOutboundCheck() {
-        // 调用，并断言
         // 不再校验主机、端口、驱动、协议和请求头内容：同 AJ-Report，由用户自行填写
         assertNotNull(service.createDataSource(saveReq("n1", "mysql", jdbcConfig("jdbc:mysql://8.8.8.8:3306/db", "root", "p"))));
         JSONObject otherDriver = JSONObject.parseObject(jdbcConfig(MYSQL_URL, "root", "p"));
@@ -511,7 +510,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 保存时还没有参数值：地址、请求头里的 ${参数} 占位符原样保存，请求头先替换再校验 JSON
         Long id = service.createDataSource(saveReq("ph1", "http", httpConfig("http://api.example.com/x/${id}?q=${q}", "GET",
                 "{\"X-Token\":\"${token}\"}", "${body}")));
-
         // 断言
         assertEquals("http://api.example.com/x/${id}?q=${q}", storedConfig(id).getString("apiUrl"));
         assertEquals("{\"X-Token\":\"${token}\"}", storedConfig(id).getString("header"));
@@ -519,7 +517,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_genericJdbcType_anyDriver() {
-        // 调用，并断言
         // 通用 JDBC：驱动类由用户填写，不限制
         assertNotNull(service.createDataSource(saveReq("g1", "jdbc", jdbcConfigFor("org.postgresql.Driver", "jdbc:postgresql://127.0.0.1:3306/x"))));
         assertNotNull(service.createDataSource(saveReq("g2", "jdbc", jdbcConfigFor("com.example.Custom", "jdbc:postgresql://127.0.0.1:3306/x"))));
@@ -531,9 +528,9 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // HTTP 类型的配置里带了 password 键：原样保存（返回前端时由 Controller 清空）
         JSONObject config = JSONObject.parseObject(httpConfig("http://api.example.com/x", "GET", "", ""));
         config.put("password", "http-pass");
+
         // 调用
         Long id = service.createDataSource(saveReq("hp1", "http", config.toJSONString()));
-
         // 断言
         assertEquals("http-pass", storedConfig(id).getString("password"));
     }
@@ -552,7 +549,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         service.updateDataSource(reqVO);
-
         // 断言
         AjDataSourceDO db = mapper.selectById(id);
         assertEquals("新名称", db.getName());
@@ -601,6 +597,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：版本号必填，且不清理连接池
         assertServiceException(() -> service.updateDataSource(reqVO), AJ_DATA_SOURCE_VERSION_REQUIRED);
+        // 断言
         verify(jdbcManager, never()).removePool(anyLong());
     }
 
@@ -618,7 +615,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         service.updateDataSource(reqVO);
-
         // 断言
         AjDataSourceDO db = mapper.selectById(id);
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), db.getStatus());
@@ -627,7 +623,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testReqVO_statusRequiredAndTypeInEnum() {
-        // 调用，并断言
         // 状态必填、类型必须是枚举取值（区分大小写），由请求 VO 校验
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         AjDataSourceSaveReqVO reqVO = saveReq("v1", "mysql", "{}");
@@ -641,7 +636,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
             assertEquals(1, validator.validateProperty(reqVO, "type").size(), type);
         }
 
-        // 调用，并断言：测试连接请求的类型同样限定为枚举取值
+        // 测试连接请求的类型同样限定为枚举取值
         AjDataSourceTestReqVO testReqVO = new AjDataSourceTestReqVO();
         testReqVO.setType("nope");
         assertEquals(1, validator.validateProperty(testReqVO, "type").size());
@@ -655,6 +650,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         AjDataSourceSaveReqVO reqVO = saveReq("none", "mysql", jdbcConfig(MYSQL_URL, "root", "p"));
         reqVO.setId(404L);
         reqVO.setVersion(1);
+
         // 调用，并断言异常：编号不存在
         assertServiceException(() -> service.updateDataSource(reqVO), AJ_DATA_SOURCE_NOT_EXISTS);
 
@@ -691,13 +687,17 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long id = createMysql("up6", "old-pass");
 
-        // 调用，并断言：提交空串口令即保存为空串，不沿用旧口令
+        // 调用
         service.updateDataSource(updateReq(id, jdbcConfig(MYSQL_URL, "root", "")));
+        // 断言：提交空串口令即保存为空串，不沿用旧口令
         assertEquals("", storedConfig(id).getString("password"));
 
-        // 调用，并断言：重置回旧口令后提交不带口令，则不写入 password 键
+        // 准备参数
         updateMysqlPassword(id, "old-pass");
+
+        // 调用：重置回旧口令后提交不带口令，则不写入 password 键
         service.updateDataSource(updateReq(id, jdbcConfig(MYSQL_URL, "root", null)));
+        // 断言
         assertFalse(storedConfig(id).containsKey("password"));
         // 断言：共三次成功修改，版本为 3
         assertEquals(3, mapper.selectById(id).getVersion());
@@ -715,7 +715,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用：修改连接地址和用户名
         service.updateDataSource(updateReq(id, jdbcConfig("jdbc:mysql://10.9.9.9:3306/db", "other", "")));
-
         // 断言
         assertEquals("jdbc:mysql://10.9.9.9:3306/db", storedConfig(id).getString("jdbcUrl"));
     }
@@ -728,12 +727,12 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用：修改地址与请求头
         service.updateDataSource(updateReq(id, httpConfig("http://api.example.com/v2", "GET", newHeader, "")));
-
         // 断言：地址、请求头已替换，并清理连接池
         JSONObject stored = storedConfig(id);
         assertEquals("http://api.example.com/v2", stored.getString("apiUrl"));
         assertEquals(newHeader, stored.getString("header"));
         verify(jdbcManager).removePool(id);
+
         // 调用，并断言异常：修改时请求方式仍受校验
         assertServiceExceptionCode(() -> service.updateDataSource(updateReq(id,
                 httpConfig("http://api.example.com/v2", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
@@ -764,7 +763,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         service.deleteDataSource(id);
-
         // 断言
         // 逻辑删除：查不到，但行仍在，deleted = 1
         assertNull(mapper.selectById(id));
@@ -776,6 +774,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertEquals(Boolean.TRUE, new JdbcTemplate(dataSource).queryForObject(
                 "select \"deleted\" from \"report_aj_data_source\" where \"id\" = ?", Boolean.class, id));
         verify(jdbcManager).removePool(id);
+
         // 调用，并断言异常
         // 已删除的不能再删除、修改
         assertServiceException(() -> service.deleteDataSource(id), AJ_DATA_SOURCE_NOT_EXISTS);
@@ -808,7 +807,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用：批量删除前两个
         service.deleteDataSourceList(Arrays.asList(id1, id2));
-
         // 断言：前两个被删除并清理连接池，保留的不受影响
         assertNull(mapper.selectById(id1));
         assertNull(mapper.selectById(id2));
@@ -820,9 +818,10 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteList_emptyAndNotExists() {
-        // 调用，并断言：空列表、null 直接返回，不触达连接池
+        // 调用：空列表、null 直接返回，不触达连接池
         service.deleteDataSourceList(null);
         service.deleteDataSourceList(Collections.emptyList());
+        // 断言
         verifyNoInteractions(jdbcManager);
 
         // 调用，并断言异常：列表中含不存在的编号
@@ -836,8 +835,10 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long id = createMysql("get1", "p");
 
-        // 调用，并断言：存在则返回记录，不存在返回 null
-        assertEquals("get1", service.getDataSource(id).getCode());
+        // 调用
+        String result = service.getDataSource(id).getCode();
+        // 断言：存在则返回记录，不存在返回 null
+        assertEquals("get1", result);
         assertNull(service.getDataSource(404L));
     }
 
@@ -853,33 +854,51 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         setUpdateTime(c, LocalDateTime.of(2024, 6, 1, 0, 0));
         setUpdateTime(b, LocalDateTime.of(2024, 12, 1, 0, 0));
 
-        // 调用，并断言：无条件查询按更新时间倒序
+        // 调用
         PageResult<AjDataSourceDO> all = service.getDataSourcePage(new AjDataSourcePageReqVO());
+        // 断言：无条件查询按更新时间倒序
         assertEquals(3, all.getTotal());
         assertEquals(Arrays.asList(b, c, a), idsOf(all));
 
-        // 调用，并断言：编码模糊匹配
+        // 准备参数
         AjDataSourcePageReqVO byCode = new AjDataSourcePageReqVO();
         byCode.setCode("page_");
-        assertEquals(Arrays.asList(b, a), idsOf(service.getDataSourcePage(byCode)));
 
-        // 调用，并断言：名称模糊匹配
+        // 调用：编码模糊匹配
+        List<Long> result = idsOf(service.getDataSourcePage(byCode));
+        // 断言
+        assertEquals(Arrays.asList(b, a), result);
+
+        // 准备参数
         AjDataSourcePageReqVO byName = new AjDataSourcePageReqVO();
         byName.setName("other");
-        assertEquals(Collections.singletonList(c), idsOf(service.getDataSourcePage(byName)));
 
-        // 调用，并断言：类型等值匹配
+        // 调用：名称模糊匹配
+        List<Long> result2 = idsOf(service.getDataSourcePage(byName));
+        // 断言
+        assertEquals(Collections.singletonList(c), result2);
+
+        // 准备参数：类型等值匹配；类型是等值，不模糊
         AjDataSourcePageReqVO byType = new AjDataSourcePageReqVO();
         byType.setType("postgresql");
-        assertEquals(Collections.singletonList(c), idsOf(service.getDataSourcePage(byType)));
-        byType.setType("post"); // 类型是等值，不模糊
-        assertEquals(0, service.getDataSourcePage(byType).getTotal());
+        AjDataSourcePageReqVO byTypePrefix = new AjDataSourcePageReqVO();
+        byTypePrefix.setType("post");
 
-        // 调用，并断言：每页 2 条取第 2 页，只剩更新时间最旧的一条
+        // 调用
+        PageResult<AjDataSourceDO> typePage = service.getDataSourcePage(byType);
+        PageResult<AjDataSourceDO> typePrefixPage = service.getDataSourcePage(byTypePrefix);
+        // 断言
+        assertEquals(Collections.singletonList(c), idsOf(typePage));
+        assertEquals(0, typePrefixPage.getTotal());
+
+        // 准备参数
         AjDataSourcePageReqVO paged = new AjDataSourcePageReqVO();
         paged.setPageNo(2);
         paged.setPageSize(2);
+
+        // 调用：每页 2 条取第 2 页，只剩更新时间最旧的一条
         PageResult<AjDataSourceDO> page2 = service.getDataSourcePage(paged);
+        // 断言
         assertEquals(3, page2.getTotal());
         assertEquals(Collections.singletonList(a), idsOf(page2));
     }
@@ -917,7 +936,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<AjDataSourceDO> list = service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), ALL_TYPES);
-
         // 断言：只返回开启的两个
         assertEquals(2, list.size());
         List<Long> ids = new ArrayList<>();
@@ -938,8 +956,10 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long id = createMysql("byc", "p");
 
-        // 调用，并断言：按编码取到；不存在、空白、null 均报不存在
-        assertEquals(id, service.getRequiredDataSourceByCode("byc").getId());
+        // 调用
+        Long result = service.getRequiredDataSourceByCode("byc").getId();
+        // 断言：按编码取到；不存在、空白、null 均报不存在
+        assertEquals(id, result);
         assertServiceException(() -> service.getRequiredDataSourceByCode("nope"), AJ_DATA_SOURCE_NOT_EXISTS);
         assertServiceException(() -> service.getRequiredDataSourceByCode(" "), AJ_DATA_SOURCE_NOT_EXISTS);
         assertServiceException(() -> service.getRequiredDataSourceByCode(null), AJ_DATA_SOURCE_NOT_EXISTS);
@@ -966,7 +986,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testTestConnection_jdbc_passesTypedConfig() {
         // 调用：用请求中的配置测试连接
         service.testConnection(testReq("mysql", jdbcConfig("  " + MYSQL_URL + " ", "root", "typed-pass")));
-
         // 断言：传给连接管理器的配置字段正确，且不触达 HTTP 执行器
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -987,7 +1006,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         service.testConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "")));
-
         // 断言
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -1001,7 +1019,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用：提交另一个地址、用户名和口令
         service.testConnection(testReq("mysql", jdbcConfig("jdbc:mysql://10.0.0.1:3306/db", "other", "typed")));
-
         // 断言：使用提交的口令
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -1016,7 +1033,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         service.testConnection(testReq("postgresql", jdbcConfigFor("org.postgresql.Driver", "jdbc:postgresql://127.0.0.1:3306/x")));
-
         // 断言
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -1053,7 +1069,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用：请求方式为小写，请求头含数字值
         service.testConnection(testReq("http", httpConfig("http://api.example.com/ping", "post",
                 "{\"X-A\":\"1\",\"X-B\":2}", "{\"q\":1}")));
-
         // 断言：HTTP 执行器收到的地址、方式、请求头、请求体，且不触达 JDBC 管理器
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, String>> headers = ArgumentCaptor.forClass(Map.class);
@@ -1070,7 +1085,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用：HTTP 数据源的请求头 Accept 允许文本（同 AjHttpExecutor#acceptsText，数据集取数用同一判断）
         service.testConnection(testReq("http", httpConfig("http://api.example.com/text", "GET",
                 "{\"accept\":\"text/html\"}", "")));
-
         // 断言：按 String 接收响应体，不按 Object 接收
         verify(httpExecutor).execute(eq("http://api.example.com/text"), eq("GET"),
                 eq(Collections.singletonMap("accept", "text/html")), eq(""), eq(String.class));
@@ -1086,7 +1100,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 "{\"Accept\":\"application/json\"}", "")));
         service.testConnection(testReq("elasticsearch_sql", httpConfig("http://api.example.com/_sql", "POST",
                 "{\"Accept\":\"text/plain\"}", "{\"query\":\"select 1\"}")));
-
         // 断言：都同源按 Object 接收
         verify(httpExecutor).execute(eq("http://api.example.com/a"), eq("GET"), any(), eq(""));
         verify(httpExecutor).execute(eq("http://api.example.com/b"), eq("GET"), any(), eq(""));
@@ -1155,7 +1168,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AjJdbcConnectionConfig config = queryJdbcConfig(mapper.selectById(id));
-
         // 断言：已保存的配置交给 JDBC 执行器，不触达其他执行器
         assertEquals("mysql", config.getSourceType());
         assertEquals(MYSQL_DRIVER, config.getDriverName());
@@ -1170,19 +1182,26 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 准备参数：配置带口令，连接串首尾有空白
         AjDataSourceDO stored = new AjDataSourceDO().setType("mysql")
                 .setConfig(jdbcConfig(" " + MYSQL_URL + " ", "root", "stored-pass"));
-        // 调用，并断言：口令取配置中的值，连接串去除首尾空白
-        assertEquals("stored-pass", queryJdbcConfig(stored).getPassword());
+
+        // 调用
+        String result = queryJdbcConfig(stored).getPassword();
+        // 断言：口令取配置中的值，连接串去除首尾空白
+        assertEquals("stored-pass", result);
         assertEquals(MYSQL_URL, queryJdbcConfig(stored).getJdbcUrl());
 
-        // 调用，并断言：配置里没有 password 键时口令为 null
+        // 准备参数：配置里没有 password 键
         AjDataSourceDO noPwd = new AjDataSourceDO().setType("mysql").setConfig(jdbcConfig(MYSQL_URL, "root", null));
-        assertNull(queryJdbcConfig(noPwd).getPassword());
+
+        // 调用
+        String noPwdResult = queryJdbcConfig(noPwd).getPassword();
+        // 断言：口令为 null
+        assertNull(noPwdResult);
     }
 
     @Test
     public void testQuery_storedConfigNotValidatedLikeSave() {
         // 已保存的配置按取数时的规则读取，不按保存时的规则校验：配置为空、缺必填项时照常交给执行器，由执行器在连接时报错
-        // 调用，并断言：JDBC、HTTP 的空配置都交给执行器，且不经过保存时的校验
+        // JDBC、HTTP 的空配置都交给执行器，且不经过保存时的校验
         assertTrue(queryConfig(jdbcManager, new AjDataSourceDO().setType("mysql").setConfig("")).isEmpty());
         assertTrue(queryConfig(httpExecutor, new AjDataSourceDO().setType("http").setConfig("{}")).isEmpty());
         verify(jdbcManager, never()).validateConfig(any(), any());
@@ -1214,7 +1233,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AjHttpRequestConfig config = AjHttpRequestConfig.of(queryConfig(httpExecutor, mapper.selectById(id)));
-
         // 断言
         assertEquals("http://api.example.com/data", config.getApiUrl());
         assertEquals("POST", config.getMethod());
@@ -1234,7 +1252,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         service.query(AjDataSourceTypeEnum.HTTP, config, query);
-
         // 断言：编号为 null，配置、请求原样传入；没有读取字典
         verify(httpExecutor).query(isNull(), eq(AjDataSourceTypeEnum.HTTP), same(config), same(query));
         verify(dictDataApi, never()).getDictDataList(any());
@@ -1283,7 +1300,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testTestConnection_mongodb() {
         // 调用：连接地址不带账号，账号、口令单独填写
         service.testConnection(testReq("mongodb", mongoConfig(" mongodb://127.0.0.1:27017/?authSource=admin ", "report", "reader", "p")));
-
         // 断言：传给 MongoDB 执行器的配置；toString 不输出连接地址、口令
         ArgumentCaptor<AjMongoConnectionConfig> captor = ArgumentCaptor.forClass(AjMongoConnectionConfig.class);
         verify(mongoExecutor).testConnection(captor.capture());
@@ -1310,15 +1326,20 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
             assertTrue(ex.getMessage().contains("未安装 MongoDB 驱动"));
             assertServiceExceptionCode(() -> service.createDataSource(saveReq("m1", "mongodb",
                     mongoConfig("mongodb://127.0.0.1:27017", "report", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
+            // 断言
             assertEquals(0, mapper.selectCount());
+
             // 调用，并断言异常：取数时同样提示未安装驱动；类型停用时先报停用（同原先先校验字典，再判断驱动）
             AjDataSourceDO stored = new AjDataSourceDO().setType("mongodb")
                     .setConfig(mongoConfig("mongodb://127.0.0.1:27017", "report", "", ""));
             assertServiceExceptionCode(() -> query(stored), AJ_DATA_SOURCE_CONNECTION_FAILED);
+            // 断言
             mockTypeDict(dictData("redis", "Redis", CommonStatusEnum.ENABLE));
             assertServiceExceptionCode(() -> query(stored), AJ_DATA_SOURCE_TYPE_DISABLED);
-            // 调用，并断言：其他类型不受影响
+
+            // 调用
             service.testConnection(testReq("redis", redisConfig("10.0.0.2", "6379", "", "")));
+            // 断言：其他类型不受影响
             verify(redisExecutor).testConnection(any());
             verifyNoInteractions(mongoExecutor);
         } finally {
@@ -1330,7 +1351,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testTestConnection_redis() {
         // 调用：库编号为空时为 0，ssl 为空时为 false
         service.testConnection(testReq("redis", redisConfig(" 10.0.0.2 ", "6380", "", "")));
-
         // 断言：传给 Redis 执行器的配置；toString 不输出口令
         ArgumentCaptor<AjRedisConnectionConfig> captor = ArgumentCaptor.forClass(AjRedisConnectionConfig.class);
         verify(redisExecutor).testConnection(captor.capture());
@@ -1367,7 +1387,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testCreate_lenientConfigJson() {
         // 调用：同迁移前 fastjson 1.x API 的宽松解析，连接配置的键不带引号、单引号也可以保存，保存成标准 JSON
         Long id = service.createDataSource(saveReq("r8", "redis", "{host:'localhost',port:6379,database:1,ssl:false}"));
-
         // 断言：取数时解析出同样的配置
         AjRedisConnectionConfig config = AjRedisConnectionConfig.of(queryConfig(redisExecutor, mapper.selectById(id)));
         assertEquals("localhost", config.getHost());
@@ -1377,6 +1396,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 断言：已保存的宽松写法（如从 AJ-Report 迁移来的）取数时同样可以解析
         AjDataSourceDO stored = new AjDataSourceDO().setType("redis").setConfig("{host:'h2',port:6380}");
         assertEquals("h2", AjRedisConnectionConfig.of(queryConfig(redisExecutor, stored)).getHost());
+
         // 调用，并断言异常：宽松写法不放宽结构校验
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r9", "redis", "{host:'h',port:70000}")),
                 AJ_DATA_SOURCE_CONFIG_INVALID);
@@ -1418,7 +1438,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 初始化 SQL 的字典：15 种类型全部启用，名称、顺序取字典
         // 调用
         List<KeyValue<AjDataSourceTypeEnum, String>> list = service.getDataSourceTypeList();
-
         // 断言：类型编码、顺序、名称取字典，且读取了字典
         assertEquals(Arrays.asList("mysql", "oracle", "mssqlserver", "postgresql", "dameng", "openGauss", "Kingbase", "sap_hana",
                 "elasticsearch_sql", "kudu_impala", "jdbc", "http", "tdengine", "mongodb", "redis"), types(list));
@@ -1436,7 +1455,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testTdengineType_jdbcFamilyWithWebSocketDefaultForm() {
         // 调用
         AjDataSourceTypeEnum type = AjDataSourceTypeEnum.of("tdengine");
-
         // 断言：走 JDBC 连接方式；连接表单默认 WebSocket 驱动、taosAdapter 的 6041 端口
         assertSame(AjDataSourceTypeEnum.TDENGINE, type);
         assertTrue(type.isJdbc());
@@ -1454,8 +1472,10 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：字典改为没有数据
         mockTypeDict();
 
-        // 调用，并断言：没有可用类型；新建、取数均按类型未启用拒绝
-        assertTrue(service.getDataSourceTypeList().isEmpty());
+        // 调用
+        boolean result = service.getDataSourceTypeList().isEmpty();
+        // 断言：没有可用类型；新建、取数均按类型未启用拒绝
+        assertTrue(result);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("dictEmpty2", "mysql", jdbcConfig(MYSQL_URL, "root", "p"))), AJ_DATA_SOURCE_TYPE_DISABLED);
         assertServiceExceptionCode(() -> query(mapper.selectById(id)), AJ_DATA_SOURCE_TYPE_DISABLED);
     }
@@ -1491,7 +1511,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<KeyValue<AjDataSourceTypeEnum, String>> list = service.getDataSourceTypeList();
-
         // 断言：只返回启用且在枚举内的类型，顺序、名称取字典
         assertEquals(Arrays.asList("http", "mysql", "dameng"), types(list));
         assertEquals(Arrays.asList("HTTP 接口", "MySQL", "达梦数据库"),
@@ -1504,8 +1523,10 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：字典全部停用
         mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.DISABLE), dictData("http", "HTTP", CommonStatusEnum.DISABLE));
 
-        // 调用，并断言：没有可用类型，新建也被拒绝
-        assertTrue(service.getDataSourceTypeList().isEmpty());
+        // 调用
+        boolean result = service.getDataSourceTypeList().isEmpty();
+        // 断言：没有可用类型，新建也被拒绝
+        assertTrue(result);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("allOff", "mysql", jdbcConfig(MYSQL_URL, "root", "p"))), AJ_DATA_SOURCE_TYPE_DISABLED);
     }
 
@@ -1516,7 +1537,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = createMysql("dictOn", "p");
-
         // 断言
         assertEquals("mysql", mapper.selectById(id).getType());
     }
@@ -1561,6 +1581,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 准备参数：修改名称
         AjDataSourceSaveReqVO reqVO = updateReq(id, jdbcConfig(MYSQL_URL, "root", ""));
         reqVO.setName("改名");
+
         // 调用，并断言异常：类型停用时不能修改
         assertServiceExceptionCode(() -> service.updateDataSource(reqVO), AJ_DATA_SOURCE_TYPE_DISABLED);
 
@@ -1581,12 +1602,14 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：类型停用时不调用驱动
         assertServiceExceptionCode(() -> service.testConnection(jdbcReq), AJ_DATA_SOURCE_TYPE_DISABLED);
+        // 断言
         verify(jdbcManager, never()).testConnection(any());
 
         // 启用的类型照常测试
         AjDataSourceTestReqVO httpReq = new AjDataSourceTestReqVO();
         httpReq.setType("http");
         httpReq.setConfig(httpConfig("http://api.example.com/data", "POST", "{}", "{}"));
+
         // 调用
         service.testConnection(httpReq);
         // 断言
@@ -1603,6 +1626,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 dictData("oracle", "Oracle", CommonStatusEnum.ENABLE));
 
         // 取数时也拒绝：停用的类型不会交给 JDBC 连接池或 HTTP 客户端
+
         // 调用，并断言异常
         assertServiceExceptionCode(() -> query(mapper.selectById(jdbc)), AJ_DATA_SOURCE_TYPE_DISABLED);
         assertServiceExceptionCode(() -> query(mapper.selectById(http)), AJ_DATA_SOURCE_TYPE_DISABLED);
@@ -1626,16 +1650,24 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 .setConfig("{}").setStatus(CommonStatusEnum.ENABLE.getStatus())); // 枚举以外的类型：不在 types 里，不返回
         reset(dictDataApi);
 
-        // 调用，并断言：按状态与类型集合过滤
-        assertEquals(new HashSet<>(Arrays.asList(mysql, http)), ids(service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), ALL_TYPES)));
-        assertEquals(Collections.singleton(http), ids(service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), Collections.singletonList("http"))));
-        assertTrue(service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), Collections.singletonList("postgresql")).isEmpty());
+        // 调用：按状态与类型集合过滤
+        Set<Long> result2 = ids(service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), ALL_TYPES));
+        Set<Long> result = ids(service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), Collections.singletonList("http")));
+        boolean empty = service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), Collections.singletonList("postgresql")).isEmpty();
         // 没有可用类型：直接返回空列表，不查库也不拼 in ()
-        assertTrue(service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), Collections.emptyList()).isEmpty());
-        assertTrue(service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), null).isEmpty());
+        boolean empty2 = service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), Collections.emptyList()).isEmpty();
+        boolean empty3 = service.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), null).isEmpty();
         // 状态由调用方传入：查关闭的只返回关闭的
-        assertEquals(1, service.getDataSourceList(CommonStatusEnum.DISABLE.getStatus(), ALL_TYPES).size());
-        assertEquals("selOff", service.getDataSourceList(CommonStatusEnum.DISABLE.getStatus(), ALL_TYPES).get(0).getCode());
+        int size = service.getDataSourceList(CommonStatusEnum.DISABLE.getStatus(), ALL_TYPES).size();
+        String code = service.getDataSourceList(CommonStatusEnum.DISABLE.getStatus(), ALL_TYPES).get(0).getCode();
+        // 断言
+        assertEquals(new HashSet<>(Arrays.asList(mysql, http)), result2);
+        assertEquals(Collections.singleton(http), result);
+        assertTrue(empty);
+        assertTrue(empty2);
+        assertTrue(empty3);
+        assertEquals(1, size);
+        assertEquals("selOff", code);
         verifyNoInteractions(dictDataApi);
     }
 
@@ -1668,8 +1700,10 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：字典重新启用 mysql
         mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.ENABLE));
 
-        // 调用，并断言
-        assertEquals("p", queryJdbcConfig(mapper.selectById(jdbc)).getPassword());
+        // 调用
+        String result = queryJdbcConfig(mapper.selectById(jdbc)).getPassword();
+        // 断言
+        assertEquals("p", result);
     }
 
     /**

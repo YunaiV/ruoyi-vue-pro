@@ -59,22 +59,22 @@ public class BpmCategoryServiceImpl implements BpmCategoryService {
         bpmCategoryMapper.updateById(updateObj);
     }
 
-    private void validateCategoryNameUnique(BpmCategorySaveReqVO updateReqVO) {
-        BpmCategoryDO category = bpmCategoryMapper.selectByName(updateReqVO.getName());
+    private void validateCategoryNameUnique(BpmCategorySaveReqVO reqVO) {
+        BpmCategoryDO category = bpmCategoryMapper.selectByName(reqVO.getName());
         if (category == null
-                || ObjUtil.equal(category.getId(), updateReqVO.getId())) {
+                || ObjUtil.equal(category.getId(), reqVO.getId())) {
             return;
         }
-        throw exception(CATEGORY_NAME_DUPLICATE, updateReqVO.getName());
+        throw exception(CATEGORY_NAME_DUPLICATE, reqVO.getName());
     }
 
-    private void validateCategoryCodeUnique(BpmCategorySaveReqVO updateReqVO) {
-        BpmCategoryDO category = bpmCategoryMapper.selectByCode(updateReqVO.getCode());
+    private void validateCategoryCodeUnique(BpmCategorySaveReqVO reqVO) {
+        BpmCategoryDO category = bpmCategoryMapper.selectByCode(reqVO.getCode());
         if (category == null
-                || ObjUtil.equal(category.getId(), updateReqVO.getId())) {
+                || ObjUtil.equal(category.getId(), reqVO.getId())) {
             return;
         }
-        throw exception(CATEGORY_CODE_DUPLICATE, updateReqVO.getCode());
+        throw exception(CATEGORY_CODE_DUPLICATE, reqVO.getCode());
     }
 
     @Override

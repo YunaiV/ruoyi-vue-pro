@@ -44,7 +44,7 @@ public class PayRefundController {
     private PayAppService appService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得退款订单")
+    @Operation(summary = "查询退款订单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pay:refund:query')")
     public CommonResult<PayRefundDetailsRespVO> getRefund(@RequestParam("id") Long id) {
@@ -59,15 +59,15 @@ public class PayRefundController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得退款订单分页")
+    @Operation(summary = "查询退款订单分页")
     @PreAuthorize("@ss.hasPermission('pay:refund:query')")
-    public CommonResult<PageResult<PayRefundPageItemRespVO>> getRefundPage(@Valid PayRefundPageReqVO pageVO) {
-        PageResult<PayRefundDO> pageResult = refundService.getRefundPage(pageVO);
+    public CommonResult<PageResult<PayRefundPageItemRespVO>> getRefundPage(@Valid PayRefundPageReqVO pageReqVO) {
+        PageResult<PayRefundDO> pageResult = refundService.getRefundPage(pageReqVO);
         if (CollectionUtil.isEmpty(pageResult.getList())) {
             return success(new PageResult<>(pageResult.getTotal()));
         }
 
-        // 处理应用ID数据
+        // 拼接返回
         Map<Long, PayAppDO> appMap = appService.getAppMap(convertList(pageResult.getList(), PayRefundDO::getAppId));
         return success(PayRefundConvert.INSTANCE.convertPage(pageResult, appMap));
     }

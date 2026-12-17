@@ -1,13 +1,13 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { InfraCategoryApi } from '#/api/infra/demo';
+import type { InfraCategoryRespVO, InfraCategorySaveReqVO } from '#/api/infra/demo';
 
 import { getDictOptions } from '@vben/hooks';
 import { getCategoryList } from '#/api/infra/demo';
 import { handleTree } from '@vben/utils';
 
 /** 新增/修改的表单 */
-export function useFormSchema(): VbenFormSchema[] {
+export function useFormSchema(): VbenFormSchema<InfraCategorySaveReqVO>[] {
   return [
     {
       fieldName: 'id',
@@ -24,11 +24,9 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: {
         allowClear: true,
         api: async () => {
-          const data: Partial<InfraCategoryApi.Category>[] = await getCategoryList({}); // 顶级节点只有编号、名称，所以使用 Partial
-          data.unshift({
-            id: 0,
-            name: '顶级分类',
-          });
+          const data = await getCategoryList({});
+          // 顶级节点只有编号、名称，仅对该虚拟节点做类型断言
+          data.unshift({ id: 0, name: '顶级分类' } as InfraCategoryRespVO);
           return handleTree(data, 'id', 'parentId');
         },
         labelField: 'name',
@@ -67,7 +65,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 /** 列表的字段 */
-export function useGridColumns(): VxeTableGridOptions<InfraCategoryApi.Category>['columns'] {
+export function useGridColumns(): VxeTableGridOptions<InfraCategoryRespVO>['columns'] {
   return [
     {
       field: 'id',

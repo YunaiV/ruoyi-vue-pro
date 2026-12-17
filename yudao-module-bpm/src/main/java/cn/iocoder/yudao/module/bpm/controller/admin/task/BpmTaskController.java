@@ -69,10 +69,10 @@ public class BpmTaskController {
     private DeptApi deptApi;
 
     @GetMapping("/todo-page")
-    @Operation(summary = "获取 Todo 待办任务分页")
+    @Operation(summary = "查询待办任务分页")
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
-    public CommonResult<PageResult<BpmTaskRespVO>> getTaskTodoPage(@Valid BpmTaskPageReqVO pageVO) {
-        PageResult<Task> pageResult = taskQueryService.getTaskTodoPage(getLoginUserId(), pageVO);
+    public CommonResult<PageResult<BpmTaskRespVO>> getTaskTodoPage(@Valid BpmTaskPageReqVO pageReqVO) {
+        PageResult<Task> pageResult = taskQueryService.getTaskTodoPage(getLoginUserId(), pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty());
         }
@@ -88,10 +88,10 @@ public class BpmTaskController {
     }
 
     @GetMapping("/done-page")
-    @Operation(summary = "获取 Done 已办任务分页")
+    @Operation(summary = "查询已办任务分页")
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
-    public CommonResult<PageResult<BpmTaskRespVO>> getTaskDonePage(@Valid BpmTaskPageReqVO pageVO) {
-        PageResult<HistoricTaskInstance> pageResult = taskQueryService.getTaskDonePage(getLoginUserId(), pageVO);
+    public CommonResult<PageResult<BpmTaskRespVO>> getTaskDonePage(@Valid BpmTaskPageReqVO pageReqVO) {
+        PageResult<HistoricTaskInstance> pageResult = taskQueryService.getTaskDonePage(getLoginUserId(), pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty());
         }
@@ -109,10 +109,10 @@ public class BpmTaskController {
     }
 
     @GetMapping("/manager-page")
-    @Operation(summary = "获取全部任务的分页", description = "用于【流程任务】菜单")
+    @Operation(summary = "查询全部任务分页", description = "用于【流程任务】菜单")
     @PreAuthorize("@ss.hasPermission('bpm:task:manager-query')")
-    public CommonResult<PageResult<BpmTaskRespVO>> getTaskManagerPage(@Valid BpmTaskPageReqVO pageVO) {
-        PageResult<HistoricTaskInstance> pageResult = taskQueryService.getTaskPage(getLoginUserId(), pageVO);
+    public CommonResult<PageResult<BpmTaskRespVO>> getTaskManagerPage(@Valid BpmTaskPageReqVO pageReqVO) {
+        PageResult<HistoricTaskInstance> pageResult = taskQueryService.getTaskPage(getLoginUserId(), pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty());
         }
@@ -134,7 +134,7 @@ public class BpmTaskController {
     }
 
     @GetMapping("/list-by-process-instance-id")
-    @Operation(summary = "获得指定流程实例的任务列表", description = "包括完成的、未完成的")
+    @Operation(summary = "查询指定流程实例的任务列表", description = "包括完成的、未完成的")
     @Parameter(name = "processInstanceId", description = "流程实例的编号", required = true)
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<List<BpmTaskRespVO>> getTaskListByProcessInstanceId(
@@ -175,7 +175,7 @@ public class BpmTaskController {
     }
 
     @GetMapping("/list-by-return")
-    @Operation(summary = "获取所有可退回的节点", description = "用于【流程详情】的【退回】按钮")
+    @Operation(summary = "查询所有可退回的节点", description = "用于【流程详情】的【退回】按钮")
     @Parameter(name = "taskId", description = "当前任务ID", required = true)
     @PreAuthorize("@ss.hasPermission('bpm:task:update')")
     public CommonResult<List<BpmTaskRespVO>> getTaskListByReturn(@RequestParam("id") String id) {
@@ -193,10 +193,10 @@ public class BpmTaskController {
     }
 
     @GetMapping("/revision-page")
-    @Operation(summary = "获取退回修改中的任务分页", description = "用于【待办任务】的【待我修改】，当前用户是修改人")
+    @Operation(summary = "查询退回修改中的任务分页", description = "用于【待办任务】的【待我修改】，当前用户是修改人")
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
-    public CommonResult<PageResult<BpmTaskRespVO>> getRevisionTaskPage(@Valid BpmTaskPageReqVO pageVO) {
-        PageResult<Task> pageResult = taskQueryService.getRevisionTaskPage(getLoginUserId(), pageVO);
+    public CommonResult<PageResult<BpmTaskRespVO>> getRevisionTaskPage(@Valid BpmTaskPageReqVO pageReqVO) {
+        PageResult<Task> pageResult = taskQueryService.getRevisionTaskPage(getLoginUserId(), pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }
@@ -243,7 +243,7 @@ public class BpmTaskController {
     }
 
     @PutMapping("/create-sign")
-    @Operation(summary = "加签", description = "before 前加签，after 后加签")
+    @Operation(summary = "加签任务", description = "before 前加签，after 后加签")
     @PreAuthorize("@ss.hasPermission('bpm:task:update')")
     public CommonResult<Boolean> createSignTask(@Valid @RequestBody BpmTaskSignCreateReqVO reqVO) {
         taskUpdateService.createSignTask(getLoginUserId(), reqVO);
@@ -251,7 +251,7 @@ public class BpmTaskController {
     }
 
     @DeleteMapping("/delete-sign")
-    @Operation(summary = "减签")
+    @Operation(summary = "减签任务")
     @PreAuthorize("@ss.hasPermission('bpm:task:update')")
     public CommonResult<Boolean> deleteSignTask(@Valid @RequestBody BpmTaskSignDeleteReqVO reqVO) {
         taskUpdateService.deleteSignTask(getLoginUserId(), reqVO);
@@ -275,7 +275,7 @@ public class BpmTaskController {
     }
 
     @GetMapping("/list-by-parent-task-id")
-    @Operation(summary = "获得指定父级任务的子任务列表") // 目前用于，减签的时候，获得子任务列表
+    @Operation(summary = "查询指定父级任务的子任务列表") // 目前用于，减签的时候，获得子任务列表
     @Parameter(name = "parentTaskId", description = "父级任务编号", required = true)
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<List<BpmTaskRespVO>> getTaskListByParentTaskId(@RequestParam("parentTaskId") String parentTaskId) {
@@ -285,7 +285,7 @@ public class BpmTaskController {
         }
         // 拼接数据
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSetByFlatMap(taskList,
-                user -> Stream.of(NumberUtils.parseLong(user.getAssignee()), NumberUtils.parseLong(user.getOwner()))));
+                task -> Stream.of(NumberUtils.parseLong(task.getAssignee()), NumberUtils.parseLong(task.getOwner()))));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(
                 convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
         return success(BpmTaskConvert.INSTANCE.buildTaskListByParentTaskId(taskList, userMap, deptMap));

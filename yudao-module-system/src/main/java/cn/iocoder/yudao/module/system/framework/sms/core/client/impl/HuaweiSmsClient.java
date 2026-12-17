@@ -65,10 +65,20 @@ public class HuaweiSmsClient extends AbstractSmsClient {
         Assert.isTrue(keys.length == 2, "华为云短信 apiKey 配置格式错误，请配置 为[accessKeyId sender]");
     }
 
+    /**
+     * 获得 AccessKey，即 apiKey 空格前的部分
+     *
+     * @return AccessKey
+     */
     private String getAccessKey() {
         return StrUtil.subBefore(properties.getApiKey(), " ", true);
     }
 
+    /**
+     * 获得签名通道号，即 apiKey 空格后的部分
+     *
+     * @return 签名通道号
+     */
     private String getSender() {
         return StrUtil.subAfter(properties.getApiKey(), " ", true);
     }
@@ -154,6 +164,13 @@ public class HuaweiSmsClient extends AbstractSmsClient {
                 .setAuditStatus(SmsTemplateAuditStatusEnum.SUCCESS.getStatus()).setAuditReason(null);
     }
 
+    /**
+     * 拼接请求体参数，值为空时跳过
+     *
+     * @param body 请求体
+     * @param key 参数名，包含连接符与等号
+     * @param value 参数值
+     */
     private static void appendToBody(StringBuilder body, String key, String value) {
         if (StrUtil.isNotEmpty(value)) {
             body.append(key).append(HttpUtils.encodeUtf8(value));

@@ -78,6 +78,12 @@ public class SmsChannelServiceImpl implements SmsChannelService {
         smsChannelMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验短信渠道是否存在
+     *
+     * @param id 渠道编号
+     * @return 短信渠道
+     */
     private SmsChannelDO validateSmsChannelExists(Long id) {
         SmsChannelDO channel = smsChannelMapper.selectById(id);
         if (channel == null) {

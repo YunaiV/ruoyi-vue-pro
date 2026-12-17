@@ -12,7 +12,7 @@ import javax.validation.Valid;
 public interface LoginLogApi {
 
     /**
-     * 创建登录日志
+     * 新增登录日志
      *
      * @param reqDTO 日志信息
      */

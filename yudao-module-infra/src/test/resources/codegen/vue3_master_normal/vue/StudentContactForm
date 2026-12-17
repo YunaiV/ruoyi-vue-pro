@@ -1,3 +1,65 @@
+<script setup lang="ts">
+import type { FormInstance, FormRules } from 'element-plus'
+import { getIntDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+import { getStudentContactListByStudentId } from '@/api/infra/demo'
+
+const formLoading = ref(false)
+const formData = ref<any[]>([])
+const formRules = reactive<FormRules>({
+  studentId: [{ required: true, message: '学生编号不能为空', trigger: 'blur' }],
+  name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
+  description: [{ required: true, message: '简介不能为空', trigger: 'blur' }],
+  birthday: [{ required: true, message: '出生日期不能为空', trigger: 'blur' }],
+  sex: [{ required: true, message: '性别不能为空', trigger: 'change' }],
+  enabled: [{ required: true, message: '是否有效不能为空', trigger: 'blur' }],
+  avatar: [{ required: true, message: '头像不能为空', trigger: 'blur' }],
+  memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }]
+})
+const formRef = ref<FormInstance>()
+
+/** 加载学生联系人，由主表编辑时和主表一起加载 */
+async function load(studentId: number) {
+  formLoading.value = true
+  try {
+    formData.value = await getStudentContactListByStudentId(studentId)
+  } finally {
+    formLoading.value = false
+  }
+}
+
+/** 添加学生联系人 */
+function handleAdd() {
+  formData.value.push({
+    id: undefined,
+    name: undefined,
+    description: undefined,
+    birthday: undefined,
+    sex: undefined,
+    enabled: undefined,
+    avatar: undefined,
+    video: undefined,
+    memo: undefined
+  })
+}
+
+/** 移除学生联系人 */
+function handleRemove(index: number) {
+  formData.value.splice(index, 1)
+}
+
+/** 校验学生联系人，字段校验不通过时返回 false */
+function validate() {
+  return formRef.value!.validate(() => undefined)
+}
+
+/** 获取学生联系人 */
+function getData() {
+  return formData.value
+}
+
+defineExpose({ load, validate, getData })
+</script>
+
 <template>
   <el-form
     ref="formRef"
@@ -87,7 +149,7 @@
       </el-table-column>
       <el-table-column align="center" fixed="right" label="操作" width="60">
         <template #default="{ $index }">
-          <el-button @click="handleDelete($index)" link>—</el-button>
+          <el-button @click="handleRemove($index)" link>—</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -96,80 +158,3 @@
     <el-button @click="handleAdd" round>+ 添加学生联系人</el-button>
   </el-row>
 </template>
-<script setup lang="ts">
-import { getIntDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
-import type { FormRules } from 'element-plus'
-import { StudentApi } from '@/api/infra/demo'
-
-const props = defineProps<{
-  studentId?: number // 学生编号（主表的关联字段）
-}>()
-const formLoading = ref(false) // 表单的加载中
-const formData = ref<any[]>([])
-const formRules = reactive<FormRules>({
-  studentId: [{ required: true, message: '学生编号不能为空', trigger: 'blur' }],
-  name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
-  description: [{ required: true, message: '简介不能为空', trigger: 'blur' }],
-  birthday: [{ required: true, message: '出生日期不能为空', trigger: 'blur' }],
-  sex: [{ required: true, message: '性别不能为空', trigger: 'change' }],
-  enabled: [{ required: true, message: '是否有效不能为空', trigger: 'blur' }],
-  avatar: [{ required: true, message: '头像不能为空', trigger: 'blur' }],
-  memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }]
-})
-const formRef = ref() // 表单 Ref
-
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-  () => props.studentId,
-  async (val) => {
-    // 1. 重置表单
-    formData.value = []
-    // 2. val 非空，则加载数据
-    if (!val) {
-      return;
-    }
-    try {
-      formLoading.value = true
-      formData.value = await StudentApi.getStudentContactListByStudentId(val)
-    } finally {
-      formLoading.value = false
-    }
-  },
-  { immediate: true }
-)
-
-/** 新增按钮操作 */
-const handleAdd = () => {
-  const row = {
-    id: undefined,
-    studentId: undefined,
-    name: undefined,
-    description: undefined,
-    birthday: undefined,
-    sex: undefined,
-    enabled: undefined,
-    avatar: undefined,
-    video: undefined,
-    memo: undefined
-  }
-  row.studentId = props.studentId as any
-  formData.value.push(row)
-}
-
-/** 删除按钮操作 */
-const handleDelete = (index) => {
-  formData.value.splice(index, 1)
-}
-
-/** 表单校验 */
-const validate = () => {
-  return formRef.value.validate()
-}
-
-/** 表单值 */
-const getData = () => {
-  return formData.value
-}
-
-defineExpose({ validate, getData })
-</script>

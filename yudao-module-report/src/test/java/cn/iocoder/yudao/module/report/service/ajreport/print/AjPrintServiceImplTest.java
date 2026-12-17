@@ -208,7 +208,6 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = printService.createPrint(reqVO);
-
         // 断言：编号由新增生成、版本号取库列默认值 0；备注未传时取库列默认值空串
         assertNotEquals(9999L, id);
         assertNull(row(9999L));
@@ -220,11 +219,11 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_codeUniqueIndexBackstop() {
-        // 准备：已有打印模板
+        // 准备参数：已有打印模板
         printService.createPrint(saveReq("tpl_a", CONTENT));
-
-        // 调用，并断言：并发时越过编码预检查的插入，由同租户未删除编码的唯一索引拒绝
         AjReportDO duplicate = new AjReportDO().setCode("tpl_a").setName("并发").setType(AjReportTypeEnum.PRINT.getType());
+
+        // 调用，并断言异常：并发时越过编码预检查的插入，由同租户未删除编码的唯一索引拒绝
         assertThrows(DuplicateKeyException.class, () -> reportMapper.insert(duplicate));
     }
 
@@ -257,11 +256,12 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_codeDuplicateWithOtherTypes() {
-        // 准备：已有 Excel 报表，打印模板与报表共用一个编码空间
+        // mock 数据：已有 Excel 报表，打印模板与报表共用一个编码空间
         AjReportDO excel = insertExcel("shared_code");
 
-        // 调用，并断言：新建同编码的打印模板被拒，没有多出一行
+        // 调用，并断言异常：新建同编码的打印模板被拒，没有多出一行
         assertServiceException(() -> printService.createPrint(saveReq("shared_code", CONTENT)), AJ_PRINT_CODE_DUPLICATE);
+        // 断言
         assertEquals(AjReportTypeEnum.EXCEL.getType(), reportMapper.selectMetaByCode("shared_code").getType());
         assertExcelUnchanged(excel);
 
@@ -371,13 +371,12 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDelete_revokesShares() {
-        // 准备：一个打印模板，一个不相干的模板
+        // 准备参数：一个打印模板，一个不相干的模板
         Long id = printService.createPrint(saveReq("tpl_a", CONTENT));
         Long other = printService.createPrint(saveReq("tpl_b", CONTENT));
 
         // 调用
         printService.deletePrint(id);
-
         // 断言：删除模板即撤销它的分享（按编码），别的模板不受影响
         verify(shareService).deleteShareListByReportCode("tpl_a");
         verify(shareService, never()).deleteShareListByReportCode("tpl_b");
@@ -603,7 +602,6 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         // 调用：请求里带了其它数据集、未声明的参数、分页参数
         List<JSONObject> result = printService.getPrintData(dataReq(id,
                 "{\"order_list\":{\"orderNo\":\"SO001\",\"pageSize\":1,\"loginUserId\":9},\"other_set\":{\"a\":1}}"));
-
         // 断言：只按模板关联的数据集取数，只带声明过的参数
         assertEquals(rows, result);
         Map<String, Object> expected = new LinkedHashMap<>();
@@ -619,7 +617,7 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetPrintData_templateChangedAfterOpen_rejected() {
-        // 准备：预览页 A 打开了关联 order_list 的模板（版本 0），按订单号筛选
+        // 准备参数：预览页 A 打开了关联 order_list 的模板（版本 0），按订单号筛选
         Long id = createBound("tpl_a", "order_list");
         mockDataSetByCode("order_list", "orderNo");
         mockDataSetByCode("customer_list", "orderNo");
@@ -630,12 +628,13 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         designReq.setSetCode("customer_list");
         assertEquals(1, printService.designPrint(designReq));
 
-        // 调用，并断言：A 带旧版本号取数，拒绝，不用旧版式、丢掉筛选去取新数据集
+        // 调用，并断言异常：A 带旧版本号取数，拒绝，不用旧版式、丢掉筛选去取新数据集
         assertServiceException(() -> printService.getPrintData(stale), AJ_PRINT_DATA_VERSION_CHANGED);
-        // 调用，并断言：比库里新的版本号同样拒绝
+        // 调用，并断言异常：比库里新的版本号同样拒绝
         AjPrintDataReqVO ahead = dataReq(id, null);
         ahead.setVersion(9);
         assertServiceException(() -> printService.getPrintData(ahead), AJ_PRINT_DATA_VERSION_CHANGED);
+        // 断言
         verify(dataSetService, never()).getDataSetDataPage(anyString(), any());
 
         // 调用：重新打开（带新版本号）按新关联取数；同一版本反复取数照常
@@ -677,7 +676,7 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testOtherTypeReport_treatedAsNotExists() {
-        // 准备：一张 Excel 报表（带内容、数据集登记），拿它的编号、编码调用全部打印接口
+        // mock 数据：一张 Excel 报表（带内容、数据集登记），拿它的编号、编码调用全部打印接口
         AjReportDO excel = insertExcel("xls_a");
         Long id = excel.getId();
         AjPrintSaveReqVO updateReq = saveReq("xls_a", CONTENT);
@@ -690,7 +689,7 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         copyReq.setName("副本");
         mockDataSetByCode("s1", "p");
 
-        // 调用，并断言：按编号的接口都按不存在
+        // 按编号的接口都按不存在
         assertNull(printService.getPrint(id));
         assertServiceException(() -> printService.updatePrint(updateReq), AJ_PRINT_NOT_EXISTS);
         AjPrintDesignReqVO designReq = designReq(id, CONTENT, 0);
@@ -722,8 +721,9 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         reqVO.setSetCode("order_list");
         Long id = printService.createPrint(reqVO);
 
-        // 调用，并断言：按编号取到完整的模板（版式、关联的数据集、版本号）
+        // 调用
         AjPrintRespVO result = printService.getPrintForShare(id);
+        // 断言：按编号取到完整的模板（版式、关联的数据集、版本号）
         assertEquals(id, result.getId());
         assertEquals("tpl_a", result.getCode());
         assertEquals(CONTENT, result.getContent());
@@ -745,12 +745,17 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         Long newId = createBound("tpl_a", "order_list");
         assertNotEquals(oldId, newId);
 
-        // 调用，并断言：令牌里确认的旧编号读不到新模板，也不会用它关联的数据集取数
-        assertNull(printService.getPrintForShare(oldId));
+        // 调用：令牌里确认的旧编号、新编号分别读取
+        AjPrintRespVO oldPrint = printService.getPrintForShare(oldId);
+        AjPrintRespVO newPrint = printService.getPrintForShare(newId);
+        // 断言：旧编号读不到新模板，新编号才读得到
+        assertNull(oldPrint);
+        assertEquals(newId, newPrint.getId());
+
+        // 调用，并断言异常：旧编号取数
         assertServiceException(() -> printService.getPrintDataForShare(oldId, null), AJ_PRINT_NOT_EXISTS);
+        // 断言：不会用它关联的数据集取数
         verifyNoInteractions(dataSetService);
-        // 新编号才读得到
-        assertEquals(newId, printService.getPrintForShare(newId).getId());
     }
 
     @Test
@@ -760,9 +765,14 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         mockDataSetByCode("order_list", "orderNo");
         printService.deletePrint(id);
 
-        // 调用，并断言：按编号的匿名读取返回 null，取数得到打印模板不存在，且不取数
-        assertNull(printService.getPrintForShare(id));
+        // 调用
+        AjPrintRespVO print = printService.getPrintForShare(id);
+        // 断言：按编号的匿名读取返回 null
+        assertNull(print);
+
+        // 调用，并断言异常：取数得到打印模板不存在
         assertServiceException(() -> printService.getPrintDataForShare(id, null), AJ_PRINT_NOT_EXISTS);
+        // 断言：不取数
         verify(dataSetService, never()).getDataSetDataPage(anyString(), any());
     }
 
@@ -929,8 +939,9 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
                 reportMapper.insert(excel);
                 Long printId = printService.createPrint(saveReq("tpl_a", CONTENT));
 
-                // 调用，并断言：打印分页只看得到打印模板
+                // 调用
                 PageResult<AjReportRespVO> page = printService.getPrintPage(new AjReportPageReqVO());
+                // 断言：打印分页只看得到打印模板
                 assertEquals(1, page.getTotal());
                 assertEquals(printId, page.getList().get(0).getId());
             });
@@ -938,7 +949,7 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
         @Test
         public void testCrossTenantNotVisible() {
-            // 准备：原租户的模板关联了数据集
+            // 准备参数：原租户的模板关联了数据集
             AjPrintSaveReqVO createReq = saveReq("tpl_a", CONTENT);
             createReq.setSetCode("order_list");
             Long id = TenantUtils.execute(TENANT_ID, () -> printService.createPrint(createReq));

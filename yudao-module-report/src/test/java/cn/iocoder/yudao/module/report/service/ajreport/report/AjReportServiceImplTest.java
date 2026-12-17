@@ -199,7 +199,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     public void testCreateReport_success() {
         // 调用
         Long id = reportService.createReport(newSaveReq("sales", SCREEN), SCREEN_TYPES);
-
         // 断言：字段正确落库；刚创建没有设计内容，版本 0，下载次数 0，可见范围默认全部
         AjReportDO report = selectFull(id);
         assertEquals("sales", report.getCode());
@@ -223,7 +222,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = reportService.createReport(reqVO, SCREEN_TYPES);
-
         // 断言：保持请求中的关闭状态
         assertEquals(CommonStatusEnum.DISABLE.getStatus(), reportMapper.selectMetaById(id, ALL_TYPES).getStatus());
     }
@@ -237,6 +235,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
                 AJ_REPORT_TYPE_NOT_SUPPORTED, PRINT);
         assertServiceException(() -> reportService.createReport(newSaveReq("a", EXCEL), PRINT_TYPES),
                 AJ_REPORT_TYPE_NOT_SUPPORTED, EXCEL);
+        // 断言
         assertEquals(0, countRows("a", false));
         // 各自的功能域内可以创建
         assertNotNull(reportService.createReport(newSaveReq("a", WORD), DOCUMENT_TYPES));
@@ -247,6 +246,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     public void testCreateReport_codeDuplicate() {
         // mock 数据：通过 Service 创建报表 sales
         reportService.createReport(newSaveReq("sales", SCREEN), ALL_TYPES);
+
         // 调用，并断言异常：编码重复（类型不同、打印模板与报表共用编码空间，也算重复）
         assertServiceException(() -> reportService.createReport(newSaveReq("sales", EXCEL), ALL_TYPES), AJ_REPORT_CODE_DUPLICATE);
         assertServiceException(() -> reportService.createReport(newSaveReq("sales", PRINT), PRINT_TYPES), AJ_REPORT_CODE_DUPLICATE);
@@ -296,6 +296,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：与其它模块一样不转换，唯一索引的异常原样抛出，不会插入第二行
         assertThrows(DuplicateKeyException.class, () -> reportService.createReport(newSaveReq("sales", SCREEN), ALL_TYPES));
+        // 断言
         assertEquals(1, countRows("sales", false));
     }
 
@@ -308,7 +309,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = reportService.createReport(reqVO, SCREEN_TYPES);
-
         // 断言：编号由新增生成，版本号取库列默认值 0
         assertNotEquals(99999L, id);
         assertEquals(0, selectFull(id).getVersion());
@@ -316,8 +316,9 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveReqVO_validation() {
-        // 调用，并断言：按请求 VO 的字段约束校验（编码长度、状态与类型取值）
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+        // 按请求 VO 的字段约束校验（编码长度、状态与类型取值）
         assertTrue(validator.validate(newSaveReq(StrUtil.repeat('a', 50), SCREEN)).isEmpty());
         assertFalse(validator.validate(newSaveReq(StrUtil.repeat('a', 51), SCREEN)).isEmpty());
         assertFalse(validator.validate(newSaveReq("", SCREEN)).isEmpty());
@@ -364,7 +365,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         reportService.updateReport(reqVO, SCREEN_TYPES);
-
         // 断言：字段已更新，版本加 1；传空串的清空，没传（null）的不更新；设计内容、数据集登记不被基本信息的修改动到
         AjReportDO report = selectFull(id);
         assertEquals("新名称", report.getName());
@@ -388,6 +388,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         Long id = reportService.createReport(newSaveReq("sales", SCREEN), ALL_TYPES);
         // 准备参数
         AjReportSaveReqVO reqVO = newUpdateReq(id, "sales", SCREEN, 0);
+
         // 调用：先成功修改一次
         reportService.updateReport(reqVO, ALL_TYPES); // 版本变为 1
 
@@ -405,8 +406,8 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 场景一：校验之后、更新之前，别人保存了设计（版本变成 1）：重读读得到，版本冲突
         Long id1 = reportService.createReport(newSaveReq("conflict", SCREEN), ALL_TYPES);
         replaceMapper((proxy, method, args) -> {
-            if ("updateByIdAndVersion".equals(method.getName())) {
-                reportMapper.updateByIdAndVersion(new AjReportDO().setName("别人改的"), id1, ALL_TYPES, 0);
+            if ("updateByIdAndTypesAndVersion".equals(method.getName())) {
+                reportMapper.updateByIdAndTypesAndVersion(id1, ALL_TYPES, 0, new AjReportDO().setName("别人改的"));
             }
             return invokeReal(method, args);
         });
@@ -417,7 +418,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 场景二：校验之后、更新之前，别人删除了报表：重读读不到，按不存在处理，不是版本冲突
         Long id2 = reportService.createReport(newSaveReq("gone", SCREEN), ALL_TYPES);
         replaceMapper((proxy, method, args) -> {
-            if ("updateByIdAndVersion".equals(method.getName())) {
+            if ("updateByIdAndTypesAndVersion".equals(method.getName())) {
                 reportMapper.deleteByIdAndTypes(id2, ALL_TYPES);
             }
             return invokeReal(method, args);
@@ -432,6 +433,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         Long id = reportService.createReport(newSaveReq("sales", SCREEN), ALL_TYPES);
         // 准备参数：版本号为空
         AjReportSaveReqVO reqVO = newUpdateReq(id, "sales", SCREEN, null);
+
         // 调用，并断言异常
         assertServiceException(() -> reportService.updateReport(reqVO, ALL_TYPES), AJ_REPORT_VERSION_REQUIRED);
     }
@@ -440,6 +442,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     public void testUpdateReport_codeAndTypeImmutable() {
         // mock 数据
         Long id = reportService.createReport(newSaveReq("sales", SCREEN), ALL_TYPES);
+
         // 调用，并断言异常：修改编码、修改类型均不允许
         assertServiceException(() -> reportService.updateReport(newUpdateReq(id, "sales2", SCREEN, 0), ALL_TYPES),
                 AJ_REPORT_IMMUTABLE);
@@ -462,11 +465,13 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     public void testUpdateReport_wrongTypesNotExists() {
         // mock 数据：大屏报表
         Long id = reportService.createReport(newSaveReq("sales", SCREEN), ALL_TYPES);
+
         // 调用，并断言异常：从别的功能域（文档域、打印域）操作它，按不存在处理，不改动数据
         assertServiceException(() -> reportService.updateReport(newUpdateReq(id, "sales", SCREEN, 0), DOCUMENT_TYPES),
                 AJ_REPORT_NOT_EXISTS);
         assertServiceException(() -> reportService.updateReport(newUpdateReq(id, "sales", SCREEN, 0), PRINT_TYPES),
                 AJ_REPORT_NOT_EXISTS);
+        // 断言
         assertEquals(0, reportMapper.selectMetaById(id, ALL_TYPES).getVersion());
     }
 
@@ -475,6 +480,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // mock 数据：创建后删除
         Long id = reportService.createReport(newSaveReq("sales", SCREEN), ALL_TYPES);
         reportService.deleteReport(id, ALL_TYPES);
+
         // 调用，并断言异常：已删除的报表按不存在处理，不是版本冲突
         assertServiceException(() -> reportService.updateReport(newUpdateReq(id, "sales", SCREEN, 0), ALL_TYPES),
                 AJ_REPORT_NOT_EXISTS);
@@ -491,7 +497,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Integer newVersion = reportService.updateReportContent(id, EXCEL, 0, updateObj);
-
         // 断言：返回新版本号，内容、数据集登记落库，版本加一，基本信息不动
         assertEquals(1, newVersion);
         AjReportDO report = selectFull(id);
@@ -501,6 +506,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         assertEquals("{\"a,b\":{}}", report.getSetParam());
         assertEquals("销售大屏", report.getName());
         assertEquals("xls", report.getCode());
+
         // 调用：带返回的版本号继续保存
         assertEquals(2, reportService.updateReportContent(id, EXCEL, 1, new AjReportDO().setContent("{\"sheet\":2}")));
         assertEquals("{\"sheet\":2}", selectFull(id).getContent());
@@ -536,6 +542,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     public void testUpdateReportContent_notExistsVsConflict_distinguished() {
         // mock 数据：大屏报表
         Long id = reportService.createReport(newSaveReq("scr", SCREEN), ALL_TYPES);
+
         // 调用，并断言异常：类型不符、不存在的编号：按不存在处理，不是版本冲突
         assertServiceException(() -> reportService.updateReportContent(id, EXCEL, 0, new AjReportDO().setContent("x")),
                 AJ_REPORT_NOT_EXISTS);
@@ -557,6 +564,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
             tooLong.add(StrUtil.repeat('s', 28) + i); // 每项 30 字符，加引号、逗号约 33，合计超过 2048
         }
         assertTrue(JsonUtils.toJsonString(tooLong).length() > 2048);
+
         // 调用，并断言异常：应用层不校验长度，数据库报错原样抛出，不截断、不吞掉
         assertThrows(DataIntegrityViolationException.class, () -> reportService.updateReportContent(id, EXCEL, 0,
                 new AjReportDO().setContent("{\"sheet\":1}").setSetCodes(tooLong)));
@@ -587,7 +595,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         reportService.deleteReport(report.getId(), SCREEN_TYPES);
-
         // 断言：报表（连同设计内容）逻辑删除：各读方法都查不到，行仍在
         assertNull(reportMapper.selectById(report.getId()));
         assertNull(reportService.getReport(report.getId(), ALL_TYPES));
@@ -623,7 +630,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         reportService.deleteReport(excel.getId(), DOCUMENT_TYPES);
         reportService.deleteReport(word.getId(), DOCUMENT_TYPES);
         reportService.deleteReport(print.getId(), PRINT_TYPES);
-
         // 断言
         assertEquals(0, reportMapper.selectCount());
         assertNull(shareMapper.selectByCode("e1"));
@@ -639,7 +645,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 调用：删除报表后用同编码、同类型重建
         reportService.deleteReport(report.getId(), ALL_TYPES);
         Long newId = reportService.createReport(newSaveReq("same", SCREEN), ALL_TYPES);
-
         // 断言：新旧报表并存；旧设计内容不会带到新报表上
         assertNotEquals(report.getId(), newId);
         assertEquals(1, countRows("same", true));
@@ -726,6 +731,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     public void testDeleteReport_twice() {
         // mock 数据
         AjReportDO report = insertReport(reportMapper, "twice", SCREEN);
+
         // 调用
         reportService.deleteReport(report.getId(), ALL_TYPES);
         // 调用，并断言异常：重复删除按不存在处理
@@ -749,7 +755,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
             reportService.deleteReportList(Collections.<Long>emptyList(), ALL_TYPES);
             reportService.deleteReportList(null, ALL_TYPES);
         }
-
         // 断言：两个报表逻辑删除、分享撤销，保留的报表及其分享不受影响
         assertNull(reportMapper.selectById(r1.getId()));
         assertNull(reportMapper.selectById(r2.getId()));
@@ -808,7 +813,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long newId = reportService.copyReport(newCopyReq(source.getId(), "copy1"), SCREEN_TYPES);
-
         // 断言：code、name 取请求；其它列随源行带过去；版本号重置为 0
         AjReportDO copy = selectFull(newId);
         assertNotEquals(source.getId(), newId);
@@ -857,7 +861,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 调用
         Long excelCopyId = reportService.copyReport(newCopyReq(excel.getId(), "ecopy"), DOCUMENT_TYPES);
         Long printCopyId = reportService.copyReport(newCopyReq(print.getId(), "pcopy"), PRINT_TYPES);
-
         // 断言：内容随行复制，版本重置，审计字段不沿用
         AjReportDO excelCopy = selectFull(excelCopyId);
         assertEquals(EXCEL, excelCopy.getType());
@@ -890,7 +893,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         Long screenCopyId = reportService.copyReport(newCopyReq(screen.getId(), "u_screen_copy"), ALL_TYPES);
         Long excelCopyId = reportService.copyReport(newCopyReq(excel.getId(), "u_excel_copy"), ALL_TYPES);
         Long wordCopyId = reportService.copyReport(newCopyReq(word.getId(), "u_word_copy"), ALL_TYPES);
-
         // 断言：只复制目录行，内容仍为空，版本 0，默认可见范围全部
         for (Long copyId : Arrays.asList(screenCopyId, excelCopyId, wordCopyId)) {
             AjReportDO copy = selectFull(copyId);
@@ -914,6 +916,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         AjReportDO source = insertReport(reportMapper, "i_src", SCREEN, "{\"dashboard\":{\"title\":\"源\"}}");
         AjReportDO excelSource = insertReport(reportMapper, "i_esrc", EXCEL, "[]");
         insertShare(shareMapper, "is1", "i_src", null, LocalDateTime.now().plusDays(1), "seed");
+
         // 调用：各复制一份副本
         Long copyId = reportService.copyReport(newCopyReq(source.getId(), "i_copy"), ALL_TYPES);
         Long excelCopyId = reportService.copyReport(newCopyReq(excelSource.getId(), "i_ecopy"), ALL_TYPES);
@@ -948,6 +951,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     public void testCopyReport_codeDuplicateAndSourceNotExists() {
         // mock 数据
         AjReportDO source = insertReport(reportMapper, "src", SCREEN);
+
         // 调用，并断言异常：副本编码与源报表重复
         assertServiceException(() -> reportService.copyReport(newCopyReq(source.getId(), "src"), ALL_TYPES),
                 AJ_REPORT_CODE_DUPLICATE);
@@ -957,6 +961,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：源报表不在本功能域的类型里，按不存在处理
         assertServiceException(() -> reportService.copyReport(newCopyReq(source.getId(), "other"), DOCUMENT_TYPES),
                 AJ_REPORT_NOT_EXISTS);
+        // 断言
         assertEquals(0, countRows("other", false));
     }
 
@@ -969,7 +974,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用：副本编码复用已删除报表的编码
         Long newId = reportService.copyReport(newCopyReq(source.getId(), "gone"), ALL_TYPES);
-
         // 断言
         assertEquals(newId, reportService.getReportByCode("gone").getId());
         assertEquals(1, countRows("gone", true));
@@ -980,6 +984,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // mock 数据：创建后删除源报表
         AjReportDO source = insertReport(reportMapper, "src", SCREEN);
         reportService.deleteReport(source.getId(), ALL_TYPES);
+
         // 调用，并断言异常：已删除的源报表按不存在处理
         assertServiceException(() -> reportService.copyReport(newCopyReq(source.getId(), "copy1"), ALL_TYPES),
                 AJ_REPORT_NOT_EXISTS);
@@ -997,6 +1002,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：看不到源报表就不能复制，也不会插入副本
         assertServiceException(() -> reportService.copyReport(newCopyReq(source.getId(), "copy1"), ALL_TYPES),
                 AJ_REPORT_NO_ACCESS);
+        // 断言
         assertEquals(0, countRows("copy1", false));
     }
 
@@ -1010,47 +1016,62 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         AjReportDO report = newReport("code1", SCREEN).setContent("{\"dashboard\":{}}").setSetCodes(Arrays.asList("a", "b"));
         reportMapper.insert(report);
 
-        // 调用，并断言：元数据查询不带设计内容，但类型处理器列正常
+        // 调用
         AjReportDO meta = reportService.getReport(report.getId(), SCREEN_TYPES);
+        // 断言：元数据查询不带设计内容，但类型处理器列正常
         assertEquals("code1", meta.getCode());
         assertNull(meta.getContent());
         assertEquals(Arrays.asList("a", "b"), meta.getSetCodes());
         assertNull(reportService.getReport(report.getId(), DOCUMENT_TYPES)); // 类型不符
         assertNull(reportService.getReport(null, ALL_TYPES));
-        // 调用，并断言：按编码取（不限类型）；空串、null 返回 null
-        assertEquals(report.getId(), reportService.getReportByCode("code1").getId());
-        assertNull(reportService.getReportByCode("code1").getContent());
-        assertNull(reportService.getReportByCode(""));
-        assertNull(reportService.getReportByCode(null));
-        // 调用，并断言：带设计内容的读取受类型限制
-        assertEquals("{\"dashboard\":{}}", reportService.getReportWithContent(report.getId(), SCREEN).getContent());
-        assertNull(reportService.getReportWithContent(report.getId(), EXCEL)); // 类型不符
-        assertNull(reportService.getReportWithContent(null, SCREEN));
-        // 删除后全部取不到
+
+        // 调用：按编码取（不限类型）；空串、null 返回 null
+        Long id = reportService.getReportByCode("code1").getId();
+        String content = reportService.getReportByCode("code1").getContent();
+        AjReportDO reportByCode = reportService.getReportByCode("");
+        AjReportDO reportByCode2 = reportService.getReportByCode(null);
+        // 断言
+        assertEquals(report.getId(), id);
+        assertNull(content);
+        assertNull(reportByCode);
+        assertNull(reportByCode2);
+
+        // 调用：带设计内容的读取受类型限制
+        AjReportDO withContent = reportService.getReportWithContent(report.getId(), SCREEN);
+        AjReportDO typeMismatch = reportService.getReportWithContent(report.getId(), EXCEL);
+        AjReportDO nullId = reportService.getReportWithContent(null, SCREEN);
+        // 断言
+        assertEquals("{\"dashboard\":{}}", withContent.getContent());
+        assertNull(typeMismatch);
+        assertNull(nullId);
+
+        // 调用：删除
         reportService.deleteReport(report.getId(), ALL_TYPES);
+        // 断言：删除后全部取不到
         assertNull(reportService.getReport(report.getId(), ALL_TYPES));
         assertNull(reportService.getReportByCode("code1"));
         assertNull(reportService.getReportWithContent(report.getId(), SCREEN));
     }
 
     @Test
-    public void testIncreaseDownloadCount() {
+    public void testUpdateReportDownloadCountIncr() {
         // mock 数据：大屏报表和 Excel 报表
         AjReportDO report = insertReport(reportMapper, "dl", SCREEN);
         AjReportDO excel = insertReport(reportMapper, "dl_excel", EXCEL);
+
         // 调用：下载两次
-        reportService.increaseDownloadCount("dl");
-        reportService.increaseDownloadCount("dl");
+        reportService.updateReportDownloadCountIncr("dl");
+        reportService.updateReportDownloadCountIncr("dl");
         // 断言：下载次数累加；只对大屏计数
         assertEquals(2L, reportMapper.selectById(report.getId()).getDownloadCount());
-        reportService.increaseDownloadCount("dl_excel");
+        reportService.updateReportDownloadCountIncr("dl_excel");
         assertEquals(0L, reportMapper.selectById(excel.getId()).getDownloadCount());
         // 报表不存在时忽略
-        reportService.increaseDownloadCount("none");
+        reportService.updateReportDownloadCountIncr("none");
     }
 
     @Test
-    public void testIncreaseDownloadCount_notTouchVersionAndUpdateTime() {
+    public void testUpdateReportDownloadCountIncr_notTouchVersionAndUpdateTime() {
         // mock 数据：更新人、更新时间固定为其他用户和过去的时间，下载时如果被刷新就能看出来
         AjReportDO fixed = fixSourceAudit(newReport("dl", SCREEN));
         reportMapper.insert(fixed);
@@ -1061,8 +1082,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         loginAs(2L);
 
         // 调用
-        reportService.increaseDownloadCount("dl");
-
+        reportService.updateReportDownloadCountIncr("dl");
         // 断言：只增加下载次数，不改版本号和更新时间，更新人不变
         AjReportDO after = reportMapper.selectById(id);
         assertEquals(1L, after.getDownloadCount());
@@ -1072,19 +1092,18 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testIncreaseDownloadCount_noConflictWithEditor() {
+    public void testUpdateReportDownloadCountIncr_noConflictWithEditor() {
         // mock 数据
         Long id = reportService.createReport(newSaveReq("dl", SCREEN), ALL_TYPES);
         // 编辑人打开详情拿到版本 0，期间别人下载了两次
         Integer editingVersion = reportService.getReport(id, ALL_TYPES).getVersion();
-        reportService.increaseDownloadCount("dl");
-        reportService.increaseDownloadCount("dl");
+        reportService.updateReportDownloadCountIncr("dl");
+        reportService.updateReportDownloadCountIncr("dl");
 
         // 调用：编辑人带着打开详情时的版本号提交修改
         AjReportSaveReqVO reqVO = newUpdateReq(id, "dl", SCREEN, editingVersion);
         reqVO.setName("编辑后");
         reportService.updateReport(reqVO, ALL_TYPES); // 不冲突
-
         // 断言：修改成功，下载次数不被覆盖，版本只加 1
         AjReportDO report = reportMapper.selectById(id);
         assertEquals("编辑后", report.getName());
@@ -1093,14 +1112,13 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testIncreaseDownloadCount_deletedIgnored() {
+    public void testUpdateReportDownloadCountIncr_deletedIgnored() {
         // mock 数据：创建后删除报表
         AjReportDO report = insertReport(reportMapper, "dl", SCREEN);
         reportService.deleteReport(report.getId(), ALL_TYPES);
 
         // 调用
-        reportService.increaseDownloadCount("dl");
-
+        reportService.updateReportDownloadCountIncr("dl");
         // 断言：已删除报表的下载次数不变
         Long count = new JdbcTemplate(dataSource).queryForObject(
                 "select \"download_count\" from \"report_aj_report\" where \"id\" = ?", Long.class, report.getId());
@@ -1148,33 +1166,51 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
                 AjReportDO deleted = insertReport(reportMapper, "sales_c", SCREEN);
                 reportService.deleteReport(deleted.getId(), ALL_TYPES);
 
-                // 调用，并断言：按编码模糊匹配，已删除的不出现；文档域看不到大屏、打印
+                // 准备参数
                 AjReportPageReqVO reqVO = new AjReportPageReqVO();
                 reqVO.setCode("sales");
+
+                // 调用：按编码模糊匹配，已删除的不出现；文档域看不到大屏、打印
                 PageResult<AjReportDO> page = reportService.getReportPage(reqVO, DOCUMENT_TYPES);
+                // 断言
                 assertEquals(1, page.getTotal());
                 assertEquals("sales_b", page.getList().get(0).getCode());
-                // 调用，并断言：大屏域、全部类型
-                assertEquals(1, reportService.getReportPage(reqVO, SCREEN_TYPES).getTotal());
+
+                // 调用：大屏域、全部类型
+                PageResult<AjReportDO> screenPage = reportService.getReportPage(reqVO, SCREEN_TYPES);
                 page = reportService.getReportPage(reqVO, ALL_TYPES);
+                // 断言
+                assertEquals(1, screenPage.getTotal());
                 assertEquals(3, page.getTotal());
                 page.getList().forEach(item -> assertNull(item.getContent())); // 列表不带设计内容
 
-                // 调用，并断言：再叠加类型过滤；类型过滤不能越出功能域
+                // 准备参数
                 reqVO.setType(SCREEN);
+
+                // 调用：再叠加类型过滤；类型过滤不能越出功能域
                 page = reportService.getReportPage(reqVO, ALL_TYPES);
+                // 断言
                 assertEquals(1, page.getTotal());
                 assertEquals("sales_a", page.getList().get(0).getCode());
                 assertEquals(0, reportService.getReportPage(reqVO, DOCUMENT_TYPES).getTotal());
 
-                // 调用，并断言：按名称模糊匹配
+                // 准备参数
                 reqVO = new AjReportPageReqVO();
                 reqVO.setName("名称-oth");
-                assertEquals(1, reportService.getReportPage(reqVO, ALL_TYPES).getTotal());
-                // 调用，并断言：按作者模糊匹配
+
+                // 调用：按名称模糊匹配
+                Long total = reportService.getReportPage(reqVO, ALL_TYPES).getTotal();
+                // 断言
+                assertEquals(1, total);
+
+                // 准备参数
                 reqVO = new AjReportPageReqVO();
                 reqVO.setAuthor("作");
-                assertEquals(4, reportService.getReportPage(reqVO, ALL_TYPES).getTotal());
+
+                // 调用：按作者模糊匹配
+                Long total2 = reportService.getReportPage(reqVO, ALL_TYPES).getTotal();
+                // 断言
+                assertEquals(4, total2);
             });
             // 其它租户看不到
             TenantUtils.execute(OTHER_TENANT_ID,
@@ -1192,8 +1228,9 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
                 reportMapper.insert(report);
                 Long id = report.getId();
 
-                // 调用，并断言：列表读数据集登记（原样读回），不读设计内容、默认参数、可见范围及名单
+                // 调用
                 AjReportDO item = reportService.getReportPage(new AjReportPageReqVO(), SCREEN_TYPES).getList().get(0);
+                // 断言：列表读数据集登记（原样读回），不读设计内容、默认参数、可见范围及名单
                 assertEquals(id, item.getId());
                 assertEquals("scr", item.getCode());
                 assertEquals(0, item.getVersion());
@@ -1204,8 +1241,10 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
                 assertNull(item.getViewUserIds());
                 assertNull(item.getViewRoleIds());
 
-                // 调用，并断言：元数据（按编号、按编码）不读设计内容，其它列正常，数据集登记原样读回、不被逗号拆开
-                for (AjReportDO meta : Arrays.asList(reportService.getReport(id, SCREEN_TYPES), reportService.getReportByCode("scr"))) {
+                // 调用：元数据（按编号、按编码）
+                List<AjReportDO> metas = Arrays.asList(reportService.getReport(id, SCREEN_TYPES), reportService.getReportByCode("scr"));
+                // 断言：不读设计内容，其它列正常，数据集登记原样读回、不被逗号拆开
+                for (AjReportDO meta : metas) {
                     assertNull(meta.getContent());
                     assertEquals(setCodes, meta.getSetCodes());
                     assertEquals("{\"a\":{}}", meta.getSetParam());
@@ -1213,16 +1252,28 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
                     assertEquals(Arrays.asList(1L, 2L), meta.getViewUserIds());
                     assertEquals(Collections.singletonList(3L), meta.getViewRoleIds());
                 }
-                // 调用，并断言：带内容的读取才有设计内容；类型不符读不到
-                assertEquals("BIG-CONTENT", reportService.getReportWithContent(id, SCREEN).getContent());
-                assertNull(reportService.getReportWithContent(id, EXCEL));
 
-                // 调用，并断言：保存设计时改数据集登记，含逗号、引号的编码原样写入；改成空列表读回空列表
+                // 调用：带内容的读取才有设计内容；类型不符读不到
+                String content = reportService.getReportWithContent(id, SCREEN).getContent();
+                AjReportDO reportWithContent = reportService.getReportWithContent(id, EXCEL);
+                // 断言
+                assertEquals("BIG-CONTENT", content);
+                assertNull(reportWithContent);
+
+                // 准备参数：含逗号、引号的数据集编码
                 List<String> tricky = Arrays.asList("c,d", "e\"f");
-                assertEquals(1, reportService.updateReportContent(id, SCREEN, 0, new AjReportDO().setContent("{}").setSetCodes(tricky)));
+
+                // 调用：保存设计时改数据集登记
+                Integer version = reportService.updateReportContent(id, SCREEN, 0, new AjReportDO().setContent("{}").setSetCodes(tricky));
+                // 断言：原样写入
+                assertEquals(1, version);
                 assertEquals(tricky, reportService.getReport(id, SCREEN_TYPES).getSetCodes());
-                assertEquals(2, reportService.updateReportContent(id, SCREEN, 1,
-                        new AjReportDO().setContent("{}").setSetCodes(Collections.<String>emptyList())));
+
+                // 调用：改成空列表
+                Integer version2 = reportService.updateReportContent(id, SCREEN, 1,
+                        new AjReportDO().setContent("{}").setSetCodes(Collections.<String>emptyList()));
+                // 断言：读回空列表
+                assertEquals(2, version2);
                 assertTrue(reportService.getReport(id, SCREEN_TYPES).getSetCodes().isEmpty());
             });
         }
@@ -1233,18 +1284,22 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
             AjReportDO report = TenantUtils.execute(TENANT_ID, () -> insertReport(reportMapper, "scr", SCREEN, "secret"));
             Long id = report.getId();
 
-            // 调用，并断言：其它租户按编号、按编码都读不到；保存设计、删除按不存在；下载计数不生效
+            // 调用：其它租户按编号、按编码读取
+            List<AjReportDO> others = TenantUtils.execute(OTHER_TENANT_ID, () -> Arrays.asList(reportService.getReport(id, ALL_TYPES),
+                    reportService.getReportByCode("scr"), reportService.getReportWithContent(id, SCREEN)));
+            // 断言：都读不到
+            assertEquals(Arrays.asList(null, null, null), others);
+
+            // 调用，并断言异常：其它租户保存设计、删除按不存在
             TenantUtils.execute(OTHER_TENANT_ID, () -> {
-                assertNull(reportService.getReport(id, ALL_TYPES));
-                assertNull(reportService.getReportByCode("scr"));
-                assertNull(reportService.getReportWithContent(id, SCREEN));
                 assertServiceException(() -> reportService.updateReportContent(id, SCREEN, 0,
                         new AjReportDO().setContent("被覆盖")), AJ_REPORT_NOT_EXISTS);
                 assertServiceException(() -> reportService.deleteReport(id, ALL_TYPES), AJ_REPORT_NOT_EXISTS);
-                reportService.increaseDownloadCount("scr");
             });
 
-            // 断言：原租户的行原封不动
+            // 调用：其它租户增加下载计数
+            TenantUtils.execute(OTHER_TENANT_ID, () -> reportService.updateReportDownloadCountIncr("scr"));
+            // 断言：不生效，原租户的行原封不动
             TenantUtils.execute(TENANT_ID, () -> {
                 AjReportDO after = reportService.getReportWithContent(id, SCREEN);
                 assertEquals("名称-scr", after.getName());
@@ -1256,23 +1311,31 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         @Test
         public void testCode_uniqueWithinTenant_sharedAcrossTenants() {
-            // 调用，并断言：两个租户可以各有一个同编码的报表，互不可见
+            // 准备参数
             Long id1 = TenantUtils.execute(TENANT_ID, () -> insertReport(reportMapper, "same", SCREEN).getId());
             Long id2 = TenantUtils.execute(OTHER_TENANT_ID, () -> insertReport(reportMapper, "same", EXCEL).getId());
-            assertNotEquals(id1, id2);
-            assertEquals(SCREEN, TenantUtils.execute(TENANT_ID, () -> reportService.getReportByCode("same")).getType());
-            assertEquals(EXCEL, TenantUtils.execute(OTHER_TENANT_ID, () -> reportService.getReportByCode("same")).getType());
 
-            // 调用，并断言：同一租户里未删除的编码唯一，由唯一索引保证
+            // 调用：两个租户可以各有一个同编码的报表，互不可见
+            String type = TenantUtils.execute(TENANT_ID, () -> reportService.getReportByCode("same")).getType();
+            String type2 = TenantUtils.execute(OTHER_TENANT_ID, () -> reportService.getReportByCode("same")).getType();
+            // 断言
+            assertNotEquals(id1, id2);
+            assertEquals(SCREEN, type);
+            assertEquals(EXCEL, type2);
+
+            // 调用，并断言异常：同一租户里未删除的编码唯一，由唯一索引保证
             TenantUtils.execute(TENANT_ID, () -> {
                 assertThrows(DuplicateKeyException.class, () -> insertReport(reportMapper, "same", WORD));
-                // 删除后同编码可以重建，重建后旧行仍是已删除
-                reportService.deleteReport(id1, ALL_TYPES);
-                Long recreated = insertReport(reportMapper, "same", WORD).getId();
-                assertNotEquals(id1, recreated);
-                assertEquals(recreated, reportService.getReportByCode("same").getId());
             });
-            // 断言：另一个租户的同编码报表不受影响
+
+            // 调用：删除后同编码重建
+            Long recreated = TenantUtils.execute(TENANT_ID, () -> {
+                reportService.deleteReport(id1, ALL_TYPES);
+                return insertReport(reportMapper, "same", WORD).getId();
+            });
+            // 断言：重建后旧行仍是已删除；另一个租户的同编码报表不受影响
+            assertNotEquals(id1, recreated);
+            assertEquals(recreated, TenantUtils.execute(TENANT_ID, () -> reportService.getReportByCode("same")).getId());
             assertEquals(id2, TenantUtils.execute(OTHER_TENANT_ID, () -> reportService.getReportByCode("same")).getId());
         }
 

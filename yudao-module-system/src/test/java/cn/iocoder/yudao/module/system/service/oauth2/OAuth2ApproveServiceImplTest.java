@@ -48,7 +48,7 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
     private OAuth2ClientService oauth2ClientService;
 
     @Test
-    public void checkForPreApproval_clientAutoApprove() {
+    public void testCheckForPreApproval_clientAutoApprove() {
         // 准备参数
         Long userId = randomLongId();
         Integer userType = randomEle(UserTypeEnum.values()).getValue();
@@ -74,7 +74,7 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void checkForPreApproval_approve() {
+    public void testCheckForPreApproval_approve() {
         // 准备参数
         Long userId = randomLongId();
         Integer userType = randomEle(UserTypeEnum.values()).getValue();
@@ -97,7 +97,7 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void checkForPreApproval_reject() {
+    public void testCheckForPreApproval_reject() {
         // 准备参数
         Long userId = randomLongId();
         Integer userType = randomEle(UserTypeEnum.values()).getValue();
@@ -179,7 +179,6 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
         String clientId = randomString();
         Map<String, Boolean> requestedScopes = new LinkedHashMap<>();
         requestedScopes.put("write", false);
-        // mock 方法
 
         // 调用
         boolean success = oauth2ApproveService.updateAfterApproval(userId, userType, clientId,
@@ -226,7 +225,6 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
         String scope = randomString();
         Boolean approved = randomBoolean();
         LocalDateTime expireTime = LocalDateTime.ofInstant(randomDay(1, 30).toInstant(), ZoneId.systemDefault()).withNano(0);
-        // mock 方法
 
         // 调用
         oauth2ApproveService.saveApprove(userId, userType, clientId,
@@ -254,7 +252,6 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
         String scope = approve.getScope();
         Boolean approved = randomBoolean();
         LocalDateTime expireTime = LocalDateTime.ofInstant(randomDay(1, 30).toInstant(), ZoneId.systemDefault()).withNano(0);
-        // mock 方法
 
         // 调用
         oauth2ApproveService.saveApprove(userId, userType, clientId,

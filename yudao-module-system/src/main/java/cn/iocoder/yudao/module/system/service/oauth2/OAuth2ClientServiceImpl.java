@@ -41,7 +41,9 @@ public class OAuth2ClientServiceImpl implements OAuth2ClientService {
 
     @Override
     public Long createOAuth2Client(OAuth2ClientSaveReqVO createReqVO) {
-        validateClientIdExists(null, createReqVO.getClientId());
+        // 校验 Client 未被占用
+        validateClientIdUnique(null, createReqVO.getClientId());
+
         // 插入
         OAuth2ClientDO client = BeanUtils.toBean(createReqVO, OAuth2ClientDO.class);
         oauth2ClientMapper.insert(client);
@@ -55,7 +57,7 @@ public class OAuth2ClientServiceImpl implements OAuth2ClientService {
         // 校验存在
         validateOAuth2ClientExists(updateReqVO.getId());
         // 校验 Client 未被占用
-        validateClientIdExists(updateReqVO.getId(), updateReqVO.getClientId());
+        validateClientIdUnique(updateReqVO.getId(), updateReqVO.getClientId());
 
         // 更新
         OAuth2ClientDO updateObj = BeanUtils.toBean(updateReqVO, OAuth2ClientDO.class);
@@ -79,14 +81,25 @@ public class OAuth2ClientServiceImpl implements OAuth2ClientService {
         oauth2ClientMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验 OAuth2 客户端存在
+     *
+     * @param id 编号
+     */
     private void validateOAuth2ClientExists(Long id) {
         if (oauth2ClientMapper.selectById(id) == null) {
             throw exception(OAUTH2_CLIENT_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验客户端编号 clientId 未被其它客户端占用
+     *
+     * @param id 当前客户端的编号，新增时为空
+     * @param clientId 客户端编号
+     */
     @VisibleForTesting
-    void validateClientIdExists(Long id, String clientId) {
+    void validateClientIdUnique(Long id, String clientId) {
         OAuth2ClientDO client = oauth2ClientMapper.selectByClientId(clientId);
         if (client == null) {
             return;
@@ -95,7 +108,7 @@ public class OAuth2ClientServiceImpl implements OAuth2ClientService {
         if (id == null) {
             throw exception(OAUTH2_CLIENT_EXISTS);
         }
-        if (!client.getId().equals(id)) {
+        if (ObjUtil.notEqual(client.getId(), id)) {
             throw exception(OAUTH2_CLIENT_EXISTS);
         }
     }

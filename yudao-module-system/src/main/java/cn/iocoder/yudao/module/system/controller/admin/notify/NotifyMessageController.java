@@ -36,7 +36,7 @@ public class NotifyMessageController {
     // ========== 管理所有的站内信 ==========
 
     @GetMapping("/get")
-    @Operation(summary = "获得站内信")
+    @Operation(summary = "查询站内信")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:notify-message:query')")
     public CommonResult<NotifyMessageRespVO> getNotifyMessage(@RequestParam("id") Long id) {
@@ -45,7 +45,7 @@ public class NotifyMessageController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得站内信分页")
+    @Operation(summary = "查询站内信分页")
     @PreAuthorize("@ss.hasPermission('system:notify-message:query')")
     public CommonResult<PageResult<NotifyMessageRespVO>> getNotifyMessagePage(@Valid NotifyMessagePageReqVO pageVO) {
         PageResult<NotifyMessageDO> pageResult = notifyMessageService.getNotifyMessagePage(pageVO);
@@ -55,7 +55,7 @@ public class NotifyMessageController {
     // ========== 查看自己的站内信 ==========
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得我的站内信分页")
+    @Operation(summary = "查询我的站内信分页")
     public CommonResult<PageResult<NotifyMessageRespVO>> getMyNotifyMessagePage(@Valid NotifyMessageMyPageReqVO pageVO) {
         PageResult<NotifyMessageDO> pageResult = notifyMessageService.getMyNotifyMessagePage(pageVO,
                 getLoginUserId(), UserTypeEnum.ADMIN.getValue());
@@ -78,8 +78,8 @@ public class NotifyMessageController {
     }
 
     @GetMapping("/get-unread-list")
-    @Operation(summary = "获取当前用户的最新站内信列表，默认 10 条")
-    @Parameter(name = "size", description = "10")
+    @Operation(summary = "查询当前用户的最新未读站内信列表，默认 10 条")
+    @Parameter(name = "size", description = "数量", example = "10")
     public CommonResult<List<NotifyMessageRespVO>> getUnreadNotifyMessageList(
             @RequestParam(name = "size", defaultValue = "10") Integer size) {
         List<NotifyMessageDO> list = notifyMessageService.getUnreadNotifyMessageList(
@@ -88,7 +88,7 @@ public class NotifyMessageController {
     }
 
     @GetMapping("/get-unread-count")
-    @Operation(summary = "获得当前用户的未读站内信数量")
+    @Operation(summary = "查询当前用户的未读站内信数量")
     @ApiAccessLog(enable = false) // 由于前端会不断轮询该接口，记录日志没有意义
     public CommonResult<Long> getUnreadNotifyMessageCount() {
         return success(notifyMessageService.getUnreadNotifyMessageCount(

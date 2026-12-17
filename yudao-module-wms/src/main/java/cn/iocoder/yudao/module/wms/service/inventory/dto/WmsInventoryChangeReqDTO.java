@@ -50,6 +50,8 @@ public class WmsInventoryChangeReqDTO {
         private Long warehouseId;
         /**
          * 变更数量
+         *
+         * 正数增加库存，负数扣减库存
          */
         private BigDecimal quantity;
 
@@ -61,6 +63,8 @@ public class WmsInventoryChangeReqDTO {
         private BigDecimal price;
         /**
          * 库存变化金额
+         *
+         * 与变更数量同方向，由调用方计算后传入
          */
         private BigDecimal totalPrice;
         /**

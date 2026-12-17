@@ -66,7 +66,7 @@ public class NoticeServiceImpl implements NoticeService {
     }
 
     @VisibleForTesting
-    public void validateNoticeExists(Long id) {
+    void validateNoticeExists(Long id) {
         if (id == null) {
             return;
         }

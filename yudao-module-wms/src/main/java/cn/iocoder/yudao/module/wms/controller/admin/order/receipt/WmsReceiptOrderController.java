@@ -71,7 +71,7 @@ public class WmsReceiptOrderController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建入库单")
+    @Operation(summary = "新增入库单")
     @PreAuthorize("@ss.hasPermission('wms:receipt-order:create')")
     public CommonResult<Long> createReceiptOrder(@Valid @RequestBody WmsReceiptOrderSaveReqVO createReqVO) {
         return success(receiptOrderService.createReceiptOrder(createReqVO));
@@ -95,7 +95,7 @@ public class WmsReceiptOrderController {
     }
 
     @PutMapping("/complete")
-    @Operation(summary = "完成入库")
+    @Operation(summary = "完成入库单")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('wms:receipt-order:complete')")
     public CommonResult<Boolean> completeReceiptOrder(@RequestParam("id") Long id) {
@@ -113,7 +113,7 @@ public class WmsReceiptOrderController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得入库单")
+    @Operation(summary = "查询入库单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:receipt-order:query')")
     public CommonResult<WmsReceiptOrderRespVO> getReceiptOrder(@RequestParam("id") Long id) {
@@ -130,7 +130,7 @@ public class WmsReceiptOrderController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得入库单分页")
+    @Operation(summary = "查询入库单分页")
     @PreAuthorize("@ss.hasPermission('wms:receipt-order:query')")
     public CommonResult<PageResult<WmsReceiptOrderRespVO>> getReceiptOrderPage(@Valid WmsReceiptOrderPageReqVO pageReqVO) {
         PageResult<WmsReceiptOrderDO> pageResult = receiptOrderService.getReceiptOrderPage(pageReqVO);

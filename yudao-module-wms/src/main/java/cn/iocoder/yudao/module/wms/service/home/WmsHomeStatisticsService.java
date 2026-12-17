@@ -14,7 +14,7 @@ import java.util.List;
 public interface WmsHomeStatisticsService {
 
     /**
-     * 获得单据汇总统计
+     * 查询单据汇总统计
      *
      * @param warehouseId 仓库编号
      * @return 单据汇总统计
@@ -22,7 +22,7 @@ public interface WmsHomeStatisticsService {
     List<WmsHomeOrderSummaryRespVO> getOrderSummary(Long warehouseId);
 
     /**
-     * 获得单据趋势，按日期统计入库、出库、移库、盘库单据数量。
+     * 查询单据趋势，按日期统计入库、出库、移库、盘库单据数量。
      *
      * @param days 最近天数，包含今天
      * @param warehouseId 仓库编号，为空时统计全部仓库
@@ -31,7 +31,7 @@ public interface WmsHomeStatisticsService {
     List<WmsHomeOrderTrendRespVO> getOrderTrend(Integer days, Long warehouseId);
 
     /**
-     * 获得库存汇总统计
+     * 查询库存汇总统计
      *
      * @param warehouseId 仓库编号
      * @param goodsLimit 商品排行数量

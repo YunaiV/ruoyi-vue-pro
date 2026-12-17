@@ -15,7 +15,7 @@ import javax.validation.Valid;
 public interface PayDemoOrderService {
 
     /**
-     * 创建示例订单
+     * 新增示例订单
      *
      * @param userId      用户编号
      * @param createReqVO 创建信息
@@ -24,7 +24,7 @@ public interface PayDemoOrderService {
     Long createDemoOrder(Long userId, @Valid PayDemoOrderCreateReqVO createReqVO);
 
     /**
-     * 获得示例订单
+     * 查询示例订单
      *
      * @param id 编号
      * @return 示例订单
@@ -32,7 +32,7 @@ public interface PayDemoOrderService {
     PayDemoOrderDO getDemoOrder(Long id);
 
     /**
-     * 获得示例订单分页
+     * 查询示例订单分页
      *
      * @param pageReqVO 分页查询
      * @return 示例订单分页

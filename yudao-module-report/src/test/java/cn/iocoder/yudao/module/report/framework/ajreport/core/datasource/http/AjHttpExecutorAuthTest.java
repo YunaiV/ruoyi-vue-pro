@@ -201,7 +201,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         PageResult<JSONObject> result = executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>()));
-
         // 断言：鉴权请求按配置发出
         assertEquals(1, tokenHits.get());
         assertEquals("POST", tokenMethod.get());
@@ -225,7 +224,6 @@ public class AjHttpExecutorAuthTest {
         // 调用
         executor.query(1L, AjDataSourceTypeEnum.HTTP, config,
                 new AjDataSourceQuery().setQuery("{\"q\":\"中文\"}").setParams(new HashMap<>()));
-
         // 断言：鉴权请求同 StringHttpMessageConverter，默认 text/plain;charset=UTF-8
         assertEquals("name=中文-fixture", tokenBody.get());
         assertEquals("text/plain;charset=UTF-8", tokenHeaders.get().getFirst("Content-Type"));
@@ -242,7 +240,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         PageResult<JSONObject> result = executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>()));
-
         // 断言：不发鉴权请求，业务请求同原来
         assertEquals(0, tokenHits.get());
         assertEquals(1, dataHits.get());
@@ -259,7 +256,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>()));
-
         // 断言
         assertEquals(0, tokenHits.get());
         assertEquals(1, dataHits.get());
@@ -273,14 +269,16 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>()));
-
         // 断言
         assertEquals("Bearer fixture-token-2", dataHeaders.get().getFirst("Authorization"));
 
-        // 调用，并断言：下标越界时按没有找到令牌，不发业务请求
+        // 准备参数：令牌路径下标越界
         config.getJSONObject("auth").put("tokenPath", "data.list[5].token");
+
+        // 调用，并断言异常：按没有找到令牌
         assertServiceExceptionCode(() -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言：不发业务请求
         assertEquals(1, dataHits.get());
     }
 
@@ -289,7 +287,7 @@ public class AjHttpExecutorAuthTest {
         // 准备参数：鉴权接口返回 401
         JSONObject config = buildConfig(base + "/data", "", "/token401");
 
-        // 调用，并断言：鉴权失败，提示不带鉴权响应的内容
+        // 调用，并断言异常：鉴权失败，提示不带鉴权响应的内容
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
@@ -304,11 +302,12 @@ public class AjHttpExecutorAuthTest {
         // 准备参数：鉴权响应里没有令牌
         JSONObject config = buildConfig(base + "/data", "", "/tokenMissing");
 
-        // 调用，并断言
+        // 调用，并断言异常
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
+        // 断言
         assertEquals(0, dataHits.get());
     }
 
@@ -317,11 +316,12 @@ public class AjHttpExecutorAuthTest {
         // 准备参数：鉴权响应不是 JSON
         JSONObject config = buildConfig(base + "/data", "", "/tokenText");
 
-        // 调用，并断言
+        // 调用，并断言异常
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
+        // 断言
         assertEquals(0, dataHits.get());
     }
 
@@ -335,7 +335,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(params));
-
         // 断言：鉴权请求不替换参数，原样按配置发出
         assertEquals("{\"appSecret\":\"fixture-secret\"}", tokenBody.get());
         assertEquals("fixture-key", tokenHeaders.get().getFirst("X-App-Key"));
@@ -353,7 +352,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         executor.query(null, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>()));
-
         // 断言
         assertEquals(0, tokenHits.get());
         assertEquals(1, dataHits.get());
@@ -367,9 +365,10 @@ public class AjHttpExecutorAuthTest {
         Map<String, Object> params = new HashMap<>();
         params.put("host", "127.0.0.1:" + server.getAddress().getPort());
 
-        // 调用，并断言：不发鉴权请求、业务请求
+        // 调用，并断言异常：不发鉴权请求、业务请求
         assertServiceExceptionCode(() -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(params)),
                 AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 断言
         assertEquals(0, tokenHits.get());
         assertEquals(0, dataHits.get());
     }
@@ -383,11 +382,12 @@ public class AjHttpExecutorAuthTest {
             config.getJSONObject("auth").put("method", item[0]);
             config.getJSONObject("auth").put("apiUrl", base + item[1]);
 
-            // 调用，并断言：鉴权失败，鉴权密钥不发往其他地址，不发业务请求
+            // 调用，并断言异常：鉴权失败，鉴权密钥不发往其他地址，不发业务请求
             ServiceException ex = assertServiceExceptionCode(
                     () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                     AJ_DATA_SOURCE_AUTH_FAILED);
             assertFalse(ex.getMessage().contains(otherBase), ex.getMessage());
+            // 断言
             assertEquals(0, otherHits.get(), item[1]);
             assertEquals(0, dataHits.get(), item[1]);
         }
@@ -400,13 +400,14 @@ public class AjHttpExecutorAuthTest {
         JSONObject config = buildConfig(base + "/dataRedirect", "", "/token");
         config.getJSONObject("auth").put("tokenHeader", "X-Opaque-Token");
 
-        // 调用，并断言：3xx 按失败，提示不带令牌、跳转地址；令牌不发往其他地址
+        // 调用，并断言异常：3xx 按失败，提示不带令牌、跳转地址；令牌不发往其他地址
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
         assertTrue(ex.getMessage().contains("302"), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_TOKEN), ex.getMessage());
         assertFalse(ex.getMessage().contains(otherBase), ex.getMessage());
+        // 断言
         assertEquals(1, tokenHits.get());
         assertEquals(0, otherHits.get());
     }
@@ -418,7 +419,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         PageResult<JSONObject> result = executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>()));
-
         // 断言：同原来，GET 的 302 跟随
         assertEquals(1, otherHits.get());
         assertEquals(1, result.getList().size());
@@ -434,7 +434,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(params));
-
         // 断言：Host 由配置的地址生成，参数不能改变
         assertEquals(1, dataHits.get());
         assertEquals("1", dataHeaders.get().getFirst("X-Biz"));
@@ -446,7 +445,7 @@ public class AjHttpExecutorAuthTest {
         // 准备参数：业务接口 500，响应体里有第三方的内容、回显的令牌
         JSONObject config = buildConfig(base + "/dataError", "", "/token");
 
-        // 调用，并断言：开启鉴权时只有状态码
+        // 调用，并断言异常：开启鉴权时只有状态码
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
@@ -454,8 +453,10 @@ public class AjHttpExecutorAuthTest {
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_TOKEN), ex.getMessage());
 
-        // 调用，并断言：没有开启鉴权时同原来，带响应体
+        // 准备参数：没有开启鉴权
         JSONObject noAuth = buildConfig(base + "/dataError", "", null);
+
+        // 调用，并断言异常：同原来，带响应体
         ServiceException noAuthEx = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, noAuth, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
@@ -489,7 +490,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(params));
-
         // 断言：都被去掉，只有注入的令牌；Host 由配置的地址生成
         assertEquals(1, dataHits.get());
         assertEquals(1, dataHeaders.get().get("Authorization").size());
@@ -523,7 +523,6 @@ public class AjHttpExecutorAuthTest {
 
         // 调用
         executor.testConnection(AjDataSourceTypeEnum.HTTP, config);
-
         // 断言
         assertEquals(1, tokenHits.get());
         assertEquals("Bearer " + FIXTURE_TOKEN, dataHeaders.get().getFirst("Authorization"));
@@ -535,9 +534,10 @@ public class AjHttpExecutorAuthTest {
         JSONObject config = buildConfig(base + "/dataRedirect", "", "/token");
         config.getJSONObject("auth").put("tokenHeader", "X-Opaque-Token");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceExceptionCode(() -> executor.testConnection(AjDataSourceTypeEnum.HTTP, config),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertEquals(0, otherHits.get());
     }
 
@@ -546,9 +546,10 @@ public class AjHttpExecutorAuthTest {
         // 准备参数
         JSONObject config = buildConfig(base + "/data", "", "/token401");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceExceptionCode(() -> executor.testConnection(AjDataSourceTypeEnum.HTTP, config),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言
         assertEquals(0, dataHits.get());
     }
 

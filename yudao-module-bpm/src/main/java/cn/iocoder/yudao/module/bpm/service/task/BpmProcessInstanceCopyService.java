@@ -41,20 +41,20 @@ public interface BpmProcessInstanceCopyService {
                                    String taskId);
 
     /**
-     * 获得抄送的流程的分页
+     * 查询流程抄送分页
      *
-     * @param userId 当前登录用户
-     * @param pageReqVO 分页请求
-     * @return 抄送的分页结果
+     * @param userId 当前登录用户编号
+     * @param pageReqVO 分页查询
+     * @return 流程抄送分页
      */
     PageResult<BpmProcessInstanceCopyDO> getProcessInstanceCopyPage(Long userId,
                                                                     BpmProcessInstanceCopyPageReqVO pageReqVO);
 
     /**
-     * 删除抄送流程
+     * 删除指定流程实例的流程抄送
      *
-     * @param processInstanceId 流程实例 ID
+     * @param processInstanceId 流程实例编号
      */
-    void deleteProcessInstanceCopyByProcessInstanceId(String processInstanceId);
+    void deleteProcessInstanceCopyListByProcessInstanceId(String processInstanceId);
 
 }

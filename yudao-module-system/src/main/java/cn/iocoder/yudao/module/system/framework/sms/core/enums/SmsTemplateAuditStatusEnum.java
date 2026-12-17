@@ -12,10 +12,13 @@ import lombok.Getter;
 @Getter
 public enum SmsTemplateAuditStatusEnum {
 
-    CHECKING(1),
-    SUCCESS(2),
-    FAIL(3);
+    CHECKING(1), // 审核中
+    SUCCESS(2), // 审核通过
+    FAIL(3); // 审核不通过
 
+    /**
+     * 状态
+     */
     private final Integer status;
 
 }

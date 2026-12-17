@@ -1,125 +1,176 @@
-#set ($apiName = "${table.moduleName.substring(0,1).toUpperCase()}${table.moduleName.substring(1)}${simpleClassName}Api")
-#if (!$dateTsType)## 日期字段的类型：Element Plus 的 ElDatePicker 为 Date | string（与 ele general 一致）；antd、antdv-next 在 #parse 本模板前设置为 string | Dayjs
+## Vben5 三个应用的 schema、general 共用本 API 模板
+## 日期字段的类型：Element Plus 的 ElDatePicker 为 Date | string；antd、antdv-next 在 #parse 本模板前设置为 Dayjs | string
+#if (!$dateTsType)
 #set ($dateTsType = "Date | string")
+#end
+## 字段的 TS 类型：新增、修改和返回
+#macro (vbenApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")${dateTsType}#else${column.javaType.toLowerCase()}#end#end
+## 字段的 TS 类型：查询条件（集合字段按单个元素查询，日期按搜索表单提交的字符串）
+#macro (vbenApiQueryType $column)#if ($codegenHelper.isLongCollection($column))string#elseif ($codegenHelper.isCollection($column))#if (${column.javaType} == "String")string#{else}number#end#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#else${column.javaType.toLowerCase()}#end#end
+## 请求、响应类型名：和后端 VO 一致；VO 类型为 DO 时，新增、修改和返回共用一个类型
+#parse("codegen/vue3_vben5_ele/schema/api/types.vm")
+## 是否存在使用 Dayjs 的日期字段
+#set ($hasDayjs = false)
+#if ($dateTsType.contains("Dayjs"))
+#foreach ($column in $columns)
+#if (($column.primaryKey || $column.createOperation || $column.updateOperation || $column.listOperationResult) && !$codegenHelper.isCollection($column) && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime"))
+#set ($hasDayjs = true)
+#end
+#end
+#foreach ($subColumns in $subColumnsList)
+#foreach ($column in $subColumns)
+#if (($column.primaryKey || $column.createOperation || $column.updateOperation || $column.listOperationResult) && !$codegenHelper.isCollection($column) && (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime"))
+#set ($hasDayjs = true)
+#end
+#end
+#end
 #end
 #if ( $table.templateType != 2 )
 import type { PageParam, PageResult } from '@vben/request';
 #end
-#if ($dateTsType.contains("Dayjs") && ($codegenHelper.hasFormDateColumn($columns) || ($subColumnsList && $codegenHelper.hasSubFormDateColumn($subColumnsList))))## 存在日期字段时，才需要 Dayjs
+#if ($hasDayjs)
 import type { Dayjs } from 'dayjs';
 #end
+#if ( $table.templateType != 2 || $hasDayjs )
 
+#end
 import { requestClient } from '#/api/request';
 #set ($baseURL = "/${table.moduleName}/${simpleClassName_strikeCase}")
 
-export namespace ${apiName} {
-## 特殊：主子表专属逻辑
-#foreach ($subTable in $subTables)
-  #set ($index = $foreach.count - 1)
-  #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-  #set ($subColumns = $subColumnsList.get($index))##当前字段数组
-  /** ${subTable.classComment}信息 */
-  export interface ${subSimpleClassName} {
-    #foreach ($column in $subColumns)
-      #if ($column.createOperation || $column.updateOperation)
-        #if ($codegenHelper.isCollection($column))## 集合字段
-            ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${codegenHelper.getCollectionTsType($column)}; // ${column.columnComment}
-        #elseif(${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")
-            ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: number; // ${column.columnComment}
-        #elseif(${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")
-            ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${dateTsType}; // ${column.columnComment}
-        #else
-            ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${column.javaType.toLowerCase()}; // ${column.columnComment}
-        #end
-      #end
-    #end
-  }
-
+#if ( $table.templateType == 2 )
+/** ${table.classComment}列表 Request VO */
+export interface ${queryReqVOType} {
+#else
+/** ${table.classComment}分页 Request VO */
+export interface ${queryReqVOType} extends PageParam {
 #end
-  /** ${table.classComment}信息 */
-  export interface ${simpleClassName} {
+#foreach ($column in $columns)
+#if ($column.listOperation)
+  ${column.javaField}?: #vbenApiQueryType($column)#if ($column.listOperationCondition == "BETWEEN")[]#end; // ${column.columnComment}
+#end
+#end
+}
+
+#if ( $voType == 10 )
+/** ${table.classComment}新增/修改 Request VO */
+export interface ${saveReqVOType} {
 #foreach ($column in $columns)
 #if ($column.createOperation || $column.updateOperation)
-#if ($codegenHelper.isCollection($column))## 集合字段
-    ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${codegenHelper.getCollectionTsType($column)}; // ${column.columnComment}
-#elseif(${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")
-    ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: number; // ${column.columnComment}
-#elseif(${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")
-    ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${dateTsType}; // ${column.columnComment}
-#else
-    ${column.javaField}#if($column.updateOperation && !$column.primaryKey && !$column.nullable)?#end: ${column.javaType.toLowerCase()}; // ${column.columnComment}
+  ${column.javaField}#if ($column.nullable || $column.primaryKey)?#end: #vbenApiFieldType($column); // ${column.columnComment}
 #end
+#end
+## 特殊：主子表专属逻辑（非 ERP 模式，子表随主表一起保存；新增的子表数据还没有编号）
+#if ( $table.templateType == 10 || $table.templateType == 12 )
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#if ( $subTable.subJoinMany )
+  ${subClassNameVars.get($index)}s?: Partial<${subSimpleClassNames.get($index)}>[]; // ${subTable.classComment}列表
+#else
+  ${subClassNameVars.get($index)}?: Partial<${subSimpleClassNames.get($index)}>; // ${subTable.classComment}
+#end
+#end
+#end
+}
+
+/** ${table.classComment} Response VO */
+export interface ${respVOType} {
+#foreach ($column in $columns)
+#if ($column.listOperationResult)
+  ${column.javaField}#if ($column.nullable)?#end: #vbenApiFieldType($column); // ${column.columnComment}
 #end
 #end
 #if ( $table.templateType == 2 )
-  children?: ${simpleClassName}[];
+  children?: ${respVOType}[]; // 子节点，前端构建树使用
 #end
-## 特殊：主子表专属逻辑
-#if ( $table.templateType == 10 || $table.templateType == 12 )
-  #foreach ($subTable in $subTables)
-    #set ($index = $foreach.count - 1)
-    #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-    #if ( $subTable.subJoinMany )
-        ${subClassNameVars.get($index)}s?: Partial<${subSimpleClassName}>[] // 提交时：新增的${subTable.classComment}还没有编号
-    #else
-        ${subClassNameVars.get($index)}?: Partial<${subSimpleClassName}> // 提交时：新增的${subTable.classComment}还没有编号
-    #end
-  #end
-#end
-  }
 }
+#else
+/** ${table.classComment}（后端直接使用 ${table.className}DO） */
+export interface ${saveReqVOType} {
+#foreach ($column in $columns)
+#if ($column.primaryKey || $column.createOperation || $column.updateOperation || $column.listOperationResult)
+  ${column.javaField}#if ($column.nullable || $column.primaryKey || !($column.createOperation || $column.updateOperation))?#end: #vbenApiFieldType($column); // ${column.columnComment}
+#end
+#end
+#if ( $table.templateType == 2 )
+  children?: ${respVOType}[]; // 子节点，前端构建树使用
+#end
+## 特殊：主子表专属逻辑（非 ERP 模式，子表随主表一起保存；新增的子表数据还没有编号）
+#if ( $table.templateType == 10 || $table.templateType == 12 )
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#if ( $subTable.subJoinMany )
+  ${subClassNameVars.get($index)}s?: Partial<${subSimpleClassNames.get($index)}>[]; // ${subTable.classComment}列表
+#else
+  ${subClassNameVars.get($index)}?: Partial<${subSimpleClassNames.get($index)}>; // ${subTable.classComment}
+#end
+#end
+#end
+}
+#end
+## 特殊：主子表专属逻辑（子表直接使用 DO）
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subColumns = $subColumnsList.get($index))##当前字段数组
+#set ($subJoinColumn = $subJoinColumns.get($index))##当前 join 字段
+
+/** ${subTable.classComment}（后端直接使用 ${subTable.className}DO） */
+export interface ${subSimpleClassName} {
+#foreach ($column in $subColumns)
+#if ($column.primaryKey || $column.createOperation || $column.updateOperation || $column.listOperationResult)
+  ${column.javaField}#if ($column.nullable || $column.primaryKey || ($table.templateType != 11 && $column.id == $subJoinColumn.id))?#end: #vbenApiFieldType($column); // ${column.columnComment}
+#end
+#end
+}
+#end
 
 #if ( $table.templateType != 2 )
 /** 查询${table.classComment}分页 */
-export function get${simpleClassName}Page(params: PageParam) {
-  return requestClient.get<PageResult<${apiName}.${simpleClassName}>>(
-    '${baseURL}/page',
-    { params },
-  );
+export function get${simpleClassName}Page(params: ${queryReqVOType}) {
+  return requestClient.get<PageResult<${respVOType}>>('${baseURL}/page', {
+    params,
+  });
 }
 #else
 /** 查询${table.classComment}列表 */
-export function get${simpleClassName}List(params: any) {
-  return requestClient.get<${apiName}.${simpleClassName}[]>(
-    '${baseURL}/list',
-    { params },
-  );
+export function get${simpleClassName}List(params?: ${queryReqVOType}) {
+  return requestClient.get<${respVOType}[]>('${baseURL}/list', {
+    params,
+  });
 }
 #end
 
-/** 查询${table.classComment}详情 */
+/** 查询${table.classComment} */
 export function get${simpleClassName}(id: number) {
-  return requestClient.get<${apiName}.${simpleClassName}>(
-    `${baseURL}/get?id=${id}`,
-  );
+  return requestClient.get<${respVOType}>(`${baseURL}/get?id=${id}`);
 }
 
 /** 新增${table.classComment} */
-export function create${simpleClassName}(data: ${apiName}.${simpleClassName}) {
-  return requestClient.post('${baseURL}/create', data);
+export function create${simpleClassName}(data: ${saveReqVOType}) {
+  return requestClient.post<number>('${baseURL}/create', data);
 }
 
-/** 修改${table.classComment} */
-export function update${simpleClassName}(data: ${apiName}.${simpleClassName}) {
-  return requestClient.put('${baseURL}/update', data);
+/** 更新${table.classComment} */
+export function update${simpleClassName}(data: ${saveReqVOType}) {
+  return requestClient.put<boolean>('${baseURL}/update', data);
 }
 
 /** 删除${table.classComment} */
 export function delete${simpleClassName}(id: number) {
-  return requestClient.delete(`${baseURL}/delete?id=${id}`);
+  return requestClient.delete<boolean>(`${baseURL}/delete?id=${id}`);
 }
 #if ( $table.templateType != 2 && $deleteBatchEnable)
 
 /** 批量删除${table.classComment} */
 export function delete${simpleClassName}List(ids: number[]) {
-  return requestClient.delete(
+  return requestClient.delete<boolean>(
     `${baseURL}/delete-list?ids=${ids.join(',')}`,
   );
 }
 #end
 
-/** 导出${table.classComment} */
-export function export${simpleClassName}(params: any) {
+/** 导出${table.classComment} Excel */
+export function export${simpleClassName}(params: ${queryReqVOType}) {
   return requestClient.download('${baseURL}/export-excel', { params });
 }
 #if ($importEnable)
@@ -129,84 +180,94 @@ export function import${simpleClassName}Template() {
   return requestClient.download('${baseURL}/get-import-template');
 }
 
+#if ($vbenImportFormData)
+/** 导入${table.classComment} */
+export function import${simpleClassName}(data: FormData) {
+  return requestClient.post('${baseURL}/import', data);
+}
+#else
 /** 导入${table.classComment} */
 export function import${simpleClassName}(file: File) {
   return requestClient.upload('${baseURL}/import', { file });
 }
 #end
-
+#end
 ## 特殊：主子表专属逻辑
 #foreach ($subTable in $subTables)
 #set ($index = $foreach.count - 1)
 #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subPrimaryColumn = $subPrimaryColumns.get($index))##当前 primary 字段
 #set ($subJoinColumn = $subJoinColumns.get($index))##当前 join 字段
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
 #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
-#set ($subClassNameVar = $subClassNameVars.get($index))
-
-// ==================== 子表（$subTable.classComment） ====================
-
 ## 情况一：MASTER_ERP 时，需要分查询页子表
 #if ( $table.templateType == 11 )
-/** 获得${subTable.classComment}分页 */
-export function get${subSimpleClassName}Page(params: PageParam) {
-  return requestClient.get<PageResult<${apiName}.${subSimpleClassName}>>(
+
+/** 查询${subTable.classComment}分页 */
+export function get${subSimpleClassName}Page(params: PageParam & { ${subJoinColumn.javaField}?: number }) {
+  return requestClient.get<PageResult<${subSimpleClassName}>>(
     `${baseURL}/${subSimpleClassName_strikeCase}/page`,
     { params },
   );
 }
 ## 情况二：非 MASTER_ERP 时，需要列表查询子表
-#else
-  #if ( $subTable.subJoinMany )
-/** 获得${subTable.classComment}列表 */
+#elseif ( $subTable.subJoinMany )
+
+/** 查询${subTable.classComment}列表 */
 export function get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField}: number) {
-  return requestClient.get<${apiName}.${subSimpleClassName}[]>(
+  return requestClient.get<${subSimpleClassName}[]>(
     `${baseURL}/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=${${subJoinColumn.javaField}}`,
   );
 }
-  #else
-/** 获得${subTable.classComment} */
+#else
+
+/** 查询${subTable.classComment} */
 export function get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField}: number) {
-  return requestClient.get<${apiName}.${subSimpleClassName}>(
+  return requestClient.get<null | ${subSimpleClassName}>(
     `${baseURL}/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=${${subJoinColumn.javaField}}`,
   );
 }
-  #end
 #end
 ## 特殊：MASTER_ERP 时，支持单个的新增、修改、删除操作
 #if ( $table.templateType == 11 )
-/** 新增${subTable.classComment} */
-export function create${subSimpleClassName}(data: ${apiName}.${subSimpleClassName}) {
-  return requestClient.post(`${baseURL}/${subSimpleClassName_strikeCase}/create`, data);
+
+/** 查询${subTable.classComment} */
+export function get${subSimpleClassName}(id: number) {
+  return requestClient.get<${subSimpleClassName}>(
+    `${baseURL}/${subSimpleClassName_strikeCase}/get?id=${id}`,
+  );
 }
 
-/** 修改${subTable.classComment} */
-export function update${subSimpleClassName}(data: ${apiName}.${subSimpleClassName}) {
-  return requestClient.put(`${baseURL}/${subSimpleClassName_strikeCase}/update`, data);
+/** 新增${subTable.classComment} */
+export function create${subSimpleClassName}(data: ${subSimpleClassName}) {
+  return requestClient.post<number>(
+    `${baseURL}/${subSimpleClassName_strikeCase}/create`,
+    data,
+  );
+}
+
+/** 更新${subTable.classComment} */
+export function update${subSimpleClassName}(data: ${subSimpleClassName}) {
+  return requestClient.put<boolean>(
+    `${baseURL}/${subSimpleClassName_strikeCase}/update`,
+    data,
+  );
 }
 
 /** 删除${subTable.classComment} */
 export function delete${subSimpleClassName}(id: number) {
-  return requestClient.delete(`${baseURL}/${subSimpleClassName_strikeCase}/delete?id=${id}`);
+  return requestClient.delete<boolean>(
+    `${baseURL}/${subSimpleClassName_strikeCase}/delete?id=${id}`,
+  );
 }
-
 #if ($deleteBatchEnable)
+
 /** 批量删除${subTable.classComment} */
 export function delete${subSimpleClassName}List(ids: number[]) {
-  return requestClient.delete(
+  return requestClient.delete<boolean>(
     `${baseURL}/${subSimpleClassName_strikeCase}/delete-list?ids=${ids.join(',')}`,
   );
 }
 #end
-
-/** 获得${subTable.classComment} */
-export function get${subSimpleClassName}(id: number) {
-  return requestClient.get<${apiName}.${subSimpleClassName}>(
-    `${baseURL}/${subSimpleClassName_strikeCase}/get?id=${id}`,
-  );
-}
 #end
 #end
-

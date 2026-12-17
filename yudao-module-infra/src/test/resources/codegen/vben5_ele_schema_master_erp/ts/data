@@ -1,6 +1,6 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { InfraStudentApi } from '#/api/infra/demo';
+import type { InfraStudentRespVO, InfraStudentSaveReqVO, StudentContact, StudentTeacher } from '#/api/infra/demo';
 
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
@@ -8,7 +8,7 @@ import { getDictOptions } from '@vben/hooks';
 import { getRangePickerDefaultProps } from '#/utils';
 
 /** 新增/修改的表单 */
-export function useFormSchema(): VbenFormSchema[] {
+export function useFormSchema(): VbenFormSchema<InfraStudentSaveReqVO>[] {
   return [
     {
       fieldName: 'id',
@@ -143,7 +143,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 /** 列表的字段 */
-export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['columns'] {
+export function useGridColumns(): VxeTableGridOptions<InfraStudentRespVO>['columns'] {
   return [
   { type: 'checkbox', width: 40 },
     {
@@ -215,10 +215,8 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentApi.Student>['
   ];
 }
 
-// ==================== 子表（学生联系人） ====================
-
- /** 新增/修改的表单 */
-export function useStudentContactFormSchema(): VbenFormSchema[] {
+/** 学生联系人新增/修改的表单 */
+export function useStudentContactFormSchema(): VbenFormSchema<StudentContact>[] {
     return [
         {
             fieldName: 'id',
@@ -228,7 +226,7 @@ export function useStudentContactFormSchema(): VbenFormSchema[] {
                 show: () => false,
             },
         },
-                         {
+                        {
                             fieldName: 'name',
                             label: '名字',
                                 rules: 'required',
@@ -298,7 +296,7 @@ export function useStudentContactFormSchema(): VbenFormSchema[] {
     ];
 }
 
-/** 列表的搜索表单 */
+/** 学生联系人列表的搜索表单 */
 export function useStudentContactGridFormSchema(): VbenFormSchema[] {
     return [
                 {
@@ -351,8 +349,8 @@ export function useStudentContactGridFormSchema(): VbenFormSchema[] {
     ];
 }
 
-/** 列表的字段 */
-export function useStudentContactGridColumns(): VxeTableGridOptions<InfraStudentApi.StudentContact>['columns'] {
+/** 学生联系人列表的字段 */
+export function useStudentContactGridColumns(): VxeTableGridOptions<StudentContact>['columns'] {
     return [
             { type: 'checkbox', width: 40 },
                 {
@@ -429,10 +427,8 @@ export function useStudentContactGridColumns(): VxeTableGridOptions<InfraStudent
     ];
 }
 
-// ==================== 子表（学生班主任） ====================
-
- /** 新增/修改的表单 */
-export function useStudentTeacherFormSchema(): VbenFormSchema[] {
+/** 学生班主任新增/修改的表单 */
+export function useStudentTeacherFormSchema(): VbenFormSchema<StudentTeacher>[] {
     return [
         {
             fieldName: 'id',
@@ -442,7 +438,7 @@ export function useStudentTeacherFormSchema(): VbenFormSchema[] {
                 show: () => false,
             },
         },
-                         {
+                        {
                             fieldName: 'name',
                             label: '名字',
                                 rules: 'required',
@@ -512,7 +508,7 @@ export function useStudentTeacherFormSchema(): VbenFormSchema[] {
     ];
 }
 
-/** 列表的搜索表单 */
+/** 学生班主任列表的搜索表单 */
 export function useStudentTeacherGridFormSchema(): VbenFormSchema[] {
     return [
                 {
@@ -565,8 +561,8 @@ export function useStudentTeacherGridFormSchema(): VbenFormSchema[] {
     ];
 }
 
-/** 列表的字段 */
-export function useStudentTeacherGridColumns(): VxeTableGridOptions<InfraStudentApi.StudentTeacher>['columns'] {
+/** 学生班主任列表的字段 */
+export function useStudentTeacherGridColumns(): VxeTableGridOptions<StudentTeacher>['columns'] {
     return [
             { type: 'checkbox', width: 40 },
                 {

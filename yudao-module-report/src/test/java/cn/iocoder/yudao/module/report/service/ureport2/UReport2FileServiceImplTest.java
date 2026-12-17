@@ -301,6 +301,7 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：当前租户无法按编号删除其它租户的模板
         assertServiceException(() -> ureport2FileService.deleteFile(id), UREPORT2_FILE_NOT_EXISTS);
+        // 断言
         assertNotNull(TenantUtils.execute(OTHER_TENANT_ID, () -> ureport2FileMapper.selectById(id)));
         verify(ureport2FileVersionRedisDAO, never()).refresh(eq(TENANT_ID), anyString());
     }
@@ -321,6 +322,7 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：当前租户无法删除其它租户的模板
         assertServiceException(() -> ureport2FileService.deleteFileByName(NAME), UREPORT2_FILE_NOT_EXISTS);
+        // 断言
         assertNotNull(TenantUtils.execute(OTHER_TENANT_ID, () -> ureport2FileService.getFileByName(NAME)));
     }
 

@@ -8,6 +8,11 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.report.dal.dataobject.goview.GoViewProjectDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * GoView 项目 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface GoViewProjectMapper extends BaseMapperX<GoViewProjectDO> {
 

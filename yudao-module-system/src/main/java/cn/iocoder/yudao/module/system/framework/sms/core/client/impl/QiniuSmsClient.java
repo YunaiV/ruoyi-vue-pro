@@ -21,7 +21,6 @@ import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
-import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
@@ -42,6 +41,7 @@ public class QiniuSmsClient extends AbstractSmsClient {
         Assert.notEmpty(properties.getApiSecret(), "apiSecret 不能为空");
     }
 
+    @Override
     public SmsSendRespDTO sendSms(Long sendLogId, String mobile, String apiTemplateId,
                                   List<KeyValue<String, Object>> templateParams) throws Throwable {
         // 1. 执行请求
@@ -118,20 +118,15 @@ public class QiniuSmsClient extends AbstractSmsClient {
     public List<SmsReceiveRespDTO> parseSmsReceiveStatus(String text) {
         JSONObject status = JSONUtil.parseObj(text);
         // 字段参考 https://developer.qiniu.com/sms/5910/message-push
-        return convertList(status.getJSONArray("items"), new Function<Object, SmsReceiveRespDTO>() {
-
-            @Override
-            public SmsReceiveRespDTO apply(Object item) {
-                JSONObject statusObj = (JSONObject) item;
-                return new SmsReceiveRespDTO()
-                        .setSuccess("DELIVRD".equals(statusObj.getStr("status"))) // 是否接收成功
-                        .setErrorMsg(statusObj.getStr("status")) // 状态报告编码
-                        .setMobile(statusObj.getStr("mobile")) // 手机号
-                        .setReceiveTime(LocalDateTimeUtils.ofEpochSecond(statusObj.getLong("delivrd_at"))) // 状态报告时间
-                        .setSerialNo(statusObj.getStr("message_id")) // 发送序列号
-                        .setLogId(statusObj.getLong("seq")); // 用户序列号
-            }
-
+        return convertList(status.getJSONArray("items"), item -> {
+            JSONObject statusObj = (JSONObject) item;
+            return new SmsReceiveRespDTO()
+                    .setSuccess("DELIVRD".equals(statusObj.getStr("status"))) // 是否接收成功
+                    .setErrorMsg(statusObj.getStr("status")) // 状态报告编码
+                    .setMobile(statusObj.getStr("mobile")) // 手机号
+                    .setReceiveTime(LocalDateTimeUtils.ofEpochSecond(statusObj.getLong("delivrd_at"))) // 状态报告时间
+                    .setSerialNo(statusObj.getStr("message_id")) // 发送序列号
+                    .setLogId(statusObj.getLong("seq")); // 用户序列号
         });
     }
 
@@ -141,7 +136,7 @@ public class QiniuSmsClient extends AbstractSmsClient {
         // 参考链接 https://developer.qiniu.com/sms/5969/query-a-single-template
         JSONObject response = request("GET", null, "/v1/template/" + apiTemplateId);
 
-        // 2.2 解析请求
+        // 2. 解析请求
         return new SmsTemplateRespDTO()
                 .setId(response.getStr("id"))
                 .setContent(response.getStr("template"))
@@ -149,6 +144,12 @@ public class QiniuSmsClient extends AbstractSmsClient {
                 .setAuditReason(response.getStr("reject_reason"));
     }
 
+    /**
+     * 将七牛云的模板审核状态，转换成 {@link SmsTemplateAuditStatusEnum}
+     *
+     * @param templateStatus 七牛云的模板审核状态
+     * @return 审核状态
+     */
     @VisibleForTesting
     Integer convertSmsTemplateAuditStatus(String templateStatus) {
         switch (templateStatus) {
@@ -156,7 +157,7 @@ public class QiniuSmsClient extends AbstractSmsClient {
             case "reviewing": return SmsTemplateAuditStatusEnum.CHECKING.getStatus();
             case "rejected": return SmsTemplateAuditStatusEnum.FAIL.getStatus();
             default:
-                throw new IllegalArgumentException(String.format("未知审核状态(%str)", templateStatus));
+                throw new IllegalArgumentException(String.format("未知审核状态(%s)", templateStatus));
         }
     }
 }

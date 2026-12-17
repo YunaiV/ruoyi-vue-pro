@@ -56,7 +56,9 @@ public class MenuDO extends BaseDO {
      */
     private Integer sort;
     /**
-     * 父菜单ID
+     * 父菜单 ID
+     *
+     * 关联 {@link #id}，根节点为 {@link #ID_ROOT}
      */
     private Long parentId;
     /**

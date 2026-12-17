@@ -24,7 +24,7 @@ public class WalletRechargePackageBaseVO {
     @NotNull(message = "赠送金额不能为空")
     private Integer bonusPrice;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "状态不能为空")
     private Byte status;
 

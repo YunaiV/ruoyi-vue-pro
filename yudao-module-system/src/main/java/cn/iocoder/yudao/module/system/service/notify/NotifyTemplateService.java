@@ -17,7 +17,7 @@ import java.util.Map;
 public interface NotifyTemplateService {
 
     /**
-     * 创建站内信模版
+     * 新增站内信模版
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -46,7 +46,7 @@ public interface NotifyTemplateService {
     void deleteNotifyTemplateList(List<Long> ids);
 
     /**
-     * 获得站内信模版
+     * 查询站内信模版
      *
      * @param id 编号
      * @return 站内信模版
@@ -54,7 +54,7 @@ public interface NotifyTemplateService {
     NotifyTemplateDO getNotifyTemplate(Long id);
 
     /**
-     * 获得站内信模板，从缓存中
+     * 从缓存中查询指定编码的站内信模版
      *
      * @param code 模板编码
      * @return 站内信模板
@@ -62,7 +62,7 @@ public interface NotifyTemplateService {
     NotifyTemplateDO getNotifyTemplateByCodeFromCache(String code);
 
     /**
-     * 获得站内信模版分页
+     * 查询站内信模版分页
      *
      * @param pageReqVO 分页查询
      * @return 站内信模版分页
@@ -70,7 +70,7 @@ public interface NotifyTemplateService {
     PageResult<NotifyTemplateDO> getNotifyTemplatePage(NotifyTemplatePageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的站内信模版列表
+     * 查询指定状态的站内信模版列表
      *
      * @param status 状态
      * @return 站内信模版列表

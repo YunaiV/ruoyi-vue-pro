@@ -73,21 +73,21 @@ public class BpmModelServiceImpl implements BpmModelService {
     @Resource
     private RepositoryService repositoryService;
     @Resource
-    private BpmProcessDefinitionService processDefinitionService;
-    @Resource
-    private BpmFormService bpmFormService;
-
-    @Resource
-    private BpmTaskCandidateInvoker taskCandidateInvoker;
-
-    @Resource
     private HistoryService historyService;
     @Resource
     private RuntimeService runtimeService;
     @Resource
     private TaskService taskService;
+
+    @Resource
+    private BpmProcessDefinitionService processDefinitionService;
+    @Resource
+    private BpmFormService bpmFormService;
     @Resource
     private BpmProcessInstanceCopyService processInstanceCopyService;
+
+    @Resource
+    private BpmTaskCandidateInvoker taskCandidateInvoker;
     @Resource
     private Validator validator;
 
@@ -227,7 +227,7 @@ public class BpmModelServiceImpl implements BpmModelService {
         // 1.2 校验是否为管理员
         ids.forEach(id -> validateModelManager(id, userId));
 
-        // 保存排序
+        // 2. 保存排序
         long sort = System.currentTimeMillis(); // 使用时间戳 - i 作为排序
         for (int i = ids.size() - 1; i >= 0; i--) {
             Model model = modelMap.get(ids.get(i));
@@ -236,11 +236,17 @@ public class BpmModelServiceImpl implements BpmModelService {
             model.setMetaInfo(JsonUtils.toJsonString(metaInfo));
             repositoryService.saveModel(model);
             // 更新排序
-            processDefinitionService.updateProcessDefinitionSortByModelId(model.getId(), sort);
+            processDefinitionService.updateProcessDefinitionListSortByModelId(model.getId(), sort);
             sort--;
         }
     }
 
+    /**
+     * 校验流程模型存在，并且属于当前租户
+     *
+     * @param id 流程模型编号
+     * @return 流程模型
+     */
     private Model validateModelExists(String id) {
         Model model = repositoryService.createModelQuery()
                 .modelId(id).modelTenantId(FlowableUtils.getTenantId()).singleResult();
@@ -300,6 +306,12 @@ public class BpmModelServiceImpl implements BpmModelService {
         repositoryService.saveModel(model);
     }
 
+    /**
+     * 校验流程图，可以部署
+     *
+     * @param bpmnBytes BPMN XML 字节数组
+     * @param type      流程模型类型
+     */
     private void validateBpmnXml(byte[] bpmnBytes, Integer type) {
         BpmnModel bpmnModel = BpmnModelUtils.getBpmnModel(bpmnBytes);
         if (bpmnModel == null) {
@@ -325,13 +337,13 @@ public class BpmModelServiceImpl implements BpmModelService {
             }
         }
         // 4. 校验第一个用户任务节点的规则类型是否为“审批人自选”，BPMN 设计器，校验第一个用户任务节点，SIMPLE 设计器，第一个节点固定为发起人所以校验第二个用户任务节点
-        UserTask firUserTask = CollUtil.get(userTasks, BpmModelTypeEnum.BPMN.getType().equals(type) ? 0 : 1);
-        if (firUserTask == null) {
+        UserTask firstUserTask = CollUtil.get(userTasks, BpmModelTypeEnum.BPMN.getType().equals(type) ? 0 : 1);
+        if (firstUserTask == null) {
             return;
         }
-        Integer candidateStrategy = parseCandidateStrategy(firUserTask);
+        Integer candidateStrategy = parseCandidateStrategy(firstUserTask);
         if (Objects.equals(candidateStrategy, BpmTaskCandidateStrategyEnum.APPROVE_USER_SELECT.getStrategy())) {
-            throw exception(MODEL_DEPLOY_FAIL_FIRST_USER_TASK_CANDIDATE_STRATEGY_ERROR, firUserTask.getName());
+            throw exception(MODEL_DEPLOY_FAIL_FIRST_USER_TASK_CANDIDATE_STRATEGY_ERROR, firstUserTask.getName());
         }
     }
 
@@ -360,19 +372,19 @@ public class BpmModelServiceImpl implements BpmModelService {
             runtimeService.deleteProcessInstance(processInstance.getId(),
                     BpmReasonEnum.CANCEL_BY_SYSTEM.getReason());
             historyService.deleteHistoricProcessInstance(processInstance.getId());
-            processInstanceCopyService.deleteProcessInstanceCopyByProcessInstanceId(processInstance.getId());
+            processInstanceCopyService.deleteProcessInstanceCopyListByProcessInstanceId(processInstance.getId());
         });
         // 2.2 再从历史中删除所有相关的流程数据
         List<HistoricProcessInstance> historicProcessInstances = historyService.createHistoricProcessInstanceQuery()
                 .processDefinitionKey(model.getKey()).list();
         historicProcessInstances.forEach(historicProcessInstance -> {
             historyService.deleteHistoricProcessInstance(historicProcessInstance.getId());
-            processInstanceCopyService.deleteProcessInstanceCopyByProcessInstanceId(historicProcessInstance.getId());
+            processInstanceCopyService.deleteProcessInstanceCopyListByProcessInstanceId(historicProcessInstance.getId());
         });
         // 2.3 清理所有 Task
         List<Task> tasks = taskService.createTaskQuery()
                 .processDefinitionKey(model.getKey()).list();
-        tasks.forEach(task -> taskService.deleteTask(task.getId(),BpmReasonEnum.CANCEL_BY_PROCESS_CLEAN.getReason()));
+        tasks.forEach(task -> taskService.deleteTask(task.getId(), BpmReasonEnum.CANCEL_BY_PROCESS_CLEAN.getReason()));
     }
 
     @Override
@@ -484,6 +496,9 @@ public class BpmModelServiceImpl implements BpmModelService {
                 && ObjUtil.equal(BpmSimpleModelNodeTypeEnum.APPROVE_NODE.getType(), BpmnModelUtils.parseNodeType(element));
     }
 
+    /**
+     * 获取边界事件所附着节点的名字，用于错误提示；节点没有名字时，使用节点编号
+     */
     private static String getAttachedToName(BoundaryEvent boundaryEvent) {
         return boundaryEvent.getAttachedToRef() != null && StrUtil.isNotEmpty(boundaryEvent.getAttachedToRef().getName())
                 ? boundaryEvent.getAttachedToRef().getName() : boundaryEvent.getAttachedToRefId();
@@ -558,6 +573,12 @@ public class BpmModelServiceImpl implements BpmModelService {
         repositoryService.addModelEditorSource(id, StrUtil.utf8Bytes(bpmnXml));
     }
 
+    /**
+     * 查询流程模型的仿钉钉流程设计模型 JSON
+     *
+     * @param id 流程模型编号
+     * @return JSON 数据；不存在时，返回 null
+     */
     @SuppressWarnings("JavaExistingMethodCanBeUsed")
     private String getModelSimpleJson(String id) {
         byte[] bytes = repositoryService.getModelEditorSourceExtra(id);
@@ -567,6 +588,12 @@ public class BpmModelServiceImpl implements BpmModelService {
         return StrUtil.utf8Str(bytes);
     }
 
+    /**
+     * 更新流程模型的仿钉钉流程设计模型 JSON
+     *
+     * @param id   流程模型编号
+     * @param node 仿钉钉流程设计模型；为空时，不更新
+     */
     private void updateModelSimpleJson(String id, BpmSimpleModelNodeVO node) {
         if (node == null) {
             return;
@@ -580,7 +607,7 @@ public class BpmModelServiceImpl implements BpmModelService {
      * <p>
      * 注意：这里一个 deploymentId 只关联一个流程定义
      *
-     * @param deploymentId 流程发布Id
+     * @param deploymentId 流程部署编号
      */
     private void updateProcessDefinitionSuspended(String deploymentId) {
         if (StrUtil.isEmpty(deploymentId)) {
@@ -594,6 +621,12 @@ public class BpmModelServiceImpl implements BpmModelService {
                 SuspensionState.SUSPENDED.getStateCode());
     }
 
+    /**
+     * 查询当前租户下，指定标识的流程模型
+     *
+     * @param key 流程标识
+     * @return 流程模型
+     */
     private Model getModelByKey(String key) {
         return repositoryService.createModelQuery()
                 .modelTenantId(FlowableUtils.getTenantId())

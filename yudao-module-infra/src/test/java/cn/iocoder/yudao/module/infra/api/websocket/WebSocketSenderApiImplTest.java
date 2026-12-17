@@ -33,15 +33,16 @@ public class WebSocketSenderApiImplTest extends BaseMockitoUnitTest {
         String sessionId = "session";
         String messageType = "notice";
         String messageContent = "content";
-        // mock 关闭 WebSocket 后，可选的发送器未注入
+        // mock 方法：WebSocket 关闭，可选的发送器未注入
         ReflectUtil.setFieldValue(webSocketSenderApi, "webSocketMessageSender", null);
 
-        // 调用、断言
+        // 调用，并断言不抛异常
         assertDoesNotThrow(() -> {
             webSocketSenderApi.send(userType, userId, messageType, messageContent);
             webSocketSenderApi.send(userType, messageType, messageContent);
             webSocketSenderApi.send(sessionId, messageType, messageContent);
         });
+        // 断言：未调用发送器
         verifyNoInteractions(webSocketMessageSender);
     }
 

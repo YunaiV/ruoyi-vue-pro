@@ -19,8 +19,9 @@ public interface FileClient {
     /**
      * 上传文件
      *
-     * @param content 文件流
+     * @param content 文件内容
      * @param path    相对路径
+     * @param type    文件的 MIME 类型
      * @return 完整路径，即 HTTP 访问地址
      * @throws Exception 上传文件时，抛出 Exception 异常
      */
@@ -65,7 +66,7 @@ public interface FileClient {
     // ========== 文件签名，目前仅 S3 支持 ==========
 
     /**
-     * 获得文件预签名地址，用于上传
+     * 生成文件预签名地址，用于上传
      *
      * @param path 相对路径
      * @return 文件预签名地址

@@ -25,11 +25,11 @@ public class MailProducer {
     /**
      * 发送 {@link MailSendMessage} 消息
      *
-     * @param sendLogId   发送日志编码
+     * @param sendLogId   发送日志编号
      * @param toMails     接收邮件地址
      * @param ccMails     抄送邮件地址
      * @param bccMails    密送邮件地址
-     * @param accountId   邮件账号编号
+     * @param accountId   邮箱账号编号
      * @param nickname    邮件发件人
      * @param title       邮件标题
      * @param content     邮件内容

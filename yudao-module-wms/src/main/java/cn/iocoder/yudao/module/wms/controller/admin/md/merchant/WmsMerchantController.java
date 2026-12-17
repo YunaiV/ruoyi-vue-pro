@@ -38,7 +38,7 @@ public class WmsMerchantController {
     private WmsMerchantService merchantService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建往来企业")
+    @Operation(summary = "新增往来企业")
     @PreAuthorize("@ss.hasPermission('wms:merchant:create')")
     public CommonResult<Long> createMerchant(@Valid @RequestBody WmsMerchantSaveReqVO createReqVO) {
         return success(merchantService.createMerchant(createReqVO));
@@ -62,7 +62,7 @@ public class WmsMerchantController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得往来企业")
+    @Operation(summary = "查询往来企业")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:merchant:query')")
     public CommonResult<WmsMerchantRespVO> getMerchant(@RequestParam("id") Long id) {
@@ -71,7 +71,7 @@ public class WmsMerchantController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得往来企业分页")
+    @Operation(summary = "查询往来企业分页")
     @PreAuthorize("@ss.hasPermission('wms:merchant:query')")
     public CommonResult<PageResult<WmsMerchantRespVO>> getMerchantPage(@Valid WmsMerchantPageReqVO pageReqVO) {
         PageResult<WmsMerchantDO> pageResult = merchantService.getMerchantPage(pageReqVO);
@@ -79,7 +79,7 @@ public class WmsMerchantController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得往来企业精简列表", description = "主要用于前端下拉")
+    @Operation(summary = "查询往来企业精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:merchant:query')")
     public CommonResult<List<WmsMerchantRespVO>> getMerchantSimpleList(@Valid WmsMerchantListReqVO listReqVO) {
         List<WmsMerchantDO> list = merchantService.getMerchantList(listReqVO);

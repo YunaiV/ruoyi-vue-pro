@@ -16,7 +16,7 @@ public class FileConfigPageReqVO extends PageParam {
     @Schema(description = "配置名", example = "S3 - 阿里云")
     private String name;
 
-    @Schema(description = "存储器", example = "1")
+    @Schema(description = "存储器，参见 FileStorageEnum 枚举类", example = "1")
     private Integer storage;
 
     @Schema(description = "创建时间", example = "[2022-07-01 00:00:00, 2022-07-01 23:59:59]")

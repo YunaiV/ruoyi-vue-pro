@@ -15,7 +15,7 @@ import java.util.List;
 public interface DictTypeService {
 
     /**
-     * 创建字典类型
+     * 新增字典类型
      *
      * @param createReqVO 字典类型信息
      * @return 字典类型编号
@@ -44,15 +44,15 @@ public interface DictTypeService {
     void deleteDictTypeList(List<Long> ids);
 
     /**
-     * 获得字典类型分页列表
+     * 查询字典类型分页
      *
      * @param pageReqVO 分页请求
-     * @return 字典类型分页列表
+     * @return 字典类型分页
      */
     PageResult<DictTypeDO> getDictTypePage(DictTypePageReqVO pageReqVO);
 
     /**
-     * 获得字典类型详情
+     * 查询字典类型
      *
      * @param id 字典类型编号
      * @return 字典类型
@@ -60,15 +60,15 @@ public interface DictTypeService {
     DictTypeDO getDictType(Long id);
 
     /**
-     * 获得字典类型详情
+     * 按类型查询字典类型
      *
      * @param type 字典类型
-     * @return 字典类型详情
+     * @return 字典类型
      */
     DictTypeDO getDictTypeByType(String type);
 
     /**
-     * 获得全部字典类型列表
+     * 查询全部字典类型列表
      *
      * @return 字典类型列表
      */

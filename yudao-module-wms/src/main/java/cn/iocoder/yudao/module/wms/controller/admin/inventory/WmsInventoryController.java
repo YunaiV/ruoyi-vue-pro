@@ -49,7 +49,7 @@ public class WmsInventoryController {
     private WmsWarehouseService warehouseService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得库存统计分页")
+    @Operation(summary = "查询库存统计分页")
     @PreAuthorize("@ss.hasPermission('wms:inventory:query')")
     public CommonResult<PageResult<WmsInventoryRespVO>> getInventoryPage(@Valid WmsInventoryPageReqVO pageReqVO) {
         PageResult<WmsInventoryDO> pageResult = inventoryService.getInventoryPage(pageReqVO);
@@ -57,7 +57,7 @@ public class WmsInventoryController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得库存统计列表")
+    @Operation(summary = "查询库存统计列表")
     @PreAuthorize("@ss.hasPermission('wms:inventory:query')")
     public CommonResult<List<WmsInventoryRespVO>> getInventoryList(@Valid WmsInventoryListReqVO listReqVO) {
         List<WmsInventoryDO> list = inventoryService.getInventoryList(listReqVO);

@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.config.ConfigDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 参数配置 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface ConfigMapper extends BaseMapperX<ConfigDO> {
 

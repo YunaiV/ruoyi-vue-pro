@@ -88,7 +88,7 @@ public class SocialUserServiceImpl implements SocialUserService {
             throw exception(SOCIAL_USER_NOT_FOUND);
         }
 
-        // 获得对应的社交绑定关系
+        // 删除对应的社交绑定关系
         socialUserBindMapper.deleteByUserTypeAndUserIdAndSocialType(userType, userId, socialUser.getType());
     }
 

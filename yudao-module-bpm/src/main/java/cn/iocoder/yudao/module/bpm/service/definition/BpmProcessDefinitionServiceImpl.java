@@ -200,8 +200,8 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
     }
 
     @Override
-    public void updateProcessDefinitionSortByModelId(String modelId, Long sort) {
-        processDefinitionMapper.updateByModelId(modelId, new BpmProcessDefinitionInfoDO().setSort(sort));
+    public void updateProcessDefinitionListSortByModelId(String modelId, Long sort) {
+        processDefinitionMapper.updateListByModelId(modelId, new BpmProcessDefinitionInfoDO().setSort(sort));
     }
 
     @Override
@@ -220,11 +220,11 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
     }
 
     @Override
-    public PageResult<ProcessDefinition> getProcessDefinitionPage(BpmProcessDefinitionPageReqVO pageVO) {
+    public PageResult<ProcessDefinition> getProcessDefinitionPage(BpmProcessDefinitionPageReqVO pageReqVO) {
         ProcessDefinitionQuery query = repositoryService.createProcessDefinitionQuery();
         query.processDefinitionTenantId(FlowableUtils.getTenantId());
-        if (StrUtil.isNotBlank(pageVO.getKey())) {
-            query.processDefinitionKey(pageVO.getKey());
+        if (StrUtil.isNotBlank(pageReqVO.getKey())) {
+            query.processDefinitionKey(pageReqVO.getKey());
         }
         // 执行查询
         long count = query.count();
@@ -232,7 +232,7 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
             return PageResult.empty(count);
         }
         List<ProcessDefinition> list = query.orderByProcessDefinitionVersion().desc()
-                .listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
+                .listPage(PageUtils.getStart(pageReqVO), pageReqVO.getPageSize());
         return new PageResult<>(list, count);
     }
 

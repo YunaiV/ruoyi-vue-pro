@@ -12,17 +12,19 @@ import { importStudent, importStudentTemplate } from '#/api/infra/demo';
 
 defineOptions({ name: 'StudentImport' });
 
-const emit = defineEmits(['success']);
+const emit = defineEmits<{ success: [] }>();
 const fileRef = ref<File | null>(null);
 
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
+    // 校验文件
     if (!fileRef.value) {
       message.error('请上传文件');
       return;
     }
     modalApi.lock();
     try {
+      // 提交请求
       const formData = new FormData();
       formData.append('file', fileRef.value);
       const response: any = await importStudent(formData);
@@ -35,6 +37,7 @@ const [Modal, modalApi] = useVbenModal({
       }
       message.info(text);
       await modalApi.close();
+      // 发送操作成功的事件
       emit('success');
     } finally {
       modalApi.unlock();

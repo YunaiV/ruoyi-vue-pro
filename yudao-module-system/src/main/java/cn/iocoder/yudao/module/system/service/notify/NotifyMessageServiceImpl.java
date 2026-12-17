@@ -68,12 +68,12 @@ public class NotifyMessageServiceImpl implements NotifyMessageService {
         if (CollUtil.isEmpty(ids)) {
             return 0;
         }
-        return notifyMessageMapper.updateListRead(ids, userId, userType);
+        return notifyMessageMapper.updateReadByIdsAndUserIdAndUserType(ids, userId, userType);
     }
 
     @Override
     public int updateAllNotifyMessageRead(Long userId, Integer userType) {
-        return notifyMessageMapper.updateListRead(userId, userType);
+        return notifyMessageMapper.updateListReadByUserIdAndUserType(userId, userType);
     }
 
 }

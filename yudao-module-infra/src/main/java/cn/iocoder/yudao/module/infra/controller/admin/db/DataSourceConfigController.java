@@ -29,7 +29,7 @@ public class DataSourceConfigController {
     private DataSourceConfigService dataSourceConfigService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建数据源配置")
+    @Operation(summary = "新增数据源配置")
     @PreAuthorize("@ss.hasPermission('infra:data-source-config:create')")
     public CommonResult<Long> createDataSourceConfig(@Valid @RequestBody DataSourceConfigSaveReqVO createReqVO) {
         return success(dataSourceConfigService.createDataSourceConfig(createReqVO));
@@ -62,7 +62,7 @@ public class DataSourceConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得数据源配置")
+    @Operation(summary = "查询数据源配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:data-source-config:query')")
     public CommonResult<DataSourceConfigRespVO> getDataSourceConfig(@RequestParam("id") Long id) {
@@ -71,7 +71,7 @@ public class DataSourceConfigController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得数据源配置列表")
+    @Operation(summary = "查询数据源配置列表")
     @PreAuthorize("@ss.hasPermission('infra:data-source-config:query')")
     public CommonResult<List<DataSourceConfigRespVO>> getDataSourceConfigList() {
         List<DataSourceConfigDO> list = dataSourceConfigService.getDataSourceConfigList();

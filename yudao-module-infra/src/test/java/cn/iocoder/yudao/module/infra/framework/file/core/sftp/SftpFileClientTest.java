@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.sftp;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.sftp.SftpFileClient;
@@ -63,7 +64,7 @@ public class SftpFileClientTest {
         Sftp sftp = mock(Sftp.class);
         SftpFileClient client = buildMockClient(sftp);
         byte[] content = "synthetic-sftp-content".getBytes(StandardCharsets.UTF_8);
-        // mock 下载方法
+        // mock 方法（下载）
         doAnswer(invocation -> {
             invocation.<OutputStream>getArgument(1).write(content);
             return null;
@@ -71,7 +72,6 @@ public class SftpFileClientTest {
 
         // 调用
         byte[] result = client.getContent("test.txt");
-
         // 断言
         assertArrayEquals(content, result);
         verify(sftp).reconnectIfTimeout();
@@ -85,12 +85,11 @@ public class SftpFileClientTest {
         Sftp sftp = mock(Sftp.class);
         SftpFileClient client = buildMockClient(sftp);
         JschRuntimeException failure = new JschRuntimeException("synthetic failure");
-        // mock 下载失败
+        // mock 方法（下载失败）
         doThrow(failure).when(sftp).download(eq("/upload/test.txt"), any(OutputStream.class));
 
         // 调用，并断言异常
         JschRuntimeException result = assertThrows(JschRuntimeException.class, () -> client.getContent("test.txt"));
-
         // 断言
         assertSame(failure, result);
         verify(sftp).reconnectIfTimeout();
@@ -104,15 +103,14 @@ public class SftpFileClientTest {
         Sftp sftp = mock(Sftp.class);
         SftpFileClient client = buildMockClient(sftp);
         byte[] content = "synthetic-upload-content".getBytes(StandardCharsets.UTF_8);
-        // mock 上传方法
+        // mock 方法（上传）
         when(sftp.upload(eq("/upload/"), eq("test.txt"), any(InputStream.class))).thenAnswer(invocation -> {
-            assertArrayEquals(content, cn.hutool.core.io.IoUtil.readBytes(invocation.<InputStream>getArgument(2)));
+            assertArrayEquals(content, IoUtil.readBytes(invocation.<InputStream>getArgument(2), false));
             return true;
         });
 
         // 调用
         String result = client.upload(content, "test.txt", "text/plain");
-
         // 断言
         assertEquals("http://localhost/admin-api/infra/file/0/get/test.txt", result);
         verify(sftp).reconnectIfTimeout();
@@ -127,12 +125,11 @@ public class SftpFileClientTest {
         Sftp sftp = mock(Sftp.class);
         SftpFileClient client = buildMockClient(sftp);
         byte[] content = "synthetic-upload-content".getBytes(StandardCharsets.UTF_8);
-        // mock 上传方法
+        // mock 方法（上传）
         when(sftp.upload(eq("/upload/20260101/"), eq("test.txt"), any(InputStream.class))).thenReturn(true);
 
         // 调用
         String result = client.upload(content, "20260101/test.txt", "text/plain");
-
         // 断言：远程路径只能使用 /，与服务端运行的操作系统无关
         assertEquals("http://localhost/admin-api/infra/file/0/get/20260101/test.txt", result);
         verify(sftp).reconnectIfTimeout();
@@ -146,13 +143,12 @@ public class SftpFileClientTest {
         // 准备参数
         Sftp sftp = mock(Sftp.class);
         SftpFileClient client = buildMockClient(sftp);
-        // mock 上传失败
+        // mock 方法（上传失败）
         when(sftp.upload(eq("/upload/"), eq("test.txt"), any(InputStream.class))).thenReturn(false);
 
         // 调用，并断言异常
         assertThrows(JschRuntimeException.class,
                 () -> client.upload(new byte[0], "test.txt", "text/plain"));
-
         // 断言
         verify(sftp).reconnectIfTimeout();
         verify(sftp).mkDirs("/upload/");

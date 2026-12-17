@@ -16,7 +16,7 @@ import java.util.List;
 public interface Demo01ContactService {
 
     /**
-     * 创建示例联系人
+     * 新增示例联系人
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -45,7 +45,7 @@ public interface Demo01ContactService {
     void deleteDemo01ContactList(List<Long> ids);
 
     /**
-     * 获得示例联系人
+     * 查询示例联系人
      *
      * @param id 编号
      * @return 示例联系人
@@ -53,7 +53,7 @@ public interface Demo01ContactService {
     Demo01ContactDO getDemo01Contact(Long id);
 
     /**
-     * 获得示例联系人分页
+     * 查询示例联系人分页
      *
      * @param pageReqVO 分页查询
      * @return 示例联系人分页

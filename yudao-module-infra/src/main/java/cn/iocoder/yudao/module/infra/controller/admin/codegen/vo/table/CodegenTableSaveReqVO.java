@@ -12,7 +12,7 @@ import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Pattern;
 
-@Schema(description = "管理后台 - 代码生成表定义创建/修改 Response VO")
+@Schema(description = "管理后台 - 代码生成表定义创建/修改 Request VO")
 @Data
 public class CodegenTableSaveReqVO {
 
@@ -72,7 +72,7 @@ public class CodegenTableSaveReqVO {
     private Long masterTableId;
     @Schema(description = "子表关联主表的字段编号", example = "4096")
     private Long subJoinColumnId;
-    @Schema(description = "主表与子表是否一对多", example = "4096")
+    @Schema(description = "主表与子表是否一对多", example = "true")
     private Boolean subJoinMany;
 
     @Schema(description = "树表的父字段编号", example = "8192")
@@ -98,7 +98,7 @@ public class CodegenTableSaveReqVO {
     @AssertTrue(message = "关联的树表信息不全")
     @JsonIgnore
     public boolean isTreeValid() {
-        return ObjUtil.notEqual(templateType, CodegenTemplateTypeEnum.TREE.getType())
+        return ObjUtil.notEqual(getTemplateType(), CodegenTemplateTypeEnum.TREE.getType())
                 || (ObjectUtil.isAllNotEmpty(treeParentColumnId, treeNameColumnId));
     }
 

@@ -1,11 +1,11 @@
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { InfraStudentApi } from '#/api/infra/demo';
+import type { StudentContact } from '#/api/infra/demo';
 
 import { nextTick, watch } from 'vue';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
- import { getStudentContactListByStudentId } from '#/api/infra/demo';
+import { getStudentContactListByStudentId } from '#/api/infra/demo';
 import { useStudentContactGridColumns } from '../data';
 
 const props = defineProps<{
@@ -26,15 +26,15 @@ const [Grid, gridApi] = useVbenVxeGrid({
     keyField: 'id',
     isHover: true,
   },
-  } as VxeTableGridOptions<InfraStudentApi.StudentContact>,
+  } as VxeTableGridOptions<StudentContact>,
 });
 
-/** 刷新表格 */
+/** 刷新子表 */
 async function handleRefresh() {
-   await gridApi.grid.loadData(await getStudentContactListByStudentId(props.studentId!));
+  await gridApi.grid.loadData(await getStudentContactListByStudentId(props.studentId!));
 }
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随主表的关联字段加载学生联系人 */
 watch(
   () => props.studentId,
   async (val) => {

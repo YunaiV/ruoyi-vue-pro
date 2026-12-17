@@ -34,15 +34,15 @@ public class PayDemoOrderController {
     private PayDemoOrderService payDemoOrderService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建示例订单")
+    @Operation(summary = "新增示例订单")
     public CommonResult<Long> createDemoOrder(@Valid @RequestBody PayDemoOrderCreateReqVO createReqVO) {
         return success(payDemoOrderService.createDemoOrder(getLoginUserId(), createReqVO));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得示例订单分页")
-    public CommonResult<PageResult<PayDemoOrderRespVO>> getDemoOrderPage(@Valid PageParam pageVO) {
-        PageResult<PayDemoOrderDO> pageResult = payDemoOrderService.getDemoOrderPage(pageVO);
+    @Operation(summary = "查询示例订单分页")
+    public CommonResult<PageResult<PayDemoOrderRespVO>> getDemoOrderPage(@Valid PageParam pageReqVO) {
+        PageResult<PayDemoOrderDO> pageResult = payDemoOrderService.getDemoOrderPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, PayDemoOrderRespVO.class));
     }
 

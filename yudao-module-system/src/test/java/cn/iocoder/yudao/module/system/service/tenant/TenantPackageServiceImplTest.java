@@ -110,8 +110,8 @@ public class TenantPackageServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         tenantPackageService.deleteTenantPackage(id);
-       // 校验数据不存在了
-       assertNull(tenantPackageMapper.selectById(id));
+        // 校验数据不存在了
+        assertNull(tenantPackageMapper.selectById(id));
     }
 
     @Test
@@ -139,35 +139,35 @@ public class TenantPackageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetTenantPackagePage() {
-       // mock 数据
-       TenantPackageDO dbTenantPackage = randomPojo(TenantPackageDO.class, o -> { // 等会查询到
-           o.setName("芋道源码");
-           o.setStatus(CommonStatusEnum.ENABLE.getStatus());
-           o.setRemark("源码解析");
-           o.setCreateTime(buildTime(2022, 10, 10));
-       });
-       tenantPackageMapper.insert(dbTenantPackage);
-       // 测试 name 不匹配
-       tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setName("源码")));
-       // 测试 status 不匹配
-       tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
-       // 测试 remark 不匹配
-       tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setRemark("解析")));
-       // 测试 createTime 不匹配
-       tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setCreateTime(buildTime(2022, 11, 11))));
-       // 准备参数
-       TenantPackagePageReqVO reqVO = new TenantPackagePageReqVO();
-       reqVO.setName("芋道");
-       reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
-       reqVO.setRemark("源码");
-       reqVO.setCreateTime(buildBetweenTime(2022, 10, 9, 2022, 10, 11));
+        // mock 数据
+        TenantPackageDO dbTenantPackage = randomPojo(TenantPackageDO.class, o -> { // 等会查询到
+            o.setName("芋道源码");
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            o.setRemark("源码解析");
+            o.setCreateTime(buildTime(2022, 10, 10));
+        });
+        tenantPackageMapper.insert(dbTenantPackage);
+        // 测试 name 不匹配
+        tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setName("源码")));
+        // 测试 status 不匹配
+        tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
+        // 测试 remark 不匹配
+        tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setRemark("解析")));
+        // 测试 createTime 不匹配
+        tenantPackageMapper.insert(cloneIgnoreId(dbTenantPackage, o -> o.setCreateTime(buildTime(2022, 11, 11))));
+        // 准备参数
+        TenantPackagePageReqVO reqVO = new TenantPackagePageReqVO();
+        reqVO.setName("芋道");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqVO.setRemark("源码");
+        reqVO.setCreateTime(buildBetweenTime(2022, 10, 9, 2022, 10, 11));
 
-       // 调用
-       PageResult<TenantPackageDO> pageResult = tenantPackageService.getTenantPackagePage(reqVO);
-       // 断言
-       assertEquals(1, pageResult.getTotal());
-       assertEquals(1, pageResult.getList().size());
-       assertPojoEquals(dbTenantPackage, pageResult.getList().get(0));
+        // 调用
+        PageResult<TenantPackageDO> pageResult = tenantPackageService.getTenantPackagePage(reqVO);
+        // 断言
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(1, pageResult.getList().size());
+        assertPojoEquals(dbTenantPackage, pageResult.getList().get(0));
     }
 
     @Test

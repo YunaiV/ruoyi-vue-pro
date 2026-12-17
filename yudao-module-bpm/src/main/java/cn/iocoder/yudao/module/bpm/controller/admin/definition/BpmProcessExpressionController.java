@@ -30,7 +30,7 @@ public class BpmProcessExpressionController {
     private BpmProcessExpressionService processExpressionService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建流程表达式")
+    @Operation(summary = "新增流程表达式")
     @PreAuthorize("@ss.hasPermission('bpm:process-expression:create')")
     public CommonResult<Long> createProcessExpression(@Valid @RequestBody BpmProcessExpressionSaveReqVO createReqVO) {
         return success(processExpressionService.createProcessExpression(createReqVO));
@@ -54,7 +54,7 @@ public class BpmProcessExpressionController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得流程表达式")
+    @Operation(summary = "查询流程表达式")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:process-expression:query')")
     public CommonResult<BpmProcessExpressionRespVO> getProcessExpression(@RequestParam("id") Long id) {
@@ -63,7 +63,7 @@ public class BpmProcessExpressionController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得流程表达式分页")
+    @Operation(summary = "查询流程表达式分页")
     @PreAuthorize("@ss.hasPermission('bpm:process-expression:query')")
     public CommonResult<PageResult<BpmProcessExpressionRespVO>> getProcessExpressionPage(
             @Valid BpmProcessExpressionPageReqVO pageReqVO) {

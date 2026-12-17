@@ -104,7 +104,7 @@ public class DataSourceConfigServiceImplTest extends BaseDbUnitTest {
 
             // 调用
             dataSourceConfigService.updateDataSourceConfig(reqVO);
-            // 校验是否更新正确
+            // 断言
             DataSourceConfigDO dataSourceConfig = dataSourceConfigMapper.selectById(reqVO.getId()); // 获取最新的
             assertPojoEquals(reqVO, dataSourceConfig);
         }
@@ -115,7 +115,7 @@ public class DataSourceConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         DataSourceConfigSaveReqVO reqVO = randomPojo(DataSourceConfigSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> dataSourceConfigService.updateDataSourceConfig(reqVO), DATA_SOURCE_CONFIG_NOT_EXISTS);
     }
 
@@ -129,7 +129,7 @@ public class DataSourceConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataSourceConfigService.deleteDataSourceConfig(id);
-        // 校验数据不存在了
+        // 断言：数据源配置已被删除
         assertNull(dataSourceConfigMapper.selectById(id));
     }
 
@@ -138,7 +138,7 @@ public class DataSourceConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> dataSourceConfigService.deleteDataSourceConfig(id), DATA_SOURCE_CONFIG_NOT_EXISTS);
     }
 
@@ -151,6 +151,7 @@ public class DataSourceConfigServiceImplTest extends BaseDbUnitTest {
         // 调用
         DataSourceConfigDO result = dataSourceConfigMapper.selectOne(DataSourceConfigDO::getPassword,
                 EncryptTypeHandler.encrypt(dbDataSourceConfig.getPassword()));
+        // 断言
         assertPojoEquals(dbDataSourceConfig, result);
     }
 
@@ -158,7 +159,6 @@ public class DataSourceConfigServiceImplTest extends BaseDbUnitTest {
     public void testGetDataSourceConfig_master() {
         // 准备参数
         Long id = 0L;
-        // mock 方法
 
         // 调用
         DataSourceConfigDO dataSourceConfig = dataSourceConfigService.getDataSourceConfig(id);
@@ -189,7 +189,6 @@ public class DataSourceConfigServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         DataSourceConfigDO dbDataSourceConfig = randomPojo(DataSourceConfigDO.class);
         dataSourceConfigMapper.insert(dbDataSourceConfig);// @Sql: 先插入出一条存在的数据
-        // 准备参数
 
         // 调用
         List<DataSourceConfigDO> dataSourceConfigList = dataSourceConfigService.getDataSourceConfigList();

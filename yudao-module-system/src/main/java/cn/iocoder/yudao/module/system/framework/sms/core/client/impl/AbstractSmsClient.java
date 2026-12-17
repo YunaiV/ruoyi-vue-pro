@@ -29,6 +29,11 @@ public abstract class AbstractSmsClient implements SmsClient {
         log.debug("[init][配置({}) 初始化完成]", properties);
     }
 
+    /**
+     * 刷新配置，配置发生变化时重新初始化
+     *
+     * @param properties 配置
+     */
     public final void refresh(SmsChannelProperties properties) {
         // 判断是否更新
         if (properties.equals(this.properties)) {

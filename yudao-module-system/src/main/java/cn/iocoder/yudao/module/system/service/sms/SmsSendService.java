@@ -19,7 +19,7 @@ public interface SmsSendService {
      *
      * @param mobile 手机号
      * @param userId 用户编号
-     * @param templateCode 短信模板编号
+     * @param templateCode 短信模板编码
      * @param templateParams 短信模板参数
      * @return 发送日志编号
      */
@@ -33,7 +33,7 @@ public interface SmsSendService {
      *
      * @param mobile 手机号
      * @param userId 用户编号
-     * @param templateCode 短信模板编号
+     * @param templateCode 短信模板编码
      * @param templateParams 短信模板参数
      * @return 发送日志编号
      */
@@ -46,13 +46,22 @@ public interface SmsSendService {
      * @param mobile 手机号
      * @param userId 用户编号
      * @param userType 用户类型
-     * @param templateCode 短信模板编号
+     * @param templateCode 短信模板编码
      * @param templateParams 短信模板参数
      * @return 发送日志编号
      */
     Long sendSingleSms(String mobile, Long userId, Integer userType,
                        String templateCode, Map<String, Object> templateParams);
 
+    /**
+     * 批量发送短信给用户，默认不支持
+     *
+     * @param mobiles 手机号列表
+     * @param userIds 用户编号列表
+     * @param userType 用户类型
+     * @param templateCode 短信模板编码
+     * @param templateParams 短信模板参数
+     */
     default void sendBatchSms(List<String> mobiles, List<Long> userIds, Integer userType,
                               String templateCode, Map<String, Object> templateParams) {
         throw new UnsupportedOperationException("暂时不支持该操作，感兴趣可以实现该功能哟！");

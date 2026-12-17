@@ -21,6 +21,9 @@ public class BpmMessageSendWhenProcessInstanceApproveReqDTO {
      */
     @NotEmpty(message = "流程实例的名字不能为空")
     private String processInstanceName;
+    /**
+     * 发起人的用户编号
+     */
     @NotNull(message = "发起人的用户编号")
     private Long startUserId;
 

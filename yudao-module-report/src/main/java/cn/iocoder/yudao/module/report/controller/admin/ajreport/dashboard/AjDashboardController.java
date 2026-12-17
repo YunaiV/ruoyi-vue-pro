@@ -100,7 +100,7 @@ public class AjDashboardController {
     @GetMapping("/page")
     @Operation(summary = "获得 AJ 大屏报表分页", description = "不按可见范围过滤；只含列表展示的字段")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:dashboard:query', 'report:aj:dashboard:design')")
-    public CommonResult<PageResult<AjReportRespVO>> getDashboardReportPage(@Valid AjReportPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AjReportRespVO>> getDashboardReportPage(@Validated AjReportPageReqVO pageReqVO) {
         return success(BeanUtils.toBean(reportService.getReportPage(pageReqVO, AjReportTypeEnum.SCREEN_TYPES), AjReportRespVO.class));
     }
 

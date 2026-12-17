@@ -48,8 +48,8 @@ public class DatabaseTableServiceImpl implements DatabaseTableService {
     }
 
     @Override
-    public TableInfo getTable(Long dataSourceConfigId, String name) {
-        return CollUtil.getFirst(getTableList0(dataSourceConfigId, name));
+    public TableInfo getTable(Long dataSourceConfigId, String tableName) {
+        return CollUtil.getFirst(getTableList0(dataSourceConfigId, tableName));
     }
 
     /**

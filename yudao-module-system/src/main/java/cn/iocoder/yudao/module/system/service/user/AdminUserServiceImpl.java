@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.system.service.user;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -119,7 +118,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setPassword(encodePassword(createReqVO.getPassword())); // 加密密码
         userMapper.insert(user);
         // 2.2 插入关联岗位
-        if (CollectionUtil.isNotEmpty(user.getPostIds())) {
+        if (CollUtil.isNotEmpty(user.getPostIds())) {
             userPostMapper.insertBatch(convertList(user.getPostIds(),
                     postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
         }
@@ -189,12 +188,12 @@ public class AdminUserServiceImpl implements AdminUserService {
         Collection<Long> createPostIds = CollUtil.subtract(postIds, dbPostIds);
         Collection<Long> deletePostIds = CollUtil.subtract(dbPostIds, postIds);
         // 执行新增和删除。对于已经授权的岗位，不用做任何处理
-        if (CollectionUtil.isNotEmpty(createPostIds)) {
+        if (CollUtil.isNotEmpty(createPostIds)) {
             userPostMapper.insertBatch(convertList(createPostIds,
                     postId -> new UserPostDO().setUserId(userId).setPostId(postId)));
         }
-        if (CollectionUtil.isNotEmpty(deletePostIds)) {
-            userPostMapper.deleteByUserIdAndPostId(userId, deletePostIds);
+        if (CollUtil.isNotEmpty(deletePostIds)) {
+            userPostMapper.deleteListByUserIdAndPostIds(userId, deletePostIds);
         }
     }
 
@@ -237,12 +236,12 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     public void updateUserPassword(Long id, UserProfileUpdatePasswordReqVO reqVO) {
-        // 校验旧密码密码
+        // 1. 校验旧密码
         validateOldPassword(id, reqVO.getOldPassword());
-        // 执行更新
-        AdminUserDO updateObj = new AdminUserDO().setId(id);
-        updateObj.setPassword(encodePassword(reqVO.getNewPassword())); // 加密密码
-        userMapper.updateById(updateObj);
+
+        // 2. 更新密码
+        userMapper.updateById(new AdminUserDO().setId(id)
+                .setPassword(encodePassword(reqVO.getNewPassword()))); // 加密密码
     }
 
     @Override
@@ -253,10 +252,8 @@ public class AdminUserServiceImpl implements AdminUserService {
         AdminUserDO user = validateUserExists(id);
 
         // 2. 更新密码
-        AdminUserDO updateObj = new AdminUserDO();
-        updateObj.setId(id);
-        updateObj.setPassword(encodePassword(password)); // 加密密码
-        userMapper.updateById(updateObj);
+        userMapper.updateById(new AdminUserDO().setId(id)
+                .setPassword(encodePassword(password))); // 加密密码
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("nickname", user.getNickname());
@@ -275,10 +272,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
 
         // 2. 更新状态
-        AdminUserDO updateObj = new AdminUserDO();
-        updateObj.setId(id);
-        updateObj.setStatus(status);
-        int updated = userMapper.updateById(updateObj);
+        int updated = userMapper.updateById(new AdminUserDO().setId(id).setStatus(status));
 
         // 3. 如果是禁用用户，则删除其 Token 信息
         if (updated > 0 && CommonStatusEnum.isDisable(status)) {
@@ -304,8 +298,8 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
         // 2.2 删除用户关联数据
         permissionService.processUserDeleted(id);
-        // 2.2 删除用户岗位
-        userPostMapper.deleteByUserId(id);
+        // 2.3 删除用户岗位
+        userPostMapper.deleteListByUserId(id);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("user", user);
@@ -331,7 +325,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         // 3. 批量删除用户关联数据
         ids.forEach(id -> {
             permissionService.processUserDeleted(id);
-            userPostMapper.deleteByUserId(id);
+            userPostMapper.deleteListByUserId(id);
         });
     }
 
@@ -412,10 +406,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         return userMapper.selectByIds(ids);
     }
 
+    @Override
     public List<AdminUserDO> getUserList() {
         return userMapper.selectList();
     }
-
 
     @Override
     public AdminUserDO validateUser(Long id) {
@@ -434,7 +428,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
-        // 获得岗位信息
+        // 获得用户信息
         List<AdminUserDO> users = userMapper.selectByIds(ids);
         Map<Long, AdminUserDO> userMap = CollectionUtils.convertMap(users, AdminUserDO::getId);
         // 校验
@@ -522,7 +516,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (id == null) {
             throw exception(USER_USERNAME_EXISTS);
         }
-        if (!user.getId().equals(id)) {
+        if (ObjUtil.notEqual(user.getId(), id)) {
             throw exception(USER_USERNAME_EXISTS);
         }
     }
@@ -540,7 +534,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (id == null) {
             throw exception(USER_EMAIL_EXISTS);
         }
-        if (!user.getId().equals(id)) {
+        if (ObjUtil.notEqual(user.getId(), id)) {
             throw exception(USER_EMAIL_EXISTS);
         }
     }
@@ -558,14 +552,15 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (id == null) {
             throw exception(USER_MOBILE_EXISTS);
         }
-        if (!user.getId().equals(id)) {
+        if (ObjUtil.notEqual(user.getId(), id)) {
             throw exception(USER_MOBILE_EXISTS);
         }
     }
 
     /**
      * 校验旧密码
-     * @param id          用户 id
+     *
+     * @param id          用户编号
      * @param oldPassword 旧密码
      */
     @VisibleForTesting
@@ -618,7 +613,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 return;
             }
 
-            // 2.2.1 判断如果不存在，在进行插入
+            // 2.2.1 判断如果不存在，再进行插入
             AdminUserDO existUser = userMapper.selectByUsername(importUser.getUsername());
             if (existUser == null) {
                 userMapper.insert(BeanUtils.toBean(importUser, AdminUserDO.class)
@@ -641,8 +636,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                 }
             }
             // 2.2.4 更新用户
-            AdminUserDO updateUser = BeanUtils.toBean(importUser, AdminUserDO.class);
-            updateUser.setId(existUser.getId());
+            AdminUserDO updateUser = BeanUtils.toBean(importUser, AdminUserDO.class).setId(existUser.getId());
             int updated = userMapper.updateById(updateUser);
             if (updated > 0 && CommonStatusEnum.isDisable(importUser.getStatus())) {
                 disabledUserIds.add(existUser.getId());

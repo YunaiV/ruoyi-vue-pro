@@ -17,7 +17,7 @@ import java.util.List;
 public interface MailAccountService {
 
     /**
-     * 创建邮箱账号
+     * 新增邮箱账号
      *
      * @param createReqVO 邮箱账号信息
      * @return 编号
@@ -25,7 +25,7 @@ public interface MailAccountService {
     Long createMailAccount(@Valid MailAccountSaveReqVO createReqVO);
 
     /**
-     * 修改邮箱账号
+     * 更新邮箱账号
      *
      * @param updateReqVO 邮箱账号信息
      */
@@ -46,15 +46,15 @@ public interface MailAccountService {
     void deleteMailAccountList(List<Long> ids);
 
     /**
-     * 获取邮箱账号信息
+     * 查询邮箱账号
      *
      * @param id 编号
-     * @return 邮箱账号信息
+     * @return 邮箱账号
      */
     MailAccountDO getMailAccount(Long id);
 
     /**
-     * 从缓存中获取邮箱账号
+     * 从缓存中查询邮箱账号
      *
      * @param id 编号
      * @return 邮箱账号
@@ -62,17 +62,17 @@ public interface MailAccountService {
     MailAccountDO getMailAccountFromCache(Long id);
 
     /**
-     * 获取邮箱账号分页信息
+     * 查询邮箱账号分页
      *
-     * @param pageReqVO 邮箱账号分页参数
-     * @return 邮箱账号分页信息
+     * @param pageReqVO 分页查询
+     * @return 邮箱账号分页
      */
     PageResult<MailAccountDO> getMailAccountPage(MailAccountPageReqVO pageReqVO);
 
     /**
-     * 获取邮箱数组信息
+     * 查询全部邮箱账号列表
      *
-     * @return 邮箱账号信息数组
+     * @return 邮箱账号列表
      */
     List<MailAccountDO> getMailAccountList();
 

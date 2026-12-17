@@ -49,7 +49,6 @@ public class AjWordPdfWriterTest {
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
         writeSample("print-filled.pdf", pdf);
-
         // 断言：A4 一页；中文是可提取的文本，字体子集嵌入
         try (PDDocument document = PDDocument.load(pdf)) {
             assertEquals(1, document.getNumberOfPages());
@@ -80,7 +79,6 @@ public class AjWordPdfWriterTest {
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
         writeSample("print-200-rows.pdf", pdf);
-
         // 断言：分成多页；每页都有页眉，有明细的页都先有表头；所有明细行、合计都在，且只出现一次
         try (PDDocument document = PDDocument.load(pdf)) {
             int pages = document.getNumberOfPages();
@@ -196,7 +194,6 @@ public class AjWordPdfWriterTest {
 
         // 调用：按行宽一次拆开，不随长度平方变慢
         byte[] pdf = assertTimeout(Duration.ofSeconds(30), () -> AjWordPdfWriter.write(snapshot, null, null, fontFinder));
-
         // 断言：字母一个不少；每页的字都在左右页边距之内
         try (PDDocument document = PDDocument.load(pdf)) {
             int letters = 0;
@@ -343,7 +340,6 @@ public class AjWordPdfWriterTest {
 
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
-
         // 断言：合并单元格的内容都在表格之内（表后的段落之上），没有被固定行高裁掉
         try (PDDocument document = PDDocument.load(pdf)) {
             float mergedBottom = 0;
@@ -489,7 +485,6 @@ public class AjWordPdfWriterTest {
 
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
-
         // 断言：多页；续页只重复跨界合并之前的第一行表头，跨表头的合并单元格、第二行只出现一次
         try (PDDocument document = PDDocument.load(pdf)) {
             int pages = document.getNumberOfPages();
@@ -519,7 +514,6 @@ public class AjWordPdfWriterTest {
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
         writeSample("print-long-cell-paragraph.pdf", pdf);
-
         // 断言：跨多页；每页只写本页的行：全文的字数不多不少，且都在正文区域内
         try (PDDocument document = PDDocument.load(pdf)) {
             assertTrue(document.getNumberOfPages() >= 2, "页数：" + document.getNumberOfPages());
@@ -547,7 +541,6 @@ public class AjWordPdfWriterTest {
 
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
-
         // 断言：图片等比缩到行高之内，顶边不高过上一行的基线（不盖住上一行）
         try (PDDocument document = PDDocument.load(pdf)) {
             List<float[]> images = imageBounds(document, 1);

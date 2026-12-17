@@ -101,41 +101,44 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Override
     @DataPermission(enable = false)
     public AuthLoginRespVO login(AuthLoginReqVO reqVO) {
-        // 校验验证码
+        // 1. 校验验证码
         validateCaptcha(reqVO);
 
-        // 使用账号密码，进行登录
+        // 2. 使用账号密码，进行登录
         AdminUserDO user = authenticate(reqVO.getUsername(), reqVO.getPassword());
 
-        // 如果 socialType 非空，说明需要绑定社交用户
+        // 3. 如果 socialType 非空，说明需要绑定社交用户
         if (reqVO.getSocialType() != null) {
             socialUserService.bindSocialUser(new SocialUserBindReqDTO(user.getId(), getUserType().getValue(),
                     reqVO.getSocialType(), reqVO.getSocialCode(), reqVO.getSocialState(), null));
         }
-        // 创建 Token 令牌，记录登录日志
+
+        // 4. 创建 Token 令牌，记录登录日志
         return createTokenAfterLoginSuccess(user, reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
     }
 
     @Override
     @DataPermission(enable = false)
     public AuthQrcodePollRespVO qrcodeLogin(AuthQrcodePollReqVO reqVO) {
+        // 1. 轮询二维码，等待确认时直接返回
         Pair<AuthQrcodeStatusEnum, Long> result = authQrcodeService.pollAuthQrcode(reqVO);
         AuthQrcodePollRespVO respVO = new AuthQrcodePollRespVO().setStatus(result.getKey().getStatus());
         if (result.getKey() == AuthQrcodeStatusEnum.WAITING) {
             return respVO;
         }
-        // 已领取并删除二维码，登录失败或响应丢失时重新扫码。
+
+        // 2. 已领取并删除二维码，登录失败或响应丢失时重新扫码
         AdminUserDO user = userService.getUser(result.getValue());
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }
-        // 创建 Token 令牌，记录登录日志
+        // 3. 创建 Token 令牌，记录登录日志
         return respVO.setLogin(createTokenAfterLoginSuccess(user, user.getUsername(), LoginLogTypeEnum.LOGIN_QRCODE));
     }
 
     @Override
     public void sendSmsCode(AuthSmsSendReqVO reqVO) {
-        // 如果是重置密码场景，需要校验图形验证码是否正确
+        // 1. 如果是重置密码场景，需要校验图形验证码是否正确
         if (ObjUtil.equals(SmsSceneEnum.ADMIN_MEMBER_RESET_PASSWORD.getScene(), reqVO.getScene())) {
             ResponseModel response = doValidateCaptcha(reqVO);
             if (!response.isSuccess()) {
@@ -143,11 +146,12 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             }
         }
 
-        // 登录场景，验证是否存在
+        // 2. 校验手机号绑定了后台账号
         if (userService.getUserByMobile(reqVO.getMobile()) == null) {
             throw exception(AUTH_MOBILE_NOT_EXISTS);
         }
-        // 发送验证码
+
+        // 3. 发送验证码
         smsCodeApi.sendSmsCode(new SmsCodeSendReqDTO()
                 .setMobile(reqVO.getMobile())
                 .setScene(reqVO.getScene())
@@ -157,7 +161,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
 
     @Override
     public AuthLoginRespVO smsLogin(AuthSmsLoginReqVO reqVO) {
-        // 校验验证码
+        // 1. 校验验证码
         smsCodeApi.useSmsCode(new SmsCodeUseReqDTO()
                 .setCode(reqVO.getCode())
                 .setMobile(reqVO.getMobile())
@@ -165,13 +169,13 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                 .setUsedIp(getClientIP())
         );
 
-        // 获得用户信息
+        // 2. 获得用户信息
         AdminUserDO user = userService.getUserByMobile(reqVO.getMobile());
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }
 
-        // 创建 Token 令牌，记录登录日志
+        // 3. 创建 Token 令牌，记录登录日志
         return createTokenAfterLoginSuccess(user, reqVO.getMobile(), LoginLogTypeEnum.LOGIN_MOBILE);
     }
 
@@ -205,23 +209,28 @@ public class AdminAuthServiceImpl implements AdminAuthService {
 
     @Override
     public AuthLoginRespVO socialLogin(AuthSocialLoginReqVO reqVO) {
-        // 使用 code 授权码，进行登录。然后，获得到绑定的用户编号
+        // 1. 使用 code 授权码，进行登录。然后，获得到绑定的用户编号
         SocialUserRespDTO socialUser = socialUserService.getSocialUserByCode(UserTypeEnum.ADMIN.getValue(), reqVO.getType(),
                 reqVO.getCode(), reqVO.getState(), null);
         if (socialUser == null || socialUser.getUserId() == null) {
             throw exception(AUTH_THIRD_LOGIN_NOT_BIND);
         }
 
-        // 获得用户
+        // 2. 获得用户
         AdminUserDO user = userService.getUser(socialUser.getUserId());
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }
 
-        // 创建 Token 令牌，记录登录日志
+        // 3. 创建 Token 令牌，记录登录日志
         return createTokenAfterLoginSuccess(user, user.getUsername(), LoginLogTypeEnum.LOGIN_SOCIAL);
     }
 
+    /**
+     * 校验登录的图形验证码，不通过时记录登录失败日志
+     *
+     * @param reqVO 登录信息
+     */
     @VisibleForTesting
     void validateCaptcha(AuthLoginReqVO reqVO) {
         ResponseModel response = doValidateCaptcha(reqVO);
@@ -261,7 +270,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         // 统一校验用户状态，避免短信、社交等登录方式遗漏
         validateUserStatus(user, username, logType);
 
-        // 插入登陆日志
+        // 插入登录日志
         createLoginLog(user.getId(), username, logType, LoginResultEnum.SUCCESS);
         // 创建访问令牌
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.createAccessToken(user.getId(), getUserType().getValue(),
@@ -321,6 +330,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         loginLogService.createLoginLog(reqDTO);
     }
 
+    /**
+     * 查询后台用户的账号，用户不存在时返回 null
+     */
     private String getUsername(Long userId) {
         if (userId == null) {
             return null;
@@ -329,6 +341,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         return user != null ? user.getUsername() : null;
     }
 
+    /**
+     * 当前认证服务处理的用户类型，固定为管理后台用户
+     */
     private UserTypeEnum getUserType() {
         return UserTypeEnum.ADMIN;
     }
@@ -338,13 +353,18 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         // 1. 校验验证码
         validateCaptcha(registerReqVO);
 
-        // 2. 校验用户名是否已存在
+        // 2. 注册用户，由用户服务校验账号等唯一性
         AdminUserDO user = userService.registerUser(registerReqVO);
 
         // 3. 创建 Token 令牌，记录登录日志
         return createTokenAfterLoginSuccess(user, registerReqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
     }
 
+    /**
+     * 校验注册的图形验证码
+     *
+     * @param reqVO 注册信息
+     */
     @VisibleForTesting
     void validateCaptcha(AuthRegisterReqVO reqVO) {
         ResponseModel response = doValidateCaptcha(reqVO);

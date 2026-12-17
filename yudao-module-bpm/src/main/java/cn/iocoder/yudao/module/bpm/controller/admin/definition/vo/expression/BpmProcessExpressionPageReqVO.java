@@ -18,7 +18,7 @@ public class BpmProcessExpressionPageReqVO extends PageParam {
     @Schema(description = "表达式名字", example = "李四")
     private String name;
 
-    @Schema(description = "表达式状态", example = "1")
+    @Schema(description = "表达式状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

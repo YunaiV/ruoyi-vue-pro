@@ -22,7 +22,7 @@ public interface AjDataSetTransformMapper extends BaseMapperX<AjDataSetTransform
                 .orderByAsc(AjDataSetTransformDO::getId));
     }
 
-    default int deleteBySetCode(String setCode) {
+    default int deleteListBySetCode(String setCode) {
         return delete(AjDataSetTransformDO::getSetCode, setCode);
     }
 

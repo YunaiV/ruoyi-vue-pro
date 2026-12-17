@@ -90,7 +90,7 @@ public class AjPrintController {
     @GetMapping("/page")
     @Operation(summary = "获得打印模板分页", description = "不按可见范围过滤；只含列表展示的字段，与大屏、文档列表一致")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:print:query', 'report:aj:print:design')")
-    public CommonResult<PageResult<AjReportRespVO>> getPrintPage(@Valid AjReportPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AjReportRespVO>> getPrintPage(@Validated AjReportPageReqVO pageReqVO) {
         return success(printService.getPrintPage(pageReqVO));
     }
 

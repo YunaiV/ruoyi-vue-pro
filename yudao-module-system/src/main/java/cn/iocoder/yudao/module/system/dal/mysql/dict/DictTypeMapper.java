@@ -36,6 +36,14 @@ public interface DictTypeMapper extends BaseMapperX<DictTypeDO> {
         return selectOne(DictTypeDO::getName, name);
     }
 
+    /**
+     * 逻辑删除字典类型，同时写入删除时间
+     *
+     * 写入 deleted = 1 和 deleted_time，与新增时写入的 deleted_time 默认值一起配合唯一索引（见 DictTypeServiceImpl#createDictType）
+     *
+     * @param id          字典类型编号
+     * @param deletedTime 删除时间
+     */
     @Update("UPDATE system_dict_type SET deleted = 1, deleted_time = #{deletedTime} WHERE id = #{id}")
     void updateToDelete(@Param("id") Long id, @Param("deletedTime") LocalDateTime deletedTime);
 

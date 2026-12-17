@@ -23,6 +23,9 @@ public enum BpmUserTaskAssignEmptyHandlerTypeEnum implements ArrayValuable<Integ
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmUserTaskAssignEmptyHandlerTypeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 类型
+     */
     private final Integer type;
 
     @Override

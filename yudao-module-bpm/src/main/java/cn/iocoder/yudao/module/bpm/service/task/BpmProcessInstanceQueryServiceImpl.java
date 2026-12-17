@@ -260,6 +260,9 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         return fieldsPermission;
     }
 
+    /**
+     * 将可编辑的表单字段权限，降级为只读
+     */
     private static String downgradeWritePermission(String permission) {
         return String.valueOf(BpmFieldPermissionEnum.WRITE.getPermission()).equals(permission)
                 ? String.valueOf(BpmFieldPermissionEnum.READ.getPermission()) : permission;
@@ -896,6 +899,11 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
                 runningActivityIds, needSimulateTaskDefKeys));
     }
 
+    /**
+     * 构建 SIMPLE 模型中，未执行（需要预测）的活动节点
+     *
+     * @return 活动节点；已经执行过、或者不需要展示的节点，返回 null
+     */
     private ActivityNode buildNotRunApproveNodeForSimple(Long startUserId, BpmnModel bpmnModel,
                                                          BpmProcessDefinitionInfoDO processDefinitionInfo, Map<String, Object> processVariables,
                                                          BpmSimpleModelNodeVO node, Set<String> runActivityIds,
@@ -946,6 +954,11 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         return null;
     }
 
+    /**
+     * 构建 BPMN 模型中，未执行（需要预测）的活动节点
+     *
+     * @return 活动节点；已经执行过、或者不需要展示的节点，返回 null
+     */
     private ActivityNode buildNotRunApproveNodeForBpmn(Long startUserId, BpmnModel bpmnModel, List<FlowElement> flowElements,
                                                        BpmProcessDefinitionInfoDO processDefinitionInfo,
                                                        Map<String, Object> processVariables,
@@ -991,6 +1004,9 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         return null;
     }
 
+    /**
+     * 计算活动节点的候选人列表
+     */
     private List<Long> getTaskCandidateUserList(BpmnModel bpmnModel, String activityId,
                                                 Long startUserId, String processDefinitionId, Map<String, Object> processVariables) {
         Set<Long> userIds = taskCandidateInvoker.calculateUsersByActivity(bpmnModel, activityId,

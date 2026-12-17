@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.system.service.dept;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -67,6 +68,13 @@ public class PostServiceImpl implements PostService {
         postMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验岗位的新增或更新：岗位存在，名称和编码唯一
+     *
+     * @param id 岗位编号，新增时为空
+     * @param name 岗位名称
+     * @param code 岗位编码
+     */
     private void validatePostForCreateOrUpdate(Long id, String name, String code) {
         // 校验自己存在
         validatePostExists(id);
@@ -76,34 +84,45 @@ public class PostServiceImpl implements PostService {
         validatePostCodeUnique(id, code);
     }
 
+    /**
+     * 校验岗位名称是否唯一
+     *
+     * @param id 岗位编号，新增时为空
+     * @param name 岗位名称
+     */
     private void validatePostNameUnique(Long id, String name) {
         PostDO post = postMapper.selectByName(name);
         if (post == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的岗位
-        if (id == null) {
-            throw exception(POST_NAME_DUPLICATE);
-        }
-        if (!post.getId().equals(id)) {
+        // id 为空表示新增，查到同名岗位即重复
+        if (ObjUtil.notEqual(post.getId(), id)) {
             throw exception(POST_NAME_DUPLICATE);
         }
     }
 
+    /**
+     * 校验岗位编码是否唯一
+     *
+     * @param id 岗位编号，新增时为空
+     * @param code 岗位编码
+     */
     private void validatePostCodeUnique(Long id, String code) {
         PostDO post = postMapper.selectByCode(code);
         if (post == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的岗位
-        if (id == null) {
-            throw exception(POST_CODE_DUPLICATE);
-        }
-        if (!post.getId().equals(id)) {
+        // id 为空表示新增，查到同编码岗位即重复
+        if (ObjUtil.notEqual(post.getId(), id)) {
             throw exception(POST_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 校验岗位是否存在，编号为空时跳过
+     *
+     * @param id 岗位编号
+     */
     private void validatePostExists(Long id) {
         if (id == null) {
             return;
@@ -155,4 +174,5 @@ public class PostServiceImpl implements PostService {
             }
         });
     }
+
 }

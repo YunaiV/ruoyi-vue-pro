@@ -61,13 +61,14 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetSocialUserList() {
+        // 准备参数
         Long userId = 1L;
         Integer userType = UserTypeEnum.ADMIN.getValue();
-        // mock 获得社交用户
+        // mock 数据：社交用户
         SocialUserDO socialUser = randomPojo(SocialUserDO.class).setType(SocialTypeEnum.GITEE.getType());
         socialUserMapper.insert(socialUser); // 可被查到
         socialUserMapper.insert(randomPojo(SocialUserDO.class)); // 不可被查到
-        // mock 获得绑定
+        // mock 数据：社交绑定关系
         socialUserBindMapper.insert(randomPojo(SocialUserBindDO.class) // 可被查询到
                 .setUserId(userId).setUserType(userType).setSocialType(SocialTypeEnum.GITEE.getType())
                 .setSocialUserId(socialUser.getId()));
@@ -129,7 +130,7 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUnbindSocialUser_notFound() {
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(
                 () -> socialUserService.unbindSocialUser(randomLong(), UserTypeEnum.ADMIN.getValue(),
                         SocialTypeEnum.GITEE.getType(), "test_openid"),
@@ -137,16 +138,16 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetSocialUser() {
+    public void testGetSocialUserByCode() {
         // 准备参数
         Integer userType = UserTypeEnum.ADMIN.getValue();
         Integer type = SocialTypeEnum.GITEE.getType();
         String code = "tudou";
         String state = "yuanma";
-        // mock 社交用户
+        // mock 数据：社交用户
         SocialUserDO socialUserDO = randomPojo(SocialUserDO.class).setType(type).setCode(code).setState(state);
         socialUserMapper.insert(socialUserDO);
-        // mock 社交用户的绑定
+        // mock 数据：社交用户的绑定
         Long userId = randomLong();
         SocialUserBindDO socialUserBind = randomPojo(SocialUserBindDO.class).setUserType(userType).setUserId(userId)
                 .setSocialType(type).setSocialUserId(socialUserDO.getId());
@@ -163,10 +164,10 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
     public void testAuthSocialUser_exists() {
         // 准备参数
         Integer socialType = SocialTypeEnum.GITEE.getType();
-        Integer userType = randomEle(SocialTypeEnum.values()).getType();
+        Integer userType = randomEle(UserTypeEnum.values()).getValue();
         String code = "tudou";
         String state = "yuanma";
-        // mock 方法
+        // mock 数据
         SocialUserDO socialUser = randomPojo(SocialUserDO.class).setType(socialType).setCode(code).setState(state);
         socialUserMapper.insert(socialUser);
 
@@ -180,7 +181,7 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
     public void testAuthSocialUser_notNull() {
         // 准备参数
         Integer socialType = SocialTypeEnum.GITEE.getType();
-        Integer userType = randomEle(SocialTypeEnum.values()).getType();
+        Integer userType = randomEle(UserTypeEnum.values()).getValue();
         String code = "tudou";
         String state = "yuanma";
         // mock 数据
@@ -198,7 +199,7 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
     public void testAuthSocialUser_insert() {
         // 准备参数
         Integer socialType = SocialTypeEnum.GITEE.getType();
-        Integer userType = randomEle(SocialTypeEnum.values()).getType();
+        Integer userType = randomEle(UserTypeEnum.values()).getValue();
         String code = "tudou";
         String state = "yuanma";
         // mock 方法
@@ -241,7 +242,7 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
     public void testAuthSocialUser_update() {
         // 准备参数
         Integer socialType = SocialTypeEnum.GITEE.getType();
-        Integer userType = randomEle(SocialTypeEnum.values()).getType();
+        Integer userType = randomEle(UserTypeEnum.values()).getValue();
         String code = "tudou";
         String state = "yuanma";
         // mock 数据
@@ -289,6 +290,7 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
         Integer socialType = SocialTypeEnum.WEIBO.getType();
         Integer userType = UserTypeEnum.MEMBER.getValue();
         String redirectUri = "https://cms.test/portal/social-login";
+        // mock 方法：换取令牌时传入绑定请求的回调地址
         AuthUser authUser = randomPojo(AuthUser.class);
         when(socialClientService.getAuthUser(eq(socialType), eq(userType), eq("C1"), eq("S1"), eq(redirectUri)))
                 .thenReturn(authUser);
@@ -311,11 +313,11 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetSocialUser_id() {
+    public void testGetSocialUser() {
         // mock 数据
         SocialUserDO socialUserDO = randomPojo(SocialUserDO.class);
         socialUserMapper.insert(socialUserDO);
-        // 参数准备
+        // 准备参数
         Long id = socialUserDO.getId();
 
         // 调用

@@ -92,7 +92,7 @@ public class OAuth2GrantServiceImpl implements OAuth2GrantService {
 
     @Override
     public boolean revokeToken(String clientId, String accessToken) {
-        // 先查询，保证 clientId 时匹配的
+        // 先查询，保证 clientId 是匹配的
         OAuth2AccessTokenDO accessTokenDO = oauth2TokenService.getAccessToken(accessToken);
         if (accessTokenDO == null || ObjUtil.notEqual(clientId, accessTokenDO.getClientId())) {
             return false;

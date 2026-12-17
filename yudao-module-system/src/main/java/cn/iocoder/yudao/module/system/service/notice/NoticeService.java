@@ -13,7 +13,7 @@ import java.util.List;
 public interface NoticeService {
 
     /**
-     * 创建通知公告
+     * 新增通知公告
      *
      * @param createReqVO 通知公告
      * @return 编号
@@ -42,15 +42,15 @@ public interface NoticeService {
     void deleteNoticeList(List<Long> ids);
 
     /**
-     * 获得通知公告分页列表
+     * 查询通知公告分页
      *
      * @param reqVO 分页条件
-     * @return 部门分页列表
+     * @return 通知公告分页
      */
     PageResult<NoticeDO> getNoticePage(NoticePageReqVO reqVO);
 
     /**
-     * 获得通知公告
+     * 查询通知公告
      *
      * @param id 编号
      * @return 通知公告

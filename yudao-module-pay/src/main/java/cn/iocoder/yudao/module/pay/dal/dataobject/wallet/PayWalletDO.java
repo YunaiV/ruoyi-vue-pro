@@ -33,7 +33,7 @@ public class PayWalletDO extends BaseDO {
     /**
      * 用户类型, 预留 多商户转帐可能需要用到
      *
-     * 关联 {@link UserTypeEnum}
+     * 枚举 {@link UserTypeEnum}
      */
     private Integer userType;
 

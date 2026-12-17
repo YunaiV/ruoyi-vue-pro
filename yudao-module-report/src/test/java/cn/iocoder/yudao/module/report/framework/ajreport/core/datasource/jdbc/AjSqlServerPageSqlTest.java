@@ -203,7 +203,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_limitedCaseInsensitive() {
-        // 调用，并断言：库不区分大小写时，名称（结果列名、原列名、来源）忽略大小写对应，结果列按投影里的写法
+        // 库不区分大小写时，名称（结果列名、原列名、来源）忽略大小写对应，结果列按投影里的写法
         String[][] cases = {
                 {"SELECT TOP (7) x.qa_id AS QA_ID FROM (SELECT 1 AS qa_id) x WHERE x.qa_id >= ? ORDER BY qa_id", "[QA_ID]"},
                 {"SELECT TOP 3 n AS Total FROM t ORDER BY total DESC", "[Total] DESC"},
@@ -217,14 +217,14 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
             assertNull(AjSqlServerPageSql.parse(c[0]).getOuterOrderBy(), c[0]); // 默认大小写敏感：照旧不对应
             assertEquals(c[1], AjSqlServerPageSql.parse(c[0], true).getOuterOrderBy(), c[0]);
         }
-        // 调用，并断言：忽略大小写也不放宽其余规则——同名的投影别名不抢有来源限定的列，表达式按写法，多来源不猜
+        // 忽略大小写也不放宽其余规则——同名的投影别名不抢有来源限定的列，表达式按写法，多来源不猜
         for (String sql : Arrays.asList("SELECT TOP 3 -t.x AS X FROM t ORDER BY T.x",
                 "SELECT TOP 5 QTY * price AS amount FROM t ORDER BY qty * price",
                 "SELECT TOP 3 t.x AS a FROM t JOIN s ON t.id = s.id ORDER BY X",
                 "SELECT TOP 5 id FROM t ORDER BY NAME")) {
             assertNull(AjSqlServerPageSql.parse(sql, true).getOuterOrderBy(), sql);
         }
-        // 调用，并断言：写法完全相同的，两种方式结果一致
+        // 写法完全相同的，两种方式结果一致
         assertEquals("[id] DESC", AjSqlServerPageSql.parse("SELECT TOP 3 id FROM t ORDER BY id DESC", true).getOuterOrderBy());
     }
 

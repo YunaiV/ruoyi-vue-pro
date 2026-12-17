@@ -15,7 +15,7 @@ import java.util.*;
 public interface DeptService {
 
     /**
-     * 创建部门
+     * 新增部门
      *
      * @param createReqVO 部门信息
      * @return 部门编号
@@ -45,7 +45,7 @@ public interface DeptService {
     void deleteDeptList(List<Long> ids, Long userId);
 
     /**
-     * 获得部门信息
+     * 查询部门
      *
      * @param id 部门编号
      * @return 部门信息
@@ -53,7 +53,7 @@ public interface DeptService {
     DeptDO getDept(Long id);
 
     /**
-     * 获得部门信息数组
+     * 按编号查询部门列表
      *
      * @param ids 部门编号数组
      * @return 部门信息数组
@@ -61,7 +61,7 @@ public interface DeptService {
     List<DeptDO> getDeptList(Collection<Long> ids);
 
     /**
-     * 筛选部门列表
+     * 查询符合条件的部门列表
      *
      * @param reqVO 筛选条件请求 VO
      * @return 部门列表
@@ -69,7 +69,7 @@ public interface DeptService {
     List<DeptDO> getDeptList(DeptListReqVO reqVO);
 
     /**
-     * 获得指定编号的部门 Map
+     * 查询指定编号的部门 Map
      *
      * @param ids 部门编号数组
      * @return 部门 Map
@@ -80,7 +80,7 @@ public interface DeptService {
     }
 
     /**
-     * 获得指定部门的所有子部门
+     * 查询指定部门的所有子部门
      *
      * @param id 部门编号
      * @return 子部门列表
@@ -90,7 +90,7 @@ public interface DeptService {
     }
 
     /**
-     * 获得指定部门的所有子部门
+     * 查询指定部门的所有子部门
      *
      * @param ids 部门编号数组
      * @return 子部门列表
@@ -98,7 +98,7 @@ public interface DeptService {
     List<DeptDO> getChildDeptList(Collection<Long> ids);
 
     /**
-     * 获得指定部门的所有父部门
+     * 查询指定部门的所有父部门
      *
      * 按直属父部门到根部门的顺序返回，不包含指定部门自身。
      *
@@ -108,7 +108,7 @@ public interface DeptService {
     List<DeptDO> getParentDeptList(Long id);
 
     /**
-     * 获得指定领导者的部门列表
+     * 查询指定领导者的部门列表
      *
      * @param id 领导者编号
      * @return 部门列表
@@ -116,7 +116,7 @@ public interface DeptService {
     List<DeptDO> getDeptListByLeaderUserId(Long id);
 
     /**
-     * 获得所有子部门，从缓存中
+     * 查询所有子部门，从缓存中
      *
      * @param id 父部门编号
      * @return 子部门列表

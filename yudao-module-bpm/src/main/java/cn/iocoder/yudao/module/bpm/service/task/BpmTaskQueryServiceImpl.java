@@ -68,7 +68,7 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     // ========== Query 查询相关方法 ==========
 
     @Override
-    public PageResult<Task> getTaskTodoPage(Long userId, BpmTaskPageReqVO pageVO) {
+    public PageResult<Task> getTaskTodoPage(Long userId, BpmTaskPageReqVO pageReqVO) {
         TaskQuery taskQuery = taskService.createTaskQuery()
                 .taskAssignee(String.valueOf(userId)) // 分配给自己
                 .active()
@@ -77,25 +77,25 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
                 .includeProcessVariables()
                 .taskTenantId(FlowableUtils.getTenantId())
                 .orderByTaskCreateTime().desc(); // 创建时间倒序
-        if (StrUtil.isNotBlank(pageVO.getName())) {
-            taskQuery.taskNameLike("%" + pageVO.getName() + "%");
+        if (StrUtil.isNotBlank(pageReqVO.getName())) {
+            taskQuery.taskNameLike("%" + pageReqVO.getName() + "%");
         }
-        if (StrUtil.isNotEmpty(pageVO.getCategory())) {
-            taskQuery.taskCategory(pageVO.getCategory());
+        if (StrUtil.isNotEmpty(pageReqVO.getCategory())) {
+            taskQuery.taskCategory(pageReqVO.getCategory());
         }
-        if (StrUtil.isNotEmpty(pageVO.getProcessDefinitionKey())) {
-            taskQuery.processDefinitionKey(pageVO.getProcessDefinitionKey());
+        if (StrUtil.isNotEmpty(pageReqVO.getProcessDefinitionKey())) {
+            taskQuery.processDefinitionKey(pageReqVO.getProcessDefinitionKey());
         }
-        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
+        if (ArrayUtil.isNotEmpty(pageReqVO.getCreateTime())) {
             // 包含区间两端：taskCreatedAfter、taskCreatedBefore 不包含边界，所以前后各扩展 1 毫秒
-            taskQuery.taskCreatedAfter(new Date(DateUtils.of(pageVO.getCreateTime()[0]).getTime() - 1));
-            taskQuery.taskCreatedBefore(new Date(DateUtils.of(pageVO.getCreateTime()[1]).getTime() + 1));
+            taskQuery.taskCreatedAfter(new Date(DateUtils.of(pageReqVO.getCreateTime()[0]).getTime() - 1));
+            taskQuery.taskCreatedBefore(new Date(DateUtils.of(pageReqVO.getCreateTime()[1]).getTime() + 1));
         }
         long count = taskQuery.count();
         if (count == 0) {
             return PageResult.empty();
         }
-        List<Task> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
+        List<Task> tasks = taskQuery.listPage(PageUtils.getStart(pageReqVO), pageReqVO.getPageSize());
         return new PageResult<>(tasks, count);
     }
 
@@ -210,7 +210,7 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     }
 
     @Override
-    public PageResult<Task> getRevisionTaskPage(Long userId, BpmTaskPageReqVO pageVO) {
+    public PageResult<Task> getRevisionTaskPage(Long userId, BpmTaskPageReqVO pageReqVO) {
         TaskQuery taskQuery = buildRevisionTaskQuery(userId)
                 .orderByTaskCreateTime().desc() // 创建时间倒序
                 .orderByTaskId().desc(); // 创建时间相同时，按编号排序，保证分页稳定
@@ -218,7 +218,7 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
         if (count == 0) {
             return PageResult.empty();
         }
-        List<Task> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
+        List<Task> tasks = taskQuery.listPage(PageUtils.getStart(pageReqVO), pageReqVO.getPageSize());
         return new PageResult<>(tasks, count);
     }
 
@@ -240,29 +240,29 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     }
 
     @Override
-    public PageResult<HistoricTaskInstance> getTaskDonePage(Long userId, BpmTaskPageReqVO pageVO) {
+    public PageResult<HistoricTaskInstance> getTaskDonePage(Long userId, BpmTaskPageReqVO pageReqVO) {
         HistoricTaskInstanceQuery taskQuery = historyService.createHistoricTaskInstanceQuery()
                 .finished() // 已完成
                 .taskAssignee(String.valueOf(userId)) // 分配给自己
                 .includeTaskLocalVariables()
                 .orderByHistoricTaskInstanceEndTime().desc(); // 审批时间倒序
-        if (StrUtil.isNotBlank(pageVO.getName())) {
-            taskQuery.taskNameLike("%" + pageVO.getName() + "%");
+        if (StrUtil.isNotBlank(pageReqVO.getName())) {
+            taskQuery.taskNameLike("%" + pageReqVO.getName() + "%");
         }
-        if (pageVO.getStatus() != null) {
-            taskQuery.taskVariableValueEquals(BpmnVariableConstants.TASK_VARIABLE_STATUS, pageVO.getStatus());
+        if (pageReqVO.getStatus() != null) {
+            taskQuery.taskVariableValueEquals(BpmnVariableConstants.TASK_VARIABLE_STATUS, pageReqVO.getStatus());
         }
-        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
+        if (ArrayUtil.isNotEmpty(pageReqVO.getCreateTime())) {
             // 包含区间两端：taskCreatedAfter、taskCreatedBefore 不包含边界，所以前后各扩展 1 毫秒
-            taskQuery.taskCreatedAfter(new Date(DateUtils.of(pageVO.getCreateTime()[0]).getTime() - 1));
-            taskQuery.taskCreatedBefore(new Date(DateUtils.of(pageVO.getCreateTime()[1]).getTime() + 1));
+            taskQuery.taskCreatedAfter(new Date(DateUtils.of(pageReqVO.getCreateTime()[0]).getTime() - 1));
+            taskQuery.taskCreatedBefore(new Date(DateUtils.of(pageReqVO.getCreateTime()[1]).getTime() + 1));
         }
         // 执行查询
         long count = taskQuery.count();
         if (count == 0) {
             return PageResult.empty();
         }
-        List<HistoricTaskInstance> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
+        List<HistoricTaskInstance> tasks = taskQuery.listPage(PageUtils.getStart(pageReqVO), pageReqVO.getPageSize());
 
         // 特殊：强制移除自动完成的“发起人”节点
         // 补充说明：由于 taskQuery 无法方面的过滤，所以暂时通过内存过滤
@@ -271,28 +271,28 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     }
 
     @Override
-    public PageResult<HistoricTaskInstance> getTaskPage(Long userId, BpmTaskPageReqVO pageVO) {
+    public PageResult<HistoricTaskInstance> getTaskPage(Long userId, BpmTaskPageReqVO pageReqVO) {
         HistoricTaskInstanceQuery taskQuery = historyService.createHistoricTaskInstanceQuery()
                 .includeTaskLocalVariables()
                 .taskTenantId(FlowableUtils.getTenantId())
                 .orderByHistoricTaskInstanceEndTime().desc(); // 审批时间倒序
-        if (StrUtil.isNotBlank(pageVO.getName())) {
-            taskQuery.taskNameLike("%" + pageVO.getName() + "%");
+        if (StrUtil.isNotBlank(pageReqVO.getName())) {
+            taskQuery.taskNameLike("%" + pageReqVO.getName() + "%");
         }
-        if (StrUtil.isNotEmpty(pageVO.getCategory())) {
-            taskQuery.taskCategory(pageVO.getCategory());
+        if (StrUtil.isNotEmpty(pageReqVO.getCategory())) {
+            taskQuery.taskCategory(pageReqVO.getCategory());
         }
-        if (ArrayUtil.isNotEmpty(pageVO.getCreateTime())) {
+        if (ArrayUtil.isNotEmpty(pageReqVO.getCreateTime())) {
             // 包含区间两端：taskCreatedAfter、taskCreatedBefore 不包含边界，所以前后各扩展 1 毫秒
-            taskQuery.taskCreatedAfter(new Date(DateUtils.of(pageVO.getCreateTime()[0]).getTime() - 1));
-            taskQuery.taskCreatedBefore(new Date(DateUtils.of(pageVO.getCreateTime()[1]).getTime() + 1));
+            taskQuery.taskCreatedAfter(new Date(DateUtils.of(pageReqVO.getCreateTime()[0]).getTime() - 1));
+            taskQuery.taskCreatedBefore(new Date(DateUtils.of(pageReqVO.getCreateTime()[1]).getTime() + 1));
         }
         // 执行查询
         long count = taskQuery.count();
         if (count == 0) {
             return PageResult.empty();
         }
-        List<HistoricTaskInstance> tasks = taskQuery.listPage(PageUtils.getStart(pageVO), pageVO.getPageSize());
+        List<HistoricTaskInstance> tasks = taskQuery.listPage(PageUtils.getStart(pageReqVO), pageReqVO.getPageSize());
         return new PageResult<>(tasks, count);
     }
 

@@ -72,8 +72,14 @@ public class BpmMessageServiceImpl implements BpmMessageService {
                 BpmMessageEnum.TASK_TIMEOUT.getSmsTemplateCode(), templateParams));
     }
 
-    private String getProcessInstanceDetailUrl(String taskId) {
-        return webProperties.getAdminUi().getUrl() + "/bpm/process-instance/detail?id=" + taskId;
+    /**
+     * 获取流程实例在管理后台的详情地址
+     *
+     * @param processInstanceId 流程实例编号
+     * @return 详情地址
+     */
+    private String getProcessInstanceDetailUrl(String processInstanceId) {
+        return webProperties.getAdminUi().getUrl() + "/bpm/process-instance/detail?id=" + processInstanceId;
     }
 
 }

@@ -17,7 +17,7 @@ import java.util.List;
 public interface DictDataService {
 
     /**
-     * 创建字典数据
+     * 新增字典数据
      *
      * @param createReqVO 字典数据信息
      * @return 字典数据编号
@@ -46,24 +46,24 @@ public interface DictDataService {
     void deleteDictDataList(List<Long> ids);
 
     /**
-     * 获得字典数据列表
+     * 查询符合条件的字典数据列表
      *
-     * @param status   状态
-     * @param dictType 字典类型
-     * @return 字典数据全列表
+     * @param status   状态。如果为空，不进行筛选
+     * @param dictType 字典类型。如果为空，不进行筛选
+     * @return 字典数据列表
      */
     List<DictDataDO> getDictDataList(@Nullable Integer status, @Nullable String dictType);
 
     /**
-     * 获得字典数据分页列表
+     * 查询字典数据分页
      *
      * @param pageReqVO 分页请求
-     * @return 字典数据分页列表
+     * @return 字典数据分页
      */
     PageResult<DictDataDO> getDictDataPage(DictDataPageReqVO pageReqVO);
 
     /**
-     * 获得字典数据详情
+     * 查询字典数据
      *
      * @param id 字典数据编号
      * @return 字典数据
@@ -71,7 +71,7 @@ public interface DictDataService {
     DictDataDO getDictData(Long id);
 
     /**
-     * 获得指定字典类型的数据数量
+     * 查询指定字典类型的字典数据数量
      *
      * @param dictType 字典类型
      * @return 数据数量
@@ -89,7 +89,7 @@ public interface DictDataService {
     void validateDictDataList(String dictType, Collection<String> values);
 
     /**
-     * 获得指定的字典数据
+     * 按字典类型和字典数据值查询字典数据
      *
      * @param dictType 字典类型
      * @param value    字典数据值
@@ -98,7 +98,7 @@ public interface DictDataService {
     DictDataDO getDictDataByDictTypeAndValue(String dictType, String value);
 
     /**
-     * 解析获得指定的字典数据，从缓存中
+     * 按字典类型和字典数据标签解析字典数据
      *
      * @param dictType 字典类型
      * @param label    字典数据标签
@@ -107,7 +107,7 @@ public interface DictDataService {
     DictDataDO parseDictData(String dictType, String label);
 
     /**
-     * 获得指定数据类型的字典数据列表
+     * 查询指定字典类型的字典数据列表
      *
      * @param dictType 字典类型
      * @return 字典数据列表

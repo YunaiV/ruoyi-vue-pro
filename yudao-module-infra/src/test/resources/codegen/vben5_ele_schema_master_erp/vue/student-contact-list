@@ -1,15 +1,15 @@
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { InfraStudentApi } from '#/api/infra/demo';
+import type { StudentContact } from '#/api/infra/demo';
 
- import StudentContactForm from './student-contact-form.vue'
+import StudentContactForm from './student-contact-form.vue'
 import { useVbenModal } from '@vben/common-ui';
 import { ElMessage, ElLoading } from 'element-plus';
-import { ref, nextTick, watch } from 'vue';
- import { $t } from '#/locales';
+import { ref, watch } from 'vue';
+import { $t } from '#/locales';
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 
- import { deleteStudentContact, deleteStudentContactList, getStudentContactPage } from '#/api/infra/demo';
+import { deleteStudentContact, deleteStudentContactList, getStudentContactPage } from '#/api/infra/demo';
 import { useStudentContactGridFormSchema, useStudentContactGridColumns } from '../data';
 import { isEmpty } from '@vben/utils';
 
@@ -17,33 +17,31 @@ const props = defineProps<{
   studentId?: number // 学生编号（主表的关联字段）
 }>()
 
- const [FormModal, formModalApi] = useVbenModal({
+const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: StudentContactForm,
   destroyOnClose: true,
 });
+const checkedIds = ref<number[]>([]);
 
-/** 创建学生联系人 */
-function handleCreate() {
+/** 新增或编辑学生联系人 */
+function handleForm(id?: number) {
   if (!props.studentId){
     ElMessage.warning("请先选择一个学生!")
     return
   }
-  formModalApi.setData({studentId: props.studentId}).open();
-}
-
-/** 编辑学生联系人 */
-function handleEdit(row: InfraStudentApi.StudentContact) {
-  formModalApi.setData(row).open();
+  formModalApi.setData({ id, studentId: props.studentId }).open();
 }
 
 /** 删除学生联系人 */
-async function handleDelete(row: InfraStudentApi.StudentContact) {
+async function handleDelete(row: StudentContact) {
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
   try {
+    // 发起删除
     await deleteStudentContact(row.id!);
     ElMessage.success($t('ui.actionMessage.deleteSuccess', [row.id]));
+    // 刷新子表
     handleRefresh();
   } finally {
     loadingInstance.close();
@@ -56,20 +54,22 @@ async function handleDeleteBatch() {
     text: $t('ui.actionMessage.deleting'),
   });
   try {
+    // 发起批量删除
     await deleteStudentContactList(checkedIds.value);
     checkedIds.value = [];
     ElMessage.success($t('ui.actionMessage.deleteSuccess'));
+    // 刷新子表
     handleRefresh();
   } finally {
     loadingInstance.close();
   }
 }
 
-const checkedIds = ref<number[]>([])
+/** 记录勾选的学生联系人编号 */
 function handleRowCheckboxChange({
   records,
 }: {
-  records: InfraStudentApi.StudentContact[];
+  records: StudentContact[];
 }) {
   checkedIds.value = records.map((item) => item.id!);
 }
@@ -83,8 +83,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
-          if (!props.studentId){
-              return []
+          if (!props.studentId) {
+            return { list: [], total: 0 };
           }
           return await getStudentContactPage({
             pageNo: page.currentPage,
@@ -107,44 +107,40 @@ const [Grid, gridApi] = useVbenVxeGrid({
     keyField: 'id',
     isHover: true,
   },
-  } as VxeTableGridOptions<InfraStudentApi.StudentContact>,
+  } as VxeTableGridOptions<StudentContact>,
   gridEvents:{
     checkboxAll: handleRowCheckboxChange,
     checkboxChange: handleRowCheckboxChange,
   }
 });
 
-/** 刷新表格 */
-async function handleRefresh() {
-   await gridApi.query();
+/** 刷新子表 */
+function handleRefresh() {
+  return gridApi.query();
 }
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随选中的主表更新学生联系人，主表为空时清空旧数据 */
 watch(
   () => props.studentId,
-  async (val) => {
-    if (!val) {
-      return;
-    }
-    await nextTick();
-    await handleRefresh()
+  () => {
+    checkedIds.value = [];
+    gridApi.reload();
   },
-  { immediate: true },
 );
 </script>
 
 <template>
-       <FormModal @success="handleRefresh" />
+      <FormModal @success="handleRefresh" />
       <Grid table-title="学生联系人列表">
         <template #toolbar-tools>
           <TableAction
             :actions="[
               {
-                label: $t('ui.actionTitle.create', ['学生']),
+                label: $t('ui.actionTitle.create', ['学生联系人']),
                 type: 'primary',
                 icon: ACTION_ICON.ADD,
                 auth: ['infra:student:create'],
-                onClick: handleCreate,
+                onClick: () => handleForm(),
               },
               {
                 label: $t('ui.actionTitle.deleteBatch'),
@@ -166,7 +162,7 @@ watch(
                 link: true,
                 icon: ACTION_ICON.EDIT,
                 auth: ['infra:student:update'],
-                onClick: handleEdit.bind(null, row),
+                onClick: () => handleForm(row.id),
               },
               {
                 label: $t('common.delete'),

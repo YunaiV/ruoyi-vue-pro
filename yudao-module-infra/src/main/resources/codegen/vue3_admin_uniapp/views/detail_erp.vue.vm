@@ -1,24 +1,234 @@
+<!-- ${table.classComment}详情页 -->
+<script lang="ts" setup>
+#set ($primaryJavaType = $primaryColumn.javaType.toLowerCase())
+#if(${primaryJavaType} == "long" || ${primaryJavaType} == "integer" || ${primaryJavaType} == "short" || ${primaryJavaType} == "float" || ${primaryJavaType} == "double" || ${primaryJavaType} == "bigdecimal" || ${primaryJavaType} == "byte")
+#set ($primaryTsType = "number")
+#else
+#set ($primaryTsType = "string")
+#end
+#if ($voType == 10)
+#set ($respVOType = "${sceneEnum.prefixClass}${table.className}RespVO")
+#else
+#set ($respVOType = $simpleClassName)
+#end
+#set ($hasDict = 0)
+#set ($hasDateTime = 0)
+#foreach($column in $columns)
+#if ($column.dictType && "" != $column.dictType)
+#set ($hasDict = 1)
+#end
+#if ($column.javaType == "LocalDateTime" && ($voType != 10 || $column.listOperationResult))
+#set ($hasDateTime = 1)
+#end
+#end
+#if ($codegenHelper.hasSubCollectionDictListResult($subColumnsList))## 子表的多选字段（字典）使用 dict-tag 展示
+#set ($hasDict = 1)
+#end
+import type {
+  ${respVOType},
+#foreach ($subSimpleClassName in $subSimpleClassNames)
+  ${subSimpleClassName},
+#end
+} from '@/api/${table.moduleName}/${table.businessName}'
+import { onShow } from '@dcloudio/uni-app'
+import { nextTick, ref } from 'vue'
+import { useDialog } from '@wot-ui/ui/components/wd-dialog'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
+import {
+  delete${simpleClassName},
+#foreach ($subSimpleClassName in $subSimpleClassNames)
+  delete${subSimpleClassName},
+#end
+  get${simpleClassName},
+#foreach ($subSimpleClassName in $subSimpleClassNames)
+  get${subSimpleClassName}Page,
+#end
+} from '@/api/${table.moduleName}/${table.businessName}'
+import { useAccess } from '@/hooks/useAccess'
+import { delay, navigateBackPlus } from '@/utils'
+#if ($hasDict == 1)
+import { DICT_TYPE } from '@/utils/constants'
+#end
+#if ($hasDateTime == 1)
+import { formatDateTime } from '@/utils/date'
+#end
+#if ($primaryTsType == "number")
+import { parseId } from '@/utils/id'
+#end
+
+const props = defineProps<{
+  id?: string
+}>()
+
+definePage({
+  style: {
+    navigationBarTitleText: '',
+    navigationStyle: 'custom',
+  },
+})
+
+const { hasAccessByCodes } = useAccess()
+const dialog = useDialog()
+const toast = useToast()
+const detailData = ref<${respVOType}>() // 详情数据
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subClassNameVar = $subClassNameVars.get($index))
+const ${subClassNameVar}List = ref<${subSimpleClassName}[]>([]) // ${subTable.classComment}列表
+const ${subClassNameVar}Total = ref(0) // ${subTable.classComment}总数
+const ${subClassNameVar}PagingRef = ref<any>() // ${subTable.classComment}分页组件引用
+#end
+const deleting = ref(false) // 删除中
+
+/** 返回上一页 */
+function handleBack() {
+  navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
+}
+
+/** 加载${table.classComment}详情 */
+async function getDetail() {
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id || deleting.value) return
+  try {
+    toast.loading('加载中...')
+#foreach ($subClassNameVar in $subClassNameVars)
+    nextTick(handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Refresh)
+#end
+    detailData.value = await get${simpleClassName}(id)
+  } catch (error) {
+    handleBack()
+    throw error
+  } finally {
+    toast.close()
+  }
+}
+
+#foreach ($subTable in $subTables)
+#set ($index = $foreach.count - 1)
+#set ($subSimpleClassName = $subSimpleClassNames.get($index))
+#set ($subClassNameVar = $subClassNameVars.get($index))
+#set ($subJoinColumn = $subJoinColumns.get($index))
+#set ($subPrimaryColumn = $subPrimaryColumns.get($index))
+/** 加载${subTable.classComment}分页数据 */
+async function query${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}List(pageNo: number, pageSize: number) {
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id) {
+    ${subClassNameVar}PagingRef.value?.completeByTotal([], 0)
+    return
+  }
+  try {
+    const data = await get${subSimpleClassName}Page({ ${subJoinColumn.javaField}: id, pageNo, pageSize })
+    ${subClassNameVar}Total.value = data.total
+    ${subClassNameVar}PagingRef.value?.completeByTotal(data.list, data.total)
+  } catch {
+    ${subClassNameVar}PagingRef.value?.complete(false)
+  }
+}
+
+/** 刷新${subTable.classComment} */
+function handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Refresh() {
+  ${subClassNameVar}PagingRef.value?.reload()
+}
+
+/** 新增或编辑${subTable.classComment} */
+function handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Form(item?: ${subSimpleClassName}) {
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id) return
+  const idParam = item?.${subPrimaryColumn.javaField} ? `&id=#[[${]]#item.${subPrimaryColumn.javaField}#[[}]]#` : ''
+  uni.navigateTo({ url: `/pages-${table.moduleName}/${table.businessName}/${subSimpleClassName_strikeCases.get($index)}/form/index?${subJoinColumn.javaField}=#[[${]]#id#[[}${]]#idParam#[[}]]#` })
+}
+
+/** 删除${subTable.classComment} */
+async function handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Delete(item: ${subSimpleClassName}) {
+  try {
+    await dialog.confirm({ title: '提示', msg: '确定要删除该${subTable.classComment}吗？' })
+  } catch {
+    return
+  }
+  // 发起删除
+  await delete${subSimpleClassName}(item.${subPrimaryColumn.javaField}!)
+  toast.success('删除成功')
+  handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Refresh()
+}
+
+#end
+/** 编辑${table.classComment} */
+function handleEdit() {
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id) return
+  uni.navigateTo({
+    url: `/pages-${table.moduleName}/${table.businessName}/form/index?id=#[[${]]#id#[[}]]#`,
+  })
+}
+
+/** 删除${table.classComment} */
+async function handleDelete() {
+#if ($primaryTsType == "number")
+  const id = parseId(props.id)
+#else
+  const id = props.id
+#end
+  if (!id) return
+  try {
+    await dialog.confirm({ title: '提示', msg: '确定要删除该${table.classComment}吗？' })
+  } catch {
+    return
+  }
+  deleting.value = true
+  try {
+    // 发起删除
+    await delete${simpleClassName}(id)
+    toast.success('删除成功')
+    // 通知列表刷新并返回
+    uni.$emit('${table.moduleName}:${table.businessName}:reload')
+    delay(handleBack)
+  } finally {
+    deleting.value = false
+  }
+}
+
+/** 初始化 */
+onShow(getDetail)
+</script>
+
 <template>
   <view class="yd-page-container">
-    <!-- 顶部导航栏 -->
+    <!-- 导航栏 -->
     <wd-navbar title="${table.classComment}详情" left-arrow placeholder safe-area-inset-top fixed @click-left="handleBack" />
 
     <view class="pb-160rpx">
-      <!-- 主表详情 -->
+      <!-- 主表 -->
       <wd-cell-group border title="${table.classComment}信息">
 #foreach($column in $columns)
-#if ($column.primaryKey || $column.listOperationResult || $column.createOperation || $column.updateOperation)
+#if (($voType == 10 && $column.listOperationResult) || ($voType != 10 && ($column.primaryKey || $column.listOperationResult || $column.createOperation || $column.updateOperation)))
 #if ($column.dictType && "" != $column.dictType)
         <wd-cell title="${column.columnComment}">
-          <dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="formData?.${column.javaField}" />
+          <dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="detailData?.${column.javaField}" />
         </wd-cell>
 #elseif ($column.javaType == "LocalDateTime")
-        <wd-cell title="${column.columnComment}" :value="formatDateTime(formData?.${column.javaField}) || '-'" />
+        <wd-cell title="${column.columnComment}" :value="formatDateTime(detailData?.${column.javaField})" />
 ## 多选字段（无字典）：数组拼接展示
 #elseif ($codegenHelper.isCollection($column))
-        <wd-cell title="${column.columnComment}" :value="formData?.${column.javaField}?.join('、') || '-'" />
+        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}?.join('、')" />
 #else
-        <wd-cell title="${column.columnComment}" :value="formData?.${column.javaField} ?? '-'" />
+        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}" />
 #end
 #end
 #end
@@ -42,7 +252,7 @@
 #else
           v-if="hasAccessByCodes(['${permissionPrefix}:create'])"
 #end
-          size="small" type="primary" variant="plain" @click="open${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}()"
+          size="small" type="primary" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Form()"
         >
           添加
         </wd-button>
@@ -73,18 +283,18 @@
 #if ($codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)## 多选字段（字典）：展示字典标签，与主表一致
               ${column.columnComment}：<dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="item.${column.javaField}" />
 #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
-              ${column.columnComment}：{{ item.${column.javaField}?.join('、') || '-' }}
+              ${column.columnComment}：{{ item.${column.javaField}?.join('、') }}
 #else
-              ${column.columnComment}：{{ item.${column.javaField} ?? '-' }}
+              ${column.columnComment}：{{ item.${column.javaField} }}
 #end
             </view>
 #end
 #end
             <view class="mt-16rpx flex justify-end gap-16rpx">
-              <wd-button size="small" variant="plain" @click="open${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}(item)">
+              <wd-button v-if="hasAccessByCodes(['${permissionPrefix}:update'])" size="small" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Form(item)">
                 编辑
               </wd-button>
-              <wd-button size="small" type="danger" variant="plain" @click="remove${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}(item)">
+              <wd-button v-if="hasAccessByCodes(['${permissionPrefix}:delete'])" size="small" type="danger" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Delete(item)">
                 删除
               </wd-button>
             </view>
@@ -94,7 +304,7 @@
 #end
     </view>
 
-    <!-- 底部操作按钮 -->
+    <!-- 底部操作 -->
     <view class="yd-detail-footer">
       <view class="yd-detail-footer-actions">
         <wd-button v-if="hasAccessByCodes(['${permissionPrefix}:update'])" class="flex-1" type="warning" @click="handleEdit">
@@ -107,164 +317,3 @@
     </view>
   </view>
 </template>
-
-<script lang="ts" setup>
-#set ($primaryJavaType = $primaryColumn.javaType.toLowerCase())
-#if(${primaryJavaType} == "long" || ${primaryJavaType} == "integer" || ${primaryJavaType} == "short" || ${primaryJavaType} == "float" || ${primaryJavaType} == "double" || ${primaryJavaType} == "bigdecimal" || ${primaryJavaType} == "byte")
-#set ($primaryTsType = "number")
-#else
-#set ($primaryTsType = "string")
-#end
-#set ($hasDict = 0)
-#set ($hasDateTime = 0)
-#foreach($column in $columns)
-#if ($column.dictType && "" != $column.dictType)
-#set ($hasDict = 1)
-#end
-#if ($column.javaType == "LocalDateTime")
-#set ($hasDateTime = 1)
-#end
-#end
-#if ($codegenHelper.hasSubCollectionDictListResult($subColumnsList))## 子表的多选字段（字典）使用 dict-tag 展示
-#set ($hasDict = 1)
-#end
-import type {
-  ${simpleClassName},
-#foreach ($subSimpleClassName in $subSimpleClassNames)
-  ${subSimpleClassName},
-#end
-} from '@/api/${table.moduleName}/${table.businessName}'
-import { onShow } from '@dcloudio/uni-app'
-import { nextTick, ref } from 'vue'
-import { useDialog } from '@wot-ui/ui/components/wd-dialog'
-import { useToast } from '@wot-ui/ui/components/wd-toast'
-import {
-  delete${simpleClassName},
-#foreach ($subSimpleClassName in $subSimpleClassNames)
-  delete${subSimpleClassName},
-#end
-  get${simpleClassName},
-#foreach ($subSimpleClassName in $subSimpleClassNames)
-  get${subSimpleClassName}Page,
-#end
-} from '@/api/${table.moduleName}/${table.businessName}'
-import { useAccess } from '@/hooks/useAccess'
-import { delay, navigateBackPlus } from '@/utils'
-#if ($hasDict == 1)
-import { DICT_TYPE } from '@/utils/constants'
-#end
-#if ($hasDateTime == 1)
-import { formatDateTime } from '@/utils/date'
-#end
-
-const props = defineProps<{ id?: ${primaryTsType} }>()
-
-definePage({
-  style: { navigationBarTitleText: '', navigationStyle: 'custom' },
-})
-
-const { hasAccessByCodes } = useAccess()
-const dialog = useDialog()
-const toast = useToast()
-const formData = ref<${simpleClassName}>() // 主表数据
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subClassNameVar = $subClassNameVars.get($index))
-const ${subClassNameVar}List = ref<${subSimpleClassName}[]>([]) // ${subTable.classComment}列表
-const ${subClassNameVar}Total = ref(0) // ${subTable.classComment}总数
-const ${subClassNameVar}PagingRef = ref<any>() // ${subTable.classComment}分页组件引用
-#end
-const deleting = ref(false) // 主表删除状态
-
-/** 返回上一页 */
-function handleBack() {
-  navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
-}
-
-/** 加载主表 */
-async function loadMain() {
-  if (props.id) {
-    formData.value = await get${simpleClassName}(props.id)
-  }
-}
-
-#foreach ($subTable in $subTables)
-#set ($index = $foreach.count - 1)
-#set ($subSimpleClassName = $subSimpleClassNames.get($index))
-#set ($subClassNameVar = $subClassNameVars.get($index))
-#set ($subJoinColumn = $subJoinColumns.get($index))
-#set ($subPrimaryColumn = $subPrimaryColumns.get($index))
-/** 查询${subTable.classComment}列表 */
-async function query${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}List(pageNo: number, pageSize: number) {
-  if (!props.id) {
-    ${subClassNameVar}PagingRef.value?.completeByTotal([], 0)
-    return
-  }
-  try {
-    const data = await get${subSimpleClassName}Page({ ${subJoinColumn.javaField}: props.id, pageNo, pageSize })
-    ${subClassNameVar}Total.value = data.total
-    ${subClassNameVar}PagingRef.value?.completeByTotal(data.list, data.total)
-  } catch {
-    ${subClassNameVar}PagingRef.value?.complete(false)
-  }
-}
-
-/** 打开${subTable.classComment}表单 */
-function open${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}(item?: ${subSimpleClassName}) {
-  const query = [
-    `${subJoinColumn.javaField}=#[[${]]#props.id#[[}]]#`,
-    item?.${subPrimaryColumn.javaField} ? `id=#[[${]]#item.${subPrimaryColumn.javaField}#[[}]]#` : '',
-  ].filter(Boolean).join('&')
-  uni.navigateTo({ url: `/pages-${table.moduleName}/${table.businessName}/${subSimpleClassName_strikeCases.get($index)}/form/index?#[[${]]#query#[[}]]#` })
-}
-
-/** 删除${subTable.classComment} */
-async function remove${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}(item: ${subSimpleClassName}) {
-  try {
-    await dialog.confirm({ title: '提示', msg: '确定要删除该${subTable.classComment}吗？' })
-  } catch {
-    return
-  }
-  await delete${subSimpleClassName}(item.${subPrimaryColumn.javaField}!)
-  toast.success('删除成功')
-  ${subClassNameVar}PagingRef.value?.reload()
-}
-
-#end
-/** 编辑主表 */
-function handleEdit() {
-  uni.navigateTo({ url: `/pages-${table.moduleName}/${table.businessName}/form/index?id=#[[${]]#props.id#[[}]]#` })
-}
-
-/** 删除主表 */
-async function handleDelete() {
-  if (!props.id) {
-    return
-  }
-  try {
-    await dialog.confirm({ title: '提示', msg: '确定要删除该${table.classComment}吗？' })
-  } catch {
-    return
-  }
-  deleting.value = true
-  try {
-    await delete${simpleClassName}(props.id)
-    toast.success('删除成功')
-    uni.$emit('${table.moduleName}:${table.businessName}:reload')
-    delay(handleBack)
-  } finally {
-    deleting.value = false
-  }
-}
-
-/** 进入页面加载（含编辑和子表返回后刷新） */
-onShow(() => {
-  loadMain()
-  nextTick(() => {
-#foreach ($subClassNameVar in $subClassNameVars)
-    ${subClassNameVar}PagingRef.value?.reload()
-#end
-  })
-})
-</script>

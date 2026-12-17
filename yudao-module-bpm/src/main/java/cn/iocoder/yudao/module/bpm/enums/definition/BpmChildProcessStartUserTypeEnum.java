@@ -19,7 +19,13 @@ public enum BpmChildProcessStartUserTypeEnum implements ArrayValuable<Integer> {
     MAIN_PROCESS_START_USER(1, "同主流程发起人"),
     FROM_FORM(2, "表单");
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmChildProcessStartUserTypeEnum::getType).toArray(Integer[]::new);

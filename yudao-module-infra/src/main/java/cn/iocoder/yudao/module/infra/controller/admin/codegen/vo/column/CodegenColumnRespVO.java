@@ -33,10 +33,10 @@ public class CodegenColumnRespVO {
     @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer ordinalPosition;
 
-    @Schema(description = "Java 属性类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "userAge")
+    @Schema(description = "Java 属性类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "Integer")
     private String javaType;
 
-    @Schema(description = "Java 属性名", requiredMode = Schema.RequiredMode.REQUIRED, example = "Integer")
+    @Schema(description = "Java 属性名", requiredMode = Schema.RequiredMode.REQUIRED, example = "userAge")
     private String javaField;
 
     @Schema(description = "字典类型", example = "sys_gender")
@@ -60,7 +60,7 @@ public class CodegenColumnRespVO {
     @Schema(description = "是否为 List 查询操作的返回字段", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean listOperationResult;
 
-    @Schema(description = "显示类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "input")
+    @Schema(description = "显示类型，参见 CodegenColumnHtmlTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "input")
     private String htmlType;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.client.sftp;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.extra.ssh.JschRuntimeException;
 import cn.hutool.extra.ssh.Sftp;
 import com.jcraft.jsch.ChannelSftp;
@@ -50,11 +51,9 @@ public class SftpFileClientStreamTest {
 
         // 调用
         try (InputStream input = client.getStream("docs/a.txt")) {
-            // 读取时不关闭流：关闭由 try-with-resources 负责，才能断言关闭前未断开独立通道
-            assertArrayEquals(new byte[]{1, 2}, cn.hutool.core.io.IoUtil.readBytes(input, false));
+            assertArrayEquals(new byte[]{1, 2}, IoUtil.readBytes(input, false));
             verify(streamSftp, never()).close();
         }
-
         // 断言：关闭流时断开独立通道，不使用共享通道读取，也不整文件读取
         verify(streamSftp).close();
         verifyNoInteractions(sharedSftp);
@@ -81,7 +80,6 @@ public class SftpFileClientStreamTest {
 
         // 调用
         String url = client.upload(content, 3, "docs/a.txt", "text/plain");
-
         // 断言：创建目录后通过独立通道边读边写，完成后断开，不使用共享通道
         assertEquals("http://127.0.0.1:48080/admin-api/infra/file/0/get/docs/a.txt", url);
         verify(streamSftp).mkDirs(dir);

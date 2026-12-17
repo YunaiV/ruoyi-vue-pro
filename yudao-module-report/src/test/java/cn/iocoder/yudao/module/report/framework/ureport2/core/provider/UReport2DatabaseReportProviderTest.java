@@ -49,8 +49,9 @@ public class UReport2DatabaseReportProviderTest extends BaseMockitoUnitTest {
 
     @Test
     public void testLoadReport_notExists() {
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> provider.loadReport("db:demo.ureport.xml"), UREPORT2_FILE_NOT_EXISTS);
+        // 断言
         verify(ureport2FileService).getFileByName(eq("demo.ureport.xml"));
     }
 

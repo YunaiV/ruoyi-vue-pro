@@ -1,0 +1,55 @@
+package cn.iocoder.yudao.codegen.runtime;
+
+import org.junit.jupiter.engine.JupiterTestEngine;
+import org.junit.platform.engine.*;
+import org.junit.platform.engine.discovery.DiscoverySelectors;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.function.BiFunction;
+
+public class GeneratedTestRunner implements BiFunction<Class<?>, Path, List<String>> {
+
+    @Override
+    public List<String> apply(Class<?> testClass, Path outputDir) {
+        ConfigurationParameters parameters = new ConfigurationParameters() {
+            public Optional<String> get(String key) { return Optional.empty(); }
+            public Optional<Boolean> getBoolean(String key) { return Optional.empty(); }
+            @SuppressWarnings("deprecation") public int size() { return 0; }
+            public Set<String> keySet() { return Collections.emptySet(); }
+        };
+        EngineDiscoveryRequest request = new EngineDiscoveryRequest() {
+            public <T extends DiscoverySelector> List<T> getSelectorsByType(Class<T> type) {
+                DiscoverySelector selector = DiscoverySelectors.selectClass(testClass);
+                return type.isInstance(selector) ? Collections.singletonList(type.cast(selector)) : Collections.emptyList();
+            }
+            public <T extends DiscoveryFilter<?>> List<T> getFiltersByType(Class<T> type) { return Collections.emptyList(); }
+            public ConfigurationParameters getConfigurationParameters() { return parameters; }
+        };
+        JupiterTestEngine engine = new JupiterTestEngine();
+        TestDescriptor root = engine.discover(request, UniqueId.forEngine(engine.getId()));
+        List<String> results = new ArrayList<>();
+        EngineExecutionListener listener = new EngineExecutionListener() {
+            public void executionSkipped(TestDescriptor descriptor, String reason) {
+                results.add(descriptor.getDisplayName() + " SKIPPED " + reason);
+            }
+            public void executionFinished(TestDescriptor descriptor, TestExecutionResult result) {
+                if (descriptor.isTest() || result.getStatus() != TestExecutionResult.Status.SUCCESSFUL) {
+                    results.add(descriptor.getDisplayName() + " " + result.getStatus()
+                            + result.getThrowable().map(GeneratedTestRunner::stackTrace).orElse(""));
+                }
+            }
+        };
+        engine.execute(new ExecutionRequest(root, listener, parameters));
+        return results;
+    }
+
+    private static String stackTrace(Throwable throwable) {
+        StringWriter writer = new StringWriter();
+        throwable.printStackTrace(new PrintWriter(writer));
+        return "\n" + writer;
+    }
+
+}

@@ -1,0 +1,139 @@
+package cn.iocoder.yudao.module.ai1.service.workflow.graph;
+
+import cn.hutool.core.util.StrUtil;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONException;
+import com.alibaba.fastjson2.JSONObject;
+
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.CONFIG_ARGUMENTS;
+import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.CONFIG_NAME;
+import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.CONFIG_VALUE;
+
+/**
+ * AI 工作流「MCP 工具」「工具」节点的解析器：入参的求值与类型转换、结果的 JSON 解析
+ *
+ * @author 芋道源码
+ */
+public class AiWorkflowToolNodeParser {
+
+    /**
+     * 计算入参：配置 arguments [{name, value}]，value 整串只是一个引用时保留原始类型，否则为渲染后的文本
+     *
+     * @param config 节点配置
+     * @param state  当前状态：key 为节点编号的是该节点的完整输出
+     * @return 入参，key 为入参名
+     */
+    public static Map<String, Object> buildArguments(JSONObject config, Map<String, Object> state) {
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        JSONArray items = config.getJSONArray(CONFIG_ARGUMENTS);
+        if (items == null) {
+            return arguments;
+        }
+        for (Object item : items) {
+            if (!(item instanceof JSONObject)) {
+                continue;
+            }
+            JSONObject itemObj = (JSONObject) item;
+            arguments.put(itemObj.getString(CONFIG_NAME),
+                    AiWorkflowGraphParser.evaluate(itemObj.getString(CONFIG_VALUE), state));
+        }
+        return arguments;
+    }
+
+    /**
+     * 按工具的入参 JSON Schema 转换文本入参：属性的 type 为 number、integer、boolean、object、array 时，把文本转成对应类型；
+     * 没有声明、已经是对应类型、Schema 不合法时保持原值
+     *
+     * @param arguments   入参
+     * @param inputSchema 工具的入参 JSON Schema，可以为空
+     * @return 转换后的入参
+     */
+    public static Map<String, Object> convertArguments(Map<String, Object> arguments, String inputSchema) {
+        JSONObject properties = parseProperties(inputSchema);
+        if (properties == null) {
+            return arguments;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        arguments.forEach((name, value) -> {
+            Object type = properties.get(name) instanceof JSONObject ? ((JSONObject) properties.get(name)).get("type") : null;
+            result.put(name, value instanceof String && type instanceof String
+                    ? convertArgument(name, ((String) value), ((String) type)) : value);
+        });
+        return result;
+    }
+
+    /**
+     * @param inputSchema 入参 JSON Schema
+     * @return Schema 的 properties；没有或不合法时为 null
+     */
+    private static JSONObject parseProperties(String inputSchema) {
+        if (StrUtil.isBlank(inputSchema)) {
+            return null;
+        }
+        try {
+            return JSON.parseObject(inputSchema).getJSONObject("properties");
+        } catch (JSONException | ClassCastException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * 把文本入参转成 Schema 声明的类型，转不了时节点失败
+     */
+    private static Object convertArgument(String name, String text, String type) {
+        String trimmed = text.trim();
+        try {
+            switch (type) {
+                case "number":
+                    return new BigDecimal(trimmed);
+                case "integer":
+                    return new BigDecimal(trimmed).toBigIntegerExact().longValueExact();
+                case "boolean":
+                    if ("true".equals(trimmed) || "false".equals(trimmed)) {
+                        return Boolean.valueOf(trimmed);
+                    }
+                    break;
+                case "object":
+                    if (trimmed.startsWith("{")) {
+                        return JSON.parseObject(trimmed);
+                    }
+                    break;
+                case "array":
+                    if (trimmed.startsWith("[")) {
+                        return JSON.parseArray(trimmed);
+                    }
+                    break;
+                default:
+                    return text;
+            }
+        } catch (JSONException | ArithmeticException | NumberFormatException ex) {
+            // 统一按下面的错误处理
+        }
+        throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "入参(" + name + ")应为 " + type + "，实际为("
+                + StrUtil.maxLength(text, 50) + ")");
+    }
+
+    /**
+     * @param text 工具返回的文本
+     * @return 文本是 JSON 对象、数组时的解析结果；否则为 null
+     */
+    public static Object parseJson(String text) {
+        String trimmed = StrUtil.trim(text);
+        if (StrUtil.isEmpty(trimmed) || (trimmed.charAt(0) != '{' && trimmed.charAt(0) != '[')) {
+            return null;
+        }
+        try {
+            return JSON.parse(trimmed);
+        } catch (JSONException ex) {
+            return null;
+        }
+    }
+
+}

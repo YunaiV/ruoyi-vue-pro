@@ -17,7 +17,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 public interface InfraStudentService {
 
     /**
-     * 创建学生
+     * 新增学生
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -46,7 +46,7 @@ public interface InfraStudentService {
     void deleteStudentList(List<Long> ids);
 
     /**
-     * 获得学生
+     * 查询学生
      *
      * @param id 编号
      * @return 学生
@@ -54,27 +54,23 @@ public interface InfraStudentService {
     InfraStudentDO getStudent(Long id);
 
     /**
-     * 获得学生分页
+     * 查询学生分页
      *
      * @param pageReqVO 分页查询
      * @return 学生分页
      */
     PageResult<InfraStudentDO> getStudentPage(InfraStudentPageReqVO pageReqVO);
 
-    // ==================== 子表（学生联系人） ====================
-
     /**
-     * 获得学生联系人列表
+     * 查询学生联系人列表
      *
      * @param studentId 学生编号
      * @return 学生联系人列表
      */
     List<InfraStudentContactDO> getStudentContactListByStudentId(Long studentId);
 
-    // ==================== 子表（学生班主任） ====================
-
     /**
-     * 获得学生班主任
+     * 查询学生班主任
      *
      * @param studentId 学生编号
      * @return 学生班主任

@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface WmsWarehouseService {
 
     /**
-     * 创建仓库
+     * 新增仓库
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -50,7 +50,7 @@ public interface WmsWarehouseService {
     WmsWarehouseDO validateWarehouseExists(Long id);
 
     /**
-     * 获得仓库
+     * 查询仓库
      *
      * @param id 编号
      * @return 仓库
@@ -58,7 +58,7 @@ public interface WmsWarehouseService {
     WmsWarehouseDO getWarehouse(Long id);
 
     /**
-     * 获得仓库分页
+     * 查询仓库分页
      *
      * @param pageReqVO 分页查询
      * @return 仓库分页
@@ -66,14 +66,14 @@ public interface WmsWarehouseService {
     PageResult<WmsWarehouseDO> getWarehousePage(WmsWarehousePageReqVO pageReqVO);
 
     /**
-     * 获得仓库列表
+     * 查询全部仓库列表
      *
      * @return 仓库列表
      */
     List<WmsWarehouseDO> getWarehouseList();
 
     /**
-     * 按编号集合获得仓库列表
+     * 按编号查询仓库列表
      *
      * @param ids 编号集合
      * @return 仓库列表
@@ -81,7 +81,7 @@ public interface WmsWarehouseService {
     List<WmsWarehouseDO> getWarehouseList(Collection<Long> ids);
 
     /**
-     * 按编号集合获得仓库 Map
+     * 查询指定编号的仓库 Map
      *
      * @param ids 编号集合
      * @return 仓库 Map

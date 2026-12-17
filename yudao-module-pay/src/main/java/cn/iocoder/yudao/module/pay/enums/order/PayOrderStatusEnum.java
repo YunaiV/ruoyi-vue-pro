@@ -22,7 +22,13 @@ public enum PayOrderStatusEnum implements ArrayValuable<Integer> {
     CLOSED(30, "支付关闭"), // 注意：全部退款后，还是 REFUND 状态
     ;
 
+    /**
+     * 状态
+     */
     private final Integer status;
+    /**
+     * 状态名
+     */
     private final String name;
 
     @Override

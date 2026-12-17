@@ -20,12 +20,14 @@ public class BpmProcessInstanceStatusEvent extends ApplicationEvent {
     @NotNull(message = "流程实例的编号不能为空")
     private String id;
     /**
-     * 流程实例的 key
+     * 流程定义的标识
      */
     @NotNull(message = "流程实例的 key 不能为空")
     private String processDefinitionKey;
     /**
-     * 流程实例的结果
+     * 流程实例的状态
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum}
      */
     @NotNull(message = "流程实例的状态不能为空")
     private Integer status;
@@ -36,7 +38,8 @@ public class BpmProcessInstanceStatusEvent extends ApplicationEvent {
 
     /**
      * 流程实例对应的业务标识
-     * 例如说，请假
+     *
+     * 例如说，请假申请的编号
      */
     private String businessKey;
 

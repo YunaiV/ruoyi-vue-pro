@@ -81,19 +81,19 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateApiErrorLog() {
         // 准备参数
-        ApiErrorLogCreateReqDTO createDTO = randomPojo(ApiErrorLogCreateReqDTO.class);
+        ApiErrorLogCreateReqDTO createReqDTO = randomPojo(ApiErrorLogCreateReqDTO.class);
 
         // 调用
-        apiErrorLogService.createApiErrorLog(createDTO);
+        apiErrorLogService.createApiErrorLog(createReqDTO);
         // 断言
         ApiErrorLogDO apiErrorLogDO = apiErrorLogMapper.selectOne(null);
-        assertPojoEquals(createDTO, apiErrorLogDO);
+        assertPojoEquals(createReqDTO, apiErrorLogDO);
         assertEquals(ApiErrorLogProcessStatusEnum.INIT.getStatus(), apiErrorLogDO.getProcessStatus());
     }
 
     @Test
     public void testUpdateApiErrorLogProcess_success() {
-        // 准备参数
+        // mock 数据
         ApiErrorLogDO apiErrorLogDO = randomPojo(ApiErrorLogDO.class,
                 o -> o.setProcessStatus(ApiErrorLogProcessStatusEnum.INIT.getStatus()));
         apiErrorLogMapper.insert(apiErrorLogDO);
@@ -114,7 +114,7 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateApiErrorLogProcess_processed() {
-        // 准备参数
+        // mock 数据
         ApiErrorLogDO apiErrorLogDO = randomPojo(ApiErrorLogDO.class,
                 o -> o.setProcessStatus(ApiErrorLogProcessStatusEnum.DONE.getStatus()));
         apiErrorLogMapper.insert(apiErrorLogDO);

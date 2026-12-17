@@ -35,12 +35,12 @@ public class BpmModelMetaInfoVO {
     @Schema(description = "流程描述", example = "我是描述")
     private String description;
 
-    @Schema(description = "流程类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "流程类型，参见 BpmModelTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @InEnum(BpmModelTypeEnum.class)
     @NotNull(message = "流程类型不能为空")
     private Integer type;
 
-    @Schema(description = "表单类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "表单类型，参见 BpmModelFormTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @InEnum(BpmModelFormTypeEnum.class)
     @NotNull(message = "表单类型不能为空")
     private Integer formType;
@@ -72,13 +72,13 @@ public class BpmModelMetaInfoVO {
     @Schema(description = "允许撤销审批中的申请", example = "true")
     private Boolean allowCancelRunningProcess;
 
-    @Schema(description = "允许允许审批人撤回任务", example = "false")
+    @Schema(description = "允许审批人撤回任务", example = "false")
     private Boolean allowWithdrawTask;
 
     @Schema(description = "流程 ID 规则", example = "{}")
     private ProcessIdRule processIdRule;
 
-    @Schema(description = "自动去重类型", example = "1")
+    @Schema(description = "自动去重类型，参见 BpmAutoApproveTypeEnum 枚举", example = "1")
     @InEnum(BpmAutoApproveTypeEnum.class)
     private Integer autoApprovalType;
 
@@ -169,7 +169,7 @@ public class BpmModelMetaInfoVO {
         @Valid
         private List<BpmSimpleModelNodeVO.HttpRequestParam> header;
 
-        @Schema(description = "请求头参数设置", example = "[]")
+        @Schema(description = "请求体参数设置", example = "[]")
         @Valid
         private List<BpmSimpleModelNodeVO.HttpRequestParam> body;
 

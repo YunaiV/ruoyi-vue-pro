@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.excel.core.convert.MultiDictConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -34,17 +35,17 @@ public class CodegenHelperTest {
         CodegenColumnDO collection = column("String", "checkbox").setDictType("system_user_sex")
                 .setListOperation(true).setListOperationResult(true).setCreateOperation(true);
         CodegenColumnDO scalar = column("String", "input");
-        assertTrue(codegenHelper.hasCollection(java.util.Arrays.asList(scalar, collection)));
-        assertFalse(codegenHelper.hasCollection(java.util.Arrays.asList(scalar)));
-        assertTrue(codegenHelper.hasCollectionListCondition(java.util.Arrays.asList(scalar, collection)));
-        assertFalse(codegenHelper.hasCollectionListCondition(java.util.Arrays.asList(column("String", "checkbox"))));
-        assertTrue(codegenHelper.hasCollectionDictListResult(java.util.Arrays.asList(collection)));
-        assertTrue(codegenHelper.hasSubCollectionDictListResult(java.util.Arrays.asList(java.util.Arrays.asList(scalar), java.util.Arrays.asList(collection))));
+        assertTrue(codegenHelper.hasCollection(Arrays.asList(scalar, collection)));
+        assertFalse(codegenHelper.hasCollection(Arrays.asList(scalar)));
+        assertTrue(codegenHelper.hasCollectionListCondition(Arrays.asList(scalar, collection)));
+        assertFalse(codegenHelper.hasCollectionListCondition(Arrays.asList(column("String", "checkbox"))));
+        assertTrue(codegenHelper.hasCollectionDictListResult(Arrays.asList(collection)));
+        assertTrue(codegenHelper.hasSubCollectionDictListResult(Arrays.asList(Arrays.asList(scalar), Arrays.asList(collection))));
         // 表单中的集合字段
-        assertEquals(java.util.Arrays.asList(collection), codegenHelper.getCollectionFormColumns(java.util.Arrays.asList(scalar, collection)));
-        assertTrue(codegenHelper.hasCollectionFormColumn(java.util.Arrays.asList(collection)));
-        assertFalse(codegenHelper.hasCollectionFormColumn(java.util.Arrays.asList(column("String", "checkbox"))));
-        assertTrue(codegenHelper.hasSubCollectionFormColumn(java.util.Arrays.asList(java.util.Arrays.asList(scalar), java.util.Arrays.asList(collection))));
+        assertEquals(Arrays.asList(collection), codegenHelper.getCollectionFormColumns(Arrays.asList(scalar, collection)));
+        assertTrue(codegenHelper.hasCollectionFormColumn(Arrays.asList(collection)));
+        assertFalse(codegenHelper.hasCollectionFormColumn(Arrays.asList(column("String", "checkbox"))));
+        assertTrue(codegenHelper.hasSubCollectionFormColumn(Arrays.asList(Arrays.asList(scalar), Arrays.asList(collection))));
     }
 
     @Test
@@ -68,10 +69,10 @@ public class CodegenHelperTest {
         assertEquals("JsonConvert", codegenHelper.getExcelConverter(noDict));
         assertNull(codegenHelper.getExcelConverter(column("String", "input")));
         // 不同场景的转换器
-        List<CodegenColumnDO> columns = java.util.Arrays.asList(dict, noDict, column("String", "input").setCreateOperation(true));
-        assertEquals(java.util.Arrays.asList(JsonConvert.class.getName(), MultiDictConvert.class.getName()),
+        List<CodegenColumnDO> columns = Arrays.asList(dict, noDict, column("String", "input").setCreateOperation(true));
+        assertEquals(Arrays.asList(JsonConvert.class.getName(), MultiDictConvert.class.getName()),
                 codegenHelper.getExcelConverterClassNames(columns, CodegenHelper.EXCEL_SCENE_RESP));
-        assertEquals(java.util.Arrays.asList(MultiDictConvert.class.getName()),
+        assertEquals(Arrays.asList(MultiDictConvert.class.getName()),
                 codegenHelper.getExcelConverterClassNames(columns, CodegenHelper.EXCEL_SCENE_IMPORT));
     }
 
@@ -84,19 +85,19 @@ public class CodegenHelperTest {
         CodegenColumnDO birthday = column("LocalDateTime", "datetime").setNullable(true).setUpdateOperation(true);
         CodegenColumnDO readonly = column("String", "editor").setNullable(false);
         // 组件：主键不渲染 input；非表单字段不计入
-        assertFalse(codegenHelper.hasFormHtmlType(java.util.Arrays.asList(id, readonly), "input"));
-        assertFalse(codegenHelper.hasFormHtmlType(java.util.Arrays.asList(id, readonly), "editor"));
-        assertTrue(codegenHelper.hasFormHtmlType(java.util.Arrays.asList(id, sex), "select"));
+        assertFalse(codegenHelper.hasFormHtmlType(Arrays.asList(id, readonly), "input"));
+        assertFalse(codegenHelper.hasFormHtmlType(Arrays.asList(id, readonly), "editor"));
+        assertTrue(codegenHelper.hasFormHtmlType(Arrays.asList(id, sex), "select"));
         // 字典、日期
-        assertTrue(codegenHelper.hasFormDict(java.util.Arrays.asList(id, sex)));
-        assertFalse(codegenHelper.hasFormDict(java.util.Arrays.asList(id, join)));
-        assertTrue(codegenHelper.hasFormDateColumn(java.util.Arrays.asList(sex, birthday)));
-        assertFalse(codegenHelper.hasFormDateColumn(java.util.Arrays.asList(sex)));
-        assertTrue(codegenHelper.hasSubFormDateColumn(java.util.Arrays.asList(java.util.Arrays.asList(sex), java.util.Arrays.asList(birthday))));
+        assertTrue(codegenHelper.hasFormDict(Arrays.asList(id, sex)));
+        assertFalse(codegenHelper.hasFormDict(Arrays.asList(id, join)));
+        assertTrue(codegenHelper.hasFormDateColumn(Arrays.asList(sex, birthday)));
+        assertFalse(codegenHelper.hasFormDateColumn(Arrays.asList(sex)));
+        assertTrue(codegenHelper.hasSubFormDateColumn(Arrays.asList(Arrays.asList(sex), Arrays.asList(birthday))));
         // 必填：主键、非表单字段不计入；排除子表的 join 字段后再判断
-        assertTrue(codegenHelper.hasFormRequiredColumn(java.util.Arrays.asList(id, join, sex)));
-        List<CodegenColumnDO> formColumns = codegenHelper.excludeColumn(java.util.Arrays.asList(id, join, sex, readonly), join);
-        assertEquals(java.util.Arrays.asList(id, sex, readonly), formColumns);
+        assertTrue(codegenHelper.hasFormRequiredColumn(Arrays.asList(id, join, sex)));
+        List<CodegenColumnDO> formColumns = codegenHelper.excludeColumn(Arrays.asList(id, join, sex, readonly), join);
+        assertEquals(Arrays.asList(id, sex, readonly), formColumns);
         assertFalse(codegenHelper.hasFormRequiredColumn(formColumns));
     }
 

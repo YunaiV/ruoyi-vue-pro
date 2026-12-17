@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface WmsItemBrandService {
 
     /**
-     * 创建商品品牌
+     * 新增商品品牌
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -50,7 +50,7 @@ public interface WmsItemBrandService {
     WmsItemBrandDO validateItemBrandExists(Long id);
 
     /**
-     * 获得商品品牌
+     * 查询商品品牌
      *
      * @param id 编号
      * @return 商品品牌
@@ -58,7 +58,7 @@ public interface WmsItemBrandService {
     WmsItemBrandDO getItemBrand(Long id);
 
     /**
-     * 获得商品品牌分页
+     * 查询商品品牌分页
      *
      * @param pageReqVO 分页查询
      * @return 商品品牌分页
@@ -66,14 +66,14 @@ public interface WmsItemBrandService {
     PageResult<WmsItemBrandDO> getItemBrandPage(WmsItemBrandPageReqVO pageReqVO);
 
     /**
-     * 获得商品品牌列表
+     * 查询全部商品品牌列表
      *
      * @return 商品品牌列表
      */
     List<WmsItemBrandDO> getItemBrandList();
 
     /**
-     * 按编号集合获得商品品牌列表
+     * 按编号查询商品品牌列表
      *
      * @param ids 编号集合
      * @return 商品品牌列表
@@ -81,7 +81,7 @@ public interface WmsItemBrandService {
     List<WmsItemBrandDO> getItemBrandList(Collection<Long> ids);
 
     /**
-     * 按编号集合获得商品品牌 Map
+     * 查询指定编号的商品品牌 Map
      *
      * @param ids 编号集合
      * @return 商品品牌 Map

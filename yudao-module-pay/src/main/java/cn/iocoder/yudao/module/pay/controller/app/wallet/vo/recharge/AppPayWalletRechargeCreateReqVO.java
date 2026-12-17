@@ -11,7 +11,7 @@ import java.util.Objects;
 @Data
 public class AppPayWalletRechargeCreateReqVO {
 
-    @Schema(description = "支付金额",  example = "1000")
+    @Schema(description = "支付金额", example = "1000")
     @Min(value = 1,  message = "支付金额必须大于零")
     private Integer payPrice;
 

@@ -23,6 +23,9 @@ public enum SmsReceiveStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SmsReceiveStatusEnum::getStatus).toArray(Integer[]::new);
 
+    /**
+     * 状态
+     */
     private final int status;
 
     @Override

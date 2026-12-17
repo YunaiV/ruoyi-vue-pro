@@ -19,7 +19,7 @@ import java.util.List;
 public interface Demo03StudentErpService {
 
     /**
-     * 创建学生
+     * 新增学生
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface Demo03StudentErpService {
     void deleteDemo03StudentList(List<Long> ids);
 
     /**
-     * 获得学生
+     * 查询学生
      *
      * @param id 编号
      * @return 学生
@@ -56,17 +56,15 @@ public interface Demo03StudentErpService {
     Demo03StudentDO getDemo03Student(Long id);
 
     /**
-     * 获得学生分页
+     * 查询学生分页
      *
      * @param pageReqVO 分页查询
      * @return 学生分页
      */
     PageResult<Demo03StudentDO> getDemo03StudentPage(Demo03StudentErpPageReqVO pageReqVO);
 
-    // ==================== 子表（学生课程） ====================
-
     /**
-     * 获得学生课程分页
+     * 查询学生课程分页
      *
      * @param pageReqVO 分页查询
      * @param studentId 学生编号
@@ -75,7 +73,7 @@ public interface Demo03StudentErpService {
     PageResult<Demo03CourseDO> getDemo03CoursePage(PageParam pageReqVO, Long studentId);
 
     /**
-     * 创建学生课程
+     * 新增学生课程
      *
      * @param demo03Course 创建信息
      * @return 编号
@@ -104,17 +102,15 @@ public interface Demo03StudentErpService {
     void deleteDemo03CourseList(List<Long> ids);
 
     /**
-     * 获得学生课程
+     * 查询学生课程
      *
      * @param id 编号
      * @return 学生课程
      */
     Demo03CourseDO getDemo03Course(Long id);
 
-    // ==================== 子表（学生班级） ====================
-
     /**
-     * 获得学生班级分页
+     * 查询学生班级分页
      *
      * @param pageReqVO 分页查询
      * @param studentId 学生编号
@@ -123,7 +119,7 @@ public interface Demo03StudentErpService {
     PageResult<Demo03GradeDO> getDemo03GradePage(PageParam pageReqVO, Long studentId);
 
     /**
-     * 创建学生班级
+     * 新增学生班级
      *
      * @param demo03Grade 创建信息
      * @return 编号
@@ -152,7 +148,7 @@ public interface Demo03StudentErpService {
     void deleteDemo03GradeList(List<Long> ids);
 
     /**
-     * 获得学生班级
+     * 查询学生班级
      *
      * @param id 编号
      * @return 学生班级

@@ -110,6 +110,12 @@ public class AliyunSmsClient extends AbstractSmsClient {
                 .setAuditReason(response.getStr("Reason"));
     }
 
+    /**
+     * 将阿里云的模板审核状态，转换成 {@link SmsTemplateAuditStatusEnum}
+     *
+     * @param templateStatus 阿里云的模板审核状态
+     * @return 审核状态
+     */
     @VisibleForTesting
     @SuppressWarnings("EnhancedSwitchMigration")
     Integer convertSmsTemplateAuditStatus(Integer templateStatus) {
@@ -124,7 +130,7 @@ public class AliyunSmsClient extends AbstractSmsClient {
     /**
      * 请求阿里云短信
      *
-     * @see <a href="https://help.aliyun.com/zh/sdk/product-overview/v3-request-structure-and-signature">V3 版本请求体&签名机制</>
+     * @see <a href="https://help.aliyun.com/zh/sdk/product-overview/v3-request-structure-and-signature">V3 版本请求体&签名机制</a>
      * @param apiName 请求的 API 名称
      * @param queryParams 请求参数
      * @return 请求结果

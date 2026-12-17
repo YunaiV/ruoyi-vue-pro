@@ -14,7 +14,7 @@ import java.util.List;
 public interface WmsReceiptOrderDetailService {
 
     /**
-     * 创建入库单明细列表
+     * 新增入库单明细列表
      *
      * @param orderId 入库单编号
      * @param reqVO 入库单保存信息
@@ -37,7 +37,7 @@ public interface WmsReceiptOrderDetailService {
     void deleteReceiptOrderDetailByOrderId(Long orderId);
 
     /**
-     * 按入库单编号获得明细列表
+     * 按入库单编号查询明细列表
      *
      * @param orderId 入库单编号
      * @return 明细列表
@@ -45,7 +45,7 @@ public interface WmsReceiptOrderDetailService {
     List<WmsReceiptOrderDetailDO> getReceiptOrderDetailListByOrderId(Long orderId);
 
     /**
-     * 按入库单编号集合获得明细列表
+     * 按入库单编号集合查询明细列表
      *
      * @param orderIds 入库单编号集合
      * @return 明细列表
@@ -61,7 +61,7 @@ public interface WmsReceiptOrderDetailService {
     List<WmsReceiptOrderDetailDO> validateReceiptOrderDetailListExists(Long orderId);
 
     /**
-     * 获得指定 SKU 的入库单明细数量
+     * 查询指定 SKU 的入库单明细数量
      *
      * @param skuId SKU 编号
      * @return 入库单明细数量

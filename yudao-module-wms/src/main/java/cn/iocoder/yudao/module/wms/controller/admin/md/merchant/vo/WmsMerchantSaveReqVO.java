@@ -26,7 +26,7 @@ public class WmsMerchantSaveReqVO {
     @Size(max = 60, message = "往来企业名称长度不能超过 60 个字符")
     private String name;
 
-    @Schema(description = "往来企业类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "往来企业类型，参见 WmsMerchantTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "往来企业类型不能为空")
     @InEnum(value = WmsMerchantTypeEnum.class, message = "往来企业类型必须是 {value}")
     private Integer type;

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { InfraStudentApi } from '#/api/infra/demo';
+import type { StudentTeacher } from '#/api/infra/demo';
 
 import { nextTick, watch } from 'vue';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -26,15 +26,16 @@ const [Grid, gridApi] = useVbenVxeGrid({
     keyField: 'id',
     isHover: true,
   },
-  } as VxeTableGridOptions<InfraStudentApi.StudentTeacher>,
+  } as VxeTableGridOptions<StudentTeacher>,
 });
 
-/** 刷新表格 */
+/** 刷新子表 */
 async function handleRefresh() {
-  await gridApi.grid.loadData([await getStudentTeacherByStudentId(props.studentId!)]);
+  const data = await getStudentTeacherByStudentId(props.studentId!);
+  await gridApi.grid.loadData(data ? [data] : []);
 }
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随主表的关联字段加载学生班主任 */
 watch(
   () => props.studentId,
   async (val) => {

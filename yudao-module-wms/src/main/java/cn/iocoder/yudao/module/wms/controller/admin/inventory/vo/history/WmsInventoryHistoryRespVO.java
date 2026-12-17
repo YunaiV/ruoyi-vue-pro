@@ -51,7 +51,7 @@ public class WmsInventoryHistoryRespVO {
     private Long orderId;
     @Schema(description = "单据号", example = "RK202605110001")
     private String orderNo;
-    @Schema(description = "单据类型", example = "1")
+    @Schema(description = "单据类型，参见 WmsOrderTypeEnum 枚举", example = "1")
     private Integer orderType;
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
