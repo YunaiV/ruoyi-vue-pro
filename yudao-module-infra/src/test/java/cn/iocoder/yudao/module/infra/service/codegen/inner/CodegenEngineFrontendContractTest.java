@@ -421,7 +421,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Collections.singletonList(contact), Collections.singletonList(getColumnList("contact")));
-        // 断言：ERP 子表查询实际调用的工具必须导入
+        // 断言：ERP 子表查询携带分页参数和主表编号，按需导入工具
         String index = findFile(result, "/index.vue");
         assertTrue(index.contains("<VbenVxeTableToolbar"));
         assertTrue(index.contains("</VbenVxeTableToolbar>"));
@@ -431,8 +431,10 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
             assertTrue(list.contains("<VbenVxeTableToolbar"));
             assertTrue(list.contains("</VbenVxeTableToolbar>"));
             assertFalse(list.contains("</TableToolbar>"));
-            assertTrue(list.contains("cloneDeep(queryParams)"));
-            assertTrue(list.matches("(?s).*import\\s*\\{[^}]*\\bcloneDeep\\b[^}]*}\\s*from '@vben/utils'.*"));
+            assertTrue(list.contains("getStudentContactPage({"));
+            assertTrue(list.contains("...queryParams,"));
+            assertTrue(list.contains("studentId: props.studentId"));
+            assertFalse(list.contains("cloneDeep"));
         }
         assertTrue(list.contains("formatDateTime(row."));
         assertTrue(list.matches("(?s).*import\\s*\\{[^}]*\\bformatDateTime\\b[^}]*}\\s*from '@vben/utils'.*"));
