@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.automation.executor;
 
+import cn.hutool.core.thread.ThreadFactoryBuilder;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -13,14 +14,21 @@ import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationService;
 import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationServiceImpl;
 import cn.iocoder.yudao.module.ai1.service.channel.AiChannelService;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
+import com.alibaba.ttl.TtlRunnable;
 import com.google.common.annotations.VisibleForTesting;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -36,11 +44,14 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AUTOMATION_IN
  *
  * 执行超时见 {@link YudaoAiProperties.Automation#getExecuteTimeoutMinutes()}
  *
+ * 执行使用独立的有界线程池（见 {@link YudaoAiProperties.Automation#getExecuteThreadCount()}），不占用公共的 @Async 线程池：
+ * 执行期间线程一直等待 Agent 回复、工作流运行结束，与其它异步任务共用时会占满公共线程池
+ *
  * @author 芋道源码
  */
 @Component
 @Slf4j
-public class AiAutomationExecutor {
+public class AiAutomationExecutor implements SmartLifecycle {
 
     /**
      * 输出摘要、失败原因的最大字数
@@ -54,6 +65,14 @@ public class AiAutomationExecutor {
      * Agent 会话标题的最大长度：与会话自动生成的标题一致
      */
     static final int SESSION_TITLE_MAX_LENGTH = 50;
+    /**
+     * 停机时等待执行中的任务回写结果的最长时间，单位：秒；中断后 Agent、工作流的等待按「执行被中断」回写失败
+     */
+    private static final long SHUTDOWN_AWAIT_SECONDS = 10;
+    /**
+     * 停机时尚未开始的执行，回写的失败原因
+     */
+    static final String SHUTDOWN_MESSAGE = "服务停机，本次没有执行，请稍后重试";
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖：定时任务派发执行时依赖本类
@@ -72,14 +91,74 @@ public class AiAutomationExecutor {
     private YudaoAiProperties aiProperties;
 
     /**
-     * 异步执行一次定时任务
+     * 执行线程池：固定线程数、有界队列，满载时拒绝（不由调用方线程执行，避免阻塞调度）
+     */
+    private ThreadPoolExecutor executePool;
+
+    @PostConstruct
+    public void init() {
+        YudaoAiProperties.Automation properties = aiProperties.getAutomation();
+        executePool = new ThreadPoolExecutor(properties.getExecuteThreadCount(), properties.getExecuteThreadCount(),
+                0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(properties.getExecuteQueueCapacity()),
+                ThreadFactoryBuilder.create().setNamePrefix("ai1-automation-execute-").setDaemon(true).build(),
+                new ThreadPoolExecutor.AbortPolicy());
+    }
+
+    @Override
+    public void start() {
+        // 线程池在初始化时创建，执行入口在启动前也可用
+    }
+
+    /**
+     * 停机：不再接收新的执行；中断执行中的任务，Agent、工作流的等待按「执行被中断」回写失败；
+     * 尚未开始的执行回写失败，避免执行记录停在执行中、阻止下一次执行直到超时收尾
+     *
+     * 按生命周期在销毁 Bean 之前执行：此时定时任务服务、会话运行时等依赖仍可用，回写、停止 Agent 回复不会失败
+     */
+    @Override
+    public void stop() {
+        if (executePool == null || executePool.isShutdown()) {
+            return;
+        }
+        // 1. 中断执行中的任务，取出尚未开始的任务
+        List<Runnable> queuedTasks = executePool.shutdownNow();
+        // 2. 尚未开始的执行回写失败
+        for (Runnable queuedTask : queuedTasks) {
+            Runnable task = queuedTask instanceof TtlRunnable ? ((TtlRunnable) queuedTask).getRunnable() : queuedTask;
+            if (task instanceof ExecuteTask) {
+                ((ExecuteTask) task).failNotStarted();
+            }
+        }
+        // 3. 等待执行中的任务回写结果
+        try {
+            if (!executePool.awaitTermination(SHUTDOWN_AWAIT_SECONDS, TimeUnit.SECONDS)) {
+                log.warn("[stop][定时任务执行线程池在 {} 秒内没有结束，仍在执行的记录由超时收尾]", SHUTDOWN_AWAIT_SECONDS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Override
+    public boolean isRunning() {
+        return executePool != null && !executePool.isShutdown();
+    }
+
+    /**
+     * 异步执行一次定时任务：提交到定时任务的执行线程池，在任务所属租户下执行
+     *
+     * 提交时捕获调用方的线程上下文（与公共 @Async 线程池一致），执行时在执行线程中还原
      *
      * @param tenantId 租户编号
      * @param logId    执行中的执行记录编号
+     * @throws TaskRejectedException 执行线程池已满或已停机，由派发方把执行记录回写为失败
      */
-    @Async
     public void execute(Long tenantId, Long logId) {
-        TenantUtils.execute(tenantId, () -> executeInTenant(logId));
+        try {
+            executePool.execute(TtlRunnable.get(new ExecuteTask(tenantId, logId)));
+        } catch (RejectedExecutionException e) {
+            throw new TaskRejectedException(StrUtil.format("定时任务执行线程池已满或已停机，执行记录({}) 没有执行", logId), e);
+        }
     }
 
     /**
@@ -185,6 +264,44 @@ public class AiAutomationExecutor {
                 title, automation.getInputPayload(), getTimeoutMillis());
         updateObj.setRefSessionId(result.getSessionId());
         fillResult(updateObj, result.isSuccess(), result.getText(), result.getErrorMessage());
+    }
+
+    /**
+     * 一次执行：在任务所属租户下执行；停机时尚未开始的，按执行记录回写失败
+     */
+    private class ExecuteTask implements Runnable {
+
+        private final Long tenantId;
+        private final Long logId;
+
+        ExecuteTask(Long tenantId, Long logId) {
+            this.tenantId = tenantId;
+            this.logId = logId;
+        }
+
+        @Override
+        public void run() {
+            TenantUtils.execute(tenantId, () -> executeInTenant(logId));
+        }
+
+        /**
+         * 停机时尚未开始：仍是执行中的记录回写失败；回写异常只记录日志，由超时收尾兜底
+         */
+        void failNotStarted() {
+            try {
+                TenantUtils.execute(tenantId, () -> {
+                    AiAutomationLogDO automationLog = automationLogService.getAutomationLog(logId);
+                    if (automationLog == null || isNotRunning(automationLog)) {
+                        return;
+                    }
+                    automationService.updateAutomationLogFinished(automationLog, new AiAutomationLogDO()
+                            .setStatus(AiAutomationLogStatusEnum.FAILED.getStatus()).setErrorMessage(SHUTDOWN_MESSAGE));
+                });
+            } catch (Exception e) {
+                log.error("[failNotStarted][执行记录({}) 停机时回写失败状态失败]", logId, e);
+            }
+        }
+
     }
 
     // ========== 通知 ==========

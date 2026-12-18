@@ -203,9 +203,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 结果流丢失判定：转发到连接超时前该时长，结果流仍不存在时，判定任务丢失（预留两个阻塞读窗口，保证 error 能在连接超时前送达）
      *
-     * 注意：结果流在 worker 开始执行时才创建，任务仍在队列中排队、等待超过该时长时，同样按任务丢失收尾，之后 worker 取到任务不再调用模型
+     * 注意：结果流在 worker 开始执行时才创建；任务仍在队列中排队、尚未被 worker 取走时不判定丢失，
+     * 本次转发到连接超时结束，由客户端续传后再次检查，见 {@link #isTaskQueued(Long)}
      */
     private static final long LOST_CHECK_ADVANCE_MILLIS = READ_BLOCK_MILLIS * 2;
+    /**
+     * 排队检查时，最多读取的未消费任务数：只在判定丢失、超时前读取一次，不扫描整个队列
+     */
+    private static final int QUEUED_CHECK_BATCH_SIZE = 50;
 
     /**
      * 压缩阶段标记的过期缓冲，单位：毫秒；过期时间 = 摘要调用超时 + 缓冲，worker 异常退出后自动释放
@@ -804,8 +809,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 收尾超时的孤儿生成：任务记录被裁剪或丢失时，助手消息会一直停在生成中，阻塞长期记忆归档
      *
-     * 超时阈值与超时任务认领一致，仍有任务记录的消息此前已被认领收尾；
-     * 先判定超时再抢执行锁，避免短暂持锁使 worker 把排队中的新任务误判为在途而跳过
+     * 超时阈值与超时任务认领一致，已投递给 worker 的任务记录此前已被认领收尾；
+     * 任务仍在队列中排队（worker 繁忙尚未取走）时不是孤儿，保留生成中；
+     * 先判定超时、排队再抢执行锁，避免短暂持锁使 worker 把排队中的新任务误判为在途而跳过
      *
      * @param message 生成中的助手消息
      * @return 是否已不在生成中；仍在执行或未超时时返回 false
@@ -816,8 +822,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (!isStaleMessage(message)) {
             return false;
         }
-        // 2. 抢不到执行锁说明仍有 worker 在生成
+        // 2.1 任务仍在队列中排队：worker 繁忙尚未取走，不是孤儿
         Long messageId = message.getId();
+        if (isTaskQueued(messageId)) {
+            log.info("[failStaleMessage][助手消息({}) 生成任务仍在队列中排队，保留生成中]", messageId);
+            return false;
+        }
+        // 2.2 抢不到执行锁说明仍有 worker 在生成
         RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_TASK_LOCK, messageId));
         if (!lock.tryLock()) {
             return false;
@@ -2273,7 +2284,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             // 2.3 阻塞窗口内无新条目时，下发空闲心跳，防止网关、浏览器因长时间无数据断开
             if (MapUtil.isEmpty(records)) {
                 // 临近连接超时，结果流仍不存在：任务丢失（投递失败、worker 回填失败、结果流已过期等），
-                // 回写失败并下发 error 终态，避免消息永远停在生成中、前端反复续传
+                // 回写失败并下发 error 终态，避免消息永远停在生成中、前端反复续传；任务仍在排队时不算丢失，见 failLostMessage
                 if (!lostChecked && System.currentTimeMillis() >= lostCheckTime) {
                     lostChecked = true;
                     if (!getResultStream(messageId).isExists() && failLostMessage(messageId, tenantId)) {
@@ -2486,11 +2497,16 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 任务丢失时，把仍处于生成中的助手消息回写为失败；已完成或已失败的消息不改动
      *
-     * 持有执行锁复核：worker 正在执行（刚开始生成）或结果流已出现时不是丢失，不改动消息，继续转发
+     * 1. 任务仍在队列中排队（worker 繁忙尚未取走）时不是丢失：先于执行锁判断，避免短暂持锁使 worker 跳过刚取到的任务
+     * 2. 持有执行锁复核：worker 正在执行（刚开始生成）或结果流已出现时不是丢失，不改动消息，继续转发
      *
-     * @return 是否判定为丢失；false 表示生成仍在进行，调用方继续转发
+     * @return 是否判定为丢失；false 表示生成仍在进行（含排队中），调用方继续转发
      */
     boolean failLostMessage(Long messageId, Long tenantId) {
+        if (isTaskQueued(messageId)) {
+            log.info("[failLostMessage][助手消息({}) 结果流不存在，生成任务仍在队列中排队，不判定丢失]", messageId);
+            return false;
+        }
         // 只更新仍在生成中的助手消息；回写失败只记录日志，仍按丢失处理
         return runIfUnclaimed(messageId, () -> {
             try {
@@ -2513,6 +2529,49 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         AtomicBoolean failed = new AtomicBoolean();
         runIfUnclaimed(messageId, () -> failed.set(sessionMessageService.failGeneratingAssistantMessage(messageId)));
         return failed.get();
+    }
+
+    /**
+     * 生成任务是否仍在队列中排队：消费组游标（已投递的最大编号）之后的未消费任务里有该消息
+     *
+     * 只读取游标之后的一小批，不扫描整个队列：
+     * 1. 队列不存在：任务已无法被取到，不算排队
+     * 2. 消费组不存在：worker 重建消费组后从头消费，从队列开头读取
+     * 3. 未消费的任务超过一批、没有读到该消息：可能排在更后面，保守按排队处理，延后到积压消化后再判定丢失
+     * 已投递给 worker（含取走后异常退出、等待认领）、已被裁剪的任务不算排队，仍按原有的丢失、超时判定收尾
+     *
+     * @param messageId 助手消息编号
+     * @return 是否仍在排队
+     */
+    private boolean isTaskQueued(Long messageId) {
+        RStream<String, String> taskStream = getTaskStream();
+        if (!taskStream.isExists()) {
+            return false;
+        }
+        // 1. 消费组游标：之后的任务尚未投递给任何 worker；消费组不存在时从头读取
+        StreamMessageId cursor = new StreamMessageId(0, 0);
+        for (StreamGroup group : taskStream.listGroups()) {
+            if (RedisKeyConstants.SESSION_TASK_GROUP.equals(group.getName())) {
+                cursor = group.getLastDeliveredId();
+                break;
+            }
+        }
+        // 2. 读取游标之后的一小批：range 包含起点，多读一条以跳过游标本身；游标条目已被裁剪时从其后第一条开始
+        Map<StreamMessageId, Map<String, String>> records = taskStream.range(QUEUED_CHECK_BATCH_SIZE + 1,
+                cursor, StreamMessageId.MAX);
+        String messageIdValue = String.valueOf(messageId);
+        int count = 0;
+        for (Map.Entry<StreamMessageId, Map<String, String>> record : records.entrySet()) {
+            if (record.getKey().equals(cursor)) {
+                continue;
+            }
+            if (messageIdValue.equals(record.getValue().get(FIELD_MESSAGE_ID))) {
+                return true;
+            }
+            count++;
+        }
+        // 3. 积压超过一批：没读到不代表不在队列中，延后判定
+        return count >= QUEUED_CHECK_BATCH_SIZE;
     }
 
     /**

@@ -65,15 +65,18 @@ import org.redisson.api.RStream;
 import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.stream.StreamAddArgs;
+import org.redisson.api.stream.StreamGroup;
 import org.redisson.api.stream.StreamMessageId;
 import org.redisson.api.stream.StreamRangeArgs;
 import org.redisson.client.codec.Codec;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -671,6 +674,122 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
                 AiSessionMessageStatusEnum.STOPPED.getStatus().equals(message.getStatus())));
         assertFalse(Thread.currentThread().isInterrupted());
+    }
+
+    // ========== 排队中的任务 ==========
+
+    @Test
+    public void testFailLostMessage_taskQueued() {
+        // 本条任务在消费组游标之后、尚未投递给 worker：worker 繁忙排队，不是丢失；不抢执行锁，避免 worker 跳过任务
+        StreamMessageId cursor = new StreamMessageId(4, 0);
+        mockTaskQueue(cursor, buildTaskRecords(cursor, 1L, 2L, MESSAGE_ID));
+
+        assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(taskLock, never()).tryLock();
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+    }
+
+    @Test
+    public void testFailLostMessage_cursorTrimmed() {
+        // 游标条目已被裁剪：从其后第一条读起，仍能识别排队中的任务
+        StreamMessageId cursor = new StreamMessageId(4, 0);
+        mockTaskQueue(cursor, buildTaskRecords(new StreamMessageId(6, 0), 2L, MESSAGE_ID));
+
+        assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+    }
+
+    @Test
+    public void testFailLostMessage_groupMissing() {
+        // 消费组被删除：worker 重建消费组后从头消费，从队列开头读取
+        mockTaskQueue(null, buildTaskRecords(new StreamMessageId(1, 0), MESSAGE_ID));
+
+        assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+    }
+
+    @Test
+    public void testFailLostMessage_backlogOverflow() {
+        // 游标之后的未消费任务超过一批、没有读到本条：可能排在更后面，保守延后判定丢失
+        StreamMessageId cursor = new StreamMessageId(100, 0);
+        Long[] messageIds = new Long[51];
+        for (int i = 0; i < messageIds.length; i++) {
+            messageIds[i] = 2000L + i;
+        }
+        mockTaskQueue(cursor, buildTaskRecords(cursor, messageIds));
+
+        assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(taskLock, never()).tryLock();
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+    }
+
+    @Test
+    public void testFailLostMessage_taskNotQueued() {
+        // 游标之后只有其它消息的任务（本条已投递给 worker 后异常退出，或已被裁剪）：按丢失收尾
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        StreamMessageId cursor = new StreamMessageId(4, 0);
+        mockTaskQueue(cursor, buildTaskRecords(cursor, MESSAGE_ID, 2L, 3L));
+
+        assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
+        verify(taskLock).unlock();
+    }
+
+    @Test
+    public void testFailLostMessage_queueMissing() {
+        // 任务队列不存在：任务已无法被取到，按丢失收尾，不读取消费组
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        when(taskStream.isExists()).thenReturn(false);
+
+        assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
+        verify(taskStream, never()).listGroups();
+    }
+
+    @Test
+    public void testFailStaleMessage_taskQueued() {
+        // 超时但任务仍在排队：不是孤儿，保留生成中；不抢执行锁、不改动消息
+        StreamMessageId cursor = new StreamMessageId(4, 0);
+        mockTaskQueue(cursor, buildTaskRecords(cursor, 1L, MESSAGE_ID));
+        AiSessionMessageDO message = new AiSessionMessageDO().setId(MESSAGE_ID).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole())
+                .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        message.setCreateTime(LocalDateTime.now().minusMinutes(10));
+
+        assertFalse(runtime.failStaleMessage(message));
+
+        verify(taskLock, never()).tryLock();
+        verify(sessionMessageService, never()).getSessionMessage(any());
+        verify(sessionMessageService, never()).updateGeneratingAssistantMessage(any());
+    }
+
+    /**
+     * 模拟任务队列：消费组游标（null 表示消费组不存在，从队列开头读取），以及游标之后读到的一批任务
+     */
+    private void mockTaskQueue(StreamMessageId cursor, Map<StreamMessageId, Map<String, String>> records) {
+        lenient().when(taskStream.isExists()).thenReturn(true);
+        lenient().when(taskStream.listGroups()).thenReturn(cursor == null ? Collections.<StreamGroup>emptyList()
+                : Collections.singletonList(new StreamGroup("ai1-session-workers", 4, 4, cursor)));
+        lenient().when(taskStream.range(51, cursor == null ? new StreamMessageId(0, 0) : cursor, StreamMessageId.MAX))
+                .thenReturn(records);
+    }
+
+    /**
+     * 构建从 firstId 开始、编号连续的任务记录
+     */
+    private static Map<StreamMessageId, Map<String, String>> buildTaskRecords(StreamMessageId firstId, Long... messageIds) {
+        Map<StreamMessageId, Map<String, String>> records = new LinkedHashMap<StreamMessageId, Map<String, String>>();
+        for (int i = 0; i < messageIds.length; i++) {
+            records.put(new StreamMessageId(firstId.getId0() + i, 0),
+                    Collections.singletonMap("messageId", String.valueOf(messageIds[i])));
+        }
+        return records;
     }
 
     // ========== 测试数据 ==========

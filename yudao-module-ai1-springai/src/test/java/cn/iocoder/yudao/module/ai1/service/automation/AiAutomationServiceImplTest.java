@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.service.automation;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.quartz.core.util.CronUtils;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.AiAutomationPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.AiAutomationSaveReqVO;
@@ -25,6 +26,7 @@ import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
 import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskRejectedException;
@@ -47,7 +49,8 @@ import static org.mockito.Mockito.*;
  * {@link AiAutomationServiceImpl}、{@link AiAutomationExecutor} 的单元测试：覆盖保存校验、归属、手动执行、调度去重、
  * 补偿窗口、派发拒绝、超时收尾、引用校验
  *
- * 测试上下文没有开启异步，执行器同步执行，便于断言执行记录
+ * 执行器的派发替换为同步执行（与线程池中一样在任务所属租户下执行），便于断言执行记录；
+ * 执行线程池本身见 AiAutomationExecutorTest
  *
  * @author 芋道源码
  */
@@ -85,6 +88,11 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
     private AiWorkflowRunService workflowRunService;
     @MockitoBean
     private AiAutomationAgentRunner agentRunner;
+
+    @BeforeEach
+    public void setUp() {
+        mockExecuteSync();
+    }
 
     // ========== 保存 ==========
 
@@ -480,7 +488,7 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(agentRunner);
 
         // mock 方法：恢复派发
-        doCallRealMethod().when(automationExecutor).execute(any(), any());
+        mockExecuteSync();
         when(agentRunner.run(eq(AGENT_ID), eq(USER_ID), anyString(), anyString(), anyLong()))
                 .thenReturn(new AiAutomationAgentRunner.Result(204L, true, "ok", null));
         // 调用：再次执行
@@ -828,6 +836,17 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
                 .setTriggerMode(AiAutomationTriggerModeEnum.CRON.getMode()).setStatus(status).setStartTime(startTime);
         automationLogMapper.insert(automationLog);
         return automationLog;
+    }
+
+    /**
+     * 派发改为在当前线程同步执行，与执行线程池中一样在任务所属租户下执行
+     */
+    private void mockExecuteSync() {
+        doAnswer(invocation -> {
+            TenantUtils.execute(invocation.<Long>getArgument(0),
+                    () -> automationExecutor.executeInTenant(invocation.<Long>getArgument(1)));
+            return null;
+        }).when(automationExecutor).execute(any(), any());
     }
 
 }
