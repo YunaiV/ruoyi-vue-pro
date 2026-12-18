@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.returns;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -39,6 +40,7 @@ public class ErpPurchaseReturnSaveReqVO {
     private String remark;
 
     @Schema(description = "退货清单列表")
+    @Valid
     private List<Item> items;
 
     @Data
@@ -63,7 +65,8 @@ public class ErpPurchaseReturnSaveReqVO {
         @NotNull(message = "产品单位单位不能为空")
         private Long productUnitId;
 
-        @Schema(description = "产品单价", example = "100.00")
+        @Schema(description = "产品单价", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
+        @NotNull(message = "产品单价不能为空")
         private BigDecimal productPrice;
 
         @Schema(description = "产品数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")

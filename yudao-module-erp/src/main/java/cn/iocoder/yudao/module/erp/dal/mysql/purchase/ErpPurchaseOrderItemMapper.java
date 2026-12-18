@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erp.dal.mysql.purchase;
 
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
@@ -25,6 +26,14 @@ public interface ErpPurchaseOrderItemMapper extends BaseMapperX<ErpPurchaseOrder
 
     default int deleteListByOrderId(Long orderId) {
         return delete(ErpPurchaseOrderItemDO::getOrderId, orderId);
+    }
+
+    default int updateForSave(ErpPurchaseOrderItemDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<ErpPurchaseOrderItemDO>()
+                .set(updateObj.getTaxPercent() == null, ErpPurchaseOrderItemDO::getTaxPercent, null)
+                .set(updateObj.getTaxPrice() == null, ErpPurchaseOrderItemDO::getTaxPrice, null)
+                .set(updateObj.getRemark() == null, ErpPurchaseOrderItemDO::getRemark, null)
+                .eq(ErpPurchaseOrderItemDO::getId, updateObj.getId()));
     }
 
 }

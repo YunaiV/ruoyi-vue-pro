@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnItemDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.math.BigDecimal;
@@ -32,6 +33,14 @@ public interface ErpPurchaseReturnItemMapper extends BaseMapperX<ErpPurchaseRetu
 
     default int deleteListByReturnId(Long returnId) {
         return delete(ErpPurchaseReturnItemDO::getReturnId, returnId);
+    }
+
+    default int updateForSave(ErpPurchaseReturnItemDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<ErpPurchaseReturnItemDO>()
+                .set(updateObj.getTaxPercent() == null, ErpPurchaseReturnItemDO::getTaxPercent, null)
+                .set(updateObj.getTaxPrice() == null, ErpPurchaseReturnItemDO::getTaxPrice, null)
+                .set(updateObj.getRemark() == null, ErpPurchaseReturnItemDO::getRemark, null)
+                .eq(ErpPurchaseReturnItemDO::getId, updateObj.getId()));
     }
 
     /**
