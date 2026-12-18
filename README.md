@@ -397,7 +397,9 @@
 | `yudao-module-fms`    | FMS 财务管理的 Module 模块 |
 | `yudao-module-pms`    | PMS 项目管理的 Module 模块 |
 | `yudao-module-oa`     | OA 协同办公的 Module 模块 |
-| `yudao-module-ai1-springai`     | AI Agent 的 Module 模块（SpringAI）  |
+| `yudao-module-ai-springai`     | AI Agent 的 Module 模块（SpringAI）  |
+| `yudao-module-ai-langchain4j`  | AI Agent 的 Module 模块（LangChain4j）  |
+| `yudao-module-ai-agentscope`   | AI Agent 的 Module 模块（AgentScope）  |
 | `yudao-module-iot`    | IoT 物联网的 Module 模块 |
 | `yudao-module-im`     | IM 即时通讯的 Module 模块 |
 

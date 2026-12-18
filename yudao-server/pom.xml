@@ -104,19 +104,19 @@
         <!-- AI Agent 平台（SpringAI）。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>cn.iocoder.boot</groupId>-->
-<!--            <artifactId>yudao-module-ai1-springai</artifactId>-->
+<!--            <artifactId>yudao-module-ai-springai</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
         <!-- AI Agent 平台（LangChain4j）。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>cn.iocoder.boot</groupId>-->
-<!--            <artifactId>yudao-module-ai1-langchain4j</artifactId>-->
+<!--            <artifactId>yudao-module-ai-langchain4j</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
         <!-- AI Agent 平台（AgentScope）。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>cn.iocoder.boot</groupId>-->
-<!--            <artifactId>yudao-module-ai1-agentscope</artifactId>-->
+<!--            <artifactId>yudao-module-ai-agentscope</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
 

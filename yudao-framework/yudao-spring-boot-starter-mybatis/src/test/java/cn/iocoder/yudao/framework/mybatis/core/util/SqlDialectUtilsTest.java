@@ -371,8 +371,8 @@ public class SqlDialectUtilsTest {
                     + " LEFT JOIN crm_contract contract ON contract.customer_id = customer.id"
                     + " GROUP BY customer.owner_user_id";
             assertNotNull(CCJSqlParserUtil.parse(dealCycleSql), dialect + " customerDealCycle");
-            String summarySql = "SELECT (SELECT COUNT(1) FROM ai1_agent) AS agentCount, "
-                    + "(SELECT COUNT(1) FROM ai1_model) AS modelCount " + SqlDialectUtils.fromDual(dialect);
+            String summarySql = "SELECT (SELECT COUNT(1) FROM ai_agent) AS agentCount, "
+                    + "(SELECT COUNT(1) FROM ai_model) AS modelCount " + SqlDialectUtils.fromDual(dialect);
             assertNotNull(CCJSqlParserUtil.parse(summarySql), dialect + " fromDual");
         }
     }
