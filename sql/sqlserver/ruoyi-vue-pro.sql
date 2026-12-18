@@ -1145,7 +1145,6 @@ INSERT INTO infra_config (id, category, type, name, config_key, value, visible, 
 GO
 INSERT INTO infra_config (id, category, type, name, config_key, value, visible, remark, creator, create_time, updater, update_time, deleted) VALUES (65, N'eam', 2, N'EAM 巡检任务编号', N'eam.businessCode.inspectionTask', N'${string_fix,INSPT}${time,yyyy}${time,mm}${time,dd}${time,hh}${time,mm}${number_rand,3}', N'0', N'巡检任务编号规则', N'0', N'2026-10-06 12:21:19', N'0', N'2026-10-06 12:21:19', N'0')
 GO
-INSERT INTO infra_config (id, category, type, name, config_key, value, visible, remark, creator, create_time, updater, update_time, deleted) VALUES (66, N'ai2', 1, N'AI2 工作流节点连接模式', N'ai2.workflow.connection-mode', N'whitelist', N'1', N'whitelist 白名单：仅允许“允许连接”规则中的节点对；blacklist 黑名单：仅禁止“禁止连接”规则中的节点对', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
 SET IDENTITY_INSERT infra_config OFF
 GO
@@ -1786,11 +1785,8 @@ INSERT INTO infra_job (id, name, status, handler_name, handler_param, cron_expre
 GO
 INSERT INTO infra_job (id, name, status, handler_name, handler_param, cron_expression, retry_count, retry_interval, monitor_timeout, creator, create_time, updater, update_time, deleted) VALUES (12914, N'CMS 浏览量刷新 Job', 2, N'cmsViewCountFlushJob', N'', N'0 * * * * ?', 0, 0, 0, N'1', N'2026-10-06 12:00:00', N'1', N'2026-10-06 12:00:00', N'0')
 GO
-INSERT INTO infra_job (id, name, status, handler_name, handler_param, cron_expression, retry_count, retry_interval, monitor_timeout, creator, create_time, updater, update_time, deleted) VALUES (12915, N'AI2 文档索引', 1, N'ai2IndexJob', N'', N'0/5 * * * * ?', 2, 60000, 1800000, N'system', N'2026-10-07 03:22:50', N'system', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO infra_job (id, name, status, handler_name, handler_param, cron_expression, retry_count, retry_interval, monitor_timeout, creator, create_time, updater, update_time, deleted) VALUES (12916, N'AI2 临时文件清理', 1, N'ai2FileCleanupJob', N'', N'0 0/10 * * * ?', 2, 60000, 1800000, N'system', N'2026-10-07 03:22:50', N'system', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO infra_job (id, name, status, handler_name, handler_param, cron_expression, retry_count, retry_interval, monitor_timeout, creator, create_time, updater, update_time, deleted) VALUES (12917, N'AI2 工作流数据集处理', 1, N'ai2WorkflowDatasetJob', N'', N'0 * * * * ?', 2, 60000, 1800000, N'system', N'2026-10-07 03:22:50', N'system', N'2026-10-07 03:22:50', N'0')
 GO
 INSERT INTO infra_job (id, name, status, handler_name, handler_param, cron_expression, retry_count, retry_interval, monitor_timeout, creator, create_time, updater, update_time, deleted) VALUES (12918, N'CMS 文章搜索索引重建 Job', 2, N'cmsArticleSearchIndexRebuildJob', N'', N'0 0 3 * * ?', 0, 0, 0, N'system', N'2026-10-08 16:13:49', N'system', N'2026-10-08 16:13:49', N'0')
 GO
@@ -5903,11 +5899,8 @@ INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_t
 GO
 INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (2744, 2, N'人民网', N'人民网', N'cms_article_source', 0, N'', N'', NULL, N'1', N'2026-10-06 23:10:49', N'1', N'2026-10-06 23:10:49', N'0')
 GO
-INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (2745, 1, N'知识问答', N'knowledge_qa', N'ai2_workflow_category', 0, N'primary', N'', N'知识问答类型的工作流', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (2746, 2, N'智能客服', N'customer_service', N'ai2_workflow_category', 0, N'success', N'', N'智能客服类型的工作流', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (2747, 3, N'营销', N'marketing', N'ai2_workflow_category', 0, N'warning', N'', N'营销类型的工作流', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
 INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (2748, 1, N'å¯ç”¨', N'enable', N'eam_status_enable', 0, N'', N'', NULL, N'', N'2026-10-08 08:01:27', N'', N'2026-10-08 08:01:27', N'0')
 GO
@@ -7579,7 +7572,6 @@ INSERT INTO system_dict_type (id, name, type, status, remark, creator, create_ti
 GO
 INSERT INTO system_dict_type (id, name, type, status, remark, creator, create_time, updater, update_time, deleted, deleted_time) VALUES (570, N'CMS 文章来源', N'cms_article_source', 0, N'文章表单来源联想，允许录入自定义来源', N'1', N'2026-10-06 23:10:49', N'1', N'2026-10-06 23:10:49', N'0', NULL)
 GO
-INSERT INTO system_dict_type (id, name, type, status, remark, creator, create_time, updater, update_time, deleted, deleted_time) VALUES (571, N'AI2 工作流分类', N'ai2_workflow_category', 0, N'工作流与工作流模板的分类', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0', NULL)
 GO
 INSERT INTO system_dict_type (id, name, type, status, remark, creator, create_time, updater, update_time, deleted, deleted_time) VALUES (572, N'å¯ç”¨çŠ¶æ€', N'eam_status_enable', 0, N'EAM å…¬å…±å¯ç”¨çŠ¶æ€ï¼ˆæº StatusEnableEnumï¼‰', N'', N'2026-10-08 08:01:27', N'', N'2026-10-08 08:01:27', N'0', NULL)
 GO
@@ -13610,147 +13602,76 @@ INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (14057, N'全部私信只读', N'cms:conversation:all', 3, 4, 14053, N'', N'', N'', N'', 0, N'1', N'1', N'1', N'admin', N'2026-10-01 00:00:00', N'admin', N'2026-10-01 00:00:00', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20738, N'AI2', N'', 1, 9999, 0, N'/ai2', N'ep:cpu', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'1', N'2026-11-29 14:56:56', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20739, N'模型管理', N'ai2:model:query', 2, 10, 20738, N'model', N'ep:connection', N'ai2/model/index', N'Ai2Model', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20740, N'新增模型', N'ai2:model:create', 3, 1, 20739, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20741, N'修改模型', N'ai2:model:update', 3, 2, 20739, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20742, N'删除模型', N'ai2:model:delete', 3, 3, 20739, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20743, N'查询供应商', N'ai2:provider:query', 3, 4, 20739, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20744, N'修改供应商', N'ai2:provider:update', 3, 5, 20739, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20745, N'上传文件', N'ai2:file:create', 3, 21, 20738, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20746, N'读取文件', N'ai2:file:query', 3, 22, 20738, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20747, N'删除文件', N'ai2:file:delete', 3, 23, 20738, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20748, N'知识库', N'', 2, 20, 20738, N'knowledge', N'ep:collection', N'ai2/knowledge/index', N'Ai2Knowledge', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20749, N'knowledge query', N'ai2:knowledge:query', 3, 1, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20750, N'knowledge create', N'ai2:knowledge:create', 3, 2, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20751, N'knowledge update', N'ai2:knowledge:update', 3, 3, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20752, N'knowledge delete', N'ai2:knowledge:delete', 3, 4, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20753, N'dataset query', N'ai2:dataset:query', 3, 1, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20754, N'dataset create', N'ai2:dataset:create', 3, 2, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20755, N'dataset update', N'ai2:dataset:update', 3, 3, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20756, N'dataset delete', N'ai2:dataset:delete', 3, 4, 20748, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:49', N'', N'2026-10-07 03:22:49', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20757, N'查询文档', N'ai2:document:query', 3, 40, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20758, N'创建文档', N'ai2:document:create', 3, 40, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20759, N'修改文档', N'ai2:document:update', 3, 40, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20760, N'删除文档', N'ai2:document:delete', 3, 40, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20761, N'下载文档', N'ai2:document:download', 3, 41, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20762, N'查询分段', N'ai2:chunk:query', 3, 42, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20763, N'创建分段', N'ai2:chunk:create', 3, 42, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20764, N'修改分段', N'ai2:chunk:update', 3, 42, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20765, N'删除分段', N'ai2:chunk:delete', 3, 42, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20766, N'查询问题', N'ai2:question:query', 3, 43, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20767, N'创建问题', N'ai2:question:create', 3, 43, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20768, N'修改问题', N'ai2:question:update', 3, 43, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20769, N'删除问题', N'ai2:question:delete', 3, 43, 20748, N'', N'', N'', NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20770, N'数据源', N'ai2:datasource:query', 2, 30, 20738, N'data-source', N'ep:coin', N'ai2/data-source/index', N'Ai2DataSource', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20771, N'创建', N'ai2:datasource:create', 3, 2, 20770, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20772, N'修改', N'ai2:datasource:update', 3, 3, 20770, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20773, N'删除', N'ai2:datasource:delete', 3, 4, 20770, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20774, N'测试连接', N'ai2:datasource:test', 3, 5, 20770, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20775, N'元数据', N'ai2:database-meta:query', 3, 6, 20770, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20776, N'工作流', N'ai2:workflow:query', 2, 20, 20738, N'workflow', N'ep:share', N'ai2/workflow/index', N'Ai2Workflow', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20777, N'工作流列表', N'', 2, 0, 20776, N'index', N'ep:share', N'ai2/workflow/index', N'Ai2WorkflowList', 0, N'0', N'1', N'0', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20778, N'创建', N'ai2:workflow:create', 3, 2, 20776, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20779, N'修改', N'ai2:workflow:update', 3, 3, 20776, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20780, N'删除', N'ai2:workflow:delete', 3, 4, 20776, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20781, N'执行', N'ai2:workflow:execute', 3, 5, 20776, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20782, N'连接规则', N'ai2:workflow:query', 2, 21, 20776, N'connection-rule', N'ep:share', N'ai2/workflow/connection-rule/index', N'Ai2WorkflowConnectionRule', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20783, N'节点定义', N'ai2:workflow:query', 2, 22, 20776, N'node-definition', N'ep:grid', N'ai2/workflow/node-definition/index', N'Ai2WorkflowNodeDefinition', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20784, N'工具执行', N'', 2, 50, 20738, N'execution', N'ep:tools', N'ai2/execution/index', N'Ai2Execution', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20785, N'工具查询', N'ai2:builtin-tool:query', 3, 1, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20786, N'工具创建', N'ai2:builtin-tool:create', 3, 2, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20787, N'工具修改', N'ai2:builtin-tool:update', 3, 3, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20788, N'工具删除', N'ai2:builtin-tool:delete', 3, 4, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20789, N'工具执行', N'ai2:builtin-tool:execute', 3, 5, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20790, N'Skill查询', N'ai2:skill:query', 3, 6, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20791, N'Skill创建', N'ai2:skill:create', 3, 7, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20792, N'Skill修改', N'ai2:skill:update', 3, 8, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20793, N'Skill删除', N'ai2:skill:delete', 3, 9, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20794, N'MCP查询', N'ai2:mcp-server:query', 3, 10, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20795, N'MCP创建', N'ai2:mcp-server:create', 3, 11, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20796, N'MCP修改', N'ai2:mcp-server:update', 3, 12, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20797, N'MCP删除', N'ai2:mcp-server:delete', 3, 13, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20798, N'MCP注册查询', N'ai2:mcp-registry:query', 3, 14, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20799, N'修改注册中心', N'ai2:mcp-registry:update', 3, 15, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20800, N'删除注册中心', N'ai2:mcp-registry:delete', 3, 16, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20801, N'同步注册中心', N'ai2:mcp-registry:sync', 3, 17, 20784, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20802, N'应用', N'ai2:app:query', 2, 15, 20738, N'app', N'ep:chat-dot-round', N'ai2/app/index', N'Ai2App', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20803, N'创建', N'ai2:app:create', 3, 2, 20802, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20804, N'修改', N'ai2:app:update', 3, 3, 20802, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20805, N'删除', N'ai2:app:delete', 3, 4, 20802, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20806, N'令牌', N'ai2:app:token', 3, 5, 20802, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20807, N'聊天限流', N'ai2:rate-limit:query', 2, 16, 20738, N'rate-limit', N'ep:timer', N'ai2/app/rateLimit/index', N'Ai2ChatQuota', 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20808, N'修改', N'ai2:rate-limit:update', 3, 1, 20807, N'', N'#', NULL, NULL, 0, N'1', N'1', N'1', N'', N'2026-10-07 03:22:50', N'', N'2026-10-07 03:22:50', N'0')
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (20809, N'员工资产工作台', N'', 2, 43, 21943, N'employee-dashboard', N'ep:data-analysis', N'eam/report/employee_dashboard/index', N'EamEmployeeDashboard', 0, N'1', N'1', N'1', N'', N'2026-10-08 07:37:24', N'', N'2026-10-17 10:27:26', N'0')
 GO
