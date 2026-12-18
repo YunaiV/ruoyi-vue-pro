@@ -24,7 +24,7 @@ import java.util.function.UnaryOperator;
  *
  * @author 芋道源码
  */
-// TODO @AI：【等官方库】OpenAiResponsesDelegateStreamingChatModel、OpenAiResponsesTerminalGuardListener、OllamaThinkStreamingChatModel 的 TODO 都完成、不再需要改写请求体与装饰监听器后，删除本类
+// TODO @AI：【等官方库】OpenAiResponsesDelegateStreamingChatModel、OpenAiResponsesTerminalGuardListener、OllamaThinkStreamingChatModel、TongYiStreamErrorListener 的 TODO 都完成、不再需要改写请求体与装饰监听器后，删除本类
 public class RequestBodyRewritingHttpClientBuilder implements HttpClientBuilder {
 
     /**

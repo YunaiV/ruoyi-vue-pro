@@ -59,17 +59,22 @@ public class AiChatUtilsTest {
 
     @Test
     public void testApplyTools_ollama() {
-        // Ollama 没有 tool_choice：不使用时不下发工具定义；必须使用、指定工具时只下发工具定义
-        List<ToolSpecification> tools = ImmutableList.of(ToolSpecification.builder().name("order_query").description("测试").build());
+        // Ollama 没有 tool_choice：不使用时不下发工具定义；必须使用时下发全部工具定义；指定工具时只下发该工具，目标不可用时按自动
+        List<ToolSpecification> tools = ImmutableList.of(ToolSpecification.builder().name("order_query").description("测试").build(),
+                ToolSpecification.builder().name("weather").description("测试").build());
         ChatRequestParameters options = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.OLLAMA, "qwen3", 0.7, 1024);
         assertSame(options, AiChatUtils.applyTools(options, tools, AiToolChoiceStrategyEnum.NONE.getStrategy(), null));
         ChatRequestParameters required = AiChatUtils.applyTools(options, tools, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null);
-        assertEquals(1, required.toolSpecifications().size());
+        assertEquals(2, required.toolSpecifications().size());
         assertNull(required.toolChoice());
         ChatRequestParameters specific = AiChatUtils.applyTools(options, tools,
                 AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query");
         assertEquals(1, specific.toolSpecifications().size());
+        assertEquals("order_query", specific.toolSpecifications().get(0).name());
         assertNull(specific.toolChoice());
+        ChatRequestParameters missing = AiChatUtils.applyTools(options, tools, AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "missing");
+        assertEquals(2, missing.toolSpecifications().size());
+        assertNull(missing.toolChoice());
     }
 
     @Test

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.model;
 
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.iocoder.yudao.module.ai.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baichuan.BaiChuanChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoChatModel;
@@ -27,6 +28,7 @@ import com.sun.net.httpserver.HttpServer;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
+import io.agentscope.core.model.ToolSchema;
 import io.agentscope.core.model.transport.HttpRequest;
 import io.agentscope.core.model.transport.HttpResponse;
 import io.agentscope.core.model.transport.HttpTransport;
@@ -402,6 +404,46 @@ public class AiModelFactoryImplChatModelTest {
         // 断言：同一配置复用同一实例（含持有的原生客户端），配置不同时新建
         assertSame(first, second);
         assertNotSame(first, otherUrl);
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_ollamaSpecificTool() throws IOException {
+        // 准备参数：两个工具，指定其中一个
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OLLAMA, fakeApiKey(), null, null, null);
+        List<ToolSchema> tools = ImmutableList.of(ToolSchema.builder().name("order_query").description("测试").build(),
+                ToolSchema.builder().name("weather").description("测试").build());
+        GenerateOptions options = AiChatUtils.applyToolChoice(GenerateOptions.builder().modelName("qwen3").build(), tools,
+                AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query");
+
+        // 调用：只核对发出的请求，桩响应不是 Ollama 格式，解析结果忽略
+        model.stream(MESSAGES, tools, options).onErrorResume(e -> Flux.empty()).blockLast(Duration.ofSeconds(20));
+        // 断言：Ollama 没有 tool_choice，只下发指定的工具，不发送 tool_choice
+        JsonNode body = body(lastRequest());
+        assertEquals(1, body.path("tools").size());
+        assertEquals("order_query", body.path("tools").path(0).path("function").path("name").asText());
+        assertTrue(body.path("tool_choice").isMissingNode());
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_ollamaNoneAndRequiredTool() throws IOException {
+        // 准备参数：两个工具，不使用、必须使用各一次
+        Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OLLAMA, fakeApiKey(), null, null, null);
+        List<ToolSchema> tools = ImmutableList.of(ToolSchema.builder().name("order_query").description("测试").build(),
+                ToolSchema.builder().name("weather").description("测试").build());
+        GenerateOptions none = AiChatUtils.applyToolChoice(GenerateOptions.builder().modelName("qwen3").build(), tools,
+                AiToolChoiceStrategyEnum.NONE.getStrategy(), null);
+        GenerateOptions required = AiChatUtils.applyToolChoice(GenerateOptions.builder().modelName("qwen3").build(), tools,
+                AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null);
+
+        // 调用：只核对发出的请求，桩响应不是 Ollama 格式，解析结果忽略
+        model.stream(MESSAGES, tools, none).onErrorResume(e -> Flux.empty()).blockLast(Duration.ofSeconds(20));
+        model.stream(MESSAGES, tools, required).onErrorResume(e -> Flux.empty()).blockLast(Duration.ofSeconds(20));
+        // 断言：不使用时不下发工具，也不发送 tool_choice
+        JsonNode noneBody = body(recordingTransport.requests.get(0));
+        assertTrue(noneBody.path("tools").isMissingNode());
+        assertTrue(noneBody.path("tool_choice").isMissingNode());
+        // 断言：必须使用保持原有行为，下发全部工具
+        assertEquals(2, body(recordingTransport.requests.get(1)).path("tools").size());
     }
 
     @Test

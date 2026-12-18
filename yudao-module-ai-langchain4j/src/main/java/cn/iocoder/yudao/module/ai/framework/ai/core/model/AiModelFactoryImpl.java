@@ -37,6 +37,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.deepseek.DeepSeekTextT
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.tongyi.TongYiStreamErrorListener;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tongyi.TongYiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tencent.TencentTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiTextToSpeechModel;
@@ -256,7 +257,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 //  1. 缺少的行为：原生协议独有的多模态通道（multiModel）等参数不发送
                 //  2. 已知原因：芋道自编译的 LangChain4j 没有 DashScope 模块，官方 community 模块依赖官方 core
                 //  3. 后续验证方向：用真实密钥核对思考（enable_thinking、thinking_budget）、图片输入、工具调用在兼容地址下的表现
-                return buildOpenAiCompatibleChatModel(ALIBABA_BASE_URL, apiKey, headers, true, ALIBABA_MODEL_DEFAULT);
+                return buildTongYiChatModel(ALIBABA_BASE_URL, apiKey, headers);
             case DEEPSEEK:
                 return buildOpenAiCompatibleChatModel(DEEPSEEK_BASE_URL, apiKey, headers, true, DEEPSEEK_MODEL_DEFAULT);
             case BYTEDANCE:
@@ -575,6 +576,16 @@ public class AiModelFactoryImpl implements AiModelFactory {
                                                                      Map<String, String> headers, boolean sendThinking,
                                                                      String defaultModel) {
         return OpenAiCompatibleStreamingChatModel.buildChatModel(baseUrl, apiKey, headers, sendThinking, defaultModel);
+    }
+
+    /**
+     * 创建通义千问的对话模型：百炼的 OpenAI 兼容模式，HTTP 200 的流内超窗错误帧经 {@link TongYiStreamErrorListener} 保留错误码
+     *
+     * @param baseUrl 接口地址，固定为百炼的兼容地址
+     */
+    private static StreamingChatModel buildTongYiChatModel(String baseUrl, String apiKey, Map<String, String> headers) {
+        return OpenAiCompatibleStreamingChatModel.buildChatModel(baseUrl, apiKey, headers, Collections.<String, String>emptyMap(),
+                true, ALIBABA_MODEL_DEFAULT, TongYiStreamErrorListener::new);
     }
 
     /**

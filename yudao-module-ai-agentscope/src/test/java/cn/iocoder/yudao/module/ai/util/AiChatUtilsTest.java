@@ -7,6 +7,7 @@ import com.google.common.collect.ImmutableMap;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.ToolChoice;
 import io.agentscope.core.model.ToolSchema;
+import io.agentscope.core.model.transport.HttpTransportException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
@@ -89,6 +90,18 @@ public class AiChatUtilsTest {
         assertEquals(0.7, plain.getTemperature());
         assertEquals(0.9, plain.getTopP());
         assertEquals(40, plain.getTopK());
+    }
+
+    @Test
+    public void testIsContextLengthExceeded_alibabaHttpError() {
+        // 通义原生协议 HTTP 非 2xx：传输层异常只带响应体，按根节点 code 识别；限流、其它平台不算
+        HttpTransportException exceeded = new HttpTransportException("HTTP request failed with status 400", 400,
+                "{\"code\":\"context_length_exceeded\",\"message\":\"Input length exceeds the maximum context length\"}");
+        HttpTransportException throttling = new HttpTransportException("HTTP request failed with status 429", 429,
+                "{\"code\":\"Throttling.RateQuota\",\"message\":\"Requests rate limit exceeded\"}");
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA, new RuntimeException(exceeded)));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA, throttling));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI, exceeded));
     }
 
 }

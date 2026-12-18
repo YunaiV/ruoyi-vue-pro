@@ -73,8 +73,12 @@ import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import io.agentscope.core.message.Msg;
+import io.agentscope.core.model.ChatResponse;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
+import io.agentscope.core.model.ToolChoice;
+import io.agentscope.core.model.ToolSchema;
 import io.agentscope.core.model.transport.HttpRequest;
 import io.agentscope.core.model.transport.HttpResponse;
 import io.agentscope.core.model.transport.HttpTransport;
@@ -90,10 +94,12 @@ import reactor.core.publisher.Flux;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_PROVIDER_HEADERS_NOT_SUPPORTED;
@@ -601,7 +607,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 创建 Ollama 的对话模型：按型号路由到各自的客户端；地址为空时使用默认地址
      *
-     * Ollama 扩展的请求不读取 GenerateOptions 的请求 Header：有 Header 时经 {@link HeadersHttpTransport} 加到每个 HTTP 请求上
+     * 1. Ollama 扩展的请求不读取 GenerateOptions 的请求 Header：有 Header 时经 {@link HeadersHttpTransport} 加到每个 HTTP 请求上
+     * 2. Ollama 的 /api/chat 没有 tool_choice，扩展照发的 tool_choice 不生效：不使用时不下发工具，指定工具时只下发该工具，
+     *    两种情况都不再发送 tool_choice；自动、必须使用原样发送
      */
     private static Model buildOllamaChatModel(String url, Map<String, String> headers) {
         String baseUrl = StrUtil.blankToDefault(url, OLLAMA_BASE_URL);
@@ -611,7 +619,26 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 builder.httpTransport(new HeadersHttpTransport(HttpTransportFactory.getDefault(), headers));
             }
             return builder.build();
-        }, UnaryOperator.identity());
+        }, UnaryOperator.identity()) {
+
+            @Override
+            public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+                if (CollUtil.isEmpty(tools) || options == null) {
+                    return super.stream(messages, tools, options);
+                }
+                // 不使用（含达到最大迭代轮数）：不下发工具
+                if (options.getToolChoice() instanceof ToolChoice.None) {
+                    return super.stream(messages, Collections.<ToolSchema>emptyList(), copyOptions(options).toolChoice(null).build());
+                }
+                if (!(options.getToolChoice() instanceof ToolChoice.Specific)) {
+                    return super.stream(messages, tools, options);
+                }
+                String toolName = ((ToolChoice.Specific) options.getToolChoice()).toolName();
+                List<ToolSchema> specific = tools.stream().filter(tool -> tool.getName().equals(toolName)).collect(Collectors.toList());
+                return super.stream(messages, specific.isEmpty() ? tools : specific, copyOptions(options).toolChoice(null).build());
+            }
+
+        };
     }
 
     /**

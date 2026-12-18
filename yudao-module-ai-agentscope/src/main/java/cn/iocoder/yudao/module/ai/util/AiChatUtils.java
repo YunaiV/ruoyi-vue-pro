@@ -21,6 +21,7 @@ import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
 import io.agentscope.core.model.ToolChoice;
 import io.agentscope.core.model.ToolSchema;
+import io.agentscope.core.model.transport.HttpTransportException;
 import io.agentscope.extensions.model.dashscope.DashScopeHttpClient;
 import io.agentscope.extensions.model.openai.exception.OpenAIException;
 
@@ -254,7 +255,8 @@ public class AiChatUtils {
      *
      * 1. 没有工具、策略为自动或未配置：不设置，由模型决定
      * 2. 指定工具：指定的工具不在本次下发的工具里（已停用、无权使用）时不设置
-     * 3. 各平台是否支持、如何发送由 AgentScope 的 Formatter 决定
+     * 3. 各平台是否支持、如何发送由 AgentScope 的 Formatter 决定；Ollama 没有 tool_choice，不使用时由模型工厂不下发工具、指定工具时只下发该工具，
+     *    见 AiModelFactoryImpl#buildOllamaChatModel
      *
      * @param options            对话参数，可为空
      * @param tools              本次下发的工具
@@ -418,7 +420,8 @@ public class AiChatUtils {
 
     // ========== 输入上下文超窗的识别 ==========
     // 只认各平台结构化返回的精确错误码：
-    // 1. 取码入口：AgentScope OpenAI 扩展的 OpenAIException（错误码、响应体）、DashScope 扩展的 DashScopeHttpException（响应体）
+    // 1. 取码入口：AgentScope OpenAI 扩展的 OpenAIException（错误码、响应体）；DashScope 扩展的 DashScopeHttpException（流内错误帧）、
+    //  传输层的 HttpTransportException（HTTP 非 2xx 的响应体）
     // 2. 按「平台 + 精确错误码」匹配：不根据 HTTP 状态码、错误文案或 finish_reason 推断，没有返回该字段时一律不算
     // 3. 没有列出的平台不识别：未证实不等于不支持，拿到实证后再加
 
@@ -458,8 +461,6 @@ public class AiChatUtils {
             case ZHIPU:
                 return CODE_ZHIPU_PROMPT_TOO_LONG.equals(getOpenAiErrorCode(e));
             case ALIBABA:
-                // TODO @yunai：【AgentScope / 通义】HTTP 200 的流内错误帧未识别；原因：DashScope 扩展流内错误的异常类型与错误码字段未核实，
-                //  这里只取 HTTP 非 2xx 响应体根节点的 code；后续验证方向：用超长输入触发流内错误帧，确认异常类型后补充
                 return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getDashScopeErrorCode(e));
             default:
                 return false;
@@ -482,7 +483,10 @@ public class AiChatUtils {
     }
 
     /**
-     * 从异常链中取 DashScope 扩展 HTTP 异常响应体根节点的 code
+     * 从异常链中取 DashScope 原生协议的错误码（响应体根节点的 code）
+     *
+     * 1. HTTP 200 的流内错误帧：DashScope 扩展抛 DashScopeHttpException，优先用解析好的 errorCode
+     * 2. HTTP 非 2xx：传输层抛 HttpTransportException，只带响应体
      */
     private static String getDashScopeErrorCode(Throwable e) {
         int depth = 0;
@@ -491,6 +495,9 @@ public class AiChatUtils {
                 DashScopeHttpClient.DashScopeHttpException exception = (DashScopeHttpClient.DashScopeHttpException) cause;
                 return StrUtil.isNotBlank(exception.getErrorCode()) ? exception.getErrorCode()
                         : getBodyErrorCode(exception.getResponseBody(), "/code");
+            }
+            if (cause instanceof HttpTransportException) {
+                return getBodyErrorCode(((HttpTransportException) cause).getResponseBody(), "/code");
             }
         }
         return null;

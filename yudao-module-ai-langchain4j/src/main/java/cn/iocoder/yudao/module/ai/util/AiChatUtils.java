@@ -303,9 +303,9 @@ public class AiChatUtils {
      * 1. 没有工具：返回原对象
      * 2. 不使用：带着工具定义发送 tool_choice=none；Ollama 没有 tool_choice，不下发工具定义
      * 3. 必须使用：发送 tool_choice=required
-     * 4. 指定工具：LangChain4j 的 tool_choice 不能指定函数名，改为只下发这一个工具并发送 tool_choice=required；
+     * 4. 指定工具：LangChain4j 的 tool_choice 不能指定函数名，改为只下发这一个工具并发送 tool_choice=required（Ollama 只下发这一个工具）；
      *    指定的工具不在本次的工具里（已停用、无权使用）时按自动
-     * 5. 自动、未配置，以及 Ollama 的「必须使用 / 指定工具」：只下发工具定义，由模型决定
+     * 5. 自动、未配置，以及 Ollama 的「必须使用」：只下发工具定义，由模型决定
      *
      * @param options            对话参数
      * @param toolSpecifications 本次可用的工具定义
@@ -328,12 +328,12 @@ public class AiChatUtils {
             return options.overrideWith(ChatRequestParameters.builder()
                     .toolSpecifications(toolSpecifications).toolChoice(ToolChoice.REQUIRED).build());
         }
-        if (toolChoiceSupported && AiToolChoiceStrategyEnum.isSpecific(toolChoiceStrategy)) {
+        if (AiToolChoiceStrategyEnum.isSpecific(toolChoiceStrategy)) {
             List<ToolSpecification> specific = toolSpecifications.stream()
                     .filter(toolSpecification -> toolSpecification.name().equals(toolChoiceName)).collect(Collectors.toList());
             if (!specific.isEmpty()) {
-                return options.overrideWith(ChatRequestParameters.builder()
-                        .toolSpecifications(specific).toolChoice(ToolChoice.REQUIRED).build());
+                return options.overrideWith(ChatRequestParameters.builder().toolSpecifications(specific)
+                        .toolChoice(toolChoiceSupported ? ToolChoice.REQUIRED : null).build());
             }
         }
         return options.overrideWith(ChatRequestParameters.builder().toolSpecifications(toolSpecifications).build());
@@ -513,14 +513,15 @@ public class AiChatUtils {
 
     // ========== 输入上下文超窗的识别 ==========
     // 只认各平台结构化返回的精确错误码：
-    // 1. 取码入口：LangChain4j 的 HttpException（非 2xx 响应，消息即响应体）
+    // 1. 取码入口：LangChain4j 的 HttpException（非 2xx 响应，消息即响应体）；通义 HTTP 200 的流内错误帧由 TongYiStreamErrorListener
+    //  转为同样的 HttpException
     // 2. 按「平台 + 精确错误码」匹配：不根据 HTTP 状态码、错误文案或 finish_reason 推断，没有返回该字段时一律不算
     // 3. 没有列出的平台不识别：未证实不等于不支持，拿到实证后再加
 
     /**
      * 输入上下文超窗的错误码：OpenAI、Azure OpenAI、豆包（火山方舟）、阿里百炼
      */
-    private static final String CODE_CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded";
+    public static final String CODE_CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded";
     /**
      * 智谱：Prompt 超长；1210 是通用参数错误，不算
      */
@@ -549,25 +550,27 @@ public class AiChatUtils {
             case GEMINI:
             case GROK:
             case BYTEDANCE:
-            case ALIBABA: // 通义走 OpenAI 兼容模式，错误体同为 error.code
-                // TODO @yunai：【LangChain4j / 上下文超窗】HTTP 200 的流内错误帧未识别；原因：流内错误的异常类型与错误码字段未核实，
-                //  这里只取 HTTP 非 2xx 响应体的 error.code；后续验证方向：用超长输入触发流内错误帧，确认异常类型后补充
-                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getHttpErrorCode(e));
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getBodyErrorCode(getHttpErrorBody(e), "/error/code"));
+            case ALIBABA:
+                // 通义走 OpenAI 兼容模式，错误体为 error.code；流内错误帧也可能是 DashScope 原生的根节点 code
+                String body = getHttpErrorBody(e);
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getBodyErrorCode(body, "/error/code"))
+                        || CODE_CONTEXT_LENGTH_EXCEEDED.equals(getBodyErrorCode(body, "/code"));
             case ZHIPU:
-                return CODE_ZHIPU_PROMPT_TOO_LONG.equals(getHttpErrorCode(e));
+                return CODE_ZHIPU_PROMPT_TOO_LONG.equals(getBodyErrorCode(getHttpErrorBody(e), "/error/code"));
             default:
                 return false;
         }
     }
 
     /**
-     * 从异常链中取 HTTP 异常响应体的 /error/code
+     * 从异常链中取 HTTP 异常的响应体（LangChain4j 的 HttpException 消息即响应体）
      */
-    private static String getHttpErrorCode(Throwable e) {
+    private static String getHttpErrorBody(Throwable e) {
         int depth = 0;
         for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
             if (cause instanceof HttpException) {
-                return getBodyErrorCode(cause.getMessage(), "/error/code");
+                return cause.getMessage();
             }
         }
         return null;
