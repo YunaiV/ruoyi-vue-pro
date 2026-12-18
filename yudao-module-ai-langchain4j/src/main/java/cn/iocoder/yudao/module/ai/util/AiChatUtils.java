@@ -19,6 +19,7 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.HttpException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.anthropic.AnthropicReasoningChatRequestParameters;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.ollama.OllamaThinkChatRequestParameters;
 import dev.langchain4j.model.anthropic.AnthropicChatRequestParameters;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -250,16 +251,22 @@ public class AiChatUtils {
             case OLLAMA: {
                 OllamaChatRequestParameters.Builder builder = OllamaChatRequestParameters.builder().modelName(model)
                         .temperature(temperature).topP(topP).topK(topK).maxOutputTokens(maxTokens);
-                if (reasoningOptions != null) {
-                    // 已配置思考：保存时已保证 think 为布尔值，或 low / medium / high
-                    // TODO @yunai：【LangChain4j / Ollama】think 的 low / medium / high 档位未映射；
-                    //  原因：OllamaChatRequestParameters 的 think 只有布尔值，档位按开启处理；后续验证方向：确认 LangChain4j 是否支持字符串档位
-                    Object think = reasoningOptions.get(AiReasoningUtils.OLLAMA_THINK);
-                    if (think != null) {
-                        builder.think(!Boolean.FALSE.equals(think));
-                    }
+                // 未配置思考：不发送 think，由模型决定
+                if (reasoningOptions == null) {
+                    return builder.build();
                 }
-                return builder.build();
+                // 已配置思考：保存时已保证 think 为布尔值，或 low / medium / high
+                Object think = reasoningOptions.get(AiReasoningUtils.OLLAMA_THINK);
+                if (think instanceof Boolean) {
+                    builder.think((Boolean) think);
+                    return builder.build();
+                }
+                if (!(think instanceof String)) {
+                    return builder.build();
+                }
+                // 档位：原生参数的 think 只有布尔值，先按开启处理；档位随请求携带，
+                // 由 OllamaThinkStreamingChatModel 路由到把 think 改为档位字符串的客户端
+                return new OllamaThinkChatRequestParameters(builder.think(true).build(), (String) think);
             }
             default:
                 throw new IllegalArgumentException(StrUtil.format("未知平台({})", platform));
@@ -311,7 +318,8 @@ public class AiChatUtils {
         if (toolSpecifications.isEmpty()) {
             return options;
         }
-        boolean toolChoiceSupported = !(options instanceof OllamaChatRequestParameters);
+        boolean toolChoiceSupported = !(options instanceof OllamaChatRequestParameters)
+                && !(options instanceof OllamaThinkChatRequestParameters);
         if (AiToolChoiceStrategyEnum.isNone(toolChoiceStrategy)) {
             return toolChoiceSupported ? options.overrideWith(ChatRequestParameters.builder()
                     .toolSpecifications(toolSpecifications).toolChoice(ToolChoice.NONE).build()) : options;

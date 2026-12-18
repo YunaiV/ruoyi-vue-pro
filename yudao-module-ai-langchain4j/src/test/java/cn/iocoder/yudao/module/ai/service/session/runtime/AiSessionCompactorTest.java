@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.session.runtime;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
@@ -11,10 +12,13 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionCompactionTriggerEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesOutputItem;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
+import cn.iocoder.yudao.module.ai.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -266,6 +270,42 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableList.of("https://example.com/plan.pdf"), view.getMessages().get(0).getAttachmentUrls());
     }
 
+    @Test
+    public void testBuildHistoryMessages_responsesReplayChain() {
+        // 准备参数：上一轮同一模型的已回答提问；本轮先 ask_question（之前执行过 order_query），回答后再工具调用确认，同一模型连续暂停
+        addMessage(1L, AiSessionMessageRoleEnum.USER, "上一轮");
+        messages.add(buildResponsesAskMessage(2L, "call_old", "enc-old"));
+        addMessage(3L, AiSessionMessageRoleEnum.USER, "查订单");
+        AiSessionMessageDO asked = buildResponsesAskMessage(4L, "call_ask", "enc-ask");
+        AiSessionMessageDO confirmed = buildConfirmMessage(5L, "{}", "已发送").setModelId(2L);
+        AiAskQuestionUtils.getAsk(confirmed.getParts()).setResponsesItems(AiAskQuestionUtils.buildResponsesItems(null,
+                ImmutableList.of(reasoning("enc-confirm"), call("call_confirm", "send_notice"))));
+        messages.add(asked);
+        messages.add(confirmed);
+        AiSessionCompactor.View view = sessionCompactor.loadView(SESSION_ID, ASSISTANT_MESSAGE_ID, buildModel(), null, 0)
+                .setResponsesReplayModelId(2L);
+
+        // 调用，并断言：本轮连续两次暂停都按输出项原顺序回放；上一轮只回放原 tool call，不带密文
+        assertEquals(ImmutableList.of("user", "ai:call_old", "result:call_old", "user", "ai:enc-1|call_1", "result:call_1",
+                "ai:enc-ask|call_ask", "result:call_ask", "ai:enc-confirm|call_confirm", "result:call_confirm"),
+                describeHistory(sessionCompactor.buildHistoryMessages(view)));
+        // 断言：估算计入实际回放的之前批次（工具结果）
+        long replayTokens = view.getTokens();
+        assertTrue(replayTokens > view.setResponsesReplayModelId(null).getTokens());
+
+        // 调用，并断言：中途切换模型，切换之前的暂停不回放密文；最后一次暂停是其它模型时都不回放
+        view.setResponsesReplayModelId(2L);
+        asked.setModelId(3L);
+        assertEquals(ImmutableList.of("ai:call_ask", "result:call_ask", "ai:enc-confirm|call_confirm", "result:call_confirm"),
+                describeHistory(sessionCompactor.buildHistoryMessages(view)).subList(4, 8));
+        asked.setModelId(2L);
+        confirmed.setModelId(3L);
+        List<String> history = describeHistory(sessionCompactor.buildHistoryMessages(view));
+        assertFalse(String.join(",", history).contains("enc-"));
+        // 断言：没有回放时不计输出项，上一轮同一模型的输出项也不计
+        assertEquals(view.getTokens(), view.setResponsesReplayModelId(null).getTokens());
+    }
+
     // ========== 测试数据 ==========
 
     private AiSessionMessageDO compact(AiSessionCompactor.View view, AiSessionCompactor.Plan plan) {
@@ -332,6 +372,54 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
                 .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
                 .setParts(new ArrayList<>(Collections.singletonList(new AiSessionMessageDO.Part().setId("p1").setType("tool")
                         .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask)))));
+    }
+
+    /**
+     * 同一模型（编号 2）生成的已回答 ask_question：之前执行过 order_query（结果较长），保存了 Responses 输出项
+     */
+    private static AiSessionMessageDO buildResponsesAskMessage(Long id, String toolCallId, String encryptedContent) {
+        AiSessionMessageDO message = buildAnsweredAskMessage(id).setModelId(2L);
+        AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts()).setToolCallId(toolCallId);
+        ask.setResponsesItems(AiAskQuestionUtils.buildResponsesItems(
+                AiAskQuestionUtils.buildResponsesBatchItems(ImmutableList.of(reasoning("enc-1"), call("call_1", "order_query")),
+                        ImmutableList.of(ToolExecutionResultMessage.from("call_1", "order_query", StrUtil.repeat("货", 400)))),
+                ImmutableList.of(reasoning(encryptedContent), call(toolCallId, "ask_question"))));
+        return message;
+    }
+
+    private static OpenAiResponsesOutputItem reasoning(String encryptedContent) {
+        return new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING).setId("rs_" + encryptedContent)
+                .setEncryptedContent(encryptedContent);
+    }
+
+    private static OpenAiResponsesOutputItem call(String callId, String name) {
+        return new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL).setId("fc_" + callId)
+                .setCallId(callId).setName(name).setArguments("{}");
+    }
+
+    /**
+     * 历史消息摘要：用户消息为 user；助手消息为「ai:」+ 输出项（reasoning 为加密内容、调用为 call_id），没有输出项时为调用编号；工具结果为「result:编号」
+     */
+    private static List<String> describeHistory(List<ChatMessage> history) {
+        List<String> result = new ArrayList<>();
+        for (ChatMessage message : history) {
+            if (message instanceof ToolExecutionResultMessage) {
+                result.add("result:" + ((ToolExecutionResultMessage) message).id());
+            } else if (message instanceof AiMessage) {
+                List<String> keys = new ArrayList<>();
+                List<OpenAiResponsesOutputItem> items = OpenAiResponsesDelegateStreamingChatModel.getOutputItems((AiMessage) message);
+                for (OpenAiResponsesOutputItem item : items) {
+                    keys.add(item.getEncryptedContent() != null ? item.getEncryptedContent() : item.getCallId());
+                }
+                if (items.isEmpty() && ((AiMessage) message).hasToolExecutionRequests()) {
+                    ((AiMessage) message).toolExecutionRequests().forEach(toolCall -> keys.add(toolCall.id()));
+                }
+                result.add("ai:" + String.join("|", keys));
+            } else {
+                result.add("user");
+            }
+        }
+        return result;
     }
 
     private static AiSessionMessageDO buildSummaryMessage(Long id, Long coveredThroughMessageId) {

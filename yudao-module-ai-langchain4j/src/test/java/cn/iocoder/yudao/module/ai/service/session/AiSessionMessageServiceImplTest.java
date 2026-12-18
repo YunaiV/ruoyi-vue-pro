@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.service.session;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
@@ -258,6 +259,52 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         assertEquals(signed, attachments.get(0).getUrl());
         assertEquals("guide.pdf", attachments.get(1).getName());
         assertEquals(plain, attachments.get(1).getUrl());
+    }
+
+    @Test
+    public void testBuildSessionMessageRespList_removeResponsesItems() {
+        // 准备参数：提问保存了 OpenAI Responses 输出项（同一轮多份加密 reasoning、之前的工具批次）
+        List<AiSessionMessageDO.ResponsesItem> items = ImmutableList.of(
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_REASONING)
+                        .setEncryptedContent("enc-1").setSummary("先查订单")
+                        .setAttributes(ImmutableMap.of(AiAskQuestionUtils.RESPONSES_ATTRIBUTE_ITEM_ID, "rs_1")),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_REASONING)
+                        .setEncryptedContent("enc-1b")
+                        .setAttributes(ImmutableMap.of(AiAskQuestionUtils.RESPONSES_ATTRIBUTE_ITEM_ID, "rs_1b")),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TOOL_CALL)
+                        .setToolCallId("call_1").setToolName("order_query").setArguments("{}"),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TOOL_RESULT)
+                        .setToolCallId("call_1").setToolName("order_query").setResult("订单已发货"),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_REASONING)
+                        .setEncryptedContent("enc-2")
+                        .setAttributes(ImmutableMap.of(AiAskQuestionUtils.RESPONSES_ATTRIBUTE_ITEM_ID, "rs_2")),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TOOL_CALL)
+                        .setToolCallId("call_ask").setToolName("ask_question").setArguments("{}"));
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("call_ask").setToolName("ask_question")
+                .setArguments("{}").setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion("发货方式？", "发货",
+                        ImmutableList.of(new AiSessionMessageDO.AskOption("快递", "次日达"),
+                                new AiSessionMessageDO.AskOption("自提", "到店取")), false)))
+                .setResponsesItems(items);
+        AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(ImmutableList.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
+                        .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask))));
+        sessionMessageMapper.insert(message);
+        AiSessionMessageDO saved = sessionMessageMapper.selectById(message.getId());
+
+        // 调用
+        List<AiSessionMessageRespVO> list = sessionMessageService.buildSessionMessageRespList(ImmutableList.of(saved));
+        // 断言：下发的提问没有输出项与加密内容，题目照常下发
+        AiSessionMessageDO.Ask respAsk = AiAskQuestionUtils.getAsk(list.get(0).getParts());
+        assertNotNull(respAsk);
+        assertNull(respAsk.getResponsesItems());
+        assertEquals("发货方式？", respAsk.getQuestions().get(0).getQuestion());
+        String json = JsonUtils.toJsonString(list.get(0).getParts());
+        assertFalse(json.contains("enc-"));
+        assertFalse(json.contains("rs_1"));
+        // 断言：落库的数据不受影响，续接时仍可回放
+        assertEquals(6, AiAskQuestionUtils.getAsk(saved.getParts()).getResponsesItems().size());
+        assertEquals("enc-1b", AiAskQuestionUtils.getAsk(saved.getParts()).getResponsesItems().get(1).getEncryptedContent());
     }
 
     @Test

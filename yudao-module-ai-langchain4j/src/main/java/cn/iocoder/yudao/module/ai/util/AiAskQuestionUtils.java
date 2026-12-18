@@ -1,10 +1,14 @@
 package cn.iocoder.yudao.module.ai.util;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessagePartTypeEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesOutputItem;
 import com.google.common.collect.ImmutableList;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
@@ -215,10 +219,276 @@ public class AiAskQuestionUtils {
 
     // ========== OpenAI Responses 的输出项 ==========
 
-    // TODO @芋艿：【LangChain4j】OpenAI 官方 Responses 路由的输出项（加密 reasoning、原 call_id）保存与回放尚未实现：
-    //  1. 缺少的行为：ask_question 不保存本次生成的输出项，续接时只按原始调用回放（buildToolCallMessages），不回放 reasoning 密文与之前的工具批次
-    //  2. 已知原因：LangChain4j 的 OpenAiResponsesStreamingChatModel 没有把输出项（含 encrypted_content）按原顺序暴露给低层工具循环的稳定接口
-    //  3. 后续验证方向：核对 AiMessage#attributes 是否带回 reasoning 输出项；可行时在工具循环里记录，并在这里按原顺序回放
+    /**
+     * 输出项类型：reasoning、正文、工具调用、工具结果
+     */
+    public static final String RESPONSES_ITEM_REASONING = "reasoning";
+    public static final String RESPONSES_ITEM_TEXT = "text";
+    public static final String RESPONSES_ITEM_TOOL_CALL = "tool_call";
+    public static final String RESPONSES_ITEM_TOOL_RESULT = "tool_result";
+    /**
+     * 输出项类型：这批工具结果之后读到的后台子 Agent 通知，只记位置，内容在消息的通知分块里
+     */
+    public static final String RESPONSES_ITEM_NOTICE = "notice";
+    /**
+     * 输出项属性：Responses 的输出项编号（rs_xxx、msg_xxx、fc_xxx），回放时原样带上，与 Spring AI 制品的分块属性一致
+     */
+    public static final String RESPONSES_ATTRIBUTE_ITEM_ID = "itemId";
+
+    /**
+     * 汇总发起提问时需要保存的 OpenAI Responses 输出项：本次生成中之前已执行完的工具批次，加上发起提问的这次模型输出，按原顺序
+     *
+     * 1. 只在 OpenAI Responses 路由记录（见 AiSessionStreamRuntime 的工具循环），其它平台传入为空
+     * 2. 之前有执行完的工具批次，或带加密 reasoning 时才保存：都没有时，按原始调用回放已经足够，不保存
+     * 3. 只保留带加密内容的 reasoning、非空正文、完整的工具调用与工具结果
+     *
+     * @param completedItems 之前已执行完的工具批次，见 {@link #buildResponsesBatchItems}
+     * @param outputItems    发起提问的这次模型输出项，见 {@link OpenAiResponsesDelegateStreamingChatModel#getOutputItems}
+     * @return 输出项；不需要保存时返回 null
+     */
+    public static List<AiSessionMessageDO.ResponsesItem> buildResponsesItems(List<AiSessionMessageDO.ResponsesItem> completedItems,
+                                                                             List<OpenAiResponsesOutputItem> outputItems) {
+        List<AiSessionMessageDO.ResponsesItem> items = new ArrayList<>(CollUtil.emptyIfNull(completedItems));
+        items.addAll(convertResponsesItems(outputItems));
+        boolean needed = items.stream().anyMatch(item -> isEncryptedReasoningItem(item)
+                || RESPONSES_ITEM_TOOL_RESULT.equals(item.getType()));
+        return needed ? items : null;
+    }
+
+    /**
+     * 一批执行完的工具转换为输出项：模型输出（reasoning、正文、工具调用）在前，工具结果在后，均按原顺序
+     *
+     * @param outputItems 这批工具调用所在的模型输出项
+     * @param toolResults 这批工具的结果
+     * @return 输出项；没有工具调用或结果时为空列表
+     */
+    public static List<AiSessionMessageDO.ResponsesItem> buildResponsesBatchItems(List<OpenAiResponsesOutputItem> outputItems,
+                                                                                  List<ToolExecutionResultMessage> toolResults) {
+        List<AiSessionMessageDO.ResponsesItem> items = convertResponsesItems(outputItems);
+        if (CollUtil.isEmpty(toolResults)
+                || items.stream().noneMatch(item -> RESPONSES_ITEM_TOOL_CALL.equals(item.getType()))) {
+            return Collections.emptyList();
+        }
+        for (ToolExecutionResultMessage toolResult : toolResults) {
+            items.add(new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_TOOL_RESULT)
+                    .setToolCallId(toolResult.id()).setToolName(toolResult.toolName()).setResult(toolResult.text()));
+        }
+        return items;
+    }
+
+    /**
+     * 模型输出项按原顺序转换为保存的输出项：输出项编号放在属性上
+     */
+    private static List<AiSessionMessageDO.ResponsesItem> convertResponsesItems(List<OpenAiResponsesOutputItem> outputItems) {
+        List<AiSessionMessageDO.ResponsesItem> items = new ArrayList<>();
+        for (OpenAiResponsesOutputItem outputItem : CollUtil.emptyIfNull(outputItems)) {
+            Map<String, String> attributes = new LinkedHashMap<>();
+            if (StrUtil.isNotEmpty(outputItem.getId())) {
+                attributes.put(RESPONSES_ATTRIBUTE_ITEM_ID, outputItem.getId());
+            }
+            if (OpenAiResponsesOutputItem.TYPE_REASONING.equals(outputItem.getType())) {
+                if (StrUtil.isEmpty(outputItem.getEncryptedContent())) {
+                    continue;
+                }
+                items.add(new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_REASONING)
+                        .setSummary(outputItem.getSummary()).setEncryptedContent(outputItem.getEncryptedContent())
+                        .setAttributes(attributes));
+            } else if (OpenAiResponsesOutputItem.TYPE_MESSAGE.equals(outputItem.getType())) {
+                if (StrUtil.isEmpty(outputItem.getText())) {
+                    continue;
+                }
+                items.add(new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_TEXT)
+                        .setText(outputItem.getText()).setAttributes(attributes));
+            } else if (OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL.equals(outputItem.getType())) {
+                items.add(new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_TOOL_CALL)
+                        .setToolCallId(outputItem.getCallId()).setToolName(outputItem.getName())
+                        .setArguments(outputItem.getArguments()).setAttributes(attributes));
+            }
+        }
+        return items;
+    }
+
+    /**
+     * 已回答的提问是否可按 OpenAI Responses 的原始输出项回放
+     * 1. 工具调用与结果一致，见 {@link #isResponsesItemsMatched}
+     * 2. 消息的正文都来自输出项：正文分块按思考、工具、通知切开，所以逐字比较拼接后的正文；不一致时按原 tool call 回放，不丢正文
+     *
+     * @param parts 消息的内容分块
+     * @param ask   提问
+     * @return 是否可回放
+     */
+    public static boolean isResponsesReplayable(List<AiSessionMessageDO.Part> parts, AiSessionMessageDO.Ask ask) {
+        if (!isReplayable(ask) || !isResponsesItemsMatched(ask.getResponsesItems(), ask)) {
+            return false;
+        }
+        StringBuilder partsText = new StringBuilder();
+        for (AiSessionMessageDO.Part part : CollUtil.emptyIfNull(parts)) {
+            if (part != null && AiSessionMessagePartTypeEnum.isText(part.getType())) {
+                partsText.append(StrUtil.nullToEmpty(part.getText()));
+            }
+        }
+        StringBuilder itemsText = new StringBuilder();
+        for (AiSessionMessageDO.ResponsesItem item : ask.getResponsesItems()) {
+            if (RESPONSES_ITEM_TEXT.equals(item.getType())) {
+                itemsText.append(StrUtil.nullToEmpty(item.getText()));
+            }
+        }
+        return partsText.toString().equals(itemsText.toString());
+    }
+
+    /**
+     * 输出项中记录的通知位置数，见 {@link #RESPONSES_ITEM_NOTICE}
+     */
+    public static int getResponsesNoticeCount(AiSessionMessageDO.Ask ask) {
+        return (int) CollUtil.emptyIfNull(ask.getResponsesItems()).stream()
+                .filter(item -> RESPONSES_ITEM_NOTICE.equals(item.getType())).count();
+    }
+
+    /**
+     * 已回答的提问按 OpenAI Responses 的原始输出项回放：之前已执行完的每批工具（带 reasoning 加密内容、原 call_id 的助手消息 + 工具结果，
+     * 及其后读到的通知），最后是发起提问的助手消息 + 同一编号的回答。正文取自输出项，与 reasoning、工具调用保持原顺序
+     *
+     * 只在续接、且仍走 OpenAI Responses 的同一模型时使用，其它平台不会收到加密内容
+     *
+     * @param ask            已回答的提问，需满足 {@link #isResponsesReplayable}
+     * @param noticeMessages 按顺序对应输出项中各通知位置的通知消息；缺少时跳过该位置
+     * @return 消息列表
+     */
+    public static List<ChatMessage> buildResponsesToolCallMessages(AiSessionMessageDO.Ask ask, List<ChatMessage> noticeMessages) {
+        List<ChatMessage> messages = new ArrayList<>();
+        List<OpenAiResponsesOutputItem> outputItems = new ArrayList<>();
+        List<ToolExecutionResultMessage> toolResults = new ArrayList<>();
+        int noticeIndex = 0;
+        for (AiSessionMessageDO.ResponsesItem item : ask.getResponsesItems()) {
+            if (RESPONSES_ITEM_TOOL_RESULT.equals(item.getType())) {
+                toolResults.add(ToolExecutionResultMessage.from(item.getToolCallId(), item.getToolName(),
+                        StrUtil.nullToEmpty(item.getResult())));
+                continue;
+            }
+            // 工具结果之后的通知或模型输出：先收尾上一批的助手消息与工具结果
+            if (!toolResults.isEmpty()) {
+                messages.add(buildResponsesAiMessage(outputItems));
+                messages.addAll(toolResults);
+                outputItems = new ArrayList<>();
+                toolResults = new ArrayList<>();
+            }
+            if (RESPONSES_ITEM_NOTICE.equals(item.getType())) {
+                ChatMessage noticeMessage = CollUtil.get(noticeMessages, noticeIndex++);
+                if (noticeMessage != null) {
+                    messages.add(noticeMessage);
+                }
+                continue;
+            }
+            String itemId = MapUtil.emptyIfNull(item.getAttributes()).get(RESPONSES_ATTRIBUTE_ITEM_ID);
+            if (RESPONSES_ITEM_REASONING.equals(item.getType())) {
+                outputItems.add(new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING)
+                        .setId(itemId).setSummary(item.getSummary()).setEncryptedContent(item.getEncryptedContent()));
+            } else if (RESPONSES_ITEM_TEXT.equals(item.getType())) {
+                outputItems.add(new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_MESSAGE)
+                        .setId(itemId).setText(item.getText()));
+            } else if (RESPONSES_ITEM_TOOL_CALL.equals(item.getType())) {
+                outputItems.add(new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL)
+                        .setId(itemId).setCallId(item.getToolCallId()).setName(item.getToolName())
+                        .setArguments(StrUtil.blankToDefault(item.getArguments(), "{}")));
+            }
+        }
+        // 发起提问的助手消息 + 回答：同一编号、同一工具名，内容为用户的回答
+        messages.add(buildResponsesAiMessage(outputItems));
+        messages.add(ToolExecutionResultMessage.from(ask.getToolCallId(), ask.getToolName(), buildToolResponse(ask)));
+        return messages;
+    }
+
+    /**
+     * 按输出项回放时，消息正文与提问文本之外另外发给模型的字符数：之前各批的工具调用入参、工具结果、reasoning 摘要；
+     * 加密内容不计（供应商侧解密，长度与 Token 无关），发起提问的入参已按原始调用另计
+     *
+     * @param ask 提问，需满足 {@link #isResponsesReplayable}
+     * @return 字符数
+     */
+    public static long getResponsesReplayChars(AiSessionMessageDO.Ask ask) {
+        long chars = 0;
+        for (AiSessionMessageDO.ResponsesItem item : ask.getResponsesItems()) {
+            if (RESPONSES_ITEM_TOOL_RESULT.equals(item.getType())) {
+                chars += StrUtil.length(item.getResult());
+            } else if (RESPONSES_ITEM_REASONING.equals(item.getType())) {
+                chars += StrUtil.length(item.getSummary());
+            } else if (RESPONSES_ITEM_TOOL_CALL.equals(item.getType())
+                    && !StrUtil.equals(item.getToolCallId(), ask.getToolCallId())) {
+                chars += StrUtil.length(item.getArguments());
+            }
+        }
+        return chars;
+    }
+
+    /**
+     * 一批输出项构建为助手消息：正文、工具调用取自输出项，供文本统计、工具结果配对使用；发送时按输出项原顺序回放
+     */
+    private static AiMessage buildResponsesAiMessage(List<OpenAiResponsesOutputItem> outputItems) {
+        StringBuilder text = new StringBuilder();
+        List<ToolExecutionRequest> toolCalls = new ArrayList<>();
+        for (OpenAiResponsesOutputItem outputItem : outputItems) {
+            if (OpenAiResponsesOutputItem.TYPE_MESSAGE.equals(outputItem.getType())) {
+                text.append(StrUtil.nullToEmpty(outputItem.getText()));
+            } else if (OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL.equals(outputItem.getType())) {
+                toolCalls.add(ToolExecutionRequest.builder().id(outputItem.getCallId()).name(outputItem.getName())
+                        .arguments(outputItem.getArguments()).build());
+            }
+        }
+        return OpenAiResponsesDelegateStreamingChatModel.buildAiMessage(text.toString(), toolCalls, outputItems);
+    }
+
+    /**
+     * 输出项是否可回放：以工具调用与结果为准，有无加密 reasoning 都可以
+     * 1. 之前的每批工具：每个调用都有同一编号的结果，结果都对应本批的调用；通知只能在工具结果之后
+     * 2. 最后一批（发起提问）没有结果，只有一个调用，编号、工具名与原始调用一致
+     */
+    private static boolean isResponsesItemsMatched(List<AiSessionMessageDO.ResponsesItem> items, AiSessionMessageDO.Ask ask) {
+        if (CollUtil.isEmpty(items)) {
+            return false;
+        }
+        Set<String> pendingCallIds = new HashSet<>();
+        List<AiSessionMessageDO.ResponsesItem> batchCalls = new ArrayList<>();
+        boolean resulted = false;
+        for (AiSessionMessageDO.ResponsesItem item : items) {
+            if (RESPONSES_ITEM_TOOL_RESULT.equals(item.getType())) {
+                if (!pendingCallIds.remove(item.getToolCallId())) {
+                    return false;
+                }
+                resulted = true;
+                continue;
+            }
+            if (RESPONSES_ITEM_NOTICE.equals(item.getType())) {
+                if (!resulted) {
+                    return false;
+                }
+                continue;
+            }
+            // 新的一批：上一批的调用须全部有结果
+            if (resulted) {
+                if (!pendingCallIds.isEmpty()) {
+                    return false;
+                }
+                batchCalls.clear();
+                resulted = false;
+            }
+            if (RESPONSES_ITEM_TOOL_CALL.equals(item.getType())) {
+                if (StrUtil.isEmpty(item.getToolCallId()) || !pendingCallIds.add(item.getToolCallId())) {
+                    return false;
+                }
+                batchCalls.add(item);
+            }
+        }
+        return !resulted && batchCalls.size() == 1
+                && StrUtil.equals(batchCalls.get(0).getToolCallId(), ask.getToolCallId())
+                && StrUtil.equals(batchCalls.get(0).getToolName(), ask.getToolName());
+    }
+
+    /**
+     * 是否为带加密内容的 reasoning 输出项
+     */
+    private static boolean isEncryptedReasoningItem(AiSessionMessageDO.ResponsesItem item) {
+        return RESPONSES_ITEM_REASONING.equals(item.getType()) && StrUtil.isNotEmpty(item.getEncryptedContent());
+    }
 
     /**
      * 去掉提问中仅服务端使用的数据：OpenAI Responses 输出项（含加密 reasoning）；工具确认的原始入参（展示用已脱敏的入参）、

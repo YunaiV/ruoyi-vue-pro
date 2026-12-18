@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.ai.tool;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.enums.agent.AiToolChoiceStrategyEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesOutputItem;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchResponse;
 import cn.iocoder.yudao.module.ai.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
@@ -125,6 +127,20 @@ public class AiToolContext {
      */
     @Builder.Default
     private final AtomicReference<List<ToolExecutionRequest>> currentToolCalls = new AtomicReference<>(Collections.emptyList());
+    /**
+     * 当前这批工具调用所在的模型输出项：只在 OpenAI Responses 路由由会话运行时的工具循环记录、执行结束后清除，其它平台为空。
+     * 按原顺序，含 reasoning 加密内容，见 {@link OpenAiResponsesDelegateStreamingChatModel#getOutputItems}；ask_question 据此保存续接时需要回放的输出项
+     */
+    @Builder.Default
+    private final AtomicReference<List<OpenAiResponsesOutputItem>> currentOutputItems = new AtomicReference<>(Collections.emptyList());
+    /**
+     * 本次生成中已执行完的工具批次：按原顺序记录模型输出项（reasoning、正文、工具调用）与工具结果，
+     * 由会话运行时的工具循环在每批普通工具执行后追加。ask_question 据此连同之前的工具批次一起保存，
+     * 回答后续接时按原顺序回放，不丢之前的工具结果；只在 OpenAI Responses 路由记录
+     */
+    @Builder.Default
+    private final AtomicReference<List<AiSessionMessageDO.ResponsesItem>> completedResponsesItems =
+            new AtomicReference<>(Collections.emptyList());
     /**
      * 工具交给记录器的结构化数据（提问、任务清单）：工具在执行线程内写入，
      * {@link AiToolCallbackRecorder} 登记成功时随分块一起保存，执行结束后清除

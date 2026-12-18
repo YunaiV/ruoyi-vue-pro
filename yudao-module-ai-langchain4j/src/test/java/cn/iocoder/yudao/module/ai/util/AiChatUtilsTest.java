@@ -2,14 +2,17 @@ package cn.iocoder.yudao.module.ai.util;
 
 import cn.iocoder.yudao.module.ai.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.ollama.OllamaThinkChatRequestParameters;
 import com.google.common.collect.ImmutableList;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.request.ToolChoice;
+import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,6 +70,45 @@ public class AiChatUtilsTest {
                 AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query");
         assertEquals(1, specific.toolSpecifications().size());
         assertNull(specific.toolChoice());
+    }
+
+    @Test
+    public void testBuildChatRequestParameters_ollamaThink() {
+        // 调用：档位、布尔值、未配置思考
+        ChatRequestParameters high = buildOllamaParameters(Collections.<String, Object>singletonMap(
+                AiReasoningUtils.OLLAMA_THINK, "high"));
+        ChatRequestParameters disabled = buildOllamaParameters(Collections.<String, Object>singletonMap(
+                AiReasoningUtils.OLLAMA_THINK, false));
+        ChatRequestParameters unset = buildOllamaParameters(null);
+        // 断言：档位随请求携带，原生参数按开启处理；其它参数照常
+        OllamaThinkChatRequestParameters level = assertInstanceOf(OllamaThinkChatRequestParameters.class, high);
+        assertEquals("high", level.getThinkLevel());
+        assertTrue(level.getDelegate().think());
+        assertEquals("gpt-oss", level.modelName());
+        assertEquals(0.7, level.temperature().doubleValue(), 1e-9);
+        assertEquals(Integer.valueOf(1024), level.maxOutputTokens());
+        // 断言：布尔值、未配置思考仍是原生参数，行为不变
+        assertFalse(assertInstanceOf(OllamaChatRequestParameters.class, disabled).think());
+        assertNull(assertInstanceOf(OllamaChatRequestParameters.class, unset).think());
+    }
+
+    @Test
+    public void testApplyTools_ollamaThinkLevel() {
+        // 准备参数：带档位的 Ollama 参数
+        List<ToolSpecification> tools = ImmutableList.of(ToolSpecification.builder().name("order_query").description("测试").build());
+        ChatRequestParameters options = buildOllamaParameters(Collections.<String, Object>singletonMap(
+                AiReasoningUtils.OLLAMA_THINK, "low"));
+
+        // 调用，并断言：按 Ollama 处理（没有 tool_choice），合并工具定义后仍保留档位
+        assertSame(options, AiChatUtils.applyTools(options, tools, AiToolChoiceStrategyEnum.NONE.getStrategy(), null));
+        ChatRequestParameters required = AiChatUtils.applyTools(options, tools, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null);
+        assertNull(required.toolChoice());
+        assertEquals(1, required.toolSpecifications().size());
+        assertEquals("low", assertInstanceOf(OllamaThinkChatRequestParameters.class, required).getThinkLevel());
+    }
+
+    private static ChatRequestParameters buildOllamaParameters(Map<String, Object> reasoningOptions) {
+        return AiChatUtils.buildChatRequestParameters(AiPlatformEnum.OLLAMA, "gpt-oss", 0.7, 1024, reasoningOptions, null, null);
     }
 
 }

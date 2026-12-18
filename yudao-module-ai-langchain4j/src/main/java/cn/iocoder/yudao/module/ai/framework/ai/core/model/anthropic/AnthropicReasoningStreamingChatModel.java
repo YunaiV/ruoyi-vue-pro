@@ -24,6 +24,8 @@ import java.util.function.Function;
  *
  * @author 芋道源码
  */
+// TODO @AI：【等官方库】AnthropicChatRequestParameters 支持按请求设置 effort、且与结构化输出合并到同一 output_config 后，effort 改走原生参数，去掉按 effort 路由与有 JSON Schema 时不发送的处理 https://github.com/langchain4j/langchain4j/issues/7638 ；
+//  thinking.display 不在该 issue 范围，也支持按请求设置后，删除本类与 AnthropicReasoningChatRequestParameters
 public class AnthropicReasoningStreamingChatModel extends DelegatingStreamingChatModel {
 
     /**

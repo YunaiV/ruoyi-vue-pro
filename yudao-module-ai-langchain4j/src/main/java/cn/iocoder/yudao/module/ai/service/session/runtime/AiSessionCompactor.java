@@ -44,8 +44,10 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -156,7 +158,7 @@ public class AiSessionCompactor {
      */
     public View reloadView(View view) {
         return loadView(view.getSessionId(), view.getAssistantMessageId(), view.getModelMaxInputTokens(), view.getHistoryMaxTokens())
-                .setCompactionConfig(view.getCompactionConfig());
+                .setCompactionConfig(view.getCompactionConfig()).setResponsesReplayModelId(view.getResponsesReplayModelId());
     }
 
     private View loadView(Long sessionId, Long assistantMessageId, Integer modelMaxInputTokens, Integer historyMaxTokens) {
@@ -316,28 +318,15 @@ public class AiSessionCompactor {
      *
      * 已回答的 ask_question 是唯一的组装入口：助手消息回放为「带原 tool call 的助手消息 + 同一编号的工具结果」相邻的一对，
      * 整条消息要么原样回放、要么整体进摘要，不会拆开。续接时这一对就在视图末尾（最新一轮始终保留）；
-     * 没回答、已放弃的提问只按文本回放，不回放 tool call
+     * 没回答、已放弃的提问只按文本回放，不回放 tool call。OpenAI Responses 的续接（见 {@link View#getResponsesReplayModelId()}），
+     * 本轮同一模型连续暂停的提问按保存的输出项（加密 reasoning、原 call_id 与 item 属性）原顺序回放，其余一律不携带密文
      *
      * @param view 上下文视图
      * @return 历史消息，不含本轮的系统指令与当前提问，由调用方另行追加
      */
     public List<ChatMessage> buildHistoryMessages(View view) {
-        return buildHistoryMessages(view, null);
-    }
-
-    /**
-     * 上下文视图转换为发给模型的历史消息，见 {@link #buildHistoryMessages(View)}
-     *
-     * 传入 responsesReplayModelId 时（仅 OpenAI 官方 Responses 的续接），视图最后一条、且由同一模型生成的已回答提问，
-     * 按保存的 Responses 输出项（加密 reasoning、原 call_id 与 item 属性）原顺序回放；
-     * 其余情况、其它模型与中转，一律按原 tool call 回放，不携带 OpenAI 密文
-     *
-     * @param view                   上下文视图
-     * @param responsesReplayModelId 可回放 Responses 输出项的模型编号；为空时不回放
-     * @return 历史消息，不含本轮的系统指令与当前提问，由调用方另行追加
-     */
-    public List<ChatMessage> buildHistoryMessages(View view, Long responsesReplayModelId) {
         List<ChatMessage> messages = new ArrayList<>();
+        Set<AiSessionMessageDO> responsesReplayMessages = getResponsesReplayMessages(view.getMessages(), view.getResponsesReplayModelId());
         // 1. 摘要：转成一条 user 消息，放在最前
         if (view.getSummary() != null) {
             messages.add(AiChatUtils.buildUserMsg(SUMMARY_MESSAGE_PREFIX + view.getSummaryText()));
@@ -348,24 +337,74 @@ public class AiSessionCompactor {
                 messages.add(AiChatUtils.buildUserMsg(AiSessionUtils.getText(message.getParts())));
                 continue;
             }
-            // 2.1 本轮读到的后台子 Agent 通知：按分块顺序在原位置拆开回放，与生成时的先后一致；返回最后一段的分块
+            // 2.1 OpenAI Responses 的续接：按保存的输出项原顺序回放，见 getResponsesReplayMessages
+            AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
+            if (responsesReplayMessages.contains(message) && addResponsesReplayMessages(messages, message, ask)) {
+                continue;
+            }
+            // 2.2 本轮读到的后台子 Agent 通知：按分块顺序在原位置拆开回放，与生成时的先后一致；返回最后一段的分块
             String text = AiSessionUtils.getText(splitNoticeParts(message.getParts(),
                     segmentText -> messages.add(AiChatUtils.buildAssistantMsg(segmentText)),
                     notices -> messages.add(AiSubAgentUtils.buildNoticeMessage(notices))));
-            // 2.2 已回答的提问：按原 tool call 回放为相邻的一对（提问在最后一批工具里，之后不再读取通知）
-            AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
+            // 2.3 已回答的提问：按原 tool call 回放为相邻的一对（提问在最后一批工具里，之后不再读取通知）
             if (AiAskQuestionUtils.isReplayable(ask)) {
-                // AgentScope 制品没有 OpenAI Responses 输出项回放，统一按 tool call 续接，见 AiAskQuestionUtils 的 TODO
                 messages.addAll(AiAskQuestionUtils.buildToolCallMessages(text, ask));
                 continue;
             }
-            // 2.3 其他助手消息：正文，以及没回答的提问文本
+            // 2.4 其他助手消息：正文，以及没回答的提问文本
             text = getAssistantText(text, ask);
             if (StrUtil.isNotEmpty(text)) {
                 messages.add(AiChatUtils.buildAssistantMsg(text));
             }
         }
         return messages;
+    }
+
+    /**
+     * 可按 OpenAI Responses 输出项回放的消息：本轮（最后一条用户消息之后）末尾连续的、由同一模型生成的已回答提问。
+     * 遇到用户消息、其它模型生成的消息、没有可回放提问的消息即停止，更早的轮次与切换模型之前的消息不回放密文
+     *
+     * @param messages               视图中的消息
+     * @param responsesReplayModelId 可回放的模型编号，见 {@link View#getResponsesReplayModelId()}；为空时没有
+     * @return 消息集合（按实例）
+     */
+    private static Set<AiSessionMessageDO> getResponsesReplayMessages(List<AiSessionMessageDO> messages, Long responsesReplayModelId) {
+        Set<AiSessionMessageDO> result = Collections.newSetFromMap(new IdentityHashMap<>());
+        if (responsesReplayModelId == null) {
+            return result;
+        }
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            AiSessionMessageDO message = messages.get(i);
+            if (AiSessionMessageRoleEnum.isUser(message.getRole()) || !responsesReplayModelId.equals(message.getModelId())
+                    || !AiAskQuestionUtils.isReplayable(AiAskQuestionUtils.getAsk(message.getParts()))) {
+                break;
+            }
+            result.add(message);
+        }
+        return result;
+    }
+
+    /**
+     * 已回答的提问按 OpenAI Responses 输出项回放：生成开始时读到的通知在前，之后按输出项原顺序回放，
+     * 各批工具之后读到的通知按输出项中记录的位置插入；正文取自输出项，不再按分块回放
+     *
+     * @return 是否已回放；输出项与消息对不上时返回 false，由调用方按原 tool call 回放
+     */
+    private static boolean addResponsesReplayMessages(List<ChatMessage> messages, AiSessionMessageDO message,
+                                                      AiSessionMessageDO.Ask ask) {
+        if (!AiAskQuestionUtils.isResponsesReplayable(message.getParts(), ask)) {
+            return false;
+        }
+        List<ChatMessage> noticeMessages = new ArrayList<>();
+        splitNoticeParts(message.getParts(), text -> {}, notices -> noticeMessages.add(AiSubAgentUtils.buildNoticeMessage(notices)));
+        int leadingCount = noticeMessages.size() - AiAskQuestionUtils.getResponsesNoticeCount(ask);
+        if (leadingCount < 0) {
+            return false;
+        }
+        messages.addAll(noticeMessages.subList(0, leadingCount));
+        messages.addAll(AiAskQuestionUtils.buildResponsesToolCallMessages(ask,
+                noticeMessages.subList(leadingCount, noticeMessages.size())));
+        return true;
     }
 
     /**
@@ -442,13 +481,14 @@ public class AiSessionCompactor {
         YudaoAiProperties.Session.Compaction compaction = aiProperties.getSession().getCompaction();
         // 1. 候选轮次：近期原文之前的完整轮次
         List<List<AiSessionMessageDO>> turns = splitTurns(view.getMessages());
+        Set<AiSessionMessageDO> responsesReplayMessages = getResponsesReplayMessages(view.getMessages(), view.getResponsesReplayModelId());
         AiAgentDO.CompactionConfig config = view.getCompactionConfig();
         long keepChars = (long) getTokenLimit(view, config != null ? config.getKeepTokens() : null,
                 compaction.getKeepTokens(), AUTO_KEEP_PERCENT, AUTO_KEEP_MAX_TOKENS) * CHARS_PER_TOKEN;
         int keepMessages = getMessageLimit(config != null ? config.getKeepMessages() : null, compaction.getKeepMessages());
         int keepFrom = turns.size();
         for (int i = turns.size() - 1; i >= 0; i--) {
-            keepChars -= getChars(turns.get(i));
+            keepChars -= getChars(turns.get(i), responsesReplayMessages);
             keepMessages -= turns.get(i).size();
             // 最近一轮始终保留；更早的轮只在预算内保留
             if (i < turns.size() - 1 && (keepChars < 0 || keepMessages < 0)) {
@@ -718,14 +758,24 @@ public class AiSessionCompactor {
         return turns;
     }
 
-    private static long getChars(List<AiSessionMessageDO> messages) {
+    /**
+     * 估算消息回放占用的字符数：正文、通知与提问文本，按 tool call 回放的提问另计原始入参（工具结果已计入提问文本）；
+     * 按 OpenAI Responses 输出项回放的提问，再计之前各批的工具入参、结果与 reasoning 摘要，见 {@link AiAskQuestionUtils#getResponsesReplayChars}
+     *
+     * @param messages                消息
+     * @param responsesReplayMessages 按输出项回放的消息，见 {@link #getResponsesReplayMessages}
+     * @return 字符数
+     */
+    private static long getChars(List<AiSessionMessageDO> messages, Set<AiSessionMessageDO> responsesReplayMessages) {
         long chars = 0;
         for (AiSessionMessageDO message : messages) {
             chars += getMessageText(message).length();
-            // 按 tool call 回放的提问：另计原始入参（工具结果已计入提问文本）
             AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
             if (AiAskQuestionUtils.isReplayable(ask)) {
                 chars += StrUtil.length(ask.getArguments());
+            }
+            if (responsesReplayMessages.contains(message) && AiAskQuestionUtils.isResponsesReplayable(message.getParts(), ask)) {
+                chars += AiAskQuestionUtils.getResponsesReplayChars(ask);
             }
         }
         return chars;
@@ -804,12 +854,17 @@ public class AiSessionCompactor {
          * Agent 覆盖的压缩参数：为空或缺省的项沿用全局配置
          */
         private AiAgentDO.CompactionConfig compactionConfig;
+        /**
+         * 可回放 OpenAI Responses 输出项的模型编号：仅 Responses 路由的续接时为本轮模型，其余为空，见 {@link #getResponsesReplayMessages}
+         */
+        private Long responsesReplayModelId;
 
         /**
-         * 估算视图的 Token 数：摘要正文 + 原文正文
+         * 估算视图的 Token 数：摘要正文 + 原文正文（含按输出项回放的部分）
          */
         public long getTokens() {
-            return (StrUtil.length(summaryText) + getChars(messages)) / CHARS_PER_TOKEN;
+            return (StrUtil.length(summaryText) + getChars(messages,
+                    getResponsesReplayMessages(messages, responsesReplayModelId))) / CHARS_PER_TOKEN;
         }
 
     }

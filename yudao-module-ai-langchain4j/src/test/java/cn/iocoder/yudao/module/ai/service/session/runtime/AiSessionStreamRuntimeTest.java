@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.session.runtime;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
@@ -16,6 +17,10 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageToolConfirmStatu
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesOutputItem;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesSseFixture;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesStubServer;
 import cn.iocoder.yudao.module.ai.framework.ai.core.tool.AiToolCallback;
 import cn.iocoder.yudao.module.ai.framework.ai.core.tool.AiToolDefinition;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
@@ -38,9 +43,12 @@ import cn.iocoder.yudao.module.ai.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai.service.workflow.AiWorkflowService;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai.tool.ask.AiAskQuestionToolProvider;
 import cn.iocoder.yudao.module.ai.tool.workflow.AiWorkflowToolProvider;
+import cn.iocoder.yudao.module.ai.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai.util.AiSubAgentUtils;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
@@ -103,6 +111,13 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private static final Long SESSION_ID = 10L;
     private static final Long USER_ID = 100L;
     private static final StreamMessageId RECORD_ID = new StreamMessageId(1, 0);
+
+    /**
+     * 模型调用 ask_question 的入参：一题两个选项
+     */
+    private static final String ASK_ARGUMENTS = "{\"questions\":[{\"question\":\"发货方式？\",\"header\":\"发货\","
+            + "\"options\":[{\"label\":\"快递\",\"description\":\"次日达\"},{\"label\":\"自提\",\"description\":\"到店取\"}],"
+            + "\"multiSelect\":false}]}";
 
     @InjectMocks
     private AiSessionStreamRuntime runtime;
@@ -674,6 +689,409 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
                 AiSessionMessageStatusEnum.STOPPED.getStatus().equals(message.getStatus())));
         assertFalse(Thread.currentThread().isInterrupted());
+    }
+
+    // ========== OpenAI Responses 的输出项 ==========
+
+    @Test
+    public void testHandleTask_responsesToolLoopThenConfirm() throws Exception {
+        // 准备参数：模型先调用普通工具 order_query，拿到结果后再调用需要确认的 send_notice；模型走 Responses（本机桩）
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        List<String> toolInputs = new ArrayList<>();
+        mockOrderAndConfirmToolProvider(toolInputs);
+        try (OpenAiResponsesStubServer server = OpenAiResponsesStubServer.start(
+                OpenAiResponsesSseFixture.response("resp_1", "gpt-4o").reasoning("rs_1", "enc-1", "先查订单")
+                        .functionCall("fc_1", "call_1", "order_query", "{}").completed(10, 0, 5, 2),
+                OpenAiResponsesSseFixture.response("resp_2", "gpt-4o").reasoning("rs_2", "enc-2", "要通知")
+                        .text("msg_2", "需要通知法务部")
+                        .functionCall("fc_2", "call_confirm", "send_notice", "{\"receiver\":\"法务部\"}")
+                        .completed(20, 0, 5, 2))) {
+            mockResponsesModel(server);
+
+            // 调用
+            runtime.handleTask(RECORD_ID, buildTaskFields());
+            // 断言：普通工具执行一次，需要确认的工具不执行；工具循环续调时按原顺序回放 reasoning（编号、加密内容）、调用与结果
+            assertEquals(ImmutableList.of("{}"), toolInputs);
+            assertEquals(2, server.getRequests().size());
+            assertEquals(ImmutableList.of("reasoning:rs_1:enc-1", "function_call:call_1", "function_call_output:call_1"),
+                    describeResponsesInput(server.getRequests().get(1).body()));
+            assertEquals("订单已发货", findInput(server.getRequests().get(1).body(), "function_call_output").path("output").asText());
+            // 断言：确认连同之前已执行完的工具批次保存输出项，按原顺序
+            ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+            verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+            AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(captor.getValue().getParts());
+            assertNotNull(ask);
+            assertTrue(ask.getConfirm());
+            assertEquals("call_confirm", ask.getToolCallId());
+            assertEquals(ImmutableList.of("reasoning:rs_1", "tool_call:call_1", "tool_result:call_1", "reasoning:rs_2",
+                    "text:msg_2", "tool_call:call_confirm"), describeResponsesItems(ask.getResponsesItems()));
+            assertEquals("enc-2", ask.getResponsesItems().get(3).getEncryptedContent());
+            // 断言：结果流（SSE）不带加密内容与输出项
+            String resultData = captureAllResultData();
+            assertFalse(resultData.contains("enc-1"));
+            assertFalse(resultData.contains("enc-2"));
+            assertFalse(resultData.contains("responsesItems"));
+        }
+    }
+
+    @Test
+    public void testHandleTask_responsesConfirmContinuationReplay() throws Exception {
+        // 准备参数：续接，上一条由同一模型生成，保存了输出项；用户已拒绝
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        mockConfirmToolProvider(new ArrayList<String>());
+        AiSessionMessageDO.Ask ask = buildResponsesConfirm();
+        mockConfirmMessages(ask).setModelId(2L);
+        try (OpenAiResponsesStubServer server = OpenAiResponsesStubServer.start(
+                OpenAiResponsesSseFixture.response("resp_3", "gpt-4o").text("msg_3", "好的，不发送").completed(30, 0, 5, 0))) {
+            mockResponsesModel(server);
+
+            // 调用
+            runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
+            // 断言：按保存的输出项原顺序回放：之前的工具批次、reasoning（编号、加密内容）、原 call_id，最后是拒绝说明
+            assertEquals(1, server.getRequests().size());
+            JsonNode body = server.getRequests().get(0).body();
+            assertEquals(ImmutableList.of("reasoning:rs_1:enc-1", "function_call:call_1", "function_call_output:call_1",
+                    "reasoning:rs_2:enc-2", "function_call:call_confirm", "function_call_output:call_confirm"),
+                    describeResponsesInput(body));
+            assertTrue(findInput(body, "function_call_output", 1).path("output").asText().contains("拒绝"));
+            assertFalse(server.getRequests().get(0).raw().contains("yudao-reasoning-id"));
+        }
+    }
+
+    @Test
+    public void testHandleTask_responsesConfirmContinuationOtherModel() throws Exception {
+        // 准备参数：续接，上一条由其它模型生成：不回放加密内容，按原 tool call 回放
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        mockConfirmToolProvider(new ArrayList<String>());
+        AiSessionMessageDO.Ask ask = buildResponsesConfirm();
+        mockConfirmMessages(ask).setModelId(3L);
+        try (OpenAiResponsesStubServer server = OpenAiResponsesStubServer.start(
+                OpenAiResponsesSseFixture.response("resp_3", "gpt-4o").text("msg_3", "好的，不发送").completed(30, 0, 5, 0))) {
+            mockResponsesModel(server);
+
+            // 调用
+            runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
+            // 断言：只有原 tool call 与拒绝说明，没有 reasoning 与加密内容
+            JsonNode body = server.getRequests().get(0).body();
+            assertEquals(ImmutableList.of("function_call:call_confirm", "function_call_output:call_confirm"),
+                    describeResponsesInput(body));
+            assertFalse(server.getRequests().get(0).raw().contains("enc-"));
+        }
+    }
+
+    @Test
+    public void testHandleTask_responsesToolLoopThenAskQuestion() throws Exception {
+        // 准备参数：模型先调用普通工具 order_query（同一轮输出两份加密 reasoning），拿到结果后单独调用真实的 ask_question，
+        // 发起提问的这次输出里 reasoning、正文、reasoning、调用交错
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        List<String> toolInputs = new ArrayList<>();
+        mockOrderAndAskToolProvider(toolInputs);
+        try (OpenAiResponsesStubServer server = OpenAiResponsesStubServer.start(
+                OpenAiResponsesSseFixture.response("resp_1", "gpt-4o").reasoning("rs_1", "enc-1", "先查订单")
+                        .reasoning("rs_1b", "enc-1b", "确认订单号")
+                        .functionCall("fc_1", "call_1", "order_query", "{}").completed(10, 0, 5, 2),
+                OpenAiResponsesSseFixture.response("resp_2", "gpt-4o").reasoning("rs_2", "enc-2", "需要用户选")
+                        .text("msg_2", "请选择：")
+                        .reasoning("rs_3", "enc-3", "列出选项")
+                        .functionCall("fc_2", "call_ask", AiAskQuestionToolProvider.NAME, ASK_ARGUMENTS)
+                        .completed(20, 0, 5, 2))) {
+            mockResponsesModel(server);
+
+            // 调用
+            runtime.handleTask(RECORD_ID, buildTaskFields());
+            // 断言：普通工具执行一次；提问登记后本轮结束，不再请求模型
+            assertEquals(ImmutableList.of("{}"), toolInputs);
+            assertEquals(2, server.getRequests().size());
+            // 断言：工具循环续调时，同一轮的两份加密 reasoning 按原顺序、各带编号回放，再是调用与结果
+            assertEquals(ImmutableList.of("reasoning:rs_1:enc-1", "reasoning:rs_1b:enc-1b", "function_call:call_1",
+                    "function_call_output:call_1"), describeResponsesInput(server.getRequests().get(1).body()));
+            assertFalse(server.getRequests().get(1).raw().contains("yudao-reasoning-id"));
+            // 断言：登记的是提问（不是确认），题目来自模型入参，连同之前的工具批次按原顺序保存输出项
+            ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+            verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+            List<AiSessionMessageDO.Part> parts = captor.getValue().getParts();
+            AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(parts);
+            assertNotNull(ask);
+            assertFalse(AiAskQuestionUtils.isConfirm(ask));
+            assertFalse(AiAskQuestionUtils.isAnswered(ask));
+            assertEquals("call_ask", ask.getToolCallId());
+            assertEquals(AiAskQuestionToolProvider.NAME, ask.getToolName());
+            assertEquals(ASK_ARGUMENTS, ask.getArguments());
+            assertEquals("发货方式？", ask.getQuestions().get(0).getQuestion());
+            assertEquals(ImmutableList.of("reasoning:rs_1", "reasoning:rs_1b", "tool_call:call_1", "tool_result:call_1",
+                    "reasoning:rs_2", "text:msg_2", "reasoning:rs_3", "tool_call:call_ask"),
+                    describeResponsesItems(ask.getResponsesItems()));
+            assertEquals(ImmutableList.of("enc-1", "enc-1b", "enc-2", "enc-3"), describeEncryptedContents(ask.getResponsesItems()));
+            assertEquals("订单已发货", ask.getResponsesItems().get(3).getResult());
+            // 断言：结果流（SSE）不带加密内容与输出项
+            String resultData = captureAllResultData();
+            assertFalse(resultData.contains("enc-"));
+            assertFalse(resultData.contains("responsesItems"));
+            // 断言：下发前端时去掉输出项（与 AiSessionMessageServiceImpl#buildSessionMessageRespList 同一方法），落库的分块不受影响
+            List<AiSessionMessageDO.Part> respParts = AiAskQuestionUtils.removeResponsesItems(parts);
+            assertNull(AiAskQuestionUtils.getAsk(respParts).getResponsesItems());
+            assertEquals("发货方式？", AiAskQuestionUtils.getAsk(respParts).getQuestions().get(0).getQuestion());
+            assertFalse(JsonUtils.toJsonString(respParts).contains("enc-"));
+            assertEquals(8, AiAskQuestionUtils.getAsk(parts).getResponsesItems().size());
+        }
+    }
+
+    @Test
+    public void testHandleTask_responsesAskQuestionContinuationReplay() throws Exception {
+        // 准备参数：续接，上一条由同一模型生成：之前调用过 order_query，再单独调用 ask_question，用户已回答
+        mockGenerate(newAgent().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        List<String> toolInputs = new ArrayList<>();
+        mockOrderAndAskToolProvider(toolInputs);
+        AiSessionMessageDO.Ask ask = buildResponsesAskQuestion();
+        List<AiSessionMessageDO.Part> parts = new ArrayList<>(AiSessionUtils.buildTextParts("请选择："));
+        parts.add(new AiSessionMessageDO.Part().setId("p_ask").setType("tool")
+                .setToolCall(new AiSessionMessageDO.ToolCall().setName(AiAskQuestionToolProvider.NAME).setAsk(ask)));
+        mockConfirmMessages(ask).setModelId(2L).setParts(parts);
+        try (OpenAiResponsesStubServer server = OpenAiResponsesStubServer.start(
+                OpenAiResponsesSseFixture.response("resp_3", "gpt-4o").text("msg_3", "好的，按快递发货").completed(30, 0, 5, 0))) {
+            mockResponsesModel(server);
+
+            // 调用
+            runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
+            // 断言：不重复执行之前的工具；按保存的输出项原顺序回放：两份加密 reasoning、之前的工具批次，
+            // 发起提问时交错的 reasoning、正文、reasoning、原 call_id，最后是用户的回答
+            assertTrue(toolInputs.isEmpty());
+            assertEquals(1, server.getRequests().size());
+            JsonNode body = server.getRequests().get(0).body();
+            assertEquals(ImmutableList.of("reasoning:rs_1:enc-1", "reasoning:rs_1b:enc-1b", "function_call:call_1",
+                    "function_call_output:call_1", "reasoning:rs_2:enc-2", "assistant:请选择：", "reasoning:rs_3:enc-3",
+                    "function_call:call_ask", "function_call_output:call_ask"), describeResponsesInputWithAssistant(body));
+            assertEquals("订单已发货", findInput(body, "function_call_output", 0).path("output").asText());
+            String answer = findInput(body, "function_call_output", 1).path("output").asText();
+            assertTrue(answer.startsWith(AiAskQuestionUtils.TOOL_RESPONSE_PREFIX));
+            assertTrue(answer.contains("快递"));
+            assertEquals(ASK_ARGUMENTS, findInput(body, "function_call", 1).path("arguments").asText());
+            assertFalse(server.getRequests().get(0).raw().contains("yudao-reasoning-id"));
+        }
+    }
+
+    /**
+     * 挂普通工具 order_query 与真实的 ask_question：order_query 执行时记下入参
+     */
+    private void mockOrderAndAskToolProvider(List<String> toolInputs) {
+        AiToolCallback orderTool = new AiToolCallback() {
+
+            @Override
+            public AiToolDefinition getToolDefinition() {
+                return AiToolDefinition.builder().name("order_query").description("查询订单").build();
+            }
+
+            @Override
+            public String call(String toolInput) {
+                toolInputs.add(toolInput);
+                return "订单已发货";
+            }
+
+        };
+        AiToolProvider orderProvider = mock(AiToolProvider.class);
+        when(orderProvider.getToolCallbacks(any())).thenReturn(ImmutableList.of(orderTool));
+        AiAskQuestionToolProvider askProvider = new AiAskQuestionToolProvider();
+        ReflectionTestUtils.setField(askProvider, "aiProperties", aiProperties);
+        ReflectionTestUtils.setField(runtime, "toolProviders", ImmutableList.of(orderProvider, askProvider));
+    }
+
+    /**
+     * 已回答的提问：保存了之前的工具批次（同一轮两份加密 reasoning）与发起提问的输出项（reasoning、正文、reasoning、调用交错）
+     */
+    private static AiSessionMessageDO.Ask buildResponsesAskQuestion() {
+        List<AiSessionMessageDO.ResponsesItem> items = AiAskQuestionUtils.buildResponsesItems(
+                AiAskQuestionUtils.buildResponsesBatchItems(ImmutableList.of(
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING).setId("rs_1")
+                                .setEncryptedContent("enc-1").setSummary("先查订单"),
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING).setId("rs_1b")
+                                .setEncryptedContent("enc-1b").setSummary("确认订单号"),
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL).setId("fc_1")
+                                .setCallId("call_1").setName("order_query").setArguments("{}")),
+                        ImmutableList.of(ToolExecutionResultMessage.from("call_1", "order_query", "订单已发货"))),
+                ImmutableList.of(
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING).setId("rs_2")
+                                .setEncryptedContent("enc-2").setSummary("需要用户选"),
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_MESSAGE).setId("msg_2")
+                                .setText("请选择："),
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING).setId("rs_3")
+                                .setEncryptedContent("enc-3").setSummary("列出选项"),
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL).setId("fc_2")
+                                .setCallId("call_ask").setName(AiAskQuestionToolProvider.NAME).setArguments(ASK_ARGUMENTS)));
+        return new AiSessionMessageDO.Ask().setToolCallId("call_ask").setToolName(AiAskQuestionToolProvider.NAME)
+                .setArguments(ASK_ARGUMENTS)
+                .setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion("发货方式？", "发货",
+                        ImmutableList.of(new AiSessionMessageDO.AskOption("快递", "次日达"),
+                                new AiSessionMessageDO.AskOption("自提", "到店取")), false)))
+                .setAnswers(ImmutableList.of(new AiSessionMessageDO.AskAnswer().setOptions(ImmutableList.of("快递"))))
+                .setResponsesItems(items);
+    }
+
+    /**
+     * 保存的输出项中 reasoning 的加密内容，按顺序
+     */
+    private static List<String> describeEncryptedContents(List<AiSessionMessageDO.ResponsesItem> items) {
+        List<String> result = new ArrayList<>();
+        for (AiSessionMessageDO.ResponsesItem item : items) {
+            if (AiAskQuestionUtils.RESPONSES_ITEM_REASONING.equals(item.getType())) {
+                result.add(item.getEncryptedContent());
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Responses 请求的输入项摘要：同 {@link #describeResponsesInput}，另列出助手消息「assistant:正文」；用户消息不列出
+     */
+    private static List<String> describeResponsesInputWithAssistant(JsonNode body) {
+        List<String> result = new ArrayList<>();
+        for (JsonNode item : body.path("input")) {
+            String type = item.path("type").asText();
+            if ("reasoning".equals(type)) {
+                result.add(type + ":" + item.path("id").asText() + ":" + item.path("encrypted_content").asText());
+            } else if ("function_call".equals(type) || "function_call_output".equals(type)) {
+                result.add(type + ":" + item.path("call_id").asText());
+            } else if ("assistant".equals(item.path("role").asText())) {
+                JsonNode content = item.path("content");
+                result.add("assistant:" + (content.isArray() ? content.path(0).path("text").asText() : content.asText()));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 模型走 OpenAI Responses：原生客户端指向本机桩
+     */
+    private void mockResponsesModel(OpenAiResponsesStubServer server) {
+        OpenAiResponsesDelegateStreamingChatModel model = new OpenAiResponsesDelegateStreamingChatModel(
+                extraBody -> OpenAiResponsesDelegateStreamingChatModel.buildClient(server.url("/v1"), "fake-key",
+                        null, "gpt-5-mini", extraBody, Duration.ofSeconds(10)), false);
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(model);
+    }
+
+    /**
+     * 挂普通工具 order_query 与调用前需要确认的 send_notice：执行时记下入参
+     */
+    private void mockOrderAndConfirmToolProvider(List<String> toolInputs) {
+        AiToolCallback orderTool = new AiToolCallback() {
+
+            @Override
+            public AiToolDefinition getToolDefinition() {
+                return AiToolDefinition.builder().name("order_query").description("查询订单").build();
+            }
+
+            @Override
+            public String call(String toolInput) {
+                toolInputs.add(toolInput);
+                return "订单已发货";
+            }
+
+        };
+        AiToolCallback noticeTool = new AiToolCallback() {
+
+            @Override
+            public AiToolDefinition getToolDefinition() {
+                return AiToolDefinition.builder().name("send_notice").description("发送通知").build();
+            }
+
+            @Override
+            public String call(String toolInput) {
+                toolInputs.add(toolInput);
+                return "已发送给法务部";
+            }
+
+        };
+        AiToolProvider provider = mock(AiToolProvider.class);
+        when(provider.getToolCallbacks(any())).thenAnswer(invocation -> {
+            ((AiToolContext) invocation.getArgument(0)).getConfirmToolNames().add("send_notice");
+            return ImmutableList.of(orderTool, noticeTool);
+        });
+        ReflectionTestUtils.setField(runtime, "toolProviders", ImmutableList.of(provider));
+    }
+
+    /**
+     * 已拒绝的工具调用确认：保存了之前的工具批次与发起确认的输出项
+     */
+    private static AiSessionMessageDO.Ask buildResponsesConfirm() {
+        List<AiSessionMessageDO.ResponsesItem> items = AiAskQuestionUtils.buildResponsesItems(
+                AiAskQuestionUtils.buildResponsesBatchItems(ImmutableList.of(
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING).setId("rs_1")
+                                .setEncryptedContent("enc-1").setSummary("先查订单"),
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL).setId("fc_1")
+                                .setCallId("call_1").setName("order_query").setArguments("{}")),
+                        ImmutableList.of(ToolExecutionResultMessage.from("call_1", "order_query", "订单已发货"))),
+                ImmutableList.of(
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_REASONING).setId("rs_2")
+                                .setEncryptedContent("enc-2").setSummary("要通知"),
+                        new OpenAiResponsesOutputItem().setType(OpenAiResponsesOutputItem.TYPE_FUNCTION_CALL).setId("fc_2")
+                                .setCallId("call_confirm").setName("send_notice").setArguments("{}")));
+        return new AiSessionMessageDO.Ask().setConfirm(true).setApproved(false).setToolCallId("call_confirm")
+                .setToolName("send_notice").setArguments("{}").setContinuationMessageId(MESSAGE_ID)
+                .setResponsesItems(items);
+    }
+
+    /**
+     * 保存的输出项摘要：工具调用与结果为「类型:call_id」，其余为「类型:输出项编号」；工具结果没有属性
+     */
+    private static List<String> describeResponsesItems(List<AiSessionMessageDO.ResponsesItem> items) {
+        List<String> result = new ArrayList<>();
+        for (AiSessionMessageDO.ResponsesItem item : items) {
+            String key = item.getToolCallId();
+            if (StrUtil.isEmpty(key) && item.getAttributes() != null) {
+                key = item.getAttributes().get(AiAskQuestionUtils.RESPONSES_ATTRIBUTE_ITEM_ID);
+            }
+            result.add(item.getType() + ":" + key);
+        }
+        return result;
+    }
+
+    /**
+     * Responses 请求的输入项摘要：reasoning 为「类型:编号:加密内容」，工具调用与结果为「类型:call_id」；消息不列出
+     */
+    private static List<String> describeResponsesInput(JsonNode body) {
+        List<String> result = new ArrayList<>();
+        for (JsonNode item : body.path("input")) {
+            String type = item.path("type").asText();
+            if ("reasoning".equals(type)) {
+                result.add(type + ":" + item.path("id").asText() + ":" + item.path("encrypted_content").asText());
+            } else if ("function_call".equals(type) || "function_call_output".equals(type)) {
+                result.add(type + ":" + item.path("call_id").asText());
+            }
+        }
+        return result;
+    }
+
+    private static JsonNode findInput(JsonNode body, String type) {
+        return findInput(body, type, 0);
+    }
+
+    /**
+     * 取 Responses 请求中第 index 个指定类型的输入项
+     */
+    private static JsonNode findInput(JsonNode body, String type, int index) {
+        int count = 0;
+        for (JsonNode item : body.path("input")) {
+            if (type.equals(item.path("type").asText()) && count++ == index) {
+                return item;
+            }
+        }
+        throw new AssertionError("没有第 " + index + " 个 " + type);
+    }
+
+    /**
+     * 取写入结果流的全部 data，按写入顺序拼接
+     */
+    @SuppressWarnings("unchecked")
+    private String captureAllResultData() {
+        ArgumentCaptor<StreamAddArgs<String, String>> captor = ArgumentCaptor.forClass(StreamAddArgs.class);
+        verify(resultStream, atLeastOnce()).add(captor.capture());
+        StringBuilder data = new StringBuilder();
+        for (StreamAddArgs<String, String> args : captor.getAllValues()) {
+            Map<String, String> entries = (Map<String, String>) ReflectionTestUtils.getField(args, "entries");
+            if (entries != null) {
+                data.append(entries.get("data"));
+            }
+        }
+        return data.toString();
     }
 
     // ========== 排队中的任务 ==========

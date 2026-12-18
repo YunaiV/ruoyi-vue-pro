@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageToolConfirmStatusEnum;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionMessagePartBuffer;
+import cn.iocoder.yudao.module.ai.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import lombok.AllArgsConstructor;
@@ -91,7 +92,8 @@ public class AiToolConfirmGate {
         }
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true)
                 .setToolCallId(toolCall.id()).setToolName(toolCall.name()).setArguments(StrUtil.blankToDefault(toolCall.arguments(), "{}"))
-;
+                .setResponsesItems(AiAskQuestionUtils.buildResponsesItems(
+                        context.getCompletedResponsesItems().get(), context.getCurrentOutputItems().get()));
         buffer.updateToolConfirmAsk(partId, ask);
         // 3.3 标记本轮有待处理的提问：会话运行时的工具循环在这批工具之后结束本轮
         context.getAskPending().set(true);

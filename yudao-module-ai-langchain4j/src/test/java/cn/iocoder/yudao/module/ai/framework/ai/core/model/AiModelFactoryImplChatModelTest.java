@@ -14,7 +14,10 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.hunyuan.HunYuanStreami
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.mimo.MiMoStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.moonshot.MoonshotStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.ollama.OllamaThinkStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesSseFixture;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.stepfun.StepFunStreamingChatModel;
@@ -209,8 +212,9 @@ public class AiModelFactoryImplChatModelTest {
         assertEquals("deepseek-v4-flash", deepSeek.defaultRequestParameters().modelName());
         assertEquals("claude-haiku-4-5", anthropic.defaultRequestParameters().modelName());
         assertNull(azure.defaultRequestParameters().modelName());
-        // 断言：OpenAI 官方端点的包装委托供应商标识
-        assertInstanceOf(OpenAiDelegateStreamingChatModel.class, openAi);
+        // 断言：OpenAI 官方端点、Azure v1 接口地址走 Responses，包装委托供应商标识
+        assertInstanceOf(OpenAiResponsesDelegateStreamingChatModel.class, openAi);
+        assertInstanceOf(OpenAiResponsesDelegateStreamingChatModel.class, azure);
         assertEquals(ModelProvider.OPEN_AI, openAi.provider());
     }
 
@@ -268,6 +272,64 @@ public class AiModelFactoryImplChatModelTest {
         assertDoesNotThrow(() -> modelFactory.getOrCreateChatModel(AiPlatformEnum.OLLAMA, fakeApiKey(), null, null, null));
         assertDoesNotThrow(() -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OLLAMA, fakeApiKey(), null, null,
                 "nomic-embed-text"));
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_ollamaThink() throws Exception {
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startOllamaServer(requests);
+        try {
+            // 准备参数：同一个客户端依次发送档位、布尔值、未配置思考、带工具的档位；供应商带自定义 Header
+            String url = "http://127.0.0.1:" + server.getAddress().getPort();
+            StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OLLAMA, fakeApiKey(), url,
+                    ImmutableMap.of("X-Trace", "trace-1"), null);
+            ChatRequestParameters high = ollamaParameters(Collections.<String, Object>singletonMap(
+                    AiReasoningUtils.OLLAMA_THINK, "high"));
+            ChatRequestParameters low = ollamaParameters(Collections.<String, Object>singletonMap(
+                    AiReasoningUtils.OLLAMA_THINK, "low"));
+            ChatRequestParameters disabled = ollamaParameters(Collections.<String, Object>singletonMap(
+                    AiReasoningUtils.OLLAMA_THINK, false));
+            ChatRequestParameters enabled = ollamaParameters(Collections.<String, Object>singletonMap(
+                    AiReasoningUtils.OLLAMA_THINK, true));
+            ChatRequestParameters unset = ollamaParameters(null);
+
+            // 调用
+            AiChatUtils.call(model, MESSAGES, high);
+            AiChatUtils.call(model, MESSAGES, disabled);
+            AiChatUtils.call(model, MESSAGES, unset);
+            AiChatUtils.call(model, MESSAGES, low);
+            AiChatUtils.call(model, MESSAGES, enabled);
+            AiChatUtils.call(model, MESSAGES, AiChatUtils.applyTools(high, ImmutableList.of(weatherTool()), null, null));
+            // 断言：档位按字符串发送，布尔值、未配置思考与原生客户端一致，请求之间互不影响
+            assertInstanceOf(OllamaThinkStreamingChatModel.class, model);
+            assertEquals(6, requests.size());
+            assertEquals("high", requests.get(0).body().path("think").asText());
+            assertTrue(requests.get(0).body().path("think").isTextual());
+            assertTrue(requests.get(1).body().path("think").isBoolean());
+            assertFalse(requests.get(1).body().path("think").asBoolean());
+            assertTrue(requests.get(2).body().path("think").isMissingNode() || requests.get(2).body().path("think").isNull());
+            assertEquals("low", requests.get(3).body().path("think").asText());
+            assertTrue(requests.get(4).body().path("think").isBoolean());
+            assertTrue(requests.get(4).body().path("think").asBoolean());
+            // 断言：合并工具定义后仍保留档位；Ollama 不发送 tool_choice
+            assertEquals("high", requests.get(5).body().path("think").asText());
+            assertEquals("get_weather", requests.get(5).body().path("tools").path(0).path("function").path("name").asText());
+            assertTrue(requests.get(5).body().path("tool_choice").isMissingNode());
+            // 断言：请求发到 /api/chat，型号与其它字段照常，自定义 Header 原样发送
+            for (RecordedRequest request : requests) {
+                assertEquals("/api/chat", request.path());
+                assertEquals("gpt-oss", request.body().path("model").asText());
+                assertEquals("你好", request.body().path("messages").path(0).path("content").asText());
+                assertEquals("trace-1", request.header("x-trace"));
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static ChatRequestParameters ollamaParameters(Map<String, Object> reasoningOptions) {
+        return AiChatUtils.buildChatRequestParameters(AiPlatformEnum.OLLAMA, "gpt-oss", null, null, reasoningOptions,
+                null, null);
     }
 
     @Test
@@ -329,22 +391,64 @@ public class AiModelFactoryImplChatModelTest {
     @Test
     public void testGetOrCreateChatModel_azureV1Url() throws Exception {
         List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
-        HttpServer server = startChatCompletionsServer(requests);
+        HttpServer server = startResponsesServer(requests);
         try {
-            // 准备参数：v1 接口地址
+            // 准备参数：v1 接口地址，以及带网关前缀的 v1 接口地址；供应商带自定义 Header
             String apiKey = fakeApiKey();
-            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/openai/v1/";
-            StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey, url, null, null);
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey,
+                    baseUrl + "/openai/v1/", null, null);
+            StreamingChatModel gateway = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey,
+                    baseUrl + "/gateway/azure/openai/v1", ImmutableMap.of("X-Trace", "trace-1"), null);
 
             // 调用
-            AiChatUtils.call(model, MESSAGES, DefaultChatRequestParameters.builder().modelName("gpt-4o-prod").build());
-            // 断言：请求发到 {endpoint}/chat/completions，不带 api-version，请求体的 model 为部署名；api-key 鉴权
-            assertEquals(1, requests.size());
-            assertEquals("/openai/v1/chat/completions", requests.get(0).path());
-            assertNull(requests.get(0).query());
+            AiChatUtils.call(model, MESSAGES, AiChatUtils.buildChatRequestParameters(AiPlatformEnum.AZURE,
+                    "gpt-4o-prod", 0.3, 128));
+            AiChatUtils.call(gateway, MESSAGES, DefaultChatRequestParameters.builder().modelName("my-deploy").build());
+            // 断言：走 Responses，请求发到 {endpoint}/responses，不带 api-version，请求体的 model 为部署名；无状态调用
+            assertInstanceOf(OpenAiResponsesDelegateStreamingChatModel.class, model);
+            assertEquals(2, requests.size());
+            assertEquals("/openai/v1/responses", requests.get(0).path());
+            assertEquals("/gateway/azure/openai/v1/responses", requests.get(1).path());
             assertEquals("gpt-4o-prod", requests.get(0).body().path("model").asText());
-            assertEquals(apiKey, requests.get(0).header("api-key"));
-            assertNull(requests.get(0).header("authorization"));
+            assertEquals("my-deploy", requests.get(1).body().path("model").asText());
+            // 断言：Azure 的温度已按 Azure 语义决定，原样发送；最大输出 Token 发送为 max_output_tokens
+            assertEquals(0.3, requests.get(0).body().path("temperature").asDouble(), 1e-9);
+            assertEquals(128, requests.get(0).body().path("max_output_tokens").asInt());
+            for (RecordedRequest request : requests) {
+                assertNull(request.query());
+                assertFalse(request.body().path("store").asBoolean(true));
+                assertEquals("reasoning.encrypted_content", request.body().path("include").path(0).asText());
+                // 断言：api-key 鉴权，不发送 Authorization
+                assertEquals(apiKey, request.header("api-key"));
+                assertNull(request.header("authorization"));
+            }
+            // 断言：供应商的自定义 Header 原样发送
+            assertEquals("trace-1", requests.get(1).header("x-trace"));
+            // 断言：部署名必须由请求指定
+            assertThrows(IllegalArgumentException.class, () -> AiChatUtils.call(model, MESSAGES, null));
+            assertEquals(2, requests.size());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_openAiRelayUrl() throws Exception {
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startChatCompletionsServer(requests);
+        try {
+            // 准备参数：厂商中转地址
+            String url = "http://127.0.0.1:" + server.getAddress().getPort();
+            StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, fakeApiKey(), url, null, null);
+
+            // 调用
+            AiChatUtils.call(model, MESSAGES, AiChatUtils.buildChatRequestParameters(AiPlatformEnum.OPENAI,
+                    "gpt-5-mini", null, 128));
+            // 断言：中转地址保持 Chat Completions，不走 Responses
+            assertFalse(model instanceof OpenAiResponsesDelegateStreamingChatModel);
+            assertEquals(1, requests.size());
+            assertEquals("/v1/chat/completions", requests.get(0).path());
         } finally {
             server.stop(0);
         }
@@ -681,6 +785,26 @@ public class AiModelFactoryImplChatModelTest {
                 + "\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
                 + "data: [DONE]\n\n";
         return startServer(requests, "text/event-stream", sse);
+    }
+
+    /**
+     * 启动本机临时端口的 OpenAI Responses 流式接口：记录请求，固定返回文本 ok
+     */
+    private static HttpServer startResponsesServer(List<RecordedRequest> requests) throws IOException {
+        return startServer(requests, "text/event-stream",
+                OpenAiResponsesSseFixture.response("resp_1", "stub").text("msg_1", "ok").completed(1, 0, 1, 0));
+    }
+
+    /**
+     * 启动本机临时端口的 Ollama /api/chat 流式接口（NDJSON）：记录请求，固定返回文本 ok
+     */
+    private static HttpServer startOllamaServer(List<RecordedRequest> requests) throws IOException {
+        String ndjson = "{\"model\":\"stub\",\"created_at\":\"2026-01-01T00:00:00Z\","
+                + "\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"done\":false}\n"
+                + "{\"model\":\"stub\",\"created_at\":\"2026-01-01T00:00:00Z\","
+                + "\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
+                + "\"prompt_eval_count\":1,\"eval_count\":1}\n";
+        return startServer(requests, "application/x-ndjson", ndjson);
     }
 
     /**

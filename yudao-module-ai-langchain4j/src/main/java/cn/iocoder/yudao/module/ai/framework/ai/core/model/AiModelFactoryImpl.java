@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.LangChain4jVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleEmbeddingStore;
+import dev.langchain4j.http.client.HttpClientBuilder;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
@@ -59,8 +60,10 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.hunyuan.HunYuanStreami
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.mimo.MiMoStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.moonshot.MoonshotStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.ollama.OllamaThinkStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiCompatibleStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiDelegateStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.stepfun.StepFunStreamingChatModel;
@@ -132,6 +135,10 @@ public class AiModelFactoryImpl implements AiModelFactory {
     private static final String ALIBABA_MODEL_DEFAULT = "qwen-plus";
     private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-v4-flash";
     private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-4-5";
+    /**
+     * Azure v1 Responses 原生客户端构建时必填的默认型号：只为通过构建校验，请求时总是由部署名覆盖，不会发出
+     */
+    private static final String AZURE_RESPONSES_MODEL_PLACEHOLDER = "azure-deployment";
 
     /**
      * Azure OpenAI 的密钥 Header
@@ -573,37 +580,35 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 创建 OpenAI 对话模型，带上供应商的请求 Header
      *
-     * 官方端点（默认地址、api.openai.com 及其数据驻留子域名）按官方型号的规则调整参数，见 {@link OpenAiDelegateStreamingChatModel}；
-     * 厂商中转等其它地址原样发送
+     * 1. 官方端点（默认地址、api.openai.com 及其数据驻留子域名）：走 Responses API，见 {@link OpenAiResponsesDelegateStreamingChatModel}
+     * 2. 厂商中转等其它地址：保持 Chat Completions，原样发送
      */
     private static StreamingChatModel buildOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
         String baseUrl = buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL);
-        StreamingChatModel chatModel = buildOpenAiCompatibleChatModel(baseUrl, apiKey, headers, false, OPENAI_MODEL_DEFAULT);
         if (!OpenAiDelegateStreamingChatModel.isOfficialEndpoint(baseUrl)) {
-            return chatModel;
+            return buildOpenAiCompatibleChatModel(baseUrl, apiKey, headers, false, OPENAI_MODEL_DEFAULT);
         }
-        // TODO @芋艿：【LangChain4j】OpenAI 官方端点目前走 Chat Completions，没有走 Responses API：
-        //  1. 缺少的行为：推理摘要（reasoning.summary）不展示；工具调用之间、ask_question 续接时不回放 reasoning 加密内容
-        //  2. 已知原因：OpenAiResponsesStreamingChatModel 的输出项回放还没有接入自写的工具循环
-        //  3. 后续验证方向：用官方密钥核对 Responses 路由的思考展示、工具循环与续接，再切换
-        return new OpenAiDelegateStreamingChatModel(chatModel);
+        return new OpenAiResponsesDelegateStreamingChatModel(extraBody -> OpenAiResponsesDelegateStreamingChatModel
+                .buildClient(baseUrl, apiKey, headers, OPENAI_MODEL_DEFAULT, extraBody, CHAT_TIMEOUT), false);
     }
 
     /**
      * 创建微软 Azure OpenAI 的对话模型，url 为 Azure 的 endpoint
      *
-     * 1. v1 接口地址（路径以 /openai/v1 结尾，见 {@link #isAzureOpenAiV1Endpoint(String)}）：请求发到 {endpoint}/chat/completions，
-     *    不带 api-version，请求体的 model 为部署名（即模型配置的型号）
+     * 1. v1 接口地址（路径以 /openai/v1 结尾，可经网关前缀，见 {@link #isAzureOpenAiV1Endpoint(String)}）：走 Responses API，
+     *    请求发到 {endpoint}/responses，不带 api-version，请求体的 model 为部署名（即模型配置的型号），见 {@link OpenAiResponsesDelegateStreamingChatModel}
      * 2. 根地址：请求发到 /openai/deployments/{部署名}/chat/completions?api-version=...，部署名取每次请求的型号，
      *    按部署名路由到各自的客户端，见 {@link AzureDeploymentStreamingChatModel}
      *
-     * 两种地址都用 api-key 请求 Header 鉴权，不发送 Authorization
+     * 两种地址都用 api-key 请求 Header 鉴权，不发送 Authorization；供应商的请求 Header 原样带上
      */
     private static StreamingChatModel buildAzureOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
         Map<String, String> azureHeaders = buildAzureHeaders(apiKey, headers);
         if (isAzureOpenAiV1Endpoint(url)) {
-            return buildOpenAiCompatibleChatModel(StrUtil.removeSuffix(StrUtil.trim(url), "/"), null, azureHeaders,
-                    false, null);
+            // 部署名必须由请求指定，原生客户端构建时要求的默认型号不会发出，见 OpenAiResponsesDelegateStreamingChatModel#chat
+            String baseUrl = StrUtil.removeSuffix(StrUtil.trim(url), "/");
+            return new OpenAiResponsesDelegateStreamingChatModel(extraBody -> OpenAiResponsesDelegateStreamingChatModel
+                    .buildClient(baseUrl, null, azureHeaders, AZURE_RESPONSES_MODEL_PLACEHOLDER, extraBody, CHAT_TIMEOUT), true);
         }
         String rootUrl = buildAzureRootUrl(url);
         return new AzureDeploymentStreamingChatModel(deployment -> OpenAiCompatibleStreamingChatModel.buildChatModel(
@@ -761,10 +766,26 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     /**
      * 创建 Ollama 的对话模型：地址为空时使用默认地址；型号必须由请求指定（本机已拉取的型号），不设默认型号
+     *
+     * think 为 low / medium / high 档位时，按档位路由到改写请求体的客户端，见 {@link OllamaThinkStreamingChatModel}
      */
     private static StreamingChatModel buildOllamaChatModel(String url, Map<String, String> headers) {
+        return new OllamaThinkStreamingChatModel(buildOllamaClient(url, headers, null),
+                thinkLevel -> buildOllamaClient(url, headers, OllamaThinkStreamingChatModel.buildHttpClientBuilder(thinkLevel)));
+    }
+
+    /**
+     * 创建 Ollama 的原生对话客户端
+     *
+     * @param httpClientBuilder HTTP 客户端 builder，为空时使用类路径上的默认实现
+     */
+    private static StreamingChatModel buildOllamaClient(String url, Map<String, String> headers,
+                                                        HttpClientBuilder httpClientBuilder) {
         OllamaStreamingChatModel.OllamaStreamingChatModelBuilder builder = OllamaStreamingChatModel.builder()
                 .baseUrl(StrUtil.blankToDefault(url, OLLAMA_BASE_URL)).timeout(CHAT_TIMEOUT).returnThinking(true);
+        if (httpClientBuilder != null) {
+            builder.httpClientBuilder(httpClientBuilder);
+        }
         if (CollUtil.isNotEmpty(headers)) {
             builder.customHeaders(headers);
         }

@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
  *
  * 厂商中转、Azure OpenAI 及其它复用 OpenAI 协议的平台不经过本类，保持原样
  *
+ * 官方端点的对话已改走 Responses API（见 {@link OpenAiResponsesDelegateStreamingChatModel}），由它复用本类的型号规则与官方端点判断
+ *
  * @author 芋道源码
  */
 public class OpenAiDelegateStreamingChatModel extends DelegatingStreamingChatModel {
@@ -133,6 +135,20 @@ public class OpenAiDelegateStreamingChatModel extends DelegatingStreamingChatMod
             return reasoningEffort != null && !StrUtil.equalsIgnoreCase(REASONING_EFFORT_NONE, reasoningEffort);
         }
         return false;
+    }
+
+    /**
+     * 判断 OpenAI 官方型号是否默认就会推理：未指定推理强度时也会推理，Responses 路由据此请求推理摘要
+     *
+     * 即全档不接受 temperature 的型号、默认推理强度不为 none 的型号；型号标识可带日期快照后缀
+     *
+     * @param model 型号标识
+     * @return 是否默认推理
+     */
+    public static boolean isDefaultReasoningModel(String model) {
+        String baseModel = getBaseModel(model);
+        return baseModel != null && (TEMPERATURE_UNSUPPORTED_MODELS.contains(baseModel)
+                || DEFAULT_REASONING_MODELS.contains(baseModel));
     }
 
     /**

@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.tool.AiToolDefinition;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai.tool.AiToolExecutionException;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai.util.AiAskQuestionUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import jakarta.annotation.Resource;
@@ -223,8 +224,11 @@ public class AiAskQuestionToolProvider implements AiToolProvider {
                 throw new AiToolExecutionException(exception.getMessage(), exception);
             }
             // 3. 写入结构化数据（由记录器随分块保存；answers 为空即待回答），并标记本轮有待回答的提问
+            // OpenAI Responses 路由：连同之前已执行完的工具批次一并保存这批输出项，回答后续接时按原顺序回放
             AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId(toolCall.id())
-                    .setToolName(toolCall.name()).setArguments(arguments).setQuestions(questions);
+                    .setToolName(toolCall.name()).setArguments(arguments).setQuestions(questions)
+                    .setResponsesItems(AiAskQuestionUtils.buildResponsesItems(
+                            context.getCompletedResponsesItems().get(), context.getCurrentOutputItems().get()));
             context.getToolCallData().set(new AiSessionMessageDO.ToolCall().setAsk(ask));
             context.getAskPending().set(true);
             // 4. 返回值只是占位：本轮随即结束，真正的回答在用户提交后，作为原 tool call 的结果续接
