@@ -17,6 +17,11 @@ const props = defineProps<{
   studentId?: number // 学生编号（主表的关联字段）
 }>()
 
+/** 刷新子表 */
+function handleRefresh() {
+  return gridApi.query();
+}
+
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: StudentTeacherForm,
   destroyOnClose: true,
@@ -113,11 +118,6 @@ const [Grid, gridApi] = useVbenVxeGrid({
     checkboxChange: handleRowCheckboxChange,
   }
 });
-
-/** 刷新子表 */
-function handleRefresh() {
-  return gridApi.query();
-}
 
 /** 随选中的主表更新学生班主任，主表为空时清空旧数据 */
 watch(

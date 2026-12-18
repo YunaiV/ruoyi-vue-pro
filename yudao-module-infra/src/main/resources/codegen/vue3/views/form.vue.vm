@@ -137,7 +137,11 @@ function buildDefaultData(): Partial<${saveReqVOType}> {
 #end
 
 /** 打开表单 */
+#if ( $table.templateType == 2 )## 树表：新增下级时预设上级编号
+async function open(id?: number, ${treeParentColumn.javaField}?: number) {
+#else
 async function open(id?: number) {
+#end
   resetForm()
   dialogVisible.value = true
   if (id) {
@@ -170,10 +174,15 @@ async function open(id?: number) {
     } finally {
       formLoading.value = false
     }
-  }
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
+  } else if (${treeParentColumn.javaField} !== undefined) {
+    // 新增下级时，预设上级${table.classComment}
+    formData.value.${treeParentColumn.javaField} = ${treeParentColumn.javaField}
+  }
   await get${simpleClassName}Tree()
+#else
+  }
 #end
 }
 

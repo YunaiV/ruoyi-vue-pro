@@ -328,8 +328,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertFalse(index.contains("function handleAdd"));
         assertFalse(index.contains("function reload"));
         assertFalse(form.contains("getTitle"));
-        // 断言：表单入口编号，数字主键经过 parseId，0 或非法值返回上一页；字符串主键按原值使用
-        assertTrue(form.contains("  if (props.id === undefined) return\n"));
+        // 断言：表单入口编号，未传（微信小程序为 null）按新增；数字主键经过 parseId，0、空串或非法值返回上一页；字符串主键按原值使用
+        assertTrue(form.contains("  if (props.id == null) return\n"));
+        assertFalse(form.contains("props.id === undefined"));
         if (stringPrimaryKey) {
             assertTrue(form.contains("  const id = props.id\n  if (!id) return handleBack()\n"));
             assertFalse(form.contains("parseId(props.id)"));
@@ -341,7 +342,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         }
         // 断言：先写入编号再加载详情，提交按已加载的编号判断新增或更新
         assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
-        assertTrue(form.contains("if (props.id !== undefined && !formData.value.id) return"));
+        assertTrue(form.contains("if (props.id != null && !formData.value.id) return"));
+        assertFalse(form.contains("props.id !== undefined"));
         // 断言：列表、详情的普通字段原样展示，不逐字段补「-」占位
         for (String page : new String[]{index, detail}) {
             assertFalse(page.contains("|| '-'"), page);
@@ -386,6 +388,10 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertTrue(detail.contains("@click=\"handleStudentTeacherForm(item)\">"));
             assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:update'])"), detail);
             assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:delete'])"), detail);
+            // ERP：子表表单未传编号（微信小程序为 null）按新增，仍要求带主表编号；提交同样按 null 判断
+            String subForm = result.get(root + "student-contact/form/index.vue");
+            assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) handleBack()\n    return\n  }\n"));
+            assertTrue(subForm.contains("if (props.id != null && !formData.value.id) return"));
         }
     }
 

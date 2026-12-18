@@ -1058,6 +1058,73 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertEquals(hasDayjs, api.contains("import type { Dayjs } from 'dayjs';"));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "VUE3_ELEMENT_PLUS, ONE", "VUE3_ELEMENT_PLUS, TREE", "VUE3_ELEMENT_PLUS, MASTER_ERP",
+            "VUE3_VBEN5_ANTD_SCHEMA, ONE", "VUE3_VBEN5_ANTD_SCHEMA, TREE", "VUE3_VBEN5_ANTD_SCHEMA, MASTER_ERP",
+            "VUE3_VBEN5_ANTD_GENERAL, ONE", "VUE3_VBEN5_ANTD_GENERAL, TREE", "VUE3_VBEN5_ANTD_GENERAL, MASTER_ERP",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, ONE", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, TREE",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, MASTER_ERP",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL, ONE", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, TREE",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_ERP",
+            "VUE3_VBEN5_EP_SCHEMA, ONE", "VUE3_VBEN5_EP_SCHEMA, TREE", "VUE3_VBEN5_EP_SCHEMA, MASTER_ERP",
+            "VUE3_VBEN5_EP_GENERAL, ONE", "VUE3_VBEN5_EP_GENERAL, TREE", "VUE3_VBEN5_EP_GENERAL, MASTER_ERP"})
+    public void testExecute_listMethodOrder(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
+        // 准备参数：开启导入，与默认开启的导出一起覆盖导入导出段
+        codegenProperties.setImportEnable(true);
+        codegenEngine.initGlobalBindingMap();
+
+        // 调用
+        Map<String, String> result = executeScene(frontType, templateType);
+        String index = findFile(result, "/src/views/infra/demo/index.vue");
+
+        // 断言：入口方法按「刷新、搜索与重置、新增或编辑、删除、导入与导出、其它」排列
+        assertTrue(index.contains("function handleImport("), "未生成导入入口");
+        assertTrue(index.contains("function handleExport("), "未生成导出入口");
+        assertListMethodOrder(index, frontType + "/" + templateType);
+        // 断言：ERP 子列表同样先刷新，再新增或编辑、删除
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            for (String subList : new String[]{"student-contact-list.vue", "student-teacher-list.vue"}) {
+                assertListMethodOrder(findFile(result, "/src/views/infra/demo/modules/" + subList),
+                        frontType + "/" + templateType + "/" + subList);
+            }
+        }
+    }
+
+    /**
+     * 断言列表页入口方法按段排列：导入与导出同属一段，其它操作（选中联动、展开或折叠全部）在最后
+     */
+    private static void assertListMethodOrder(String index, String scene) {
+        String[][] segments = {{"handleRefresh"}, {"handleQuery"}, {"handleReset"}, {"handleForm"},
+                {"handleDelete"}, {"handleDeleteBatch"}, {"handleImport", "handleExport"},
+                {"handleCellClick", "handleCurrentChange", "handleToggleExpandAll"}};
+        int last = -1;
+        String lastSegment = "";
+        int matched = 0;
+        for (String[] segment : segments) {
+            int first = Integer.MAX_VALUE;
+            int end = -1;
+            for (String method : segment) {
+                Matcher matcher = Pattern.compile("\\bfunction " + method + "\\(").matcher(index);
+                if (!matcher.find()) {
+                    continue;
+                }
+                first = Math.min(first, matcher.start());
+                end = Math.max(end, matcher.start());
+            }
+            if (end < 0) {
+                continue;
+            }
+            String name = String.join("、", segment);
+            assertTrue(first > last, scene + "：" + name + " 应排在 " + lastSegment + " 之后");
+            last = end;
+            lastSegment = name;
+            matched++;
+        }
+        // schema 列表的搜索、重置由表格自带的表单处理，没有 handleQuery、handleReset
+        assertTrue(matched >= 4, scene + "：匹配到的入口段过少");
+    }
+
     private Map<String, String> executeScene(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
         if (templateType == CodegenTemplateTypeEnum.TREE) {
             CodegenTableDO table = getTable("category").setFrontType(frontType.getType())

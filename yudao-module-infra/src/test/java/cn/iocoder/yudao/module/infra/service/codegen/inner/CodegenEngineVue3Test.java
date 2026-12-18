@@ -111,7 +111,9 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
 
         // 断言：列表页的同职责入口与样本一致，不再使用对象式 API
         assertTrue(index.contains("async function handleRefresh() {"));
-        assertTrue(index.contains("function handleForm(id?: number) {\n  return formRef.value?.open(id)\n}"));
+        assertTrue(index.contains(tree
+                ? "function handleForm(id?: number, parentId?: number) {\n  return formRef.value?.open(id, parentId)\n}"
+                : "function handleForm(id?: number) {\n  return formRef.value?.open(id)\n}"));
         assertTrue(index.contains("@click=\"handleForm()\""));
         assertTrue(index.contains("@click=\"handleForm(scope.row.id)\""));
         assertTrue(index.contains("async function handleReset() {"));
@@ -131,12 +133,24 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             assertTrue(contactList.contains(":formatter=\"dateTimeColumnFormatter\""));
         }
         if (tree) {
-            // 树表：展开或折叠全部，仍按 v-if 重建表格；没有分页参数
+            // 树表：展开或折叠全部逐行切换，不用 v-if 重建表格；没有分页参数
             assertTrue(index.contains("@click=\"handleToggleExpandAll\""));
             // 没有日期时间列时不导入 dateTimeColumnFormatter
             assertFalse(index.contains("dateTimeColumnFormatter"));
             assertTrue(index.contains("/** 展开或折叠全部分类 */"));
-            assertTrue(index.contains("v-if=\"refreshTable\""));
+            assertTrue(index.contains("import type { FormInstance, TableInstance } from 'element-plus'"));
+            assertTrue(index.contains("import { eachTree, handleTree } from '@/utils/tree'"));
+            assertTrue(index.contains("    tableRef.value?.toggleRowExpansion(row, isExpandAll.value)"));
+            assertTrue(index.contains("      ref=\"tableRef\"\n"));
+            assertTrue(index.contains(":default-expand-all=\"isExpandAll\""));
+            assertFalse(index.contains("refreshTable"));
+            assertFalse(index.contains("nextTick"));
+            // 树表：新增下级沿用 create 权限和同一表单，上级编号作为独立参数传入
+            assertTrue(index.contains("@click=\"handleForm(undefined, scope.row.id)\"\n"
+                    + "            v-hasPermi=\"['infra:category:create']\"\n          >\n            新增下级"));
+            assertTrue(form.contains("async function open(id?: number, parentId?: number) {"));
+            assertTrue(form.contains("  } else if (parentId !== undefined) {\n"
+                    + "    // 新增下级时，预设上级分类\n    formData.value.parentId = parentId\n  }"));
             assertTrue(index.contains("list.value = handleTree(data, 'id', 'parentId')"));
             assertTrue(index.contains("reactive<InfraCategoryListReqVO>({"));
             assertFalse(index.contains("pageNo"));
@@ -159,7 +173,10 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         // 断言：表单按入口编号加载，按已加载的编号选择新增或更新
         boolean subForm = templateType == CodegenTemplateTypeEnum.MASTER_NORMAL
                 || templateType == CodegenTemplateTypeEnum.MASTER_INNER;
-        assertTrue(form.contains("async function open(id?: number) {"));
+        if (!tree) {
+            assertTrue(form.contains("async function open(id?: number) {"));
+            assertFalse(index.contains("新增下级"));
+        }
         if (subForm) {
             // 主表与子表在同一个加载边界内，子表加载结束前不能保存
             assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n"
@@ -268,6 +285,40 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         if (templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
             assertTrue(result.get(root + "student-contact-list.vue").contains("studentId?: string"));
         }
+    }
+
+    @Test
+    public void testExecute_vue3_tree_customParentColumn() {
+        // 准备参数：名称、上级字段分别为 title、superiorId
+        CodegenTableDO table = getTable("category")
+                .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.TREE.getType())
+                .setTreeNameColumnId(31L).setTreeParentColumnId(32L);
+        List<CodegenColumnDO> columns = getColumnList("category");
+        columns.forEach(column -> {
+            if (Long.valueOf(11L).equals(column.getId())) {
+                column.setId(31L);
+                column.setJavaField("title");
+            } else if (Long.valueOf(22L).equals(column.getId())) {
+                column.setId(32L);
+                column.setJavaField("superiorId");
+            }
+        });
+
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        // 断言：新增下级的上级编号按树表元数据的上级字段命名和回填
+        String root = "yudao-ui-admin-vue3/src/views/infra/demo/";
+        String index = result.get(root + "index.vue");
+        String form = result.get(root + "modules/form.vue");
+        assertTrue(index.contains("function handleForm(id?: number, superiorId?: number) {\n"
+                + "  return formRef.value?.open(id, superiorId)\n}"));
+        assertTrue(index.contains("@click=\"handleForm(undefined, scope.row.id)\""));
+        assertTrue(index.contains("list.value = handleTree(data, 'id', 'superiorId')"));
+        assertTrue(form.contains("async function open(id?: number, superiorId?: number) {"));
+        assertTrue(form.contains("  } else if (superiorId !== undefined) {\n"
+                + "    // 新增下级时，预设上级分类\n    formData.value.superiorId = superiorId\n  }"));
+        assertFalse(form.contains("parentId"));
     }
 
     private void testExecute_vue3_master(CodegenTemplateTypeEnum templateType,

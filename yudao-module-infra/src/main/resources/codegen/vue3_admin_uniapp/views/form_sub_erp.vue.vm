@@ -147,7 +147,7 @@ function handleBack() {
 
 /** 加载${subTable.classComment}详情 */
 async function getDetail() {
-  if (props.id === undefined) {
+  if (props.id == null) {
     if (!formData.value.${subJoinColumn.javaField}) handleBack()
     return
   }
@@ -180,7 +180,7 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id !== undefined && !formData.value.${subPrimaryColumn.javaField}) return
+  if (props.id != null && !formData.value.${subPrimaryColumn.javaField}) return
   // 校验表单
   const { valid } = await formRef.value.validate()
   if (!valid) return

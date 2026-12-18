@@ -42,6 +42,21 @@ const props = defineProps<{
   ${subJoinColumn.javaField}?: ${subJoinTsType} // ${subJoinColumn.columnComment}（主表的关联字段）
 }>()
 
+/** 刷新子表 */
+#if ($table.templateType == 11)## erp
+function handleRefresh() {
+  return gridApi.query();
+#else
+async function handleRefresh() {
+  #if ($subTable.subJoinMany)## 一对多
+  await gridApi.grid.loadData(await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!));
+  #else
+  const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
+  await gridApi.grid.loadData(data ? [data] : []);
+  #end
+#end
+}
+
 #if ($table.templateType == 11)## erp
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: ${subSimpleClassName}Form,
@@ -161,21 +176,6 @@ const [Grid, gridApi] = useVbenVxeGrid({
   }
   #end
 });
-
-/** 刷新子表 */
-#if ($table.templateType == 11)## erp
-function handleRefresh() {
-  return gridApi.query();
-#else
-async function handleRefresh() {
-  #if ($subTable.subJoinMany)## 一对多
-  await gridApi.grid.loadData(await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!));
-  #else
-  const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-  await gridApi.grid.loadData(data ? [data] : []);
-  #end
-#end
-}
 
 #if ($table.templateType == 11)## erp
 /** 随选中的主表更新${subTable.classComment}，主表为空时清空旧数据 */

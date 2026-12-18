@@ -55,11 +55,6 @@ import ${simpleClassName}Import from './modules/import-form.vue';
 const subTabsName = ref('$subClassNameVars.get(0)');
 #if ($table.templateType == 11)
 const select${simpleClassName} = ref<${respVOType}>();
-
-/** 选中${table.classComment}，联动下方子表 */
-function handleCellClick({ row }: { row: ${respVOType} }) {
-  select${simpleClassName}.value = row;
-}
 #end
 #end
 
@@ -141,11 +136,6 @@ const [ImportFormModal, importFormModalApi] = useVbenModal({
   connectedComponent: ${simpleClassName}Import,
   destroyOnClose: true,
 });
-
-/** 导入${table.classComment} */
-function handleImport() {
-  importFormModalApi.open();
-}
 #end
 
 /** 新增或编辑${table.classComment} */
@@ -239,6 +229,20 @@ try {
 }finally {
   exportLoading.value = false;
 }
+}
+#end
+#if ($importEnable)
+
+/** 导入${table.classComment} */
+function handleImport() {
+  importFormModalApi.open();
+}
+#end
+#if ($table.templateType == 11)
+
+/** 选中${table.classComment}，联动下方子表 */
+function handleCellClick({ row }: { row: ${respVOType} }) {
+  select${simpleClassName}.value = row;
 }
 #end
 

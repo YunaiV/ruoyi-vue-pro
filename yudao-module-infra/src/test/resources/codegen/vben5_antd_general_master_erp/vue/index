@@ -25,11 +25,6 @@ import { getStudentPage, deleteStudent, deleteStudentList, exportStudent } from 
 const subTabsName = ref('studentContact');
 const selectStudent = ref<InfraStudentRespVO>();
 
-/** 选中学生，联动下方子表 */
-function handleCellClick({ row }: { row: InfraStudentRespVO }) {
-  selectStudent.value = row;
-}
-
 const loading = ref(true) // 列表的加载中
 const list = ref<InfraStudentRespVO[]>([]) // 列表的数据
 
@@ -157,6 +152,11 @@ try {
 }finally {
   exportLoading.value = false;
 }
+}
+
+/** 选中学生，联动下方子表 */
+function handleCellClick({ row }: { row: InfraStudentRespVO }) {
+  selectStudent.value = row;
 }
 
 

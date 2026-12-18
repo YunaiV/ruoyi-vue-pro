@@ -10,7 +10,7 @@
 #else
 #set ($respVOType = $simpleClassName)
 #end
-import type { FormInstance } from 'element-plus'
+import type { FormInstance#if ( $table.templateType == 2 ), TableInstance#end } from 'element-plus'
 import type { ${queryReqVOType}, ${respVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 只导入实际用到的字典常量与字典选项方法：与下方搜索项、列表列的渲染规则一致，避免生成未使用的导入
 #set ($useIntDictOptions = false)
@@ -63,7 +63,7 @@ import ${simpleClassName}ImportForm from './modules/import-form.vue'
 #end
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
-import { handleTree } from '@/utils/tree'
+import { eachTree, handleTree } from '@/utils/tree'
 #end
 #if ($exportEnable)
 import download from '@/utils/download'
@@ -160,9 +160,15 @@ async function handleReset() {
 }
 
 /** 新增或编辑${table.classComment} */
+#if ( $table.templateType == 2 )## 树表：新增下级时传入上级编号
+function handleForm(id?: number, ${treeParentColumn.javaField}?: number) {
+  return formRef.value?.open(id, ${treeParentColumn.javaField})
+}
+#else
 function handleForm(id?: number) {
   return formRef.value?.open(id)
 }
+#end
 
 /** 删除${table.classComment} */
 async function handleDelete(id: number) {
@@ -232,13 +238,15 @@ function handleCurrentChange(row: ${respVOType} | null) {
 #if ( $table.templateType == 2 )
 
 /** 展开或折叠全部${table.classComment} */
+const tableRef = ref<TableInstance>()
 const isExpandAll = ref(true) // 是否展开，默认全部展开
-const refreshTable = ref(true) // 重新渲染表格状态
-async function handleToggleExpandAll() {
-  refreshTable.value = false
+function handleToggleExpandAll() {
   isExpandAll.value = !isExpandAll.value
-  await nextTick()
-  refreshTable.value = true
+  // 逐个切换父节点，不重建表格
+  eachTree(list.value, (row: ${respVOType}) => {
+    if (!row.children?.length) return
+    tableRef.value?.toggleRowExpansion(row, isExpandAll.value)
+  })
 }
 #end
 
@@ -403,13 +411,13 @@ onMounted(handleRefresh)
 ## 特殊：树表专属逻辑
 #elseif ( $table.templateType == 2 )
     <el-table
+      ref="tableRef"
       v-loading="loading"
       :data="list"
       :stripe="true"
       :show-overflow-tooltip="true"
       row-key="id"
       :default-expand-all="isExpandAll"
-      v-if="refreshTable"
     >
 #else
     <el-table
@@ -472,6 +480,17 @@ onMounted(handleRefresh)
     #end
       <el-table-column label="操作" align="center" min-width="120px">
         <template #default="scope">
+## 特殊：树表专属逻辑
+#if ( $table.templateType == 2 )
+          <el-button
+            link
+            type="primary"
+            @click="handleForm(undefined, scope.row.id)"
+            v-hasPermi="['${permissionPrefix}:create']"
+          >
+            新增下级
+          </el-button>
+#end
           <el-button
             link
             type="primary"

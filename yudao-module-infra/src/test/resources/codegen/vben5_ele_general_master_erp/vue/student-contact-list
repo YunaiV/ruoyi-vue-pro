@@ -23,6 +23,34 @@ const props = defineProps<{
       studentId?: number // 学生编号（主表的关联字段）
 }>()
 
+  const loading = ref(true) // 列表的加载中
+  const list = ref<StudentContact[]>([]) // 列表的数据
+  const total = ref(0) // 列表的总页数
+  const queryParams = reactive({
+      pageNo: 1,
+      pageSize: 10,
+  })
+/** 刷新子表 */
+async function handleRefresh() {
+  loading.value = true
+  try {
+    if (!props.studentId) {
+      // 主表为空时，清空旧数据
+      list.value = [];
+      total.value = 0;
+      return;
+    }
+              const data = await getStudentContactPage({
+          ...queryParams,
+          studentId: props.studentId,
+        })
+        list.value = data.list
+        total.value = data.total
+  } finally {
+    loading.value = false
+  }
+}
+
   const [FormModal, formModalApi] = useVbenModal({
     connectedComponent: StudentContactForm,
     destroyOnClose: true,
@@ -82,46 +110,19 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id!);
 }
 
-  const loading = ref(true) // 列表的加载中
-  const list = ref<StudentContact[]>([]) // 列表的数据
-  const total = ref(0) // 列表的总页数
-  const queryParams = reactive({
-      pageNo: 1,
-      pageSize: 10,
-  })
-/** 刷新子表 */
-async function handleRefresh() {
-  loading.value = true
-  try {
-    if (!props.studentId) {
-      // 主表为空时，清空旧数据
-      list.value = [];
-      total.value = 0;
-      return;
-    }
-              const data = await getStudentContactPage({
-          ...queryParams,
-          studentId: props.studentId,
-        })
-        list.value = data.list
-        total.value = data.total
-  } finally {
-    loading.value = false
-  }
-}
-
 /** 随主表的关联字段加载学生联系人，主表为空时清空旧数据 */
 watch(
     () => props.studentId,
     async () => {
       checkedIds.value = [];
+      queryParams.pageNo = 1;
       await nextTick();
       await handleRefresh()
     },
 );
 
 /** 初始化 */
-const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
+const { tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
 }
@@ -139,7 +140,7 @@ onMounted(handleRefresh);
           <template #extra>
             <VbenVxeTableToolbar
                 :ref="setTableToolbarRef"
-                v-model:hidden-search="hiddenSearchBar"
+                :search="false"
             >
               <ElButton
                   class="ml-2"

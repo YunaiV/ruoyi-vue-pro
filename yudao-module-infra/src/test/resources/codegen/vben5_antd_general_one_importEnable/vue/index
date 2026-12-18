@@ -78,11 +78,6 @@ const [ImportFormModal, importFormModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
-/** 导入学生 */
-function handleImport() {
-  importFormModalApi.open();
-}
-
 /** 新增或编辑学生 */
 function handleForm(id?: number) {
   formModalApi.setData({ id }).open();
@@ -152,6 +147,11 @@ try {
 }finally {
   exportLoading.value = false;
 }
+}
+
+/** 导入学生 */
+function handleImport() {
+  importFormModalApi.open();
 }
 
 
