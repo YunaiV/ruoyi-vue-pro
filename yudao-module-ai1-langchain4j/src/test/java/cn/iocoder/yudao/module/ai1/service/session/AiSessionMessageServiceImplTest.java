@@ -29,6 +29,7 @@ import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -728,6 +730,37 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         assertEquals(message4.getId(), sessionMessageService.getMaxSessionMessageId(ImmutableList.of(SESSION_ID),
                 AiSessionMessageStatusEnum.SUCCESS.getStatus()));
         assertEquals(6, sessionMessageService.getSessionMessageListBySessionId(SESSION_ID).size());
+    }
+
+    @Test
+    public void testGetSessionMessageCountMap() {
+        // mock 数据：会话 1 有用户、助手消息各一条，另有上下文摘要和已删除的消息
+        insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+        AiSessionMessageDO answer = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.ASSISTANT);
+        insertSummary(answer.getId(), 0L, "req-1");
+        sessionMessageMapper.deleteById(insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER).getId());
+        // mock 数据：会话 2 有一条消息；会话 3 不在查询范围内
+        insertMessage(SESSION_ID + 1, AiSessionMessageRoleEnum.ASSISTANT);
+        insertMessage(SESSION_ID + 2, AiSessionMessageRoleEnum.USER);
+        // 准备参数：会话 4 没有消息
+        List<Long> sessionIds = ImmutableList.of(SESSION_ID, SESSION_ID + 1, SESSION_ID + 3);
+
+        // 调用
+        Map<Long, Long> result = sessionMessageService.getSessionMessageCountMap(sessionIds);
+        // 断言：不含摘要、已删除的消息，没有消息的会话为 0，范围外的会话不返回
+        assertEquals(ImmutableMap.of(SESSION_ID, 2L, SESSION_ID + 1, 1L, SESSION_ID + 3, 0L), result);
+        // 断言：一次分组统计，不逐个会话计数
+        verify(sessionMessageMapper).selectCountMapBySessionIds(sessionIds);
+        verify(sessionMessageMapper, never()).selectCountBySessionId(any());
+    }
+
+    @Test
+    public void testGetSessionMessageCountMap_empty() {
+        // 调用
+        Map<Long, Long> result = sessionMessageService.getSessionMessageCountMap(ImmutableList.of());
+        // 断言：空集合不查库
+        assertTrue(result.isEmpty());
+        verify(sessionMessageMapper, never()).selectCountMapBySessionIds(any());
     }
 
     @Test

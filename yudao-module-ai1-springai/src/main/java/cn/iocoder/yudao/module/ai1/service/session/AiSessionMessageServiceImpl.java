@@ -547,9 +547,12 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     @Override
     public Map<Long, Long> getSessionMessageCountMap(Collection<Long> sessionIds) {
         Map<Long, Long> result = new HashMap<>();
-        if (CollUtil.isNotEmpty(sessionIds)) {
-            sessionIds.forEach(sessionId -> result.put(sessionId, sessionMessageMapper.selectCountBySessionId(sessionId)));
+        if (CollUtil.isEmpty(sessionIds)) {
+            return result;
         }
+        // 一次分组统计；没有消息的会话补 0
+        Map<Long, Long> countMap = sessionMessageMapper.selectCountMapBySessionIds(sessionIds);
+        sessionIds.forEach(sessionId -> result.put(sessionId, countMap.getOrDefault(sessionId, 0L)));
         return result;
     }
 
