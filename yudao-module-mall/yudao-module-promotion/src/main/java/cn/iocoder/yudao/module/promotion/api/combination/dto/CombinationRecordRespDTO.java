@@ -25,7 +25,7 @@ public class CombinationRecordRespDTO {
      */
     private Long activityId;
     /**
-     * 拼团商品单价
+     * 拼团商品单价，单位：分
      *
      * 冗余 CombinationProductDO 的 combinationPrice 字段
      */
@@ -70,9 +70,9 @@ public class CombinationRecordRespDTO {
      */
     private Long headId;
     /**
-     * 开团状态
+     * 拼团状态
      *
-     * 关联 {@link CombinationRecordStatusEnum}
+     * 枚举 {@link CombinationRecordStatusEnum}
      */
     private Integer status;
     /**

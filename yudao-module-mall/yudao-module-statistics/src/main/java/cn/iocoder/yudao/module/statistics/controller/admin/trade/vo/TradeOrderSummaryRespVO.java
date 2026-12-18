@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class TradeOrderSummaryRespVO {
 
-    @Schema(description = "支付订单商品数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "支付订单数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Integer orderPayCount;
 
     @Schema(description = "总支付金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

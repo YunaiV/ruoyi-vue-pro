@@ -139,7 +139,7 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     /**
      * 计算销售退货的合计数量与金额
      *
-     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算；优惠率、其它费用为空时按 0 处理
      */
     private void calculateTotalPrice(ErpSaleReturnDO saleReturn, List<ErpSaleReturnItemDO> saleReturnItems) {
         saleReturn.setTotalCount(getSumValue(saleReturnItems, ErpSaleReturnItemDO::getCount, BigDecimal::add));
@@ -151,6 +151,10 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             saleReturn.setDiscountPercent(BigDecimal.ZERO);
         }
         saleReturn.setDiscountPrice(MoneyUtils.priceMultiplyPercent(saleReturn.getTotalPrice(), saleReturn.getDiscountPercent()));
+        // 计算其它费用后的总金额
+        if (saleReturn.getOtherPrice() == null) {
+            saleReturn.setOtherPrice(BigDecimal.ZERO);
+        }
         saleReturn.setTotalPrice(saleReturn.getTotalPrice().subtract(saleReturn.getDiscountPrice()).add(saleReturn.getOtherPrice()));
     }
 
@@ -272,18 +276,24 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         saleReturns.forEach(saleReturn -> {
-            // 2.1 删除订单
+            // 2.1 删除销售退货
             saleReturnMapper.deleteById(saleReturn.getId());
-            // 2.2 删除订单项
-            saleReturnItemMapper.deleteByReturnId(saleReturn.getId());
+            // 2.2 删除销售退货项
+            saleReturnItemMapper.deleteListByReturnId(saleReturn.getId());
 
             // 2.3 更新销售订单的退货数量
             updateSaleOrderReturnCount(saleReturn.getOrderId());
         });
     }
 
+    /**
+     * 校验销售退货存在
+     *
+     * @param id 编号
+     * @return 销售退货
+     */
     private ErpSaleReturnDO validateSaleReturnExists(Long id) {
         ErpSaleReturnDO saleReturn = saleReturnMapper.selectById(id);
         if (saleReturn == null) {
@@ -310,8 +320,6 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     public PageResult<ErpSaleReturnDO> getSaleReturnPage(ErpSaleReturnPageReqVO pageReqVO) {
         return saleReturnMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 销售退货项 ====================
 
     @Override
     public List<ErpSaleReturnItemDO> getSaleReturnItemListByReturnId(Long returnId) {

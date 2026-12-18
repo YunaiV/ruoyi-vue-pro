@@ -12,7 +12,7 @@ public class AiModelTestRespVO {
     @Schema(description = "是否验证通过", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean success;
 
-    @Schema(description = "模型类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "模型类型，参见 AiModelTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "结果说明，失败时为根因，已脱敏", requiredMode = Schema.RequiredMode.REQUIRED, example = "对话正常")

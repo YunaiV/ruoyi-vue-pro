@@ -41,7 +41,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.RULE_SCENE_NOT_EXISTS;
 
 /**
- * IoT 规则场景 Service 实现类
+ * IoT 场景联动规则 Service 实现类
  *
  * @author 芋道源码
  */
@@ -128,6 +128,11 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
         timerHandler.unregisterTimerTriggers(id);
     }
 
+    /**
+     * 校验场景联动规则是否存在
+     *
+     * @param id 场景联动规则编号
+     */
     private void validateSceneRuleExists(Long id) {
         if (sceneRuleMapper.selectById(id) == null) {
             throw exception(RULE_SCENE_NOT_EXISTS);
@@ -163,12 +168,12 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
 
     @Override
     @Cacheable(value = RedisKeyConstants.SCENE_RULE_LIST, key = "#productId + '_' + #deviceId ")
-    @TenantIgnore // 忽略租户隔离：因为 IotSceneRuleMessageHandler 调用时，一般未传递租户，所以需要忽略
+    @TenantIgnore // 忽略租户隔离：因为 IotSceneRuleMessageSubscriber 调用时，一般未传递租户，所以需要忽略
     public List<IotSceneRuleDO> getSceneRuleListByProductIdAndDeviceIdFromCache(Long productId, Long deviceId) {
         // 1. 查询启用状态的规则场景
         List<IotSceneRuleDO> enabledList = sceneRuleMapper.selectList(IotSceneRuleDO::getStatus, CommonStatusEnum.ENABLE.getStatus());
 
-        // 2. 根据 productKey 和 deviceName 进行匹配
+        // 2. 根据 productId 和 deviceId 进行匹配
         return filterList(enabledList, sceneRule -> {
             if (CollUtil.isEmpty(sceneRule.getTriggers())) {
                 return false;
@@ -237,7 +242,7 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
             return;
         }
 
-        // 2. 评估条件组（新增逻辑）
+        // 2. 评估条件组
         log.info("[executeSceneRuleByTimer][规则场景({}) 开始评估条件组]", id);
         if (!evaluateTimerConditionGroups(scene, timerTrigger)) {
             log.info("[executeSceneRuleByTimer][规则场景({}) 条件组不满足，跳过执行]", id);
@@ -348,7 +353,7 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
             return sceneRules;
         }
 
-        // 2. 使用重构后的触发器匹配逻辑
+        // 2. 逐条匹配触发器及其条件分组
         return filterList(sceneRules, sceneRule -> matchSceneRuleTriggers(message, sceneRule));
     }
 
@@ -508,6 +513,11 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
         }
     }
 
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
     private IotSceneRuleServiceImpl getSelf() {
         return SpringUtil.getBean(IotSceneRuleServiceImpl.class);
     }

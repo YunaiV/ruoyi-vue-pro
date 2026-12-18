@@ -59,10 +59,12 @@
                    v-hasPermi="['${permissionPrefix}:import']">导入模板</el-button>
       </el-col>
 #end
+#if ($exportEnable)
       <el-col :span="1.5">
         <el-button type="warning" plain icon="el-icon-download" size="mini" @click="handleExport" :loading="exportLoading"
                    v-hasPermi="['${permissionPrefix}:export']">导出</el-button>
       </el-col>
+#end
     ## 特殊：树表专属逻辑
     #if ( $table.templateType == 2 )
       <el-col :span="1.5">
@@ -255,8 +257,10 @@ export default {
     return {
       // 遮罩层
       loading: true,
+#if ($exportEnable)
       // 导出遮罩层
       exportLoading: false,
+#end
 #if ($importEnable)
       // 导入遮罩层
       importLoading: false,
@@ -402,6 +406,7 @@ export default {
       this.checkedIds = records.map((item) => item.id);
     },
     #end
+#if ($exportEnable)
     /** 导出按钮操作 */
     async handleExport() {
       await this.#[[$modal]]#.confirm('是否确认导出所有${table.classComment}数据项?');
@@ -414,6 +419,7 @@ export default {
         this.exportLoading = false;
       }
     },
+#end
       ## 特殊：主子表专属逻辑
       #if ( $table.templateType == 11 )
         /** 选中行操作 */

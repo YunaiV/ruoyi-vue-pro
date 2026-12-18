@@ -30,7 +30,7 @@ public class AddressController {
     private AddressService addressService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得用户收件地址列表")
+    @Operation(summary = "查询用户收件地址列表")
     @Parameter(name = "userId", description = "用户编号", required = true)
     @PreAuthorize("@ss.hasPermission('member:user:query')")
     public CommonResult<List<AddressRespVO>> getAddressList(@RequestParam("userId") Long userId) {

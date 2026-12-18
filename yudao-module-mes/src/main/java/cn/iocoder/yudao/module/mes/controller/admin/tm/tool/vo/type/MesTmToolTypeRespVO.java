@@ -31,7 +31,7 @@ public class MesTmToolTypeRespVO {
     @ExcelProperty("是否编码管理")
     private Boolean codeFlag;
 
-    @Schema(description = "保养维护类型", example = "1")
+    @Schema(description = "保养维护类型，参见 MesTmMaintenTypeEnum 枚举", example = "1")
     @ExcelProperty(value = "保养维护类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_TM_MAINTEN_TYPE)
     private Integer maintenType;

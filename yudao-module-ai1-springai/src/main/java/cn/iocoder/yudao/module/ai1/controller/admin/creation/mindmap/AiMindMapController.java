@@ -33,7 +33,7 @@ public class AiMindMapController {
     private AiMindMapService mindMapService;
 
     @PostMapping(value = "/generate-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "导图生成（流式）", description = "流式返回，响应较快")
+    @Operation(summary = "生成思维导图（流式）", description = "流式返回，响应较快")
     public Flux<CommonResult<AiMindMapGenerateRespVO>> generateMindMap(
             @RequestBody @Valid AiMindMapGenerateReqVO generateReqVO) {
         return mindMapService.generateMindMap(generateReqVO, getLoginUserId());
@@ -51,7 +51,7 @@ public class AiMindMapController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得思维导图")
+    @Operation(summary = "查询思维导图")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:mind-map:query')")
     public CommonResult<AiMindMapRespVO> getMindMap(@RequestParam("id") Long id) {
@@ -60,7 +60,7 @@ public class AiMindMapController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得思维导图分页")
+    @Operation(summary = "查询思维导图分页")
     @PreAuthorize("@ss.hasPermission('ai1:mind-map:query')")
     public CommonResult<PageResult<AiMindMapRespVO>> getMindMapPage(@Validated AiMindMapPageReqVO pageReqVO) {
         PageResult<AiMindMapDO> pageResult = mindMapService.getMindMapPage(pageReqVO);

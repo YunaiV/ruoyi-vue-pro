@@ -109,7 +109,7 @@ public interface BargainRecordMapper extends BaseMapperX<BargainRecordDO> {
     }
 
     /**
-     * 更新砍价的订单编号，前提是 orderId 原本是空的
+     * 更新砍价的订单编号和结束时间，前提是 orderId 原本是空的
      *
      * @param id 砍价记录编号
      * @param orderId 订单编号

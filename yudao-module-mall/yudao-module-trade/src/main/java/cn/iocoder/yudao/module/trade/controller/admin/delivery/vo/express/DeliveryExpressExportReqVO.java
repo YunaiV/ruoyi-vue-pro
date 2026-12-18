@@ -18,7 +18,7 @@ public class DeliveryExpressExportReqVO {
     @Schema(description = "快递公司名称", example = "李四")
     private String name;
 
-    @Schema(description = "状态（0正常 1停用）", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "创建时间")

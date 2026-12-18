@@ -20,7 +20,7 @@ public class SmsChannelSaveReqVO {
     @NotNull(message = "短信签名不能为空")
     private String signature;
 
-    @Schema(description = "渠道编码，参见 SmsChannelEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "ALIYUN")
+    @Schema(description = "渠道编码，参见 SmsChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "ALIYUN")
     @NotNull(message = "渠道编码不能为空")
     @InEnum(value = SmsChannelEnum.class, message = "渠道编码必须是 {value}")
     private String code;

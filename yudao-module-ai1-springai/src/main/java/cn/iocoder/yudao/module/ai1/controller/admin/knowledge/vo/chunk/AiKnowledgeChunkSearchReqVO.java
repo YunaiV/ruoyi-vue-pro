@@ -28,7 +28,7 @@ public class AiKnowledgeChunkSearchReqVO {
     @Schema(description = "本次使用的重排模型编号，空值使用库配置", example = "2")
     private Long rerankModelId;
 
-    @Schema(description = "本次使用的检索模式（不保存到库配置），空值使用库配置", example = "HYBRID")
+    @Schema(description = "本次使用的检索模式（不保存到库配置），空值使用库配置，参见 AiKnowledgeRetrievalModeEnum 枚举", example = "HYBRID")
     @InEnum(AiKnowledgeRetrievalModeEnum.class)
     private String retrievalMode;
 

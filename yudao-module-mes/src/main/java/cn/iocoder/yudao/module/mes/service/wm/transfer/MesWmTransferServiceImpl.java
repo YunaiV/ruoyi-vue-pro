@@ -125,7 +125,7 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         // 校验存在 + 待确认状态
         MesWmTransferDO transfer = validateTransferExistsAndConfirm(id);
 
-        // 更新状态：待确认 -> 待上架
+        // 更新状态：待确认 → 待上架
         transfer.setStatus(MesWmTransferStatusEnum.APPROVING.getStatus());
         transfer.setConfirmFlag(true);
         transferMapper.updateById(transfer);
@@ -150,7 +150,7 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
             }
         }
 
-        // 2. 更新状态：待上架 -> 待执行
+        // 2. 更新状态：待上架 → 待执行
         transfer.setStatus(MesWmTransferStatusEnum.APPROVED.getStatus());
         transferMapper.updateById(transfer);
     }
@@ -168,7 +168,7 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         // 2. 创建库存事务（调拨移出 + 调拨移入）
         createTransferTransactions(transfer, lines);
 
-        // 3. 更新状态：待执行 -> 已完成
+        // 3. 更新状态：待执行 → 已完成
         transfer.setStatus(MesWmTransferStatusEnum.FINISHED.getStatus());
         transferMapper.updateById(transfer);
 
@@ -223,7 +223,7 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
             freezeTransferLineStocks(id, false);
         }
 
-        // 更新状态 -> 已取消
+        // 更新状态 → 已取消
         transfer.setStatus(MesWmTransferStatusEnum.CANCELED.getStatus());
         transferMapper.updateById(transfer);
     }

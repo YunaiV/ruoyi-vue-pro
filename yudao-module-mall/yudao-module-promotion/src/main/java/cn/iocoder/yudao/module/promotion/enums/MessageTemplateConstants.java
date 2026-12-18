@@ -7,7 +7,7 @@ package cn.iocoder.yudao.module.promotion.enums;
  */
 public interface MessageTemplateConstants {
 
-    //======================= 小程序订阅消息模版 =======================
+    //======================= 小程序订阅消息模板 =======================
 
     String COMBINATION_SUCCESS = "拼团结果通知";
 

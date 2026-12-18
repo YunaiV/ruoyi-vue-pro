@@ -18,7 +18,7 @@ public class ImSensitiveWordPageReqVO extends PageParam {
     @Schema(description = "敏感词，模糊匹配", example = "敏感")
     private String word;
 
-    @Schema(description = "状态，参见 CommonStatusEnum 枚举类", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

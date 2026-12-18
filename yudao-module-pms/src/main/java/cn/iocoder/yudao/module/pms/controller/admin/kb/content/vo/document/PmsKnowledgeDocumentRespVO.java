@@ -19,7 +19,7 @@ public class PmsKnowledgeDocumentRespVO {
     @Schema(description = "协作权限编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long permissionId;
 
-    @Schema(description = "当前用户协作等级", example = "3")
+    @Schema(description = "当前用户协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", example = "3")
     private Integer currentUserLevel;
 
     @Schema(description = "当前用户是否可下载", example = "true")
@@ -46,7 +46,7 @@ public class PmsKnowledgeDocumentRespVO {
     @Schema(description = "文件预览地址（下载权限不足时仍可用于在线预览）")
     private String previewUrl;
 
-    @Schema(description = "文档类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "文档类型，参见 PmsKnowledgeDocumentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer type;
 
     @Schema(description = "文件类型", example = "pdf")
@@ -55,7 +55,7 @@ public class PmsKnowledgeDocumentRespVO {
     @Schema(description = "文件大小，单位：字节", example = "102400")
     private Long fileSize;
 
-    @Schema(description = "文档状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "文档状态，参见 PmsKnowledgeDocumentStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "标签编号列表", example = "[1024, 2048]")

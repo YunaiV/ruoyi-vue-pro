@@ -20,7 +20,7 @@ public class ImGroupMemberUpdateReqVO {
     @Schema(description = "群备注", example = "公司群")
     private String groupRemark;
 
-    @Schema(description = "是否免打扰")
+    @Schema(description = "是否免打扰", example = "false")
     private Boolean silent;
 
 }

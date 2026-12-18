@@ -19,25 +19,26 @@ import java.util.List;
 @Mapper
 public interface ImConversationReadMapper extends BaseMapperX<ImConversationReadDO> {
 
-    default ImConversationReadDO selectByUserIdAndConversation(Long userId, Integer conversationType, Long conversationId) {
+    default ImConversationReadDO selectByUserIdAndConversationTypeAndTargetId(Long userId, Integer conversationType,
+                                                                             Long targetId) {
         return selectOne(new LambdaQueryWrapperX<ImConversationReadDO>()
                 .eq(ImConversationReadDO::getUserId, userId)
                 .eq(ImConversationReadDO::getConversationType, conversationType)
-                .eq(ImConversationReadDO::getTargetId, conversationId));
+                .eq(ImConversationReadDO::getTargetId, targetId));
     }
 
-    default List<ImConversationReadDO> selectListByConversation(Integer conversationType, Long conversationId) {
+    default List<ImConversationReadDO> selectListByConversationTypeAndTargetId(Integer conversationType, Long targetId) {
         return selectList(new LambdaQueryWrapperX<ImConversationReadDO>()
                 .eq(ImConversationReadDO::getConversationType, conversationType)
-                .eq(ImConversationReadDO::getTargetId, conversationId));
+                .eq(ImConversationReadDO::getTargetId, targetId));
     }
 
-    default List<ImConversationReadDO> selectListByUserIdAndConversations(Long userId, Integer conversationType,
-                                                                          Collection<Long> conversationIds) {
+    default List<ImConversationReadDO> selectListByUserIdAndConversationTypeAndTargetIds(Long userId, Integer conversationType,
+                                                                                         Collection<Long> targetIds) {
         return selectList(new LambdaQueryWrapperX<ImConversationReadDO>()
                 .eq(ImConversationReadDO::getUserId, userId)
                 .eq(ImConversationReadDO::getConversationType, conversationType)
-                .in(ImConversationReadDO::getTargetId, conversationIds));
+                .in(ImConversationReadDO::getTargetId, targetIds));
     }
 
     /**
@@ -63,7 +64,7 @@ public interface ImConversationReadMapper extends BaseMapperX<ImConversationRead
     /**
      * 单调递增更新读位置：仅当新位置更大时才更新
      * <p>
-     * 通过 {@code read_message_id < messageId} 的 CAS 条件，保证乱序 / 并发上报时读位置不会回退。
+     * 通过 {@code message_id < #{messageId}} 的条件更新，保证乱序 / 并发上报时读位置不会回退。
      *
      * @param id        记录编号
      * @param messageId 新的最大已读消息编号

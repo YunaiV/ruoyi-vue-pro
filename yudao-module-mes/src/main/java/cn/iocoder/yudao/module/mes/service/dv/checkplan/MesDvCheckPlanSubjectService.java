@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesDvCheckPlanSubjectService {
 
     /**
-     * 创建方案项目关联
+     * 新增方案项目关联
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -29,7 +29,7 @@ public interface MesDvCheckPlanSubjectService {
     void deleteCheckPlanSubject(Long id);
 
     /**
-     * 获得指定方案的项目列表
+     * 查询指定方案的项目列表
      *
      * @param planId 方案编号
      * @return 项目关联列表
@@ -37,7 +37,7 @@ public interface MesDvCheckPlanSubjectService {
     List<MesDvCheckPlanSubjectDO> getCheckPlanSubjectListByPlanId(Long planId);
 
     /**
-     * 获得指定方案的项目数量
+     * 查询指定方案的项目数量
      *
      * @param planId 方案编号
      * @return 项目数量
@@ -45,14 +45,14 @@ public interface MesDvCheckPlanSubjectService {
     Long getCheckPlanSubjectCountByPlanId(Long planId);
 
     /**
-     * 根据方案编号删除所有项目关联
+     * 按方案编号删除所有项目关联
      *
      * @param planId 方案编号
      */
     void deleteCheckPlanSubjectByPlanId(Long planId);
 
     /**
-     * 获得指定项目的方案项目关联数量
+     * 查询指定项目的方案项目关联数量
      *
      * @param subjectId 项目编号
      * @return 项目关联数量

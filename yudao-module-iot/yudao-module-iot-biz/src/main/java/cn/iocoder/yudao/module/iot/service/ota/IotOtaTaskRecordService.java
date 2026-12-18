@@ -18,7 +18,7 @@ import java.util.Set;
 public interface IotOtaTaskRecordService {
 
     /**
-     * 批量创建 OTA 升级记录
+     * 批量新增 OTA 升级记录
      *
      * @param devices      设备列表
      * @param firmwareId   固件编号
@@ -27,16 +27,16 @@ public interface IotOtaTaskRecordService {
     void createOtaTaskRecordList(List<IotDeviceDO> devices, Long firmwareId, Long taskId);
 
     /**
-     * 获取 OTA 升级记录的状态统计
+     * 查询 OTA 升级记录状态统计：每台设备只按优先级计入一个状态
      *
      * @param firmwareId 固件编号
      * @param taskId     任务编号
-     * @return 状态统计 Map，key 为状态码，value 为对应状态的升级记录数量
+     * @return 状态统计 Map，key 为状态码，value 为对应状态的设备数量
      */
     Map<Integer, Long> getOtaTaskRecordStatusStatistics(Long firmwareId, Long taskId);
 
     /**
-     * 获取 OTA 升级记录
+     * 查询 OTA 升级记录
      *
      * @param id 编号
      * @return OTA 升级记录
@@ -44,7 +44,7 @@ public interface IotOtaTaskRecordService {
     IotOtaTaskRecordDO getOtaTaskRecord(Long id);
 
     /**
-     * 获取 OTA 升级记录分页
+     * 查询 OTA 升级记录分页
      *
      * @param pageReqVO 分页查询
      * @return OTA 升级记录分页
@@ -59,7 +59,7 @@ public interface IotOtaTaskRecordService {
     void updateOtaTaskRecordListCanceledByTaskId(Long taskId);
 
     /**
-     * 根据设备编号和记录状态，获取 OTA 升级记录列表
+     * 查询指定设备、指定状态的 OTA 升级记录列表
      *
      * @param deviceIds 设备编号集合
      * @param statuses  记录状态集合
@@ -68,7 +68,7 @@ public interface IotOtaTaskRecordService {
     List<IotOtaTaskRecordDO> getOtaTaskRecordListByDeviceIdsAndStatuses(Set<Long> deviceIds, Set<Integer> statuses);
 
     /**
-     * 根据记录状态，获取 OTA 升级记录列表
+     * 查询指定状态的 OTA 升级记录列表
      *
      * @param status 升级记录状态
      * @return 升级记录列表

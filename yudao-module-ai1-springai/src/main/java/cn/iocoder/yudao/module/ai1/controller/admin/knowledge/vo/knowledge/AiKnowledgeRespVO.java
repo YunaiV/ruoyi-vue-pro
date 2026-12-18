@@ -33,7 +33,7 @@ public class AiKnowledgeRespVO {
     @Schema(description = "是否公开到市场（仅控制台使用，用户侧页面不展示）", example = "false")
     private Boolean publicStatus;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "向量模型编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "14")
@@ -54,10 +54,10 @@ public class AiKnowledgeRespVO {
     @Schema(description = "图片文字识别模型编号", example = "16")
     private Long ocrModelId;
 
-    @Schema(description = "检索模式：VECTOR、KEYWORD、HYBRID", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
+    @Schema(description = "检索模式，参见 AiKnowledgeRetrievalModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
     private String retrievalMode;
 
-    @Schema(description = "全文索引状态：0 未构建、10 构建中、20 就绪、30 失败", example = "0")
+    @Schema(description = "全文索引状态，参见 AiKnowledgeSearchIndexStatusEnum 枚举", example = "0")
     private Integer searchIndexStatus;
 
     @Schema(description = "检索配置（原样返回，保存时已补全缺省值）")

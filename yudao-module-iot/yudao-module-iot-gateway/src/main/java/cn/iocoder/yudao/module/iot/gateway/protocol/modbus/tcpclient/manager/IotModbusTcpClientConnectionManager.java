@@ -357,6 +357,11 @@ public class IotModbusTcpClientConnectionManager {
             return this;
         }
 
+        /**
+         * 登记设备的从站号：已登记时不覆盖
+         *
+         * @return 之前登记的从站号；null 表示首次登记
+         */
         public Integer addDevice(Long deviceId, Integer slaveId) {
             return deviceSlaveMap.putIfAbsent(deviceId, slaveId);
         }

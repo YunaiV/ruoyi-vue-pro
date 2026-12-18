@@ -30,15 +30,15 @@ public class MpUserController {
     private MpUserService mpUserService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得公众号粉丝分页")
+    @Operation(summary = "查询公众号粉丝分页")
     @PreAuthorize("@ss.hasPermission('mp:user:query')")
-    public CommonResult<PageResult<MpUserRespVO>> getUserPage(@Valid MpUserPageReqVO pageVO) {
-        PageResult<MpUserDO> pageResult = mpUserService.getUserPage(pageVO);
+    public CommonResult<PageResult<MpUserRespVO>> getUserPage(@Valid MpUserPageReqVO pageReqVO) {
+        PageResult<MpUserDO> pageResult = mpUserService.getUserPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, MpUserRespVO.class));
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得公众号粉丝")
+    @Operation(summary = "查询公众号粉丝")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:user:query')")
     public CommonResult<MpUserRespVO> getUser(@RequestParam("id") Long id) {
@@ -55,7 +55,7 @@ public class MpUserController {
 
     @PostMapping("/sync")
     @Operation(summary = "同步公众号粉丝")
-    @Parameter(name = "accountId", description = "公众号账号的编号", required = true)
+    @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:user:sync')")
     public CommonResult<Boolean> syncUser(@RequestParam("accountId") Long accountId) {
         mpUserService.syncUser(accountId);

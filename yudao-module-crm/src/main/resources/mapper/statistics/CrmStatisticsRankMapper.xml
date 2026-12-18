@@ -72,7 +72,7 @@
         GROUP BY owner_user_id
     </select>
 
-    <select id="selectContactsCountRank"
+    <select id="selectContactCountRank"
             resultType="cn.iocoder.yudao.module.crm.controller.admin.statistics.vo.rank.CrmStatisticsRankRespVO">
         SELECT COUNT(1) AS count, owner_user_id
         FROM crm_contact

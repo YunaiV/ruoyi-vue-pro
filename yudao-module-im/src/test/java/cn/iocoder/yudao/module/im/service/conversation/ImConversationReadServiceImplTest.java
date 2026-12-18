@@ -44,7 +44,7 @@ public class ImConversationReadServiceImplTest extends BaseDbUnitTest {
         boolean advanced = conversationReadService.updateConversationReadPosition(1L, GROUP, 10L, 50L);
         // 断言：新增一条当前用户的读位置
         assertTrue(advanced);
-        ImConversationReadDO read = conversationReadMapper.selectByUserIdAndConversation(1L, GROUP, 10L);
+        ImConversationReadDO read = conversationReadMapper.selectByUserIdAndConversationTypeAndTargetId(1L, GROUP, 10L);
         assertEquals(50L, read.getMessageId());
         assertNotNull(read.getReadTime());
         // 断言：别的用户的读位置不变

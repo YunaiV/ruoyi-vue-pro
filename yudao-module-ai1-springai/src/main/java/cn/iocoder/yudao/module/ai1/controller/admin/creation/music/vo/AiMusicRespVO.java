@@ -18,10 +18,10 @@ public class AiMusicRespVO {
     @Schema(description = "用户昵称", example = "芋道源码")
     private String userNickname;
 
-    @Schema(description = "生成模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "生成模式，参见 AiMusicGenerateModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer generateMode;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "SUNO")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "SUNO")
     private String platform;
 
     @Schema(description = "模型编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31")
@@ -69,7 +69,7 @@ public class AiMusicRespVO {
     @Schema(description = "时长（秒）", example = "176.4")
     private Double duration;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "40")
+    @Schema(description = "状态，参见 AiMusicStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "40")
     private Integer status;
 
     @Schema(description = "进度（0-100）", example = "62")

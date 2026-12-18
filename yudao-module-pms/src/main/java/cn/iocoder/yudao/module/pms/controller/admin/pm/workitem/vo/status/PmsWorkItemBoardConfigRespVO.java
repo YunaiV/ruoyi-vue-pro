@@ -15,6 +15,7 @@ public class PmsWorkItemBoardConfigRespVO {
     @Schema(description = "未放入看板的状态编号列表")
     private List<Long> unassignedStatusIds;
 
+    @Schema(description = "管理后台 - PMS 工作项看板配置的看板列")
     @Data
     public static class Board {
 

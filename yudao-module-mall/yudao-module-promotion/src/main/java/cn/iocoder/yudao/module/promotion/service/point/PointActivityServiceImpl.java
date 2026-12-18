@@ -54,7 +54,14 @@ public class PointActivityServiceImpl implements PointActivityService {
     @Resource
     private ProductSkuApi productSkuApi;
 
-    private static List<PointProductDO> buildPointProductDO(PointActivityDO pointActivity, List<PointProductSaveReqVO> products) {
+    /**
+     * 构建积分商城商品列表
+     *
+     * @param pointActivity 积分商城活动
+     * @param products      积分商城商品配置
+     * @return 积分商城商品列表
+     */
+    private static List<PointProductDO> buildPointProductList(PointActivityDO pointActivity, List<PointProductSaveReqVO> products) {
         return BeanUtils.toBean(products, PointProductDO.class, product ->
                 product.setSpuId(pointActivity.getSpuId()).setActivityId(pointActivity.getId())
                         .setActivityStatus(pointActivity.getStatus()));
@@ -75,7 +82,7 @@ public class PointActivityServiceImpl implements PointActivityService {
         pointActivity.setTotalStock(pointActivity.getStock());
         pointActivityMapper.insert(pointActivity);
         // 2.2 插入积分商城活动商品
-        pointProductMapper.insertBatch(buildPointProductDO(pointActivity, createReqVO.getProducts()));
+        pointProductMapper.insertBatch(buildPointProductList(pointActivity, createReqVO.getProducts()));
         return pointActivity.getId();
     }
 
@@ -164,7 +171,7 @@ public class PointActivityServiceImpl implements PointActivityService {
      */
     private void updatePointProductList(PointActivityDO activity, List<PointProductSaveReqVO> products) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
-        List<PointProductDO> newList = buildPointProductDO(activity, products);
+        List<PointProductDO> newList = buildPointProductList(activity, products);
         List<PointProductDO> oldList = pointProductMapper.selectListByActivityId(activity.getId());
         List<List<PointProductDO>> diffList = diffList(oldList, newList, (oldVal, newVal) -> {
             boolean same = ObjectUtil.equal(oldVal.getSkuId(), newVal.getSkuId());
@@ -202,6 +209,12 @@ public class PointActivityServiceImpl implements PointActivityService {
         pointProductMapper.deleteByIds(convertSet(products, PointProductDO::getId));
     }
 
+    /**
+     * 校验积分商城活动是否存在
+     *
+     * @param id 积分商城活动编号
+     * @return 积分商城活动
+     */
     private PointActivityDO validatePointActivityExists(Long id) {
         PointActivityDO pointActivityDO = pointActivityMapper.selectById(id);
         if (pointActivityDO == null) {
@@ -254,8 +267,8 @@ public class PointActivityServiceImpl implements PointActivityService {
 
         // 2. 校验商品是否冲突
         activityList.forEach(item -> {
-            findAndThen(productListMap, item.getId(), discountProducts -> {
-                if (!intersectionDistinct(convertList(discountProducts, PointProductDO::getSpuId),
+            findAndThen(productListMap, item.getId(), pointProducts -> {
+                if (!intersectionDistinct(convertList(pointProducts, PointProductDO::getSpuId),
                         convertList(products, PointProductSaveReqVO::getSpuId)).isEmpty()) {
                     throw exception(POINT_ACTIVITY_SPU_CONFLICTS);
                 }

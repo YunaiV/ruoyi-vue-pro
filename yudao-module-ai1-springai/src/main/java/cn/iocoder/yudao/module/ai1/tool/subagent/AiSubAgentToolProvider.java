@@ -299,6 +299,9 @@ public class AiSubAgentToolProvider implements AiToolProvider {
             return null;
         }
 
+        /**
+         * 构建 call_agent 的工具执行异常，携带错误说明
+         */
         private ToolExecutionException fail(String message) {
             return new ToolExecutionException(definition, new IllegalArgumentException(message));
         }

@@ -150,7 +150,7 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
         AiDramaProjectDO project = validateProjectMy(reqVO.getProjectId(), userId);
         validateComposeNotRunning(project);
         // 1.2 校验镜头：属于该项目且视频已完成，按提交的顺序合成
-        List<AiDramaStoryboardDO> allStoryboards = storyboardService.getStoryboardList(project.getId());
+        List<AiDramaStoryboardDO> allStoryboards = storyboardService.getStoryboardListByProjectId(project.getId());
         Map<Long, AiDramaStoryboardDO> storyboardMap = convertMap(allStoryboards, AiDramaStoryboardDO::getId);
         List<AiDramaStoryboardDO> storyboards = convertList(reqVO.getStoryboardIds(), storyboardId -> {
             AiDramaStoryboardDO storyboard = storyboardMap.get(storyboardId);
@@ -190,7 +190,7 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
      */
     private List<AiFfmpegUtils.MusicTrack> buildMusicTracks(Long projectId, List<AiDramaStoryboardDO> storyboards) {
         List<AiFfmpegUtils.MusicTrack> tracks = new ArrayList<>();
-        for (AiDramaAudioDO audio : assetService.getAudioList(projectId)) {
+        for (AiDramaAudioDO audio : assetService.getAudioListByProjectId(projectId)) {
             // 1. 只取设置了使用分镜的配乐
             if (ObjUtil.notEqual(audio.getType(), AiDramaAudioTypeEnum.BGM.getType()) || StrUtil.isEmpty(audio.getFileUrl())
                     || CollUtil.isEmpty(audio.getStoryboardIds())) {
@@ -387,7 +387,7 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
         // 1.2 使用当前剧本版本全部已完成的镜头：至少 2 个
         AiDramaScriptDO script = scriptService.getScriptByProjectId(id);
         Long scriptId = script != null ? script.getId() : null;
-        List<AiDramaStoryboardDO> allStoryboards = storyboardService.getStoryboardList(id);
+        List<AiDramaStoryboardDO> allStoryboards = storyboardService.getStoryboardListByProjectId(id);
         List<AiDramaStoryboardDO> storyboards = filterList(allStoryboards,
                 storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)
                         && ObjUtil.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())

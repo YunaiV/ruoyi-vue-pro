@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_INTERACTION_OBJECT_INVALID;
 
 /**
@@ -95,12 +94,9 @@ public class PmsKnowledgeInteractionTargetServiceImpl implements PmsKnowledgeInt
 
         // 2. 批量查询对象，并计算当前用户的可读范围
         libraryIds.retainAll(libraryMemberService.getReadableLibraryIdList(userId));
-        Map<Long, PmsKnowledgeLibraryDO> libraryMap = convertMap(libraryService.getLibraryList(libraryIds),
-                PmsKnowledgeLibraryDO::getId);
-        Map<Long, PmsKnowledgeFolderDO> folderMap = convertMap(folderReadService.getFolderList(folderIds),
-                PmsKnowledgeFolderDO::getId);
-        Map<Long, PmsKnowledgeDocumentDO> documentMap = convertMap(documentService.getDocumentList(documentIds),
-                PmsKnowledgeDocumentDO::getId);
+        Map<Long, PmsKnowledgeLibraryDO> libraryMap = libraryService.getLibraryMap(libraryIds);
+        Map<Long, PmsKnowledgeFolderDO> folderMap = folderReadService.getFolderMap(folderIds);
+        Map<Long, PmsKnowledgeDocumentDO> documentMap = documentService.getDocumentMap(documentIds);
         Set<Long> readablePermissionIds = contentPermissionService.getReadableContentPermissionIdSet(libraryIds, userId);
 
         // 3. 按原始顺序组装可读对象

@@ -21,6 +21,9 @@ import java.util.List;
 @Mapper
 public interface FmsVoucherMapper extends BaseMapperX<FmsVoucherDO> {
 
+    /**
+     * 更新凭证的审核状态和审核人，审核人为 null 时显式清空
+     */
     default void updateReviewStatusById(Long id, Integer status, Long reviewerUserId) {
         update(new LambdaUpdateWrapper<FmsVoucherDO>()
                 .eq(FmsVoucherDO::getId, id)
@@ -55,6 +58,9 @@ public interface FmsVoucherMapper extends BaseMapperX<FmsVoucherDO> {
                 .lt(FmsVoucherDO::getVoucherTime, endTime));
     }
 
+    /**
+     * 查询凭证字在 [monthBeginTime, nextMonthBeginTime) 内凭证号最大的凭证
+     */
     default FmsVoucherDO selectLastByPeriod(Long accountSetId, Long voucherWordId, LocalDateTime monthBeginTime,
             LocalDateTime nextMonthBeginTime) {
         return selectLastOne(new LambdaQueryWrapperX<FmsVoucherDO>()

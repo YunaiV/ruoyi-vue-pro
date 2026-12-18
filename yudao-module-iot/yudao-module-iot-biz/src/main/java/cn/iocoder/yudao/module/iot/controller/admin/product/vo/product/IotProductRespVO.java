@@ -52,27 +52,27 @@ public class IotProductRespVO {
     @ExcelProperty("产品描述")
     private String description;
 
-    @Schema(description = "产品状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "产品状态，参见 IotProductStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "产品状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.PRODUCT_STATUS)
     private Integer status;
 
-    @Schema(description = "设备类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "设备类型，参见 IotProductDeviceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @ExcelProperty(value = "设备类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.PRODUCT_DEVICE_TYPE)
     private Integer deviceType;
 
-    @Schema(description = "联网方式", example = "2")
+    @Schema(description = "联网方式，参见 IotNetTypeEnum 枚举", example = "2")
     @ExcelProperty(value = "联网方式", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.NET_TYPE)
     private Integer netType;
 
-    @Schema(description = "协议类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "mqtt")
+    @Schema(description = "协议类型，参见 IotProtocolTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "mqtt")
     @ExcelProperty(value = "协议类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.PROTOCOL_TYPE)
     private String protocolType;
 
-    @Schema(description = "序列化类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "json")
+    @Schema(description = "序列化类型，参见 IotSerializeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "json")
     @ExcelProperty(value = "序列化类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.SERIALIZE_TYPE)
     private String serializeType;

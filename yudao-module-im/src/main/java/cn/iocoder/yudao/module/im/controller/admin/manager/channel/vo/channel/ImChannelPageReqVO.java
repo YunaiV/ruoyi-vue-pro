@@ -14,7 +14,7 @@ public class ImChannelPageReqVO extends PageParam {
     @Schema(description = "频道名称", example = "系统")
     private String name;
 
-    @Schema(description = "状态", example = "0")
-    private Integer status; // 参见 CommonStatusEnum 枚举类
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    private Integer status;
 
 }

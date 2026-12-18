@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -19,6 +20,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -185,6 +187,24 @@ public class ErpProductCategoryServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("FL001", insertCaptor.getValue().getCode());
         assertEquals(ErpProductCategoryDO.PARENT_ID_ROOT, insertCaptor.getValue().getParentId());
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), insertCaptor.getValue().getStatus());
+    }
+
+    @Test
+    public void testInjectProductCategoryMapper_mallEnabled() {
+        // mock 方法（ERP 分类）
+        ErpProductCategoryDO category = new ErpProductCategoryDO().setId(1L);
+        when(productCategoryMapper.selectById(1L)).thenReturn(category);
+
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            // 调用：同时启用商城时，容器里有名为 productCategoryMapper 的商城 ProductCategoryMapper
+            context.registerBean("productCategoryMapper", Object.class, Object::new);
+            context.registerBean(ErpProductCategoryMapper.class, () -> productCategoryMapper);
+            context.registerBean(ErpProductService.class, () -> productService);
+            context.registerBean(ErpProductCategoryServiceImpl.class);
+            context.refresh();
+            // 断言：@Resource 按字段名注入时取到的是 ERP 的 Mapper
+            assertSame(category, context.getBean(ErpProductCategoryService.class).getProductCategory(1L));
+        }
     }
 
 }

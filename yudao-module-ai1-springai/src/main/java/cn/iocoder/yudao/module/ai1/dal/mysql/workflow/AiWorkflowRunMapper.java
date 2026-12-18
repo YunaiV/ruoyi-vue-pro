@@ -23,7 +23,7 @@ import java.util.List;
 public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
 
     /**
-     * 获得运行分页：只查询编号、工作流编号、版本号、状态、用户编号、失败原因、开始与结束时间、耗时、创建时间，
+     * 查询运行分页：只查询编号、工作流编号、版本号、状态、用户编号、失败原因、开始与结束时间、耗时、创建时间，
      * 不查询图、入参、输出、检查点等大字段
      */
     default PageResult<AiWorkflowRunDO> selectPage(AiWorkflowRunPageReqVO reqVO) {
@@ -97,7 +97,7 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
     }
 
     /**
-     * 获得指定状态、并且有检查点的运行列表：运行中且有检查点，即已提交确认、还没领取恢复的运行
+     * 查询指定状态、并且有检查点的运行列表：运行中且有检查点，即已提交确认、还没领取恢复的运行
      */
     default List<AiWorkflowRunDO> selectListByStatusAndCheckpointNotNull(Integer status) {
         return selectList(new LambdaQueryWrapperX<AiWorkflowRunDO>()
@@ -106,7 +106,7 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
     }
 
     /**
-     * 获得指定状态的运行列表：只查询编号、状态、开始时间、租户编号，用于启动时清理等待确认超时的运行
+     * 查询指定状态的运行列表：只查询编号、状态、开始时间、租户编号，用于启动时清理等待确认超时的运行
      */
     default List<AiWorkflowRunDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<AiWorkflowRunDO>()
@@ -115,7 +115,7 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
     }
 
     /**
-     * 获得状态：只查询编号、状态，不读取其它字段
+     * 查询状态：只查询编号、状态，不读取其它字段
      *
      * @return 状态；不存在时为 null
      */
@@ -140,7 +140,7 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
     }
 
     /**
-     * 获得指定状态、开始时间与更新时间都早于 startTime 的运行，用于清理残留运行；
+     * 查询指定状态、开始时间与更新时间都早于 startTime 的运行，用于清理残留运行；
      * 更新时间用于排除提交确认后恢复执行的运行（恢复时更新，开始时间仍是最初的）
      *
      * 只查询编号、状态、开始时间、租户编号：不查询图、入参、输出、检查点等大字段，返回的 DO 只能用于按编号更新

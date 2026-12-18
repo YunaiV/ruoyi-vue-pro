@@ -22,7 +22,7 @@ public class CombinationProductPageReqVO extends PageParam {
     @Schema(description = "商品 SKU 编号", example = "31675")
     private Long skuId;
 
-    @Schema(description = "拼团商品状态", example = "2")
+    @Schema(description = "拼团商品状态，参见 CommonStatusEnum 枚举", example = "2")
     private Integer activityStatus;
 
     @Schema(description = "活动开始时间点")
@@ -33,7 +33,7 @@ public class CombinationProductPageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] activityEndTime;
 
-    @Schema(description = "拼团价格，单位分", example = "27682")
+    @Schema(description = "拼团价格，单位：分", example = "27682")
     private Integer activePrice;
 
     @Schema(description = "创建时间")

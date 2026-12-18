@@ -31,7 +31,7 @@ public class MesCalPlanShiftController {
     private MesCalPlanShiftService planShiftService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建计划班次")
+    @Operation(summary = "新增计划班次")
     @PreAuthorize("@ss.hasPermission('mes:cal-plan:update')")
     public CommonResult<Long> createPlanShift(@Valid @RequestBody MesCalPlanShiftSaveReqVO createReqVO) {
         return success(planShiftService.createPlanShift(createReqVO));
@@ -55,7 +55,7 @@ public class MesCalPlanShiftController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得计划班次")
+    @Operation(summary = "查询计划班次")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:cal-plan:query')")
     public CommonResult<MesCalPlanShiftRespVO> getPlanShift(@RequestParam("id") Long id) {
@@ -64,7 +64,7 @@ public class MesCalPlanShiftController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得计划班次分页")
+    @Operation(summary = "查询计划班次分页")
     @PreAuthorize("@ss.hasPermission('mes:cal-plan:query')")
     public CommonResult<PageResult<MesCalPlanShiftRespVO>> getPlanShiftPage(@Valid MesCalPlanShiftPageReqVO pageReqVO) {
         PageResult<MesCalPlanShiftDO> pageResult = planShiftService.getPlanShiftPage(pageReqVO);
@@ -72,7 +72,7 @@ public class MesCalPlanShiftController {
     }
 
     @GetMapping("/list-by-plan")
-    @Operation(summary = "获得指定排班计划的班次列表")
+    @Operation(summary = "查询指定排班计划的班次列表")
     @Parameter(name = "planId", description = "排班计划编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:cal-plan:query')")
     public CommonResult<List<MesCalPlanShiftRespVO>> getPlanShiftListByPlan(@RequestParam("planId") Long planId) {

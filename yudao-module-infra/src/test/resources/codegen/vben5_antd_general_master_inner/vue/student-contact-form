@@ -4,7 +4,7 @@ import type { StudentContact } from '#/api/infra/demo';
 import { ref, h } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 
 import { message, Button, Input, Textarea, Select, RadioGroup, Radio, DatePicker } from 'ant-design-vue';
 import { $t } from '#/locales';
@@ -145,7 +145,7 @@ defineExpose({ getData, load, validate });
                   <template #default="{ row }">
                     <Select v-model:value="row.sex" placeholder="请选择性别">
                           <Select.Option
-                              v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                              v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                               :key="dict.value"
                               :value="dict.value"
                           >
@@ -158,7 +158,7 @@ defineExpose({ getData, load, validate });
                   <template #default="{ row }">
                     <RadioGroup v-model:value="row.enabled">
                           <Radio
-                              v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                              v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                               :key="String(dict.value)"
                               :value="dict.value"
                           >

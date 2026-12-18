@@ -17,7 +17,7 @@ public class DeliveryPickUpBindReqVO {
     @NotNull(message = "编号不能为空")
     private Long id;
 
-    @Schema(description = "绑定用户编号组数", requiredMode = Schema.RequiredMode.REQUIRED, example = "23128")
+    @Schema(description = "核销用户编号数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "23128")
     @NotEmpty(message = "绑定用户编号组数不能未空")
     private List<Long> verifyUserIds;
 

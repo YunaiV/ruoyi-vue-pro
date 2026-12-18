@@ -11,10 +11,10 @@ public class AiDramaProjectMyPageReqVO extends PageParam {
     @Schema(description = "项目名称，模糊匹配", example = "地铁")
     private String name;
 
-    @Schema(description = "状态", example = "10")
+    @Schema(description = "状态，参见 AiDramaProjectStatusEnum 枚举", example = "10")
     private Integer status;
 
-    @Schema(description = "成片状态", example = "40")
+    @Schema(description = "成片状态，参见 AiDramaStatusEnum 枚举", example = "40")
     private Integer composeStatus;
 
     @Schema(description = "是否公开", example = "true")

@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.drama.AiDramaDirector
 public interface AiDramaCanvasService {
 
     /**
-     * 获得我的项目的画布
+     * 查询我的项目的画布
      *
      * @param userId 用户编号
      * @param projectId 项目编号
@@ -31,7 +31,7 @@ public interface AiDramaCanvasService {
     Long saveCanvasMy(Long userId, AiDramaCanvasSaveReqVO reqVO);
 
     /**
-     * 获得我的项目的 3D 导演工程
+     * 查询我的项目的 3D 导演工程
      *
      * @param userId 用户编号
      * @param projectId 项目编号

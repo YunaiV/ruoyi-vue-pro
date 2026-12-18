@@ -232,6 +232,13 @@ public class AiWriteServiceImpl implements AiWriteService {
         return new Prompt(chatMessages, options);
     }
 
+    /**
+     * 构建用户消息：按写作场景的模板，填入提示、原文与场景参数；长度、格式、语气、语言转换为字典标签
+     *
+     * @param type 写作场景
+     * @param write 写作记录
+     * @return 用户消息
+     */
     static String buildUserMessage(AiWriteTypeEnum type, AiWriteDO write) {
         String prompt = StrUtil.blankToDefault(write.getPrompt(), "无");
         String original = write.getOriginalContent();

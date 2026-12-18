@@ -15,9 +15,9 @@
     <description>
         iot 模块下，物联网的业务模块，提供管理后台与平台侧的处理。例如说：
         1. 产品管理：产品分类、产品、物模型、数据解析脚本
-        2. 设备管理：设备、设备分组、设备消息、设备属性、设备影子、Modbus 点位，以及 OTA 升级
+        2. 设备管理：设备、设备分组、设备消息、设备属性、设备影子、Modbus 与 OPC UA 的连接配置和点位，以及 OTA 升级
         3. 规则引擎：数据流转（数据规则、数据目的）、场景联动、告警
-        4. 数据统计，以及提供给 iot-gateway 的设备 API；设备消息与属性的时序数据可存储到 TDengine、IoTDB
+        4. 数据统计，以及提供给 iot-gateway 的设备 API；设备消息与属性的时序数据可存储到 TDengine、IoTDB、QuestDB
     </description>
 
     <dependencies>

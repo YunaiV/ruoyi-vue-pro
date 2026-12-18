@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.ai1.service.workflow.engine;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
 import com.fasterxml.jackson.core.type.TypeReference;
-import lombok.extern.slf4j.Slf4j;
 import org.bsc.langgraph4j.RunnableConfig;
 import org.bsc.langgraph4j.action.InterruptionMetadata;
 import org.bsc.langgraph4j.checkpoint.AbstractCheckpointSaver;
@@ -37,7 +36,6 @@ import static java.util.concurrent.CompletableFuture.completedFuture;
  *
  * @author 芋道源码
  */
-@Slf4j
 class AiWorkflowCheckpointSaver extends AbstractCheckpointSaver {
 
     /**

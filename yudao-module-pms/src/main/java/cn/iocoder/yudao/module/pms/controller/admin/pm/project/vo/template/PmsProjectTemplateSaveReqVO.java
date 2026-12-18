@@ -30,12 +30,12 @@ public class PmsProjectTemplateSaveReqVO {
     @Size(max = 500, message = "模板描述不能超过 500 个字符")
     private String description;
 
-    @Schema(description = "项目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "项目类型，参见 PmsProjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "项目类型不能为空")
     @InEnum(PmsProjectTypeEnum.class)
     private Integer projectType;
 
-    @Schema(description = "模板状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "模板状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "模板状态不能为空")
     private Integer status;
 
@@ -43,7 +43,7 @@ public class PmsProjectTemplateSaveReqVO {
     @NotNull(message = "显示顺序不能为空")
     private Integer sort;
 
-    @Schema(description = "启用的工作项类型列表", requiredMode = Schema.RequiredMode.REQUIRED, example = "[2, 3, 4]")
+    @Schema(description = "启用的工作项类型列表，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "[2, 3, 4]")
     @NotEmpty(message = "工作项类型不能为空")
     private List<Integer> itemTypes;
 
@@ -71,12 +71,12 @@ public class PmsProjectTemplateSaveReqVO {
         @Size(max = 50, message = "状态名称不能超过 50 个字符")
         private String name;
 
-        @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         @NotNull(message = "状态工作项类型不能为空")
         @InEnum(PmsWorkItemTypeEnum.class)
         private Integer workItemType;
 
-        @Schema(description = "语义状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         @NotNull(message = "语义状态不能为空")
         @InEnum(PmsWorkItemStatusTypeEnum.class)
         private Integer statusType;
@@ -108,7 +108,7 @@ public class PmsProjectTemplateSaveReqVO {
         @Size(max = 50, message = "看板列名称不能超过 50 个字符")
         private String name;
 
-        @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         @NotNull(message = "看板列工作项类型不能为空")
         @InEnum(PmsWorkItemTypeEnum.class)
         private Integer workItemType;

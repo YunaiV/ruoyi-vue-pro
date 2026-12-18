@@ -42,7 +42,7 @@ public class MesCalTeamMemberController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建班组成员")
+    @Operation(summary = "新增班组成员")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:create')")
     public CommonResult<Long> createTeamMember(@Valid @RequestBody MesCalTeamMemberSaveReqVO createReqVO) {
         return success(teamMemberService.createTeamMember(createReqVO));
@@ -58,7 +58,7 @@ public class MesCalTeamMemberController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得班组成员")
+    @Operation(summary = "查询班组成员")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:query')")
     public CommonResult<MesCalTeamMemberRespVO> getTeamMember(@RequestParam("id") Long id) {
@@ -67,7 +67,7 @@ public class MesCalTeamMemberController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得班组成员分页")
+    @Operation(summary = "查询班组成员分页")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:query')")
     public CommonResult<PageResult<MesCalTeamMemberRespVO>> getTeamMemberPage(@Valid MesCalTeamMemberPageReqVO pageReqVO) {
         PageResult<MesCalTeamMemberDO> pageResult = teamMemberService.getTeamMemberPage(pageReqVO);
@@ -75,7 +75,7 @@ public class MesCalTeamMemberController {
     }
 
     @GetMapping("/list-by-team")
-    @Operation(summary = "获得班组成员列表", description = "支持单个 teamId 或多个 teamIds")
+    @Operation(summary = "查询班组成员列表", description = "支持单个 teamId 或多个 teamIds")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:query')")
     public CommonResult<List<MesCalTeamMemberRespVO>> getTeamMemberListByTeam(
             @RequestParam(value = "teamId", required = false) Long teamId,
@@ -91,7 +91,7 @@ public class MesCalTeamMemberController {
         return success(buildMemberRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesCalTeamMemberRespVO> buildMemberRespVOList(List<MesCalTeamMemberDO> list) {
         if (CollUtil.isEmpty(list)) {

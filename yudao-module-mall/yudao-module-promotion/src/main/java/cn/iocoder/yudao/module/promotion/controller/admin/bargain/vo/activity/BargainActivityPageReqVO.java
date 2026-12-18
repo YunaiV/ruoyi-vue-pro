@@ -11,7 +11,7 @@ public class BargainActivityPageReqVO extends PageParam {
     @Schema(description = "砍价名称", example = "赵六")
     private String name;
 
-    @Schema(description = "活动状态", example = "0")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

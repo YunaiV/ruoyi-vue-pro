@@ -351,7 +351,7 @@ public class FmsSubjectServiceImpl implements FmsSubjectService {
         // 1. 校验科目存在
         validateSubjectExists(accountSetId, id);
 
-        // 2. 获得科目及全部下级科目
+        // 2. 查询科目及全部下级科目
         return new ArrayList<>(getSubjectIdSetWithChildren(accountSetId, Collections.singletonList(id)));
     }
 

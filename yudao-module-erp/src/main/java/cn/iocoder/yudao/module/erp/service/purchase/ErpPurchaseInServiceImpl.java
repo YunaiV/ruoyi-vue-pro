@@ -132,7 +132,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     /**
      * 计算采购入库的合计数量与金额
      *
-     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算；优惠率、其它费用为空时按 0 处理
      */
     private void calculateTotalPrice(ErpPurchaseInDO purchaseIn, List<ErpPurchaseInItemDO> purchaseInItems) {
         purchaseIn.setTotalCount(getSumValue(purchaseInItems, ErpPurchaseInItemDO::getCount, BigDecimal::add));
@@ -144,6 +144,10 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             purchaseIn.setDiscountPercent(BigDecimal.ZERO);
         }
         purchaseIn.setDiscountPrice(MoneyUtils.priceMultiplyPercent(purchaseIn.getTotalPrice(), purchaseIn.getDiscountPercent()));
+        // 计算其它费用后的总金额
+        if (purchaseIn.getOtherPrice() == null) {
+            purchaseIn.setOtherPrice(BigDecimal.ZERO);
+        }
         purchaseIn.setTotalPrice(purchaseIn.getTotalPrice().subtract(purchaseIn.getDiscountPrice()).add(purchaseIn.getOtherPrice()));
     }
 
@@ -284,18 +288,24 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         purchaseIns.forEach(purchaseIn -> {
-            // 2.1 删除订单
+            // 2.1 删除采购入库
             purchaseInMapper.deleteById(purchaseIn.getId());
-            // 2.2 删除订单项
-            purchaseInItemMapper.deleteByInId(purchaseIn.getId());
+            // 2.2 删除采购入库项
+            purchaseInItemMapper.deleteListByInId(purchaseIn.getId());
 
             // 2.3 更新采购订单的入库数量
             updatePurchaseOrderInCount(purchaseIn.getOrderId());
         });
     }
 
+    /**
+     * 校验采购入库存在
+     *
+     * @param id 编号
+     * @return 采购入库
+     */
     private ErpPurchaseInDO validatePurchaseInExists(Long id) {
         ErpPurchaseInDO purchaseIn = purchaseInMapper.selectById(id);
         if (purchaseIn == null) {
@@ -322,8 +332,6 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     public PageResult<ErpPurchaseInDO> getPurchaseInPage(ErpPurchaseInPageReqVO pageReqVO) {
         return purchaseInMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 采购入库项 ====================
 
     @Override
     public List<ErpPurchaseInItemDO> getPurchaseInItemListByInId(Long inId) {

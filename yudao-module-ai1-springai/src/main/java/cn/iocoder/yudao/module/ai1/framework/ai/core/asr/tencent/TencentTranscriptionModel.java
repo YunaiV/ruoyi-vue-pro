@@ -82,6 +82,9 @@ public class TencentTranscriptionModel implements TranscriptionModel {
                 buildClientProfile(url, timeout));
     }
 
+    /**
+     * 构建 SDK 的客户端配置：地址为空时用默认地址；底层 HTTP 客户端不自动重试、不跟随重定向，并限制超时
+     */
     private static ClientProfile buildClientProfile(String url, Duration timeout) {
         HttpProfile httpProfile = new HttpProfile();
         httpProfile.setReqMethod(HttpProfile.REQ_POST);

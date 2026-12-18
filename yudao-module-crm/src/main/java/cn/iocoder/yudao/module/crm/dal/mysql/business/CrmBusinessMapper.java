@@ -69,11 +69,11 @@ public interface CrmBusinessMapper extends BaseMapperX<CrmBusinessDO> {
         return selectList(CrmBusinessDO::getCustomerId, customerId);
     }
 
-    default PageResult<CrmBusinessDO> selectPage(CrmStatisticsFunnelReqVO pageVO) {
-        return selectPage(pageVO, new LambdaQueryWrapperX<CrmBusinessDO>()
-                .in(CrmBusinessDO::getOwnerUserId, pageVO.getUserIds())
-                .eqIfPresent(CrmBusinessDO::getStatusTypeId, pageVO.getStatusTypeId())
-                .betweenIfPresent(CrmBusinessDO::getCreateTime, pageVO.getTimes()));
+    default PageResult<CrmBusinessDO> selectPage(CrmStatisticsFunnelReqVO pageReqVO) {
+        return selectPage(pageReqVO, new LambdaQueryWrapperX<CrmBusinessDO>()
+                .in(CrmBusinessDO::getOwnerUserId, pageReqVO.getUserIds())
+                .eqIfPresent(CrmBusinessDO::getStatusTypeId, pageReqVO.getStatusTypeId())
+                .betweenIfPresent(CrmBusinessDO::getCreateTime, pageReqVO.getTimes()));
     }
 
 }

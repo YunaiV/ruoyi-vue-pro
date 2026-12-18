@@ -19,11 +19,11 @@ public class IotDataSinkPageReqVO extends PageParam {
     @Schema(description = "数据目的名称", example = "赵六")
     private String name;
 
-    @Schema(description = "数据目的状态", example = "2")
+    @Schema(description = "数据目的状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
-    @Schema(description = "数据目的类型", example = "1")
+    @Schema(description = "数据目的类型，参见 IotDataSinkTypeEnum 枚举", example = "1")
     @InEnum(IotDataSinkTypeEnum.class)
     private Integer type;
 

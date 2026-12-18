@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @Data
 public class CrmStatisticsBusinessSummaryByEndStatusRespVO {
 
-    @Schema(description = "结束状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "结束状态，参见 CrmBusinessEndStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer endStatus;
 
     @Schema(description = "商机数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

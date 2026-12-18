@@ -162,19 +162,19 @@ public interface BrokerageUserMapper extends BaseMapperX<BrokerageUserDO> {
      * @param sortingField 排序字段
      * @return 下级分销统计分页列表
      */
-    IPage<AppBrokerageUserChildSummaryRespVO> selectSummaryPageByUserId(Page<?> page,
-                                                                        @Param("bizType") Integer bizType,
-                                                                        @Param("status") Integer status,
-                                                                        @Param("ids") Collection<Long> ids,
-                                                                        @Param("sortingField") SortingField sortingField);
+    IPage<AppBrokerageUserChildSummaryRespVO> selectSummaryPageByIds(Page<?> page,
+                                                                     @Param("bizType") Integer bizType,
+                                                                     @Param("status") Integer status,
+                                                                     @Param("ids") Collection<Long> ids,
+                                                                     @Param("sortingField") SortingField sortingField);
 
     /**
-     * 获得被 bindUserIds 推广的用户编号数组
+     * 查询被 bindUserIds 推广的用户编号数组
      *
      * @param bindUserIds 推广员编号数组
      * @return 用户编号数组
      */
-    default List<Long> selectIdListByBindUserIdIn(Collection<Long> bindUserIds) {
+    default List<Long> selectIdListByBindUserIds(Collection<Long> bindUserIds) {
         return Convert.toList(Long.class,
                 selectObjs(new LambdaQueryWrapperX<BrokerageUserDO>()
                         .select(Collections.singletonList(BrokerageUserDO::getId)) // 只查询 id 字段，加速返回速度

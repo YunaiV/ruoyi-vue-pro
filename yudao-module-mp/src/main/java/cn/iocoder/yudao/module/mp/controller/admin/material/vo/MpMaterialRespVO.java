@@ -20,7 +20,7 @@ public class MpMaterialRespVO {
     @Schema(description = "素材的 media_id", requiredMode = Schema.RequiredMode.REQUIRED, example = "123")
     private String mediaId;
 
-    @Schema(description = "文件类型 参见 WxConsts.MediaFileType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "image")
+    @Schema(description = "文件类型，参见 WxConsts.MediaFileType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "image")
     private String type;
 
     @Schema(description = "是否永久 true - 永久；false - 临时", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
@@ -28,7 +28,6 @@ public class MpMaterialRespVO {
 
     @Schema(description = "素材的 URL", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/1.png")
     private String url;
-
 
     @Schema(description = "名字", example = "yunai.png")
     private String name;

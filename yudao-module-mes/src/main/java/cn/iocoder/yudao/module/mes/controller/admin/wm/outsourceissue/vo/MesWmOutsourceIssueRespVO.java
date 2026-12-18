@@ -50,7 +50,7 @@ public class MesWmOutsourceIssueRespVO {
     @ExcelProperty("发料日期")
     private LocalDateTime issueDate;
 
-    @Schema(description = "单据状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "单据状态，参见 MesWmOutsourceIssueStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("单据状态")
     private Integer status;
 

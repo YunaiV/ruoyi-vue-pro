@@ -34,7 +34,7 @@ public class AiSkillSaveReqVO {
     @Size(max = 32, message = "版本长度不能超过 32 个字符")
     private String version;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

@@ -7,10 +7,25 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 品牌 Response VO")
 @Data
-public class ProductBrandRespVO extends ProductBrandBaseVO {
+public class ProductBrandRespVO {
 
     @Schema(description = "品牌编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long id;
+
+    @Schema(description = "品牌名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "苹果")
+    private String name;
+
+    @Schema(description = "品牌图片", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String picUrl;
+
+    @Schema(description = "品牌排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer sort;
+
+    @Schema(description = "品牌描述", example = "描述")
+    private String description;
+
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;

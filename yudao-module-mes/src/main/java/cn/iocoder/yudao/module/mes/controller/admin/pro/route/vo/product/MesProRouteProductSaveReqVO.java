@@ -27,7 +27,7 @@ public class MesProRouteProductSaveReqVO {
     @Schema(description = "生产用时", example = "60.00")
     private BigDecimal productionTime;
 
-    @Schema(description = "时间单位", example = "MINUTE")
+    @Schema(description = "时间单位，参见 MesTimeUnitTypeEnum 枚举", example = "MINUTE")
     private String timeUnitType;
 
     @Schema(description = "备注")

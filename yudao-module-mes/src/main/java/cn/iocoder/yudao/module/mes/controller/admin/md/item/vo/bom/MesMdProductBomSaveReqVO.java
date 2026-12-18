@@ -25,7 +25,7 @@ public class MesMdProductBomSaveReqVO {
     @NotNull(message = "物料使用比例不能为空")
     private BigDecimal quantity;
 
-    @Schema(description = "是否启用", example = "0")
+    @Schema(description = "是否启用，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

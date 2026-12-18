@@ -26,7 +26,7 @@ public class ErpFinanceReceiptRespVO {
     @ExcelProperty("收款单号")
     private String no;
 
-    @Schema(description = "收款状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "收款状态，参见 ErpAuditStatus 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(AUDIT_STATUS)
     private Integer status;
@@ -88,7 +88,7 @@ public class ErpFinanceReceiptRespVO {
         @Schema(description = "收款项编号", example = "11756")
         private Long id;
 
-        @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "业务类型，参见 ErpBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "21")
         private Integer bizType;
 
         @Schema(description = "业务编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "11756")

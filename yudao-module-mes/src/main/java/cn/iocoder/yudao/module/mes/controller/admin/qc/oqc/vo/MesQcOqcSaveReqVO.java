@@ -26,7 +26,7 @@ public class MesQcOqcSaveReqVO {
 
     // ========== 来源单据 ==========
 
-    @Schema(description = "来源单据类型", example = "118")
+    @Schema(description = "来源单据类型，参见 MesQcSourceDocTypeEnum 枚举", example = "118")
     private Integer sourceDocType;
 
     @Schema(description = "来源单据 ID", example = "200")
@@ -74,7 +74,7 @@ public class MesQcOqcSaveReqVO {
 
     // ========== 检验 ==========
 
-    @Schema(description = "检测结果", example = "1")
+    @Schema(description = "检测结果，参见 MesQcCheckResultEnum 枚举", example = "1")
     private Integer checkResult;
 
     @Schema(description = "出货日期", requiredMode = Schema.RequiredMode.REQUIRED)

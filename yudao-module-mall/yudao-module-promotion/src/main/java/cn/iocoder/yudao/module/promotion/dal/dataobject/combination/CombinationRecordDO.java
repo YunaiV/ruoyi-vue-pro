@@ -95,7 +95,7 @@ public class CombinationRecordDO extends BaseDO {
     /**
      * 开团状态
      *
-     * 关联 {@link CombinationRecordStatusEnum}
+     * 枚举 {@link CombinationRecordStatusEnum}
      */
     private Integer status;
     /**

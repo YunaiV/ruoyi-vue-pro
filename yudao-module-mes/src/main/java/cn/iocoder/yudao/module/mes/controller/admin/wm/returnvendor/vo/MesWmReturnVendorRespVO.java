@@ -45,7 +45,7 @@ public class MesWmReturnVendorRespVO {
     @Schema(description = "物流联系电话", example = "13800138000")
     private String transportTelephone;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "状态，参见 MesWmReturnVendorStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

@@ -31,14 +31,14 @@ public class CrmContractRespVO {
     @Schema(description = "客户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "18336")
     @ExcelProperty("客户编号")
     private Long customerId;
-    @Schema(description = "客户名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "18336")
+    @Schema(description = "客户名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道")
     @ExcelProperty("客户名称")
     private String customerName;
 
     @Schema(description = "商机编号", example = "10864")
     @ExcelProperty("商机编号")
     private Long businessId;
-    @Schema(description = "商机名称", example = "10864")
+    @Schema(description = "商机名称", example = "芋道商机")
     @ExcelProperty("商机名称")
     private String businessName;
 
@@ -49,7 +49,7 @@ public class CrmContractRespVO {
     @Schema(description = "负责人的用户编号", example = "25682")
     @ExcelProperty("负责人的用户编号")
     private Long ownerUserId;
-    @Schema(description = "负责人名字", example = "25682")
+    @Schema(description = "负责人名字", example = "芋道")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
     @Schema(description = "负责人部门")
@@ -60,7 +60,7 @@ public class CrmContractRespVO {
     @ExcelProperty("工作流编号")
     private String processInstanceId;
 
-    @Schema(description = "审批状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "审批状态，参见 CrmAuditStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("审批状态")
     private Integer auditStatus;
 
@@ -98,7 +98,7 @@ public class CrmContractRespVO {
     @ExcelProperty("客户签约人")
     private String signContactName;
 
-    @Schema(description = "公司签约人", example = "14036")
+    @Schema(description = "公司签约人的用户编号", example = "14036")
     private Long signUserId;
     @Schema(description = "公司签约人", example = "小明")
     @ExcelProperty("公司签约人")
@@ -127,7 +127,7 @@ public class CrmContractRespVO {
     @Schema(description = "产品列表")
     private List<Product> products;
 
-    @Schema(description = "产品列表")
+    @Schema(description = "合同产品")
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -138,11 +138,11 @@ public class CrmContractRespVO {
 
         @Schema(description = "产品编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "20529")
         private Long productId;
-        @Schema(description = "产品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "李四")
+        @Schema(description = "产品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道产品")
         private String productName;
         @Schema(description = "产品条码", requiredMode = Schema.RequiredMode.REQUIRED, example = "20529")
         private String productNo;
-        @Schema(description = "产品单位", requiredMode = Schema.RequiredMode.REQUIRED, example = "李四")
+        @Schema(description = "产品单位，参见 crm_product_unit 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private int productUnit;
 
         @Schema(description = "产品单价", requiredMode = Schema.RequiredMode.REQUIRED, example = "123.00")

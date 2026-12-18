@@ -32,14 +32,14 @@ public class AppAfterSaleController {
     private AfterSaleService afterSaleService;
 
     @GetMapping(value = "/page")
-    @Operation(summary = "获得售后分页")
+    @Operation(summary = "查询售后分页")
     public CommonResult<PageResult<AppAfterSaleRespVO>> getAfterSalePage(AppAfterSalePageReqVO pageReqVO) {
         PageResult<AfterSaleDO> pageResult = afterSaleService.getAfterSalePage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AppAfterSaleRespVO.class));
     }
 
     @GetMapping(value = "/get")
-    @Operation(summary = "获得售后订单")
+    @Operation(summary = "查询售后订单")
     @Parameter(name = "id", description = "售后编号", required = true, example = "1")
     public CommonResult<AppAfterSaleRespVO> getAfterSale(@RequestParam("id") Long id) {
         AfterSaleDO afterSale = afterSaleService.getAfterSale(getLoginUserId(), id);

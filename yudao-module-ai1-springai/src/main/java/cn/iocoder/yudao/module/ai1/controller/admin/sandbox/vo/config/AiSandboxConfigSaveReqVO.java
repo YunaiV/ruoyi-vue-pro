@@ -50,7 +50,7 @@ public class AiSandboxConfigSaveReqVO {
     @Schema(description = "允许使用的用户编号；为空表示不授权任何用户", example = "[1, 2]")
     private List<Long> userIds;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

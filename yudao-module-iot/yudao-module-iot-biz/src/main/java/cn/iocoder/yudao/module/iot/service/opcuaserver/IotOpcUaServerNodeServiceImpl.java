@@ -78,6 +78,12 @@ public class IotOpcUaServerNodeServiceImpl implements IotOpcUaServerNodeService 
         opcUaServerNodeMapper.deleteById(id);
     }
 
+    /**
+     * 校验 OPC UA Server 节点存在
+     *
+     * @param id 节点编号
+     * @return 节点
+     */
     private IotOpcUaServerNodeDO validateOpcUaServerNodeExists(Long id) {
         IotOpcUaServerNodeDO node = opcUaServerNodeMapper.selectById(id);
         if (node == null) {
@@ -86,6 +92,12 @@ public class IotOpcUaServerNodeServiceImpl implements IotOpcUaServerNodeService 
         return node;
     }
 
+    /**
+     * 校验 OPC UA Server 节点的保存参数：配置和设备存在，物模型是设备所属产品的属性，同一配置下浏览名称、设备属性唯一
+     *
+     * @param reqVO     保存信息
+     * @param excludeId 唯一性校验时排除的节点编号，新增时为空
+     */
     private void validateOpcUaServerNode(IotOpcUaServerNodeSaveReqVO reqVO, Long excludeId) {
         // 1. 校验配置、设备存在（都在当前租户下）
         opcUaServerConfigService.validateOpcUaServerConfigExists(reqVO.getConfigId());

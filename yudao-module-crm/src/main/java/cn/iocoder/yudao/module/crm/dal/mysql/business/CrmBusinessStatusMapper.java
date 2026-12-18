@@ -14,7 +14,7 @@ import java.util.List;
 @Mapper
 public interface CrmBusinessStatusMapper extends BaseMapperX<CrmBusinessStatusDO> {
 
-    default int deleteByTypeId(Long typeId) {
+    default int deleteListByTypeId(Long typeId) {
         return delete(CrmBusinessStatusDO::getTypeId, typeId);
     }
 

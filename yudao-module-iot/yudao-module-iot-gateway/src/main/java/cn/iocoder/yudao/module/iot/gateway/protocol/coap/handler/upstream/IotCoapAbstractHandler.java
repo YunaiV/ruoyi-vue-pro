@@ -186,6 +186,12 @@ public abstract class IotCoapAbstractHandler {
         return JsonUtils.toJsonString(data);
     }
 
+    /**
+     * 写出 CoAP 响应：响应码固定为 2.05 CONTENT，业务结果由 JSON 里的 code 表达
+     *
+     * @param exchange CoAP 交换对象
+     * @param data     响应结果
+     */
     protected void writeResponse(CoapExchange exchange, CommonResult<?> data) {
         String json = serializeResponse(data);
         exchange.respond(CoAP.ResponseCode.CONTENT, json, MediaTypeRegistry.APPLICATION_JSON);

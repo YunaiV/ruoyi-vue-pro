@@ -11,7 +11,7 @@ import java.util.Map;
 @Data
 public class AiKnowledgeChunkSearchRespVO {
 
-    @Schema(description = "本次实际执行的检索模式：VECTOR、KEYWORD、HYBRID；混合模式单路失败时为成功的那一路", example = "HYBRID")
+    @Schema(description = "本次实际执行的检索模式，参见 AiKnowledgeRetrievalModeEnum 枚举；混合模式单路失败时为成功的那一路", example = "HYBRID")
     private String mode;
 
     @Schema(description = "是否发生降级", example = "false")
@@ -33,7 +33,7 @@ public class AiKnowledgeChunkSearchRespVO {
     @Data
     public static class Effective {
 
-        @Schema(description = "请求的检索模式：本次覆盖值或库配置", example = "HYBRID")
+        @Schema(description = "请求的检索模式：本次覆盖值或库配置，参见 AiKnowledgeRetrievalModeEnum 枚举", example = "HYBRID")
         private String retrievalMode;
 
         @Schema(description = "检索配置（补全后）")
@@ -87,7 +87,7 @@ public class AiKnowledgeChunkSearchRespVO {
         @Schema(description = "原文段落序号")
         private Integer paragraphIndex;
 
-        @Schema(description = "来源：10 文档正文、20 图片")
+        @Schema(description = "来源，参见 AiKnowledgeChunkSourceEnum 枚举")
         private Integer source;
 
         @Schema(description = "分段内容")

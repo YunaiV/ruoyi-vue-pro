@@ -13,7 +13,7 @@ public class AiSkillPageReqVO extends PageParam {
     @Schema(description = "技能名称，模糊匹配", example = "order-analysis")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

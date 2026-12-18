@@ -26,7 +26,7 @@ public class AiAgentRespVO {
     @Schema(description = "头像", example = "https://www.iocoder.cn/1.png")
     private String avatar;
 
-    @Schema(description = "分类，字典 ai1_agent_category", example = "0")
+    @Schema(description = "分类，参见 ai1_agent_category 字典", example = "0")
     private Integer category;
 
     @Schema(description = "排序", example = "0")
@@ -38,7 +38,7 @@ public class AiAgentRespVO {
     @Schema(description = "是否公开到市场", example = "false")
     private Boolean publicStatus;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "系统指令", example = "你是一名专业的客服")

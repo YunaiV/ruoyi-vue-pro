@@ -45,7 +45,7 @@ public interface IotDevicePropertyService {
     void saveDeviceProperty(IotDeviceDO device, IotDeviceMessage message);
 
     /**
-     * 获得设备属性最新数据
+     * 查询设备最新属性 Map
      *
      * @param deviceId 设备编号
      * @return 设备属性最新数据
@@ -53,7 +53,7 @@ public interface IotDevicePropertyService {
     Map<String, IotDevicePropertyDO> getLatestDeviceProperties(Long deviceId);
 
     /**
-     * 获得设备属性历史数据
+     * 查询设备属性历史数据列表
      *
      * @param listReqVO 列表请求
      * @return 设备属性历史数据
@@ -63,7 +63,7 @@ public interface IotDevicePropertyService {
     // ========== 设备时间相关操作 ==========
 
     /**
-     * 获得最后上报时间小于指定时间的设备
+     * 查询最后上报时间不晚于指定时间的设备 Map
      *
      * @param maxReportTime 最大上报时间
      * @return 设备编号与最后上报时间的映射
@@ -95,7 +95,7 @@ public interface IotDevicePropertyService {
     void updateDeviceServerIdAsync(Long id, String serverId);
 
     /**
-     * 获得设备关联的网关服务 serverId
+     * 查询设备关联的网关服务 serverId
      *
      * @param id 设备编号
      * @return 网关 serverId
@@ -103,7 +103,7 @@ public interface IotDevicePropertyService {
     String getDeviceServerId(Long id);
 
     /**
-     * 获得网关协议实例的启动时间
+     * 查询网关协议实例的启动时间
      *
      * @param serverId 网关 serverId
      * @return 启动时间（毫秒）；网关已停止或宕机时返回 null

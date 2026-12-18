@@ -23,10 +23,10 @@ public class CrmStatisticsCustomerContractSummaryRespVO {
     @Schema(description = "回款金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1200.00")
     private BigDecimal receivablePrice;
 
-    @Schema(description = "客户行业编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "客户行业，参见 crm_customer_industry 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer industryId;
 
-    @Schema(description = "客户来源编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "客户来源，参见 crm_customer_source 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer source;
 
     @Schema(description = "负责人编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

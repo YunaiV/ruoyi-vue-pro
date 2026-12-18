@@ -23,7 +23,7 @@ public class AiRequestLogRespVO {
     @Schema(description = "用户昵称", example = "芋艿")
     private String userNickname;
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "业务类型，参见 AiRequestLogBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer bizType;
 
     @Schema(description = "业务编号", example = "2048")
@@ -35,7 +35,7 @@ public class AiRequestLogRespVO {
     @Schema(description = "会话编号，非 Session 请求为空", example = "1024")
     private Long sessionId;
 
-    @Schema(description = "平台", example = "ALIBABA")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "ALIBABA")
     private String platform;
 
     @Schema(description = "模型编号", example = "10")
@@ -44,7 +44,7 @@ public class AiRequestLogRespVO {
     @Schema(description = "模型标识", example = "qwen-plus")
     private String model;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
+    @Schema(description = "状态，参见 AiRequestLogStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer status;
 
     @Schema(description = "错误信息", example = "请求超时")

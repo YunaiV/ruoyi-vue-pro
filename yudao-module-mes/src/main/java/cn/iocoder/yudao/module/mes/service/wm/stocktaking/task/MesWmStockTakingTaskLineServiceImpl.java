@@ -89,7 +89,7 @@ public class MesWmStockTakingTaskLineServiceImpl implements MesWmStockTakingTask
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createStockTakingTaskLine(MesWmStockTakingTaskLineSaveReqVO createReqVO) {
-        // 1. 校验盘点任务存在，并且处于【准备中】状态
+        // 1. 校验盘点任务存在，并且处于【草稿】状态
         stockTakingTaskService.validateStockTakingTaskExistsAndPrepare(createReqVO.getTaskId());
 
         // 2. 创建盘点任务行
@@ -104,7 +104,7 @@ public class MesWmStockTakingTaskLineServiceImpl implements MesWmStockTakingTask
     public void updateStockTakingTaskLine(MesWmStockTakingTaskLineSaveReqVO updateReqVO) {
         // 1.1 校验盘点任务行存在
         MesWmStockTakingTaskLineDO line = validateStockTakingTaskLineExists(updateReqVO.getId());
-        // 1.2 校验盘点任务存在，并且处于【准备中】状态
+        // 1.2 校验盘点任务存在，并且处于【草稿】状态
         stockTakingTaskService.validateStockTakingTaskExistsAndPrepare(updateReqVO.getTaskId());
 
         // 2. 更新盘点任务行
@@ -117,7 +117,7 @@ public class MesWmStockTakingTaskLineServiceImpl implements MesWmStockTakingTask
     public void deleteStockTakingTaskLine(Long id) {
         // 1.1 校验盘点任务行存在
         MesWmStockTakingTaskLineDO line = validateStockTakingTaskLineExists(id);
-        // 1.2 校验盘点任务存在，并且处于【准备中】状态
+        // 1.2 校验盘点任务存在，并且处于【草稿】状态
         stockTakingTaskService.validateStockTakingTaskExistsAndPrepare(line.getTaskId());
 
         // 2. 删除盘点任务行

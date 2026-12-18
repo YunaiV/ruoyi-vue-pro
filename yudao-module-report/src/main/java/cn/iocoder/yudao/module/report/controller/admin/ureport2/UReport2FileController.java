@@ -43,7 +43,7 @@ public class UReport2FileController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 UReport2 报表模板分页")
+    @Operation(summary = "查询 UReport2 报表模板分页")
     @PreAuthorize("@ss.hasAnyPermissions('report:ureport:query', 'report:ureport:design')")
     public CommonResult<PageResult<UReport2FileRespVO>> getFilePage(@Validated UReport2FilePageReqVO pageReqVO) {
         PageResult<UReport2FileDO> pageResult = ureport2FileService.getFilePage(pageReqVO);

@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesCalPlanService {
 
     /**
-     * 创建排班计划
+     * 新增排班计划
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -58,7 +58,7 @@ public interface MesCalPlanService {
     MesCalPlanDO validatePlanPrepare(Long planId);
 
     /**
-     * 获得排班计划
+     * 查询排班计划
      *
      * @param id 编号
      * @return 排班计划
@@ -66,7 +66,7 @@ public interface MesCalPlanService {
     MesCalPlanDO getPlan(Long id);
 
     /**
-     * 获得排班计划列表
+     * 按编号查询排班计划列表
      *
      * @param ids 排班计划编号集合
      * @return 排班计划列表
@@ -74,7 +74,7 @@ public interface MesCalPlanService {
     List<MesCalPlanDO> getPlanList(Collection<Long> ids);
 
     /**
-     * 获得排班计划 Map
+     * 查询指定编号的排班计划 Map
      *
      * @param ids 排班计划编号集合
      * @return 排班计划 Map，key 为编号
@@ -84,7 +84,7 @@ public interface MesCalPlanService {
     }
 
     /**
-     * 获得排班计划分页
+     * 查询排班计划分页
      *
      * @param pageReqVO 分页查询
      * @return 排班计划分页
@@ -92,7 +92,7 @@ public interface MesCalPlanService {
     PageResult<MesCalPlanDO> getPlanPage(MesCalPlanPageReqVO pageReqVO);
 
     /**
-     * 获得指定状态、且起止日期包含指定日期的排班计划列表
+     * 查询指定状态、且起止日期包含指定日期的排班计划列表
      *
      * @param status 状态
      * @param day    日期

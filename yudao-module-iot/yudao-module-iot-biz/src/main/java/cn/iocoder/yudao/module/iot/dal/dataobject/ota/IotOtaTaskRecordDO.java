@@ -64,7 +64,7 @@ public class IotOtaTaskRecordDO extends BaseDO {
     /**
      * 升级状态
      *
-     * 关联 {@link IotOtaTaskRecordStatusEnum}
+     * 枚举 {@link IotOtaTaskRecordStatusEnum}
      */
     private Integer status;
     /**

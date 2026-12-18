@@ -16,16 +16,16 @@ public class AfterSaleLogRespVO {
     @Schema(description = "用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "22634")
     private Long userId;
 
-    @Schema(description = "用户类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "用户类型，参见 UserTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer userType;
 
     @Schema(description = "售后编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3023")
     private Long afterSaleId;
 
-    @Schema(description = "售后状态（之前）", example = "2")
+    @Schema(description = "售后状态（之前），参见 AfterSaleStatusEnum 枚举", example = "10")
     private Integer beforeStatus;
 
-    @Schema(description = "售后状态（之后）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "售后状态（之后），参见 AfterSaleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer afterStatus;
 
     @Schema(description = "操作明细", requiredMode = Schema.RequiredMode.REQUIRED, example = "维权完成，退款金额：¥37776.00")

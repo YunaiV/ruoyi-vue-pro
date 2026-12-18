@@ -15,10 +15,10 @@ public class AiWriteRespVO {
     @Schema(description = "用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "28404")
     private Long userId;
 
-    @Schema(description = "写作类型", example = "1")
+    @Schema(description = "写作类型，参见 AiWriteTypeEnum 枚举", example = "1")
     private Integer type;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "ALIBABA")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "ALIBABA")
     private String platform;
 
     @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "qwen")
@@ -33,16 +33,16 @@ public class AiWriteRespVO {
     @Schema(description = "原文", example = "真的么？")
     private String originalContent;
 
-    @Schema(description = "长度提示词", example = "1")
+    @Schema(description = "长度，参见 ai1_write_length 字典", example = "1")
     private Integer length;
 
-    @Schema(description = "格式提示词", example = "2")
+    @Schema(description = "格式，参见 ai1_write_format 字典", example = "2")
     private Integer format;
 
-    @Schema(description = "语气提示词", example = "3")
+    @Schema(description = "语气，参见 ai1_write_tone 字典", example = "3")
     private Integer tone;
 
-    @Schema(description = "语言提示词", example = "4")
+    @Schema(description = "输出语言，参见 ai1_write_language 字典", example = "4")
     private Integer language;
 
     @Schema(description = "场景参数")

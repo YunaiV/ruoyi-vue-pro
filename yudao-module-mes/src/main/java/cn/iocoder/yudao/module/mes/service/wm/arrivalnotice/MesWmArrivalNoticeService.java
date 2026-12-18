@@ -19,7 +19,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesWmArrivalNoticeService {
 
     /**
-     * 创建到货通知单
+     * 新增到货通知单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -27,7 +27,7 @@ public interface MesWmArrivalNoticeService {
     Long createArrivalNotice(@Valid MesWmArrivalNoticeSaveReqVO createReqVO);
 
     /**
-     * 修改到货通知单
+     * 更新到货通知单
      *
      * @param updateReqVO 修改信息
      */
@@ -41,7 +41,7 @@ public interface MesWmArrivalNoticeService {
     void deleteArrivalNotice(Long id);
 
     /**
-     * 获得到货通知单
+     * 查询到货通知单
      *
      * @param id 编号
      * @return 到货通知单
@@ -49,7 +49,7 @@ public interface MesWmArrivalNoticeService {
     MesWmArrivalNoticeDO getArrivalNotice(Long id);
 
     /**
-     * 获得到货通知单分页
+     * 查询到货通知单分页
      *
      * @param pageReqVO 分页参数
      * @return 到货通知单分页
@@ -81,7 +81,7 @@ public interface MesWmArrivalNoticeService {
     void finishArrivalNotice(Long id);
 
     /**
-     * 按编号集合获得到货通知单列表
+     * 按编号查询到货通知单列表
      *
      * @param ids 编号集合
      * @return 到货通知单列表

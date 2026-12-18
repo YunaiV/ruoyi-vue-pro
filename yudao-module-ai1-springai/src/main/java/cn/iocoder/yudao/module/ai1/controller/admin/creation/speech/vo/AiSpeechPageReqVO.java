@@ -18,7 +18,7 @@ public class AiSpeechPageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "1024")
     private Long userId;
 
-    @Schema(description = "平台", example = "MINIMAX")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "MINIMAX")
     private String platform;
 
     @Schema(description = "状态，参见 AiSpeechStatusEnum 枚举", example = "20")

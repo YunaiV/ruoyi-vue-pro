@@ -31,7 +31,7 @@
 #else
 #set ($queryReqVOType = "${sceneEnum.prefixClass}${table.className}PageReqVO")
 #end
-import type { ${queryReqVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${queryReqVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { computed, reactive, ref } from 'vue'
 import { getNavbarHeight } from '@/utils'
 #if ($hasDateTimeBetween == 1)
@@ -46,7 +46,7 @@ import { formatDate, formatDateRange } from '@/utils/date'
     #set ($dictImportNames = "${dictImportNames}getIntDictOptions, ")
   #end
   #if ($hasGetStrDictOptions == 1)
-    #set ($dictImportNames = "${dictImportNames}getStrDictOptions, ")
+    #set ($dictImportNames = "${dictImportNames}getStringDictOptions, ")
   #end
   #if ($hasGetBoolDictOptions == 1)
     #set ($dictImportNames = "${dictImportNames}getBoolDictOptions, ")
@@ -178,11 +178,11 @@ function handleReset() {
     #set ($comment = $column.columnComment)
     #set ($dictMethod = "getDictOptions")
     #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-      #set ($dictMethod = "getStrDictOptions")
+      #set ($dictMethod = "getStringDictOptions")
     #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
       #set ($dictMethod = "getIntDictOptions")
     #elseif ($javaType == "String")
-      #set ($dictMethod = "getStrDictOptions")
+      #set ($dictMethod = "getStringDictOptions")
     #elseif ($javaType == "Boolean")
       #set ($dictMethod = "getBoolDictOptions")
     #end
@@ -221,7 +221,7 @@ function handleReset() {
   #end
 #end
       <view class="yd-search-form-actions">
-        <wd-button class="flex-1" plain @click="handleReset">
+        <wd-button class="flex-1" variant="plain" @click="handleReset">
           重置
         </wd-button>
         <wd-button class="flex-1" type="primary" @click="handleSearch">

@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface PmsKnowledgeDocumentLabelService {
 
     /**
-     * 创建文档标签
+     * 新增文档标签
      *
      * @param saveReqVO 保存信息
      * @return 标签编号
@@ -42,7 +42,7 @@ public interface PmsKnowledgeDocumentLabelService {
     void deleteDocumentLabel(Long id);
 
     /**
-     * 获得文档标签
+     * 查询文档标签
      *
      * @param id 标签编号
      * @return 文档标签
@@ -50,14 +50,14 @@ public interface PmsKnowledgeDocumentLabelService {
     PmsKnowledgeDocumentLabelDO getDocumentLabel(Long id);
 
     /**
-     * 获得文档标签列表
+     * 查询文档标签列表
      *
      * @return 标签列表
      */
     List<PmsKnowledgeDocumentLabelDO> getDocumentLabelList();
 
     /**
-     * 获得文档标签列表
+     * 按编号查询文档标签列表
      *
      * @param ids 标签编号集合
      * @return 标签列表
@@ -65,7 +65,7 @@ public interface PmsKnowledgeDocumentLabelService {
     List<PmsKnowledgeDocumentLabelDO> getDocumentLabelList(Collection<Long> ids);
 
     /**
-     * 获得文档标签 Map
+     * 按编号查询文档标签 Map
      *
      * @param ids 标签编号集合
      * @return 文档标签 Map
@@ -82,7 +82,7 @@ public interface PmsKnowledgeDocumentLabelService {
     void validateDocumentLabelList(Collection<Long> ids);
 
     /**
-     * 按标签获得当前用户可读的文档分页
+     * 查询指定标签的文档分页，仅返回当前用户可读的文档
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号

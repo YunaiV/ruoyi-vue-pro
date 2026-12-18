@@ -23,11 +23,11 @@ public class IotAlertConfigSaveReqVO {
     @Schema(description = "配置描述", example = "你猜")
     private String description;
 
-    @Schema(description = "告警级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "告警级别，参见 iot_alert_level 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "告警级别不能为空")
     private Integer level;
 
-    @Schema(description = "配置状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "配置状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "配置状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
@@ -40,7 +40,7 @@ public class IotAlertConfigSaveReqVO {
     @NotEmpty(message = "接收的用户编号数组不能为空")
     private List<Long> receiveUserIds;
 
-    @Schema(description = "接收的类型数组")
+    @Schema(description = "接收的类型数组，参见 IotAlertReceiveTypeEnum 枚举")
     @NotEmpty(message = "接收的类型数组不能为空")
     private List<Integer> receiveTypes;
 

@@ -49,7 +49,7 @@ public class MesWmProductProduceLineRespVO {
     @Schema(description = "批号", example = "LOT001")
     private String lotNumber;
 
-    @Schema(description = "质检状态", example = "1")
+    @Schema(description = "质检状态，参见 MesWmQualityStatusEnum 枚举", example = "1")
     private Integer qualityStatus;
 
     @Schema(description = "备注", example = "备注")

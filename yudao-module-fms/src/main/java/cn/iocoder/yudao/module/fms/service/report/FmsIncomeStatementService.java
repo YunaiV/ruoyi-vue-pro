@@ -15,7 +15,7 @@ import java.util.List;
 public interface FmsIncomeStatementService {
 
     /**
-     * 获得利润表
+     * 查询利润表
      *
      * @param listReqVO 查询条件
      * @param userId 用户编号

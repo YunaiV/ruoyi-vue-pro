@@ -14,7 +14,7 @@ import java.util.List;
 public interface PmsKnowledgeDocumentCommentService {
 
     /**
-     * 创建文档评论或回复
+     * 新增文档评论或回复
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -31,7 +31,7 @@ public interface PmsKnowledgeDocumentCommentService {
     void deleteDocumentComment(Long id, Long userId);
 
     /**
-     * 获得文档的评论和回复列表
+     * 查询文档的评论和回复列表
      *
      * @param documentId 文档编号
      * @param userId 用户编号

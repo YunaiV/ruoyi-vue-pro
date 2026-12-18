@@ -17,9 +17,9 @@ import java.time.LocalDateTime;
 public interface CrmClueService {
 
     /**
-     * 创建线索
+     * 新增线索
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createClue(@Valid CrmClueSaveReqVO createReqVO);
@@ -48,7 +48,7 @@ public interface CrmClueService {
     void deleteClue(Long id);
 
     /**
-     * 获得线索
+     * 查询线索
      *
      * @param id 编号
      * @return 线索
@@ -56,7 +56,7 @@ public interface CrmClueService {
     CrmClueDO getClue(Long id);
 
     /**
-     * 获得线索分页
+     * 查询线索分页
      *
      * @param pageReqVO 分页查询
      * @param userId    用户编号
@@ -65,7 +65,7 @@ public interface CrmClueService {
     PageResult<CrmClueDO> getCluePage(CrmCluePageReqVO pageReqVO, Long userId);
 
     /**
-     * 线索转移
+     * 转移线索
      *
      * @param reqVO  请求
      * @param userId 用户编号
@@ -73,7 +73,7 @@ public interface CrmClueService {
     void transferClue(CrmClueTransferReqVO reqVO, Long userId);
 
     /**
-     * 线索转化为客户
+     * 转化线索为客户
      *
      * @param id     线索编号
      * @param userId 用户编号
@@ -81,7 +81,7 @@ public interface CrmClueService {
     void transformClue(Long id, Long userId);
 
     /**
-     * 获得分配给我的、待跟进的线索数量
+     * 查询分配给指定用户的、待跟进的线索数量
      *
      * @param userId 用户编号
      * @return 数量

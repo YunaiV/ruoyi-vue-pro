@@ -136,7 +136,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
     // ========== 分镜 ==========
 
     @Override
-    public List<AiDramaStoryboardDO> getStoryboardList(Long projectId) {
+    public List<AiDramaStoryboardDO> getStoryboardListByProjectId(Long projectId) {
         return storyboardMapper.selectListByProjectId(projectId);
     }
 
@@ -495,7 +495,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         // 1. 不使用起始帧、或连续多镜段：依次尝试 参考图 + 参考音频 + 参考视频、去掉参考音频、再去掉参考视频；
         // 单镜使用起始帧时不带，各平台的首帧都不能与参考素材混用
         if (firstFrameUrl == null || multiShot) {
-            Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterList(project.getId()),
+            Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterListByProjectId(project.getId()),
                     AiDramaCharacterDO::getId);
             Map<String, Set<String>> images = new LinkedHashMap<>();
             if (firstFrameUrl != null) {
@@ -719,7 +719,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
      */
     private Map<String, Set<String>> getReferenceAudios(AiDramaStoryboardDO storyboard, AiDramaProjectDO project,
                                                         Map<Long, AiDramaCharacterDO> characterMap) {
-        List<AiDramaAudioDO> projectAudios = assetService.getAudioList(project.getId());
+        List<AiDramaAudioDO> projectAudios = assetService.getAudioListByProjectId(project.getId());
         Map<String, Set<String>> audios = new LinkedHashMap<>();
         // 1. 每个发言角色的选用样音
         Map<Long, AiDramaAudioDO> audioMap = convertMap(projectAudios, AiDramaAudioDO::getId);
@@ -830,7 +830,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
                     ObjUtil.equals(prop.getProjectId(), projectId) && prop.getParentId() == null
                             && ObjUtil.equals(prop.getKind(), AiDramaVisualAssetKindEnum.PROP.getType()));
         }
-        return filterList(assetService.getPropList(projectId), prop -> prop.getReferenceImages() != null
+        return filterList(assetService.getPropListByProjectId(projectId), prop -> prop.getReferenceImages() != null
                 && CollUtil.contains(prop.getReferenceImages().getShotNumbers(), storyboard.getSceneNo()));
     }
 
@@ -863,7 +863,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
                 && StrUtil.isNotBlank(continuity.getManualStartFrame().getUrl())) {
             return continuity.getManualStartFrame().getUrl();
         }
-        AiDramaVisualAssetDO frame = assetService.getStoryboardFrame(storyboard.getId());
+        AiDramaVisualAssetDO frame = assetService.getStoryboardFrameByStoryboardId(storyboard.getId());
         return isCurrentFrame(frame, storyboard, project) ? frame.getImageUrl() : null;
     }
 
@@ -884,7 +884,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
             parts.add("镜头：" + StrUtil.join(" ", StrUtil.emptyIfNull(storyboard.getShotType()),
                     StrUtil.emptyIfNull(storyboard.getCameraMove())).trim());
         }
-        Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterList(project.getId()),
+        Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterListByProjectId(project.getId()),
                 AiDramaCharacterDO::getId);
         // 场景
         AiDramaLocationDO location = getStoryboardLocation(storyboard, project);
@@ -1351,7 +1351,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         // 2. 逐个提交：已有可用的关键帧、关键帧出图中、镜头视频生成中的跳过；输入已修改的关键帧重新生成
         int count = 0;
         for (AiDramaStoryboardDO storyboard : storyboards) {
-            AiDramaVisualAssetDO frame = assetService.getStoryboardFrame(storyboard.getId());
+            AiDramaVisualAssetDO frame = assetService.getStoryboardFrameByStoryboardId(storyboard.getId());
             if (AiDramaStatusEnum.isRunning(storyboard.getVideoStatus()) || (frame != null
                     && (AiDramaStatusEnum.isRunning(frame.getStatus()) || isCurrentFrame(frame, storyboard, project)))) {
                 continue;
@@ -1368,7 +1368,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
     private void generateStoryboardFrame(AiDramaStoryboardDO storyboard, AiDramaProjectDO project, Long modelId,
                                          String revisePrompt) {
         // 1. 修正构图时需要已有关键帧
-        AiDramaVisualAssetDO frame = assetService.getStoryboardFrame(storyboard.getId());
+        AiDramaVisualAssetDO frame = assetService.getStoryboardFrameByStoryboardId(storyboard.getId());
         String previousImageUrl = frame != null ? StrUtil.emptyToNull(frame.getImageUrl()) : null;
         boolean revise = StrUtil.isNotBlank(revisePrompt);
         if (revise && previousImageUrl == null) {
@@ -1415,7 +1415,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         List<String> referenceUrls = new ArrayList<>();
         AiDramaStoryboardDO.Continuity continuity = storyboard.getContinuity();
         if (continuity == null || ObjUtil.notEqual(continuity.getKeyframeReferenceMode(), KEYFRAME_REFERENCE_MODE_TEXT_ONLY)) {
-            Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterList(project.getId()),
+            Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterListByProjectId(project.getId()),
                     AiDramaCharacterDO::getId);
             referenceUrls.addAll(getReferenceImages(storyboard, project, characterMap, true).keySet());
         }
@@ -1550,9 +1550,9 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         AiDramaProjectDO project = projectService.validateProjectExists(storyboard.getProjectId());
 
         // 2.1 发言角色：与生成镜头视频时的识别一致
-        Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterList(project.getId()),
+        Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterListByProjectId(project.getId()),
                 AiDramaCharacterDO::getId);
-        Map<Long, AiDramaAudioDO> audioMap = convertMap(assetService.getAudioList(project.getId()), AiDramaAudioDO::getId);
+        Map<Long, AiDramaAudioDO> audioMap = convertMap(assetService.getAudioListByProjectId(project.getId()), AiDramaAudioDO::getId);
         List<AiDramaStoryboardVoiceRespVO.Speaker> speakers = convertList(getSpeakerIds(storyboard, characterMap), speakerId -> {
             AiDramaCharacterDO character = characterMap.get(speakerId);
             AiDramaAudioDO audio = character.getSampleAudioId() != null ? audioMap.get(character.getSampleAudioId()) : null;
@@ -1576,7 +1576,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         validateVideoNotRunning(storyboard);
         // 1.2 校验发言角色：本项目的角色
         List<Long> characterIds = CollUtil.distinct(CollUtil.emptyIfNull(reqVO.getCharacterIds()));
-        if (!convertSet(assetService.getCharacterList(storyboard.getProjectId()), AiDramaCharacterDO::getId)
+        if (!convertSet(assetService.getCharacterListByProjectId(storyboard.getProjectId()), AiDramaCharacterDO::getId)
                 .containsAll(characterIds)) {
             throw exception(DRAMA_CHARACTER_NOT_EXISTS);
         }

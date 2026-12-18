@@ -166,6 +166,7 @@ public class FmsHomeServiceImpl implements FmsHomeService {
      *
      * @param accountSetId 账套编号
      * @param month 会计期间
+     * @param indicators 已启用的首页财务指标
      * @param userId 当前用户编号
      * @return 首页财务指标趋势
      */

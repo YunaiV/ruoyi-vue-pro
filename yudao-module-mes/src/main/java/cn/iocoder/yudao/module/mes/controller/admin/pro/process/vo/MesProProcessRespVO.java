@@ -21,7 +21,7 @@ public class MesProProcessRespVO {
     @Schema(description = "工艺要求", example = "按照图纸尺寸进行切割")
     private String attention;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "金属板材下料")

@@ -329,7 +329,7 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
         purchaseOrderService.deletePurchaseOrderList(Collections.singletonList(1L));
         // 断言：删除订单和订单项
         verify(purchaseOrderMapper).deleteById(1L);
-        verify(purchaseOrderItemMapper).deleteByOrderId(1L);
+        verify(purchaseOrderItemMapper).deleteListByOrderId(1L);
     }
 
     @Test

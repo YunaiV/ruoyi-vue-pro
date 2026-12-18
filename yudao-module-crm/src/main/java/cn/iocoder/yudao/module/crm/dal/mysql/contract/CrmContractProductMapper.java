@@ -19,7 +19,7 @@ public interface CrmContractProductMapper extends BaseMapperX<CrmContractProduct
         return selectList(CrmContractProductDO::getContractId, contractId);
     }
 
-    default int deleteByContractId(Long contractId) {
+    default int deleteListByContractId(Long contractId) {
         return delete(CrmContractProductDO::getContractId, contractId);
     }
 

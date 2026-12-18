@@ -46,7 +46,7 @@ public class AppPointActivityController {
     private ProductSpuApi productSpuApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得积分商城活动分页")
+    @Operation(summary = "查询积分商城活动分页")
     @PermitAll
     public CommonResult<PageResult<AppPointActivityRespVO>> getPointActivityPage(AppPointActivityPageReqVO pageReqVO) {
         // 1. 查询满足当前阶段的活动
@@ -62,7 +62,7 @@ public class AppPointActivityController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得积分商城活动明细")
+    @Operation(summary = "查询积分商城活动详情")
     @Parameter(name = "id", description = "活动编号", required = true, example = "1024")
     @PermitAll
     public CommonResult<AppPointActivityDetailRespVO> getPointActivity(@RequestParam("id") Long id) {
@@ -84,7 +84,7 @@ public class AppPointActivityController {
     }
 
     @GetMapping("/list-by-ids")
-    @Operation(summary = "获得积分商城活动列表，基于活动编号数组")
+    @Operation(summary = "查询指定编号的积分商城活动列表")
     @Parameter(name = "ids", description = "活动编号数组", required = true, example = "[1024, 1025]")
     @PermitAll
     public CommonResult<List<AppPointActivityRespVO>> getCombinationActivityListByIds(@RequestParam("ids") List<Long> ids) {

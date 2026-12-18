@@ -335,24 +335,26 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
         ImFriendRequestDO one = new ImFriendRequestDO();
         one.setId(1L);
         when(friendRequestMapper.selectById(99L)).thenReturn(cursor);
-        when(friendRequestMapper.selectMyList(1L, updateTime, 99L, 20))
+        when(friendRequestMapper.selectListByUserId(1L, updateTime, 99L, 20))
                 .thenReturn(Collections.singletonList(one));
 
         // 调用
         List<ImFriendRequestDO> result = friendRequestService.getMyFriendRequestList(1L, 99L, 20);
         // 断言：返回 Mapper 查到的列表，cursor 由 Service 查询后传给 Mapper
         assertEquals(1, result.size());
-        verify(friendRequestMapper).selectMyList(1L, updateTime, 99L, 20);
+        verify(friendRequestMapper).selectListByUserId(1L, updateTime, 99L, 20);
     }
 
     @Test
     public void testGetMyFriendRequestList_cursorNotExists() {
-        // 准备：cursor 不存在
+        // mock 方法（游标记录不存在）
         when(friendRequestMapper.selectById(99L)).thenReturn(null);
 
-        // 调用 + 断言：返回空列表
-        assertTrue(friendRequestService.getMyFriendRequestList(1L, 99L, 20).isEmpty());
-        verify(friendRequestMapper, never()).selectMyList(anyLong(), any(), anyLong(), anyInt());
+        // 调用
+        List<ImFriendRequestDO> result = friendRequestService.getMyFriendRequestList(1L, 99L, 20);
+        // 断言：返回空列表，不再按游标查询
+        assertTrue(result.isEmpty());
+        verify(friendRequestMapper, never()).selectListByUserId(anyLong(), any(), anyLong(), anyInt());
     }
 
 }

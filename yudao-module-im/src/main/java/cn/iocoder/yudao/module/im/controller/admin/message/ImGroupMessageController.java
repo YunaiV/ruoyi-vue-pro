@@ -38,8 +38,8 @@ public class ImGroupMessageController {
     }
 
     @GetMapping("/pull")
-    @Operation(summary = "拉取群聊消息（增量）")
-    @Parameter(name = "minId", description = "最小消息 id", required = true, example = "0")
+    @Operation(summary = "增量拉取群聊消息")
+    @Parameter(name = "minId", description = "最小消息编号", required = true, example = "0")
     @Parameter(name = "size", description = "拉取数量", required = true, example = "100")
     public CommonResult<List<ImGroupMessageRespVO>> pullGroupMessageList(
             @RequestParam("minId") Long minId,
@@ -67,7 +67,7 @@ public class ImGroupMessageController {
     }
 
     @GetMapping("/get-read-user-ids")
-    @Operation(summary = "获取群消息已读用户列表")
+    @Operation(summary = "查询群聊消息已读用户列表")
     @Parameter(name = "groupId", description = "群编号", required = true, example = "1")
     @Parameter(name = "messageId", description = "消息编号", required = true, example = "1")
     public CommonResult<List<Long>> getGroupReadUserIds(@RequestParam("groupId") Long groupId,
@@ -76,7 +76,7 @@ public class ImGroupMessageController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "查询群聊历史消息")
+    @Operation(summary = "查询群聊历史消息列表")
     public CommonResult<List<ImGroupMessageRespVO>> getGroupMessageList(@Valid ImGroupMessageListReqVO reqVO) {
         List<ImGroupMessageDO> messages = groupMessageService.getGroupMessageList(getLoginUserId(), reqVO);
         return success(BeanUtils.toBean(messages, ImGroupMessageRespVO.class));

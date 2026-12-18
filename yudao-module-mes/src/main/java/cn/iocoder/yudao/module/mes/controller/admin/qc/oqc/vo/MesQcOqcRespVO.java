@@ -30,7 +30,7 @@ public class MesQcOqcRespVO {
 
     // ========== 来源单据 ==========
 
-    @Schema(description = "来源单据类型", example = "118")
+    @Schema(description = "来源单据类型，参见 MesQcSourceDocTypeEnum 枚举", example = "118")
     private Integer sourceDocType;
 
     @Schema(description = "来源单据 ID", example = "200")
@@ -120,7 +120,7 @@ public class MesQcOqcRespVO {
 
     // ========== 检验 ==========
 
-    @Schema(description = "检测结果", example = "1")
+    @Schema(description = "检测结果，参见 MesQcCheckResultEnum 枚举", example = "1")
     @ExcelProperty("检测结果")
     private Integer checkResult;
 
@@ -139,7 +139,7 @@ public class MesQcOqcRespVO {
     @ExcelProperty("检测人员")
     private String inspectorNickname;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesQcStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

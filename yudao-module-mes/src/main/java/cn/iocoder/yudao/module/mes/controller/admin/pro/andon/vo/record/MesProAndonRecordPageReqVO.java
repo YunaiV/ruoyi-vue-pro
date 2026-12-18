@@ -22,7 +22,7 @@ public class MesProAndonRecordPageReqVO extends PageParam {
     @Schema(description = "处置人编号", example = "1")
     private Long handlerUserId;
 
-    @Schema(description = "处置状态", example = "0")
+    @Schema(description = "处置状态，参见 MesProAndonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "创建时间")

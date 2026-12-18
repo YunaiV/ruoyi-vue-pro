@@ -51,7 +51,7 @@ public class MesMdWorkstationRespVO {
     @Schema(description = "库位编号", example = "1")
     private Long areaId;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

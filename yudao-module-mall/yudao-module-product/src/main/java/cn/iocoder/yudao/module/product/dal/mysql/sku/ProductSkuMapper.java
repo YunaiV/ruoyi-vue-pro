@@ -33,7 +33,7 @@ public interface ProductSkuMapper extends BaseMapperX<ProductSkuDO> {
         return selectList(ProductSkuDO::getSpuId, spuId);
     }
 
-    default List<ProductSkuDO> selectListBySpuId(Collection<Long> spuIds) {
+    default List<ProductSkuDO> selectListBySpuIds(Collection<Long> spuIds) {
         return selectList(ProductSkuDO::getSpuId, spuIds);
     }
 

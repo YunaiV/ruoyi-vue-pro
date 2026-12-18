@@ -41,7 +41,7 @@ public interface PmsKnowledgeDocumentShareService {
     void closeShare(Long documentId, Long userId);
 
     /**
-     * 获得文档处于开启状态的分享
+     * 查询文档处于开启状态的分享
      *
      * @param documentId 文档编号
      * @return 分享信息
@@ -49,7 +49,7 @@ public interface PmsKnowledgeDocumentShareService {
     PmsKnowledgeDocumentShareDO getActiveDocumentShare(Long documentId);
 
     /**
-     * 获得文档处于开启状态的分享，校验当前用户有读取权限
+     * 查询文档处于开启状态的分享，校验当前用户有读取权限
      *
      * @param documentId 文档编号
      * @param userId 用户编号
@@ -58,7 +58,7 @@ public interface PmsKnowledgeDocumentShareService {
     PmsKnowledgeDocumentShareDO getActiveDocumentShare(Long documentId, Long userId);
 
     /**
-     * 通过分享令牌获得正常状态的文档
+     * 按分享令牌查询正常状态的文档
      *
      * @param token 分享令牌
      * @return 文档

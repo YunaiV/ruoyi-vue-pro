@@ -24,7 +24,7 @@ public class MesMdItemTypeSaveReqVO {
     @NotEmpty(message = "分类名称不能为空")
     private String name;
 
-    @Schema(description = "物料/产品标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "ITEM")
+    @Schema(description = "物料/产品标识，参见 MesMdItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "ITEM")
     @NotEmpty(message = "物料/产品标识不能为空")
     private String itemOrProduct;
 
@@ -32,11 +32,11 @@ public class MesMdItemTypeSaveReqVO {
     @NotNull(message = "显示排序不能为空")
     private Integer sort;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")
     private String remark;
 
-    }
+}

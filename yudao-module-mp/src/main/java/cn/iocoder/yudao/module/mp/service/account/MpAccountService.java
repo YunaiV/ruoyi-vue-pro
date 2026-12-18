@@ -25,7 +25,7 @@ public interface MpAccountService {
     void initLocalCache();
 
     /**
-     * 创建公众号账号
+     * 新增公众号账号
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -47,7 +47,7 @@ public interface MpAccountService {
     void deleteAccount(Long id);
 
     /**
-     * 获得公众号账号
+     * 查询公众号账号
      *
      * @param id 编号
      * @return 公众号账号
@@ -55,7 +55,7 @@ public interface MpAccountService {
     MpAccountDO getAccount(Long id);
 
     /**
-     * 获得公众号账号。若不存在，则抛出业务异常
+     * 查询公众号账号，不存在时抛出业务异常
      *
      * @param id 编号
      * @return 公众号账号
@@ -69,7 +69,7 @@ public interface MpAccountService {
     }
 
     /**
-     * 从缓存中，获得公众号账号
+     * 从缓存中查询公众号账号
      *
      * @param appId 微信公众号 appId
      * @return 公众号账号
@@ -77,7 +77,7 @@ public interface MpAccountService {
     MpAccountDO getAccountFromCache(String appId);
 
     /**
-     * 获得公众号账号分页
+     * 查询公众号账号分页
      *
      * @param pageReqVO 分页查询
      * @return 公众号账号分页
@@ -85,7 +85,7 @@ public interface MpAccountService {
     PageResult<MpAccountDO> getAccountPage(MpAccountPageReqVO pageReqVO);
 
     /**
-     * 获得公众号账号列表
+     * 查询全部公众号账号列表
      *
      * @return 公众号账号列表
      */

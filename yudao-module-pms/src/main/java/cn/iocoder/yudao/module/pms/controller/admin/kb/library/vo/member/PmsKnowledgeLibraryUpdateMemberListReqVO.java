@@ -34,7 +34,7 @@ public class PmsKnowledgeLibraryUpdateMemberListReqVO {
         @Schema(description = "部门编号", example = "100")
         private Long deptId;
 
-        @Schema(description = "成员等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "成员等级，参见 PmsKnowledgeLibraryMemberLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         @NotNull(message = "成员等级不能为空")
         @InEnum(PmsKnowledgeLibraryMemberLevelEnum.class)
         private Integer level;

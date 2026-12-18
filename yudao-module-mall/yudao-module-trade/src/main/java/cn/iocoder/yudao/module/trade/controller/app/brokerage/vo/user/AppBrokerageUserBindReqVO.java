@@ -5,7 +5,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotNull;
 
-@Schema(description = "应用 App - 绑定推广员 Request VO")
+@Schema(description = "用户 App - 绑定推广员 Request VO")
 @Data
 public class AppBrokerageUserBindReqVO {
 

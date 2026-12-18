@@ -23,7 +23,7 @@ public class CrmContractTransferReqVO {
     @NotNull(message = "新负责人的用户编号不能为空")
     private Long newOwnerUserId;
 
-    @Schema(description = "老负责人加入团队后的权限级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "老负责人加入团队后的权限级别，参见 CrmPermissionLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @InEnum(value = CrmPermissionLevelEnum.class)
     private Integer oldOwnerPermissionLevel;
 

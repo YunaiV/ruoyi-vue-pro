@@ -22,7 +22,7 @@ public class MesDvCheckPlanPageReqVO extends PageParam {
     @Schema(description = "方案类型", example = "1")
     private Integer type;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesDvCheckPlanStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "创建时间")

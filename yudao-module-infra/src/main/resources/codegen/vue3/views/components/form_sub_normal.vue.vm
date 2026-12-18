@@ -7,11 +7,46 @@
 #if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
-#if ( $subTable.subJoinMany )
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+## 只导入实际用到的字典常量与字典选项方法：与下方字段的渲染规则一致，避免生成未使用的导入
+#set ($useIntDictOptions = false)
+#set ($useStrDictOptions = false)
+#set ($useBoolDictOptions = false)
+#set ($useDictOptions = false)
+#foreach ($column in $subColumns)
+#if (($column.createOperation || $column.updateOperation) && $column.id != $subJoinColumn.id && ($column.htmlType == "select" || $column.htmlType == "checkbox" || $column.htmlType == "radio") && "" != $column.dictType)
+#if ($codegenHelper.isLongCollection($column) || $column.javaType == "String")
+#set ($useStrDictOptions = true)
+#elseif ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short")
+#set ($useIntDictOptions = true)
+#elseif ($column.javaType == "Boolean")
+#set ($useBoolDictOptions = true)
 #else
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+## 其它 Java 类型：下方渲染时使用默认的 getDictOptions
+#set ($useDictOptions = true)
+#end
+#end
+#end
+#set ($dictMethods = [])
+#if ($useIntDictOptions)
+#set ($ignored = $dictMethods.add("getIntDictOptions"))
+#end
+#if ($useStrDictOptions)
+#set ($ignored = $dictMethods.add("getStringDictOptions"))
+#end
+#if ($useBoolDictOptions)
+#set ($ignored = $dictMethods.add("getBoolDictOptions"))
+#end
+#if ($useDictOptions)
+#set ($ignored = $dictMethods.add("getDictOptions"))
+#end
+#if (!$dictMethods.isEmpty())
+import { DICT_TYPE } from '@/utils/constants'
+import { #foreach ($dictMethod in $dictMethods)$dictMethod#if ($foreach.hasNext), #end#end } from '@/utils/dict'
+#end
+#if ( $subTable.subJoinMany )
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '@/api/${frontModuleName}/${frontBusinessName}'
+#else
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #end
 
 const formLoading = ref(false)
@@ -123,11 +158,11 @@ defineExpose({ load, validate, getData })
         #set ($comment = $column.columnComment)
         #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
         #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
             #set ($dictMethod = "getIntDictOptions")
         #elseif ($javaType == "String")
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Boolean")
             #set ($dictMethod = "getBoolDictOptions")
         #end
@@ -144,7 +179,7 @@ defineExpose({ load, validate, getData })
       <el-table-column label="${comment}" min-width="200">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.${javaField}`" :rules="formRules.${javaField}" class="mb-0px!">
-            <UploadImg v-model="row.${javaField}" />
+            <ImageUpload v-model="row.${javaField}" />
           </el-form-item>
         </template>
       </el-table-column>
@@ -152,7 +187,7 @@ defineExpose({ load, validate, getData })
       <el-table-column label="${comment}" min-width="200">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.${javaField}`" :rules="formRules.${javaField}" class="mb-0px!">
-            <UploadFile v-model="row.${javaField}" />
+            <FileUpload v-model="row.${javaField}" />
           </el-form-item>
         </template>
       </el-table-column>
@@ -273,11 +308,11 @@ defineExpose({ load, validate, getData })
       #set ($comment = $column.columnComment)
       #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
       #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-        #set ($dictMethod = "getStrDictOptions")
+        #set ($dictMethod = "getStringDictOptions")
       #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
         #set ($dictMethod = "getIntDictOptions")
       #elseif ($javaType == "String")
-          #set ($dictMethod = "getStrDictOptions")
+          #set ($dictMethod = "getStringDictOptions")
       #elseif ($javaType == "Boolean")
           #set ($dictMethod = "getBoolDictOptions")
       #end
@@ -288,11 +323,11 @@ defineExpose({ load, validate, getData })
     </el-form-item>
       #elseif($column.htmlType == "imageUpload")## 图片上传
     <el-form-item label="${comment}" prop="${javaField}">
-      <UploadImg v-model="formData.${javaField}" />
+      <ImageUpload v-model="formData.${javaField}" />
     </el-form-item>
       #elseif($column.htmlType == "fileUpload")## 文件上传
     <el-form-item label="${comment}" prop="${javaField}">
-      <UploadFile v-model="formData.${javaField}" />
+      <FileUpload v-model="formData.${javaField}" />
     </el-form-item>
       #elseif($column.htmlType == "editor")## 文本编辑器
     <el-form-item label="${comment}" prop="${javaField}">

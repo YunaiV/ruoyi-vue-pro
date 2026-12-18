@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 public interface ErpPurchaseStatisticsService {
 
     /**
-     * 获得采购金额
+     * 查询采购金额
      *
      * 计算逻辑：采购入库的金额 - 采购退货的金额
      *

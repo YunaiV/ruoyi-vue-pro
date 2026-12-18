@@ -16,7 +16,7 @@ public class IotDeviceGroupSaveReqVO {
     @NotEmpty(message = "分组名字不能为空")
     private String name;
 
-    @Schema(description = "分组状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分组状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "分组状态不能为空")
     private Integer status;
 

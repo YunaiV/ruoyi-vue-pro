@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesMdItemService {
 
     /**
-     * 创建物料产品
+     * 新增物料产品
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -52,7 +52,7 @@ public interface MesMdItemService {
     void deleteItem(Long id);
 
     /**
-     * 获得物料产品
+     * 查询物料产品
      *
      * @param id 编号
      * @return 物料产品
@@ -76,7 +76,7 @@ public interface MesMdItemService {
     MesMdItemDO validateItemExistsAndEnable(Long id);
 
     /**
-     * 获得物料产品分页
+     * 查询物料产品分页
      *
      * @param pageReqVO 分页查询
      * @return 物料产品分页
@@ -84,7 +84,7 @@ public interface MesMdItemService {
     PageResult<MesMdItemDO> getItemPage(MesMdItemPageReqVO pageReqVO);
 
     /**
-     * 获得物料产品列表
+     * 按编号查询物料产品列表
      *
      * @param ids 编号数组
      * @return 物料产品列表
@@ -92,7 +92,7 @@ public interface MesMdItemService {
     List<MesMdItemDO> getItemList(Collection<Long> ids);
 
     /**
-     * 获得物料产品 Map
+     * 查询指定编号的物料产品 Map
      *
      * @param ids 编号数组
      * @return 物料产品 Map
@@ -102,7 +102,7 @@ public interface MesMdItemService {
     }
 
     /**
-     * 基于物料分类编号，获得物料数量
+     * 查询指定物料分类的物料数量
      *
      * @param itemTypeId 物料分类编号
      * @return 物料数量
@@ -119,7 +119,7 @@ public interface MesMdItemService {
     MesMdItemImportRespVO importItemList(List<MesMdItemImportExcelVO> importItems, boolean updateSupport);
 
     /**
-     * 基于计量单位编号，获得物料数量
+     * 查询指定计量单位的物料数量
      *
      * @param unitMeasureId 计量单位编号
      * @return 物料数量

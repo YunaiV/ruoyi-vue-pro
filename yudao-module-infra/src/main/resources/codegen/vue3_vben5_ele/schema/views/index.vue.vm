@@ -2,12 +2,18 @@
 <!-- ${table.classComment}#if ($table.templateType == 2)树表页#{else}列表页#end -->
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { ${respVOType} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { ref } from 'vue';
 
 import {#if ($table.templateType != 2 && $deleteBatchEnable) confirm,#end Page, useVbenModal } from '@vben/common-ui';
-import { downloadFileFromBlobPart#if ($table.templateType != 2 && $deleteBatchEnable), isEmpty#end } from '@vben/utils';
+#if ($exportEnable && $table.templateType != 2 && $deleteBatchEnable)
+import { download, isEmpty } from '@vben/utils';
+#elseif ($exportEnable)
+import { download } from '@vben/utils';
+#elseif ($table.templateType != 2 && $deleteBatchEnable)
+import { isEmpty } from '@vben/utils';
+#end
 
 import { ElLoading, ElMessage#if ($table.templateType == 11 || $table.templateType == 12), ElTabs, ElTabPane#end } from 'element-plus';
 
@@ -15,17 +21,21 @@ import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 #if (${table.templateType} == 2)## 树表接口
 import {
   delete${simpleClassName},
+#if ($exportEnable)
   export${simpleClassName},
+#end
   get${simpleClassName}List,
-} from '#/api/${table.moduleName}/${table.businessName}';
+} from '#/api/${frontModuleName}/${frontBusinessName}';
 #else## 标准表接口
 import {
   delete${simpleClassName},#if ($deleteBatchEnable)
 
   delete${simpleClassName}List,#end
+#if ($exportEnable)
   export${simpleClassName},
+#end
   get${simpleClassName}Page,
-} from '#/api/${table.moduleName}/${table.businessName}';
+} from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #if ($importEnable)
 import ${simpleClassName}Import from './modules/import-form.vue';
@@ -141,12 +151,14 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id#if ($voType == 20)!#end);
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} */
 async function handleExport() {
   const data = await export${simpleClassName}(await gridApi.formApi.getValues());
-  downloadFileFromBlobPart({ fileName: '${table.classComment}.xls', source: data });
+  download.excel(data, '${table.classComment}.xls');
 }
+#end
 #if ($importEnable)
 
 /** 导入${table.classComment} */
@@ -286,6 +298,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               onClick: handleImport,
             },
 #end
+#if ($exportEnable)
             {
               label: $t('ui.actionTitle.export'),
               type: 'primary',
@@ -293,6 +306,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['${table.moduleName}:${simpleClassName_strikeCase}:export'],
               onClick: handleExport,
             },
+#end
             #if ($table.templateType != 2 && $deleteBatchEnable)
             {
               label: $t('ui.actionTitle.deleteBatch'),

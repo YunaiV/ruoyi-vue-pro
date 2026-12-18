@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.qc.indicatorresult.MesQcIndica
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * MES 检验结果记录 Mapper
+ * MES 检验结果 Mapper
  *
  * @author 芋道源码
  */

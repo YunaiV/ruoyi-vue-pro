@@ -22,7 +22,7 @@ public interface FmsClosingTemplateService {
     void initializeClosingTemplates(Long accountSetId, Long userId);
 
     /**
-     * 获得结账模板列表
+     * 查询结账模板列表
      *
      * @param accountSetId 账套编号
      * @param userId 用户编号
@@ -31,7 +31,7 @@ public interface FmsClosingTemplateService {
     List<FmsClosingTemplateRespVO> getClosingTemplateList(Long accountSetId, Long userId);
 
     /**
-     * 获得引用指定科目的结账模板数量
+     * 查询引用指定科目的结账模板数量
      *
      * @param accountSetId 账套编号
      * @param subjectIds 科目编号集合
@@ -40,7 +40,7 @@ public interface FmsClosingTemplateService {
     Long getClosingTemplateCountBySubjectIds(Long accountSetId, Collection<Long> subjectIds);
 
     /**
-     * 创建结账模板
+     * 新增结账模板
      *
      * @param createReqVO 创建信息
      * @param userId 用户编号

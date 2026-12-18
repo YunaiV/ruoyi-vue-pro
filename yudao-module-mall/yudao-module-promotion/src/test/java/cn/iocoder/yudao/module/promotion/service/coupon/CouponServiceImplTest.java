@@ -62,7 +62,7 @@ public class CouponServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         couponService.deleteCoupon(dbCoupon.getId());
-        // 断言：优惠劵被删除，模板领取数量 -1
+        // 断言：优惠券被删除，模板领取数量 -1
         assertNull(couponMapper.selectById(dbCoupon.getId()));
         assertEquals(4, couponTemplateMapper.selectById(dbTemplate.getId()).getTakeCount());
     }
@@ -79,7 +79,7 @@ public class CouponServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         couponService.deleteCoupon(dbCoupon.getId());
-        // 断言：优惠劵被删除，已删除模板的领取数量不变
+        // 断言：优惠券被删除，已删除模板的领取数量不变
         assertNull(couponMapper.selectById(dbCoupon.getId()));
         assertEquals(5, selectTemplateTakeCount(dbTemplate.getId()));
     }
@@ -93,7 +93,7 @@ public class CouponServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         couponService.deleteCoupon(dbCoupon.getId());
-        // 断言：优惠劵被删除
+        // 断言：优惠券被删除
         assertNull(couponMapper.selectById(dbCoupon.getId()));
     }
 
@@ -106,9 +106,9 @@ public class CouponServiceImplTest extends BaseDbUnitTest {
                 .setStatus(CouponStatusEnum.USED.getStatus()));
         couponMapper.insert(dbCoupon);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> couponService.deleteCoupon(dbCoupon.getId()), COUPON_DELETE_FAIL_USED);
-        // 断言：优惠劵未删除，模板领取数量不变
+        // 断言：优惠券未删除，模板领取数量不变
         CouponDO coupon = couponMapper.selectById(dbCoupon.getId());
         assertNotNull(coupon);
         assertEquals(CouponStatusEnum.USED.getStatus(), coupon.getStatus());
@@ -120,7 +120,7 @@ public class CouponServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> couponService.deleteCoupon(id), COUPON_NOT_EXISTS);
     }
 

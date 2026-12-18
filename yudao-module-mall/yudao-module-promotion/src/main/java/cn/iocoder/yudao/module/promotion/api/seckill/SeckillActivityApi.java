@@ -12,18 +12,18 @@ public interface SeckillActivityApi {
     /**
      * 更新秒杀库存（减少）
      *
-     * @param id    活动编号
-     * @param skuId sku 编号
-     * @param count 数量(正数)
+     * @param id    秒杀活动编号
+     * @param skuId SKU 编号
+     * @param count 数量（正数）
      */
     void updateSeckillStockDecr(Long id, Long skuId, Integer count);
 
     /**
      * 更新秒杀库存（增加）
      *
-     * @param id    活动编号
-     * @param skuId sku 编号
-     * @param count 数量(正数)
+     * @param id    秒杀活动编号
+     * @param skuId SKU 编号
+     * @param count 数量（正数）
      */
     void updateSeckillStockIncr(Long id, Long skuId, Integer count);
 
@@ -32,7 +32,7 @@ public interface SeckillActivityApi {
      *
      * 如果校验失败，则抛出业务异常
      *
-     * @param activityId 活动编号
+     * @param activityId 秒杀活动编号
      * @param skuId      SKU 编号
      * @param count      数量
      * @return 秒杀信息

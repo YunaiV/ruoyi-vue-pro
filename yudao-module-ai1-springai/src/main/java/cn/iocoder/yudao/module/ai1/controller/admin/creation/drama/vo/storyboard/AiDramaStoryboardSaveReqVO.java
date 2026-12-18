@@ -39,7 +39,7 @@ public class AiDramaStoryboardSaveReqVO {
     @Schema(description = "画面描述", example = "空荡站台，列车灯光由远及近")
     private String sceneText;
 
-    @Schema(description = "场景类型", example = "1")
+    @Schema(description = "场景类型，参见 AiDramaSceneTypeEnum 枚举", example = "1")
     @InEnum(AiDramaSceneTypeEnum.class)
     private Integer sceneType;
 

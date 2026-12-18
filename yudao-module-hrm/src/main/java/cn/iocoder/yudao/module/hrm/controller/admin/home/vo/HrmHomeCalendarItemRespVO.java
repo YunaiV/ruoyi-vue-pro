@@ -1,10 +1,14 @@
 package cn.iocoder.yudao.module.hrm.controller.admin.home.vo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+
+import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY;
+
 @Schema(description = "管理后台 - HRM 首页日历事项 Response VO")
 @Data
 public class HrmHomeCalendarItemRespVO {
@@ -24,7 +28,8 @@ public class HrmHomeCalendarItemRespVO {
     @Schema(description = "关联业务编号")
     private Long typeId;
 
-    @Schema(description = "事项日期", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "事项日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-09-07")
+    @JsonFormat(pattern = FORMAT_YEAR_MONTH_DAY)
     private LocalDate date;
 
     @Schema(description = "事项时间")

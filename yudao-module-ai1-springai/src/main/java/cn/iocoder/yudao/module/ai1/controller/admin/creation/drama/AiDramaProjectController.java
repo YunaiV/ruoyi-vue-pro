@@ -59,13 +59,13 @@ public class AiDramaProjectController {
     // ================ 我的项目 ================
 
     @PostMapping("/create")
-    @Operation(summary = "创建项目")
+    @Operation(summary = "新增项目")
     public CommonResult<Long> createProject(@Valid @RequestBody AiDramaProjectSaveReqVO createReqVO) {
         return success(projectService.createProject(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/update-my")
-    @Operation(summary = "修改【我的】项目")
+    @Operation(summary = "更新【我的】项目")
     public CommonResult<Boolean> updateProjectMy(@Valid @RequestBody AiDramaProjectSaveReqVO updateReqVO) {
         projectService.updateProjectMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -80,7 +80,7 @@ public class AiDramaProjectController {
     }
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】项目分页")
+    @Operation(summary = "查询【我的】项目分页")
     public CommonResult<PageResult<AiDramaProjectRespVO>> getProjectMyPage(@Validated AiDramaProjectMyPageReqVO pageReqVO) {
         PageResult<AiDramaProjectDO> pageResult = projectService.getProjectMyPage(getLoginUserId(), pageReqVO);
         List<AiDramaProjectRespVO> list = buildProjectList(pageResult.getList());
@@ -89,7 +89,7 @@ public class AiDramaProjectController {
     }
 
     @GetMapping("/get-detail-my")
-    @Operation(summary = "获得【我的】项目详情", description = "包含剧本、资产、分镜，用于工作台")
+    @Operation(summary = "查询【我的】项目详情", description = "包含剧本、资产、分镜，用于工作台")
     @Parameter(name = "id", required = true, description = "项目编号", example = "1024")
     public CommonResult<AiDramaProjectDetailRespVO> getProjectDetailMy(@RequestParam("id") Long id) {
         AiDramaProjectDO project = projectService.validateProjectMy(id, getLoginUserId());
@@ -108,14 +108,14 @@ public class AiDramaProjectController {
     // ================ 短剧市场 ================
 
     @GetMapping("/market-page")
-    @Operation(summary = "获得短剧市场分页", description = "同租户已公开、成片已完成的项目")
+    @Operation(summary = "查询短剧市场分页", description = "同租户已公开、成片已完成的项目")
     public CommonResult<PageResult<AiDramaPublicRespVO>> getProjectMarketPage(@Validated AiDramaProjectPublicPageReqVO pageReqVO) {
         PageResult<AiDramaProjectDO> pageResult = projectService.getProjectPublicPage(pageReqVO);
         return success(new PageResult<>(buildPublicList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/market-detail")
-    @Operation(summary = "获得短剧市场详情", description = "只返回成片、梗概、角色等展示信息")
+    @Operation(summary = "查询短剧市场详情", description = "只返回成片、梗概、角色等展示信息")
     @Parameter(name = "id", required = true, description = "项目编号", example = "1024")
     public CommonResult<AiDramaPublicRespVO> getProjectMarketDetail(@RequestParam("id") Long id) {
         AiDramaProjectDO project = projectService.getProjectPublic(id);
@@ -123,7 +123,7 @@ public class AiDramaProjectController {
         // 梗概、角色（取第 1 个形象选用的图，没有时取参考图）
         AiDramaScriptDO script = scriptService.getScriptByProjectId(id);
         respVO.setOutline(script != null ? script.getOutline() : null);
-        List<AiDramaCharacterDO> characters = assetService.getCharacterList(id);
+        List<AiDramaCharacterDO> characters = assetService.getCharacterListByProjectId(id);
         Map<Long, List<AiDramaCharacterAppearanceDO>> appearanceMap = assetService.getAppearanceMapByCharacterIds(
                 convertList(characters, AiDramaCharacterDO::getId));
         respVO.setCharacters(convertList(characters, character -> {
@@ -138,7 +138,7 @@ public class AiDramaProjectController {
     // ================ 管理 ================
 
     @GetMapping("/page")
-    @Operation(summary = "获得项目分页", description = "用于【短剧制作管理】")
+    @Operation(summary = "查询项目分页", description = "用于【短剧制作管理】")
     @PreAuthorize("@ss.hasPermission('ai1:drama:query')")
     public CommonResult<PageResult<AiDramaProjectRespVO>> getProjectPage(@Validated AiDramaProjectPageReqVO pageReqVO) {
         PageResult<AiDramaProjectDO> pageResult = projectService.getProjectPage(pageReqVO);
@@ -146,7 +146,7 @@ public class AiDramaProjectController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得项目详情", description = "用于【短剧制作管理】只读查看")
+    @Operation(summary = "查询项目详情", description = "用于【短剧制作管理】只读查看")
     @Parameter(name = "id", required = true, description = "项目编号", example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:drama:query')")
     public CommonResult<AiDramaProjectDetailRespVO> getProjectDetail(@RequestParam("id") Long id) {
@@ -154,7 +154,7 @@ public class AiDramaProjectController {
     }
 
     @PutMapping("/update-public")
-    @Operation(summary = "修改项目的公开状态", description = "用于【短剧制作管理】")
+    @Operation(summary = "更新项目的公开状态", description = "用于【短剧制作管理】")
     @PreAuthorize("@ss.hasPermission('ai1:drama:update')")
     public CommonResult<Boolean> updateProjectPublicStatus(@Valid @RequestBody AiDramaProjectUpdatePublicReqVO updateReqVO) {
         projectService.updateProjectPublicStatus(updateReqVO);
@@ -212,14 +212,14 @@ public class AiDramaProjectController {
      */
     private AiDramaProjectDetailRespVO buildProjectDetail(AiDramaProjectDO project) {
         // 1. 角色：带形象、样音
-        List<AiDramaCharacterDO> characters = assetService.getCharacterList(project.getId());
+        List<AiDramaCharacterDO> characters = assetService.getCharacterListByProjectId(project.getId());
         Map<Long, List<AiDramaCharacterAppearanceDO>> appearanceMap = assetService.getAppearanceMapByCharacterIds(
                 convertList(characters, AiDramaCharacterDO::getId));
         Map<Long, List<AiDramaAudioDO>> audioMap = assetService.getAudioMapByProjectId(project.getId());
         // 1.2 剧本、分镜：分镜只取当前剧本版本的；历史版本的分镜保留，不展示
         AiDramaScriptDO script = scriptService.getScriptByProjectId(project.getId());
         Long scriptId = script != null ? script.getId() : null;
-        List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardList(project.getId());
+        List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardListByProjectId(project.getId());
         // 1.3 成片是否需要重新合成：按项目全部版本的分镜判断（成片可能使用旧版本剧本的镜头）
         String composeStaleReason = projectService.getComposeStaleReason(project, storyboards, scriptId);
         AiDramaProjectRespVO projectVO = CollUtil.getFirst(buildProjectList(Collections.singletonList(project)))
@@ -234,11 +234,11 @@ public class AiDramaProjectController {
                                 AiDramaAppearanceRespVO.class))
                         .setAudios(BeanUtils.toBean(audioMap.getOrDefault(character.getId(), Collections.emptyList()),
                                 AiDramaAudioRespVO.class))))
-                .setLocations(BeanUtils.toBean(assetService.getLocationList(project.getId()), AiDramaLocationRespVO.class))
-                .setVisualAssets(BeanUtils.toBean(assetService.getVisualAssetList(project.getId()), AiDramaVisualAssetRespVO.class))
-                .setAudios(BeanUtils.toBean(filterList(assetService.getAudioList(project.getId()), audio ->
+                .setLocations(BeanUtils.toBean(assetService.getLocationListByProjectId(project.getId()), AiDramaLocationRespVO.class))
+                .setVisualAssets(BeanUtils.toBean(assetService.getVisualAssetListByProjectId(project.getId()), AiDramaVisualAssetRespVO.class))
+                .setAudios(BeanUtils.toBean(filterList(assetService.getAudioListByProjectId(project.getId()), audio ->
                         audio.getCharacterId() == null), AiDramaAudioRespVO.class))
-                .setMotionReferences(BeanUtils.toBean(assetService.getMotionReferenceList(project.getId()),
+                .setMotionReferences(BeanUtils.toBean(assetService.getMotionReferenceListByProjectId(project.getId()),
                         AiDramaMotionReferenceRespVO.class))
                 .setStoryboards(BeanUtils.toBean(filterList(storyboards,
                         storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)), AiDramaStoryboardRespVO.class));

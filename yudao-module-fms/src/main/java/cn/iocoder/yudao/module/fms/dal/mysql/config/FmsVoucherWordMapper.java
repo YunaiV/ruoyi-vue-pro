@@ -27,11 +27,23 @@ public interface FmsVoucherWordMapper extends BaseMapperX<FmsVoucherWordDO> {
                 FmsVoucherWordDO::getName, name);
     }
 
+    /**
+     * 查询账套的默认凭证字，存在多条时取第一条
+     *
+     * @param accountSetId 账套编号
+     * @return 默认凭证字
+     */
     default FmsVoucherWordDO selectDefaultByAccountSetId(Long accountSetId) {
         return selectFirstOne(FmsVoucherWordDO::getAccountSetId, accountSetId,
                 FmsVoucherWordDO::getDefaultStatus, true);
     }
 
+    /**
+     * 查询账套里显示顺序最靠后的凭证字，新建凭证字时据此续排显示顺序
+     *
+     * @param accountSetId 账套编号
+     * @return 显示顺序最靠后的凭证字
+     */
     default FmsVoucherWordDO selectLastByAccountSetId(Long accountSetId) {
         return selectLastOne(new LambdaQueryWrapperX<FmsVoucherWordDO>()
                 .eq(FmsVoucherWordDO::getAccountSetId, accountSetId)

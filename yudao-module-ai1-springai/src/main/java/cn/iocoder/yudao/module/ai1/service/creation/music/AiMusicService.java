@@ -33,16 +33,16 @@ public interface AiMusicService {
     Long extendMusic(Long userId, AiMusicExtendReqVO reqVO);
 
     /**
-     * 合并为完整歌曲
+     * 拼接音乐：把续写作品与原曲拼接为完整歌曲
      *
      * @param userId 用户编号
-     * @param reqVO 合并请求
+     * @param reqVO 拼接请求
      * @return 音乐编号
      */
     Long concatMusic(Long userId, AiMusicConcatReqVO reqVO);
 
     /**
-     * 上传音频
+     * 上传音乐
      *
      * @param userId 用户编号
      * @param reqVO 上传请求
@@ -60,7 +60,7 @@ public interface AiMusicService {
     AiMusicLyricRespVO generateLyric(Long userId, AiMusicLyricReqVO reqVO);
 
     /**
-     * 获得【我的】音乐分页
+     * 查询【我的】音乐分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -69,7 +69,7 @@ public interface AiMusicService {
     PageResult<AiMusicDO> getMusicMyPage(Long userId, PageParam pageReqVO);
 
     /**
-     * 获得公开的音乐分页
+     * 查询公开的音乐分页
      *
      * @param pageReqVO 分页查询
      * @return 音乐分页
@@ -77,7 +77,7 @@ public interface AiMusicService {
     PageResult<AiMusicDO> getMusicPublicPage(AiMusicPublicPageReqVO pageReqVO);
 
     /**
-     * 获得音乐详情：本人，或已公开的
+     * 查询音乐详情：本人，或已公开的
      *
      * @param id 编号
      * @param userId 用户编号
@@ -102,7 +102,7 @@ public interface AiMusicService {
     void deleteMusicMy(Long id, Long userId);
 
     /**
-     * 播放音乐：播放次数 +1
+     * 记录音乐播放：播放次数 +1
      *
      * @param id 编号
      * @param userId 用户编号
@@ -110,7 +110,7 @@ public interface AiMusicService {
     void playMusic(Long id, Long userId);
 
     /**
-     * 获得音乐分页
+     * 查询音乐分页
      *
      * @param pageReqVO 分页查询
      * @return 音乐分页
@@ -118,7 +118,7 @@ public interface AiMusicService {
     PageResult<AiMusicDO> getMusicPage(AiMusicPageReqVO pageReqVO);
 
     /**
-     * 获得音乐
+     * 查询音乐
      *
      * @param id 编号
      * @return 音乐
@@ -126,7 +126,7 @@ public interface AiMusicService {
     AiMusicDO getMusic(Long id);
 
     /**
-     * 获得同一次中转任务的音乐列表：生成成功后拆分为每首一行，共享 provider_id、task_id
+     * 查询同一次中转任务的音乐列表：生成成功后拆分为每首一行，共享 provider_id、task_id
      *
      * @param providerId 提交时绑定的模型供应商编号
      * @param taskId 中转任务编号

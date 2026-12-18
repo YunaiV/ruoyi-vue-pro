@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.statistics.service.trade.bo;
 import lombok.Data;
 
 /**
- * 售后统计 Response DTO
+ * 售后统计 Response BO
  *
  * @author owen
  */

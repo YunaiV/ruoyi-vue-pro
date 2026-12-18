@@ -18,10 +18,10 @@ public class AiDramaPublicRespVO {
     @Schema(description = "作品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "末班地铁")
     private String name;
 
-    @Schema(description = "画风", example = "2")
+    @Schema(description = "画风，参见 AiDramaStyleEnum 枚举", example = "2")
     private Integer style;
 
-    @Schema(description = "画幅：成片实际使用的画幅", example = "9:16")
+    @Schema(description = "画幅：成片实际使用的画幅，参见 AiDramaAspectRatioEnum 枚举", example = "9:16")
     private String aspectRatio;
 
     @Schema(description = "成片地址：用于播放", example = "https://www.iocoder.cn/1.mp4")

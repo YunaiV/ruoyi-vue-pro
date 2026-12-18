@@ -139,7 +139,7 @@ public interface AiWorkflowService {
     // ========== 查询 ==========
 
     /**
-     * 获得 AI 工作流
+     * 查询 AI 工作流
      *
      * @param id 编号
      * @return AI 工作流
@@ -147,7 +147,7 @@ public interface AiWorkflowService {
     AiWorkflowDO getWorkflow(Long id);
 
     /**
-     * 获得 AI 工作流列表
+     * 按编号查询 AI 工作流列表
      *
      * @param ids 编号数组
      * @return AI 工作流列表
@@ -155,7 +155,7 @@ public interface AiWorkflowService {
     List<AiWorkflowDO> getWorkflowList(Collection<Long> ids);
 
     /**
-     * 获得 AI 工作流 Map
+     * 查询指定编号的 AI 工作流 Map
      *
      * @param ids 编号数组
      * @return AI 工作流 Map，key 为编号
@@ -165,7 +165,7 @@ public interface AiWorkflowService {
     }
 
     /**
-     * 获得用户可以正式运行的 AI 工作流列表：启用、已发布，且属于该用户或已公开；不含图
+     * 查询用户可以正式运行的 AI 工作流列表：启用、已发布，且属于该用户或已公开；不含图
      *
      * @param userId 用户编号
      * @return AI 工作流列表
@@ -173,7 +173,7 @@ public interface AiWorkflowService {
     List<AiWorkflowDO> getUsableWorkflowList(Long userId);
 
     /**
-     * 获得 AI 工作流分页
+     * 查询 AI 工作流分页
      *
      * @param pageReqVO 分页查询
      * @return AI 工作流分页

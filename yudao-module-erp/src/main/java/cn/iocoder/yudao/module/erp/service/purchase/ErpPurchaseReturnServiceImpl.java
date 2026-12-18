@@ -127,7 +127,7 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
     /**
      * 计算采购退货的合计数量与金额
      *
-     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算；优惠率、其它费用为空时按 0 处理
      */
     private void calculateTotalPrice(ErpPurchaseReturnDO purchaseReturn, List<ErpPurchaseReturnItemDO> purchaseReturnItems) {
         purchaseReturn.setTotalCount(getSumValue(purchaseReturnItems, ErpPurchaseReturnItemDO::getCount, BigDecimal::add));
@@ -139,6 +139,10 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             purchaseReturn.setDiscountPercent(BigDecimal.ZERO);
         }
         purchaseReturn.setDiscountPrice(MoneyUtils.priceMultiplyPercent(purchaseReturn.getTotalPrice(), purchaseReturn.getDiscountPercent()));
+        // 计算其它费用后的总金额
+        if (purchaseReturn.getOtherPrice() == null) {
+            purchaseReturn.setOtherPrice(BigDecimal.ZERO);
+        }
         purchaseReturn.setTotalPrice(purchaseReturn.getTotalPrice().subtract(purchaseReturn.getDiscountPrice()).add(purchaseReturn.getOtherPrice()));
     }
 
@@ -260,18 +264,24 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         purchaseReturns.forEach(purchaseReturn -> {
-            // 2.1 删除订单
+            // 2.1 删除采购退货
             purchaseReturnMapper.deleteById(purchaseReturn.getId());
-            // 2.2 删除订单项
-            purchaseReturnItemMapper.deleteByReturnId(purchaseReturn.getId());
+            // 2.2 删除采购退货项
+            purchaseReturnItemMapper.deleteListByReturnId(purchaseReturn.getId());
 
             // 2.3 更新采购订单的退货数量
             updatePurchaseOrderReturnCount(purchaseReturn.getOrderId());
         });
     }
 
+    /**
+     * 校验采购退货存在
+     *
+     * @param id 编号
+     * @return 采购退货
+     */
     private ErpPurchaseReturnDO validatePurchaseReturnExists(Long id) {
         ErpPurchaseReturnDO purchaseReturn = purchaseReturnMapper.selectById(id);
         if (purchaseReturn == null) {
@@ -298,8 +308,6 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
     public PageResult<ErpPurchaseReturnDO> getPurchaseReturnPage(ErpPurchaseReturnPageReqVO pageReqVO) {
         return purchaseReturnMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 采购退货项 ====================
 
     @Override
     public List<ErpPurchaseReturnItemDO> getPurchaseReturnItemListByReturnId(Long returnId) {

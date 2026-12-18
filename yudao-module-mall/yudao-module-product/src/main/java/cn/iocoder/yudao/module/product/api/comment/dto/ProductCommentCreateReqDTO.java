@@ -53,7 +53,7 @@ public class ProductCommentCreateReqDTO {
     @NotNull(message = "是否匿名不能为空")
     private Boolean anonymous;
     /**
-     * 评价人
+     * 评价人的用户编号
      */
     @NotNull(message = "评价人不能为空")
     private Long userId;

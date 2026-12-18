@@ -13,14 +13,14 @@ import jakarta.validation.Valid;
 public interface CrmCustomerPoolConfigService {
 
     /**
-     * 获得客户公海配置
+     * 查询客户公海配置
      *
      * @return 客户公海配置
      */
     CrmCustomerPoolConfigDO getCustomerPoolConfig();
 
     /**
-     * 保存客户公海配置
+     * 更新客户公海配置，还没有配置时新增
      *
      * @param saveReqVO 更新信息
      */

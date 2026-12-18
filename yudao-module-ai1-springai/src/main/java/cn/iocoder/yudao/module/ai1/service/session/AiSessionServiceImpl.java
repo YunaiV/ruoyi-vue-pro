@@ -621,7 +621,7 @@ public class AiSessionServiceImpl implements AiSessionService {
     }
 
     /**
-     * 获得 assistant 消息所在的会话
+     * 查询 assistant 消息所在的会话
      *
      * @return 会话；消息不存在、不是 assistant 消息、会话已删除时为 null
      */
@@ -630,7 +630,7 @@ public class AiSessionServiceImpl implements AiSessionService {
     }
 
     /**
-     * 获得 assistant 消息所在的会话
+     * 查询 assistant 消息所在的会话
      *
      * @param message 消息
      * @return 会话；消息为空、不是 assistant 消息、会话已删除时为 null

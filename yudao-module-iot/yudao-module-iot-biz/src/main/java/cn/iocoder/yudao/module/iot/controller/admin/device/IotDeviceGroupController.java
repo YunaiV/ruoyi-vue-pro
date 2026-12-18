@@ -36,7 +36,7 @@ public class IotDeviceGroupController {
     private IotDeviceService deviceService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备分组")
+    @Operation(summary = "新增设备分组")
     @PreAuthorize("@ss.hasPermission('iot:device-group:create')")
     public CommonResult<Long> createDeviceGroup(@Valid @RequestBody IotDeviceGroupSaveReqVO createReqVO) {
         return success(deviceGroupService.createDeviceGroup(createReqVO));
@@ -60,7 +60,7 @@ public class IotDeviceGroupController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备分组")
+    @Operation(summary = "查询设备分组")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:device-group:query')")
     public CommonResult<IotDeviceGroupRespVO> getDeviceGroup(@RequestParam("id") Long id) {
@@ -69,7 +69,7 @@ public class IotDeviceGroupController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备分组分页")
+    @Operation(summary = "查询设备分组分页")
     @PreAuthorize("@ss.hasPermission('iot:device-group:query')")
     public CommonResult<PageResult<IotDeviceGroupRespVO>> getDeviceGroupPage(@Valid IotDeviceGroupPageReqVO pageReqVO) {
         PageResult<IotDeviceGroupDO> pageResult = deviceGroupService.getDeviceGroupPage(pageReqVO);
@@ -78,7 +78,7 @@ public class IotDeviceGroupController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获取设备分组的精简信息列表", description = "只包含被开启的分组，主要用于前端的下拉选项")
+    @Operation(summary = "查询设备分组精简列表", description = "只包含被开启的分组，主要用于前端的下拉选项")
     public CommonResult<List<IotDeviceGroupRespVO>> getSimpleDeviceGroupList() {
         List<IotDeviceGroupDO> list = deviceGroupService.getDeviceGroupListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, group -> // 只返回 id、name 字段

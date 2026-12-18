@@ -7,7 +7,7 @@
 
   import { useVbenModal } from '@vben/common-ui';
   import { DICT_TYPE } from '@vben/constants';
-  import { getDictOptions } from '@vben/hooks';
+  import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
   import { Tinymce as RichTextarea } from '#/components/tinymce';
   import { ImageUpload, FileUpload } from "#/components/upload";
   import { ElMessage, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElRadioGroup, ElRadio, ElDatePicker } from 'element-plus';
@@ -33,7 +33,6 @@
             memo: undefined,
   });
   const rules = reactive<FormRules>({
-          studentId: [{ required: true, message: '学生编号不能为空', trigger: 'blur' }],
           name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
           description: [{ required: true, message: '简介不能为空', trigger: 'blur' }],
           birthday: [{ required: true, message: '出生日期不能为空', trigger: 'blur' }],
@@ -46,7 +45,8 @@
   const [Modal, modalApi] = useVbenModal<{ id?: number; studentId: number }>({
     async onConfirm() {
       // 校验表单
-      await formRef.value?.validate();
+      const valid = await formRef.value!.validate(() => undefined);
+      if (!valid) return;
       modalApi.lock();
       try {
         // 提交请求
@@ -127,7 +127,7 @@
             <ElFormItem label="性别" prop="sex">
               <ElSelect v-model="formData.sex" placeholder="请选择性别">
                   <ElOption
-                          v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                          v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                           :key="dict.value"
                           :value="dict.value"
                           :label="dict.label"
@@ -137,7 +137,7 @@
             <ElFormItem label="是否有效" prop="enabled">
               <ElRadioGroup v-model="formData.enabled">
                   <ElRadio
-                          v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                          v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                           :key="String(dict.value)"
                           :value="dict.value"
                   >

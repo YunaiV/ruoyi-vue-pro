@@ -38,6 +38,8 @@ public interface IotDeviceMessageIoTDBMapper {
      * @param raw             是否有原始帧：true 为 raw 匹配 rawValuePattern；false 为 raw 等于 rawNull
      * @param rawNull         raw 为 null 的存储值
      * @param rawValuePattern raw 非 null 的存储值的 LIKE 模式
+     * @param offset          起始行；limit 非 null 时生效
+     * @param limit           行数；为 null 时，不分页
      */
     List<IotDeviceMessageIoTDBRow> selectList(@Param("deviceId") String deviceId,
                                               @Param("method") String method,

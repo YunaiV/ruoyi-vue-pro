@@ -17,7 +17,7 @@ import java.util.Map;
 public interface PmsKnowledgeGroupService {
 
     /**
-     * 创建知识库分组，初始化默认分组并追加到现有分组末尾
+     * 新增知识库分组，初始化默认分组并追加到现有分组末尾
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -50,7 +50,7 @@ public interface PmsKnowledgeGroupService {
     void deleteGroup(Long id, Long userId);
 
     /**
-     * 获得当前用户的知识库分组列表，并统计各分组的知识库数量
+     * 查询当前用户的知识库分组列表，默认分组缺失时自动补齐
      *
      * @param userId 用户编号
      * @return 分组列表
@@ -67,7 +67,7 @@ public interface PmsKnowledgeGroupService {
     Map<Long, Integer> getGroupLibraryCountMap(Long userId, Collection<Long> groupIds);
 
     /**
-     * 获得当前用户的知识库分组
+     * 查询当前用户的知识库分组
      *
      * @param id 分组编号
      * @param userId 用户编号

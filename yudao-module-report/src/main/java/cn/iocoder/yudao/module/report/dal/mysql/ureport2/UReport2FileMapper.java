@@ -22,7 +22,7 @@ public interface UReport2FileMapper extends BaseMapperX<UReport2FileDO> {
     }
 
     /**
-     * 获得模板列表，不查询模板内容
+     * 查询模板列表，按名称排序；只查 id、name、updateTime，不查询模板内容
      *
      * @return 模板列表
      */
@@ -33,7 +33,7 @@ public interface UReport2FileMapper extends BaseMapperX<UReport2FileDO> {
     }
 
     /**
-     * 获得模板分页，不查询模板内容
+     * 查询模板分页；只查 id、name、createTime、updateTime，不查询模板内容
      *
      * @param reqVO 分页查询
      * @return 模板分页

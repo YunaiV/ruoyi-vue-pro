@@ -21,13 +21,13 @@ public class AiVideoRespVO {
     @Schema(description = "用户昵称", example = "芋道源码")
     private String userNickname;
 
-    @Schema(description = "创作类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "创作类型，参见 AiVideoTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "生成方式", example = "text")
+    @Schema(description = "生成方式，参见 AiVideoModeEnum 枚举", example = "text")
     private String mode;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "MINIMAX")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "MINIMAX")
     private String platform;
 
     @Schema(description = "模型编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -60,7 +60,7 @@ public class AiVideoRespVO {
     @Schema(description = "输入文件（本人与管理端）")
     private Map<String, List<String>> inputUrls;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "40")
+    @Schema(description = "状态，参见 AiVideoStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "40")
     private Integer status;
 
     @Schema(description = "进度", example = "100")

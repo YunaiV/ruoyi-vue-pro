@@ -80,6 +80,12 @@ public class IotDeviceOpcUaPointServiceImpl implements IotDeviceOpcUaPointServic
         opcUaPointMapper.deleteById(id);
     }
 
+    /**
+     * 校验点位存在
+     *
+     * @param id 点位编号
+     * @return 点位
+     */
     private IotDeviceOpcUaPointDO validateDeviceOpcUaPointExists(Long id) {
         IotDeviceOpcUaPointDO point = opcUaPointMapper.selectById(id);
         if (point == null) {
@@ -88,6 +94,14 @@ public class IotDeviceOpcUaPointServiceImpl implements IotDeviceOpcUaPointServic
         return point;
     }
 
+    /**
+     * 校验点位的保存参数：设备存在且产品协议是 OPC UA Client，物模型是该产品的属性，可写与 NodeId 合法，同一设备下物模型属性唯一
+     *
+     * 注意：会把为空的 writable 规范为 false，写回请求对象
+     *
+     * @param reqVO     保存信息
+     * @param excludeId 排除的点位编号，新增时为空
+     */
     private void validateDeviceOpcUaPoint(IotDeviceOpcUaPointSaveReqVO reqVO, Long excludeId) {
         // 1.1 校验设备存在
         IotDeviceDO device = deviceService.validateDeviceExists(reqVO.getDeviceId());
@@ -96,7 +110,7 @@ public class IotDeviceOpcUaPointServiceImpl implements IotDeviceOpcUaPointServic
         if (product == null || ObjUtil.notEqual(IotProtocolTypeEnum.OPC_UA_CLIENT.getType(), product.getProtocolType())) {
             throw exception(DEVICE_OPC_UA_CONFIG_PROTOCOL_INVALID);
         }
-        // 2. 校验物模型：存在、属于设备所属产品、类型为属性
+        // 2.1 校验物模型：存在、属于设备所属产品、类型为属性
         IotThingModelDO thingModel = thingModelService.getThingModel(reqVO.getThingModelId());
         if (thingModel == null) {
             throw exception(THING_MODEL_NOT_EXISTS);

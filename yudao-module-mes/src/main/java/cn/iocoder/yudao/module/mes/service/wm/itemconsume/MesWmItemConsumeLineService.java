@@ -14,17 +14,17 @@ import java.util.List;
 public interface MesWmItemConsumeLineService {
 
     /**
-     * 批量创建消耗行
+     * 批量新增物料消耗记录行
      *
      * @param lines 消耗行列表
      */
     void createItemConsumeLineList(List<MesWmItemConsumeLineDO> lines);
 
     /**
-     * 根据报工记录编号分页查询消耗行
+     * 按报工编号查询物料消耗记录行分页
      *
      * @param pageReqVO 分页查询参数（含 feedbackId）
-     * @return 消耗行分页
+     * @return 物料消耗记录行分页
      */
     PageResult<MesWmItemConsumeLineDO> getItemConsumeLinePage(MesWmItemConsumeLinePageReqVO pageReqVO);
 

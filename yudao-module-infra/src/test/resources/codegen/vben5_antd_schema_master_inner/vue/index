@@ -6,7 +6,7 @@ import type { InfraStudentRespVO } from '#/api/infra/demo';
 import { ref } from 'vue';
 
 import { confirm, Page, useVbenModal } from '@vben/common-ui';
-import { downloadFileFromBlobPart, isEmpty } from '@vben/utils';
+import { download, isEmpty } from '@vben/utils';
 
 import { message, Tabs } from 'ant-design-vue';
 
@@ -89,7 +89,7 @@ function handleRowCheckboxChange({
 /** 导出学生 */
 async function handleExport() {
   const data = await exportStudent(await gridApi.formApi.getValues());
-  downloadFileFromBlobPart({ fileName: '学生.xls', source: data });
+  download.excel(data, '学生.xls');
 }
 
 const [Grid, gridApi] = useVbenVxeGrid({

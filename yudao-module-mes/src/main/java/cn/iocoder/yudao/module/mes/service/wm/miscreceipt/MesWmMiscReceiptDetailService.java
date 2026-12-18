@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.miscreceipt.vo.line.MesWm
 public interface MesWmMiscReceiptDetailService {
 
     /**
-     * 创建杂项入库明细
+     * 新增杂项入库明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -23,14 +23,14 @@ public interface MesWmMiscReceiptDetailService {
     void updateMiscReceiptDetail(MesWmMiscReceiptLineSaveReqVO updateReqVO);
 
     /**
-     * 删除杂项入库明细（根据入库单ID）
+     * 按入库单编号删除杂项入库明细
      *
      * @param receiptId 入库单ID
      */
     void deleteMiscReceiptDetailByReceiptId(Long receiptId);
 
     /**
-     * 删除杂项入库明细（根据行ID）
+     * 按行编号删除杂项入库明细
      *
      * @param lineId 行ID
      */

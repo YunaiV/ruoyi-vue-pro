@@ -275,7 +275,7 @@ public class BpmTaskController {
     }
 
     @GetMapping("/list-by-parent-task-id")
-    @Operation(summary = "查询指定父级任务的子任务列表") // 目前用于，减签的时候，获得子任务列表
+    @Operation(summary = "查询指定父级任务的子任务列表") // 目前用于，减签的时候，查询子任务列表
     @Parameter(name = "parentTaskId", description = "父级任务编号", required = true)
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<List<BpmTaskRespVO>> getTaskListByParentTaskId(@RequestParam("parentTaskId") String parentTaskId) {

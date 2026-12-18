@@ -44,14 +44,14 @@ public class MesWmSalesNoticeLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建发货通知单行")
+    @Operation(summary = "新增发货通知单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:create')")
     public CommonResult<Long> createSalesNoticeLine(@Valid @RequestBody MesWmSalesNoticeLineSaveReqVO createReqVO) {
         return success(salesNoticeLineService.createSalesNoticeLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改发货通知单行")
+    @Operation(summary = "更新发货通知单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:update')")
     public CommonResult<Boolean> updateSalesNoticeLine(@Valid @RequestBody MesWmSalesNoticeLineSaveReqVO updateReqVO) {
         salesNoticeLineService.updateSalesNoticeLine(updateReqVO);
@@ -68,7 +68,7 @@ public class MesWmSalesNoticeLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得发货通知单行")
+    @Operation(summary = "查询发货通知单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:query')")
     public CommonResult<MesWmSalesNoticeLineRespVO> getSalesNoticeLine(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class MesWmSalesNoticeLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得发货通知单行分页")
+    @Operation(summary = "查询发货通知单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:query')")
     public CommonResult<PageResult<MesWmSalesNoticeLineRespVO>> getSalesNoticeLinePage(
             @Valid MesWmSalesNoticeLinePageReqVO pageReqVO) {
@@ -88,7 +88,7 @@ public class MesWmSalesNoticeLineController {
         return success(new PageResult<>(buildRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmSalesNoticeLineRespVO> buildRespVOList(List<MesWmSalesNoticeLineDO> list) {
         if (CollUtil.isEmpty(list)) {

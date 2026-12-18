@@ -13,6 +13,11 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface CrmContractConfigMapper extends BaseMapperX<CrmContractConfigDO> {
 
+    /**
+     * 查询合同配置：合同配置只维护一条，按编号升序取第一条
+     *
+     * @return 合同配置；还没有配置时返回 null
+     */
     default CrmContractConfigDO selectOne() {
         return selectFirstOne(new LambdaQueryWrapperX<CrmContractConfigDO>().orderByAsc(CrmContractConfigDO::getId));
     }

@@ -48,7 +48,7 @@ public class CrmBusinessProductDO extends BaseDO {
      */
     private BigDecimal productPrice;
     /**
-     * 商机价格, 单位：元
+     * 商机价格，单位：元
      */
     private BigDecimal businessPrice;
     /**

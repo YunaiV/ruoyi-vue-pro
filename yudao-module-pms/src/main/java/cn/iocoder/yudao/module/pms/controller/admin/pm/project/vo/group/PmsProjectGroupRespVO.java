@@ -18,7 +18,7 @@ public class PmsProjectGroupRespVO {
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 
-    @Schema(description = "分组类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "分组类型，参见 PmsProjectGroupTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer type;
 
     @Schema(description = "创建时间")

@@ -38,7 +38,7 @@ public class ProductBrowseHistoryController {
     private ProductSpuService productSpuService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得商品浏览记录分页")
+    @Operation(summary = "查询商品浏览记录分页")
     @PreAuthorize("@ss.hasPermission('product:browse-history:query')")
     public CommonResult<PageResult<ProductBrowseHistoryRespVO>> getBrowseHistoryPage(@Valid ProductBrowseHistoryPageReqVO pageReqVO) {
         PageResult<ProductBrowseHistoryDO> pageResult = browseHistoryService.getBrowseHistoryPage(pageReqVO);

@@ -16,7 +16,9 @@ import java.util.List;
 public interface CrmStatisticsPerformanceService {
 
     /**
-     * 员工签约合同数量分析
+     * 查询合同数量统计
+     *
+     * 即员工签约合同数量分析，按月份统计，并带上上月、去年同月的数据
      *
      * @param performanceReqVO 排行参数
      * @return 员工签约合同数量排行分析
@@ -24,7 +26,9 @@ public interface CrmStatisticsPerformanceService {
     List<CrmStatisticsPerformanceRespVO> getContractCountPerformance(CrmStatisticsPerformanceReqVO performanceReqVO);
 
     /**
-     * 员工签约合同金额分析
+     * 查询合同金额统计
+     *
+     * 即员工签约合同金额分析，按月份统计，并带上上月、去年同月的数据
      *
      * @param performanceReqVO 排行参数
      * @return 员工签约合同金额分析
@@ -32,7 +36,9 @@ public interface CrmStatisticsPerformanceService {
     List<CrmStatisticsPerformanceRespVO> getContractPricePerformance(CrmStatisticsPerformanceReqVO performanceReqVO);
 
     /**
-     * 员工获得回款金额分析
+     * 查询回款金额统计
+     *
+     * 即员工获得回款金额分析，按月份统计，并带上上月、去年同月的数据
      *
      * @param performanceReqVO 排行参数
      * @return 员工获得回款金额分析
@@ -40,7 +46,9 @@ public interface CrmStatisticsPerformanceService {
     List<CrmStatisticsPerformanceRespVO> getReceivablePricePerformance(CrmStatisticsPerformanceReqVO performanceReqVO);
 
     /**
-     * 员工合同汇总表
+     * 查询合同汇总表
+     *
+     * 即员工合同汇总表，按月份统计合同数量、合同金额、回款金额和未回款金额
      *
      * @param performanceReqVO 排行参数
      * @return 员工合同汇总表

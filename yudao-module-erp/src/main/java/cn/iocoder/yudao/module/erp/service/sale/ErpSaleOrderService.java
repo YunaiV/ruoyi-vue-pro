@@ -20,7 +20,7 @@ import java.util.Map;
 public interface ErpSaleOrderService {
 
     /**
-     * 创建销售订单
+     * 新增销售订单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -66,7 +66,7 @@ public interface ErpSaleOrderService {
     void deleteSaleOrderList(List<Long> ids);
 
     /**
-     * 获得销售订单
+     * 查询销售订单
      *
      * @param id 编号
      * @return 销售订单
@@ -82,17 +82,15 @@ public interface ErpSaleOrderService {
     ErpSaleOrderDO validateSaleOrder(Long id);
 
     /**
-     * 获得销售订单分页
+     * 查询销售订单分页
      *
      * @param pageReqVO 分页查询
      * @return 销售订单分页
      */
     PageResult<ErpSaleOrderDO> getSaleOrderPage(ErpSaleOrderPageReqVO pageReqVO);
 
-    // ==================== 销售订单项 ====================
-
     /**
-     * 获得销售订单项列表
+     * 查询指定销售订单的销售订单项列表
      *
      * @param orderId 销售订单编号
      * @return 销售订单项列表
@@ -100,15 +98,15 @@ public interface ErpSaleOrderService {
     List<ErpSaleOrderItemDO> getSaleOrderItemListByOrderId(Long orderId);
 
     /**
-     * 获得销售订单项 List
+     * 批量查询指定销售订单的销售订单项列表
      *
      * @param orderIds 销售订单编号数组
-     * @return 销售订单项 List
+     * @return 销售订单项列表
      */
     List<ErpSaleOrderItemDO> getSaleOrderItemListByOrderIds(Collection<Long> orderIds);
 
     /**
-     * 获得引用指定产品的销售订单项数量
+     * 查询引用指定产品的销售订单项数量
      *
      * @param productId 产品编号
      * @return 数量

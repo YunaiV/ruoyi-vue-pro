@@ -40,7 +40,7 @@ public interface CrmStatisticsCustomerMapper {
     /**
      * 成交客户数(按用户)
      *
-     * @param reqVO 请求参数@param reqVO 请求参数@param reqVO 请求参数
+     * @param reqVO 请求参数
      * @return 统计数据
      */
     List<CrmStatisticsCustomerSummaryByUserRespVO> selectCustomerDealCountGroupByUser(CrmStatisticsCustomerReqVO reqVO);
@@ -48,7 +48,7 @@ public interface CrmStatisticsCustomerMapper {
     /**
      * 合同总金额(按用户)
      *
-     * @return 统计数据@return 统计数据@param reqVO 请求参数
+     * @param reqVO 请求参数
      * @return 统计数据
      */
     List<CrmStatisticsCustomerSummaryByUserRespVO> selectContractPriceGroupByUser(CrmStatisticsCustomerReqVO reqVO);

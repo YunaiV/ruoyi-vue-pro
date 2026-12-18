@@ -19,7 +19,7 @@ public class MemberExperienceRecordPageReqVO extends PageParam {
     @Schema(description = "业务编号", example = "12164")
     private String bizId;
 
-    @Schema(description = "业务类型", example = "1")
+    @Schema(description = "业务类型，参见 MemberExperienceBizTypeEnum 枚举", example = "1")
     private Integer bizType;
 
     @Schema(description = "标题", example = "增加经验")

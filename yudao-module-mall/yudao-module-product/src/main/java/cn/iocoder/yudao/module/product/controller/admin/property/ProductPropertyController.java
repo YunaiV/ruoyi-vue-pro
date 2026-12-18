@@ -32,7 +32,7 @@ public class ProductPropertyController {
     private ProductPropertyService productPropertyService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建属性项")
+    @Operation(summary = "新增属性项")
     @PreAuthorize("@ss.hasPermission('product:property:create')")
     public CommonResult<Long> createProperty(@Valid @RequestBody ProductPropertySaveReqVO createReqVO) {
         return success(productPropertyService.createProperty(createReqVO));
@@ -56,7 +56,7 @@ public class ProductPropertyController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得属性项")
+    @Operation(summary = "查询属性项")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('product:property:query')")
     public CommonResult<ProductPropertyRespVO> getProperty(@RequestParam("id") Long id) {
@@ -65,16 +65,16 @@ public class ProductPropertyController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得属性项分页")
+    @Operation(summary = "查询属性项分页")
     @PreAuthorize("@ss.hasPermission('product:property:query')")
-    public CommonResult<PageResult<ProductPropertyRespVO>> getPropertyPage(@Valid ProductPropertyPageReqVO pageVO) {
-        PageResult<ProductPropertyDO> pageResult = productPropertyService.getPropertyPage(pageVO);
+    public CommonResult<PageResult<ProductPropertyRespVO>> getPropertyPage(@Valid ProductPropertyPageReqVO pageReqVO) {
+        PageResult<ProductPropertyDO> pageResult = productPropertyService.getPropertyPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, ProductPropertyRespVO.class));
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得属性项精简列表")
-    public CommonResult<List<ProductPropertyRespVO>> getPropertySimpleList() {
+    @Operation(summary = "查询属性项精简列表")
+    public CommonResult<List<ProductPropertyRespVO>> getSimplePropertyList() {
         List<ProductPropertyDO> list = productPropertyService.getPropertyList();
         return success(convertList(list, property -> new ProductPropertyRespVO() // 只返回 id、name 属性
                 .setId(property.getId()).setName(property.getName())));

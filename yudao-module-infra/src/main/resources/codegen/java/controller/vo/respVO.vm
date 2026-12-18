@@ -18,7 +18,8 @@ import java.time.LocalDateTime;
 #break
 #end
 #end
-## 处理 Excel 导出
+## 处理 Excel 导出（仅开启导出时）
+#if ($exportEnable)
 import org.apache.fesod.sheet.annotation.*;
 #foreach ($column in $columns)
 #if ("$!column.dictType" != "")## 有设置数据字典
@@ -30,10 +31,13 @@ import ${DictConvertClassName};
 #foreach ($converterClassName in $codegenHelper.getExcelConverterClassNames($columns, "resp"))## 集合字段的 Excel 转换器
 import ${converterClassName};
 #end
+#end
 
 @Schema(description = "${sceneEnum.name} - ${table.classComment} Response VO")
 @Data
+#if ($exportEnable)
 @ExcelIgnoreUnannotated
+#end
 public class ${sceneEnum.prefixClass}${table.className}RespVO {
 
 ## 逐个处理字段
@@ -41,7 +45,8 @@ public class ${sceneEnum.prefixClass}${table.className}RespVO {
 #if (${column.listOperationResult})
 ## 1. 处理 Swagger 注解
     @Schema(description = "${column.columnComment}"#if (!${column.nullable}), requiredMode = Schema.RequiredMode.REQUIRED#end#if ("$!column.example" != ""), example = "${column.example}"#end)
-## 2. 处理 Excel 导出
+## 2. 处理 Excel 导出（仅开启导出时）
+#if ($exportEnable)
 #if ($codegenHelper.isCollection($column))## 集合字段
     @ExcelProperty(value = "${column.columnComment}", converter = ${codegenHelper.getExcelConverter($column)}.class)
 #if ("$!column.dictType" != "")
@@ -52,6 +57,7 @@ public class ${sceneEnum.prefixClass}${table.className}RespVO {
     @DictFormat("${column.dictType}") // TODO 代码优化：建议设置到对应的 DictTypeConstants 枚举类中
 #else
     @ExcelProperty("${column.columnComment}")
+#end
 #end
 ## 3. 处理字段定义
     private ${codegenHelper.getJavaType($column)} ${column.javaField};

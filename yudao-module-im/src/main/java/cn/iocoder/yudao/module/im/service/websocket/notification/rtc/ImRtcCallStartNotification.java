@@ -12,8 +12,8 @@ import lombok.Data;
  * 私聊入 im_private_message 定向给被叫；前端不渲染聊天 tip，仅用于会话列表预览展示「[语音通话]」（刷新后仍可见）
  * <p>
  * 与 {@link ImRtcCallEndNotification} 两段式配对：
- * START 在 invite 接口事务里 INSERT，END 在 cancel / leave 接口事务里 INSERT，
- * 两段位于不同请求 / 事务，自增 id 保证聊天流顺序；后续如果合并到同一事务里 push，需要额外保证 START 先于 END
+ * START 在发起通话的事务里 INSERT，END 在结束通话的事务里 INSERT，自增 id 保证聊天流顺序；
+ * 发起即忙线时两者在同一事务里先后 INSERT，调整代码时需要保证 START 先于 END
  *
  * @author 芋道源码
  */
@@ -25,7 +25,7 @@ public class ImRtcCallStartNotification {
      */
     private String room;
     /**
-     * 会话类型：当前固定 GROUP（私聊无 START）
+     * 会话类型；私聊、群聊都会推送
      */
     private Integer conversationType;
     /**

@@ -19,7 +19,7 @@ public class MesMdAutoCodePartSaveReqVO {
     @NotNull(message = "分段序号不能为空")
     private Integer sort;
 
-    @Schema(description = "分段类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分段类型，参见 MesMdAutoCodePartTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "分段类型不能为空")
     private Integer type;
 
@@ -42,7 +42,7 @@ public class MesMdAutoCodePartSaveReqVO {
     @Schema(description = "流水号是否循环", example = "true")
     private Boolean cycleFlag;
 
-    @Schema(description = "循环方式", example = "3")
+    @Schema(description = "循环方式，参见 MesMdAutoCodeCycleMethodEnum 枚举", example = "3")
     private Integer cycleMethod;
 
     @Schema(description = "备注", example = "备注")

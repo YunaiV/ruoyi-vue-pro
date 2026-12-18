@@ -11,12 +11,12 @@ import lombok.Data;
 public class TradeSummaryRespBO {
 
     /**
-     * 数量
+     * 数量：创建订单数
      */
     private Integer count;
 
     /**
-     * 合计
+     * 合计：订单支付金额，单位：分
      */
     private Integer summary;
 

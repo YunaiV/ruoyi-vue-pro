@@ -10,12 +10,15 @@ import java.time.LocalDateTime;
 @Data
 public class CrmProductCategoryListReqVO {
 
+    @Schema(description = "分类名称，模糊匹配", example = "办公用品")
     @ExcelProperty("名称")
     private String name;
 
+    @Schema(description = "父级编号", example = "4680")
     @ExcelProperty("父级 id")
     private Long parentId;
 
+    @Schema(description = "创建时间")
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;
 

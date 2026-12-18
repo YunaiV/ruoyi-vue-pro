@@ -31,7 +31,7 @@ public class DeliveryPickUpStoreSimpleRespVO {
     @Schema(description = "门店详细地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "复旦大学路 188 号")
     private String detailAddress;
 
-    @Schema(description = "绑定用户编号组数", requiredMode = Schema.RequiredMode.REQUIRED, example = "23128")
+    @Schema(description = "核销用户编号数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "23128")
     private List<Long> verifyUserIds;
 
 }

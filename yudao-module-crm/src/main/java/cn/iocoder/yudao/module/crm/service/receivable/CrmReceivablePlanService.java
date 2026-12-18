@@ -18,9 +18,9 @@ import java.util.List;
 public interface CrmReceivablePlanService {
 
     /**
-     * 创建回款计划
+     * 新增回款计划
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createReceivablePlan(@Valid CrmReceivablePlanSaveReqVO createReqVO);
@@ -48,7 +48,7 @@ public interface CrmReceivablePlanService {
     void deleteReceivablePlan(Long id);
 
     /**
-     * 获得回款计划
+     * 查询回款计划
      *
      * @param id 编号
      * @return 回款计划
@@ -56,15 +56,15 @@ public interface CrmReceivablePlanService {
     CrmReceivablePlanDO getReceivablePlan(Long id);
 
     /**
-     * 获得回款计划列表
+     * 按编号查询回款计划列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 回款计划列表
      */
     List<CrmReceivablePlanDO> getReceivablePlanList(Collection<Long> ids);
 
     /**
-     * 获得回款计划分页
+     * 查询回款计划分页
      *
      * 数据权限：基于 {@link CrmReceivablePlanDO} 读取
      *
@@ -75,7 +75,7 @@ public interface CrmReceivablePlanService {
     PageResult<CrmReceivablePlanDO> getReceivablePlanPage(CrmReceivablePlanPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得回款计划分页，基于指定客户
+     * 查询指定客户的回款计划分页
      *
      * 数据权限：基于 {@link CrmCustomerDO} 读取
      *
@@ -85,10 +85,10 @@ public interface CrmReceivablePlanService {
     PageResult<CrmReceivablePlanDO> getReceivablePlanPageByCustomerId(CrmReceivablePlanPageReqVO pageReqVO);
 
     /**
-     * 获得待回款提醒数量
+     * 查询待回款提醒数量
      *
      * @param userId 用户编号
-     * @return 提醒数量
+     * @return 待回款提醒数量
      */
     Long getReceivablePlanRemindCount(Long userId);
 

@@ -159,6 +159,9 @@ public class AiSessionCompactor {
                 .setCompactionConfig(view.getCompactionConfig());
     }
 
+    /**
+     * 加载上下文视图：最新摘要，及其覆盖边界之后、本轮助手消息之前的普通消息
+     */
     private View loadView(Long sessionId, Long assistantMessageId, Integer modelMaxInputTokens, Integer historyMaxTokens) {
         View view = new View().setSessionId(sessionId).setAssistantMessageId(assistantMessageId)
                 .setModelMaxInputTokens(modelMaxInputTokens).setHistoryMaxTokens(historyMaxTokens);
@@ -691,6 +694,9 @@ public class AiSessionCompactor {
         return turns;
     }
 
+    /**
+     * 统计消息的字符数，含按 tool call 回放的提问入参，用于估算 Token
+     */
     private static long getChars(List<AiSessionMessageDO> messages) {
         long chars = 0;
         for (AiSessionMessageDO message : messages) {

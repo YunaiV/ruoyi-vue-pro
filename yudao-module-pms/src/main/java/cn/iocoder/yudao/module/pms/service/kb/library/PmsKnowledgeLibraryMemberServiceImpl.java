@@ -342,7 +342,7 @@ public class PmsKnowledgeLibraryMemberServiceImpl implements PmsKnowledgeLibrary
     }
 
     /**
-     * 获得用户在知识库里的成员身份：优先取用户本人的成员记录，没有时再取所在部门的成员记录
+     * 查询用户在知识库里的成员身份：优先取用户本人的成员记录，没有时再取所在部门的成员记录
      *
      * @param libraryId 知识库编号
      * @param userId 后台用户编号

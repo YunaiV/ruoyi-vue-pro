@@ -17,10 +17,10 @@ public class IotDeviceModbusPointPageReqVO extends PageParam {
     @Schema(description = "属性名称", example = "温度")
     private String name;
 
-    @Schema(description = "Modbus 功能码", example = "3")
+    @Schema(description = "Modbus 功能码，参见 IotModbusFunctionCodeEnum 枚举", example = "3")
     private Integer functionCode;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

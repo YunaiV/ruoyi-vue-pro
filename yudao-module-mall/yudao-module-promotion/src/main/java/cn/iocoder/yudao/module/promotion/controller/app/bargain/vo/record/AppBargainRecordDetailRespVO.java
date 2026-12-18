@@ -24,7 +24,7 @@ public class AppBargainRecordDetailRespVO {
     @Schema(description = "商品 SKU 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
     private Long skuId;
 
-    @Schema(description = "活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "赵六")
+    @Schema(description = "活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long activityId;
 
     @Schema(description = "砍价起始价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "23")
@@ -33,7 +33,7 @@ public class AppBargainRecordDetailRespVO {
     @Schema(description = "当前砍价，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "23")
     private Integer bargainPrice;
 
-    @Schema(description = "砍价记录状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "砍价记录状态，参见 BargainRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     // ========== 订单相关 ========== 注意：只有是自己的砍价记录，才会返回，保证隐私性
@@ -49,6 +49,7 @@ public class AppBargainRecordDetailRespVO {
 
     // ========== 助力记录 ==========
 
+    @Schema(description = "帮砍动作：1 未帮砍、可以帮砍；2 未帮砍、帮砍次数已满；3 已帮砍", example = "1")
     private Integer helpAction;
 
 }

@@ -34,7 +34,7 @@ public interface PmsKnowledgeFavoriteService {
     void deleteFavorite(Integer type, Long entityId, Long userId);
 
     /**
-     * 获得当前用户的关注分页
+     * 查询当前用户的关注分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号
@@ -44,7 +44,7 @@ public interface PmsKnowledgeFavoriteService {
                                                                  Long userId);
 
     /**
-     * 获得指定知识库内当前用户的关注列表
+     * 查询指定知识库内当前用户的关注列表
      *
      * @param libraryId 知识库编号
      * @param userId 用户编号
@@ -53,7 +53,7 @@ public interface PmsKnowledgeFavoriteService {
     List<PmsKnowledgeInteractionItemRespVO> getFavoriteListByLibraryId(Long libraryId, Long userId);
 
     /**
-     * 获得当前用户已关注的对象编号集合
+     * 查询当前用户已关注的对象编号集合
      *
      * @param type 对象类型
      * @param entityIds 对象编号集合

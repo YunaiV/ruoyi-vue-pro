@@ -111,6 +111,31 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateSaleReturn_otherPriceNull() {
+        // 准备参数：不传优惠率、其它费用
+        ErpSaleReturnSaveReqVO reqVO = new ErpSaleReturnSaveReqVO().setOrderId(10L).setAccountId(20L).setSaleUserId(30L)
+                .setItems(Collections.singletonList(new ErpSaleReturnSaveReqVO.Item().setOrderItemId(101L)
+                        .setWarehouseId(2L).setProductId(1000L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("2")).setTaxPercent(new BigDecimal("10"))));
+        // mock 方法（销售订单、产品、单号）
+        when(saleOrderService.validateSaleOrder(10L)).thenReturn(new ErpSaleOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.SALE_RETURN_NO_PREFIX)).thenReturn("XSTH001");
+
+        // 调用
+        saleReturnService.createSaleReturn(reqVO);
+        // 断言：优惠率、其它费用按 0 落库，总金额 = 20.00 + 2.00 税额
+        ArgumentCaptor<ErpSaleReturnDO> saleReturnCaptor = ArgumentCaptor.forClass(ErpSaleReturnDO.class);
+        verify(saleReturnMapper).insert(saleReturnCaptor.capture());
+        ErpSaleReturnDO saleReturn = saleReturnCaptor.getValue();
+        assertEquals(BigDecimal.ZERO, saleReturn.getDiscountPercent());
+        assertEquals(BigDecimal.ZERO, saleReturn.getOtherPrice());
+        assertEquals(new BigDecimal("0.00"), saleReturn.getDiscountPrice());
+        assertEquals(new BigDecimal("22.00"), saleReturn.getTotalPrice());
+    }
+
+    @Test
     public void testUpdateSaleReturnStatus_approve() {
         // mock 方法（未审核的退货单、退货项）
         when(saleReturnMapper.selectById(1L)).thenReturn(new ErpSaleReturnDO().setId(1L).setNo("XSTH001")
@@ -233,7 +258,7 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
         saleReturnService.deleteSaleReturnList(Collections.singletonList(1L));
         // 断言：删除退货单、退货项，并按剩下的退货单重新汇总销售订单的退货数量
         verify(saleReturnMapper).deleteById(1L);
-        verify(saleReturnItemMapper).deleteByReturnId(1L);
+        verify(saleReturnItemMapper).deleteListByReturnId(1L);
         verify(saleOrderService).updateSaleOrderReturnCount(10L, returnCountMap);
     }
 

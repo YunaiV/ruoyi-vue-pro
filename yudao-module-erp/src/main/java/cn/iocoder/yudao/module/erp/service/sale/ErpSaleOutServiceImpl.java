@@ -139,7 +139,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     /**
      * 计算销售出库的合计数量与金额
      *
-     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算；优惠率、其它费用为空时按 0 处理
      */
     private void calculateTotalPrice(ErpSaleOutDO saleOut, List<ErpSaleOutItemDO> saleOutItems) {
         saleOut.setTotalCount(getSumValue(saleOutItems, ErpSaleOutItemDO::getCount, BigDecimal::add));
@@ -151,6 +151,10 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             saleOut.setDiscountPercent(BigDecimal.ZERO);
         }
         saleOut.setDiscountPrice(MoneyUtils.priceMultiplyPercent(saleOut.getTotalPrice(), saleOut.getDiscountPercent()));
+        // 计算其它费用后的总金额
+        if (saleOut.getOtherPrice() == null) {
+            saleOut.setOtherPrice(BigDecimal.ZERO);
+        }
         saleOut.setTotalPrice(saleOut.getTotalPrice().subtract(saleOut.getDiscountPrice()).add(saleOut.getOtherPrice()));
     }
 
@@ -272,18 +276,24 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         saleOuts.forEach(saleOut -> {
-            // 2.1 删除订单
+            // 2.1 删除销售出库
             saleOutMapper.deleteById(saleOut.getId());
-            // 2.2 删除订单项
-            saleOutItemMapper.deleteByOutId(saleOut.getId());
+            // 2.2 删除销售出库项
+            saleOutItemMapper.deleteListByOutId(saleOut.getId());
 
             // 2.3 更新销售订单的出库数量
             updateSaleOrderOutCount(saleOut.getOrderId());
         });
     }
 
+    /**
+     * 校验销售出库存在
+     *
+     * @param id 编号
+     * @return 销售出库
+     */
     private ErpSaleOutDO validateSaleOutExists(Long id) {
         ErpSaleOutDO saleOut = saleOutMapper.selectById(id);
         if (saleOut == null) {
@@ -310,8 +320,6 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     public PageResult<ErpSaleOutDO> getSaleOutPage(ErpSaleOutPageReqVO pageReqVO) {
         return saleOutMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 销售出库项 ====================
 
     @Override
     public List<ErpSaleOutItemDO> getSaleOutItemListByOutId(Long outId) {

@@ -197,7 +197,7 @@ public class AiToolCallbackRecorder implements ToolCallback {
 
         @Override
         public String onError(Object partId, String toolName, String toolInput, RuntimeException exception) {
-            log.warn("[call][助手消息({}) 工具({}) 执行失败]", context.getMessageId(), toolName, exception);
+            log.warn("[onError][助手消息({}) 工具({}) 执行失败]", context.getMessageId(), toolName, exception);
             // 失败时丢弃工具已写入的结构化数据
             context.getToolCallData().remove();
             // 失败登记自身出错时，不能覆盖原异常：挂到 suppressed 上并记录日志
@@ -206,7 +206,7 @@ public class AiToolCallbackRecorder implements ToolCallback {
                         AiCommonUtils.getErrorMessage(exception));
             } catch (RuntimeException recordException) {
                 exception.addSuppressed(recordException);
-                log.error("[call][助手消息({}) 工具({}) 登记失败状态异常]", context.getMessageId(), toolName, recordException);
+                log.error("[onError][助手消息({}) 工具({}) 登记失败状态异常]", context.getMessageId(), toolName, recordException);
             }
             // 返回 null：包装器继续抛出原异常
             return null;

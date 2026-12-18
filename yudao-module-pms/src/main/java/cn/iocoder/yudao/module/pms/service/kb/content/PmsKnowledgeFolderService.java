@@ -16,7 +16,7 @@ import java.util.Set;
 public interface PmsKnowledgeFolderService {
 
     /**
-     * 创建文件夹
+     * 新增文件夹
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -25,7 +25,7 @@ public interface PmsKnowledgeFolderService {
     Long createFolder(PmsKnowledgeFolderSaveReqVO saveReqVO, Long userId);
 
     /**
-     * 更新文件夹名称
+     * 更新文件夹，只更新名称，目录位置通过移动接口维护
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -49,7 +49,7 @@ public interface PmsKnowledgeFolderService {
     void moveFolder(PmsKnowledgeFolderMoveReqVO moveReqVO, Long userId);
 
     /**
-     * 获得文件夹，校验当前用户有内容读取权限
+     * 查询文件夹，校验当前用户有内容读取权限
      *
      * @param id 文件夹编号
      * @param userId 用户编号
@@ -58,7 +58,7 @@ public interface PmsKnowledgeFolderService {
     PmsKnowledgeFolderDO getFolder(Long id, Long userId);
 
     /**
-     * 获得文件夹
+     * 查询文件夹
      *
      * @param id 文件夹编号
      * @return 文件夹
@@ -66,7 +66,7 @@ public interface PmsKnowledgeFolderService {
     PmsKnowledgeFolderDO getFolder(Long id);
 
     /**
-     * 获得指定编号的文件夹列表
+     * 按编号查询文件夹列表
      *
      * @param ids 文件夹编号集合
      * @return 文件夹列表
@@ -74,7 +74,7 @@ public interface PmsKnowledgeFolderService {
     List<PmsKnowledgeFolderDO> getFolderList(Collection<Long> ids);
 
     /**
-     * 获得知识库的全部文件夹列表
+     * 查询知识库的全部文件夹列表
      *
      * @param libraryId 知识库编号
      * @return 文件夹列表
@@ -103,7 +103,7 @@ public interface PmsKnowledgeFolderService {
     void deleteFolderList(Collection<Long> ids);
 
     /**
-     * 获得知识库的文件夹列表，仅返回当前用户有内容读取权限的文件夹
+     * 查询知识库的文件夹列表，仅返回当前用户有内容读取权限的文件夹
      *
      * @param libraryId 知识库编号
      * @param userId 用户编号
@@ -112,7 +112,7 @@ public interface PmsKnowledgeFolderService {
     List<PmsKnowledgeFolderDO> getFolderList(Long libraryId, Long userId);
 
     /**
-     * 获得仍被文件夹引用的内容权限编号集合
+     * 查询仍被文件夹引用的内容权限编号集合
      *
      * @param permissionIds 内容权限编号集合
      * @return 被引用的内容权限编号集合

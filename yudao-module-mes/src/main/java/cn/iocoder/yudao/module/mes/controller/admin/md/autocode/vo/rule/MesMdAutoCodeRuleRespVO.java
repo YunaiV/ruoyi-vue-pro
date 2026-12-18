@@ -43,12 +43,12 @@ public class MesMdAutoCodeRuleRespVO {
     @ExcelProperty("补齐字符")
     private String paddedChar;
 
-    @Schema(description = "补齐方式", example = "1")
+    @Schema(description = "补齐方式，参见 MesMdAutoCodePaddedMethodEnum 枚举", example = "1")
     @ExcelProperty(value = "补齐方式", converter = DictConvert.class)
     @DictFormat("mes_auto_code_padded_method")
     private Integer paddedMethod;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;

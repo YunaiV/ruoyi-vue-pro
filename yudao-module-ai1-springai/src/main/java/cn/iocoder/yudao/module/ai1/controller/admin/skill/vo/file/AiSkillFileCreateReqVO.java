@@ -23,7 +23,7 @@ public class AiSkillFileCreateReqVO {
     @NotEmpty(message = "名称不能为空")
     private String name;
 
-    @Schema(description = "类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "类型，参见 AiSkillFileTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "类型不能为空")
     @InEnum(AiSkillFileTypeEnum.class)
     private Integer type;

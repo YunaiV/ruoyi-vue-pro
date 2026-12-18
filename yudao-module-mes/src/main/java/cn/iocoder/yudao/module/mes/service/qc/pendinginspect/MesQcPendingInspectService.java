@@ -10,7 +10,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.qc.pendinginspect.vo.MesQcPe
 public interface MesQcPendingInspectService {
 
     /**
-     * 获得待检任务分页
+     * 查询待检任务分页
      *
      * @param pageReqVO 分页查询
      * @return 待检任务分页

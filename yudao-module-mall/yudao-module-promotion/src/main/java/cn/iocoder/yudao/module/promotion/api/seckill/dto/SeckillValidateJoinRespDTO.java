@@ -20,7 +20,7 @@ public class SeckillValidateJoinRespDTO {
     private Integer totalLimitCount;
 
     /**
-     * 秒杀金额
+     * 秒杀金额，单位：分
      */
     private Integer seckillPrice;
 

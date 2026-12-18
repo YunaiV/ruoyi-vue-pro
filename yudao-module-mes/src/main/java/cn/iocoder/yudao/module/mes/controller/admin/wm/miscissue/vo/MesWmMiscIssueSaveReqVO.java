@@ -22,7 +22,7 @@ public class MesWmMiscIssueSaveReqVO {
     @NotBlank(message = "出库单名称不能为空")
     private String name;
 
-    @Schema(description = "杂项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "杂项类型，参见 MesWmMiscIssueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "杂项类型不能为空")
     private Integer type;
 

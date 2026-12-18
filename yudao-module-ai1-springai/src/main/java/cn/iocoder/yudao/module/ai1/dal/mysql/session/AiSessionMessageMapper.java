@@ -75,7 +75,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 获得会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要，按编号升序
+     * 查询会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要，按编号升序
      */
     default List<AiSessionMessageDO> selectNormalListBySessionIdAndIdBetween(Long sessionId, Long minId, Long maxId) {
         return selectList(new LambdaQueryWrapperX<AiSessionMessageDO>()
@@ -87,7 +87,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 获得会话中编号小于 maxId 的最后一条 user 消息
+     * 查询会话中编号小于 maxId 的最后一条 user 消息
      */
     default AiSessionMessageDO selectLastUserBySessionIdAndIdLt(Long sessionId, Long maxId) {
         return selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
@@ -98,7 +98,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 获得会话最新的一条上下文摘要：只落成功的摘要，按编号倒序取第一条
+     * 查询会话最新的一条上下文摘要：只落成功的摘要，按编号倒序取第一条
      */
     default AiSessionMessageDO selectLatestCompactSummaryBySessionId(Long sessionId) {
         return selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
@@ -109,7 +109,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 按请求编号获得会话的上下文摘要，用于摘要落库的幂等判断
+     * 按请求编号查询会话的上下文摘要，用于摘要落库的幂等判断
      */
     default AiSessionMessageDO selectCompactSummaryBySessionIdAndRequestId(Long sessionId, String requestId) {
         return selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
@@ -120,7 +120,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 获得会话中编号大于 id 的第一条指定角色的消息，不限状态
+     * 查询会话中编号大于 id 的第一条指定角色的消息，不限状态
      */
     default AiSessionMessageDO selectFirstBySessionIdAndRoleAndIdGt(Long sessionId, String role, Long id) {
         return selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
@@ -139,7 +139,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 获得多个会话中，编号在 (minId, maxId) 之间的指定状态普通消息（不含上下文摘要），按编号升序取前 limit 条；maxId 为空时不限上界
+     * 查询多个会话中，编号在 (minId, maxId) 之间的指定状态普通消息（不含上下文摘要），按编号升序取前 limit 条；maxId 为空时不限上界
      */
     default List<AiSessionMessageDO> selectListBySessionIdsAndStatusAndIdBetween(Collection<Long> sessionIds, Integer status,
                                                                                     Long minId, Long maxId, Integer limit) {
@@ -153,7 +153,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 获得多个会话中指定状态的最大普通消息编号（不含上下文摘要）；没有时返回空
+     * 查询多个会话中指定状态的最大普通消息编号（不含上下文摘要）；没有时返回空
      */
     default Long selectMaxIdBySessionIdsAndStatus(Collection<Long> sessionIds, Integer status) {
         AiSessionMessageDO message = selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
@@ -173,7 +173,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 获得会话的普通消息数，不含上下文摘要
+     * 查询会话的普通消息数，不含上下文摘要
      */
     default Long selectCountBySessionId(Long sessionId) {
         return selectCount(new LambdaQueryWrapperX<AiSessionMessageDO>()

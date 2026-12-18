@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class CrmCustomerLimitConfigPageReqVO extends PageParam {
 
-    @Schema(description = "规则类型", example = "1")
+    @Schema(description = "规则类型，参见 CrmCustomerLimitConfigTypeEnum 枚举", example = "1")
     private Integer type;
 
 }

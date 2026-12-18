@@ -50,95 +50,113 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectPage_byCode() {
+        // mock 数据
         MesProTaskDO matchTask = createTaskPojo(o -> {
             o.setCode("PT202501010001");
             o.setStatus(0);
         });
         taskMapper.insert(matchTask);
         taskMapper.insert(cloneIgnoreId(matchTask, o -> o.setCode("OTHER_CODE")));
-
+        // 准备参数
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setCode("PT2025");
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(matchTask, result.getList().get(0));
     }
 
     @Test
     public void testSelectPage_byName() {
+        // mock 数据
         MesProTaskDO matchTask = createTaskPojo(o -> {
             o.setName("注塑任务-A");
             o.setStatus(0);
         });
         taskMapper.insert(matchTask);
         taskMapper.insert(cloneIgnoreId(matchTask, o -> o.setName("OTHER_NAME")));
-
+        // 准备参数
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setName("注塑");
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(matchTask, result.getList().get(0));
     }
 
     @Test
     public void testSelectPage_byWorkOrderId() {
+        // mock 数据
         MesProTaskDO matchTask = createTaskPojo(o -> {
             o.setWorkOrderId(100L);
             o.setStatus(0);
         });
         taskMapper.insert(matchTask);
         taskMapper.insert(cloneIgnoreId(matchTask, o -> o.setWorkOrderId(999L)));
-
+        // 准备参数
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setWorkOrderId(100L);
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(matchTask, result.getList().get(0));
     }
 
     @Test
     public void testSelectPage_byStatus() {
+        // mock 数据
         MesProTaskDO matchTask = createTaskPojo(o -> o.setStatus(1));
         taskMapper.insert(matchTask);
         taskMapper.insert(cloneIgnoreId(matchTask, o -> o.setStatus(2)));
-
+        // 准备参数
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setStatus(1);
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(matchTask, result.getList().get(0));
     }
 
     @Test
     public void testSelectPage_byStatuses() {
+        // mock 数据
         MesProTaskDO task1 = createTaskPojo(o -> o.setStatus(1));
         MesProTaskDO task2 = createTaskPojo(o -> o.setStatus(2));
         MesProTaskDO task3 = createTaskPojo(o -> o.setStatus(3));
         taskMapper.insert(task1);
         taskMapper.insert(task2);
         taskMapper.insert(task3);
-
+        // 准备参数
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setStatuses(ListUtil.of(1, 2));
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(2, result.getTotal());
     }
 
     @Test
     public void testSelectPage_noFilter() {
+        // mock 数据
         MesProTaskDO task1 = createTaskPojo(o -> o.setStatus(0));
         MesProTaskDO task2 = createTaskPojo(o -> o.setStatus(1));
         taskMapper.insert(task1);
         taskMapper.insert(task2);
-
+        // 准备参数
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(2, result.getTotal());
     }
 
@@ -146,10 +164,10 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectPage_checkFlagTrue() {
+        // mock 数据（任务）
         Long routeId = 10L;
         Long processId1 = 100L;
         Long processId2 = 200L;
-
         MesProTaskDO task1 = createTaskPojo(o -> {
             o.setRouteId(routeId);
             o.setProcessId(processId1);
@@ -162,7 +180,7 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
         });
         taskMapper.insert(task1);
         taskMapper.insert(task2);
-
+        // mock 数据（工艺路线工序）
         routeProcessMapper.insert(randomPojo(MesProRouteProcessDO.class, o -> {
             o.setRouteId(routeId);
             o.setProcessId(processId1);
@@ -173,22 +191,23 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
             o.setProcessId(processId2);
             o.setCheckFlag(false);
         }));
-
-        // 查询：checkFlag = true，只返回 task1
+        // 准备参数：checkFlag = true，只返回 task1
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setCheckFlag(true);
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(task1, result.getList().get(0));
     }
 
     @Test
     public void testSelectPage_checkFlagFalse() {
+        // mock 数据（任务）
         Long routeId = 20L;
         Long processId1 = 300L;
         Long processId2 = 400L;
-
         MesProTaskDO task1 = createTaskPojo(o -> {
             o.setRouteId(routeId);
             o.setProcessId(processId1);
@@ -201,7 +220,7 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
         });
         taskMapper.insert(task1);
         taskMapper.insert(task2);
-
+        // mock 数据（工艺路线工序）
         routeProcessMapper.insert(randomPojo(MesProRouteProcessDO.class, o -> {
             o.setRouteId(routeId);
             o.setProcessId(processId1);
@@ -212,21 +231,22 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
             o.setProcessId(processId2);
             o.setCheckFlag(false);
         }));
-
-        // 查询：checkFlag = false，只返回 task2
+        // 准备参数：checkFlag = false，只返回 task2
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setCheckFlag(false);
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(task2, result.getList().get(0));
     }
 
     @Test
     public void testSelectPage_checkFlagWithOtherFilter() {
+        // mock 数据（任务）
         Long routeId = 30L;
         Long processId = 500L;
-
         MesProTaskDO taskMatch = createTaskPojo(o -> {
             o.setRouteId(routeId);
             o.setProcessId(processId);
@@ -241,38 +261,41 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
         });
         taskMapper.insert(taskMatch);
         taskMapper.insert(taskNoMatch);
-
+        // mock 数据（工艺路线工序）
         routeProcessMapper.insert(randomPojo(MesProRouteProcessDO.class, o -> {
             o.setRouteId(routeId);
             o.setProcessId(processId);
             o.setCheckFlag(true);
         }));
-
-        // 查询：checkFlag=true 且 code like 'PT-MATCH'
+        // 准备参数：checkFlag=true 且 code like 'PT-MATCH'
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
         reqVO.setCheckFlag(true);
         reqVO.setCode("PT-MATCH");
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(taskMatch, result.getList().get(0));
     }
 
     @Test
     public void testSelectPage_checkFlagNull_noJoin() {
+        // mock 数据
         Long routeId = 40L;
         Long processId = 600L;
-
         MesProTaskDO task = createTaskPojo(o -> {
             o.setRouteId(routeId);
             o.setProcessId(processId);
             o.setStatus(0);
         });
         taskMapper.insert(task);
-
+        // 准备参数
         MesProTaskPageReqVO reqVO = new MesProTaskPageReqVO();
-        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
 
+        // 调用
+        PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
+        // 断言
         assertEquals(1, result.getTotal());
         assertPojoEquals(task, result.getList().get(0));
     }

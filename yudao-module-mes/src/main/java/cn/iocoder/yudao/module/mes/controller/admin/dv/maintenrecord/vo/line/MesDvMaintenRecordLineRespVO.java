@@ -37,7 +37,7 @@ public class MesDvMaintenRecordLineRespVO {
     @ExcelProperty("标准")
     private String subjectStandard;
 
-    @Schema(description = "保养结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "保养结果，参见 MesDvMaintenStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "保养结果", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_MAINTEN_STATUS)
     private Integer status;

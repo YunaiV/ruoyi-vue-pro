@@ -16,7 +16,7 @@ public class AiModelRespVO {
     @Schema(description = "模型供应商编号", example = "22042")
     private Long providerId;
 
-    @Schema(description = "模型名字", example = "张三")
+    @Schema(description = "模型名字", example = "DeepSeek V4 Pro")
     private String name;
 
     @Schema(description = "模型简介", example = "通用推荐")
@@ -28,16 +28,16 @@ public class AiModelRespVO {
     @Schema(description = "模型标识", example = "deepseek-v4-pro")
     private String model;
 
-    @Schema(description = "模型平台", example = "OPENAI")
+    @Schema(description = "模型平台，参见 AiPlatformEnum 枚举", example = "OPENAI")
     private String platform;
 
-    @Schema(description = "模型类型", example = "1")
+    @Schema(description = "模型类型，参见 AiModelTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "排序", example = "1")
     private Integer sort;
 
-    @Schema(description = "状态", example = "2")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "温度参数", example = "1")
@@ -55,7 +55,7 @@ public class AiModelRespVO {
     @Schema(description = "输出 Token 上限", example = "16384")
     private Integer maxOutputTokens;
 
-    @Schema(description = "输入模态数组", example = "[\"text\", \"image\"]")
+    @Schema(description = "输入模态数组，参见 AiModelInputModalityEnum 枚举", example = "[\"text\", \"image\"]")
     private List<String> inputModalities;
 
     @Schema(description = "思考配置", example = "{\"levels\":[{\"level\":\"off\",\"options\":{\"thinking\":{\"type\":\"disabled\"}}}],\"defaultLevel\":\"off\"}")

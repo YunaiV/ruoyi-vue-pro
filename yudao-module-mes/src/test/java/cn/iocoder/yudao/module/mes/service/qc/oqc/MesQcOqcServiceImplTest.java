@@ -61,7 +61,7 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishOqc_writeBack_productSales() {
-        // 准备数据：插入一条草稿状态的 OQC 单，来源为销售出库单
+        // mock 数据：插入一条草稿状态的 OQC 单，来源为销售出库单
         Long sourceLineId = randomLongId();
         Integer checkResult = 1;
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
@@ -74,7 +74,6 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         oqcService.finishOqc(oqc.getId());
-
         // 断言：验证状态更新为已完成
         MesQcOqcDO updatedOqc = oqcMapper.selectById(oqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedOqc.getStatus());
@@ -85,7 +84,7 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishOqc_writeBack_noSourceDoc() {
-        // 准备数据：sourceDocType 为空，不需要回写
+        // mock 数据：sourceDocType 为空，不需要回写
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
             o.setCheckResult(1);
@@ -96,7 +95,6 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         oqcService.finishOqc(oqc.getId());
-
         // 断言：验证状态更新为已完成
         MesQcOqcDO updatedOqc = oqcMapper.selectById(oqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedOqc.getStatus());
@@ -107,7 +105,7 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishOqc_writeBack_sourceDocTypeDirtyData() {
-        // 准备数据：sourceDocType 非空但 sourceLineId 为空，应该抛异常
+        // mock 数据：sourceDocType 非空但 sourceLineId 为空，应该抛异常
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
             o.setCheckResult(1);
@@ -122,7 +120,7 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishOqc_writeBack_unknownSourceDocType() {
-        // 准备数据：sourceDocType 无法识别
+        // mock 数据：sourceDocType 无法识别
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
             o.setCheckResult(1);
@@ -146,7 +144,7 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishOqc_statusNotDraft() {
-        // 准备参数：状态为已完成
+        // mock 数据：状态为已完成
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.FINISHED.getStatus());
         });
@@ -158,7 +156,7 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishOqc_checkResultEmpty() {
-        // 准备数据：checkResult 为空，应该报错
+        // mock 数据：checkResult 为空，应该报错
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
             o.setCheckResult(null); // 检测结论为空
@@ -166,13 +164,13 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
         });
         oqcMapper.insert(oqc);
 
-        // 调用，应该抛异常（检测结论必填）
+        // 调用，并断言异常（检测结论必填）
         assertServiceException(() -> oqcService.finishOqc(oqc.getId()), QC_OQC_CHECK_RESULT_EMPTY);
     }
 
     @Test
     public void testDeleteOqc_success() {
-        // 准备数据：草稿状态
+        // mock 数据：草稿状态
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
         });
@@ -180,23 +178,25 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         oqcService.deleteOqc(oqc.getId());
-
         // 断言：已删除
         assertNull(oqcMapper.selectById(oqc.getId()));
     }
 
     @Test
     public void testDeleteOqc_notExists() {
+        // 调用，并断言异常
         assertServiceException(() -> oqcService.deleteOqc(randomLongId()), QC_OQC_NOT_EXISTS);
     }
 
     @Test
     public void testDeleteOqc_statusNotDraft() {
+        // mock 数据：状态为已完成
         MesQcOqcDO oqc = randomPojo(MesQcOqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.FINISHED.getStatus());
         });
         oqcMapper.insert(oqc);
 
+        // 调用，并断言异常
         assertServiceException(() -> oqcService.deleteOqc(oqc.getId()), QC_OQC_NOT_PREPARE);
     }
 

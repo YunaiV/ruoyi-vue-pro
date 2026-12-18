@@ -278,7 +278,7 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
 
             // 调用
             groupService.dissolveGroup(10L, 1L);
-            // 断言：群状态变为 DISABLE + 群成员全部移除 + 清理已读缓存
+            // 断言：群状态变为 DISABLE + 群成员全部移除
             ArgumentCaptor<ImGroupDO> captor = ArgumentCaptor.forClass(ImGroupDO.class);
             verify(groupMapper).updateById(captor.capture());
             assertEquals(CommonStatusEnum.DISABLE.getStatus(), captor.getValue().getStatus());

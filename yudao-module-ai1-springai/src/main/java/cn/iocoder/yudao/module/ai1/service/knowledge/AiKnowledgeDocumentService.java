@@ -28,7 +28,7 @@ public interface AiKnowledgeDocumentService {
     List<AiKnowledgeDocumentImportPreviewRespVO> previewKnowledgeDocumentImport(AiKnowledgeDocumentImportPreviewReqVO reqVO);
 
     /**
-     * 创建文档（单个）
+     * 新增文档（单个）
      *
      * @param createReqVO 文档创建 Request VO
      * @return 文档编号；被跳过或不导入时为 null
@@ -36,7 +36,7 @@ public interface AiKnowledgeDocumentService {
     Long createKnowledgeDocument(AiKnowledgeDocumentCreateReqVO createReqVO);
 
     /**
-     * 创建文档（多个）：提交时重新复查去重；动作为拒绝且有重复时整批不提交
+     * 新增文档（多个）：提交时重新复查去重；动作为拒绝且有重复时整批不提交
      *
      * @param createListReqVO 批量创建 Request VO
      * @return 逐个文件的处理结果
@@ -95,10 +95,10 @@ public interface AiKnowledgeDocumentService {
     // ========== 查询 ==========
 
     /**
-     * 获取文档详情
+     * 查询文档
      *
      * @param id 文档编号
-     * @return 文档详情
+     * @return 文档
      */
     AiKnowledgeDocumentDO getKnowledgeDocument(Long id);
 
@@ -111,7 +111,7 @@ public interface AiKnowledgeDocumentService {
     AiKnowledgeDocumentDO validateKnowledgeDocumentExists(Long id);
 
     /**
-     * 获取文档列表
+     * 按编号查询文档列表
      *
      * @param ids 文档编号列表
      * @return 文档列表
@@ -126,7 +126,7 @@ public interface AiKnowledgeDocumentService {
     void updateKnowledgeDocumentRetrievalCountIncr(Collection<Long> ids);
 
     /**
-     * 获取文档 Map
+     * 查询指定编号的文档 Map
      *
      * @param ids 文档编号列表
      * @return 文档 Map
@@ -136,7 +136,7 @@ public interface AiKnowledgeDocumentService {
     }
 
     /**
-     * 根据知识库编号获取文档列表
+     * 查询指定知识库的文档列表
      *
      * @param knowledgeId 知识库编号
      * @return 文档列表
@@ -144,7 +144,7 @@ public interface AiKnowledgeDocumentService {
     List<AiKnowledgeDocumentDO> getKnowledgeDocumentListByKnowledgeId(Long knowledgeId);
 
     /**
-     * 获取文档分页
+     * 查询文档分页
      *
      * @param pageReqVO 分页参数
      * @return 文档分页
@@ -161,7 +161,7 @@ public interface AiKnowledgeDocumentService {
     AiKnowledgeDocumentPreviewRespVO previewKnowledgeDocument(Long id, String type);
 
     /**
-     * 获取文档处理进度（多个）
+     * 查询文档处理进度列表
      *
      * @param ids 文档编号
      * @return 处理进度
@@ -177,7 +177,7 @@ public interface AiKnowledgeDocumentService {
     Map<Long, long[]> getKnowledgeStatsMap(Collection<Long> knowledgeIds);
 
     /**
-     * 知识库下处理完成的文档数
+     * 查询知识库下处理完成的文档数量
      *
      * @param knowledgeId 知识库编号
      * @return 文档数

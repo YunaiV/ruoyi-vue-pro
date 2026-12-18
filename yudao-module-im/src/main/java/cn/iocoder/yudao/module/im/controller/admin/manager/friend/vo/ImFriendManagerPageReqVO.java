@@ -19,8 +19,8 @@ public class ImFriendManagerPageReqVO extends PageParam {
     @Schema(description = "好友用户编号", example = "2048")
     private Long friendUserId;
 
-    @Schema(description = "好友状态", example = "0")
-    private Integer status; // 参见 CommonStatusEnum 枚举类
+    @Schema(description = "好友状态，参见 CommonStatusEnum 枚举", example = "0")
+    private Integer status;
 
     @Schema(description = "是否免打扰", example = "false")
     private Boolean silent;

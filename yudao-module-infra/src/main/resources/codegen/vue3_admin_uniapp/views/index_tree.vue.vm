@@ -12,15 +12,15 @@
 #else
 #set ($respVOType = $simpleClassName)
 #end
-import type { ${listReqVOType}, ${respVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${listReqVOType}, ${respVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { onUnload } from '@dcloudio/uni-app'
 import { computed, onMounted, ref } from 'vue'
-import { get${simpleClassName}List } from '@/api/${table.moduleName}/${table.businessName}'
+import { get${simpleClassName}List } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { useAccess } from '@/hooks/useAccess'
 import { navigateBackPlus } from '@/utils'
 import { findChildren, handleTree } from '@/utils/tree'
-import Breadcrumb from './components/breadcrumb.vue'
-import SearchForm from './components/search-form.vue'
+import Breadcrumb from './modules/breadcrumb.vue'
+import SearchForm from './modules/search-form.vue'
 
 definePage({
   style: {
@@ -79,26 +79,26 @@ function handleReset() {
 function handleForm() {
   const parentId = currentParentId.value
   uni.navigateTo({
-    url: parentId === 0 ? '/pages-${table.moduleName}/${table.businessName}/form/index' : `/pages-${table.moduleName}/${table.businessName}/form/index?${treeParentColumn.javaField}=#[[${]]#parentId#[[}]]#`,
+    url: parentId === 0 ? '/pages-${frontModuleName}/${frontBusinessName}/form/index' : `/pages-${frontModuleName}/${frontBusinessName}/form/index?${treeParentColumn.javaField}=#[[${]]#parentId#[[}]]#`,
   })
 }
 
 /** 查看${table.classComment}详情 */
 function handleDetail(id: ${primaryTsType}) {
   uni.navigateTo({
-    url: `/pages-${table.moduleName}/${table.businessName}/detail/index?id=#[[${]]#id#[[}]]#`,
+    url: `/pages-${frontModuleName}/${frontBusinessName}/detail/index?id=#[[${]]#id#[[}]]#`,
   })
 }
 
 /** 初始化 */
 onMounted(() => {
-  uni.$on('${table.moduleName}:${table.businessName}:reload', handleRefresh)
+  uni.$on('${frontModuleName}:${frontBusinessName}:reload', handleRefresh)
   handleRefresh()
 })
 
 /** 卸载 */
 onUnload(() => {
-  uni.$off('${table.moduleName}:${table.businessName}:reload', handleRefresh)
+  uni.$off('${frontModuleName}:${frontBusinessName}:reload', handleRefresh)
 })
 </script>
 

@@ -19,7 +19,7 @@ public class IotDeviceShadowUpdateStatusReqVO {
     @NotNull(message = "设备编号不能为空")
     private Long deviceId;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

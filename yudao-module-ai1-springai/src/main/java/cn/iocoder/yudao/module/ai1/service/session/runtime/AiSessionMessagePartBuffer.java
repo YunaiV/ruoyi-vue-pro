@@ -665,10 +665,16 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
         return ask != null ? JsonUtils.parseObject(JsonUtils.toJsonString(ask), AiSessionMessageDO.Ask.class) : null;
     }
 
+    /**
+     * 拷贝子 Agent 信息
+     */
     private static AiSessionMessageDO.SubAgent copySubAgent(AiSessionMessageDO.SubAgent subAgent) {
         return subAgent != null ? BeanUtils.toBean(subAgent, AiSessionMessageDO.SubAgent.class) : null;
     }
 
+    /**
+     * 拷贝子 Agent 通知
+     */
     private static AiSessionMessageDO.Notice copyNotice(AiSessionMessageDO.Notice notice) {
         return notice != null ? BeanUtils.toBean(notice, AiSessionMessageDO.Notice.class) : null;
     }

@@ -43,7 +43,7 @@ public class MesWmWarehouseLocationController {
     private MesWmWarehouseAreaService areaService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建库区")
+    @Operation(summary = "新增库区")
     @PreAuthorize("@ss.hasPermission('mes:wm-warehouse:create')")
     public CommonResult<Long> createWarehouseLocation(@Valid @RequestBody MesWmWarehouseLocationSaveReqVO createReqVO) {
         return success(locationService.createWarehouseLocation(createReqVO));
@@ -67,7 +67,7 @@ public class MesWmWarehouseLocationController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得库区")
+    @Operation(summary = "查询库区")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-warehouse:query')")
     public CommonResult<MesWmWarehouseLocationRespVO> getWarehouseLocation(@RequestParam("id") Long id) {
@@ -79,7 +79,7 @@ public class MesWmWarehouseLocationController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得库区分页")
+    @Operation(summary = "查询库区分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-warehouse:query')")
     public CommonResult<PageResult<MesWmWarehouseLocationRespVO>> getWarehouseLocationPage(@Valid MesWmWarehouseLocationPageReqVO pageReqVO) {
         PageResult<MesWmWarehouseLocationDO> pageResult = locationService.getWarehouseLocationPage(pageReqVO);
@@ -87,7 +87,7 @@ public class MesWmWarehouseLocationController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得库区精简列表", description = "可按仓库过滤")
+    @Operation(summary = "查询库区精简列表", description = "可按仓库过滤")
     public CommonResult<List<MesWmWarehouseLocationRespVO>> getWarehouseLocationSimpleList(
             @Parameter(name = "warehouseId", description = "仓库编号") @RequestParam(value = "warehouseId", required = false) Long warehouseId) {
         List<MesWmWarehouseLocationDO> list = locationService.getWarehouseLocationListByWarehouseId(warehouseId);
@@ -105,7 +105,7 @@ public class MesWmWarehouseLocationController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 批量构建库区响应 VO 列表（填充仓库名称）

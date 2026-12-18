@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @Data
 public class AiDramaTaskRespVO {
 
-    @Schema(description = "任务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "4")
+    @Schema(description = "任务类型，参见 AiDramaTaskTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "4")
     private Integer type;
 
     @Schema(description = "记录编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -30,7 +30,7 @@ public class AiDramaTaskRespVO {
     @Schema(description = "任务标题", example = "林夏 · 形象 1")
     private String title;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
+    @Schema(description = "状态，参见 AiDramaStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
     private Integer status;
 
     @Schema(description = "失败原因", example = "生成失败")

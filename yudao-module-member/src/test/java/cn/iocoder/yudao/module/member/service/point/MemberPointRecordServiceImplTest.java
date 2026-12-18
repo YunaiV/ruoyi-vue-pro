@@ -26,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -39,6 +40,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
+import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_POINT_NOT_ENOUGH;
@@ -291,6 +294,21 @@ public class MemberPointRecordServiceImplTest extends BaseDbUnitTest {
         assertTrue(pageResult.getList().isEmpty());
     }
 
+    @Test
+    public void testGetPointRecordPage_admin_createTime() {
+        // mock 数据（范围内、范围外各一条记录）
+        MemberUserDO user = createUser(100);
+        MemberPointRecordDO record = insertPointRecord(user.getId(), 10, buildTime(2020, 12, 12));
+        insertPointRecord(user.getId(), 7, buildTime(2020, 11, 11));
+
+        // 调用
+        PageResult<MemberPointRecordDO> pageResult = memberPointRecordService.getPointRecordPage(
+                new MemberPointRecordPageReqVO().setCreateTime(buildBetweenTime(2020, 12, 1, 2020, 12, 24)));
+        // 断言：只有创建时间在范围内的记录
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(record.getId(), pageResult.getList().get(0).getId());
+    }
+
     // ========== 私有方法 ==========
 
     /**
@@ -346,6 +364,14 @@ public class MemberPointRecordServiceImplTest extends BaseDbUnitTest {
     private MemberPointRecordDO insertPointRecord(Long userId, Integer point) {
         MemberPointRecordDO record = new MemberPointRecordDO().setUserId(userId).setBizId(randomString())
                 .setBizType(SIGN.getType()).setTitle(SIGN.getName()).setPoint(point).setTotalPoint(100);
+        memberPointRecordMapper.insert(record);
+        return record;
+    }
+
+    private MemberPointRecordDO insertPointRecord(Long userId, Integer point, LocalDateTime createTime) {
+        MemberPointRecordDO record = new MemberPointRecordDO().setUserId(userId).setBizId(randomString())
+                .setBizType(SIGN.getType()).setTitle(SIGN.getName()).setPoint(point).setTotalPoint(100);
+        record.setCreateTime(createTime);
         memberPointRecordMapper.insert(record);
         return record;
     }

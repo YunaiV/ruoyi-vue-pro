@@ -14,27 +14,42 @@ import java.util.List;
 public interface MesProRouteProductBomService {
 
     /**
-     * 创建工艺路线产品 BOM
+     * 新增工艺路线产品 BOM
+     *
+     * @param createReqVO 创建信息
+     * @return 编号
      */
     Long createRouteProductBom(@Valid MesProRouteProductBomSaveReqVO createReqVO);
 
     /**
      * 更新工艺路线产品 BOM
+     *
+     * @param updateReqVO 更新信息
      */
     void updateRouteProductBom(@Valid MesProRouteProductBomSaveReqVO updateReqVO);
 
     /**
      * 删除工艺路线产品 BOM
+     *
+     * @param id 编号
      */
     void deleteRouteProductBom(Long id);
 
     /**
-     * 获得工艺路线产品 BOM
+     * 查询工艺路线产品 BOM
+     *
+     * @param id 编号
+     * @return 工艺路线产品 BOM
      */
     MesProRouteProductBomDO getRouteProductBom(Long id);
 
     /**
-     * 按条件查询工艺路线产品 BOM 列表
+     * 查询符合条件的工艺路线产品 BOM 列表
+     *
+     * @param routeId 工艺路线编号。如果为空，不进行筛选
+     * @param processId 工序编号。如果为空，不进行筛选
+     * @param productId 产品物料编号。如果为空，不进行筛选
+     * @return 工艺路线产品 BOM 列表
      */
     List<MesProRouteProductBomDO> getRouteProductBomList(Long routeId, Long processId, Long productId);
 

@@ -46,7 +46,9 @@ public class FmsCashFlowExtendDataDO extends BaseDO {
      */
     private String remark;
     /**
-     * 现金流量表分类
+     * 现金流量表分类，目前只用 1（主表）
+     *
+     * 冗余 {@link FmsCashFlowExtendConfigDO#getCategory()}
      */
     private Integer category;
     /**

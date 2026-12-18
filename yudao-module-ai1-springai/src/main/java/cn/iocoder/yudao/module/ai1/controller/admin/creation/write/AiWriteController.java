@@ -33,7 +33,7 @@ public class AiWriteController {
     private AiWriteService writeService;
 
     @PostMapping(value = "/generate-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "写作生成（流式）", description = "流式返回，响应较快")
+    @Operation(summary = "生成写作内容（流式）", description = "流式返回，响应较快")
     public Flux<CommonResult<AiWriteGenerateRespVO>> generateWriteContent(
             @RequestBody @Valid AiWriteGenerateReqVO generateReqVO) {
         return writeService.generateWriteContent(generateReqVO, getLoginUserId());
@@ -51,7 +51,7 @@ public class AiWriteController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得写作")
+    @Operation(summary = "查询写作")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:write:query')")
     public CommonResult<AiWriteRespVO> getWrite(@RequestParam("id") Long id) {
@@ -60,7 +60,7 @@ public class AiWriteController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得写作分页")
+    @Operation(summary = "查询写作分页")
     @PreAuthorize("@ss.hasPermission('ai1:write:query')")
     public CommonResult<PageResult<AiWriteRespVO>> getWritePage(@Validated AiWritePageReqVO pageReqVO) {
         PageResult<AiWriteDO> pageResult = writeService.getWritePage(pageReqVO);

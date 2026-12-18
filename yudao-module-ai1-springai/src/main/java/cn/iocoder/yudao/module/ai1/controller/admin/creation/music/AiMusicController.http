@@ -71,22 +71,22 @@ tenant-id: {{adminTenantId}}
   "prompt": "夏日海边"
 }
 
-### 获得【我的】音乐分页
+### 查询【我的】音乐分页
 GET {{baseUrl}}/ai1/music/my-page?pageNo=1&pageSize=10
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 获得音乐市场分页
+### 查询音乐市场分页
 GET {{baseUrl}}/ai1/music/market-page?pageNo=1&pageSize=10
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 获得音乐详情
+### 查询音乐详情
 GET {{baseUrl}}/ai1/music/get-detail?id=1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 修改【我的】音乐
+### 更新【我的】音乐
 PUT {{baseUrl}}/ai1/music/update-my
 Content-Type: application/json
 Authorization: {{token}}
@@ -97,17 +97,17 @@ tenant-id: {{adminTenantId}}
   "title": "夏日海风"
 }
 
-### 记录播放
+### 记录音乐播放
 POST {{baseUrl}}/ai1/music/play?id=1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 获得音乐分页（管理）
+### 查询音乐分页（管理）
 GET {{baseUrl}}/ai1/music/page?pageNo=1&pageSize=10&status=40
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 获得音乐（管理）
+### 查询音乐（管理）
 GET {{baseUrl}}/ai1/music/get?id=1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}

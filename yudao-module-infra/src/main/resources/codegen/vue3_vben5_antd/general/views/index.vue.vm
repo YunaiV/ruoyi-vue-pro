@@ -14,18 +14,18 @@
 #end
 <!-- ${table.classComment}#if ($table.templateType == 2)树表页#{else}列表页#end -->
 <script lang="ts" setup>
-import type { ${respVOType} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { ref, h, reactive, onMounted } from 'vue';
 
-import { Page, useVbenModal } from '@vben/common-ui';
+import { confirm, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart,#if ($formatDateTimeEnable) formatDateTime,#end isEmpty } from '@vben/utils';
+import { cloneDeep,#if ($exportEnable) download,#end#if ($formatDateTimeEnable) formatDateTime,#end isEmpty } from '@vben/utils';
 import { Button, Card, message,#if ($table.templateType == 11 || $table.templateType == 12) Tabs,#end#if ($table.templateType != 2) Pagination,#end Form,#if ($rangePickerEnable) RangePicker,#end#if ($datePickerEnable) DatePicker,#end Select, Input } from 'ant-design-vue';
 import ${simpleClassName}Form from './modules/form.vue';
-import { Download, Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
+import { #if ($exportEnable)Download, #{end}Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
 import { DictTag } from '#/components/dict-tag';
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 #if ($rangePickerEnable)
@@ -43,9 +43,9 @@ import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase
 
 import { $t } from '#/locales';
 #if (${table.templateType} == 2)## 树表接口
-import { get${simpleClassName}List, delete${simpleClassName}, export${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}List, delete${simpleClassName}#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else## 标准表接口
-import { get${simpleClassName}Page, delete${simpleClassName},#if ($deleteBatchEnable) delete${simpleClassName}List,#end export${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}Page, delete${simpleClassName}#if ($deleteBatchEnable), delete${simpleClassName}List#end#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #if ($importEnable)
 import ${simpleClassName}Import from './modules/import-form.vue';
@@ -87,7 +87,9 @@ const queryParams = reactive({
 #end
 })
 const queryFormRef = ref() // 搜索的表单
+#if ($exportEnable)
 const exportLoading = ref(false) // 导出的加载中
+#end
 
 /** 刷新列表 */
 async function handleRefresh() {
@@ -159,6 +161,7 @@ function handleForm(id?: number) {
 
 /** 删除${table.classComment} */
 async function handleDelete(row: ${respVOType}) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
@@ -182,6 +185,7 @@ async function handleDelete(row: ${respVOType}) {
 #if ($table.templateType != 2 && $deleteBatchEnable)
 /** 批量删除${table.classComment} */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting'),
     duration: 0,
@@ -214,6 +218,7 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id#if ($voType == 20)!#end);
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} */
 async function handleExport() {
@@ -230,11 +235,12 @@ try {
           #end
       #end
   const data = await export${simpleClassName}(params);
-  downloadFileFromBlobPart({ fileName: '${table.classComment}.xls', source: data });
+  download.excel(data, '${table.classComment}.xls');
 }finally {
   exportLoading.value = false;
 }
 }
+#end
 
 
 #if (${table.templateType} == 2)
@@ -279,13 +285,13 @@ onMounted(handleRefresh);
                   #set ($javaType = $column.javaType)
                   #set ($comment = $column.columnComment)
                   #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                      #set ($dictMethod = "string")
+                      #set ($dictMethod = "getStringDictOptions")
                   #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                      #set ($dictMethod = "number")
+                      #set ($dictMethod = "getIntDictOptions")
                   #elseif ($javaType == "String")
-                      #set ($dictMethod = "string")
+                      #set ($dictMethod = "getStringDictOptions")
                   #elseif ($javaType == "Boolean")
-                      #set ($dictMethod = "boolean")
+                      #set ($dictMethod = "getBoolDictOptions")
                   #end
                   #if ($column.htmlType == "input")
                     <Form.Item label="${comment}" name="${javaField}">
@@ -307,7 +313,7 @@ onMounted(handleRefresh);
                       >
                           #if ("" != $dictType)## 设置了 dictType 数据字典的情况
                             <Select.Option
-                                v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                                v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                                 :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                                 :value="dict.value"
                             >
@@ -381,6 +387,7 @@ onMounted(handleRefresh);
             导入
           </Button>
 #end
+#if ($exportEnable)
           <Button
               :icon="h(Download)"
               type="primary"
@@ -391,6 +398,7 @@ onMounted(handleRefresh);
           >
             {{ $t('ui.actionTitle.export') }}
           </Button>
+#end
         #if ($table.templateType != 2 && $deleteBatchEnable)
           <Button
               :icon="h(Trash2)"

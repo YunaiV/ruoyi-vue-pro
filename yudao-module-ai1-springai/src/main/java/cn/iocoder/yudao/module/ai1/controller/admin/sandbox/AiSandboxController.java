@@ -47,7 +47,7 @@ public class AiSandboxController {
     private SecurityFrameworkService securityFrameworkService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建沙箱配置", description = "支持 Docker、本机 Runner、远程 Runner（Runner 需部署开启）；新增默认关闭，开启前需选择可用用户")
+    @Operation(summary = "新增沙箱配置", description = "支持 Docker、本机 Runner、远程 Runner（Runner 需部署开启）；新增默认关闭，开启前需选择可用用户")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:create')")
     public CommonResult<Long> createSandboxConfig(@Valid @RequestBody AiSandboxConfigSaveReqVO createReqVO) {
         return success(sandboxConfigService.createSandboxConfig(createReqVO));
@@ -90,7 +90,7 @@ public class AiSandboxController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得沙箱配置", description = "密码、私钥只返回给有修改权限的用户，用于编辑时回显")
+    @Operation(summary = "查询沙箱配置", description = "密码、私钥只返回给有修改权限的用户，用于编辑时回显")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
     public CommonResult<AiSandboxConfigRespVO> getSandboxConfig(@RequestParam("id") Long id) {
@@ -103,7 +103,7 @@ public class AiSandboxController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得沙箱配置分页", description = "附带绑定的 Agent 名称、未回收的容器数量；不返回密码、私钥")
+    @Operation(summary = "查询沙箱配置分页", description = "附带绑定的 Agent 名称、未回收的容器数量；不返回密码、私钥")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
     public CommonResult<PageResult<AiSandboxConfigRespVO>> getSandboxConfigPage(@Validated AiSandboxConfigPageReqVO pageReqVO) {
         PageResult<AiSandboxConfigDO> pageResult = sandboxConfigService.getSandboxConfigPage(pageReqVO);
@@ -121,7 +121,7 @@ public class AiSandboxController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得沙箱配置精简列表（控制台）", description = "控制台筛选使用：同租户全部配置，含已停用的")
+    @Operation(summary = "查询沙箱配置精简列表（控制台）", description = "控制台筛选使用：同租户全部配置，含已停用的")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
     public CommonResult<List<AiSandboxConfigRespVO>> getSandboxConfigSimpleList() {
         return success(convertList(sandboxConfigService.getSandboxConfigList(), config -> new AiSandboxConfigRespVO()
@@ -129,7 +129,7 @@ public class AiSandboxController {
     }
 
     @GetMapping("/usable-simple-list")
-    @Operation(summary = "获得可绑定的沙箱配置精简列表", description = "只返回已开启、已接入，且当前用户在可用用户内的配置")
+    @Operation(summary = "查询可绑定的沙箱配置精简列表", description = "只返回已开启、已接入，且当前用户在可用用户内的配置")
     public CommonResult<List<AiSandboxConfigRespVO>> getUsableSandboxConfigSimpleList() {
         return success(convertList(sandboxConfigService.getUsableSandboxConfigList(getLoginUserId()), config -> new AiSandboxConfigRespVO()
                 .setId(config.getId()).setName(config.getName()).setBackendType(config.getBackendType()).setStatus(config.getStatus())));

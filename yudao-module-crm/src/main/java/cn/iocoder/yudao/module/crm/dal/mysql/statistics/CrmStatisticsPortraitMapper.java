@@ -6,7 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * CRM 数据画像 Mapper
+ * CRM 客户画像 Mapper
  *
  * @author HUIHUI
  */
@@ -44,9 +44,9 @@ public interface CrmStatisticsPortraitMapper {
     List<CrmStatisticCustomerSourceRespVO> selectCustomerSourceListGroupBySource(CrmStatisticsPortraitReqVO reqVO);
 
     /**
-     * 客户数、成交客户数(按等级)
+     * 客户数、成交客户数(按级别)
      *
-     * 只统计填写了等级的客户
+     * 只统计填写了级别的客户
      *
      * @param reqVO 请求参数
      * @return 统计数据

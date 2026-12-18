@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 优惠劵 DO
+ * 优惠券 DO
  *
  * @author 芋道源码
  */
@@ -27,24 +27,24 @@ public class CouponDO extends BaseDO {
 
     // ========== 基本信息 BEGIN ==========
     /**
-     * 优惠劵编号
+     * 优惠券编号
      */
     @TableId
     private Long id;
     /**
-     * 优惠劵模板编号
+     * 优惠券模板编号
      *
      * 关联 {@link CouponTemplateDO#getId()}
      */
     private Long templateId;
     /**
-     * 优惠劵名
+     * 优惠券名
      *
      * 冗余 {@link CouponTemplateDO#getName()}
      */
     private String name;
     /**
-     * 优惠码状态
+     * 优惠券状态
      *
      * 枚举 {@link CouponStatusEnum}
      */
@@ -103,6 +103,7 @@ public class CouponDO extends BaseDO {
     /**
      * 折扣类型
      *
+     * 枚举 {@link PromotionDiscountTypeEnum}
      * 冗余 {@link CouponTemplateDO#getDiscountType()}
      */
     private Integer discountType;

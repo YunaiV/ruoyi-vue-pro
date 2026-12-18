@@ -48,7 +48,13 @@ public enum IotSceneRuleConditionOperatorEnum implements ArrayValuable<String> {
 
     ;
 
+    /**
+     * 操作符
+     */
     private final String operator;
+    /**
+     * Spring 表达式，用于计算条件是否满足
+     */
     private final String springExpression;
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(IotSceneRuleConditionOperatorEnum::getOperator).toArray(String[]::new);

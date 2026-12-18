@@ -21,7 +21,7 @@ public class AiWorkflowRespVO {
     @Schema(description = "备注", requiredMode = Schema.RequiredMode.REQUIRED, example = "工作流")
     private String remark;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "工作流模型 JSON：所有者、管理员读到草稿，其他用户读到线上版本；分页不返回", example = "{}")

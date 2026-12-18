@@ -48,7 +48,7 @@ public class PmsProjectAnnouncementController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建项目公告")
+    @Operation(summary = "新增项目公告")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:update')")
     public CommonResult<Long> createProjectAnnouncement(@Valid @RequestBody PmsProjectAnnouncementSaveReqVO saveReqVO) {
         return success(projectAnnouncementService.createProjectAnnouncement(saveReqVO, getLoginUserId()));
@@ -73,7 +73,7 @@ public class PmsProjectAnnouncementController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得项目公告详情")
+    @Operation(summary = "查询项目公告")
     @Parameter(name = "id", description = "公告编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:query')")
     public CommonResult<PmsProjectAnnouncementRespVO> getProjectAnnouncement(@RequestParam("id") Long id) {
@@ -83,7 +83,7 @@ public class PmsProjectAnnouncementController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得项目公告列表")
+    @Operation(summary = "查询项目公告列表")
     @Parameter(name = "projectId", description = "项目编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:query')")
     public CommonResult<List<PmsProjectAnnouncementRespVO>> getProjectAnnouncementList(
@@ -94,7 +94,7 @@ public class PmsProjectAnnouncementController {
         return success(announcementVOList);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 构建项目公告响应

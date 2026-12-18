@@ -15,7 +15,7 @@ public class RechargeSummaryRespBO {
     private Integer rechargeUserCount;
 
     /**
-     * 充值金额
+     * 充值金额，单位：分
      */
     private Integer rechargePrice;
 

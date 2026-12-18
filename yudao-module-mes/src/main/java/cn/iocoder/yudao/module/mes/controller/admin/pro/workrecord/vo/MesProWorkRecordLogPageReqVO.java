@@ -19,7 +19,7 @@ public class MesProWorkRecordLogPageReqVO extends PageParam {
     @Schema(description = "工作站编号", example = "1")
     private Long workstationId;
 
-    @Schema(description = "操作类型（1=上工 2=下工）", example = "1")
+    @Schema(description = "操作类型，参见 MesProWorkRecordTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "创建时间")

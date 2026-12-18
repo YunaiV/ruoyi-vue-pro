@@ -382,6 +382,9 @@ public class IotModbusFrameDecoder {
             }
         }
 
+        /**
+         * 状态 HEADER：读到 slaveId + 功能码后，按功能码决定下一段要读的长度
+         */
         private void handleHeader(Buffer buffer) {
             byte[] header = buffer.getBytes();
             this.slaveId = header[0];
@@ -411,6 +414,9 @@ public class IotModbusFrameDecoder {
             }
         }
 
+        /**
+         * 状态 EXCEPTION_BODY：拼上异常码和 CRC，输出异常响应帧
+         */
         private void handleExceptionBody(Buffer buffer) {
             // buffer = exceptionCode(1) + CRC(2)
             Buffer frame = Buffer.buffer();
@@ -421,6 +427,9 @@ public class IotModbusFrameDecoder {
             resetToHeader();
         }
 
+        /**
+         * 状态 READ_BYTE_COUNT：读到 byteCount 后，继续读 byteCount 个数据和 2 字节 CRC
+         */
         private void handleReadByteCount(Buffer buffer) {
             this.byteCount = buffer.getByte(0);
             int bc = byteCount & 0xFF;
@@ -430,6 +439,9 @@ public class IotModbusFrameDecoder {
             parser.fixedSizeMode(expectedDataLen);
         }
 
+        /**
+         * 状态 READ_DATA：数据和 CRC 读满后输出完整帧
+         */
         private void handleReadData(Buffer buffer) {
             pendingData.appendBuffer(buffer);
             if (pendingData.length() >= expectedDataLen) {
@@ -445,6 +457,9 @@ public class IotModbusFrameDecoder {
             // 否则继续等待（不应该发生，因为我们精确设置了 fixedSizeMode）
         }
 
+        /**
+         * 状态 WRITE_BODY：写响应（或请求模式下的读请求）的固定长度部分读满后输出完整帧
+         */
         private void handleWriteBody(Buffer buffer) {
             pendingData.appendBuffer(buffer);
             // 完整帧
@@ -466,6 +481,9 @@ public class IotModbusFrameDecoder {
             }
         }
 
+        /**
+         * 回到 HEADER 状态，等待下一帧的 slaveId + 功能码
+         */
         private void resetToHeader() {
             state = STATE_HEADER;
             pendingData = null;

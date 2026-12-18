@@ -9,7 +9,9 @@ import { IconEnum } from '@/enums/appEnum'
 import { BasicTable, TableAction, useTable } from '@/components/Table'
 import {
   delete${simpleClassName},
+#if ($exportEnable)
   export${simpleClassName},
+#end
   get${simpleClassName}Page,
 #if ($importEnable)
   import${simpleClassName},
@@ -20,14 +22,22 @@ import {
 defineOptions({ name: '${table.className}' })
 
 const { t } = useI18n()
+#if ($exportEnable)
 const { createConfirm, createMessage } = useMessage()
+#else
+const { createMessage } = useMessage()
+#end
 const [registerModal, { openModal }] = useModal()
 #if ($importEnable)
 const importFileRef = ref<HTMLInputElement>()
 const importLoading = ref(false)
 #end
 
+#if ($exportEnable)
 const [registerTable, { getForm, reload }] = useTable({
+#else
+const [registerTable, { reload }] = useTable({
+#end
   title: '${table.classComment}列表',
   api: get${simpleClassName}Page,
     columns,
@@ -49,6 +59,7 @@ function handleCreate() {
 function handleEdit(record: Recordable) {
   openModal(true, { record, isUpdate: true })
 }
+#if ($exportEnable)
 
 async function handleExport() {
   createConfirm({
@@ -61,6 +72,7 @@ async function handleExport() {
     },
   })
 }
+#end
 #if ($importEnable)
 
 function handleImport() {
@@ -121,9 +133,11 @@ async function handleDelete(record: Recordable) {
           导入模板
         </a-button>
 #end
+#if ($exportEnable)
         <a-button v-auth="['${permissionPrefix}:export']" :preIcon="IconEnum.EXPORT" @click="handleExport">
           {{ t('action.export') }}
         </a-button>
+#end
       </template>
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'action'">

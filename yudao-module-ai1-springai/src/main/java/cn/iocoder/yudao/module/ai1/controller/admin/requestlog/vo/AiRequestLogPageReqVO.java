@@ -22,7 +22,7 @@ public class AiRequestLogPageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "1024")
     private Long userId;
 
-    @Schema(description = "业务类型", example = "1")
+    @Schema(description = "业务类型，参见 AiRequestLogBizTypeEnum 枚举", example = "1")
     @InEnum(value = AiRequestLogBizTypeEnum.class, message = "业务类型必须是 {value}")
     private Integer bizType;
 
@@ -32,7 +32,7 @@ public class AiRequestLogPageReqVO extends PageParam {
     @Schema(description = "会话编号", example = "1024")
     private Long sessionId;
 
-    @Schema(description = "平台", example = "ALIBABA")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "ALIBABA")
     private String platform;
 
     @Schema(description = "模型编号", example = "2048")
@@ -41,7 +41,7 @@ public class AiRequestLogPageReqVO extends PageParam {
     @Schema(description = "模型标识，模糊匹配", example = "qwen-plus")
     private String model;
 
-    @Schema(description = "状态", example = "20")
+    @Schema(description = "状态，参见 AiRequestLogStatusEnum 枚举", example = "20")
     @InEnum(value = AiRequestLogStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

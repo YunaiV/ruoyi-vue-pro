@@ -31,7 +31,7 @@ public interface AiDramaAudioMapper extends BaseMapperX<AiDramaAudioDO> {
     }
 
     /**
-     * 修改配乐、参考音频：使用的分镜为空时清空，表示候选（updateById 会忽略空值）
+     * 更新配乐、参考音频：使用的分镜为空时清空，表示候选（updateById 会忽略空值）
      */
     default void updateForSave(AiDramaAudioDO updateObj) {
         update(updateObj, new LambdaUpdateWrapper<AiDramaAudioDO>()

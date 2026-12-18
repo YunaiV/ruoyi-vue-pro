@@ -404,7 +404,7 @@ public class AiSkillServiceImpl implements AiSkillService {
     }
 
     /**
-     * 获得技能内除 SKILL.md 以外的文件路径
+     * 查询技能内除 SKILL.md 以外的文件路径
      */
     private List<String> getOtherFilePathList(Long skillId) {
         return filterList(skillFileService.getSkillFilePathList(skillId),

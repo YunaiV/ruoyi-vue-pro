@@ -139,6 +139,11 @@ public class IotDeviceOfflineCheckJob implements JobHandler {
                 .isBefore(LocalDateTimeUtil.of(startTime).truncatedTo(ChronoUnit.SECONDS));
     }
 
+    /**
+     * 获得设备所属产品的协议类型：同一轮内，相同产品只读取一次
+     *
+     * @return 协议类型；产品不存在或协议未知时，返回 null
+     */
     private IotProtocolTypeEnum getProtocolType(IotDeviceDO device, Map<Long, IotProductDO> productCache) {
         IotProductDO product = productCache.computeIfAbsent(device.getProductId(), productService::getProductFromCache);
         return product != null ? IotProtocolTypeEnum.of(product.getProtocolType()) : null;

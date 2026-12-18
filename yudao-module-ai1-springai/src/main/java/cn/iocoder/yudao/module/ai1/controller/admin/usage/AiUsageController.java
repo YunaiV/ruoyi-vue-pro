@@ -56,21 +56,21 @@ public class AiUsageController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/summary")
-    @Operation(summary = "获得用量汇总", description = "消息数查会话消息，其余指标查对话请求日志；筛选条件为时间、Agent、模型、用户")
+    @Operation(summary = "查询用量汇总", description = "消息数查会话消息，其余指标查对话请求日志；筛选条件为时间、Agent、模型、用户")
     @PreAuthorize("@ss.hasPermission('ai1:usage:query')")
     public CommonResult<AiUsageSummaryRespVO> getUsageSummary(@Validated AiUsageReqVO reqVO) {
         return success(usageService.getUsageSummary(reqVO));
     }
 
     @GetMapping("/trend")
-    @Operation(summary = "获得用量趋势", description = "默认按日，可通过 granularity=hour 按小时；没有数据的时间点计数补 0，时间点超过 1000 个时只返回有数据的时间点")
+    @Operation(summary = "查询用量趋势", description = "默认按日，可通过 granularity=hour 按小时；没有数据的时间点计数补 0，时间点超过 1000 个时只返回有数据的时间点")
     @PreAuthorize("@ss.hasPermission('ai1:usage:query')")
     public CommonResult<List<AiUsageTrendRespVO>> getUsageTrendList(@Validated AiUsageReqVO reqVO) {
         return success(usageService.getUsageTrendList(reqVO));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得用量明细分页", description = "dimension：user 用户、agent、model、date")
+    @Operation(summary = "查询用量明细分页", description = "dimension：user 用户、agent、model、date")
     @PreAuthorize("@ss.hasPermission('ai1:usage:query')")
     public CommonResult<PageResult<AiUsageDetailRespVO>> getUsageDetailPage(@Validated AiUsageReqVO reqVO) {
         PageResult<AiUsageDetailRespVO> pageResult = usageService.getUsageDetailPage(reqVO);
@@ -78,7 +78,7 @@ public class AiUsageController {
     }
 
     @GetMapping("/summary-my")
-    @Operation(summary = "获得【我的】使用概览",
+    @Operation(summary = "查询【我的】使用概览",
             description = "只统计当前登录用户（及当前租户），不接受用户编号、不需要用量分析权限；复用用量分析的汇总、趋势、按 Agent 明细")
     @Parameter(name = "days", description = "统计天数，含今天", example = "7")
     public CommonResult<AiUsageMyRespVO> getUsageMy(@RequestParam(value = "days", defaultValue = "7") Integer days) {

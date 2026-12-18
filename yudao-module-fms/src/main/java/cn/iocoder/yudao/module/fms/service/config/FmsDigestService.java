@@ -13,7 +13,7 @@ import java.util.List;
 public interface FmsDigestService {
 
     /**
-     * 创建常用摘要
+     * 新增常用摘要
      *
      * @param createReqVO 创建信息
      * @param userId 当前用户编号
@@ -22,9 +22,9 @@ public interface FmsDigestService {
     Long createDigest(FmsDigestSaveReqVO createReqVO, Long userId);
 
     /**
-     * 修改常用摘要
+     * 更新常用摘要
      *
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      * @param userId 当前用户编号
      */
     void updateDigest(FmsDigestSaveReqVO updateReqVO, Long userId);
@@ -39,7 +39,7 @@ public interface FmsDigestService {
     void deleteDigest(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得账套常用摘要列表
+     * 查询常用摘要列表
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号

@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.member.controller.admin.signin;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigRespVO;
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigSaveReqVO;
 import cn.iocoder.yudao.module.member.convert.signin.MemberSignInConfigConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.signin.MemberSignInConfigDO;
 import cn.iocoder.yudao.module.member.service.signin.MemberSignInConfigService;
@@ -31,16 +30,16 @@ public class MemberSignInConfigController {
     private MemberSignInConfigService signInConfigService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建签到规则")
+    @Operation(summary = "新增签到规则")
     @PreAuthorize("@ss.hasPermission('point:sign-in-config:create')")
-    public CommonResult<Long> createSignInConfig(@Valid @RequestBody MemberSignInConfigCreateReqVO createReqVO) {
+    public CommonResult<Long> createSignInConfig(@Valid @RequestBody MemberSignInConfigSaveReqVO createReqVO) {
         return success(signInConfigService.createSignInConfig(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新签到规则")
     @PreAuthorize("@ss.hasPermission('point:sign-in-config:update')")
-    public CommonResult<Boolean> updateSignInConfig(@Valid @RequestBody MemberSignInConfigUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateSignInConfig(@Valid @RequestBody MemberSignInConfigSaveReqVO updateReqVO) {
         signInConfigService.updateSignInConfig(updateReqVO);
         return success(true);
     }
@@ -55,7 +54,7 @@ public class MemberSignInConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得签到规则")
+    @Operation(summary = "查询签到规则")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('point:sign-in-config:query')")
     public CommonResult<MemberSignInConfigRespVO> getSignInConfig(@RequestParam("id") Long id) {
@@ -64,7 +63,7 @@ public class MemberSignInConfigController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得签到规则列表")
+    @Operation(summary = "查询签到规则列表")
     @PreAuthorize("@ss.hasPermission('point:sign-in-config:query')")
     public CommonResult<List<MemberSignInConfigRespVO>> getSignInConfigList() {
         List<MemberSignInConfigDO> list = signInConfigService.getSignInConfigList();

@@ -27,6 +27,9 @@ public enum IotDataSpecsDataTypeEnum implements ArrayValuable<String> {
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(IotDataSpecsDataTypeEnum::getDataType).toArray(String[]::new);
 
+    /**
+     * 数据类型
+     */
     private final String dataType;
 
     @Override

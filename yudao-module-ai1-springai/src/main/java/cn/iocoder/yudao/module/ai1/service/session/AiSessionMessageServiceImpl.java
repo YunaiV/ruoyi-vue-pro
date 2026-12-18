@@ -81,7 +81,6 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
     private AiKnowledgeDocumentService knowledgeDocumentService;
-
     @Resource
     private AiModelService modelService;
     @Resource

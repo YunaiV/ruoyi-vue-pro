@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesWmItemReceiptLineService {
 
     /**
-     * 创建采购入库单行
+     * 新增采购入库单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmItemReceiptLineService {
     Long createItemReceiptLine(@Valid MesWmItemReceiptLineSaveReqVO createReqVO);
 
     /**
-     * 修改采购入库单行
+     * 更新采购入库单行
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmItemReceiptLineService {
     void deleteItemReceiptLine(Long id);
 
     /**
-     * 获得采购入库单行
+     * 查询采购入库单行
      *
      * @param id 编号
      * @return 采购入库单行
@@ -44,7 +44,7 @@ public interface MesWmItemReceiptLineService {
     MesWmItemReceiptLineDO getItemReceiptLine(Long id);
 
     /**
-     * 获得采购入库单行分页
+     * 查询采购入库单行分页
      *
      * @param pageReqVO 分页参数
      * @return 采购入库单行分页
@@ -52,7 +52,7 @@ public interface MesWmItemReceiptLineService {
     PageResult<MesWmItemReceiptLineDO> getItemReceiptLinePage(MesWmItemReceiptLinePageReqVO pageReqVO);
 
     /**
-     * 按入库单编号获得行列表
+     * 按入库单编号查询行列表
      *
      * @param receiptId 入库单编号
      * @return 行列表

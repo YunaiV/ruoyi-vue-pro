@@ -13,15 +13,15 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStock
 public interface MesWmStockTakingTaskResultService {
 
     /**
-     * 分页查询盘点结果
+     * 查询盘点结果分页
      *
      * @param pageReqVO 分页查询条件
-     * @return 盘点结果分页结果
+     * @return 盘点结果分页
      */
     PageResult<MesWmStockTakingTaskResultDO> getStockTakingTaskResultPage(MesWmStockTakingTaskResultPageReqVO pageReqVO);
 
     /**
-     * 获得盘点结果
+     * 查询盘点结果
      *
      * @param id 盘点结果编号
      * @return 盘点结果
@@ -29,7 +29,7 @@ public interface MesWmStockTakingTaskResultService {
     MesWmStockTakingTaskResultDO getStockTakingTaskResult(Long id);
 
     /**
-     * 创建盘点结果
+     * 新增盘点结果
      *
      * @param result 盘点结果
      * @return 盘点结果编号
@@ -51,7 +51,7 @@ public interface MesWmStockTakingTaskResultService {
     void deleteStockTakingTaskResult(Long id);
 
     /**
-     * 根据任务编号删除盘点结果
+     * 按任务编号删除盘点结果
      *
      * @param taskId 任务编号
      */

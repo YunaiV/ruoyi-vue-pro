@@ -47,7 +47,7 @@ public class IotProductController {
     private IotProductCategoryService categoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建产品")
+    @Operation(summary = "新增产品")
     @PreAuthorize("@ss.hasPermission('iot:product:create')")
     public CommonResult<Long> createProduct(@Valid @RequestBody IotProductSaveReqVO createReqVO) {
         return success(productService.createProduct(createReqVO));
@@ -98,7 +98,7 @@ public class IotProductController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品")
+    @Operation(summary = "查询产品")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:product:query')")
     public CommonResult<IotProductRespVO> getProduct(@RequestParam("id") Long id) {
@@ -116,7 +116,7 @@ public class IotProductController {
     }
 
     @GetMapping("/get-by-key")
-    @Operation(summary = "通过 ProductKey 获得产品")
+    @Operation(summary = "按产品标识查询产品")
     @Parameter(name = "productKey", description = "产品Key", required = true, example = "abc123")
     @PreAuthorize("@ss.hasPermission('iot:product:query')")
     public CommonResult<IotProductRespVO> getProductByKey(@RequestParam("productKey") String productKey) {
@@ -134,7 +134,7 @@ public class IotProductController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品分页")
+    @Operation(summary = "查询产品分页")
     @PreAuthorize("@ss.hasPermission('iot:product:query')")
     public CommonResult<PageResult<IotProductRespVO>> getProductPage(@Valid IotProductPageReqVO pageReqVO) {
         PageResult<IotProductDO> pageResult = productService.getProductPage(pageReqVO);
@@ -161,7 +161,7 @@ public class IotProductController {
     }
 
     @PostMapping("/sync-property-table")
-    @Operation(summary = "同步产品属性表结构到 TDengine")
+    @Operation(summary = "同步产品属性表结构到时序库")
     @PreAuthorize("@ss.hasPermission('iot:product:update')")
     public CommonResult<Boolean> syncProductPropertyTable(@RequestParam("id") Long id) {
         productService.syncProductPropertyTable(id);
@@ -169,12 +169,12 @@ public class IotProductController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获取产品的精简信息列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询产品精简列表", description = "主要用于前端的下拉选项")
     @Parameter(name = "deviceType", description = "设备类型", example = "1")
     public CommonResult<List<IotProductRespVO>> getProductSimpleList(
             @RequestParam(value = "deviceType", required = false) Integer deviceType) {
-        List<IotProductDO> list = productService.getProductList(deviceType);
-        return success(convertList(list, product -> // 只返回 id、name、productKey 字段
+        List<IotProductDO> list = productService.getProductListByDeviceType(deviceType);
+        return success(convertList(list, product -> // 只返回 id、name、status、deviceType、productKey 字段
                 new IotProductRespVO().setId(product.getId()).setName(product.getName()).setStatus(product.getStatus())
                         .setDeviceType(product.getDeviceType()).setProductKey(product.getProductKey())));
     }

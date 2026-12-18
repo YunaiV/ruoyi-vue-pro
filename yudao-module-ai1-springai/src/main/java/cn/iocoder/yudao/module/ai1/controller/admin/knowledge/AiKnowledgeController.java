@@ -57,7 +57,7 @@ public class AiKnowledgeController {
     // ========== 我的知识库 ==========
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】知识库分页")
+    @Operation(summary = "查询【我的】知识库分页")
     public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMyPage(@Validated AiKnowledgePageReqVO pageReqVO) {
         pageReqVO.setUserId(getLoginUserId());
         pageReqVO.setPublicStatus(null);
@@ -65,7 +65,7 @@ public class AiKnowledgeController {
     }
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】知识库")
+    @Operation(summary = "新增【我的】知识库")
     public CommonResult<Long> createKnowledgeMy(@RequestBody @Valid AiKnowledgeSaveReqVO createReqVO) {
         return success(knowledgeService.createKnowledgeMy(createReqVO, getLoginUserId()));
     }
@@ -78,7 +78,7 @@ public class AiKnowledgeController {
     }
 
     @PutMapping("/update-search-config")
-    @Operation(summary = "保存检索配置", description = "召回测试的“保存为库配置”；searchConfig 与库配置逐字段合并，rerankModelId 为空表示关闭重排")
+    @Operation(summary = "更新【我的】知识库检索配置", description = "召回测试的“保存为库配置”；searchConfig 与库配置逐字段合并，rerankModelId 为空表示关闭重排")
     public CommonResult<Boolean> updateKnowledgeSearchConfig(@RequestBody @Valid AiKnowledgeUpdateSearchConfigReqVO reqVO) {
         knowledgeService.updateKnowledgeSearchConfigMy(reqVO, getLoginUserId());
         return success(true);
@@ -103,7 +103,7 @@ public class AiKnowledgeController {
     // ========== 市场 ==========
 
     @GetMapping("/market-page")
-    @Operation(summary = "获得知识库市场分页", description = "同租户、已公开且启用的知识库；只返回摘要，不含文档、分段")
+    @Operation(summary = "查询知识库市场分页", description = "同租户、已公开且启用的知识库；只返回摘要，不含文档、分段")
     public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMarketPage(@Validated AiKnowledgePageReqVO pageReqVO) {
         PageResult<AiKnowledgeDO> pageResult = knowledgeService.getKnowledgePage(pageReqVO.setUserId(null)
                 .setPublicStatus(true).setStatus(CommonStatusEnum.ENABLE.getStatus()));
@@ -121,7 +121,7 @@ public class AiKnowledgeController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得可用知识库的精简列表", description = "当前用户可绑定的知识库：启用，且已公开或属于自己")
+    @Operation(summary = "查询可用知识库精简列表", description = "当前用户可绑定的知识库：启用，且已公开或属于自己")
     public CommonResult<List<AiKnowledgeRespVO>> getKnowledgeSimpleList() {
         List<AiKnowledgeDO> list = knowledgeService.getUsableKnowledgeList(getLoginUserId());
         return success(convertList(list, knowledge -> new AiKnowledgeRespVO().setId(knowledge.getId()).setName(knowledge.getName())
@@ -131,7 +131,7 @@ public class AiKnowledgeController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得知识库", description = "本人的知识库、已公开的知识库可读；管理员可读全部")
+    @Operation(summary = "查询知识库", description = "本人的知识库、已公开的知识库可读；管理员可读全部")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiKnowledgeRespVO> getKnowledge(@RequestParam("id") Long id) {
         AiKnowledgeDO knowledge = knowledgeService.validateKnowledgeReadable(id, getLoginUserId(),
@@ -142,7 +142,7 @@ public class AiKnowledgeController {
     // ========== 控制台 ==========
 
     @GetMapping("/page")
-    @Operation(summary = "获取知识库分页（控制台）", description = "管理员查看租户内全部知识库")
+    @Operation(summary = "查询知识库分页（控制台）", description = "管理员查看租户内全部知识库")
     @PreAuthorize("@ss.hasPermission('ai1:knowledge:query')")
     public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgePage(@Validated AiKnowledgePageReqVO pageReqVO) {
         return success(buildKnowledgePage(knowledgeService.getKnowledgePage(pageReqVO), true));

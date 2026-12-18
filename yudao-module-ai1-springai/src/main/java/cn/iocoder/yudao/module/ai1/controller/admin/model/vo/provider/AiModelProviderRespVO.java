@@ -19,13 +19,13 @@ public class AiModelProviderRespVO {
     @Schema(description = "密钥：只在详情接口、且有更新权限时返回；${ENV} 占位符原样返回", example = "sk-abcd")
     private String apiKey;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
     private String platform;
 
     @Schema(description = "自定义 API 地址", example = "https://aip.baidubce.com")
     private String url;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "请求头：只在详情接口、且有更新权限时返回")

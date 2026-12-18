@@ -75,7 +75,7 @@ public class CrmContractSaveReqVO {
     @DiffLogField(name = "客户签约人", function = CrmContactParseFunction.NAME)
     private Long signContactId;
 
-    @Schema(description = "公司签约人", example = "14036")
+    @Schema(description = "公司签约人的用户编号", example = "14036")
     @DiffLogField(name = "公司签约人", function = SysAdminUserParseFunction.NAME)
     private Long signUserId;
 
@@ -86,7 +86,7 @@ public class CrmContractSaveReqVO {
     @Schema(description = "产品列表")
     private List<Product> products;
 
-    @Schema(description = "产品列表")
+    @Schema(description = "合同产品")
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

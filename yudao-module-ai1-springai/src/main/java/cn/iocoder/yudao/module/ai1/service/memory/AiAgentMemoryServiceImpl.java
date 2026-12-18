@@ -214,7 +214,7 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
 
     @Override
     public int archiveMemory() {
-        // 1. 获得开启记忆的 Agent
+        // 1. 查询开启记忆的 Agent
         int count = 0;
         int maxLength = aiProperties.getMemory().getMaxLength();
         List<AiAgentDO> agents = agentService.getAgentListByMemoryEnabled();
@@ -281,7 +281,7 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
      * 收尾水位线之后超时的孤儿生成，直到遇到仍在执行或未超时的生成
      */
     private void failStaleSessionMessageList(Long agentId, Long userId, Long lastMessageId) {
-        // 1. 获得用户在 Agent 下的全部会话，无会话时不处理
+        // 1. 查询用户在 Agent 下的全部会话，无会话时不处理
         List<AiSessionDO> sessions = sessionService.getSessionListByAgentIdAndUserId(agentId, userId);
         if (CollUtil.isEmpty(sessions)) {
             return;
@@ -299,10 +299,10 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     }
 
     /**
-     * 获得水位线之后待归档的消息：截止到第一条生成中的消息，按编号升序，最多 {@link #ARCHIVE_BATCH_SIZE} 条
+     * 查询水位线之后待归档的消息：截止到第一条生成中的消息，按编号升序，最多 {@link #ARCHIVE_BATCH_SIZE} 条
      */
     private List<AiSessionMessageDO> getArchiveSessionMessageList(Long agentId, Long userId, Long lastMessageId) {
-        // 1. 获得用户在 Agent 下的全部会话，无会话时没有消息
+        // 1. 查询用户在 Agent 下的全部会话，无会话时没有消息
         List<AiSessionDO> sessions = sessionService.getSessionListByAgentIdAndUserId(agentId, userId);
         if (CollUtil.isEmpty(sessions)) {
             return Collections.emptyList();
@@ -320,12 +320,12 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     }
 
     /**
-     * 创建归档的长期记忆；写入前校验，Agent 已删除，或同一用户已有未删除的记忆时不创建
+     * 新增归档的长期记忆；写入前校验，Agent 已删除，或同一用户已有未删除的记忆时不新增
      *
      * 校验与插入之间不加锁：极少数情况下与人工首次写入同时插入，会产生重复记录，读取时取其中一条
      *
      * @param memory 长期记忆
-     * @return 是否创建成功
+     * @return 是否新增成功
      */
     boolean createMemoryIfAgentExists(AiAgentMemoryDO memory) {
         // 1.1 校验 Agent 存在：已删除时放弃

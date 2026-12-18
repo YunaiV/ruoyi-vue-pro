@@ -5,9 +5,53 @@
 #else
 #set ($saveReqVOType = $simpleClassName)
 #end
+## 表单字段的默认值：多选框为空数组，FileUpload 的 modelValue 不允许 undefined，使用空字符串
+#macro (vue3FormDefaultValue $column)#if ($column.htmlType == "checkbox")[]#elseif ($column.htmlType == "fileUpload")''#{else}undefined#end#end
+## 表单默认值只维护一份：含数组字段时用构建方法，每次返回新对象；否则用 defaultData
+#set ($formArrayDefault = false)
+#foreach ($column in $columns)
+#if (($column.createOperation || $column.updateOperation) && $column.htmlType == "checkbox")
+#set ($formArrayDefault = true)
+#end
+#end
 import type { FormInstance, FormRules } from 'element-plus'
-import type { ${saveReqVOType} } from '@/api/${table.moduleName}/${table.businessName}'
-import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+import type { ${saveReqVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
+## 只导入实际用到的字典常量与字典选项方法：与下方字段的渲染规则一致，避免生成未使用的导入
+#set ($useIntDictOptions = false)
+#set ($useStrDictOptions = false)
+#set ($useBoolDictOptions = false)
+#set ($useDictOptions = false)
+#foreach ($column in $columns)
+#if (($column.createOperation || $column.updateOperation) && !($table.templateType == 2 && $column.id == $treeParentColumn.id) && ($column.htmlType == "select" || $column.htmlType == "checkbox" || $column.htmlType == "radio") && "" != $column.dictType)
+#if ($codegenHelper.isLongCollection($column) || $column.javaType == "String")
+#set ($useStrDictOptions = true)
+#elseif ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short")
+#set ($useIntDictOptions = true)
+#elseif ($column.javaType == "Boolean")
+#set ($useBoolDictOptions = true)
+#else
+## 其它 Java 类型：下方渲染时使用默认的 getDictOptions
+#set ($useDictOptions = true)
+#end
+#end
+#end
+#set ($dictMethods = [])
+#if ($useIntDictOptions)
+#set ($ignored = $dictMethods.add("getIntDictOptions"))
+#end
+#if ($useStrDictOptions)
+#set ($ignored = $dictMethods.add("getStringDictOptions"))
+#end
+#if ($useBoolDictOptions)
+#set ($ignored = $dictMethods.add("getBoolDictOptions"))
+#end
+#if ($useDictOptions)
+#set ($ignored = $dictMethods.add("getDictOptions"))
+#end
+#if (!$dictMethods.isEmpty())
+import { DICT_TYPE } from '@/utils/constants'
+import { #foreach ($dictMethod in $dictMethods)$dictMethod#if ($foreach.hasNext), #end#end } from '@/utils/dict'
+#end
 import {
   create${simpleClassName},
   get${simpleClassName},
@@ -15,7 +59,7 @@ import {
   get${simpleClassName}List,
 #end
   update${simpleClassName}
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
 import { defaultProps, handleTree } from '@/utils/tree'
@@ -23,7 +67,8 @@ import { defaultProps, handleTree } from '@/utils/tree'
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 10 || $table.templateType == 12 )
 #foreach ($subSimpleClassName in $subSimpleClassNames)
-import ${subSimpleClassName}Form from './components/${subSimpleClassName}Form.vue'
+#set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($foreach.index))
+import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
 #end
 #end
 
@@ -36,21 +81,18 @@ const message = useMessage()
 const dialogVisible = ref(false)
 const title = computed(() => `#[[${]]#formData.value.id ? '编辑' : '新增'}${table.classComment}`)
 const formLoading = ref(false)
-const formData = ref<Partial<${saveReqVOType}>>({
+#if ($formArrayDefault)
+const formData = ref<Partial<${saveReqVOType}>>(buildDefaultData())
+#else
+const defaultData: Partial<${saveReqVOType}> = {
 #foreach ($column in $columns)
     #if ($column.createOperation || $column.updateOperation)
-      #if ($codegenHelper.isLongCollection($column))## Long 集合：元素使用字符串，需要声明类型，避免推断为 never[]
-  $column.javaField: [] as string[],
-      #elseif ($column.htmlType == "checkbox")
-  $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## UploadFile 的 modelValue 不允许 undefined，使用空字符串
-  $column.javaField: '',
-      #else
-  $column.javaField: undefined,
-      #end
+  $column.javaField: #vue3FormDefaultValue($column),
     #end
 #end
-})
+}
+const formData = ref<Partial<${saveReqVOType}>>({ ...defaultData })
+#end
 const formRules = reactive<FormRules>({
 #foreach ($column in $columns)
     #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
@@ -79,6 +121,19 @@ const subTabsName = ref('$subClassNameVars.get(0)')
 const ${subClassNameVar}FormRef = ref<InstanceType<typeof ${subSimpleClassName}Form>>()
 #end
 #end
+#end
+#if ($formArrayDefault)
+
+/** 构建表单默认值，含数组字段，每次返回新对象 */
+function buildDefaultData(): Partial<${saveReqVOType}> {
+  return {
+#foreach ($column in $columns)
+    #if ($column.createOperation || $column.updateOperation)
+    $column.javaField: #vue3FormDefaultValue($column),
+    #end
+#end
+  }
+}
 #end
 
 /** 打开表单 */
@@ -171,20 +226,12 @@ async function submitForm() {
 
 /** 重置表单 */
 function resetForm() {
-  formData.value = {
-#foreach ($column in $columns)
-  #if ($column.createOperation || $column.updateOperation)
-      #if ($column.htmlType == "checkbox")
-    $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## UploadFile 的 modelValue 不允许 undefined，使用空字符串
-    $column.javaField: '',
-      #else
-    $column.javaField: undefined,
-      #end
-  #end
+#if ($formArrayDefault)
+  formData.value = buildDefaultData()
+#else
+  formData.value = { ...defaultData }
 #end
-  }
-  formRef.value?.resetFields()
+  formRef.value?.clearValidate()
 }
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
@@ -220,11 +267,11 @@ defineExpose({ open })
         #set ($comment = $column.columnComment)
         #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
         #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
             #set ($dictMethod = "getIntDictOptions")
         #elseif ($javaType == "String")
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Boolean")
             #set ($dictMethod = "getBoolDictOptions")
         #end
@@ -249,11 +296,11 @@ defineExpose({ open })
       </el-form-item>
         #elseif($column.htmlType == "imageUpload")## 图片上传
       <el-form-item label="${comment}" prop="${javaField}">
-        <UploadImg v-model="formData.${javaField}" />
+        <ImageUpload v-model="formData.${javaField}" />
       </el-form-item>
         #elseif($column.htmlType == "fileUpload")## 文件上传
       <el-form-item label="${comment}" prop="${javaField}">
-        <UploadFile v-model="formData.${javaField}" />
+        <FileUpload v-model="formData.${javaField}" />
       </el-form-item>
         #elseif($column.htmlType == "editor")## 文本编辑器
       <el-form-item label="${comment}" prop="${javaField}">

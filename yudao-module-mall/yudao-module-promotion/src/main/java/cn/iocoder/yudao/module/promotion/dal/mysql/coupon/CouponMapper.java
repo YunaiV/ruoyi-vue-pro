@@ -18,7 +18,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
- * 优惠劵 Mapper
+ * 优惠券 Mapper
  *
  * @author 芋道源码
  */
@@ -45,10 +45,10 @@ public interface CouponMapper extends BaseMapperX<CouponDO> {
     }
 
     /**
-     * 逻辑删除指定状态的优惠劵：把 deleted 更新为 1，状态不在 statuses 内时不删除
+     * 逻辑删除指定状态的优惠券：把 deleted 更新为 1，状态不在 statuses 内时不删除
      *
-     * @param id       优惠劵编号
-     * @param statuses 允许删除的优惠劵状态
+     * @param id       优惠券编号
+     * @param statuses 允许删除的优惠券状态
      * @return 影响的行数，由 Service 判断是否删除成功
      */
     default int deleteByIdAndStatuses(Long id, Collection<Integer> statuses) {

@@ -16,7 +16,7 @@ public class AiSandboxConfigRespVO {
     @Schema(description = "配置名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "Python 沙箱")
     private String name;
 
-    @Schema(description = "执行后端", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "执行后端，参见 AiSandboxBackendTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer backendType;
 
     @Schema(description = "后端参数：密码、私钥只在详情中返回给有修改权限的用户")
@@ -34,7 +34,7 @@ public class AiSandboxConfigRespVO {
     @Schema(description = "允许使用的用户编号", example = "[1, 2]")
     private List<Long> userIds;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "是否提供命令执行工具", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")

@@ -55,8 +55,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private AdminUserApi adminUserApi;
 
-    // ==================== applyJoinGroup ====================
-
     @Test
     public void testApplyJoinGroup_freeMode_directJoin() {
         // 准备：群是 FREE 模式
@@ -169,8 +167,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(GROUP_REQUEST_ALREADY_MEMBER.getCode(), exception.getCode());
     }
 
-    // ==================== agreeGroupRequest ====================
-
     @Test
     public void testAgreeGroupRequest_success_activeApply() {
         // 准备：主动申请未处理，操作人是 admin
@@ -249,8 +245,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(GROUP_REQUEST_NOT_TO_ME.getCode(), exception.getCode());
     }
 
-    // ==================== refuseGroupRequest ====================
-
     @Test
     public void testRefuseGroupRequest_success() {
         ImGroupRequestDO request = new ImGroupRequestDO()
@@ -279,8 +273,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
         verify(groupMemberService, never()).addGroupMember(anyLong(), anyLong(), anyInt(), any(), any());
         verify(websocketService, times(2)).sendNotificationAsync(anyLong(), anyInt(), anyInt(), any());
     }
-
-    // ==================== createInviteRequestList ====================
 
     @Test
     public void testCreateInviteRequestList_success() {
@@ -337,6 +329,22 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
         verify(groupRequestMapper).updateInviteResetById(eq(50L), eq(1L),
                 eq(ImGroupAddSourceEnum.INVITE.getSource()), any());
         verify(websocketService).sendNotificationAsync(eq(99L), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    public void testGetGroupRequestListByGroupId_notOwnerOrAdmin_throws() {
+        // mock 方法（操作人是普通成员）
+        when(groupMemberService.validateMemberInGroup(10L, 1L)).thenReturn(
+                ImGroupMemberDO.builder().groupId(10L).userId(1L)
+                        .role(ImGroupMemberRoleEnum.NORMAL.getRole())
+                        .status(CommonStatusEnum.ENABLE.getStatus()).build());
+
+        // 调用，并断言异常
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> groupRequestService.getGroupRequestListByGroupId(1L, 10L));
+        assertEquals(GROUP_REQUEST_NOT_TO_ME.getCode(), exception.getCode());
+        // 断言：不查询申请记录
+        verify(groupRequestMapper, never()).selectListByGroupId(anyLong());
     }
 
     private AdminUserRespDTO buildUser(Long id, String nickname) {

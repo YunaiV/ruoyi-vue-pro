@@ -48,10 +48,10 @@ public interface TradeOrderItemMapper extends BaseMapperX<TradeOrderItemDO> {
         return selectList(TradeOrderItemDO::getOrderId, orderIds);
     }
 
-    default TradeOrderItemDO selectByIdAndUserId(Long orderItemId, Long loginUserId) {
+    default TradeOrderItemDO selectByIdAndUserId(Long id, Long userId) {
         return selectOne(new LambdaQueryWrapperX<TradeOrderItemDO>()
-                .eq(TradeOrderItemDO::getId, orderItemId)
-                .eq(TradeOrderItemDO::getUserId, loginUserId));
+                .eq(TradeOrderItemDO::getId, id)
+                .eq(TradeOrderItemDO::getUserId, userId));
     }
 
     default List<TradeOrderItemDO> selectListByOrderIdAndCommentStatus(Long orderId, Boolean commentStatus) {

@@ -30,7 +30,7 @@ public class MesWmReturnSalesPageReqVO extends PageParam {
     @Schema(description = "客户 ID", example = "1")
     private Long clientId;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesWmReturnSalesStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "退货日期")

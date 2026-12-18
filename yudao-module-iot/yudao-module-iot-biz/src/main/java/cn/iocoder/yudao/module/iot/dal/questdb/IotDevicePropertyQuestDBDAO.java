@@ -190,6 +190,12 @@ public class IotDevicePropertyQuestDBDAO implements IotDevicePropertyDAO {
                 "请人工处理，应用不会自动修改、删除表", productId, String.valueOf(table)));
     }
 
+    /**
+     * 构建产品属性表的列：按物模型的数据类型映射为 QuestDB 数据类型；DATE 属性使用 d_ 前缀的列名
+     *
+     * @param thingModel 属性类物模型
+     * @return 列
+     */
     private static IotDevicePropertyQuestDBMapper.Column buildColumn(IotThingModelDO thingModel) {
         String dataType = thingModel.getProperty().getDataType();
         String type = TYPE_MAPPING.get(dataType);
@@ -296,6 +302,9 @@ public class IotDevicePropertyQuestDBDAO implements IotDevicePropertyDAO {
         return COLUMN_PREFIX_DATE + buildFieldName(identifier);
     }
 
+    /**
+     * 构建中立字段名：属性标识符不能作为存储列时，抛出异常
+     */
     private static String buildFieldName(String identifier) {
         if (!IotStorageFieldUtils.isPropertyFieldName(identifier)) {
             throw new IllegalArgumentException(StrUtil.format("属性标识符({}) 不能作为存储列", identifier));

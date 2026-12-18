@@ -9,10 +9,8 @@ import cn.iocoder.yudao.module.product.api.category.ProductCategoryApi;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
 import cn.iocoder.yudao.module.product.api.spu.dto.ProductSpuRespDTO;
 import cn.iocoder.yudao.module.promotion.api.reward.dto.RewardActivityMatchRespDTO;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityBaseVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.reward.RewardActivityMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
@@ -24,6 +22,7 @@ import java.util.*;
 
 import static cn.hutool.core.collection.CollUtil.intersectionDistinct;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.*;
 
@@ -45,14 +44,14 @@ public class RewardActivityServiceImpl implements RewardActivityService {
     private ProductSpuApi productSpuApi;
 
     @Override
-    public Long createRewardActivity(RewardActivityCreateReqVO createReqVO) {
+    public Long createRewardActivity(RewardActivitySaveReqVO createReqVO) {
         // 1.1 校验商品范围
         validateProductScope(createReqVO.getProductScope(), createReqVO.getProductScopeValues());
         // 1.2 校验商品是否冲突
         validateRewardActivitySpuConflicts(null, createReqVO);
 
-        // 插入
-        RewardActivityDO rewardActivity = BeanUtils.toBean(createReqVO, RewardActivityDO.class)
+        // 插入（创建时不接受指定编号）
+        RewardActivityDO rewardActivity = BeanUtils.toBean(createReqVO, RewardActivityDO.class).setId(null)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
         rewardActivityMapper.insert(rewardActivity);
         // 返回
@@ -60,8 +59,11 @@ public class RewardActivityServiceImpl implements RewardActivityService {
     }
 
     @Override
-    public void updateRewardActivity(RewardActivityUpdateReqVO updateReqVO) {
+    public void updateRewardActivity(RewardActivitySaveReqVO updateReqVO) {
         // 1.1 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("活动编号不能为空");
+        }
         RewardActivityDO dbRewardActivity = validateRewardActivityExists(updateReqVO.getId());
         if (CommonStatusEnum.isDisable(dbRewardActivity.getStatus())) { // 已关闭的活动，不能修改噢
             throw exception(REWARD_ACTIVITY_UPDATE_FAIL_STATUS_CLOSED);
@@ -100,6 +102,12 @@ public class RewardActivityServiceImpl implements RewardActivityService {
         rewardActivityMapper.deleteById(id);
     }
 
+    /**
+     * 校验满减送活动是否存在
+     *
+     * @param id 满减送活动编号
+     * @return 满减送活动
+     */
     private RewardActivityDO validateRewardActivityExists(Long id) {
         RewardActivityDO activity = rewardActivityMapper.selectById(id);
         if (activity == null) {
@@ -114,7 +122,7 @@ public class RewardActivityServiceImpl implements RewardActivityService {
      * @param id             活动编号
      * @param rewardActivity 请求
      */
-    private void validateRewardActivitySpuConflicts(Long id, RewardActivityBaseVO rewardActivity) {
+    private void validateRewardActivitySpuConflicts(Long id, RewardActivitySaveReqVO rewardActivity) {
         // 1. 获得开启的所有的活动
         List<RewardActivityDO> list = rewardActivityMapper.selectList(RewardActivityDO::getStatus, CommonStatusEnum.ENABLE.getStatus());
         if (id != null) { // 排除自己这个活动
@@ -174,6 +182,12 @@ public class RewardActivityServiceImpl implements RewardActivityService {
         }
     }
 
+    /**
+     * 校验商品范围对应的商品 SPU 或商品分类是否存在
+     *
+     * @param productScope       商品范围
+     * @param productScopeValues 商品范围编号数组
+     */
     private void validateProductScope(Integer productScope, List<Long> productScopeValues) {
         if (Objects.equals(PromotionProductScopeEnum.SPU.getScope(), productScope)) {
             productSpuApi.validateSpuList(productScopeValues);

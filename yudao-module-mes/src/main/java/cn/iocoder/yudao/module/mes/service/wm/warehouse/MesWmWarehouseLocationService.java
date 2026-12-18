@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesWmWarehouseLocationService {
 
     /**
-     * 创建库区
+     * 新增库区
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface MesWmWarehouseLocationService {
     MesWmWarehouseLocationDO validateWarehouseLocationExists(Long id);
 
     /**
-     * 获得库区
+     * 查询库区
      *
      * @param id 编号
      * @return 库区
@@ -56,7 +56,7 @@ public interface MesWmWarehouseLocationService {
     MesWmWarehouseLocationDO getWarehouseLocation(Long id);
 
     /**
-     * 获得库区分页
+     * 查询库区分页
      *
      * @param pageReqVO 分页参数
      * @return 库区分页
@@ -64,7 +64,7 @@ public interface MesWmWarehouseLocationService {
     PageResult<MesWmWarehouseLocationDO> getWarehouseLocationPage(MesWmWarehouseLocationPageReqVO pageReqVO);
 
     /**
-     * 按仓库获得库区列表
+     * 按仓库查询库区列表
      *
      * @param warehouseId 仓库编号
      * @return 库区列表
@@ -72,19 +72,25 @@ public interface MesWmWarehouseLocationService {
     List<MesWmWarehouseLocationDO> getWarehouseLocationListByWarehouseId(Long warehouseId);
 
     /**
-     * 按编号集合获得库区列表
+     * 按编号查询库区列表
      *
      * @param ids 编号集合
      * @return 库区列表
      */
     List<MesWmWarehouseLocationDO> getWarehouseLocationList(Collection<Long> ids);
 
+    /**
+     * 查询指定编号的库区 Map
+     *
+     * @param ids 编号集合
+     * @return 库区 Map
+     */
     default Map<Long, MesWmWarehouseLocationDO> getWarehouseLocationMap(Collection<Long> ids) {
         return convertMap(getWarehouseLocationList(ids), MesWmWarehouseLocationDO::getId);
     }
 
     /**
-     * 获得指定仓库下的库区数量
+     * 查询指定仓库下的库区数量
      *
      * @param warehouseId 仓库编号
      * @return 库区数量
@@ -92,7 +98,7 @@ public interface MesWmWarehouseLocationService {
     Long getWarehouseLocationCountByWarehouseId(Long warehouseId);
 
     /**
-     * 按编码获得库区（如果是虚拟线边库区编码且不存在，会自动插入）
+     * 按编码查询库区（如果是虚拟线边库区编码且不存在，会自动插入）
      *
      * @param code 编码
      * @return 库区

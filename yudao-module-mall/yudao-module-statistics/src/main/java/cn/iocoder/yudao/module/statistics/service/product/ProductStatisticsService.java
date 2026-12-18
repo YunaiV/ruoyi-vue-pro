@@ -17,7 +17,7 @@ import java.util.List;
 public interface ProductStatisticsService {
 
     /**
-     * 获得商品统计排行榜分页
+     * 查询商品统计排行榜分页
      *
      * @param reqVO     查询条件
      * @param pageParam 分页排序查询
@@ -26,7 +26,7 @@ public interface ProductStatisticsService {
     PageResult<ProductStatisticsDO> getProductStatisticsRankPage(ProductStatisticsReqVO reqVO, SortablePageParam pageParam);
 
     /**
-     * 获得商品状况统计分析
+     * 查询商品统计分析
      *
      * @param reqVO 查询条件
      * @return 统计数据对照
@@ -34,16 +34,17 @@ public interface ProductStatisticsService {
     DataComparisonRespVO<ProductStatisticsRespVO> getProductStatisticsAnalyse(ProductStatisticsReqVO reqVO);
 
     /**
-     * 获得商品状况明细
+     * 查询商品统计明细（日期维度）
      *
      * @param reqVO 查询条件
-     * @return 统计数据对照
+     * @return 按日期汇总的商品统计列表
      */
     List<ProductStatisticsDO> getProductStatisticsList(ProductStatisticsReqVO reqVO);
 
     /**
      * 统计指定天数的商品数据
      *
+     * @param days 要统计的天数，1 代表昨日
      * @return 统计结果
      */
     String statisticsProduct(Integer days);

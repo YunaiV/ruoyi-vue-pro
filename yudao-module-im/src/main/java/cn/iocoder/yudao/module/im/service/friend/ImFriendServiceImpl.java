@@ -57,7 +57,7 @@ public class ImFriendServiceImpl implements ImFriendService {
     @Resource
     private ImWebSocketService websocketService;
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错：私聊消息发送依赖 ImFriendService#validateFriend
     private ImPrivateMessageService privateMessageService;
 
     @Override
@@ -79,7 +79,7 @@ public class ImFriendServiceImpl implements ImFriendService {
 
     @Override
     public void validateFriend(Long userId, Long peerUserId) {
-        // 好友 ／ 黑名单校验：和私聊消息发送同一套语义；NONE 已删 ／ 未加，BLOCKED 被对方拉黑
+        // 好友 / 黑名单校验：和私聊消息发送同一套语义；NONE 已删 / 未加，BLOCKED 被对方拉黑
         Integer state = getSelf().getFriendState(userId, peerUserId);
         if (ImFriendStateEnum.isNone(state)) {
             throw exception(FRIEND_NOT_FRIEND);

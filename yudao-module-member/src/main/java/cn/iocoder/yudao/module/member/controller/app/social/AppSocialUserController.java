@@ -53,7 +53,7 @@ public class AppSocialUserController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得社交用户")
+    @Operation(summary = "查询社交用户")
     @Parameter(name = "type", description = "社交平台的类型，参见 SocialTypeEnum 枚举值", required = true, example = "10")
     public CommonResult<AppSocialUserRespVO> getSocialUser(@RequestParam("type") Integer type) {
         SocialUserRespDTO socialUser = socialUserApi.getSocialUserByUserId(UserTypeEnum.MEMBER.getValue(), getLoginUserId(), type);
@@ -61,7 +61,7 @@ public class AppSocialUserController {
     }
 
     @PostMapping("/wxa-qrcode")
-    @Operation(summary = "获得微信小程序码(base64 image)")
+    @Operation(summary = "生成微信小程序码(base64 image)")
     @PermitAll
     public CommonResult<String> getWxaQrcode(@RequestBody @Valid AppSocialWxaQrcodeReqVO reqVO) {
         byte[] wxQrcode = socialClientApi.getWxaQrcode(BeanUtils.toBean(reqVO, SocialWxQrcodeReqDTO.class));
@@ -69,7 +69,7 @@ public class AppSocialUserController {
     }
 
     @GetMapping("/get-subscribe-template-list")
-    @Operation(summary = "获得微信小程订阅模板列表")
+    @Operation(summary = "查询微信小程序订阅模板列表")
     @PermitAll
     public CommonResult<List<AppSocialWxaSubscribeTemplateRespVO>> getSubscribeTemplateList() {
         List<SocialWxaSubscribeTemplateRespDTO> template = socialClientApi.getWxaSubscribeTemplateList(UserTypeEnum.MEMBER.getValue());

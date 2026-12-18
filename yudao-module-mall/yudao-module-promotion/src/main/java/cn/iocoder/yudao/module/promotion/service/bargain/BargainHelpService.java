@@ -17,7 +17,7 @@ import java.util.Map;
 public interface BargainHelpService {
 
     /**
-     * 创建砍价助力（帮人砍价）
+     * 新增砍价助力（帮人砍价）
      *
      * @param userId 用户编号
      * @param reqVO 请求信息
@@ -26,32 +26,32 @@ public interface BargainHelpService {
     BargainHelpDO createBargainHelp(Long userId, AppBargainHelpCreateReqVO reqVO);
 
     /**
-     * 【砍价活动】获得助力人数 Map
+     * 查询指定砍价活动的助力人数 Map
      *
-     * @param activityIds 活动编号
+     * @param activityIds 砍价活动编号数组
      * @return 助力人数 Map
      */
     Map<Long, Integer> getBargainHelpUserCountMapByActivityIds(Collection<Long> activityIds);
 
     /**
-     * 【砍价记录】获得助力人数 Map
+     * 查询指定砍价记录的助力人数 Map
      *
-     * @param recordIds 记录编号
+     * @param recordIds 砍价记录编号数组
      * @return 助力人数 Map
      */
     Map<Long, Integer> getBargainHelpUserCountMapByRecordIds(Collection<Long> recordIds);
 
     /**
-     * 【砍价活动】获得用户的助力次数
+     * 查询用户在指定砍价活动的助力次数
      *
-     * @param activityId 活动编号
+     * @param activityId 砍价活动编号
      * @param userId 用户编号
      * @return 助力次数
      */
     Long getBargainHelpCountByActivityIdAndUserId(Long activityId, Long userId);
 
     /**
-     * 获得砍价助力分页
+     * 查询砍价助力分页
      *
      * @param pageReqVO 分页查询
      * @return 砍价助力分页
@@ -59,7 +59,7 @@ public interface BargainHelpService {
     PageResult<BargainHelpDO> getBargainHelpPage(BargainHelpPageReqVO pageReqVO);
 
     /**
-     * 获得指定砍价记录编号，对应的砍价助力列表
+     * 查询指定砍价记录的砍价助力列表
      *
      * @param recordId 砍价记录编号
      * @return 砍价助力列表
@@ -67,7 +67,7 @@ public interface BargainHelpService {
     List<BargainHelpDO> getBargainHelpListByRecordId(Long recordId);
 
     /**
-     * 获得助力记录
+     * 查询用户在指定砍价记录的助力记录
      *
      * @param recordId 砍价记录编号
      * @param userId 用户编号

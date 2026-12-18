@@ -49,7 +49,7 @@ public class PmsKnowledgeDocumentCommentController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建知识库文档评论")
+    @Operation(summary = "新增知识库文档评论")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<Long> createDocumentComment(@Valid @RequestBody PmsKnowledgeDocumentCommentSaveReqVO saveReqVO) {
         return success(commentService.createDocumentComment(saveReqVO, getLoginUserId()));
@@ -65,7 +65,7 @@ public class PmsKnowledgeDocumentCommentController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得知识库文档评论列表")
+    @Operation(summary = "查询知识库文档评论列表")
     @Parameter(name = "documentId", description = "文档编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<List<PmsKnowledgeDocumentCommentRespVO>> getDocumentCommentList(
@@ -74,7 +74,7 @@ public class PmsKnowledgeDocumentCommentController {
         return success(buildCommentRespVOList(comments));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<PmsKnowledgeDocumentCommentRespVO> buildCommentRespVOList(
             List<PmsKnowledgeDocumentCommentDO> comments) {

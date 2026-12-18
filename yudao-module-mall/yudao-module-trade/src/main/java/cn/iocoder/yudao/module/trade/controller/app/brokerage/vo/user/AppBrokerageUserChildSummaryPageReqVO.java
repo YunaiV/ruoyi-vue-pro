@@ -16,13 +16,13 @@ public class AppBrokerageUserChildSummaryPageReqVO extends PageParam {
     public static final String SORT_FIELD_ORDER_COUNT = "orderCount";
     public static final String SORT_FIELD_PRICE = "price";
 
-    @Schema(description = "用户昵称", example = "李") // 模糊匹配
+    @Schema(description = "用户昵称，模糊匹配", example = "李")
     private String nickname;
 
     @Schema(description = "排序字段", example = "userCount")
     private SortingField sortingField;
 
-    @Schema(description = "下级的级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1") // 1 - 直接下级；2 - 间接下级
+    @Schema(description = "下级的级别：1 - 直接下级；2 - 间接下级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "下级的级别不能为空")
     @Range(min = 1, max = 2, message = "下级的级别只能是 {min} 或者 {max}")
     private Integer level;

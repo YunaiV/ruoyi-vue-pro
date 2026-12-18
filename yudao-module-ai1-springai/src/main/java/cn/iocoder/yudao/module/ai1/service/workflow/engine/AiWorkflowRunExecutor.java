@@ -203,6 +203,9 @@ public class AiWorkflowRunExecutor {
      */
     private final Map<Long, RunHandle> runHandleMap = new ConcurrentHashMap<>();
 
+    /**
+     * 初始化：按节点类型索引节点处理器，按配置创建运行线程池、节点线程池
+     */
     @PostConstruct
     public void init() {
         nodeHandlerMap = convertMap(nodeHandlers, AiWorkflowNodeHandler::getType);
@@ -250,6 +253,9 @@ public class AiWorkflowRunExecutor {
         return ThreadFactoryBuilder.create().setNamePrefix(namePrefix).setDaemon(true).build();
     }
 
+    /**
+     * 关闭：中断运行线程、节点线程，并在限定时间内等待运行线程收尾
+     */
     @PreDestroy
     public void destroy() {
         runExecutor.shutdownNow();

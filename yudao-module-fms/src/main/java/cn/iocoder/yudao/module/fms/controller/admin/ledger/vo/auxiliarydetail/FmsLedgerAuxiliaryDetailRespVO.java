@@ -19,7 +19,7 @@ public class FmsLedgerAuxiliaryDetailRespVO {
     public static final Integer ROW_TYPE_PERIOD_TOTAL = 3;
     public static final Integer ROW_TYPE_YEAR_TOTAL = 4;
 
-    @Schema(description = "行类型", example = "2")
+    @Schema(description = "行类型：1 期初余额，2 凭证分录，3 本期合计，4 本年累计", example = "2")
     private Integer rowType;
 
     @Schema(description = "分录编号", example = "1024")

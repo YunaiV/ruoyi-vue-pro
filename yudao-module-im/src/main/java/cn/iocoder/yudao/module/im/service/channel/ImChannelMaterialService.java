@@ -30,7 +30,7 @@ public interface ImChannelMaterialService {
     ImChannelMaterialDO validateMaterialExists(Long id);
 
     /**
-     * 按编号批量查询素材
+     * 按编号查询素材列表
      *
      * @param ids 素材编号列表
      * @return 素材列表
@@ -38,27 +38,27 @@ public interface ImChannelMaterialService {
     List<ImChannelMaterialDO> getMaterialList(Collection<Long> ids);
 
     /**
-     * 按编号批量查询素材 Map
+     * 查询指定编号的素材 Map
      *
      * @param ids 素材编号列表
      * @return id -> 素材 Map
      */
-   default Map<Long, ImChannelMaterialDO> getMaterialMap(Collection<Long> ids) {
-       return convertMap(getMaterialList(ids), ImChannelMaterialDO::getId);
-   }
+    default Map<Long, ImChannelMaterialDO> getMaterialMap(Collection<Long> ids) {
+        return convertMap(getMaterialList(ids), ImChannelMaterialDO::getId);
+    }
 
     /**
-     * 统计指定频道下的素材数量
+     * 查询指定频道下的素材数量
      *
      * @param channelId 频道编号
-     * @return 数量
+     * @return 素材数量
      */
     Long getMaterialCountByChannelId(Long channelId);
 
     // ==================== 管理后台 ====================
 
     /**
-     * 按频道查询素材精简列表
+     * 查询指定频道下的素材列表
      *
      * @param channelId 频道编号
      * @return 素材列表
@@ -66,7 +66,7 @@ public interface ImChannelMaterialService {
     List<ImChannelMaterialDO> getMaterialListByChannelId(Long channelId);
 
     /**
-     * 分页查询素材
+     * 查询素材分页
      *
      * @param reqVO 分页查询条件
      * @return 素材分页
@@ -74,10 +74,10 @@ public interface ImChannelMaterialService {
     PageResult<ImChannelMaterialDO> getMaterialPage(ImChannelMaterialPageReqVO reqVO);
 
     /**
-     * 获取素材详情（含 content 富文本）
+     * 查询素材（含 content 富文本）
      *
      * @param id 素材编号
-     * @return 素材 DO
+     * @return 素材
      */
     ImChannelMaterialDO getMaterial(Long id);
 
@@ -85,14 +85,14 @@ public interface ImChannelMaterialService {
      * 新增素材
      *
      * @param reqVO 新增请求
-     * @return 新增素材编号
+     * @return 素材编号
      */
     Long createMaterial(@Valid ImChannelMaterialSaveReqVO reqVO);
 
     /**
-     * 修改素材
+     * 更新素材
      *
-     * @param reqVO 修改请求
+     * @param reqVO 更新请求
      */
     void updateMaterial(@Valid ImChannelMaterialSaveReqVO reqVO);
 

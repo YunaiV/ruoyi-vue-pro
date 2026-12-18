@@ -97,7 +97,7 @@ public class AiWorkflowRunController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 AI 工作流运行", description = "轮询用：运行与节点摘要，不含图与节点输入输出")
+    @Operation(summary = "查询 AI 工作流运行", description = "轮询用：运行与节点摘要，不含图与节点输入输出")
     @Parameter(name = "id", description = "运行编号", required = true, example = "10086")
     @PreAuthorize("@ss.hasAnyPermissions('ai1:workflow:query', 'ai1:workflow:manage')")
     public CommonResult<AiWorkflowRunRespVO> getWorkflowRun(@RequestParam("id") Long id) {
@@ -108,7 +108,7 @@ public class AiWorkflowRunController {
     }
 
     @GetMapping("/get-graph")
-    @Operation(summary = "获得 AI 工作流运行的图", description = "返回本次运行使用的图 JSON 字符串：草稿调试为调试时的画布，正式运行为对应版本的图")
+    @Operation(summary = "查询 AI 工作流运行的图", description = "返回本次运行使用的图 JSON 字符串：草稿调试为调试时的画布，正式运行为对应版本的图")
     @Parameter(name = "id", description = "运行编号", required = true, example = "10086")
     @PreAuthorize("@ss.hasAnyPermissions('ai1:workflow:query', 'ai1:workflow:manage')")
     public CommonResult<String> getWorkflowRunGraph(@RequestParam("id") Long id) {
@@ -116,7 +116,7 @@ public class AiWorkflowRunController {
     }
 
     @GetMapping("/get-node")
-    @Operation(summary = "获得 AI 工作流节点运行", description = "节点的输入、输出快照；节点名称、类型取自本次运行的图")
+    @Operation(summary = "查询 AI 工作流节点运行", description = "节点的输入、输出快照；节点名称、类型取自本次运行的图")
     @Parameter(name = "runId", description = "运行编号", required = true, example = "10086")
     @Parameter(name = "nodeKey", description = "节点编号", required = true, example = "llm_1")
     @Parameter(name = "iterationIndex", description = "循环轮次，从 0 开始；循环外为 -1，缺省为 -1", example = "0")
@@ -136,7 +136,7 @@ public class AiWorkflowRunController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 AI 工作流运行分页", description = "不含图、入参、输出。管理员可查全部；"
+    @Operation(summary = "查询 AI 工作流运行分页", description = "不含图、入参、输出。管理员可查全部；"
             + "指定自己的工作流时返回该工作流的全部运行；其它情况只返回自己触发的运行")
     @PreAuthorize("@ss.hasAnyPermissions('ai1:workflow:query', 'ai1:workflow:manage')")
     public CommonResult<PageResult<AiWorkflowRunRespVO>> getWorkflowRunPage(@Validated AiWorkflowRunPageReqVO pageReqVO) {

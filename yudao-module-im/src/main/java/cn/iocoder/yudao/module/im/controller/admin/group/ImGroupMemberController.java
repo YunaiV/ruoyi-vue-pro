@@ -51,7 +51,7 @@ public class ImGroupMemberController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得群成员")
+    @Operation(summary = "查询群成员")
     @Parameters({
             @Parameter(name = "id", description = "编号（与 groupId + userId 二选一）", example = "1024"),
             @Parameter(name = "groupId", description = "群编号（与 userId 配合查）", example = "1"),
@@ -89,7 +89,7 @@ public class ImGroupMemberController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得指定群的成员列表（按群全量拉取，作为前端本地成员 cache 的完整基线）")
+    @Operation(summary = "查询群成员列表（含已退群成员）")
     @Parameter(name = "groupId", description = "群编号", required = true, example = "1024")
     public CommonResult<List<ImGroupMemberRespVO>> getGroupMemberList(@RequestParam("groupId") Long groupId) {
         // 1.1 查询群成员列表（包含 DISABLE 已退群的成员，不按时间过滤）
@@ -106,17 +106,17 @@ public class ImGroupMemberController {
         return success(buildGroupMemberRespVOList(members));
     }
 
-    // ========== 私有方法：VO 组装 ==========
+    // ========== VO 拼装 ==========
 
     /**
-     * 群成员列表批量转 VO ＋ 关联回填昵称 ／ 头像，并对非本人置空私人字段
+     * 群成员列表批量转 VO + 关联回填昵称 / 头像，并对非本人置空私人字段
      */
     private List<ImGroupMemberRespVO> buildGroupMemberRespVOList(List<ImGroupMemberDO> members) {
         if (CollUtil.isEmpty(members)) {
             return Collections.emptyList();
         }
         Long loginUserId = getLoginUserId();
-        // 批量聚合 AdminUser 信息（昵称 ／ 头像），避免 N+1
+        // 批量聚合 AdminUser 信息（昵称 / 头像），避免 N+1
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertList(members, ImGroupMemberDO::getUserId));
         return convertList(members, member -> {

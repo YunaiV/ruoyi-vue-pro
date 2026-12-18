@@ -67,7 +67,7 @@ public interface AiWorkflowRunService {
     void confirmWorkflowRun(AiWorkflowRunConfirmReqVO reqVO, Long userId);
 
     /**
-     * 获得运行，并校验存在
+     * 校验运行存在
      *
      * @param id 运行编号
      * @return 运行
@@ -75,7 +75,7 @@ public interface AiWorkflowRunService {
     AiWorkflowRunDO validateWorkflowRunExists(Long id);
 
     /**
-     * 获得运行，并校验存在、可以被指定用户访问：触发用户本人、工作流的所有者；管理员可访问全部
+     * 查询运行，并校验存在、可以被指定用户访问：触发用户本人、工作流的所有者；管理员可访问全部
      *
      * @param id     运行编号
      * @param userId 用户编号
@@ -85,7 +85,7 @@ public interface AiWorkflowRunService {
     AiWorkflowRunDO validateWorkflowRunAccessible(Long id, Long userId, boolean manage);
 
     /**
-     * 获得本次运行使用的图：草稿调试为运行上保存的图，正式运行按版本号读取工作流版本的图
+     * 查询本次运行使用的图：草稿调试为运行上保存的图，正式运行按版本号读取工作流版本的图
      *
      * @param run 运行，需包含工作流编号、版本号、图
      * @return 图 JSON；正式运行的版本不存在时为空
@@ -93,7 +93,7 @@ public interface AiWorkflowRunService {
     String getWorkflowRunGraph(AiWorkflowRunDO run);
 
     /**
-     * 获得运行的节点摘要（不含输入、输出），按开始时间升序
+     * 查询运行的节点摘要（不含输入、输出），按开始时间升序
      *
      * @param runId 运行编号
      * @return 节点运行列表
@@ -101,7 +101,7 @@ public interface AiWorkflowRunService {
     List<AiWorkflowNodeRunDO> getWorkflowNodeRunSummaryList(Long runId);
 
     /**
-     * 获得单个节点的运行记录（含输入、输出快照）
+     * 查询 AI 工作流节点运行（含输入、输出快照）
      *
      * @param runId          运行编号
      * @param nodeKey        节点编号
@@ -111,7 +111,7 @@ public interface AiWorkflowRunService {
     AiWorkflowNodeRunDO getWorkflowNodeRun(Long runId, String nodeKey, Integer iterationIndex);
 
     /**
-     * 获得运行分页（不含图、入参、输出）
+     * 查询 AI 工作流运行分页（不含图、入参、输出）
      *
      * @param pageReqVO 分页查询
      * @return 运行分页
@@ -131,7 +131,7 @@ public interface AiWorkflowRunService {
     int updateWorkflowRunByIdAndStatus(Long id, Integer whereStatus, AiWorkflowRunDO updateObj);
 
     /**
-     * 获得运行状态：只查询状态列，节点开始前判断是否已停止
+     * 查询运行状态：只查询状态列，节点开始前判断是否已停止
      *
      * @param id 运行编号
      * @return 状态；运行不存在时为 null
@@ -139,7 +139,7 @@ public interface AiWorkflowRunService {
     Integer getWorkflowRunStatus(Long id);
 
     /**
-     * 获得指定状态、开始时间早于指定时间的运行列表：不忽略租户，调用方需在忽略租户的上下文中调用；
+     * 查询指定状态、开始时间早于指定时间的运行列表：不忽略租户，调用方需在忽略租户的上下文中调用；
      * 只返回编号、状态、开始时间、租户编号，用于清理残留运行
      *
      * @param status    状态
@@ -149,7 +149,7 @@ public interface AiWorkflowRunService {
     List<AiWorkflowRunDO> getWorkflowRunListByStatusAndStartTimeLt(Integer status, LocalDateTime startTime);
 
     /**
-     * 获得指定状态的运行列表：不忽略租户，调用方需在忽略租户的上下文中调用；只返回编号、状态、开始时间、租户编号
+     * 查询指定状态的运行列表：不忽略租户，调用方需在忽略租户的上下文中调用；只返回编号、状态、开始时间、租户编号
      *
      * @param status 状态
      * @return 运行列表
@@ -157,7 +157,7 @@ public interface AiWorkflowRunService {
     List<AiWorkflowRunDO> getWorkflowRunListByStatus(Integer status);
 
     /**
-     * 获得待恢复的运行列表：运行中且有检查点，即已提交确认、还没领取恢复的运行。
+     * 查询待恢复的运行列表：运行中且有检查点，即已提交确认、还没领取恢复的运行。
      * 不忽略租户，调用方需在忽略租户的上下文中调用；返回完整字段（含图、检查点）
      *
      * @return 运行列表
@@ -216,7 +216,7 @@ public interface AiWorkflowRunService {
     int finishWorkflowNodeRun(Long runId, Long id, AiWorkflowNodeRunDO updateObj);
 
     /**
-     * 获得节点运行：含输入、输出快照，不校验运行，供执行器使用
+     * 查询节点运行：含输入、输出快照，不校验运行，供执行器使用
      *
      * @param runId          运行编号
      * @param nodeKey        图中的节点编号
@@ -226,7 +226,7 @@ public interface AiWorkflowRunService {
     AiWorkflowNodeRunDO getWorkflowNodeRunByRunIdAndNodeKeyAndIterationIndex(Long runId, String nodeKey, Integer iterationIndex);
 
     /**
-     * 创建节点运行
+     * 新增节点运行
      *
      * @param nodeRun 节点运行，插入后回填编号
      * @return 节点运行编号

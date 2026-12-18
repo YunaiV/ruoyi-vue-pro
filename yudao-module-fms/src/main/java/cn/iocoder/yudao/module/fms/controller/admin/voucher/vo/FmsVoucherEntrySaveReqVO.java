@@ -12,7 +12,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.util.List;
 
-@Schema(description = "管理后台 - FMS 凭证分录保存 Request VO")
+@Schema(description = "管理后台 - FMS 凭证分录新增/修改 Request VO")
 @Data
 public class FmsVoucherEntrySaveReqVO {
 

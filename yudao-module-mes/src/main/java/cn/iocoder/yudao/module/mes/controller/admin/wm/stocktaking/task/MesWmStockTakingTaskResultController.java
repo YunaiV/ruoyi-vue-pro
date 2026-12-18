@@ -57,7 +57,7 @@ public class MesWmStockTakingTaskResultController {
     private MesWmWarehouseAreaService areaService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得盘点结果")
+    @Operation(summary = "查询盘点结果")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:query')")
     public CommonResult<MesWmStockTakingTaskResultRespVO> getStockTakingTaskResult(@RequestParam("id") Long id) {
@@ -69,7 +69,7 @@ public class MesWmStockTakingTaskResultController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得盘点结果分页")
+    @Operation(summary = "查询盘点结果分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:query')")
     public CommonResult<PageResult<MesWmStockTakingTaskResultRespVO>> getStockTakingTaskResultPage(
             @Valid MesWmStockTakingTaskResultPageReqVO pageReqVO) {
@@ -78,7 +78,7 @@ public class MesWmStockTakingTaskResultController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建盘点结果")
+    @Operation(summary = "新增盘点结果")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:update')")
     @Transactional(rollbackFor = Exception.class)
     public CommonResult<Long> createStockTakingTaskResult(@Valid @RequestBody MesWmStockTakingTaskResultSaveReqVO createReqVO) {
@@ -104,7 +104,7 @@ public class MesWmStockTakingTaskResultController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
 
     private List<MesWmStockTakingTaskResultRespVO> buildStockTakingTaskResultRespVOList(List<MesWmStockTakingTaskResultDO> list) {

@@ -13,7 +13,7 @@ import java.util.List;
 public interface PmsWorkItemBoardService {
 
     /**
-     * 获得项目指定工作项类型的看板列
+     * 查询项目指定工作项类型的看板列
      *
      * @param projectId 项目编号
      * @param workItemType 工作项类型
@@ -22,14 +22,14 @@ public interface PmsWorkItemBoardService {
     List<PmsWorkItemBoardDO> getWorkItemBoardList(Long projectId, Integer workItemType);
 
     /**
-     * 创建看板列
+     * 新增看板列
      *
      * @param board 看板列
      */
     void createWorkItemBoard(PmsWorkItemBoardDO board);
 
     /**
-     * 批量创建看板列
+     * 批量新增看板列
      *
      * @param boards 看板列列表
      */

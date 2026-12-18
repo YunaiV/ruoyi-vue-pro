@@ -1,7 +1,7 @@
 #parse("codegen/vue3_vben5_ele/schema/api/types.vm")
 <!-- ${table.classComment}新增和编辑表单 -->
 <script lang="ts" setup>
-import type { ${respVOType}#if ($saveReqVOType != $respVOType), ${saveReqVOType}#end } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType}#if ($saveReqVOType != $respVOType), ${saveReqVOType}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { computed,#if ($table.templateType == 10 || $table.templateType == 12) nextTick,#end ref } from 'vue';
 
@@ -10,7 +10,7 @@ import { useVbenModal } from '@vben/common-ui';
 import { message#if ($table.templateType == 10 || $table.templateType == 12), Tabs#end } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
-import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 import { $t } from '#/locales';
 
 import { useFormSchema } from '../data';

@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class AiDramaTaskActionReqVO {
 
-    @Schema(description = "任务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "4")
+    @Schema(description = "任务类型，参见 AiDramaTaskTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "4")
     @NotNull(message = "任务类型不能为空")
     @InEnum(AiDramaTaskTypeEnum.class)
     private Integer type;

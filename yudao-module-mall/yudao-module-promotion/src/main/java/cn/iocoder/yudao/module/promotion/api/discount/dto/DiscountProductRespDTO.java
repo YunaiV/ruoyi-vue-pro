@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.promotion.api.discount.dto;
 
+import cn.iocoder.yudao.module.promotion.enums.common.PromotionDiscountTypeEnum;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -26,6 +27,8 @@ public class DiscountProductRespDTO {
     private Long skuId;
     /**
      * 折扣类型
+     *
+     * 枚举 {@link PromotionDiscountTypeEnum}
      */
     private Integer discountType;
     /**
@@ -39,7 +42,7 @@ public class DiscountProductRespDTO {
 
     // ========== 活动字段 ==========
     /**
-     * 限时折扣活动的编号
+     * 限时折扣活动编号
      */
     private Long activityId;
     /**

@@ -44,14 +44,14 @@ public class AjDocumentController {
     // ========== 基本信息 ==========
 
     @PostMapping("/create")
-    @Operation(summary = "创建 AJ 数据报表")
+    @Operation(summary = "新增 AJ 数据报表")
     @PreAuthorize("@ss.hasPermission('report:aj:document:create')")
     public CommonResult<Long> createDocument(@Valid @RequestBody AjReportSaveReqVO createReqVO) {
         return success(documentService.createDocument(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改 AJ 数据报表", description = "基本信息、可见范围；必须带版本号")
+    @Operation(summary = "更新 AJ 数据报表", description = "基本信息、可见范围；必须带版本号")
     @PreAuthorize("@ss.hasPermission('report:aj:document:update')")
     public CommonResult<Boolean> updateDocument(@Valid @RequestBody AjReportSaveReqVO updateReqVO) {
         documentService.updateDocument(updateReqVO);
@@ -84,7 +84,7 @@ public class AjDocumentController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 AJ 数据报表", description = "基本信息、可见范围；不含设计内容")
+    @Operation(summary = "查询 AJ 数据报表", description = "基本信息、可见范围；不含设计内容")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:document:query', 'report:aj:document:update', 'report:aj:document:design')")
     public CommonResult<AjReportRespVO> getDocument(@RequestParam("id") Long id) {
@@ -92,14 +92,14 @@ public class AjDocumentController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 AJ 数据报表分页", description = "不按可见范围过滤；只含列表展示的字段")
+    @Operation(summary = "查询 AJ 数据报表分页", description = "不按可见范围过滤；只含列表展示的字段")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:document:query', 'report:aj:document:design')")
     public CommonResult<PageResult<AjReportRespVO>> getDocumentPage(@Validated AjReportPageReqVO pageReqVO) {
         return success(documentService.getDocumentPage(pageReqVO));
     }
 
     @GetMapping("/get-design")
-    @Operation(summary = "获得 AJ 数据报表的设计内容",
+    @Operation(summary = "查询 AJ 数据报表的设计内容",
             description = "始终带报表编号、类型和版本号；还没保存过内容时只返回报表编号、编码、名称、类型、版本号；报表不存在或不是数据报表时返回空")
     @Parameter(name = "reportCode", description = "报表编码", required = true, example = "excel_demo")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:document:query', 'report:aj:document:design')")

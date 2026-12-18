@@ -1,5 +1,4 @@
 import type { PageParam, PageResult } from '@vben/request';
-import type { Dayjs } from 'dayjs';
 
 import { requestClient } from '#/api/request';
 
@@ -17,7 +16,7 @@ export interface InfraStudentSaveReqVO {
   id?: number; // 编号
   name: string; // 名字
   description: string; // 简介
-  birthday: Dayjs | string; // 出生日期
+  birthday: Date; // 出生日期
   sex: number; // 性别
   enabled: boolean; // 是否有效
   avatar: string; // 头像
@@ -30,13 +29,20 @@ export interface InfraStudentRespVO {
   id: number; // 编号
   name: string; // 名字
   description: string; // 简介
-  birthday: Dayjs | string; // 出生日期
+  birthday: Date; // 出生日期
   sex: number; // 性别
   enabled: boolean; // 是否有效
   avatar: string; // 头像
   video: string; // 附件
   memo: string; // 备注
-  createTime?: Dayjs | string; // 创建时间
+  createTime?: Date; // 创建时间
+}
+
+/** 学生导入 Response VO */
+export interface InfraStudentImportRespVO {
+  successCount: number; // 导入成功的数量
+  failureCount: number; // 导入失败的数量
+  failureRows: Record<number, string>; // 导入失败的数据集合，key 为行号，value 为失败原因
 }
 
 /** 查询学生分页 */
@@ -85,5 +91,7 @@ export function importStudentTemplate() {
 
 /** 导入学生 */
 export function importStudent(file: File) {
-  return requestClient.upload('/infra/student/import', { file });
+  return requestClient.upload<InfraStudentImportRespVO>('/infra/student/import', {
+    file,
+  });
 }

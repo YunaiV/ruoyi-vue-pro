@@ -15,10 +15,11 @@ import jakarta.validation.Valid;
 public interface ProductFavoriteService {
 
     /**
-     * 创建商品收藏
+     * 新增商品收藏
      *
      * @param userId 用户编号
-     * @param spuId SPU 编号
+     * @param spuId  SPU 编号
+     * @return 收藏编号
      */
     Long createFavorite(Long userId, Long spuId);
 
@@ -31,33 +32,36 @@ public interface ProductFavoriteService {
     void deleteFavorite(Long userId, Long spuId);
 
     /**
-     * 分页查询用户收藏列表
+     * 查询用户的商品收藏分页
      *
-     * @param userId 用户编号
-     * @param reqVO 请求 vo
+     * @param userId    用户编号
+     * @param pageReqVO 分页查询
+     * @return 商品收藏分页
      */
-    PageResult<ProductFavoriteDO> getFavoritePage(Long userId, @Valid AppFavoritePageReqVO reqVO);
+    PageResult<ProductFavoriteDO> getFavoritePage(Long userId, @Valid AppFavoritePageReqVO pageReqVO);
 
     /**
-     * 分页查询用户收藏列表
+     * 查询商品收藏分页
      *
-     * @param reqVO 请求 vo
+     * @param pageReqVO 分页查询
+     * @return 商品收藏分页
      */
-    PageResult<ProductFavoriteDO> getFavoritePage(@Valid ProductFavoritePageReqVO reqVO);
+    PageResult<ProductFavoriteDO> getFavoritePage(@Valid ProductFavoritePageReqVO pageReqVO);
 
     /**
-     * 获取收藏过商品
+     * 查询用户对指定商品的收藏
      *
      * @param userId 用户编号
-     * @param spuId SPU 编号
+     * @param spuId  SPU 编号
+     * @return 商品收藏，未收藏时为 null
      */
     ProductFavoriteDO getFavorite(Long userId, Long spuId);
 
     /**
-     * 获取用户收藏数量
+     * 查询用户的商品收藏数量
      *
      * @param userId 用户编号
-     * @return 数量
+     * @return 商品收藏数量
      */
     Long getFavoriteCount(Long userId);
 

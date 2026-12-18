@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 用户群群 Service 接口
+ * 用户群 Service 接口
  *
  * @author 芋道源码
  */
@@ -41,7 +41,7 @@ public interface ImGroupService {
     ImGroupDO createGroup(@Valid ImGroupCreateReqVO createReqVO, Long userId);
 
     /**
-     * 更新群信息
+     * 更新群
      *
      * @param updateReqVO 更新信息
      * @param userId      当前登录用户编号
@@ -62,7 +62,7 @@ public interface ImGroupService {
     // ==================== 群的读操作 ====================
 
     /**
-     * 获得群
+     * 查询群
      *
      * @param id 编号
      * @return 群
@@ -70,7 +70,7 @@ public interface ImGroupService {
     ImGroupDO getGroup(Long id);
 
     /**
-     * 批量获得群 Map
+     * 查询群 Map
      *
      * @param ids 群编号集合
      * @return 群 Map（key = 群编号）
@@ -97,10 +97,9 @@ public interface ImGroupService {
     void validateMemberCountLimit(Long groupId, int addCount);
 
     /**
-     * 获取指定用户的群列表
+     * 查询用户的群列表（含已退出、已解散、已封禁的群）
      * <p>
-     * 返回用户当前仍有效的群，以及最近 yudao.im.message.group-pull-max-days 天内退群的群
-     * —— 退群前可能还有离线消息需要展示，前端需要把这些群信息作为缓存。
+     * 返回用户曾加入过的全部群：退群前可能还有离线消息，需要展示群名 / 头像。
      *
      * @param userId 用户编号
      * @return 群列表
@@ -123,7 +122,7 @@ public interface ImGroupService {
     void inviteGroupMember(Long userId, @Valid ImGroupMemberInviteReqVO inviteReqVO);
 
     /**
-     * 退群
+     * 退出群
      * <p>
      * 群主不可退群（只能解散）
      *
@@ -217,7 +216,7 @@ public interface ImGroupService {
     // ==================== 管理后台 ====================
 
     /**
-     * 【管理后台】分页查询群列表
+     * 【管理后台】查询群分页
      *
      * @param pageReqVO 分页查询条件
      * @return 群分页列表

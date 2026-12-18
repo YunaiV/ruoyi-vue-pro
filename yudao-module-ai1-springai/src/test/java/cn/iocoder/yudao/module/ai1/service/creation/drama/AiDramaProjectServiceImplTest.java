@@ -176,7 +176,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testComposeProjectMy_storyboardNotSuccess() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID));
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 storyboard(1L, AiDramaStatusEnum.SUCCESS.getStatus()),
                 storyboard(2L, AiDramaStatusEnum.IN_PROGRESS.getStatus()).setTitle("镜头 2")));
 
@@ -187,7 +187,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testComposeProjectMy_otherProjectNarration() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID));
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 storyboard(1L, AiDramaStatusEnum.SUCCESS.getStatus()), storyboard(2L, AiDramaStatusEnum.SUCCESS.getStatus())));
         when(assetService.getAudio(9L)).thenReturn(new AiDramaAudioDO().setId(9L).setProjectId(999L)
                 .setType(AiDramaAudioTypeEnum.NARRATION.getType()));
@@ -201,7 +201,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
     public void testComposeProjectMy_success() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID));
         // 镜头 3：未选、视频未完成的已有镜头，也计入提交时的最大镜头编号
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 storyboard(1L, AiDramaStatusEnum.SUCCESS.getStatus()), storyboard(2L, AiDramaStatusEnum.SUCCESS.getStatus()),
                 storyboard(3L, AiDramaStatusEnum.IN_PROGRESS.getStatus())));
         when(fileApi.presignGetUrlQuietly(anyString())).thenAnswer(invocation -> invocation.getArgument(0) + "?sign");
@@ -449,7 +449,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testRecomposeProject_notEnoughStoryboards() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID).setComposeStatus(AiDramaStatusEnum.FAIL.getStatus()));
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 storyboard(1L, AiDramaStatusEnum.SUCCESS.getStatus()), storyboard(2L, AiDramaStatusEnum.FAIL.getStatus())));
 
         assertServiceException(() -> projectService.recomposeProject(PROJECT_ID),
@@ -461,7 +461,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID).setComposeStatus(AiDramaStatusEnum.FAIL.getStatus()));
         when(scriptService.getScriptByProjectId(PROJECT_ID)).thenReturn(new AiDramaScriptDO().setId(2L).setProjectId(PROJECT_ID));
         // mock 方法：2 个已完成的镜头，其中 1 个属于历史剧本版本
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 storyboard(1L, AiDramaStatusEnum.SUCCESS.getStatus()).setScriptId(1L),
                 storyboard(2L, AiDramaStatusEnum.SUCCESS.getStatus()).setScriptId(2L)));
 

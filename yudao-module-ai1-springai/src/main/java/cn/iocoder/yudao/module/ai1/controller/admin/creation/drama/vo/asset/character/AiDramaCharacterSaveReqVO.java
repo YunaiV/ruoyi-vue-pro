@@ -29,11 +29,11 @@ public class AiDramaCharacterSaveReqVO {
     @Size(max = 255, message = "别名不能超过 255 个字符")
     private String aliases;
 
-    @Schema(description = "角色层级", example = "S")
+    @Schema(description = "角色层级，参见 AiDramaCharacterRoleLevelEnum 枚举", example = "S")
     @InEnum(AiDramaCharacterRoleLevelEnum.class)
     private String roleLevel;
 
-    @Schema(description = "性别", example = "2")
+    @Schema(description = "性别，参见 SexEnum 枚举", example = "2")
     private Integer sex;
 
     @Schema(description = "年龄段", example = "25 岁左右")
@@ -43,7 +43,7 @@ public class AiDramaCharacterSaveReqVO {
     @Schema(description = "性格标签")
     private List<String> personalityTags;
 
-    @Schema(description = "服装华丽度", example = "2")
+    @Schema(description = "服装华丽度，参见 AiDramaCharacterCostumeTierEnum 枚举", example = "2")
     @InEnum(AiDramaCharacterCostumeTierEnum.class)
     private Integer costumeTier;
 

@@ -17,7 +17,7 @@ public class MesQcIndicatorPageReqVO extends PageParam {
     @Schema(description = "检测项类型", example = "1")
     private Integer type;
 
-    @Schema(description = "结果值类型", example = "1")
+    @Schema(description = "结果值类型，参见 MesQcResultValueTypeEnum 枚举", example = "1")
     private Integer resultType;
 
 }

@@ -10,17 +10,17 @@ import java.util.List;
 public interface MesWmProductProduceDetailService {
 
     /**
-     * 创建生产入库明细（内部使用）
+     * 新增生产入库明细（内部使用）
      *
      * @param detail 明细数据
      */
     void createProductProduceDetail(MesWmProductProduceDetailDO detail);
 
     /**
-     * 根据行ID获取明细列表
+     * 按行编号查询生产入库明细列表
      *
      * @param lineId 行ID
-     * @return 明细列表
+     * @return 生产入库明细列表
      */
     List<MesWmProductProduceDetailDO> getProductProduceDetailListByLineId(Long lineId);
 

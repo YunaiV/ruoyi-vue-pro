@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.fms.service.closing;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsClosingTemplateRespVO;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsClosingTemplateSaveReqVO;
@@ -214,8 +215,8 @@ public class FmsClosingTemplateServiceImpl implements FmsClosingTemplateService 
         BigDecimal creditRatio = sumBigDecimal(filterList(saveReqVO.getSubjects(), rule -> Objects.equals(
                 rule.getDirection(), FmsDebitCreditDirectionEnum.CREDIT.getType())),
                 FmsClosingTemplateSaveReqVO.SubjectRule::getAmountRatio);
-        if (debitRatio.compareTo(BigDecimal.valueOf(100)) != 0
-                || creditRatio.compareTo(BigDecimal.valueOf(100)) != 0) {
+        if (debitRatio.compareTo(NumberUtils.ONE_HUNDRED) != 0
+                || creditRatio.compareTo(NumberUtils.ONE_HUNDRED) != 0) {
             throw exception(CLOSING_SCHEME_RATIO_INVALID);
         }
         return subjectMap;
@@ -316,8 +317,8 @@ public class FmsClosingTemplateServiceImpl implements FmsClosingTemplateService 
                     entry.getDirection(), FmsDebitCreditDirectionEnum.DEBIT.name())), Preset.Entry::getAmountRatio);
             BigDecimal creditRatio = sumBigDecimal(filterList(preset.getEntries(), entry -> Objects.equals(
                     entry.getDirection(), FmsDebitCreditDirectionEnum.CREDIT.name())), Preset.Entry::getAmountRatio);
-            if (debitRatio.compareTo(BigDecimal.valueOf(100)) != 0
-                    || creditRatio.compareTo(BigDecimal.valueOf(100)) != 0) {
+            if (debitRatio.compareTo(NumberUtils.ONE_HUNDRED) != 0
+                    || creditRatio.compareTo(NumberUtils.ONE_HUNDRED) != 0) {
                 throw exception(CLOSING_TEMPLATE_PRESET_INVALID);
             }
         }

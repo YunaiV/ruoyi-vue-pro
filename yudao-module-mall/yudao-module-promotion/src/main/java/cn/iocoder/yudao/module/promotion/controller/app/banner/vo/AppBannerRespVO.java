@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
 @Data
 public class AppBannerRespVO {
 
-    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
     @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED)

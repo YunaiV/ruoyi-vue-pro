@@ -58,12 +58,12 @@ public class MesProAndonRecordRespVO {
     @ExcelProperty("呼叫原因")
     private String reason;
 
-    @Schema(description = "级别", example = "1")
+    @Schema(description = "级别，参见 MesProAndonLevelEnum 枚举", example = "1")
     @ExcelProperty(value = "级别", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_PRO_ANDON_LEVEL)
     private Integer level;
 
-    @Schema(description = "处置状态", example = "0")
+    @Schema(description = "处置状态，参见 MesProAndonStatusEnum 枚举", example = "0")
     @ExcelProperty(value = "处置状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_PRO_ANDON_STATUS)
     private Integer status;

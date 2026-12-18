@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface PmsIterationService {
 
     /**
-     * 创建项目迭代
+     * 新增项目迭代
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -71,7 +71,7 @@ public interface PmsIterationService {
     void deleteIterationListByProjectId(Long projectId);
 
     /**
-     * 获得项目迭代
+     * 查询项目迭代
      *
      * @param id 迭代编号
      * @param userId 用户编号
@@ -80,7 +80,7 @@ public interface PmsIterationService {
     PmsIterationDO getIteration(Long id, Long userId);
 
     /**
-     * 获得项目迭代概况
+     * 查询项目迭代概览
      *
      * @param id 迭代编号
      * @param userId 用户编号
@@ -89,7 +89,7 @@ public interface PmsIterationService {
     PmsIterationOverviewRespVO getIterationOverview(Long id, Long userId);
 
     /**
-     * 获得项目迭代分页
+     * 查询项目迭代分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号
@@ -98,7 +98,7 @@ public interface PmsIterationService {
     PageResult<PmsIterationDO> getIterationPage(PmsIterationPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得迭代完成进度 Map
+     * 查询迭代完成进度 Map
      *
      * @param ids 迭代编号集合
      * @return 迭代编号到完成进度 Map
@@ -106,7 +106,7 @@ public interface PmsIterationService {
     Map<Long, Integer> getIterationProgressMap(Collection<Long> ids);
 
     /**
-     * 获得指定编号的项目迭代列表
+     * 按编号查询项目迭代列表
      *
      * @param ids 迭代编号集合
      * @return 项目迭代列表
@@ -114,7 +114,7 @@ public interface PmsIterationService {
     List<PmsIterationDO> getIterationList(Collection<Long> ids);
 
     /**
-     * 获得项目迭代 Map
+     * 查询指定编号的项目迭代 Map
      *
      * @param ids 迭代编号集合
      * @return 项目迭代 Map
@@ -124,7 +124,7 @@ public interface PmsIterationService {
     }
 
     /**
-     * 获得指定项目范围内的未完成迭代分页
+     * 查询指定项目范围内的未完成迭代分页
      *
      * @param pageReqVO 工作台分页条件
      * @param projectIds 项目编号集合
@@ -135,7 +135,7 @@ public interface PmsIterationService {
                                                            Collection<Long> projectIds, Long ownerUserId);
 
     /**
-     * 获得指定项目范围内的未完成迭代数量
+     * 查询指定项目范围内的未完成迭代数量
      *
      * @param pageReqVO 工作台查询条件
      * @param projectIds 项目编号集合
@@ -146,7 +146,7 @@ public interface PmsIterationService {
                                       Collection<Long> projectIds, Long ownerUserId);
 
     /**
-     * 获得指定项目范围内按状态分组的迭代数量
+     * 查询指定项目范围内按状态分组的迭代数量
      *
      * @param projectIds 项目编号集合
      * @return 项目编号、状态和数量的映射

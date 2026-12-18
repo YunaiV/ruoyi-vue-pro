@@ -19,7 +19,6 @@ import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,7 +50,6 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_VERS
  * @author lesan
  */
 @Service
-@Slf4j
 public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Resource

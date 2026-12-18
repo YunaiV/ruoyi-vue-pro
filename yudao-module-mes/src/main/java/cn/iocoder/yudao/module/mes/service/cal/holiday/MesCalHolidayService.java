@@ -23,7 +23,7 @@ public interface MesCalHolidayService {
     Long saveHoliday(@Valid MesCalHolidaySaveReqVO saveReqVO);
 
     /**
-     * 获得假期设置列表
+     * 查询指定日期范围的假期设置列表
      *
      * @param startDay 开始日期（可选）
      * @param endDay   结束日期（可选）
@@ -32,7 +32,7 @@ public interface MesCalHolidayService {
     List<MesCalHolidayDO> getHolidayList(LocalDateTime startDay, LocalDateTime endDay);
 
     /**
-     * 根据日期获得假期设置
+     * 按日期查询假期设置
      *
      * @param day 日期
      * @return 假期设置，不存在则返回 null

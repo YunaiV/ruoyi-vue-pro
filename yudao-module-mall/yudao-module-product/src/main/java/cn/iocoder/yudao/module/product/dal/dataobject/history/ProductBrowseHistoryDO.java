@@ -26,10 +26,14 @@ public class ProductBrowseHistoryDO extends BaseDO {
     private Long id;
     /**
      * 商品 SPU 编号
+     *
+     * 关联 ProductSpuDO 的 id 编号
      */
     private Long spuId;
     /**
      * 用户编号
+     *
+     * 关联 MemberUserDO 的 id 编号
      */
     private Long userId;
     /**

@@ -55,7 +55,7 @@ public class AppTradeOrderItemRespVO {
     @Schema(description = "售后编号", example = "1024")
     private Long afterSaleId;
 
-    @Schema(description = "售后状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "售后状态，参见 TradeOrderItemAfterSaleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer afterSaleStatus;
 
 }

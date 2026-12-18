@@ -36,7 +36,7 @@ public class MesQcIndicatorRespVO {
     @ExcelProperty("检测工具")
     private String tool;
 
-    @Schema(description = "结果值类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "结果值类型，参见 MesQcResultValueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "结果值类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_QC_RESULT_TYPE)
     private Integer resultType;

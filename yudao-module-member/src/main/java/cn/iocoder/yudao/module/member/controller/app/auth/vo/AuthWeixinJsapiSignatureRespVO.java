@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Schema(description = "用户 APP - 微信公众号 JSAPI 签名 Response VO")
+@Schema(description = "用户 App - 微信公众号 JSAPI 签名 Response VO")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

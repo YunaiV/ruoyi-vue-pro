@@ -12,7 +12,7 @@ public class MemberLevelListReqVO {
     @Schema(description = "等级名称", example = "芋艿")
     private String name;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

@@ -45,7 +45,7 @@ public class PmsProjectMemberController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得项目成员列表")
+    @Operation(summary = "查询项目成员列表")
     @Parameter(name = "projectId", description = "项目编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-member:query')")
     public CommonResult<List<PmsProjectMemberRespVO>> getProjectMemberList(
@@ -55,7 +55,7 @@ public class PmsProjectMemberController {
     }
 
     @PutMapping("/update-list")
-    @Operation(summary = "保存项目成员及其权限级别")
+    @Operation(summary = "更新项目成员列表", description = "按请求新增成员或覆盖其权限级别，请求中未出现的成员保持不变")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-member:update')")
     public CommonResult<Boolean> updateProjectMemberList(@Valid @RequestBody PmsProjectMemberSaveReqVO saveReqVO) {
         projectMemberService.updateProjectMemberList(saveReqVO, getLoginUserId());
@@ -63,7 +63,7 @@ public class PmsProjectMemberController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "移除项目成员")
+    @Operation(summary = "删除项目成员")
     @Parameters({
             @Parameter(name = "projectId", description = "项目编号", required = true, example = "1024"),
             @Parameter(name = "userId", description = "后台用户编号", required = true, example = "1")
@@ -76,7 +76,7 @@ public class PmsProjectMemberController {
     }
 
     @DeleteMapping("/exit")
-    @Operation(summary = "主动退出项目")
+    @Operation(summary = "退出项目")
     @Parameter(name = "projectId", description = "项目编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-member:query')")
     public CommonResult<Boolean> exitProject(@RequestParam("projectId") Long projectId) {
@@ -84,7 +84,7 @@ public class PmsProjectMemberController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<PmsProjectMemberRespVO> fillProjectMemberRespVOList(List<PmsProjectMemberRespVO> members) {
         if (CollUtil.isEmpty(members)) {

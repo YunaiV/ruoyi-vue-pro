@@ -18,7 +18,7 @@ import java.util.Map;
 public interface FmsBalanceSheetService {
 
     /**
-     * 获得资产负债表
+     * 查询资产负债表
      *
      * @param listReqVO 查询条件
      * @param userId 用户编号
@@ -27,7 +27,7 @@ public interface FmsBalanceSheetService {
     List<FmsBalanceSheetRowRespVO> getBalanceSheet(FmsReportListReqVO listReqVO, Long userId);
 
     /**
-     * 获得资产负债行次金额 Map，供现金流量表取数
+     * 查询资产负债表行次金额 Map，供现金流量表取数
      *
      * 账套权限由调用方校验；报表快照按查询条件的期间初始化，行次金额按取数区间实时计算
      *

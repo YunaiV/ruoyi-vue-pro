@@ -40,13 +40,15 @@ public class ImRtcLiveKitController {
 
     /**
      * LiveKit Webhook 回调入口
+     * <p>
+     * 接收成员加入、成员离开、房间结束等事件：成员加入时转推参与者事件，成员离开、房间结束时兜底清理通话状态
      *
      * @param request HTTP 请求；用于取 Authorization 头做签名校验
      * @param rawBody 原始 JSON body；签名校验需要原始字节
      * @return 是否处理成功；伪造 / 非法事件返回 false
      */
     @PostMapping("/webhook")
-    @Operation(summary = "LiveKit Webhook 回调；接收成员离开 / 房间结束等事件做业务态兜底清理")
+    @Operation(summary = "处理 LiveKit Webhook 回调")
     @PermitAll
     @TenantIgnore
     public CommonResult<Boolean> webhook(HttpServletRequest request, @RequestBody String rawBody) {

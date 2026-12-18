@@ -11,7 +11,7 @@ public class IotOpcUaServerConfigPageReqVO extends PageParam {
     @Schema(description = "配置名称（模糊匹配）", example = "车间")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

@@ -11,7 +11,7 @@ public class AiSandboxInstancePageReqVO extends PageParam {
     @Schema(description = "沙箱配置编号，为空时查询全部配置", example = "1024")
     private Long sandboxConfigId;
 
-    @Schema(description = "状态", example = "2")
+    @Schema(description = "状态，参见 AiSandboxInstanceStatusEnum 枚举", example = "2")
     private Integer status;
 
 }

@@ -57,7 +57,7 @@ public interface AiRequestLogService {
     void setCreateReqDTO(AiRequestLogCreateReqDTO createReqDTO, ChatResponse response, String roundKey);
 
     /**
-     * 创建请求日志
+     * 新增请求日志
      *
      * 在独立事务中写入，业务事务回滚时日志仍保留；仅供内部计量使用，不对外开放 HTTP 接口
      *
@@ -66,7 +66,7 @@ public interface AiRequestLogService {
     void createRequestLog(AiRequestLogCreateReqDTO createReqDTO);
 
     /**
-     * 异步创建请求日志：后台线程写入，失败时只记录错误日志、不抛出；用于业务主流程已结束、计量失败不应影响结果的场景
+     * 异步新增请求日志：后台线程写入，失败时只记录错误日志、不抛出；用于业务主流程已结束、计量失败不应影响结果的场景
      *
      * 注意：线程池拒绝任务时，{@link org.springframework.core.task.TaskRejectedException} 在调用线程抛出，调用方需自行捕获
      *
@@ -75,7 +75,7 @@ public interface AiRequestLogService {
     void createRequestLogAsync(AiRequestLogCreateReqDTO createReqDTO);
 
     /**
-     * 获得请求日志
+     * 查询请求日志
      *
      * @param id 编号
      * @return 请求日志
@@ -83,7 +83,7 @@ public interface AiRequestLogService {
     AiRequestLogDO getRequestLog(Long id);
 
     /**
-     * 获得请求日志分页
+     * 查询请求日志分页
      *
      * @param pageReqVO 分页查询
      * @return 请求日志分页
@@ -91,7 +91,7 @@ public interface AiRequestLogService {
     PageResult<AiRequestLogDO> getRequestLogPage(AiRequestLogPageReqVO pageReqVO);
 
     /**
-     * 获得请求日志统计
+     * 查询请求日志统计
      *
      * 统计所有匹配筛选条件的记录，不受分页参数影响
      *

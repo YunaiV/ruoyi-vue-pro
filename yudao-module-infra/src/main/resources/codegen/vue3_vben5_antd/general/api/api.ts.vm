@@ -1,3 +1,3 @@
-#set ($dateTsType = "Dayjs | string")## 日期字段的类型：antd 的 DatePicker 值为 Dayjs
-#set ($vbenImportFormData = true)## general 的导入弹窗提交 FormData
+#set ($localDateTsType = "Dayjs | string")## 纯日期字段（LocalDate）沿用原有类型
+#set ($formDateTsType = "Dayjs | string")## 新增、修改的日期时间字段：表单直接 v-model 绑定 antd 的 DatePicker，值为 Dayjs | string；其余日期时间字段为 Date
 #parse("codegen/vue3_vben5_ele/schema/api/api.ts.vm")

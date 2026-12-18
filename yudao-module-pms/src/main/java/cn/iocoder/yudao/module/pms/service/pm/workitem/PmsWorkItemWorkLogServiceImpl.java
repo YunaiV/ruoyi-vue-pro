@@ -34,7 +34,6 @@ import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.WORK_ITEM_WORK_LOG_INVALID;
@@ -152,13 +151,12 @@ public class PmsWorkItemWorkLogServiceImpl implements PmsWorkItemWorkLogService 
         // 2.1 查询范围内工时和关联工作项
         List<PmsWorkItemWorkLogDO> workLogs = workLogMapper.selectListByProjectIdAndCreateTimeBetween(
                 reqVO.getProjectId(), beginTime, endTime);
-        Map<Long, PmsWorkItemDO> workItemMap = convertMap(workItemService.getWorkItemList(
-                convertSet(workLogs, PmsWorkItemWorkLogDO::getWorkItemId)), PmsWorkItemDO::getId);
+        Map<Long, PmsWorkItemDO> workItemMap = workItemService.getWorkItemMap(
+                convertSet(workLogs, PmsWorkItemWorkLogDO::getWorkItemId));
         // 2.2 查询迭代并按迭代名称筛选
         Set<Long> iterationIds = convertSet(workItemMap.values(), PmsWorkItemDO::getIterationId);
         iterationIds.remove(null);
-        Map<Long, PmsIterationDO> iterationMap = convertMap(iterationService.getIterationList(iterationIds),
-                PmsIterationDO::getId);
+        Map<Long, PmsIterationDO> iterationMap = iterationService.getIterationMap(iterationIds);
         if (StrUtil.isNotBlank(reqVO.getIterationName())) {
             workItemMap.entrySet().removeIf(entry -> {
                 PmsIterationDO iteration = entry.getValue().getIterationId() != null

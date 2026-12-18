@@ -26,10 +26,10 @@ public class PmsIterationOverviewRespVO {
     @Schema(description = "完成进度百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
     private Integer progress;
 
-    @Schema(description = "工作项类型数量统计", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"1\": 60, \"2\": 40}")
+    @Schema(description = "工作项类型数量统计，键为工作项类型（参见 PmsWorkItemTypeEnum 枚举）", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"2\": 60, \"3\": 40}")
     private Map<Integer, Integer> typeCountMap;
 
-    @Schema(description = "工作项类型和状态数量统计", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "工作项类型和语义状态数量统计，外层键为工作项类型（参见 PmsWorkItemTypeEnum 枚举），内层键为语义状态（参见 PmsWorkItemStatusTypeEnum 枚举）", requiredMode = Schema.RequiredMode.REQUIRED)
     private Map<Integer, Map<Integer, Integer>> typeStatusCountMap;
 
     @Schema(description = "状态趋势", requiredMode = Schema.RequiredMode.REQUIRED)

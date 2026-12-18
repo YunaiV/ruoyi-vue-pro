@@ -107,7 +107,7 @@ public class FmsBalanceSheetServiceImpl implements FmsBalanceSheetService {
     @Resource
     private FmsFinanceParameterService financeParameterService;
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsClosingPeriodService closingPeriodService;
 
     @Override

@@ -53,14 +53,14 @@ public class AiAgentController {
     // ========== 我的 Agent ==========
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】Agent 分页")
+    @Operation(summary = "查询【我的】Agent 分页")
     public CommonResult<PageResult<AiAgentRespVO>> getAgentMyPage(@Validated AiAgentPageReqVO pageReqVO) {
         pageReqVO.setUserId(getLoginUserId());
         return success(buildAgentPage(agentService.getAgentPage(pageReqVO)));
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获得【我的】Agent", description = "自己创建的 Agent、市场中已公开的 Agent；拥有 ai1:agent:update 权限时可见租户内全部 Agent。"
+    @Operation(summary = "查询【我的】Agent", description = "自己创建的 Agent、市场中已公开的 Agent；拥有 ai1:agent:update 权限时可见租户内全部 Agent。"
             + "他人的 Agent 不返回系统指令，拥有 ai1:agent:update 权限时除外；他人的 Agent 一律不返回 A2A 配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiAgentRespVO> getAgentMy(@RequestParam("id") Long id) {
@@ -81,7 +81,7 @@ public class AiAgentController {
     }
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】Agent")
+    @Operation(summary = "新增【我的】Agent")
     public CommonResult<Long> createAgentMy(@Valid @RequestBody AiAgentSaveReqVO createReqVO) {
         return success(agentService.createAgentMy(createReqVO, getLoginUserId()));
     }
@@ -108,7 +108,7 @@ public class AiAgentController {
     }
 
     @GetMapping("/market-page")
-    @Operation(summary = "获得 Agent 市场分页", description = "只包含已公开且启用的 Agent；不返回系统指令")
+    @Operation(summary = "查询 Agent 市场分页", description = "只包含已公开且启用的 Agent；不返回系统指令")
     public CommonResult<PageResult<AiAgentRespVO>> getAgentMarketPage(@Validated AiAgentPageReqVO pageReqVO) {
         PageResult<AiAgentRespVO> pageResult = buildAgentPage(agentService.getAgentPage(pageReqVO.setUserId(null)
                 .setPublicStatus(true).setStatus(CommonStatusEnum.ENABLE.getStatus())));
@@ -117,7 +117,7 @@ public class AiAgentController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得可用 Agent 精简列表", description = "会话工作台使用：启用，且已公开或属于自己；不因控制台权限返回他人的私有 Agent")
+    @Operation(summary = "查询可用 Agent 精简列表", description = "会话工作台使用：启用，且已公开或属于自己；不因控制台权限返回他人的私有 Agent")
     public CommonResult<List<AiAgentRespVO>> getAgentSimpleList() {
         List<AiAgentDO> list = agentService.getUsableAgentList(getLoginUserId());
         return success(convertList(list, agent -> new AiAgentRespVO().setId(agent.getId()).setCode(agent.getCode())
@@ -133,7 +133,7 @@ public class AiAgentController {
     // ========== Agent 管理 ==========
 
     @PutMapping("/update-status")
-    @Operation(summary = "修改 Agent 状态")
+    @Operation(summary = "更新 Agent 状态")
     @PreAuthorize("@ss.hasPermission('ai1:agent:update')")
     public CommonResult<Boolean> updateAgentStatus(@Valid @RequestBody AiAgentUpdateStatusReqVO reqVO) {
         agentService.updateAgentStatus(reqVO.getId(), reqVO.getStatus());
@@ -152,14 +152,14 @@ public class AiAgentController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 Agent 分页")
+    @Operation(summary = "查询 Agent 分页")
     @PreAuthorize("@ss.hasPermission('ai1:agent:query')")
     public CommonResult<PageResult<AiAgentRespVO>> getAgentPage(@Validated AiAgentPageReqVO pageReqVO) {
         return success(buildAgentPage(agentService.getAgentPage(pageReqVO)));
     }
 
     @GetMapping("/admin-simple-list")
-    @Operation(summary = "获得 Agent 精简列表（控制台）", description = "控制台筛选使用：同租户全部 Agent，含私有、关闭的；只返回编号、名称、头像")
+    @Operation(summary = "查询 Agent 精简列表（控制台）", description = "控制台筛选使用：同租户全部 Agent，含私有、关闭的；只返回编号、名称、头像")
     @Parameter(name = "status", description = "状态，为空时不过滤", example = "0")
     @PreAuthorize("@ss.hasPermission('ai1:agent:query')")
     public CommonResult<List<AiAgentRespVO>> getAgentAdminSimpleList(@RequestParam(value = "status", required = false) Integer status) {

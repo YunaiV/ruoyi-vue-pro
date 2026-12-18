@@ -14,7 +14,7 @@ public class MesMdUnitMeasurePageReqVO extends PageParam {
     @Schema(description = "单位名称", example = "公斤")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

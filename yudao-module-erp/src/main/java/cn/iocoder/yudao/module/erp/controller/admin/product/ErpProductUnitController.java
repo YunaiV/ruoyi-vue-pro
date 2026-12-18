@@ -44,7 +44,7 @@ public class ErpProductUnitController {
     private ErpProductUnitService productUnitService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建产品单位")
+    @Operation(summary = "新增产品单位")
     @PreAuthorize("@ss.hasPermission('erp:product-unit:create')")
     public CommonResult<Long> createProductUnit(@Valid @RequestBody ErpProductUnitSaveReqVO createReqVO) {
         return success(productUnitService.createProductUnit(createReqVO));
@@ -68,7 +68,7 @@ public class ErpProductUnitController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品单位")
+    @Operation(summary = "查询产品单位")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:product-unit:query')")
     public CommonResult<ErpProductUnitRespVO> getProductUnit(@RequestParam("id") Long id) {
@@ -77,7 +77,7 @@ public class ErpProductUnitController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品单位分页")
+    @Operation(summary = "查询产品单位分页")
     @PreAuthorize("@ss.hasPermission('erp:product-unit:query')")
     public CommonResult<PageResult<ErpProductUnitRespVO>> getProductUnitPage(@Valid ErpProductUnitPageReqVO pageReqVO) {
         PageResult<ErpProductUnitDO> pageResult = productUnitService.getProductUnitPage(pageReqVO);
@@ -85,7 +85,7 @@ public class ErpProductUnitController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得产品单位精简列表", description = "只包含被开启的单位，主要用于前端的下拉选项")
+    @Operation(summary = "查询产品单位精简列表", description = "只包含被开启的单位，主要用于前端的下拉选项")
     public CommonResult<List<ErpProductUnitRespVO>> getProductUnitSimpleList() {
         List<ErpProductUnitDO> list = productUnitService.getProductUnitListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, unit -> new ErpProductUnitRespVO().setId(unit.getId()).setName(unit.getName())));
@@ -105,7 +105,7 @@ public class ErpProductUnitController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得产品单位导入模板")
+    @Operation(summary = "下载产品单位导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导入 demo
         List<ErpProductUnitImportExcelVO> list = Arrays.asList(

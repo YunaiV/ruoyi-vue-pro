@@ -33,7 +33,7 @@ public class PmsKnowledgeLibraryTemplateSaveReqVO {
     @Size(max = 255, message = "模板封面地址不能超过 255 个字符")
     private String coverUrl;
 
-    @Schema(description = "模板状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "模板状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "模板状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

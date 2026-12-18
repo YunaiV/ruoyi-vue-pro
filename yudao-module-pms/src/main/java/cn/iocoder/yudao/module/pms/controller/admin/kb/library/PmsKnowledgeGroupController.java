@@ -42,14 +42,14 @@ public class PmsKnowledgeGroupController {
     private PmsKnowledgeGroupService knowledgeGroupService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建知识库分组")
+    @Operation(summary = "新增知识库分组")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:create')")
     public CommonResult<Long> createGroup(@Valid @RequestBody PmsKnowledgeGroupSaveReqVO saveReqVO) {
         return success(knowledgeGroupService.createGroup(saveReqVO, getLoginUserId()));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改知识库分组")
+    @Operation(summary = "更新知识库分组")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Boolean> updateGroup(@Valid @RequestBody PmsKnowledgeGroupSaveReqVO saveReqVO) {
         knowledgeGroupService.updateGroup(saveReqVO, getLoginUserId());
@@ -57,7 +57,7 @@ public class PmsKnowledgeGroupController {
     }
 
     @PutMapping("/update-sort")
-    @Operation(summary = "修改知识库分组排序")
+    @Operation(summary = "更新知识库分组排序")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Boolean> updateGroupSort(
             @Valid @RequestBody PmsKnowledgeGroupSortReqVO sortReqVO) {
@@ -75,7 +75,7 @@ public class PmsKnowledgeGroupController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得知识库分组列表")
+    @Operation(summary = "查询知识库分组列表")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<List<PmsKnowledgeGroupRespVO>> getGroupList() {
         Long userId = getLoginUserId();
@@ -87,7 +87,7 @@ public class PmsKnowledgeGroupController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得知识库分组")
+    @Operation(summary = "查询知识库分组")
     @Parameter(name = "id", description = "知识库分组编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeGroupRespVO> getGroup(@RequestParam("id") Long id) {
@@ -103,4 +103,5 @@ public class PmsKnowledgeGroupController {
         knowledgeGroupService.moveLibraryToGroup(moveReqVO, getLoginUserId());
         return success(true);
     }
+
 }

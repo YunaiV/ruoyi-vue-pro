@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.comment.vo;
 
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleBaseVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -32,7 +32,7 @@ public class BpmCommentRespVO {
     private LocalDateTime createTime;
 
     @Schema(description = "创建人")
-    private UserSimpleBaseVO user;
+    private UserSimpleRespVO user;
 
     @Schema(description = "任务")
     @Data

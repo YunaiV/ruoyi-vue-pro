@@ -42,7 +42,7 @@ public class AiSessionMessageController {
     // ==================== 我的 ====================
 
     @GetMapping("/my-list")
-    @Operation(summary = "获得【我的】会话消息列表")
+    @Operation(summary = "查询【我的】会话消息列表")
     @Parameter(name = "sessionId", description = "会话编号", required = true, example = "1024")
     public CommonResult<List<AiSessionMessageRespVO>> getSessionMessageMyList(@RequestParam("sessionId") Long sessionId) {
         sessionService.validateSessionMy(getLoginUserId(), sessionId);
@@ -94,7 +94,7 @@ public class AiSessionMessageController {
     // ==================== 管理 ====================
 
     @GetMapping("/page")
-    @Operation(summary = "获得会话消息分页", description = "管理端展开会话正文，按消息编号倒序取最新页，页内按时间正序")
+    @Operation(summary = "查询会话消息分页", description = "管理端展开会话正文，按消息编号倒序取最新页，页内按时间正序")
     @PreAuthorize("@ss.hasPermission('ai1:session:query-message')")
     @ApiAccessLog(operateModule = "AI 会话", operateName = "查看会话消息正文", operateType = OperateTypeEnum.GET)
     public CommonResult<PageResult<AiSessionMessageRespVO>> getSessionMessagePage(@Validated AiSessionMessagePageReqVO pageReqVO) {
@@ -104,7 +104,7 @@ public class AiSessionMessageController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得会话消息列表", description = "管理端展开任意用户的会话正文")
+    @Operation(summary = "查询会话消息列表", description = "管理端展开任意用户的会话正文")
     @Parameter(name = "sessionId", description = "会话编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:session:query-message')")
     @ApiAccessLog(operateModule = "AI 会话", operateName = "查看会话消息正文", operateType = OperateTypeEnum.GET)

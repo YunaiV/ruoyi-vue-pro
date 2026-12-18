@@ -81,6 +81,9 @@ public class XingHuoChatModel implements ChatModel {
         return options;
     }
 
+    /**
+     * 按请求选择客户端：请求选项的型号是 X2、X2 Flash 时用它，否则用默认选项的型号
+     */
     private ChatModel getChatModel(Prompt prompt) {
         String model = options.getModel();
         ChatOptions options = prompt.getOptions();
@@ -90,6 +93,9 @@ public class XingHuoChatModel implements ChatModel {
         return getChatModel(model);
     }
 
+    /**
+     * 按型号选择客户端：X2 Flash 走它的接口地址，其余都走 X2
+     */
     private ChatModel getChatModel(String model) {
         if (MODEL_X2_FLASH.equals(model)) {
             return chatModelX2Flash;
@@ -97,6 +103,9 @@ public class XingHuoChatModel implements ChatModel {
         return chatModelX2;
     }
 
+    /**
+     * 按接口地址创建兼容 OpenAI 的客户端，型号固定为 {@link #API_MODEL}
+     */
     private ChatModel buildChatModel(String baseUrl) {
         return DeepSeekChatModel.builder()
                 .deepSeekApi(DeepSeekApi.builder()
@@ -107,6 +116,9 @@ public class XingHuoChatModel implements ChatModel {
                 .build();
     }
 
+    /**
+     * 构建发给厂商的请求：把选项里的型号换成 {@link #API_MODEL}；选项不是 DeepSeekChatOptions 时原样返回
+     */
     private static Prompt buildApiPrompt(Prompt prompt) {
         ChatOptions options = prompt.getOptions();
         if (!(options instanceof DeepSeekChatOptions)) {
@@ -118,6 +130,9 @@ public class XingHuoChatModel implements ChatModel {
                 .build();
     }
 
+    /**
+     * 是否为本类对外的型号：X2、X2 Flash
+     */
     private static boolean isBusinessModel(String model) {
         return MODEL_X2.equals(model) || MODEL_X2_FLASH.equals(model);
     }

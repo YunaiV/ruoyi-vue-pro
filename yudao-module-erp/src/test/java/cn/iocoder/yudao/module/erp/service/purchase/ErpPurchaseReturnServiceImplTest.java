@@ -107,6 +107,31 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreatePurchaseReturn_otherPriceNull() {
+        // 准备参数：不传优惠率、其它费用
+        ErpPurchaseReturnSaveReqVO reqVO = new ErpPurchaseReturnSaveReqVO().setOrderId(10L).setAccountId(20L)
+                .setItems(Collections.singletonList(new ErpPurchaseReturnSaveReqVO.Item().setOrderItemId(101L)
+                        .setWarehouseId(2L).setProductId(1000L).setProductPrice(new BigDecimal("10.00"))
+                        .setCount(new BigDecimal("2")).setTaxPercent(new BigDecimal("10"))));
+        // mock 方法（采购订单、产品、单号）
+        when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(new ErpPurchaseOrderDO().setId(10L));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_RETURN_NO_PREFIX)).thenReturn("CGTH001");
+
+        // 调用
+        purchaseReturnService.createPurchaseReturn(reqVO);
+        // 断言：优惠率、其它费用按 0 落库，总金额 = 20.00 + 2.00 税额
+        ArgumentCaptor<ErpPurchaseReturnDO> purchaseReturnCaptor = ArgumentCaptor.forClass(ErpPurchaseReturnDO.class);
+        verify(purchaseReturnMapper).insert(purchaseReturnCaptor.capture());
+        ErpPurchaseReturnDO purchaseReturn = purchaseReturnCaptor.getValue();
+        assertEquals(BigDecimal.ZERO, purchaseReturn.getDiscountPercent());
+        assertEquals(BigDecimal.ZERO, purchaseReturn.getOtherPrice());
+        assertEquals(new BigDecimal("0.00"), purchaseReturn.getDiscountPrice());
+        assertEquals(new BigDecimal("22.00"), purchaseReturn.getTotalPrice());
+    }
+
+    @Test
     public void testUpdatePurchaseReturnStatus_approve() {
         // mock 方法（未审核的退货单、退货项）
         when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L).setNo("CGTH001")
@@ -231,7 +256,7 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
         purchaseReturnService.deletePurchaseReturnList(Collections.singletonList(1L));
         // 断言：删除退货单、退货项，并按剩下的退货单重新汇总采购订单的退货数量
         verify(purchaseReturnMapper).deleteById(1L);
-        verify(purchaseReturnItemMapper).deleteByReturnId(1L);
+        verify(purchaseReturnItemMapper).deleteListByReturnId(1L);
         verify(purchaseOrderService).updatePurchaseOrderReturnCount(10L, returnCountMap);
     }
 

@@ -38,6 +38,12 @@ public interface CrmClueMapper extends BaseMapperX<CrmClueDO> {
         return selectJoinPage(pageReqVO, CrmClueDO.class, query);
     }
 
+    /**
+     * 查询指定用户负责的、未跟进且未转化的线索数量
+     *
+     * @param userId 用户编号
+     * @return 线索数量
+     */
     default Long selectCountByFollow(Long userId) {
         MPJLambdaWrapperX<CrmClueDO> query = new MPJLambdaWrapperX<>();
         // 我负责的 + 非公海

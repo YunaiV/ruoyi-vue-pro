@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.im.service.websocket.notification.friend;
 
+import cn.iocoder.yudao.module.im.enums.friend.ImFriendAddSourceEnum;
 import lombok.Data;
 
 /**
@@ -20,6 +21,8 @@ public class FriendRequestNotification extends BaseFriendNotification {
     private String applyContent;
     /**
      * 添加来源
+     *
+     * 枚举 {@link ImFriendAddSourceEnum}
      */
     private Integer addSource;
 

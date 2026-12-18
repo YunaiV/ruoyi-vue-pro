@@ -13,7 +13,7 @@ public class MesMdProductBomPageReqVO extends PageParam {
     @NotNull(message = "物料产品ID不能为空")
     private Long itemId;
 
-    @Schema(description = "是否启用", example = "0")
+    @Schema(description = "是否启用，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

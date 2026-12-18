@@ -48,18 +48,18 @@ public class IotOtaTaskDO extends BaseDO {
     /**
      * 任务状态
      * <p>
-     * 关联 {@link IotOtaTaskStatusEnum}
+     * 枚举 {@link IotOtaTaskStatusEnum}
      */
     private Integer status;
 
     /**
      * 设备升级范围
      * <p>
-     * 关联 {@link IotOtaTaskDeviceScopeEnum}
+     * 枚举 {@link IotOtaTaskDeviceScopeEnum}
      */
     private Integer deviceScope;
     /**
-     * 设备总数数量
+     * 设备总数量
      */
     private Integer deviceTotalCount;
     /**

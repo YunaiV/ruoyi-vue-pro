@@ -22,10 +22,13 @@ public class UserPageReqVO extends PageParam {
     @Schema(description = "用户账号，模糊匹配", example = "yudao")
     private String username;
 
+    @Schema(description = "用户昵称，模糊匹配", example = "芋艿")
+    private String nickname;
+
     @Schema(description = "手机号码，模糊匹配", example = "15601691300")
     private String mobile;
 
-    @Schema(description = "展示状态，参见 CommonStatusEnum 枚举类", example = "1")
+    @Schema(description = "展示状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(value = CommonStatusEnum.class, message = "展示状态必须是 {value}")
     private Integer status;
 

@@ -11,7 +11,6 @@ import lombok.extern.slf4j.Slf4j;
  *
  * @author 芋道源码
  */
-
 @Slf4j
 public class IotHttpDownstreamSubscriber extends AbstractIotProtocolDownstreamSubscriber {
 

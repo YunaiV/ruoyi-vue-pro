@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class PointActivityPageReqVO extends PageParam {
 
-    @Schema(description = "活动状态", example = "2")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", example = "2")
     private Integer status;
 
 }

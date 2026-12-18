@@ -54,14 +54,14 @@ public class MesWmTransferDetailController {
     private MesWmWarehouseAreaService areaService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建调拨明细")
+    @Operation(summary = "新增调拨明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:create')")
     public CommonResult<Long> createTransferDetail(@Valid @RequestBody MesWmTransferDetailSaveReqVO createReqVO) {
         return success(transferDetailService.createTransferDetail(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改调拨明细")
+    @Operation(summary = "更新调拨明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:update')")
     public CommonResult<Boolean> updateTransferDetail(@Valid @RequestBody MesWmTransferDetailSaveReqVO updateReqVO) {
         transferDetailService.updateTransferDetail(updateReqVO);
@@ -78,7 +78,7 @@ public class MesWmTransferDetailController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得调拨明细")
+    @Operation(summary = "查询调拨明细")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:query')")
     public CommonResult<MesWmTransferDetailRespVO> getTransferDetail(@RequestParam("id") Long id) {
@@ -90,7 +90,7 @@ public class MesWmTransferDetailController {
     }
 
     @GetMapping("/list-by-line")
-    @Operation(summary = "获得调拨明细列表（按行编号）")
+    @Operation(summary = "查询调拨明细列表（按行编号）")
     @Parameter(name = "lineId", description = "行编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:query')")
     public CommonResult<List<MesWmTransferDetailRespVO>> getTransferDetailListByLineId(
@@ -99,7 +99,7 @@ public class MesWmTransferDetailController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmTransferDetailRespVO> buildRespVOList(List<MesWmTransferDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

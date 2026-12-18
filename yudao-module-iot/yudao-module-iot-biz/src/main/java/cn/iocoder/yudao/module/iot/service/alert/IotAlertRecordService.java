@@ -20,7 +20,7 @@ import java.util.List;
 public interface IotAlertRecordService {
 
     /**
-     * 获得告警记录
+     * 查询告警记录
      *
      * @param id 编号
      * @return 告警记录
@@ -28,7 +28,7 @@ public interface IotAlertRecordService {
     IotAlertRecordDO getAlertRecord(Long id);
 
     /**
-     * 获得告警记录分页
+     * 查询告警记录分页
      *
      * @param pageReqVO 分页查询
      * @return 告警记录分页
@@ -36,10 +36,10 @@ public interface IotAlertRecordService {
     PageResult<IotAlertRecordDO> getAlertRecordPage(IotAlertRecordPageReqVO pageReqVO);
 
     /**
-     * 获得指定场景规则的告警记录列表
+     * 查询指定场景规则的告警记录列表
      *
      * @param sceneRuleId 场景规则编号
-     * @param deviceId 设备编号
+     * @param deviceId 设备编号，允许空
      * @param processStatus 处理状态，允许空
      * @return 告警记录列表
      */
@@ -47,15 +47,15 @@ public interface IotAlertRecordService {
                                                            Long deviceId, Boolean processStatus);
 
     /**
-     * 处理告警记录
+     * 批量处理告警记录
      *
-     * @param ids 告警记录编号
+     * @param ids 告警记录编号集合
      * @param remark 处理结果（备注）
      */
     void processAlertRecordList(Collection<Long> ids, String remark);
 
     /**
-     * 创建告警记录（包含场景规则编号）
+     * 新增告警记录（包含场景规则编号）
      *
      * @param config 告警配置
      * @param sceneRuleId 场景规则编号

@@ -16,7 +16,7 @@ import reactor.core.publisher.Flux;
 public interface AiMindMapService {
 
     /**
-     * 生成思维导图内容
+     * 生成思维导图（流式）
      *
      * @param generateReqVO 请求参数
      * @param userId        用户编号
@@ -32,7 +32,7 @@ public interface AiMindMapService {
     void deleteMindMap(Long id);
 
     /**
-     * 获得思维导图
+     * 查询思维导图
      *
      * @param id 编号
      * @return 思维导图
@@ -40,7 +40,7 @@ public interface AiMindMapService {
     AiMindMapDO getMindMap(Long id);
 
     /**
-     * 获得思维导图分页
+     * 查询思维导图分页
      *
      * @param pageReqVO 分页查询
      * @return 思维导图分页

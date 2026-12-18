@@ -61,7 +61,7 @@ public class ErpPurchaseReturnController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建采购退货")
+    @Operation(summary = "新增采购退货")
     @PreAuthorize("@ss.hasPermission('erp:purchase-return:create')")
     public CommonResult<Long> createPurchaseReturn(@Valid @RequestBody ErpPurchaseReturnSaveReqVO createReqVO) {
         return success(purchaseReturnService.createPurchaseReturn(createReqVO));
@@ -94,7 +94,7 @@ public class ErpPurchaseReturnController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得采购退货")
+    @Operation(summary = "查询采购退货")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:purchase-return:query')")
     public CommonResult<ErpPurchaseReturnRespVO> getPurchaseReturn(@RequestParam("id") Long id) {
@@ -115,7 +115,7 @@ public class ErpPurchaseReturnController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得采购退货分页")
+    @Operation(summary = "查询采购退货分页")
     @PreAuthorize("@ss.hasPermission('erp:purchase-return:query')")
     public CommonResult<PageResult<ErpPurchaseReturnRespVO>> getPurchaseReturnPage(@Valid ErpPurchaseReturnPageReqVO pageReqVO) {
         PageResult<ErpPurchaseReturnDO> pageResult = purchaseReturnService.getPurchaseReturnPage(pageReqVO);

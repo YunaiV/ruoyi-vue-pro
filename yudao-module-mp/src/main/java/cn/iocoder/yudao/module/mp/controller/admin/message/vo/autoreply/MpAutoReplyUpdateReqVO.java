@@ -26,7 +26,7 @@ import java.util.List;
 @Data
 public class MpAutoReplyUpdateReqVO {
 
-    @Schema(description = "回复类型 参见 MpAutoReplyTypeEnum 枚举", example = "1")
+    @Schema(description = "回复类型，参见 MpAutoReplyTypeEnum 枚举", example = "1")
     @NotNull(message = "回复类型不能为空")
     private Integer type;
 
@@ -34,7 +34,7 @@ public class MpAutoReplyUpdateReqVO {
 
     @Schema(description = "请求的关键字 当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "关键字")
     private String requestKeyword;
-    @Schema(description = "请求的匹配方式 当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "1")
+    @Schema(description = "请求的匹配方式，参见 MpAutoReplyMatchEnum 枚举；当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "1")
     private Integer requestMatch;
 
     @Schema(description = "请求的消息类型 当 type 为 MpAutoReplyTypeEnum#MESSAGE 时，必填", example = "text")
@@ -42,7 +42,7 @@ public class MpAutoReplyUpdateReqVO {
 
     // ==================== 响应消息 ====================
 
-    @Schema(description = "回复的消息类型 枚举 TEXT、IMAGE、VOICE、VIDEO、NEWS、MUSIC", example = "text")
+    @Schema(description = "回复的消息类型，参见 WxConsts.XmlMsgType 枚举", example = "text")
     @NotEmpty(message = "回复的消息类型不能为空")
     private String responseMessageType;
 
@@ -62,7 +62,7 @@ public class MpAutoReplyUpdateReqVO {
     @Schema(description = "缩略图的媒体 id", example = "123456")
     @NotEmpty(message = "回复的消息 thumbMediaId 不能为空", groups = {MusicMessageGroup.class})
     private String responseThumbMediaId;
-    @Schema(description = "缩略图的媒体 URL",example = "https://www.iocoder.cn/xxx.jpg")
+    @Schema(description = "缩略图的媒体 URL", example = "https://www.iocoder.cn/xxx.jpg")
     @NotEmpty(message = "回复的消息 thumbMedia 地址不能为空", groups = {MusicMessageGroup.class})
     private String responseThumbMediaUrl;
 

@@ -220,6 +220,9 @@ public class AiSessionEventManager implements SmartLifecycle {
         }
     }
 
+    /**
+     * 获得会话事件的广播主题
+     */
     private RTopic getTopic() {
         return redissonClient.getTopic(RedisKeyConstants.SESSION_EVENT_TOPIC, StringCodec.INSTANCE);
     }

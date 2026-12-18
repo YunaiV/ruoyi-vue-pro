@@ -27,7 +27,7 @@ public class MesMdItemBatchConfigController {
     private MesMdItemBatchConfigService itemBatchConfigService;
 
     @GetMapping("/get-by-item-id")
-    @Operation(summary = "根据物料编号获取批次属性配置")
+    @Operation(summary = "按物料编号查询批次属性配置")
     @Parameter(name = "itemId", description = "物料编号", required = true, example = "69")
     @PreAuthorize("@ss.hasPermission('mes:md-item:query')")
     public CommonResult<MesMdItemBatchConfigRespVO> getItemBatchConfigByItemId(

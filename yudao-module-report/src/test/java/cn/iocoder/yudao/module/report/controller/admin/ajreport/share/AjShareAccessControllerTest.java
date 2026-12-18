@@ -231,7 +231,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         mockValidToken("good-token");
         mockSavedExcel();
         when(shareAccessService.getTenantIdByShareCode("code1")).thenReturn(SHARE_TENANT_ID);
-        when(shareAccessService.verify(any())).thenReturn(new AjShareVerifyRespVO("token", 900));
+        when(shareAccessService.verifyShare(any())).thenReturn(new AjShareVerifyRespVO("token", 900));
         // 准备参数：挂载宿主过滤链的 MockMvc（默认配置）
         MockMvc mvc = buildMockMvc(null);
 

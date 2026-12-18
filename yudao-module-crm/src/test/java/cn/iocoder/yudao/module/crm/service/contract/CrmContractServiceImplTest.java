@@ -336,7 +336,7 @@ public class CrmContractServiceImplTest extends BaseMockitoUnitTest {
         contractService.deleteContract(CONTRACT_ID);
         // 断言：删除合同、合同产品和数据权限
         verify(contractMapper).deleteById(CONTRACT_ID);
-        verify(contractProductMapper).deleteByContractId(CONTRACT_ID);
+        verify(contractProductMapper).deleteListByContractId(CONTRACT_ID);
         verify(crmPermissionService).deletePermissionByBiz(CrmBizTypeEnum.CRM_CONTRACT.getType(), CONTRACT_ID);
     }
 

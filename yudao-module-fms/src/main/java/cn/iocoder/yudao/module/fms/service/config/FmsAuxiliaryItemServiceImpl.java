@@ -62,13 +62,13 @@ public class FmsAuxiliaryItemServiceImpl implements FmsAuxiliaryItemService {
     @Resource
     private FmsAuxiliaryTypeService auxiliaryTypeService;
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsVoucherService voucherService;
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsVoucherTemplateService voucherTemplateService;
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsInitialBalanceService initialBalanceService;
 
     @Override

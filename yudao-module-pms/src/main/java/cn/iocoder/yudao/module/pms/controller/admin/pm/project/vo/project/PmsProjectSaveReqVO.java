@@ -29,12 +29,12 @@ public class PmsProjectSaveReqVO {
     @Size(max = 31, message = "项目名称不能超过 31 个字符")
     private String name;
 
-    @Schema(description = "项目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "项目类型，参见 PmsProjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "项目类型不能为空")
     @InEnum(PmsProjectTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "项目优先级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "项目优先级，参见 PmsProjectLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     @NotNull(message = "项目优先级不能为空")
     @InEnum(PmsProjectLevelEnum.class)
     private Integer level;

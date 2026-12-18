@@ -30,17 +30,17 @@ public class IotDeviceOpcUaConfigSaveReqVO {
     @Size(max = 255, message = "端点地址长度不能超过 255 个字符")
     private String endpointUrl;
 
-    @Schema(description = "安全策略", requiredMode = Schema.RequiredMode.REQUIRED, example = "Basic256Sha256")
+    @Schema(description = "安全策略，参见 IotOpcUaSecurityPolicyEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "Basic256Sha256")
     @NotEmpty(message = "安全策略不能为空")
     @InEnum(IotOpcUaSecurityPolicyEnum.class)
     private String securityPolicy;
 
-    @Schema(description = "安全模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "SignAndEncrypt")
+    @Schema(description = "安全模式，参见 IotOpcUaSecurityModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "SignAndEncrypt")
     @NotEmpty(message = "安全模式不能为空")
     @InEnum(IotOpcUaSecurityModeEnum.class)
     private String securityMode;
 
-    @Schema(description = "认证方式（只支持用户名认证）", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "认证方式（只支持用户名认证），参见 IotOpcUaAuthTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "认证方式不能为空")
     @InEnum(IotOpcUaAuthTypeEnum.class)
     private Integer authType;
@@ -62,7 +62,7 @@ public class IotDeviceOpcUaConfigSaveReqVO {
     @Max(value = 600000, message = "重试间隔不能大于 600000 毫秒")
     private Integer retryInterval;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

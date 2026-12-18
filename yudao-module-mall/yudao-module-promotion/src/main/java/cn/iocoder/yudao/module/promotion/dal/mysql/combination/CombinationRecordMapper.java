@@ -49,8 +49,8 @@ public interface CombinationRecordMapper extends BaseMapperX<CombinationRecordDO
     /**
      * 查询拼团记录
      *
-     * @param userId     用户 id
-     * @param activityId 活动 id
+     * @param userId     用户编号
+     * @param activityId 拼团活动编号
      * @return 拼团记录
      */
     default List<CombinationRecordDO> selectListByUserIdAndActivityId(Long userId, Long activityId) {
@@ -60,7 +60,7 @@ public interface CombinationRecordMapper extends BaseMapperX<CombinationRecordDO
     }
 
     /**
-     * 获取最近的 count 条数据
+     * 查询最近的 count 条拼团记录
      *
      * @param count 数量
      * @return 拼团记录列表
@@ -105,16 +105,16 @@ public interface CombinationRecordMapper extends BaseMapperX<CombinationRecordDO
                 record -> MapUtil.getInt(record, "recordCount"));
     }
 
-    default PageResult<CombinationRecordDO> selectPage(CombinationRecordReqPageVO pageVO) {
+    default PageResult<CombinationRecordDO> selectPage(CombinationRecordReqPageVO pageReqVO) {
         LambdaQueryWrapperX<CombinationRecordDO> queryWrapper = new LambdaQueryWrapperX<CombinationRecordDO>()
-                .eqIfPresent(CombinationRecordDO::getStatus, pageVO.getStatus())
-                .betweenIfPresent(CombinationRecordDO::getCreateTime, pageVO.getCreateTime());
+                .eqIfPresent(CombinationRecordDO::getStatus, pageReqVO.getStatus())
+                .betweenIfPresent(CombinationRecordDO::getCreateTime, pageReqVO.getCreateTime());
         // 如果 headId 非空，说明查询指定团的团长 + 团员的拼团记录
-        if (pageVO.getHeadId() != null) {
-            queryWrapper.eq(CombinationRecordDO::getId, pageVO.getHeadId()) // 团长
-                    .or().eq(CombinationRecordDO::getHeadId, pageVO.getHeadId()); // 团员
+        if (pageReqVO.getHeadId() != null) {
+            queryWrapper.eq(CombinationRecordDO::getId, pageReqVO.getHeadId()) // 团长
+                    .or().eq(CombinationRecordDO::getHeadId, pageReqVO.getHeadId()); // 团员
         }
-        return selectPage(pageVO, queryWrapper);
+        return selectPage(pageReqVO, queryWrapper);
     }
 
     /**

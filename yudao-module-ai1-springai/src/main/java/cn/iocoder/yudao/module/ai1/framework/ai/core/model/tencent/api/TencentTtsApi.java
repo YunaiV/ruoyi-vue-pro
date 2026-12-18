@@ -114,6 +114,9 @@ public class TencentTtsApi {
         return new String[]{parts[0].trim(), parts[1].trim()};
     }
 
+    /**
+     * 构建 SDK 的客户端配置：地址为空时用默认地址，否则只接受不带路径和参数的 http(s) 地址
+     */
     private static ClientProfile buildClientProfile(String url, Duration timeout) {
         HttpProfile httpProfile = new HttpProfile();
         httpProfile.setReqMethod(HttpProfile.REQ_POST);

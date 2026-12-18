@@ -28,7 +28,7 @@ public class SeckillActivityDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 秒杀活动商品
+     * 商品 SPU 编号
      */
     private Long spuId;
     /**
@@ -38,7 +38,7 @@ public class SeckillActivityDO extends BaseDO {
     /**
      * 活动状态
      *
-     * 枚举 {@link CommonStatusEnum 对应的类}
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**
@@ -58,7 +58,9 @@ public class SeckillActivityDO extends BaseDO {
      */
     private Integer sort;
     /**
-     * 秒杀时段 id
+     * 秒杀时段编号数组
+     *
+     * 关联 {@link SeckillConfigDO#getId()}
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> configIds;
@@ -68,7 +70,7 @@ public class SeckillActivityDO extends BaseDO {
      */
     private Integer totalLimitCount;
     /**
-     * 单次限够数量
+     * 单次限购数量
      */
     private Integer singleLimitCount;
 

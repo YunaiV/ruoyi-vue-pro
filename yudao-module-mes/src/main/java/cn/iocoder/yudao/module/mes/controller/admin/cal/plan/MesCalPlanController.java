@@ -37,7 +37,7 @@ public class MesCalPlanController {
     private MesCalPlanService planService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建排班计划")
+    @Operation(summary = "新增排班计划")
     @PreAuthorize("@ss.hasPermission('mes:cal-plan:create')")
     public CommonResult<Long> createPlan(@Valid @RequestBody MesCalPlanSaveReqVO createReqVO) {
         return success(planService.createPlan(createReqVO));
@@ -70,7 +70,7 @@ public class MesCalPlanController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得排班计划")
+    @Operation(summary = "查询排班计划")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:cal-plan:query')")
     public CommonResult<MesCalPlanRespVO> getPlan(@RequestParam("id") Long id) {
@@ -79,7 +79,7 @@ public class MesCalPlanController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得排班计划分页")
+    @Operation(summary = "查询排班计划分页")
     @PreAuthorize("@ss.hasPermission('mes:cal-plan:query')")
     public CommonResult<PageResult<MesCalPlanRespVO>> getPlanPage(@Valid MesCalPlanPageReqVO pageReqVO) {
         PageResult<MesCalPlanDO> pageResult = planService.getPlanPage(pageReqVO);

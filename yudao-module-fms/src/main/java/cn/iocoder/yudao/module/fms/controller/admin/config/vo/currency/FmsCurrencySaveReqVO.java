@@ -12,11 +12,11 @@ import lombok.Data;
 import java.math.BigDecimal;
 
 /**
- * FMS 币别保存 Request VO
+ * FMS 币别新增/修改 Request VO
  *
  * @author 芋道源码
  */
-@Schema(description = "管理后台 - FMS 币别保存 Request VO")
+@Schema(description = "管理后台 - FMS 币别新增/修改 Request VO")
 @Data
 public class FmsCurrencySaveReqVO {
 

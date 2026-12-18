@@ -1299,7 +1299,7 @@ public final class AjXlsExportUtil {
                 applyRangeBorder(sheet, info, slots, onlyRow);
             }
         } catch (RuntimeException ex) { // 边框信息不合法，跳过
-            log.warn("[applyBorders][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
+            log.warn("[applyBorder][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
         }
     }
 

@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class AiVideoPublicPageReqVO extends PageParam {
 
-    @Schema(description = "创作类型", example = "1")
+    @Schema(description = "创作类型，参见 AiVideoTypeEnum 枚举", example = "1")
     @InEnum(AiVideoTypeEnum.class)
     private Integer type;
 

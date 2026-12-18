@@ -38,7 +38,7 @@ public class AiKnowledgeDocumentController {
     private AiKnowledgeService knowledgeService;
 
     @GetMapping("/page")
-    @Operation(summary = "获取文档分页", description = "只允许本人的知识库")
+    @Operation(summary = "查询文档分页", description = "只允许本人的知识库")
     public CommonResult<PageResult<AiKnowledgeDocumentRespVO>> getKnowledgeDocumentPage(
             @Validated AiKnowledgeDocumentPageReqVO pageReqVO) {
         knowledgeService.validateKnowledgeOwned(pageReqVO.getKnowledgeId(), getLoginUserId());
@@ -47,14 +47,14 @@ public class AiKnowledgeDocumentController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获取文档详情")
+    @Operation(summary = "查询文档")
     @Parameter(name = "id", description = "文档编号", required = true, example = "1024")
     public CommonResult<AiKnowledgeDocumentRespVO> getKnowledgeDocument(@RequestParam("id") Long id) {
         return success(BeanUtils.toBean(validateDocumentOwned(id), AiKnowledgeDocumentRespVO.class));
     }
 
     @GetMapping("/get-process-list")
-    @Operation(summary = "获取文档处理进度列表", description = "用于轮询处理状态")
+    @Operation(summary = "查询文档处理进度列表", description = "用于轮询处理状态")
     @Parameter(name = "ids", description = "文档编号列表", required = true, example = "1,2,3")
     public CommonResult<List<AiKnowledgeDocumentProcessRespVO>> getKnowledgeDocumentProcessList(
             @RequestParam("ids") List<Long> ids) {
@@ -81,14 +81,14 @@ public class AiKnowledgeDocumentController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "新建文档（单个）", description = "被跳过时返回 null")
+    @Operation(summary = "新增文档（单个）", description = "被跳过时返回 null")
     public CommonResult<Long> createKnowledgeDocument(@RequestBody @Valid AiKnowledgeDocumentCreateReqVO reqVO) {
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
         return success(knowledgeDocumentService.createKnowledgeDocument(reqVO));
     }
 
     @PostMapping("/create-list")
-    @Operation(summary = "新建文档（多个）", description = "提交时重新复查去重；带了导入预览的预期时，与预期不一致的文件不导入并标记 changed；"
+    @Operation(summary = "新增文档（多个）", description = "提交时重新复查去重；带了导入预览的预期时，与预期不一致的文件不导入并标记 changed；"
             + "没带预期时，动作为拒绝且有重复则整批不提交并报错")
     public CommonResult<AiKnowledgeDocumentCreateListRespVO> createKnowledgeDocumentList(
             @RequestBody @Valid AiKnowledgeDocumentCreateListReqVO reqVO) {

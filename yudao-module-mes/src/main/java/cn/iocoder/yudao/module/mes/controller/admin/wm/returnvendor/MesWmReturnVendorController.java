@@ -46,14 +46,14 @@ public class MesWmReturnVendorController {
     private MesMdVendorService vendorService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建供应商退货单")
+    @Operation(summary = "新增供应商退货单")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:create')")
     public CommonResult<Long> createReturnVendor(@Valid @RequestBody MesWmReturnVendorSaveReqVO createReqVO) {
         return success(returnVendorService.createReturnVendor(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改供应商退货单")
+    @Operation(summary = "更新供应商退货单")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:update')")
     public CommonResult<Boolean> updateReturnVendor(@Valid @RequestBody MesWmReturnVendorSaveReqVO updateReqVO) {
         returnVendorService.updateReturnVendor(updateReqVO);
@@ -70,7 +70,7 @@ public class MesWmReturnVendorController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得供应商退货单")
+    @Operation(summary = "查询供应商退货单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:query')")
     public CommonResult<MesWmReturnVendorRespVO> getReturnVendor(@RequestParam("id") Long id) {
@@ -82,7 +82,7 @@ public class MesWmReturnVendorController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得供应商退货单分页")
+    @Operation(summary = "查询供应商退货单分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:query')")
     public CommonResult<PageResult<MesWmReturnVendorRespVO>> getReturnVendorPage(
             @Valid MesWmReturnVendorPageReqVO pageReqVO) {
@@ -146,7 +146,7 @@ public class MesWmReturnVendorController {
         return success(returnVendorService.checkReturnVendorQuantity(id));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmReturnVendorRespVO> buildRespVOList(List<MesWmReturnVendorDO> list) {
         if (CollUtil.isEmpty(list)) {

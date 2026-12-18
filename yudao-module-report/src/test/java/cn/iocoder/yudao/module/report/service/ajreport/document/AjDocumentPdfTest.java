@@ -448,8 +448,7 @@ public class AjDocumentPdfTest extends BaseDbUnitTest {
         assertEquals(1, documentService.designDocument(saveReq(REPORT_CODE, null, null, PDF_JSON, 0)));
     }
 
-    // TODO DONE @AI:congtrooer 暂时不写单测；AjDocumentControllerTest、AjDashboardControllerTest、AjPrintControllerTest 已删除，
-    // 不再单测接口绑定。它们涉及的业务合同已由各服务测试覆盖；只有按编号读数据报表基本信息（getDocument）原来没有服务测试，补在这里
+    // 按编号查询数据报表基本信息（getDocument）原来没有服务测试，补在这里
     @Test
     public void testGetDocument_basicInfoAndViewScope() {
         // mock 数据：只指定用户 999、角色 3 可见的 PDF 报表；另有一张大屏

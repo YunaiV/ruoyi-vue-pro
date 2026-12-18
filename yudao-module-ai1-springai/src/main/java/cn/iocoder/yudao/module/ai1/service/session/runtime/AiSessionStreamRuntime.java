@@ -565,6 +565,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         submit(messageId, agentId, sessionId, "", null, false, true);
     }
 
+    /**
+     * 投递生成任务：组装任务字段后写入任务队列
+     */
     private void submit(Long messageId, Long agentId, Long sessionId, String content,
                         List<String> attachmentUrls, boolean continuation, boolean modelOnly) {
         // 1. 组装任务字段

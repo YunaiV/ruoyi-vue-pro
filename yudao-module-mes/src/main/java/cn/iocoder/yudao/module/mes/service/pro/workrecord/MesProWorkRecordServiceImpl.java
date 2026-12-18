@@ -63,7 +63,7 @@ public class MesProWorkRecordServiceImpl implements MesProWorkRecordService {
                 .workstationId(workstationId).type(MesProWorkRecordTypeEnum.CLOCK_IN.getType()).build();
         workRecordLogMapper.insert(log);
 
-        // 3. 更新用户工作站状态：如果没有记录，或先删除旧记录
+        // 3. 更新用户工作站状态：没有记录时新增，已有记录时更新
         if (record == null) {
             record = MesProWorkRecordDO.builder().userId(userId).workstationId(workstationId)
                     .type(MesProWorkRecordTypeEnum.CLOCK_IN.getType()).clockInTime(LocalDateTime.now()).build();

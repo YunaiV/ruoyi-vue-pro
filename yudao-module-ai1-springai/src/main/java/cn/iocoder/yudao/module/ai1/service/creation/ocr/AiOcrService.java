@@ -26,7 +26,7 @@ public interface AiOcrService {
     AiOcrDO recognizeOcr(Long userId, AiOcrRecognizeReqVO reqVO);
 
     /**
-     * 获得【我的】识别记录分页
+     * 查询【我的】识别记录分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -35,7 +35,7 @@ public interface AiOcrService {
     PageResult<AiOcrDO> getOcrMyPage(Long userId, PageParam pageReqVO);
 
     /**
-     * 获得【我的】识别记录
+     * 查询【我的】识别记录
      *
      * @param id 编号
      * @param userId 用户编号
@@ -54,7 +54,7 @@ public interface AiOcrService {
     // ========== 图片识别管理 ==========
 
     /**
-     * 获得识别记录分页
+     * 查询识别记录分页
      *
      * @param pageReqVO 分页查询
      * @return 识别记录分页
@@ -62,7 +62,7 @@ public interface AiOcrService {
     PageResult<AiOcrDO> getOcrPage(AiOcrPageReqVO pageReqVO);
 
     /**
-     * 获得识别记录
+     * 查询识别记录
      *
      * @param id 编号
      * @return 识别记录

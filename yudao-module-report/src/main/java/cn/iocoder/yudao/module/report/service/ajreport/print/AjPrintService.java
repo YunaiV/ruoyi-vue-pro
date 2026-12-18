@@ -22,7 +22,7 @@ import java.util.List;
 public interface AjPrintService {
 
     /**
-     * 创建打印模板
+     * 新增打印模板
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -64,7 +64,7 @@ public interface AjPrintService {
     Long copyPrint(@Valid AjPrintCopyReqVO copyReqVO);
 
     /**
-     * 获得打印模板
+     * 查询打印模板
      *
      * @param id 编号
      * @return 打印模板；不存在返回 null
@@ -72,7 +72,7 @@ public interface AjPrintService {
     AjPrintRespVO getPrint(Long id);
 
     /**
-     * 按编码获得打印模板（业务页打印用），只取开启的；不存在时报“打印模板不存在”
+     * 按编码查询打印模板（业务页打印用），只取开启的；不存在时报“打印模板不存在”
      *
      * @param code 模板编码
      * @return 打印模板
@@ -80,7 +80,7 @@ public interface AjPrintService {
     AjPrintRespVO getPrintByCode(String code);
 
     /**
-     * 获得打印模板分页：与大屏、文档共用报表列表的查询条件、返回字段（含关联的数据集编码）、排序
+     * 查询打印模板分页：与大屏、文档共用报表列表的查询条件、返回字段（含关联的数据集编码）、排序
      *
      * @param pageReqVO 分页查询
      * @return 打印模板分页
@@ -88,7 +88,7 @@ public interface AjPrintService {
     PageResult<AjReportRespVO> getPrintPage(AjReportPageReqVO pageReqVO);
 
     /**
-     * 获得模板关联的数据集（最少披露：字段、查询参数），后台预览填查询参数用
+     * 查询打印模板关联的数据集（最少披露：字段、查询参数），后台预览填查询参数用
      *
      * @param id 模板编号
      * @return 数据集；模板未关联、关联的数据集已删除时返回 null
@@ -105,7 +105,7 @@ public interface AjPrintService {
     List<JSONObject> getPrintData(@Valid AjPrintDataReqVO reqVO);
 
     /**
-     * 匿名分享读取打印模板：只读预览用，不做权限判断，由调用方校验分享令牌
+     * 匿名分享查询打印模板：只读预览用，不做权限判断，由调用方校验分享令牌
      *
      * @param id 模板编号，取自校验分享令牌时确认的那一行
      * @return 打印模板；已不存在时返回 null

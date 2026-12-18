@@ -54,7 +54,7 @@ public class MesDvMachineryController {
     private MesMdWorkshopService workshopService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备")
+    @Operation(summary = "新增设备")
     @PreAuthorize("@ss.hasPermission('mes:dv-machinery:create')")
     public CommonResult<Long> createMachinery(@Valid @RequestBody MesDvMachinerySaveReqVO createReqVO) {
         return success(machineryService.createMachinery(createReqVO));
@@ -78,7 +78,7 @@ public class MesDvMachineryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备")
+    @Operation(summary = "查询设备")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:dv-machinery:query')")
     public CommonResult<MesDvMachineryRespVO> getMachinery(@RequestParam("id") Long id) {
@@ -90,7 +90,7 @@ public class MesDvMachineryController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备分页")
+    @Operation(summary = "查询设备分页")
     @PreAuthorize("@ss.hasPermission('mes:dv-machinery:query')")
     public CommonResult<PageResult<MesDvMachineryRespVO>> getMachineryPage(@Valid MesDvMachineryPageReqVO pageReqVO) {
         PageResult<MesDvMachineryDO> pageResult = machineryService.getMachineryPage(pageReqVO);
@@ -111,7 +111,7 @@ public class MesDvMachineryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得设备精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询设备精简列表", description = "主要用于前端的下拉选项")
     @PreAuthorize("@ss.hasPermission('mes:dv-machinery:query')")
     public CommonResult<List<MesDvMachineryRespVO>> getMachinerySimpleList() {
         List<MesDvMachineryDO> list = machineryService.getMachineryList();
@@ -119,7 +119,7 @@ public class MesDvMachineryController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得设备导入模板")
+    @Operation(summary = "下载设备导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导出 demo
         List<MesDvMachineryImportExcelVO> list = Collections.singletonList(
@@ -145,7 +145,7 @@ public class MesDvMachineryController {
         return success(machineryService.importMachineryList(list, updateSupport));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesDvMachineryRespVO> buildMachineryRespVOList(List<MesDvMachineryDO> list) {
         if (CollUtil.isEmpty(list)) {

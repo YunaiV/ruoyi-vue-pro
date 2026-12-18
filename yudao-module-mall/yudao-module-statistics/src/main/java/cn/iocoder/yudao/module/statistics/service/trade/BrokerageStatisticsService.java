@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 public interface BrokerageStatisticsService {
 
     /**
-     * 获取已结算的佣金金额
+     * 查询已结算的佣金金额
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
@@ -21,7 +21,7 @@ public interface BrokerageStatisticsService {
     Integer getBrokerageSettlementPriceSummary(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取指定状态的提现记录数量
+     * 查询指定状态的提现记录数量
      *
      * @param status 提现记录状态
      * @return 提现记录数量

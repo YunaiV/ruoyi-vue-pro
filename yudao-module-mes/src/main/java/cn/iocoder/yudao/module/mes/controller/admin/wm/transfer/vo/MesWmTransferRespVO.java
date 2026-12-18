@@ -18,7 +18,7 @@ public class MesWmTransferRespVO {
     @Schema(description = "转移单名称", example = "钢板转移单")
     private String name;
 
-    @Schema(description = "转移单类型", example = "1")
+    @Schema(description = "转移单类型，参见 MesWmTransferTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "是否配送", example = "true")
@@ -45,7 +45,7 @@ public class MesWmTransferRespVO {
     @Schema(description = "转移日期")
     private LocalDateTime transferDate;
 
-    @Schema(description = "单据状态", example = "0")
+    @Schema(description = "单据状态，参见 MesWmTransferStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "备注信息")

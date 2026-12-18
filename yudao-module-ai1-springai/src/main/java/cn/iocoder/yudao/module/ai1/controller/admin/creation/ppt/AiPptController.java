@@ -82,14 +82,14 @@ public class AiPptController {
     // ================ 我的 PPT ================
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】PPT 分页")
+    @Operation(summary = "查询【我的】PPT 分页")
     public CommonResult<PageResult<AiPptRespVO>> getPptMyPage(@Validated PageParam pageReqVO) {
         PageResult<AiPptDO> pageResult = pptService.getPptMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildPptDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获得【我的】PPT")
+    @Operation(summary = "查询【我的】PPT")
     @Parameter(name = "id", required = true, description = "PPT 编号", example = "1024")
     public CommonResult<AiPptRespVO> getPptMy(@RequestParam("id") Long id) {
         AiPptDO ppt = pptService.getPptMy(id, getLoginUserId());
@@ -118,7 +118,7 @@ public class AiPptController {
     // ================ PPT 生成管理 ================
 
     @GetMapping("/page")
-    @Operation(summary = "获得 PPT 分页")
+    @Operation(summary = "查询 PPT 分页")
     @PreAuthorize("@ss.hasPermission('ai1:ppt:query')")
     public CommonResult<PageResult<AiPptRespVO>> getPptPage(@Validated AiPptPageReqVO pageReqVO) {
         PageResult<AiPptDO> pageResult = pptService.getPptPage(pageReqVO);
@@ -126,7 +126,7 @@ public class AiPptController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 PPT")
+    @Operation(summary = "查询 PPT")
     @Parameter(name = "id", required = true, description = "PPT 编号", example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:ppt:query')")
     public CommonResult<AiPptRespVO> getPpt(@RequestParam("id") Long id) {

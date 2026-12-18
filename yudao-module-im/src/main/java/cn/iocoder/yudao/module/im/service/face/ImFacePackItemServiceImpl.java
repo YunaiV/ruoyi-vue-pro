@@ -45,12 +45,12 @@ public class ImFacePackItemServiceImpl implements ImFacePackItemService {
     }
 
     @Override
-    public Long getFacePackItemCount(Long packId) {
+    public Long getFacePackItemCountByPackId(Long packId) {
         return facePackItemMapper.selectCountByPackId(packId);
     }
 
     @Override
-    public Long getFacePackItemCount(Collection<Long> packIds) {
+    public Long getFacePackItemCountByPackIds(Collection<Long> packIds) {
         if (CollUtil.isEmpty(packIds)) {
             return 0L;
         }

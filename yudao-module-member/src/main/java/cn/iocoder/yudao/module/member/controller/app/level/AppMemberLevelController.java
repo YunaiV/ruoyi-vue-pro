@@ -28,7 +28,7 @@ public class AppMemberLevelController {
     private MemberLevelService levelService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得会员等级列表")
+    @Operation(summary = "查询会员等级列表")
     @PermitAll
     public CommonResult<List<AppMemberLevelRespVO>> getLevelList() {
         List<MemberLevelDO> result = levelService.getEnableLevelList();

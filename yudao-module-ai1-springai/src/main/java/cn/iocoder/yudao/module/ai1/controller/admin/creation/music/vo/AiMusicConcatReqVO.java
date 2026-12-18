@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-@Schema(description = "管理后台 - AI 音乐合并为完整歌曲 Request VO")
+@Schema(description = "管理后台 - AI 音乐拼接 Request VO")
 @Data
 public class AiMusicConcatReqVO {
 

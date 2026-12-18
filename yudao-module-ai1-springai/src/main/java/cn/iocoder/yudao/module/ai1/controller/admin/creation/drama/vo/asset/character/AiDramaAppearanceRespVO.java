@@ -43,7 +43,7 @@ public class AiDramaAppearanceRespVO {
     @Schema(description = "绘画模型编号", example = "1")
     private Long modelId;
 
-    @Schema(description = "最近一次生成的状态", example = "40")
+    @Schema(description = "最近一次生成的状态，参见 AiDramaStatusEnum 枚举", example = "40")
     private Integer status;
 
     @Schema(description = "生成失败原因", example = "生成失败")

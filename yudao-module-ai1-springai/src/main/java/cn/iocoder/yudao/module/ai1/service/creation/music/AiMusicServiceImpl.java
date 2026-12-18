@@ -735,6 +735,12 @@ public class AiMusicServiceImpl implements AiMusicService {
                 .setErrorMessage(StrUtil.sub(errorMessage, 0, 1024)));
     }
 
+    /**
+     * 解析中转返回的进度：取其中的数字，限制在 1 ~ 99；没有数字时返回 null
+     *
+     * @param progress 中转返回的进度，例如 50%
+     * @return 进度
+     */
     @VisibleForTesting
     static Integer parseProgress(String progress) {
         if (StrUtil.isBlank(progress)) {

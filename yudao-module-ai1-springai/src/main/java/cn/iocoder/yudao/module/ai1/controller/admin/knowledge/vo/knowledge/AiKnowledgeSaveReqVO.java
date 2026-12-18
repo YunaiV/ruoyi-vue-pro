@@ -42,12 +42,12 @@ public class AiKnowledgeSaveReqVO {
     @Schema(description = "图片文字识别（OCR）模型编号", example = "3")
     private Long ocrModelId;
 
-    @Schema(description = "检索模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
+    @Schema(description = "检索模式，参见 AiKnowledgeRetrievalModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
     @NotBlank(message = "检索模式不能为空")
     @InEnum(AiKnowledgeRetrievalModeEnum.class)
     private String retrievalMode;
 
-    @Schema(description = "是否启用", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "是否启用不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
@@ -89,7 +89,7 @@ public class AiKnowledgeSaveReqVO {
         @Max(value = 500, message = "召回候选数不能大于 500")
         private Integer recallCandidateCount;
 
-        @Schema(description = "融合策略：1 RRF、2 加权和", example = "1")
+        @Schema(description = "融合策略，参见 AiKnowledgeFusionStrategyEnum 枚举", example = "1")
         @InEnum(AiKnowledgeFusionStrategyEnum.class)
         private Integer fusionStrategy;
 
@@ -114,7 +114,7 @@ public class AiKnowledgeSaveReqVO {
     @Data
     public static class ParseConfig {
 
-        @Schema(description = "解析引擎：1 内置、2 Docling", example = "1")
+        @Schema(description = "解析引擎，参见 AiKnowledgeParseEngineEnum 枚举", example = "1")
         @InEnum(AiKnowledgeParseEngineEnum.class)
         private Integer engine;
 
@@ -136,11 +136,11 @@ public class AiKnowledgeSaveReqVO {
     @Data
     public static class DedupConfig {
 
-        @Schema(description = "去重策略：0 不判重、1 按文件名、2 按内容、3 按文件名或内容", example = "2")
+        @Schema(description = "去重策略，参见 AiKnowledgeDedupStrategyEnum 枚举", example = "2")
         @InEnum(AiKnowledgeDedupStrategyEnum.class)
         private Integer strategy;
 
-        @Schema(description = "冲突动作：0 拒绝、1 跳过、2 覆盖", example = "0")
+        @Schema(description = "冲突动作，参见 AiKnowledgeDedupActionEnum 枚举", example = "0")
         @InEnum(AiKnowledgeDedupActionEnum.class)
         private Integer action;
 

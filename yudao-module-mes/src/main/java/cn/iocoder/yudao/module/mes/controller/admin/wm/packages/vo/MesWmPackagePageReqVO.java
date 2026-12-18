@@ -28,7 +28,7 @@ public class MesWmPackagePageReqVO extends PageParam {
     @Schema(description = "检查员用户 ID", example = "1")
     private Long inspectorUserId;
 
-    @Schema(description = "单据状态", example = "1")
+    @Schema(description = "单据状态，参见 MesWmPackageStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

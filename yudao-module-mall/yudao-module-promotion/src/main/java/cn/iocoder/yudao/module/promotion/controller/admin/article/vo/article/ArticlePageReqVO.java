@@ -25,7 +25,7 @@ public class ArticlePageReqVO extends PageParam {
     @Schema(description = "文章作者")
     private String author;
 
-    @Schema(description = "状态", example = "2")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "是否热门(小程序)")

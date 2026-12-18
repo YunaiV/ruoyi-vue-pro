@@ -34,6 +34,9 @@ public class IotDeviceShadowUpdateReqDTO {
      */
     private Long version;
 
+    /**
+     * 影子状态
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

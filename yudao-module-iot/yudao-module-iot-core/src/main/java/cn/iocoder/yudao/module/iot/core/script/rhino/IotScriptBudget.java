@@ -27,6 +27,11 @@ final class IotScriptBudget {
         this.maxInstructions = maxInstructions;
     }
 
+    /**
+     * 记入一批已执行的指令，超过指令上限或截止时间时抛出 {@link BudgetExceededError}
+     *
+     * @param count 本次回调累计的指令数
+     */
     void consume(int count) {
         usedInstructions += count;
         if (usedInstructions >= maxInstructions) {

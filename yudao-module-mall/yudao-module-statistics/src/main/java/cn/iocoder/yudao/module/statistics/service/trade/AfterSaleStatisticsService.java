@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 public interface AfterSaleStatisticsService {
 
     /**
-     * 获取售后单统计
+     * 查询售后统计
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
@@ -22,11 +22,11 @@ public interface AfterSaleStatisticsService {
     AfterSaleSummaryRespBO getAfterSaleSummary(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取指定状态的售后订单数量
+     * 查询指定状态的售后单数量
      *
      * @param status 售后状态
-     * @return 售后订单数量
+     * @return 售后单数量
      */
-    Long getCountByStatus(AfterSaleStatusEnum status);
+    Long getAfterSaleCountByStatus(AfterSaleStatusEnum status);
 
 }

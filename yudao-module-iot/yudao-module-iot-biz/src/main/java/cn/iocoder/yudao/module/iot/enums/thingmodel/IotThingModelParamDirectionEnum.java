@@ -21,6 +21,9 @@ public enum IotThingModelParamDirectionEnum implements ArrayValuable<String> {
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(IotThingModelParamDirectionEnum::getDirection).toArray(String[]::new);
 
+    /**
+     * 参数方向
+     */
     private final String direction;
 
     @Override

@@ -51,7 +51,7 @@ public class IotDeviceShadowController {
     private IotThingModelService thingModelService;
 
     @GetMapping("/get")
-    @Operation(summary = "获取设备影子")
+    @Operation(summary = "查询设备影子")
     @Parameter(name = "deviceId", description = "设备编号", required = true)
     @PreAuthorize("@ss.hasPermission('iot:device:shadow-query')")
     public CommonResult<IotDeviceShadowRespVO> getDeviceShadow(@RequestParam("deviceId") Long deviceId) {

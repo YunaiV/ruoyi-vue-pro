@@ -74,9 +74,15 @@ public class IotCoapRegisterSubHandler extends IotCoapAbstractHandler {
         return CollUtil.get(uriPath, 4);
     }
 
+    /**
+     * 子设备动态注册的请求体
+     */
     @Data
     public static class SubDeviceRegisterRequest {
 
+        /**
+         * 要注册的子设备列表
+         */
         private List<IotSubDeviceRegisterReqDTO> params;
 
     }

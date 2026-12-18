@@ -39,7 +39,7 @@ public class ImChannelMessageController {
     private ImChannelMessageService channelMessageService;
 
     @GetMapping("/pull")
-    @Operation(summary = "拉取频道消息（离线增量）；按 minId 游标分页")
+    @Operation(summary = "增量拉取频道消息")
     public CommonResult<List<ImChannelMessagePullRespVO>> pullChannelMessageList(
             @RequestParam(value = "minId", defaultValue = "0") @PositiveOrZero(message = "minId 不能小于 0") Long minId,
             @RequestParam(value = "size", defaultValue = "100")

@@ -29,7 +29,7 @@ public class MesQcIqcSaveReqVO {
 
     // ========== 来源单据 ==========
 
-    @Schema(description = "来源单据类型", example = "100")
+    @Schema(description = "来源单据类型，参见 MesQcSourceDocTypeEnum 枚举", example = "100")
     private Integer sourceDocType;
 
     @Schema(description = "来源单据 ID", example = "200")
@@ -79,7 +79,7 @@ public class MesQcIqcSaveReqVO {
     @NotNull(message = "检测日期不能为空")
     private LocalDateTime inspectDate;
 
-    @Schema(description = "检测结果", example = "1")
+    @Schema(description = "检测结果，参见 MesQcCheckResultEnum 枚举", example = "1")
     private Integer checkResult;
 
     @Schema(description = "来料日期", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -83,6 +83,11 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
         warehouseMapper.deleteById(id);
     }
 
+    /**
+     * 校验仓库存在
+     *
+     * @param id 编号
+     */
     private void validateWarehouseExists(Long id) {
         if (warehouseMapper.selectById(id) == null) {
             throw exception(WAREHOUSE_NOT_EXISTS);

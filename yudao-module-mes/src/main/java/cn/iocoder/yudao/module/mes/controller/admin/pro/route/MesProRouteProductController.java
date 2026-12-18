@@ -44,7 +44,7 @@ public class MesProRouteProductController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建工艺路线产品")
+    @Operation(summary = "新增工艺路线产品")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:update')")
     public CommonResult<Long> createRouteProduct(@Valid @RequestBody MesProRouteProductSaveReqVO createReqVO) {
         return success(routeProductService.createRouteProduct(createReqVO));
@@ -68,7 +68,7 @@ public class MesProRouteProductController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得工艺路线产品")
+    @Operation(summary = "查询工艺路线产品")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:query')")
     public CommonResult<MesProRouteProductRespVO> getRouteProduct(@RequestParam("id") Long id) {
@@ -77,7 +77,7 @@ public class MesProRouteProductController {
     }
 
     @GetMapping("/list-by-route")
-    @Operation(summary = "按工艺路线获得产品列表")
+    @Operation(summary = "按工艺路线查询产品列表")
     @Parameter(name = "routeId", description = "工艺路线编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:query')")
     public CommonResult<List<MesProRouteProductRespVO>> getRouteProductListByRoute(@RequestParam("routeId") Long routeId) {
@@ -85,7 +85,7 @@ public class MesProRouteProductController {
         return success(buildRouteProductRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProRouteProductRespVO> buildRouteProductRespVOList(List<MesProRouteProductDO> list) {
         if (CollUtil.isEmpty(list)) {

@@ -198,13 +198,13 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         MesWmItemConsumeDO result = itemConsumeService.generateItemConsume(feedback);
-        // 断言 1：消耗单头已入库
+        // 断言：消耗单头已入库
         assertNotNull(result);
         assertNotNull(result.getId());
         assertEquals(MesWmItemConsumeStatusEnum.PREPARE.getStatus(), result.getStatus());
         assertEquals(feedback.getId(), result.getFeedbackId());
 
-        // 断言 2：消耗行正确
+        // 断言：消耗行正确
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeLineDO>> lineCaptor = ArgumentCaptor.forClass(List.class);
         verify(itemConsumeLineService).createItemConsumeLineList(lineCaptor.capture());
@@ -214,7 +214,7 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         // 消耗数量 = 2 × 10 = 20
         assertEquals(0, new BigDecimal("20").compareTo(lines.get(0).getQuantity()));
 
-        // 断言 3：生成 1 条无批次的 detail
+        // 断言：生成 1 条无批次的 detail
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeDetailDO>> detailCaptor = ArgumentCaptor.forClass(List.class);
         verify(itemConsumeDetailService).createItemConsumeDetailList(detailCaptor.capture());
@@ -440,7 +440,6 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
                 .feedbackId(randomLongId()).consumeDate(LocalDateTime.now())
                 .status(MesWmItemConsumeStatusEnum.PREPARE.getStatus()).build();
         itemConsumeMapper.insert(consume);
-
         // mock 方法（detail 列表）
         Long lineId1 = randomLongId();
         Long lineId2 = randomLongId();
@@ -457,16 +456,16 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         itemConsumeService.finishItemConsume(consume.getId());
-        // 断言 1：状态更新为已完成
+        // 断言：状态更新为已完成
         MesWmItemConsumeDO updated = itemConsumeMapper.selectById(consume.getId());
         assertEquals(MesWmItemConsumeStatusEnum.FINISHED.getStatus(), updated.getStatus());
 
-        // 断言 2：创建了 2 次库存事务
+        // 断言：创建了 2 次库存事务
         ArgumentCaptor<MesWmTransactionSaveReqDTO> txCaptor = ArgumentCaptor.forClass(MesWmTransactionSaveReqDTO.class);
         verify(wmTransactionService, times(2)).createTransaction(txCaptor.capture());
         List<MesWmTransactionSaveReqDTO> txList = txCaptor.getAllValues();
 
-        // 验证第 1 条事务
+        // 断言：第 1 条事务
         MesWmTransactionSaveReqDTO tx1 = txList.get(0);
         assertEquals(MesWmTransactionTypeEnum.OUT.getType(), tx1.getType());
         assertEquals(detail1.getItemId(), tx1.getItemId());
@@ -479,7 +478,7 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         assertEquals(consume.getId(), tx1.getBizId());
         assertEquals(lineId1, tx1.getBizLineId());
 
-        // 验证第 2 条事务（无批次）
+        // 断言：第 2 条事务（无批次）
         MesWmTransactionSaveReqDTO tx2 = txList.get(1);
         assertEquals(detail2.getItemId(), tx2.getItemId());
         assertEquals(0, new BigDecimal("-12").compareTo(tx2.getQuantity()));

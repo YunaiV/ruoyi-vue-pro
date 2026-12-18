@@ -39,7 +39,7 @@ public class MesProWorkRecordLogRespVO {
     @ExcelProperty("工作站名称")
     private String workstationName;
 
-    @Schema(description = "操作类型（1=上工 2=下工）", example = "1")
+    @Schema(description = "操作类型，参见 MesProWorkRecordTypeEnum 枚举", example = "1")
     @ExcelProperty(value = "操作类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_PRO_WORK_RECORD_TYPE)
     private Integer type;

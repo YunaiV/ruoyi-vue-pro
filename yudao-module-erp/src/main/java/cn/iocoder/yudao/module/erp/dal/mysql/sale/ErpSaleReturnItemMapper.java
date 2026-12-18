@@ -30,7 +30,7 @@ public interface ErpSaleReturnItemMapper extends BaseMapperX<ErpSaleReturnItemDO
         return selectList(ErpSaleReturnItemDO::getReturnId, returnIds);
     }
 
-    default int deleteByReturnId(Long returnId) {
+    default int deleteListByReturnId(Long returnId) {
         return delete(ErpSaleReturnItemDO::getReturnId, returnId);
     }
 

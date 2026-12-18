@@ -14,7 +14,7 @@ public class FmsVoucherSubjectBalanceRespVO {
     @Schema(description = "科目编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long subjectId;
 
-    @Schema(description = "余额方向", example = "借")
+    @Schema(description = "余额方向，参见 FmsBalanceDirectionEnum 枚举", example = "借")
     private String balanceDirection;
 
     @Schema(description = "余额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")

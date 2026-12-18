@@ -30,7 +30,7 @@ public interface AiSessionService {
     // ========== 我的 ==========
 
     /**
-     * 创建【我的】会话：Agent 需启用，且已公开或属于当前用户
+     * 新增【我的】会话：Agent 需启用，且已公开或属于当前用户
      *
      * @param userId      用户编号
      * @param createReqVO 创建信息
@@ -39,10 +39,10 @@ public interface AiSessionService {
     Long createSessionMy(Long userId, @Valid AiSessionCreateMyReqVO createReqVO);
 
     /**
-     * 修改【我的】会话：标题、置顶
+     * 更新【我的】会话：标题、置顶、联网搜索、思考档位；字段为空时不修改
      *
      * @param userId      用户编号
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      */
     void updateSessionMy(Long userId, @Valid AiSessionUpdateMyReqVO updateReqVO);
 
@@ -50,7 +50,7 @@ public interface AiSessionService {
      * 切换【我的】会话的模型；为空时恢复 Agent 的默认模型
      *
      * @param userId      用户编号
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      */
     void updateSessionModelMy(Long userId, @Valid AiSessionUpdateModelReqVO updateReqVO);
 
@@ -81,7 +81,7 @@ public interface AiSessionService {
     AiSessionDO validateSessionMyWritable(Long userId, Long id);
 
     /**
-     * 获得用户的会话列表：置顶在前，其余按最近活跃时间倒序
+     * 查询用户的会话列表：置顶在前，其余按最近活跃时间倒序
      *
      * @param userId  用户编号
      * @param agentId Agent 编号，允许空
@@ -155,7 +155,7 @@ public interface AiSessionService {
     // ========== 查询 ==========
 
     /**
-     * 获得会话
+     * 查询会话
      *
      * @param id 编号
      * @return 会话
@@ -163,7 +163,7 @@ public interface AiSessionService {
     AiSessionDO getSession(Long id);
 
     /**
-     * 获得会话列表
+     * 按编号查询会话列表
      *
      * @param ids 编号集合
      * @return 会话列表
@@ -171,7 +171,7 @@ public interface AiSessionService {
     List<AiSessionDO> getSessionList(Collection<Long> ids);
 
     /**
-     * 获得会话分页（管理后台）
+     * 查询会话分页（管理后台）
      *
      * @param pageReqVO 分页查询
      * @return 会话分页
@@ -179,7 +179,7 @@ public interface AiSessionService {
     PageResult<AiSessionDO> getSessionPage(AiSessionPageReqVO pageReqVO);
 
     /**
-     * 获得用户在 Agent 下的会话列表
+     * 查询用户在 Agent 下的会话列表
      *
      * @param agentId Agent 编号
      * @param userId  用户编号
@@ -188,7 +188,7 @@ public interface AiSessionService {
     List<AiSessionDO> getSessionListByAgentIdAndUserId(Long agentId, Long userId);
 
     /**
-     * 获得使用过 Agent 的用户编号列表
+     * 查询使用过 Agent 的用户编号列表
      *
      * @param agentId Agent 编号
      * @return 用户编号列表
@@ -198,7 +198,7 @@ public interface AiSessionService {
     // ========== 内部：消息落库、长期记忆归档使用 ==========
 
     /**
-     * 修改会话标题
+     * 更新会话标题
      *
      * @param id    编号
      * @param title 标题
@@ -225,7 +225,7 @@ public interface AiSessionService {
     // ========== 子 Agent：call_agent 创建的子会话、后台子 Agent 的结束通知，以及根会话空闲时的自动续轮 ==========
 
     /**
-     * 获得会话在子 Agent 链路中的位置：沿父会话逐层向上
+     * 查询会话在子 Agent 链路中的位置：沿父会话逐层向上
      *
      * @param session 会话
      * @return 链路位置
@@ -233,7 +233,7 @@ public interface AiSessionService {
     AiSessionSubAgentChainBO getSubAgentChain(AiSessionDO session);
 
     /**
-     * 创建子会话：锁定父会话与发起调用的 assistant 消息 → 插入只读子会话 → 插入提问与 assistant 占位
+     * 新增子会话：锁定父会话与发起调用的 assistant 消息 → 插入只读子会话 → 插入提问与 assistant 占位
      *
      * @param parent      发起调用的工具上下文
      * @param toolCallId  发起调用的 tool call id

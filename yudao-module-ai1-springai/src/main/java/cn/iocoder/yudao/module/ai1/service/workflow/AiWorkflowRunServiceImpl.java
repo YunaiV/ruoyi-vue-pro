@@ -332,7 +332,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     }
 
     /**
-     * 获得运行，并校验存在；顺带处理残留运行（执行实例中断后不会再结束的运行）
+     * 校验运行存在；顺带处理残留运行（执行实例中断后不会再结束的运行）
      *
      * @param id 运行编号
      * @return 运行；残留运行已改为失败

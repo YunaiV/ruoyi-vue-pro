@@ -104,6 +104,12 @@ public final class FmsClosingUtils {
         return result;
     }
 
+    /**
+     * 递归把科目余额及其子节点按先序写入 result
+     *
+     * @param balances 当前层级的科目余额
+     * @param result 科目编号到余额的 Map
+     */
     private static void flattenBalances(List<FmsLedgerSubjectBalanceRespVO> balances,
             Map<Long, FmsLedgerSubjectBalanceRespVO> result) {
         for (FmsLedgerSubjectBalanceRespVO balance : balances) {

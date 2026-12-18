@@ -74,6 +74,7 @@ public class Kd100ExpressClient implements ExpressClient {
      * @param respClass 对应请求的响应 class
      * @param <Req> 每个请求的请求结构 Req DTO
      * @param <Resp> 每个请求的响应结构 Resp DTO
+     * @return 响应结果
      */
     private <Req, Resp> Resp httpRequest(String url, Req req, Class<Resp> respClass) {
         // 请求头
@@ -91,7 +92,7 @@ public class Kd100ExpressClient implements ExpressClient {
         // 发送请求
         HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<>(requestBody, headers);
         ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, String.class);
-        log.debug("[httpRequest][的响应结果({})]", responseEntity);
+        log.debug("[httpRequest][响应结果({})]", responseEntity);
         // 处理响应
         if (!responseEntity.getStatusCode().is2xxSuccessful()) {
             throw exception(EXPRESS_API_QUERY_ERROR);
@@ -99,6 +100,14 @@ public class Kd100ExpressClient implements ExpressClient {
         return JsonUtils.parseObject(responseEntity.getBody(), respClass);
     }
 
+    /**
+     * 快递 100 生成请求签名：MD5(param + key + customer)，转大写
+     *
+     * @param param    请求参数
+     * @param key      授权 key
+     * @param customer 授权码
+     * @return 请求签名
+     */
     private String generateReqSign(String param, String key, String customer) {
         String plainText = String.format("%s%s%s", param, key, customer);
         return HexUtil.encodeHexStr(DigestUtil.md5(plainText), false);

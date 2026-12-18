@@ -27,7 +27,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
 
 /**
- * MES 退货检验行 Service 实现类
+ * MES 退货检验单行 Service 实现类
  *
  * @author 芋道源码
  */

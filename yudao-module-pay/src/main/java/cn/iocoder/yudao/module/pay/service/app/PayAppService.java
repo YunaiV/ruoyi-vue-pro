@@ -3,9 +3,8 @@ package cn.iocoder.yudao.module.pay.service.app;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppCreateReqVO;
 import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppPageReqVO;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppUpdateReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppSaveReqVO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import jakarta.validation.Valid;
 
@@ -26,14 +25,14 @@ public interface PayAppService {
      * @param createReqVO 创建
      * @return 编号
      */
-    Long createApp(@Valid PayAppCreateReqVO createReqVO);
+    Long createApp(@Valid PayAppSaveReqVO createReqVO);
 
     /**
      * 更新支付应用
      *
      * @param updateReqVO 更新
      */
-    void updateApp(@Valid PayAppUpdateReqVO updateReqVO);
+    void updateApp(@Valid PayAppSaveReqVO updateReqVO);
 
     /**
      * 更新支付应用状态

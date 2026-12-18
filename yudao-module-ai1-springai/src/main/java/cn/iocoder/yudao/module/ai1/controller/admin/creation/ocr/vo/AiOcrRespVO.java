@@ -24,7 +24,7 @@ public class AiOcrRespVO {
     @Schema(description = "模型名字", example = "腾讯云通用文字识别")
     private String modelName;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "TENCENT")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "TENCENT")
     private String platform;
 
     @Schema(description = "模型标识", example = "GeneralBasicOCR")
@@ -36,7 +36,7 @@ public class AiOcrRespVO {
     @Schema(description = "图片地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/1.png")
     private String imageUrl;
 
-    @Schema(description = "识别状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
+    @Schema(description = "识别状态，参见 AiOcrStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer status;
 
     @Schema(description = "识别出的原文", example = "芋道源码")

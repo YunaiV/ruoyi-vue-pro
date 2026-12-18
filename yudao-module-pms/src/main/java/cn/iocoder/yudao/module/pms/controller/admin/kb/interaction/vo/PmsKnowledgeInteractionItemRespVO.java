@@ -12,7 +12,7 @@ public class PmsKnowledgeInteractionItemRespVO {
     @Schema(description = "记录编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "对象类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "对象类型，参见 PmsKnowledgeObjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer type;
 
     @Schema(description = "对象编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

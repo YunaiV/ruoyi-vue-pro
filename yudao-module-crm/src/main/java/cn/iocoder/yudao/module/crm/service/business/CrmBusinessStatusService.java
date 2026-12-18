@@ -21,9 +21,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface CrmBusinessStatusService {
 
     /**
-     * 创建商机状态
+     * 新增商机状态
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createBusinessStatus(@Valid CrmBusinessStatusSaveReqVO createReqVO);
@@ -43,7 +43,7 @@ public interface CrmBusinessStatusService {
     void deleteBusinessStatusType(Long id);
 
     /**
-     * 获得商机状态组
+     * 查询商机状态组
      *
      * @param id 编号
      * @return 商机状态组
@@ -58,14 +58,14 @@ public interface CrmBusinessStatusService {
     void validateBusinessStatusType(Long id);
 
     /**
-     * 获得商机状态组列表
+     * 查询商机状态组列表
      *
      * @return 商机状态组列表
      */
     List<CrmBusinessStatusTypeDO> getBusinessStatusTypeList();
 
     /**
-     * 获得商机状态组分页
+     * 查询商机状态组分页
      *
      * @param pageReqVO 分页查询
      * @return 商机状态组分页
@@ -73,7 +73,7 @@ public interface CrmBusinessStatusService {
     PageResult<CrmBusinessStatusTypeDO> getBusinessStatusTypePage(PageParam pageReqVO);
 
     /**
-     * 获得商机状态组列表
+     * 按编号查询商机状态组列表
      *
      * @param ids 编号数组
      * @return 商机状态组列表
@@ -81,7 +81,7 @@ public interface CrmBusinessStatusService {
     List<CrmBusinessStatusTypeDO> getBusinessStatusTypeList(Collection<Long> ids);
 
     /**
-     * 获得商机状态组 Map
+     * 查询指定编号的商机状态组 Map
      *
      * @param ids 编号数组
      * @return 商机状态组 Map
@@ -91,7 +91,7 @@ public interface CrmBusinessStatusService {
     }
 
     /**
-     * 获得指定类型的商机状态列表
+     * 查询指定商机状态组的状态列表
      *
      * @param typeId 商机状态组编号
      * @return 商机状态列表
@@ -99,7 +99,7 @@ public interface CrmBusinessStatusService {
     List<CrmBusinessStatusDO> getBusinessStatusListByTypeId(Long typeId);
 
     /**
-     * 获得商机状态列表
+     * 按编号查询商机状态列表
      *
      * @param ids 编号数组
      * @return 商机状态列表
@@ -107,7 +107,7 @@ public interface CrmBusinessStatusService {
     List<CrmBusinessStatusDO> getBusinessStatusList(Collection<Long> ids);
 
     /**
-     * 获得商机状态 Map
+     * 查询指定编号的商机状态 Map
      *
      * @param ids 编号数组
      * @return 商机状态 Map
@@ -117,7 +117,7 @@ public interface CrmBusinessStatusService {
     }
 
     /**
-     * 获得商机状态
+     * 查询商机状态
      *
      * @param id 编号
      * @return 商机状态
@@ -129,6 +129,7 @@ public interface CrmBusinessStatusService {
      *
      * @param statusTypeId 商机状态组编号
      * @param statusId     商机状态编号
+     * @return 商机状态
      */
     CrmBusinessStatusDO validateBusinessStatus(Long statusTypeId, Long statusId);
 

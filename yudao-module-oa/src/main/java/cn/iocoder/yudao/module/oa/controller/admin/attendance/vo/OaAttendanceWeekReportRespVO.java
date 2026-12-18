@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.oa.controller.admin.attendance.vo;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -7,6 +8,8 @@ import lombok.experimental.Accessors;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY;
 
 @Schema(description = "管理后台 - OA 考勤周报 Response VO")
 @Data
@@ -34,6 +37,7 @@ public class OaAttendanceWeekReportRespVO {
     public static class DailyAttendance {
 
         @Schema(description = "日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-09-07")
+        @JsonFormat(pattern = FORMAT_YEAR_MONTH_DAY)
         private LocalDate date;
 
         @Schema(description = "上班考勤记录编号", example = "1024")

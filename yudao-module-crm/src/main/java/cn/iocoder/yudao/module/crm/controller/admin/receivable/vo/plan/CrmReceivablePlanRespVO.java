@@ -43,11 +43,11 @@ public class CrmReceivablePlanRespVO {
     @ExcelProperty("负责人")
     private String ownerUserName;
 
-    @Schema(description = "计划回款日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2024-02-02")
+    @Schema(description = "计划回款日期", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("计划回款日期")
     private LocalDateTime returnTime;
 
-    @Schema(description = "计划回款方式", example = "1")
+    @Schema(description = "计划回款方式，参见 CrmReceivableReturnTypeEnum 枚举", example = "1")
     @ExcelProperty("计划回款方式")
     private Integer returnType;
 
@@ -65,7 +65,7 @@ public class CrmReceivablePlanRespVO {
     @ExcelProperty("提前几天提醒")
     private Integer remindDays;
 
-    @Schema(description = "提醒日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2024-02-02")
+    @Schema(description = "提醒日期", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("提醒日期")
     private LocalDateTime remindTime;
 

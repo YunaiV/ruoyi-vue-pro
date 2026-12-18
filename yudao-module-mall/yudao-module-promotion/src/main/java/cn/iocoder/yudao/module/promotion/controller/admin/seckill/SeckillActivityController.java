@@ -39,16 +39,16 @@ public class SeckillActivityController {
     private ProductSpuApi productSpuApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建秒杀活动")
+    @Operation(summary = "新增秒杀活动")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-activity:create')")
-    public CommonResult<Long> createSeckillActivity(@Valid @RequestBody SeckillActivityCreateReqVO createReqVO) {
+    public CommonResult<Long> createSeckillActivity(@Valid @RequestBody SeckillActivitySaveReqVO createReqVO) {
         return success(seckillActivityService.createSeckillActivity(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新秒杀活动")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-activity:update')")
-    public CommonResult<Boolean> updateSeckillActivity(@Valid @RequestBody SeckillActivityUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateSeckillActivity(@Valid @RequestBody SeckillActivitySaveReqVO updateReqVO) {
         seckillActivityService.updateSeckillActivity(updateReqVO);
         return success(true);
     }
@@ -72,7 +72,7 @@ public class SeckillActivityController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得秒杀活动")
+    @Operation(summary = "查询秒杀活动")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-activity:query')")
     public CommonResult<SeckillActivityDetailRespVO> getSeckillActivity(@RequestParam("id") Long id) {
@@ -82,11 +82,11 @@ public class SeckillActivityController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得秒杀活动分页")
+    @Operation(summary = "查询秒杀活动分页")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-activity:query')")
-    public CommonResult<PageResult<SeckillActivityRespVO>> getSeckillActivityPage(@Valid SeckillActivityPageReqVO pageVO) {
+    public CommonResult<PageResult<SeckillActivityRespVO>> getSeckillActivityPage(@Valid SeckillActivityPageReqVO pageReqVO) {
         // 查询活动列表
-        PageResult<SeckillActivityDO> pageResult = seckillActivityService.getSeckillActivityPage(pageVO);
+        PageResult<SeckillActivityDO> pageResult = seckillActivityService.getSeckillActivityPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }
@@ -100,7 +100,7 @@ public class SeckillActivityController {
     }
 
     @GetMapping("/list-by-ids")
-    @Operation(summary = "获得秒杀活动列表，基于活动编号数组")
+    @Operation(summary = "查询指定编号的秒杀活动列表")
     @Parameter(name = "ids", description = "活动编号数组", required = true, example = "[1024, 1025]")
     public CommonResult<List<SeckillActivityRespVO>> getSeckillActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表

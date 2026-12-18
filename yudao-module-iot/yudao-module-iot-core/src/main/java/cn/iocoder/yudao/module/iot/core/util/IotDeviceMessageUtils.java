@@ -26,6 +26,11 @@ public class IotDeviceMessageUtils {
 
     // ========== Message 相关 ==========
 
+    /**
+     * 生成消息编号：32 位无连字符的 UUID
+     *
+     * @return 消息编号
+     */
     public static String generateMessageId() {
         return IdUtil.fastSimpleUUID();
     }
@@ -492,6 +497,13 @@ public class IotDeviceMessageUtils {
      */
     private static final String GATEWAY_SERVER_ALIVE_KEY = "iot:gateway_server:%s";
 
+    /**
+     * 构建 biz 发给网关某个协议实例的消息总线 Topic
+     *
+     * @param serverId 服务器编号
+     * @return Topic
+     * @see IotDeviceMessage#MESSAGE_BUS_GATEWAY_DEVICE_MESSAGE_TOPIC
+     */
     public static String buildMessageBusGatewayDeviceMessageTopic(String serverId) {
         return String.format(IotDeviceMessage.MESSAGE_BUS_GATEWAY_DEVICE_MESSAGE_TOPIC, serverId);
     }

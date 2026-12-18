@@ -27,32 +27,32 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 public class MpMessageTemplateController {
 
     @Resource
-    private MpMessageTemplateService messageTemplateService;
+    private MpMessageTemplateService mpMessageTemplateService;
 
     @DeleteMapping("/delete")
     @Operation(summary = "删除模版消息")
-    @Parameter(name = "id", description = "编号", required = true)
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:message-template:delete')")
     public CommonResult<Boolean> deleteMessageTemplate(@RequestParam("id") Long id) {
-        messageTemplateService.deleteMessageTemplate(id);
+        mpMessageTemplateService.deleteMessageTemplate(id);
         return success(true);
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得模版消息")
+    @Operation(summary = "查询模版消息")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:message-template:query')")
     public CommonResult<MpMessageTemplateRespVO> getMessageTemplate(@RequestParam("id") Long id) {
-        MpMessageTemplateDO msgTemplate = messageTemplateService.getMessageTemplate(id);
-        return success(BeanUtils.toBean(msgTemplate, MpMessageTemplateRespVO.class));
+        MpMessageTemplateDO template = mpMessageTemplateService.getMessageTemplate(id);
+        return success(BeanUtils.toBean(template, MpMessageTemplateRespVO.class));
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得模版消息列表")
+    @Operation(summary = "查询模版消息列表")
     @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:message-template:query')")
     public CommonResult<List<MpMessageTemplateRespVO>> getMessageTemplateList(MpMessageTemplateListReqVO listReqVO) {
-        List<MpMessageTemplateDO> list = messageTemplateService.getMessageTemplateList(listReqVO);
+        List<MpMessageTemplateDO> list = mpMessageTemplateService.getMessageTemplateList(listReqVO);
         return success(BeanUtils.toBean(list, MpMessageTemplateRespVO.class));
     }
 
@@ -61,7 +61,7 @@ public class MpMessageTemplateController {
     @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:message-template:sync')")
     public CommonResult<Boolean> syncMessageTemplate(@RequestParam("accountId") Long accountId) {
-        messageTemplateService.syncMessageTemplate(accountId);
+        mpMessageTemplateService.syncMessageTemplate(accountId);
         return success(true);
     }
 
@@ -69,7 +69,7 @@ public class MpMessageTemplateController {
     @Operation(summary = "给粉丝发送模版消息")
     @PreAuthorize("@ss.hasPermission('mp:message-template:send')")
     public CommonResult<Boolean> sendMessageTemplate(@Valid @RequestBody MpMessageTemplateSendReqVO sendReqVO) {
-        messageTemplateService.sendMessageTemplate(sendReqVO);
+        mpMessageTemplateService.sendMessageTemplate(sendReqVO);
         return success(true);
     }
 

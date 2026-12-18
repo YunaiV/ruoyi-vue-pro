@@ -19,10 +19,10 @@ import java.util.List;
 @Mapper
 public interface MpAutoReplyMapper extends BaseMapperX<MpAutoReplyDO> {
 
-    default PageResult<MpAutoReplyDO> selectPage(MpMessagePageReqVO pageVO) {
-        return selectPage(pageVO, new LambdaQueryWrapperX<MpAutoReplyDO>()
-                .eq(MpAutoReplyDO::getAccountId, pageVO.getAccountId())
-                .eqIfPresent(MpAutoReplyDO::getType, pageVO.getType()));
+    default PageResult<MpAutoReplyDO> selectPage(MpMessagePageReqVO reqVO) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<MpAutoReplyDO>()
+                .eq(MpAutoReplyDO::getAccountId, reqVO.getAccountId())
+                .eqIfPresent(MpAutoReplyDO::getType, reqVO.getType()));
     }
 
     /**

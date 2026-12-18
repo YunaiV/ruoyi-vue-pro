@@ -17,7 +17,7 @@ import java.util.Map;
 public interface PmsProjectGroupService {
 
     /**
-     * 创建项目分组
+     * 新增项目分组
      *
      * @param createReqVO 创建信息
      * @param userId 后台用户编号
@@ -50,7 +50,7 @@ public interface PmsProjectGroupService {
     void deleteProjectGroup(Long id, Long userId);
 
     /**
-     * 获得当前用户的项目分组列表
+     * 查询当前用户的项目分组列表
      *
      * @param userId 后台用户编号
      * @return 项目分组列表
@@ -58,7 +58,7 @@ public interface PmsProjectGroupService {
     List<PmsProjectGroupDO> getProjectGroupList(Long userId);
 
     /**
-     * 获得项目分组的项目数量 Map
+     * 查询项目分组的项目数量 Map
      *
      * @param userId 后台用户编号
      * @param groups 项目分组列表

@@ -22,7 +22,9 @@ import java.util.Set;
 public interface FmsReportCommonService {
 
     /**
-     * 获得指定月份区间的科目余额 Map，树形余额扁平化后按科目编号唯一存放
+     * 查询指定月份区间的科目余额 Map，树形余额扁平化后按科目编号唯一存放
+     *
+     * 损益类科目及其上级科目会扣除结转损益凭证的发生额，供报表取数；结账检查损益是否结平不能用它
      *
      * @param accountSetId 账套编号
      * @param startMonth 开始月份
@@ -192,7 +194,7 @@ public interface FmsReportCommonService {
     Integer parsePeriod(String month);
 
     /**
-     * 获得报表期间类型，开始和结束期间相同为月度，否则为季度
+     * 计算报表期间类型，开始和结束期间相同为月度，否则为季度
      *
      * @param fromPeriod 开始会计期间
      * @param toPeriod 结束会计期间
