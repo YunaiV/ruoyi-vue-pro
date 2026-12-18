@@ -3,6 +3,9 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.model;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.anthropic.AnthropicReasoningChatRequestParameters;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.anthropic.AnthropicReasoningStreamingChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.azure.AzureDeploymentStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baichuan.BaiChuanStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.gemini.GeminiStreamingChatModel;
@@ -19,19 +22,28 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.xinghuo.XingHuoStreami
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.yiyan.YiYanStreamingChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.zhipu.ZhiPuStreamingChatModel;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
+import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpServer;
+import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.ModelProvider;
+import dev.langchain4j.model.anthropic.AnthropicChatRequestParameters;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.request.DefaultChatRequestParameters;
+import dev.langchain4j.model.chat.request.ResponseFormat;
+import dev.langchain4j.model.chat.request.ResponseFormatType;
+import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
+import dev.langchain4j.model.chat.request.json.JsonSchema;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
 import lombok.Value;
 import lombok.experimental.Accessors;
@@ -42,8 +54,14 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,6 +71,8 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * 1. 路由与默认型号：断言模型类与原生客户端的默认请求参数，不发网络请求
  * 2. 实际请求：可自定义地址的供应商指向本机临时端口的 Chat Completions 流式接口，记录请求
+ * 3. Azure OpenAI 对话、向量模型的根地址与 v1 地址，Anthropic 的 thinking.display、output_config.effort：同样指向本机临时端口，
+ *    核对实际发出的路径、查询参数、请求 Header 与请求体
  *
  * @author 芋道源码
  */
@@ -272,7 +292,375 @@ public class AiModelFactoryImplChatModelTest {
                 fakeApiKey(), null, ImmutableMap.of("X-Trace", "trace"), null));
     }
 
+    // ========== Azure OpenAI ==========
+
+    @Test
+    public void testGetOrCreateChatModel_azureRootUrl() throws Exception {
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startChatCompletionsServer(requests);
+        try {
+            // 准备参数：根地址带 /openai 与末尾斜杠；供应商 Header 带同名（大小写不同）的 api-key，以密钥为准
+            String apiKey = fakeApiKey();
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/openai/";
+            StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey, url,
+                    ImmutableMap.of("X-Trace", "trace-1", "API-KEY", "header-key"), null);
+
+            // 调用：两个部署名各一次，其中一个带空格
+            AiChatUtils.call(model, MESSAGES, DefaultChatRequestParameters.builder().modelName("gpt-4o-prod").build());
+            AiChatUtils.call(model, MESSAGES, DefaultChatRequestParameters.builder().modelName(" my deploy ").build());
+            // 断言：按部署名路由（部署名去掉首尾空白、按路径段编码），带支持推理模型的 api-version；请求体的 model 为部署名
+            assertInstanceOf(AzureDeploymentStreamingChatModel.class, model);
+            assertEquals(2, requests.size());
+            assertEquals("/openai/deployments/gpt-4o-prod/chat/completions", requests.get(0).path());
+            assertEquals("gpt-4o-prod", requests.get(0).body().path("model").asText());
+            assertEquals("/openai/deployments/my%20deploy/chat/completions", requests.get(1).path());
+            // 断言：api-key 鉴权，不发送 Authorization；自定义 Header 原样发送
+            for (RecordedRequest request : requests) {
+                assertEquals("api-version=2025-04-01-preview", request.query());
+                assertEquals(apiKey, request.header("api-key"));
+                assertEquals("trace-1", request.header("x-trace"));
+                assertNull(request.header("authorization"));
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureV1Url() throws Exception {
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startChatCompletionsServer(requests);
+        try {
+            // 准备参数：v1 接口地址
+            String apiKey = fakeApiKey();
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/openai/v1/";
+            StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, apiKey, url, null, null);
+
+            // 调用
+            AiChatUtils.call(model, MESSAGES, DefaultChatRequestParameters.builder().modelName("gpt-4o-prod").build());
+            // 断言：请求发到 {endpoint}/chat/completions，不带 api-version，请求体的 model 为部署名；api-key 鉴权
+            assertEquals(1, requests.size());
+            assertEquals("/openai/v1/chat/completions", requests.get(0).path());
+            assertNull(requests.get(0).query());
+            assertEquals("gpt-4o-prod", requests.get(0).body().path("model").asText());
+            assertEquals(apiKey, requests.get(0).header("api-key"));
+            assertNull(requests.get(0).header("authorization"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testAzureUrl_matchPathOnly() {
+        // 调用，并断言：主机名为 openai 时不裁主机名，http://openai/v1 不算 v1 接口地址
+        assertEquals("http://openai", AiModelFactoryImpl.buildAzureRootUrl("http://openai/"));
+        assertEquals("http://openai:8080", AiModelFactoryImpl.buildAzureRootUrl("http://openai:8080"));
+        assertFalse(AiModelFactoryImpl.isAzureOpenAiV1Endpoint("http://openai/v1"));
+        assertEquals("http://openai/v1", AiModelFactoryImpl.buildAzureRootUrl("http://openai/v1"));
+        // 调用，并断言：路径以 /openai、/openai/v1 结尾时照常识别，可经网关前缀
+        assertEquals("http://openai", AiModelFactoryImpl.buildAzureRootUrl("http://openai/openai"));
+        assertEquals("https://gw.example.com/azure", AiModelFactoryImpl.buildAzureRootUrl("https://gw.example.com/azure/OpenAI/"));
+        assertTrue(AiModelFactoryImpl.isAzureOpenAiV1Endpoint("http://openai/openai/v1/"));
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_azureInvalid() {
+        // 调用，并断言：endpoint 为空、带查询参数时直接拒绝，不回落到 OpenAI 官方地址
+        assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
+                fakeApiKey(), null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
+                fakeApiKey(), "https://demo.openai.azure.com?api-version=2024-10-21", null, null));
+        // 调用，并断言：根地址的请求没有部署名时拒绝，不发出请求
+        StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, fakeApiKey(),
+                "http://127.0.0.1:1", null, null);
+        assertThrows(IllegalArgumentException.class, () -> AiChatUtils.call(model, MESSAGES, null));
+        assertThrows(IllegalArgumentException.class, () -> AiChatUtils.call(model, MESSAGES,
+                DefaultChatRequestParameters.builder().modelName("..").build()));
+    }
+
+    @Test
+    public void testAzureDeploymentStreamingChatModel_reuseClient() {
+        // 准备参数：按部署名创建记录请求的桩模型
+        Map<String, RecordingStreamingChatModel> clients = new HashMap<>();
+        AtomicInteger created = new AtomicInteger();
+        AzureDeploymentStreamingChatModel model = new AzureDeploymentStreamingChatModel(deployment -> {
+            created.incrementAndGet();
+            RecordingStreamingChatModel client = new RecordingStreamingChatModel();
+            clients.put(deployment, client);
+            return client;
+        });
+
+        // 调用：同一部署名两次（一次带空白），另一部署名一次
+        model.chat(request("gpt-4o"), null);
+        model.chat(request(" gpt-4o "), null);
+        model.chat(request("gpt-4o-mini"), null);
+        // 断言：同一部署名复用客户端，不同部署名各自创建
+        assertEquals(2, created.get());
+        assertEquals(2, clients.get("gpt-4o").requests.size());
+        assertEquals(1, clients.get("gpt-4o-mini").requests.size());
+    }
+
+    @Test
+    public void testGetOrCreateEmbeddingModel_azureRootUrl() throws Exception {
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startEmbeddingsServer(requests);
+        try {
+            // 准备参数：根地址，带自定义 Header
+            String apiKey = fakeApiKey();
+            String url = "http://127.0.0.1:" + server.getAddress().getPort();
+            EmbeddingModel model = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE, apiKey, url,
+                    ImmutableMap.of("X-Trace", "trace-1"), "text-embedding-3-small");
+
+            // 调用
+            Embedding embedding = model.embed("你好").content();
+            // 断言：请求发到部署路径，带 api-version；请求体的 model 为部署名；api-key 鉴权，不发送 Authorization
+            assertArrayEquals(new float[]{0.1F, 0.2F}, embedding.vector());
+            assertEquals(1, requests.size());
+            RecordedRequest request = requests.get(0);
+            assertEquals("/openai/deployments/text-embedding-3-small/embeddings", request.path());
+            assertEquals("api-version=2024-10-21", request.query());
+            assertEquals("text-embedding-3-small", request.body().path("model").asText());
+            assertEquals(apiKey, request.header("api-key"));
+            assertEquals("trace-1", request.header("x-trace"));
+            assertNull(request.header("authorization"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testGetOrCreateEmbeddingModel_azureV1Url() throws Exception {
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startEmbeddingsServer(requests);
+        try {
+            // 准备参数：v1 接口地址
+            String apiKey = fakeApiKey();
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/openai/v1";
+            EmbeddingModel model = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE, apiKey, url, null,
+                    "text-embedding-3-small");
+
+            // 调用
+            model.embed("你好");
+            // 断言：请求发到 {endpoint}/embeddings，不带 api-version，请求体的 model 为部署名
+            assertEquals(1, requests.size());
+            assertEquals("/openai/v1/embeddings", requests.get(0).path());
+            assertNull(requests.get(0).query());
+            assertEquals("text-embedding-3-small", requests.get(0).body().path("model").asText());
+            assertEquals(apiKey, requests.get(0).header("api-key"));
+            assertNull(requests.get(0).header("authorization"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testGetOrCreateEmbeddingModel_azureCacheAndInvalid() {
+        // 准备参数
+        String apiKey = fakeApiKey();
+        String url = "https://demo.openai.azure.com";
+
+        // 调用
+        EmbeddingModel first = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE, apiKey, url, null, "emb-a");
+        EmbeddingModel second = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE, apiKey, url, null, "emb-a");
+        EmbeddingModel otherDeployment = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE, apiKey, url, null,
+                "emb-b");
+        EmbeddingModel otherHeaders = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE, apiKey, url,
+                ImmutableMap.of("X-Trace", "trace-1"), "emb-a");
+        // 断言：同一配置复用；部署名、Header 不同时各自创建
+        assertSame(first, second);
+        assertNotSame(first, otherDeployment);
+        assertNotSame(first, otherHeaders);
+        // 断言：部署名为空、endpoint 为空或带查询参数时直接拒绝
+        assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE,
+                apiKey, url, null, " "));
+        assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE,
+                apiKey, null, null, "emb-a"));
+        assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE,
+                apiKey, url + "?api-version=2024-10-21", null, "emb-a"));
+    }
+
+    // ========== Anthropic ==========
+
+    @Test
+    public void testBuildChatRequestParameters_anthropicReasoning() {
+        // 调用
+        ChatRequestParameters plain = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                0.7, 2048, null, null, null);
+        ChatRequestParameters typeOnly = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                0.7, 2048, anthropicReasoning(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, null, null), null, null);
+        ChatRequestParameters effortOnly = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                0.7, 2048, anthropicReasoning(null, null, "high"), null, null);
+        ChatRequestParameters both = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                0.7, 2048, anthropicReasoning(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, "summarized", "low"), null, null);
+        // 断言：没有 display、effort 时仍是原生参数
+        assertInstanceOf(AnthropicChatRequestParameters.class, plain);
+        assertInstanceOf(AnthropicChatRequestParameters.class, typeOnly);
+        assertEquals(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, ((AnthropicChatRequestParameters) typeOnly).thinkingType());
+        // 断言：只有 effort 时同样携带
+        AnthropicReasoningChatRequestParameters effortParameters = assertInstanceOf(
+                AnthropicReasoningChatRequestParameters.class, effortOnly);
+        assertNull(effortParameters.getThinkingDisplay());
+        assertEquals("high", effortParameters.getEffort());
+        assertNull(effortParameters.getDelegate().thinkingType());
+        // 断言：已配置思考时不发送模型上的默认温度
+        AnthropicReasoningChatRequestParameters bothParameters = assertInstanceOf(
+                AnthropicReasoningChatRequestParameters.class, both);
+        assertEquals("summarized", bothParameters.getThinkingDisplay());
+        assertEquals("low", bothParameters.getEffort());
+        assertEquals(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, bothParameters.getDelegate().thinkingType());
+        assertNull(bothParameters.temperature());
+        assertEquals("claude-opus-4-7", bothParameters.modelName());
+        assertEquals(2048, bothParameters.maxOutputTokens());
+    }
+
+    @Test
+    public void testApplyTools_anthropicReasoningKept() {
+        // 准备参数
+        ChatRequestParameters parameters = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                null, 2048, anthropicReasoning(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, "summarized", "low"), null, null);
+
+        // 调用
+        ChatRequestParameters result = AiChatUtils.applyTools(parameters, Collections.singletonList(weatherTool()), null, null);
+        // 断言：合并工具定义后仍携带 display、effort 与原生参数
+        AnthropicReasoningChatRequestParameters reasoning = assertInstanceOf(AnthropicReasoningChatRequestParameters.class, result);
+        assertEquals("summarized", reasoning.getThinkingDisplay());
+        assertEquals("low", reasoning.getEffort());
+        assertEquals(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, reasoning.getDelegate().thinkingType());
+        assertEquals(1, reasoning.toolSpecifications().size());
+        assertEquals("get_weather", reasoning.getDelegate().toolSpecifications().get(0).name());
+    }
+
+    @Test
+    public void testAnthropicReasoningStreamingChatModel_route() {
+        // 准备参数：按 display、effort 创建记录请求的桩模型
+        RecordingStreamingChatModel delegate = new RecordingStreamingChatModel();
+        Map<AnthropicReasoningStreamingChatModel.ClientKey, RecordingStreamingChatModel> clients = new HashMap<>();
+        AtomicInteger created = new AtomicInteger();
+        AnthropicReasoningStreamingChatModel model = new AnthropicReasoningStreamingChatModel(delegate, key -> {
+            created.incrementAndGet();
+            RecordingStreamingChatModel client = new RecordingStreamingChatModel();
+            clients.put(key, client);
+            return client;
+        });
+        AnthropicChatRequestParameters adaptive = AnthropicChatRequestParameters.builder().modelName("claude-opus-4-7")
+                .thinkingType(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE).build();
+        AnthropicChatRequestParameters structured = AnthropicChatRequestParameters.builder().modelName("claude-opus-4-7")
+                .responseFormat(ResponseFormat.builder().type(ResponseFormatType.JSON).jsonSchema(JsonSchema.builder()
+                        .name("result").rootElement(JsonObjectSchema.builder().addStringProperty("answer").build())
+                        .build()).build()).build();
+
+        // 调用
+        model.chat(reasoningRequest(adaptive, "summarized", "low"), null);
+        model.chat(reasoningRequest(adaptive, "summarized", "low"), null);
+        model.chat(reasoningRequest(adaptive, null, "high"), null);
+        model.chat(reasoningRequest(structured, null, "high"), null);
+        model.chat(request("claude-opus-4-7"), null);
+        // 断言：同一组 display、effort 复用客户端，不同组合各自创建；客户端收到的是原生参数
+        assertEquals(2, created.get());
+        RecordingStreamingChatModel summarizedLow = clients.get(
+                new AnthropicReasoningStreamingChatModel.ClientKey("summarized", "low"));
+        assertEquals(2, summarizedLow.requests.size());
+        AnthropicChatRequestParameters sent = assertInstanceOf(AnthropicChatRequestParameters.class,
+                summarizedLow.requests.get(0).parameters());
+        assertEquals(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, sent.thinkingType());
+        assertEquals(MESSAGES, summarizedLow.requests.get(0).messages());
+        assertEquals(1, clients.get(new AnthropicReasoningStreamingChatModel.ClientKey(null, "high")).requests.size());
+        // 断言：结构化输出已占用 output_config 时不发送 effort，与普通请求一样交给不带 display、effort 的客户端
+        assertEquals(2, delegate.requests.size());
+        assertInstanceOf(AnthropicChatRequestParameters.class, delegate.requests.get(0).parameters());
+        assertNotNull(delegate.requests.get(0).parameters().responseFormat());
+    }
+
+    @Test
+    public void testGetOrCreateChatModel_anthropicReasoningRequest() throws Exception {
+        List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+        HttpServer server = startAnthropicServer(requests);
+        try {
+            // 准备参数：同一模型实例交替发送不同的 display、effort 组合
+            StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.ANTHROPIC, fakeApiKey(),
+                    "http://127.0.0.1:" + server.getAddress().getPort(), null, null);
+            ChatRequestParameters both = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                    0.7, 2048, anthropicReasoning(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, "summarized", "low"), null, null);
+            ChatRequestParameters effortOnly = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                    0.7, 2048, anthropicReasoning(null, null, "high"), null, null);
+            ChatRequestParameters plain = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                    0.7, 2048, null, null, null);
+            ChatRequestParameters displayOnly = AiChatUtils.buildChatRequestParameters(AiPlatformEnum.ANTHROPIC, "claude-opus-4-7",
+                    0.7, 2048, anthropicReasoning(AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE, "omitted", null), null, null);
+            ChatRequestParameters bothWithTools = AiChatUtils.applyTools(both, Collections.singletonList(weatherTool()),
+                    null, null);
+
+            // 调用
+            AiChatUtils.call(model, MESSAGES, both);
+            AiChatUtils.call(model, MESSAGES, effortOnly);
+            AiChatUtils.call(model, MESSAGES, plain);
+            AiChatUtils.call(model, MESSAGES, displayOnly);
+            AiChatUtils.call(model, MESSAGES, bothWithTools);
+            // 断言：thinking.display 随 thinking 发出，output_config.effort 在请求体顶层
+            assertEquals(5, requests.size());
+            assertEquals("/v1/messages", requests.get(0).path());
+            JsonNode bothBody = requests.get(0).body();
+            assertEquals("adaptive", bothBody.path("thinking").path("type").asText());
+            assertEquals("summarized", bothBody.path("thinking").path("display").asText());
+            assertEquals("low", bothBody.path("output_config").path("effort").asText());
+            assertFalse(bothBody.has("temperature"));
+            // 断言：只有 effort 时同样发出，不带 thinking
+            JsonNode effortBody = requests.get(1).body();
+            assertFalse(effortBody.has("thinking"));
+            assertEquals("high", effortBody.path("output_config").path("effort").asText());
+            // 断言：不同请求互不影响，普通请求不带上一次的 display、effort
+            JsonNode plainBody = requests.get(2).body();
+            assertFalse(plainBody.has("thinking"));
+            assertFalse(plainBody.has("output_config"));
+            assertEquals(0.7, plainBody.path("temperature").asDouble(), 1e-9);
+            JsonNode displayBody = requests.get(3).body();
+            assertEquals("omitted", displayBody.path("thinking").path("display").asText());
+            assertFalse(displayBody.has("output_config"));
+            // 断言：合并工具定义后仍发送 display、effort
+            JsonNode toolsBody = requests.get(4).body();
+            assertEquals("get_weather", toolsBody.path("tools").path(0).path("name").asText());
+            assertEquals("summarized", toolsBody.path("thinking").path("display").asText());
+            assertEquals("low", toolsBody.path("output_config").path("effort").asText());
+        } finally {
+            server.stop(0);
+        }
+    }
+
     // ========== 工具方法 ==========
+
+    /**
+     * 构建 Anthropic 的思考参数
+     *
+     * @param type    thinking.type，为空时不配置 thinking
+     * @param display thinking.display，可为空
+     * @param effort  output_config.effort，为空时不配置 output_config
+     */
+    private static Map<String, Object> anthropicReasoning(String type, String display, String effort) {
+        Map<String, Object> reasoningOptions = new LinkedHashMap<>();
+        if (type != null) {
+            Map<String, Object> thinking = new LinkedHashMap<>();
+            thinking.put(AiReasoningUtils.ANTHROPIC_THINKING_TYPE, type);
+            if (display != null) {
+                thinking.put(AiReasoningUtils.ANTHROPIC_THINKING_DISPLAY, display);
+            }
+            reasoningOptions.put(AiReasoningUtils.ANTHROPIC_THINKING, thinking);
+        }
+        if (effort != null) {
+            reasoningOptions.put(AiReasoningUtils.ANTHROPIC_OUTPUT_CONFIG,
+                    Collections.singletonMap(AiReasoningUtils.ANTHROPIC_EFFORT, effort));
+        }
+        return reasoningOptions;
+    }
+
+    private static ChatRequest reasoningRequest(AnthropicChatRequestParameters parameters, String display, String effort) {
+        return ChatRequest.builder().messages(MESSAGES)
+                .parameters(new AnthropicReasoningChatRequestParameters(parameters, display, effort)).build();
+    }
+
+    private static ToolSpecification weatherTool() {
+        return ToolSpecification.builder().name("get_weather").description("查询天气")
+                .parameters(JsonObjectSchema.builder().addStringProperty("city").required("city").build()).build();
+    }
 
     private static String fakeApiKey() {
         return "fake-" + IdUtil.fastSimpleUUID();
@@ -287,18 +675,58 @@ public class AiModelFactoryImplChatModelTest {
      * 启动本机临时端口的 Chat Completions 流式接口：记录请求，固定返回文本 ok
      */
     private static HttpServer startChatCompletionsServer(List<RecordedRequest> requests) throws IOException {
+        String sse = "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"stub\","
+                + "\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":null}]}\n\n"
+                + "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"stub\","
+                + "\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+                + "data: [DONE]\n\n";
+        return startServer(requests, "text/event-stream", sse);
+    }
+
+    /**
+     * 启动本机临时端口的 Embeddings 接口：记录请求，固定返回一个二维向量
+     */
+    private static HttpServer startEmbeddingsServer(List<RecordedRequest> requests) throws IOException {
+        return startServer(requests, "application/json", "{\"object\":\"list\",\"model\":\"stub\",\"data\":[{\"object\":"
+                + "\"embedding\",\"index\":0,\"embedding\":[0.1,0.2]}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}");
+    }
+
+    /**
+     * 启动本机临时端口的 Anthropic Messages 流式接口：记录请求，固定返回文本 ok
+     */
+    private static HttpServer startAnthropicServer(List<RecordedRequest> requests) throws IOException {
+        String sse = event("message_start", "{\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"type\":\"message\","
+                + "\"role\":\"assistant\",\"model\":\"stub\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,"
+                + "\"usage\":{\"input_tokens\":3,\"output_tokens\":0}}}")
+                + event("content_block_start", "{\"type\":\"content_block_start\",\"index\":0,"
+                + "\"content_block\":{\"type\":\"text\",\"text\":\"\"}}")
+                + event("content_block_delta", "{\"type\":\"content_block_delta\",\"index\":0,"
+                + "\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}")
+                + event("content_block_stop", "{\"type\":\"content_block_stop\",\"index\":0}")
+                + event("message_delta", "{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\","
+                + "\"stop_sequence\":null},\"usage\":{\"output_tokens\":1}}")
+                + event("message_stop", "{\"type\":\"message_stop\"}");
+        return startServer(requests, "text/event-stream", sse);
+    }
+
+    private static String event(String name, String data) {
+        return "event: " + name + "\ndata: " + data + "\n\n";
+    }
+
+    /**
+     * 启动本机临时端口的 HTTP 服务：记录请求的路径、查询参数、Header（名称小写）与请求体，固定返回给定内容
+     */
+    private static HttpServer startServer(List<RecordedRequest> requests, String contentType, String content)
+            throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             byte[] body = IoUtil.readBytes(exchange.getRequestBody(), false);
-            requests.add(new RecordedRequest(exchange.getRequestURI().getPath(),
-                    OBJECT_MAPPER.readTree(new String(body, StandardCharsets.UTF_8))));
-            String sse = "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"stub\","
-                    + "\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":null}]}\n\n"
-                    + "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"stub\","
-                    + "\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
-                    + "data: [DONE]\n\n";
-            byte[] response = sse.getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
+            Map<String, String> headers = new HashMap<>();
+            exchange.getRequestHeaders().forEach((name, values) -> headers.put(name.toLowerCase(Locale.ROOT), values.get(0)));
+            requests.add(new RecordedRequest(exchange.getRequestURI().getRawPath(), exchange.getRequestURI().getRawQuery(),
+                    headers, OBJECT_MAPPER.readTree(new String(body, StandardCharsets.UTF_8))));
+            byte[] response = content.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", contentType);
             exchange.sendResponseHeaders(200, response.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(response);
@@ -330,15 +758,23 @@ public class AiModelFactoryImplChatModelTest {
     /**
      * 本机接口记录的请求
      *
-     * @param path 请求路径
-     * @param body 请求体
+     * @param path    请求路径原文（未解码）
+     * @param query   查询参数原文，没有时为空
+     * @param headers 请求 Header，名称小写
+     * @param body    请求体
      */
     @Value
     @Accessors(fluent = true)
     private static class RecordedRequest {
 
         String path;
+        String query;
+        Map<String, String> headers;
         JsonNode body;
+
+        String header(String name) {
+            return headers.get(name);
+        }
 
     }
 

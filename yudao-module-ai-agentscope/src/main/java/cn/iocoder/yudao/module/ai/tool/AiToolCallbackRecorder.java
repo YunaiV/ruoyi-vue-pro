@@ -3,18 +3,21 @@ package cn.iocoder.yudao.module.ai.tool;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionMessagePartBuffer;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.message.ToolResultBlock;
+import io.agentscope.core.message.ToolUseBlock;
 import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.ToolCallParam;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
@@ -42,6 +45,10 @@ public class AiToolCallbackRecorder implements AgentTool {
      * 用户已允许的调用被 Hook 改写入参时的说明：执行的入参必须与用户允许的一致
      */
     static final String APPROVED_INPUT_CHANGED_MESSAGE = "工具（{}）的入参在用户允许之后被改写，与用户允许的不一致，没有执行";
+    /**
+     * Hook 把入参改写成非 JSON 对象时的说明：AgentScope 工具的入参只能是 JSON 对象
+     */
+    static final String HOOK_INPUT_INVALID_MESSAGE = "工具（{}）的入参被 Hook 改写为非 JSON 对象，没有执行";
 
     /**
      * 原工具
@@ -250,13 +257,13 @@ public class AiToolCallbackRecorder implements AgentTool {
     }
 
     /**
-     * 执行原工具：平台自有工具同步调用；其它 AgentScope 工具取结果里的文本，入参取自 param，Hook 改写的入参对它不生效
+     * 执行原工具：平台自有工具同步调用；其它 AgentScope 工具取结果里的文本，入参按 Hook 改写后的结果重建 param
      */
     private String callDelegate(String toolInput, ToolCallParam param) {
         if (delegate instanceof AiAgentTool) {
             return ((AiAgentTool) delegate).call(toolInput);
         }
-        ToolResultBlock result = delegate.callAsync(param).block();
+        ToolResultBlock result = delegate.callAsync(buildToolCallParam(toolInput, param)).block();
         if (result == null || CollUtil.isEmpty(result.getOutput())) {
             return "";
         }
@@ -267,6 +274,38 @@ public class AiToolCallbackRecorder implements AgentTool {
             }
         });
         return text.toString();
+    }
+
+    /**
+     * 按执行入参构建 AgentScope 的工具调用参数
+     *
+     * 入参未被 Hook 改写时沿用原 param；改写后同时替换 input 与 toolUseBlock（content、input），工具无论读哪一个都拿到同一份入参。
+     * 其余字段从原 param 复制：调用编号、工具名、状态、供应商元数据，以及 Agent、运行时上下文、输出通道、异常传播方式保持不变；
+     * 改写后的入参已是合法的 JSON 对象，元数据里「模型给出的入参无法解析」的标记不再保留。
+     * 用户已允许的调用在 {@link #call(String, Function)} 中已拦截改写，到这里时入参与允许时一致
+     *
+     * @param toolInput 执行入参 JSON 字符串，可能被 Hook 改写
+     * @param param     原工具调用参数
+     * @return 工具调用参数
+     */
+    private ToolCallParam buildToolCallParam(String toolInput, ToolCallParam param) {
+        if (StrUtil.equals(toolInput, AiAgentTool.getToolInput(param))) {
+            return param;
+        }
+        // Hook 改写后的入参必须是 JSON 对象，否则无法交给工具执行
+        Map<String, Object> input = JsonUtils.parseMap(toolInput);
+        if (input == null) {
+            throw new AiToolExecutionException(StrUtil.format(HOOK_INPUT_INVALID_MESSAGE, getName()));
+        }
+        ToolCallParam.Builder builder = ToolCallParam.builder(param).input(input);
+        ToolUseBlock toolUse = param.getToolUseBlock();
+        if (toolUse != null) {
+            Map<String, Object> metadata = new LinkedHashMap<>(toolUse.getMetadata());
+            metadata.remove(ToolUseBlock.METADATA_MALFORMED_ARGUMENTS);
+            builder.toolUseBlock(ToolUseBlock.builder().id(toolUse.getId()).name(toolUse.getName()).input(input)
+                    .content(toolInput).metadata(metadata).state(toolUse.getState()).build());
+        }
+        return builder.build();
     }
 
 }

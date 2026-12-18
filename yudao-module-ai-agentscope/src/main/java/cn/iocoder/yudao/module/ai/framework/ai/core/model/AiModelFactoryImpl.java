@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.model;
 
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.ModelRoutingChatModel.ClientKey;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.azure.AzureDeploymentChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.azure.AzureOpenAiUtils;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baichuan.BaiChuanChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.gemini.GeminiChatModel;
@@ -31,6 +32,7 @@ import cn.hutool.core.io.FileUtil;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorStore;
+import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.AzureOpenAiEmbeddingModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.OllamaEmbeddingModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.OpenAiCompatibleEmbeddingModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.AiEmbeddingModel;
@@ -148,15 +150,10 @@ public class AiModelFactoryImpl implements AiModelFactory {
     private static final String OLLAMA_BASE_URL = "http://localhost:11434";
 
     /**
-     * Azure OpenAI 的 Chat Completions 接口版本
-     */
-    private static final String AZURE_API_VERSION = "2024-10-21";
-
-    /**
      * 向量模型支持自定义请求 Header 的平台
      */
     private static final Set<AiPlatformEnum> HEADERS_EMBEDDING_PLATFORMS = EnumSet.of(AiPlatformEnum.OPENAI,
-            AiPlatformEnum.OLLAMA);
+            AiPlatformEnum.AZURE, AiPlatformEnum.OLLAMA);
     /**
      * 阿里云百炼 OpenAI 兼容模式的地址：向量模型使用
      */
@@ -381,8 +378,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
                     return new OpenAiCompatibleEmbeddingModel(apiKey, buildOpenAiBaseUrl(url), headers, model);
                 case OLLAMA:
                     return new OllamaEmbeddingModel(StrUtil.blankToDefault(url, OLLAMA_BASE_URL), headers, model);
+                case AZURE:
+                    return new AzureOpenAiEmbeddingModel(apiKey, url, headers, model);
                 default:
-                    // TODO @yunai：【AgentScope / 向量模型】微软 Azure OpenAI 的向量模型尚未支持（Spring AI 制品支持），需要时按部署名与 api-version 的地址规则补上
                     throw new IllegalArgumentException(StrUtil.format("平台({})不支持向量模型", platform));
             }
         });
@@ -503,23 +501,20 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 1. v1 接口地址（路径以 /openai/v1 结尾）：按 OpenAI 兼容协议调用 /openai/v1/chat/completions
      * 2. 根地址等其它地址：/openai/deployments/{部署名}/chat/completions?api-version=...，部署名取每次请求的型号
      *
-     * 两种地址都用 api-key 请求 Header 鉴权。endpoint 必填：为空时原生客户端会回落到 OpenAI 官方地址，api-key 会被发往 OpenAI
+     * 两种地址都用 api-key 请求 Header 鉴权（AgentScope 的 OpenAI 扩展没有 Azure 模式，用 api-key Header 加自定义接口路径适配）。
+     * endpoint、部署名的校验与 api-key 的规则与向量模型共用，见 {@link AzureOpenAiUtils}
      */
     private static Model buildAzureOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
-        if (StrUtil.isBlank(url)) {
-            throw new IllegalArgumentException("Azure OpenAI 的 endpoint 不能为空，例如 https://{资源名}.openai.azure.com");
-        }
-        // TODO @yunai：【AgentScope / Azure】未用真实的 Azure OpenAI 资源验证；原因：AgentScope 的 OpenAI 扩展没有 Azure 模式，
-        //  这里用 api-key Header + 自定义接口路径适配；后续验证方向：对根地址、/openai/v1 两种 endpoint 各发一次真实请求
-        String baseUrl = StrUtil.removeSuffix(StrUtil.trim(url), "/");
-        GenerateOptions.Builder options = GenerateOptions.builder().additionalHeaders(headers)
-                .additionalHeader("api-key", apiKey);
-        if (StrUtil.endWithIgnoreCase(baseUrl, "/openai/v1")) {
-            return OpenAIChatModel.builder().baseUrl(baseUrl).endpointPath(OpenAiCompatibleChatModel.CHAT_COMPLETIONS_PATH)
+        String endpoint = AzureOpenAiUtils.buildEndpoint(url);
+        GenerateOptions.Builder options = GenerateOptions.builder()
+                .additionalHeaders(AzureOpenAiUtils.buildHeaders(apiKey, headers));
+        if (AzureOpenAiUtils.isV1Endpoint(endpoint)) {
+            return OpenAIChatModel.builder().baseUrl(endpoint).endpointPath(OpenAiCompatibleChatModel.CHAT_COMPLETIONS_PATH)
                     .modelName(MODEL_PLACEHOLDER).stream(true).generateOptions(options.build()).build();
         }
-        Model delegate = OpenAIChatModel.builder().baseUrl(baseUrl).modelName(MODEL_PLACEHOLDER).stream(true)
-                .generateOptions(options.additionalQueryParam("api-version", AZURE_API_VERSION).build()).build();
+        Model delegate = OpenAIChatModel.builder().baseUrl(AzureOpenAiUtils.buildRootUrl(endpoint))
+                .modelName(MODEL_PLACEHOLDER).stream(true)
+                .generateOptions(options.additionalQueryParam("api-version", AzureOpenAiUtils.CHAT_API_VERSION).build()).build();
         return new AzureDeploymentChatModel(delegate);
     }
 

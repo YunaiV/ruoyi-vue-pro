@@ -18,6 +18,7 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.HttpException;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.anthropic.AnthropicReasoningChatRequestParameters;
 import dev.langchain4j.model.anthropic.AnthropicChatRequestParameters;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -219,24 +220,32 @@ public class AiChatUtils {
                 if (reasoningOptions == null) {
                     // 未配置思考：与原有行为一致
                     builder.temperature(temperature).topP(topP).topK(topK);
-                } else {
-                    // 已配置思考：不传模型上的默认温度，较新的 Claude 型号对非默认 temperature 返回 400，开启思考时也不兼容
-                    // TODO @yunai：【LangChain4j / Anthropic】thinking 的 display 与 output_config.effort 未映射；
-                    //  原因：AnthropicChatRequestParameters 只有 thinkingType、thinkingBudgetTokens，没有请求级的自定义请求体参数；
-                    //  后续验证方向：确认 LangChain4j 是否提供 output_config 的强类型字段，或改为模型构建参数
-                    Map<String, Object> thinking = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_THINKING);
-                    if (thinking != null) {
-                        Object type = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_TYPE);
-                        Object budgetTokens = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS);
-                        if (type instanceof String) {
-                            builder.thinkingType((String) type);
-                        }
-                        if (budgetTokens instanceof Integer) {
-                            builder.thinkingBudgetTokens((Integer) budgetTokens);
-                        }
+                    return builder.build();
+                }
+                // 已配置思考：不传模型上的默认温度，较新的 Claude 型号对非默认 temperature 返回 400，开启思考时也不兼容
+                // 1. thinking.type、budget_tokens 是请求级参数
+                Map<String, Object> thinking = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_THINKING);
+                Object display = null;
+                if (thinking != null) {
+                    Object type = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_TYPE);
+                    Object budgetTokens = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS);
+                    display = thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_DISPLAY);
+                    if (type instanceof String) {
+                        builder.thinkingType((String) type);
+                    }
+                    if (budgetTokens instanceof Integer) {
+                        builder.thinkingBudgetTokens((Integer) budgetTokens);
                     }
                 }
-                return builder.build();
+                // 2. thinking.display、output_config.effort 只能在构建客户端时指定：随请求携带，由模型按它们路由到对应的客户端，
+                //    见 AnthropicReasoningStreamingChatModel；只配置 effort 时同样生效
+                Map<String, Object> outputConfig = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_OUTPUT_CONFIG);
+                Object effort = outputConfig != null ? outputConfig.get(AiReasoningUtils.ANTHROPIC_EFFORT) : null;
+                if (!(display instanceof String) && !(effort instanceof String)) {
+                    return builder.build();
+                }
+                return new AnthropicReasoningChatRequestParameters(builder.build(),
+                        display instanceof String ? (String) display : null, effort instanceof String ? (String) effort : null);
             }
             case OLLAMA: {
                 OllamaChatRequestParameters.Builder builder = OllamaChatRequestParameters.builder().modelName(model)
