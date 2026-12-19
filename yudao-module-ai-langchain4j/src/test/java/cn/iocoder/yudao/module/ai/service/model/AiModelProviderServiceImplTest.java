@@ -12,13 +12,23 @@ import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelProviderMapper;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactory;
+import com.google.common.collect.ImmutableMap;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.exception.HttpException;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Map;
 
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,12 +40,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link AiModelProviderServiceImpl} 的单元测试：变更平台时复核模型的思考配置、连通测试失败的提示
+ * {@link AiModelProviderServiceImpl} 的单元测试：变更平台时复核模型的思考配置、连通测试的模型选择与提示
  *
  * @author 芋道源码
  */
@@ -88,7 +100,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testTestModelProvider_failHintModelTest() {
+    public void testTestModelProvider_failHintModelLabel() {
         // mock 数据：需要自行部署模型的平台，未添加模型时创建客户端失败
         mockProvider(AiPlatformEnum.AZURE);
         when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any()))
@@ -96,18 +108,105 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
-        // 断言：不回传原文，提示改为在模型管理中测试具体模型
+        // 断言：不回传原文，提示带上本次使用的平台默认模型
         assertFalse(result.getConnectable());
         assertNull(result.getHttpCode());
         assertTrue(result.getMessage().contains("IllegalArgumentException"), result.getMessage());
-        assertTrue(result.getMessage().contains("在模型管理中测试具体模型"), result.getMessage());
+        assertTrue(result.getMessage().contains("以及平台默认模型是否可用"), result.getMessage());
         assertFalse(result.getMessage().contains(API_KEY));
     }
 
+    @Test
+    public void testTestModelProvider_platformDefaultModel() {
+        // mock 数据：没有启用的对话模型；供应商配置了请求 Header
+        Map<String, String> headers = ImmutableMap.of("X-App", "yudao", "X-Session", "{session}");
+        mockProvider(AiPlatformEnum.OPENAI, headers);
+        StreamingChatModel chatModel = mockChatModel(headers);
+
+        // 调用
+        AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+        // 断言：用供应商自己的密钥、Header 创建客户端，无会话；提示使用平台默认模型
+        assertTrue(result.getConnectable());
+        assertEquals(200, result.getHttpCode());
+        assertEquals("连通正常：对话调用成功（平台默认模型）", result.getMessage());
+        // 断言：按供应商查询启用的对话模型，没有时不指定模型
+        verify(modelMapper).selectFirstByProviderIdAndTypeAndStatus(eq(PROVIDER_ID),
+                eq(AiModelTypeEnum.CHAT.getType()), eq(CommonStatusEnum.ENABLE.getStatus()));
+        ChatRequest request = captureChatRequest(chatModel);
+        assertEquals("hi", ((UserMessage) request.messages().get(0)).singleText());
+        assertNull(request.parameters().modelName());
+    }
+
+    @Test
+    public void testTestModelProvider_enabledChatModel() {
+        // mock 数据：供应商下启用的对话模型
+        mockProvider(AiPlatformEnum.OPENAI, null);
+        mockEnabledChatModel("gpt-4o-mini");
+        StreamingChatModel chatModel = mockChatModel(null);
+
+        // 调用
+        AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+        // 断言：提示带上实际使用的模型；请求参数带上型号
+        assertTrue(result.getConnectable());
+        assertEquals("连通正常：对话调用成功（模型(gpt-4o-mini)）", result.getMessage());
+        assertEquals("gpt-4o-mini", captureChatRequest(chatModel).parameters().modelName());
+    }
+
+    @Test
+    public void testTestModelProvider_enabledChatModelFail() {
+        // mock 数据：供应商下启用的对话模型，调用返回 HTTP 404
+        mockProvider(AiPlatformEnum.OPENAI, null);
+        mockEnabledChatModel("gpt-not-exists");
+        StreamingChatModel chatModel = mock(StreamingChatModel.class);
+        when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, null, null, null)).thenReturn(chatModel);
+        doAnswer(invocation -> {
+            StreamingChatResponseHandler handler = invocation.getArgument(1);
+            handler.onError(new HttpException(404, "model not found, key " + API_KEY));
+            return null;
+        }).when(chatModel).chat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
+
+        // 调用
+        AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+        // 断言：不回传原文，提示带上实际使用的模型
+        assertFalse(result.getConnectable());
+        assertEquals(404, result.getHttpCode());
+        assertEquals("调用失败：HTTP 404，请检查服务地址、Header，以及模型(gpt-not-exists)是否可用", result.getMessage());
+    }
+
     private void mockProvider(AiPlatformEnum platform) {
+        mockProvider(platform, null);
+    }
+
+    private void mockProvider(AiPlatformEnum platform, Map<String, String> headers) {
         when(modelProviderMapper.selectById(PROVIDER_ID)).thenReturn(new AiModelProviderDO().setId(PROVIDER_ID)
-                .setName("供应商").setPlatform(platform.getPlatform()).setApiKey(API_KEY)
+                .setName("供应商").setPlatform(platform.getPlatform()).setApiKey(API_KEY).setHeaders(headers)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()));
+    }
+
+    private void mockEnabledChatModel(String model) {
+        when(modelMapper.selectFirstByProviderIdAndTypeAndStatus(eq(PROVIDER_ID), eq(AiModelTypeEnum.CHAT.getType()),
+                eq(CommonStatusEnum.ENABLE.getStatus()))).thenReturn(new AiModelDO().setProviderId(PROVIDER_ID)
+                .setModel(model).setType(AiModelTypeEnum.CHAT.getType()).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+    }
+
+    /**
+     * 模拟 OpenAI 供应商的对话客户端：正常完成一次响应
+     */
+    private StreamingChatModel mockChatModel(Map<String, String> headers) {
+        StreamingChatModel chatModel = mock(StreamingChatModel.class);
+        when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, null, headers, null)).thenReturn(chatModel);
+        doAnswer(invocation -> {
+            StreamingChatResponseHandler handler = invocation.getArgument(1);
+            handler.onCompleteResponse(ChatResponse.builder().aiMessage(AiMessage.from("hello")).build());
+            return null;
+        }).when(chatModel).chat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
+        return chatModel;
+    }
+
+    private static ChatRequest captureChatRequest(StreamingChatModel chatModel) {
+        ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatModel).chat(captor.capture(), any(StreamingChatResponseHandler.class));
+        return captor.getValue();
     }
 
     private static AiModelProviderSaveReqVO buildSaveReqVO(AiPlatformEnum platform) {

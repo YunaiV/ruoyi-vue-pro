@@ -4,6 +4,7 @@ import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import io.agentscope.core.model.transport.HttpTransportException;
 import io.agentscope.core.model.ModelHttpException;
 import io.agentscope.core.model.Model;
+import io.agentscope.core.model.GenerateOptions;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
@@ -33,6 +34,7 @@ import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelProviderMapper;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactory;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactoryImpl;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import jakarta.annotation.Resource;
@@ -55,6 +57,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 
 /**
@@ -92,11 +95,6 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
      * 连通测试：发送的最小对话文本
      */
     private static final String CONNECT_TEST_TEXT = "hi";
-    /**
-     * 连通测试失败时的模型提示：连通测试使用平台默认模型，需要自行部署的模型没有默认值
-     */
-    private static final String CONNECT_FAIL_MODEL_HINT = "；连通测试使用平台默认模型，需要自行部署模型的平台（如 Azure、Ollama）"
-            + "请添加模型后，在模型管理中测试具体模型";
 
     @Resource
     private AiModelProviderMapper modelProviderMapper;
@@ -122,15 +120,13 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     public void updateModelProvider(AiModelProviderSaveReqVO updateReqVO) {
         // 1.1 校验存在
         AiModelProviderDO provider = validateModelProviderExists(updateReqVO.getId());
-        // 1.2 平台变化时，校验其下模型的配置适用于新平台
-        boolean platformChanged = ObjUtil.notEqual(provider.getPlatform(), updateReqVO.getPlatform());
-        if (platformChanged) {
-            validateModelListMatchPlatform(provider.getId(), updateReqVO.getPlatform());
-        }
-
-        // 2. 更新：可空字段（地址、请求头、备注、头像）传 null 表示清空
         AiModelProviderDO updateObj = BeanUtils.toBean(updateReqVO, AiModelProviderDO.class)
                 .setHeaders(AiCommonUtils.normalizeHeaders(updateReqVO.getHeaders()));
+        // 1.2 平台、或连接配置变化使思考参数的发送路由变化时，校验其下模型的配置适用于新配置
+        boolean platformChanged = ObjUtil.notEqual(provider.getPlatform(), updateReqVO.getPlatform());
+        validateModelListMatchPlatform(provider, updateObj, platformChanged);
+
+        // 2. 更新：可空字段（地址、请求头、备注、头像）传 null 表示清空
         modelProviderMapper.updateForSave(updateObj);
 
         // 3. 平台变化时，同步到其下的模型：模型的平台随供应商
@@ -140,22 +136,47 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     }
 
     /**
-     * 校验供应商下的模型适用于变更后的平台：模型的平台随供应商变更，思考参数按平台的路由发送，
+     * 校验供应商下的模型适用于变更后的配置：模型的平台随供应商变更，思考参数按平台的路由发送，
      * 按保存模型时的同一规则复核已配置的思考档位，不适用时拒绝变更，由管理员先调整或清空该模型的思考配置
      *
-     * @param providerId 供应商编号
-     * @param platform   变更后的平台
+     * 1. 平台变化：复核
+     * 2. 平台不变，地址、密钥、请求 Header 变化：OpenAI Responses 路由变化时复核（见 AiModelFactoryImpl#isProviderResponsesRoute），
+     *    例如中转地址改为官方端点；路由不变时不复核
+     * 3. 其它字段变化：不复核
+     *
+     * @param provider        变更前的供应商
+     * @param updateObj       变更后的供应商，请求 Header 已规范化
+     * @param platformChanged 平台是否变化
      */
-    private void validateModelListMatchPlatform(Long providerId, String platform) {
-        for (AiModelDO model : modelMapper.selectListByProviderId(providerId)) {
-            if (!AiReasoningUtils.isReasoningConfigured(model)) {
-                continue;
-            }
-            AiPlatformEnum platformEnum = AiPlatformEnum.validatePlatform(platform);
+    private void validateModelListMatchPlatform(AiModelProviderDO provider, AiModelProviderDO updateObj,
+                                                boolean platformChanged) {
+        // 1. 平台、连接配置都没有变化，或没有配置思考的模型：不复核
+        if (!platformChanged && ObjUtil.equals(provider.getUrl(), updateObj.getUrl())
+                && ObjUtil.equals(provider.getApiKey(), updateObj.getApiKey())
+                && ObjUtil.equals(provider.getHeaders(), updateObj.getHeaders())) {
+            return;
+        }
+        List<AiModelDO> models = filterList(modelMapper.selectListByProviderId(provider.getId()),
+                model -> AiReasoningUtils.isReasoningConfigured(model));
+        if (CollUtil.isEmpty(models)) {
+            return;
+        }
+        // 2. 平台不变时，只在 Responses 路由变化时复核
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(updateObj.getPlatform());
+        boolean responsesRoute = AiModelFactoryImpl.isProviderResponsesRoute(platform, updateObj.getApiKey(),
+                updateObj.getUrl(), updateObj.getHeaders());
+        if (!platformChanged && responsesRoute == AiModelFactoryImpl.isProviderResponsesRoute(platform,
+                provider.getApiKey(), provider.getUrl(), provider.getHeaders())) {
+            return;
+        }
+        // 3. 按变更后的平台与路由复核
+        for (AiModelDO model : models) {
             try {
-                AiReasoningUtils.validateReasoningConfig(platformEnum, platformEnum, model.getType(), model.getReasoningConfig());
+                AiReasoningUtils.validateReasoningConfig(platform, platform, model.getType(), model.getReasoningConfig(),
+                        responsesRoute);
             } catch (ServiceException ex) {
-                throw exception(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE, model.getName(), platform, ex.getMessage());
+                throw exception(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE, model.getName(), updateObj.getPlatform(),
+                        ex.getMessage());
             }
         }
     }
@@ -236,19 +257,28 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
             resolveProviderUrl(provider);
         }
 
-        // 2. 用供应商自己的配置创建对话客户端，不指定模型（使用平台默认模型），真实调用一次
+        // 2. 选择模型：优先该供应商下启用的对话模型，没有时为 null，使用平台默认模型
+        AiModelDO model = modelMapper.selectFirstByProviderIdAndTypeAndStatus(id,
+                AiModelTypeEnum.CHAT.getType(), CommonStatusEnum.ENABLE.getStatus());
+        String modelName = model != null ? model.getModel() : null;
+        String modelLabel = modelName != null ? "模型(" + modelName + ")" : "平台默认模型";
+
+        // 3. 用供应商自己的配置创建对话客户端，真实调用一次
         long startTime = System.currentTimeMillis();
         try {
             Model chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
                     provider.getHeaders(), null);
-            AiChatUtils.call(chatModel, Collections.singletonList(AiChatUtils.buildUserMsg(CONNECT_TEST_TEXT)), null);
-            return buildConnectResult(true, HttpStatus.HTTP_OK, "连通正常：对话调用成功（平台默认模型）", startTime);
+            // 选定模型时，按平台构建 GenerateOptions 带上型号；未选定时不带 GenerateOptions，与原有行为一致
+            GenerateOptions options = modelName != null
+                    ? AiChatUtils.buildGenerateOptions(platform, modelName, null, null) : null;
+            AiChatUtils.call(chatModel, Collections.singletonList(AiChatUtils.buildUserMsg(CONNECT_TEST_TEXT)), options);
+            return buildConnectResult(true, HttpStatus.HTTP_OK, "连通正常：对话调用成功（" + modelLabel + "）", startTime);
         } catch (RuntimeException ex) {
-            // 3. 失败：不回传异常原文，避免带出密钥、Header、上游响应
+            // 4. 失败：不回传异常原文，避免带出密钥、Header、上游响应
             Integer httpCode = getHttpCode(ex);
-            log.warn("[testModelProvider][供应商({}) 平台({}) 连通测试失败，httpCode({}) 异常({})]",
-                    id, platform.getPlatform(), httpCode, ex.getClass().getName());
-            return buildConnectResult(false, httpCode, buildConnectFailMessage(ex, httpCode), startTime);
+            log.warn("[testModelProvider][供应商({}) 平台({}) 模型({}) 连通测试失败，httpCode({}) 异常({})]",
+                    id, platform.getPlatform(), modelName, httpCode, ex.getClass().getName());
+            return buildConnectResult(false, httpCode, buildConnectFailMessage(ex, httpCode, modelLabel), startTime);
         }
     }
 
@@ -343,10 +373,11 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     }
 
     /**
-     * 连通测试失败的说明：业务异常是本系统的提示，可直接返回；其它只给出状态码或异常类型，不回传原文，
-     * 并提示需要自行部署模型的平台改用模型级的测试
+     * 连通测试失败的说明：业务异常是本系统的提示，可直接返回；其它只给出状态码或异常类型，不回传原文
+     *
+     * @param modelLabel 本次使用的模型说明：「模型(xxx)」或「平台默认模型」
      */
-    private static String buildConnectFailMessage(RuntimeException ex, Integer httpCode) {
+    private static String buildConnectFailMessage(RuntimeException ex, Integer httpCode, String modelLabel) {
         if (ex instanceof ServiceException) {
             return "连通失败：" + ex.getMessage();
         }
@@ -354,9 +385,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
             return "认证失败：HTTP " + httpCode + "，请检查 API 密钥";
         }
         if (httpCode != null) {
-            return "调用失败：HTTP " + httpCode + "，请检查服务地址、Header" + CONNECT_FAIL_MODEL_HINT;
+            return "调用失败：HTTP " + httpCode + "，请检查服务地址、Header，以及" + modelLabel + "是否可用";
         }
-        return "调用失败（" + ex.getClass().getSimpleName() + "），请检查服务地址、密钥、Header" + CONNECT_FAIL_MODEL_HINT;
+        return "调用失败（" + ex.getClass().getSimpleName() + "），请检查服务地址、密钥、Header，以及" + modelLabel + "是否可用";
     }
 
     /**
