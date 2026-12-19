@@ -10142,13 +10142,11 @@ INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (790, N'会员经验记录查询', N'member:experience-record:query', 3, 11, 412, N'', N'', N'', N'', 0, N'1', N'1', N'1', N'1', N'2024-04-24 20:02:51', N'1', N'2026-08-14 01:49:42', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (791, N'AI Agent 平台（SpringAI）', N'', 1, 400, 0, N'/ai', N'tabler:ai', N'', N'', 0, N'1', N'1', N'1', N'1', N'2024-05-07 15:07:56', N'1', N'2026-11-29 15:48:17', N'0')
+INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (791, N'AI Agent 平台', N'', 1, 400, 0, N'/ai', N'tabler:ai', N'', N'', 0, N'1', N'1', N'1', N'1', N'2024-05-07 15:07:56', N'1', N'2026-11-29 15:48:17', N'0')
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (792, N'Agent 会话', N'', 2, 20, 791, N'session', N'ep:chat-dot-round', N'ai/session/my/index', N'AiSession', 0, N'1', N'1', N'1', N'1', N'2024-05-07 15:09:14', N'1', N'2026-11-29 16:02:51', N'0')
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (793, N'Agent 控制台', N'', 1, 90, 791, N'console', N'ep:setting', N'', N'', 0, N'1', N'1', N'1', N'1', N'2024-05-09 22:39:09', N'1', N'2026-11-28 09:42:54', N'0')
-GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (794, N'模型供应商', N'', 2, 90, 793, N'model-provider', N'ep:key', N'ai/model/provider/index', N'AiModelProvider', 1, N'0', N'1', N'1', N'', N'2024-05-09 14:52:56', N'1', N'2026-11-29 16:02:51', N'0')
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (795, N'模型供应商查询', N'ai:model-provider:query', 3, 5, 800, N'', N'', N'', N'', 0, N'1', N'1', N'1', N'', N'2024-05-09 14:52:56', N'1', N'2026-11-29 15:48:17', N'0')
 GO
@@ -15361,19 +15359,11 @@ INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25400, N'Agent 配置', N'', 2, 30, 791, N'agent', N'fa-solid:robot', N'ai/agent/my/index', N'AiAgentConfig', 0, N'1', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25401, N'Agent 广场', N'', 2, 2, 791, N'agent-plaza', N'ep:shop', N'ai/agent/plaza/index', N'AiAgentPlaza', 1, N'0', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
-GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25402, N'Skills 配置', N'', 2, 40, 791, N'skill', N'ep:magic-stick', N'ai/skill/my/index', N'AiSkillConfig', 0, N'1', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
-GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25403, N'技能广场', N'', 2, 4, 791, N'skill-plaza', N'ep:present', N'ai/skill/plaza/index', N'AiSkillPlaza', 1, N'0', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25404, N'MCP 配置', N'', 2, 50, 791, N'mcp', N'ep:connection', N'ai/mcp/my/index', N'AiMcpConfig', 0, N'1', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
 GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25405, N'MCP 广场', N'', 2, 6, 791, N'mcp-plaza', N'ep:grid', N'ai/mcp/plaza/index', N'AiMcpPlaza', 1, N'0', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
-GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25406, N'我的知识库', N'', 2, 7, 791, N'my-knowledge', N'ep:notebook', N'ai/knowledge/my/index', N'AiKnowledgeMy', 1, N'0', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
-GO
-INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25407, N'知识库广场', N'', 2, 8, 791, N'knowledge-plaza', N'ep:collection', N'ai/knowledge/plaza/index', N'AiKnowledgePlaza', 1, N'0', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
 GO
 INSERT INTO system_menu (id, name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted) VALUES (25410, N'Agent 配置管理', N'', 2, 10, 793, N'agent/manager', N'fa-solid:robot', N'ai/agent/manager/index', N'AiAgent', 0, N'1', N'1', N'1', N'1', N'2026-11-22 15:39:08', N'1', N'2026-11-29 16:02:51', N'0')
 GO
