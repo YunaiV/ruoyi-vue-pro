@@ -1,12 +1,8 @@
 package cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow;
 
-import lombok.RequiredArgsConstructor;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.AbstractAiDelegateChatModel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.chat.prompt.Prompt;
-import reactor.core.publisher.Flux;
 
 /**
  * 硅基流动 {@link ChatModel} 实现类
@@ -16,32 +12,15 @@ import reactor.core.publisher.Flux;
  * @author fansili
  */
 @Slf4j
-@RequiredArgsConstructor
-public class SiliconFlowChatModel implements ChatModel {
+public class SiliconFlowChatModel extends AbstractAiDelegateChatModel {
 
     /**
      * 对话接口路径：地址为 {@link SiliconFlowApiConstants#DEFAULT_BASE_URL}，不带 /v1
      */
     public static final String COMPLETE_PATH = "/v1/chat/completions";
 
-    /**
-     * 兼容 OpenAI 接口，进行复用
-     */
-    private final ChatModel openAiChatModel;
-
-    @Override
-    public ChatResponse call(Prompt prompt) {
-        return openAiChatModel.call(prompt);
-    }
-
-    @Override
-    public Flux<ChatResponse> stream(Prompt prompt) {
-        return openAiChatModel.stream(prompt);
-    }
-
-    @Override
-    public ChatOptions getOptions() {
-        return openAiChatModel.getOptions();
+    public SiliconFlowChatModel(ChatModel openAiChatModel) {
+        super(openAiChatModel);
     }
 
 }

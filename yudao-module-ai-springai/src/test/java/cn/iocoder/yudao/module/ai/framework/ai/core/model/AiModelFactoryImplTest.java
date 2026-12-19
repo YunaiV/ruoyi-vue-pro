@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.asr.tongyi.TongYiTranscripti
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.deepseek.DeepSeekTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.doubao.DouBaoTextToSpeechModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.hunyuan.HunYuanChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.moonshot.MoonshotChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiDelegateChatModel;
@@ -1086,6 +1087,27 @@ public class AiModelFactoryImplTest {
         assertEquals(1, toolCalls.get());
         assertEquals(2, requests.size());
         assertTrue(requests.get(1).json().get("messages").toString().contains("tool:probe"));
+    }
+
+    // ========== DeepSeek 兼容平台 ==========
+
+    @Test
+    public void testHunYuanChat_customBaseUrl() {
+        // 准备参数：混元复用 DeepSeek 客户端，使用自定义地址
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.TENCENT, "hunyuan-key", baseUrl);
+
+        // 调用：同步、流式
+        assertEquals("ok", model.call(new Prompt(new UserMessage("同步"))).getResult().getOutput().getText());
+        assertEquals("ok", content(model.stream(new Prompt(new UserMessage("流式")))
+                .collectList().block(Duration.ofSeconds(30))));
+        // 断言：请求发往自定义地址的对话路径，带 API Key 和默认模型
+        assertInstanceOf(HunYuanChatModel.class, model);
+        assertEquals(2, requests.size());
+        for (Request request : requests) {
+            assertEquals(HunYuanChatModel.COMPLETE_PATH, request.path());
+            assertEquals("Bearer hunyuan-key", request.authorization());
+            assertEquals(HunYuanChatModel.MODEL_DEFAULT, request.json().get("model").asText());
+        }
     }
 
     // ========== DeepSeek 族的思考参数 ==========
