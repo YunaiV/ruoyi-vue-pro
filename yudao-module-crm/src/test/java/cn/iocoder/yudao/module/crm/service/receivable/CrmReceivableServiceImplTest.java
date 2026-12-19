@@ -321,16 +321,48 @@ public class CrmReceivableServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateReceivable_approved() {
         // 准备参数
         CrmReceivableSaveReqVO reqVO = new CrmReceivableSaveReqVO().setId(RECEIVABLE_ID).setPrice(new BigDecimal("300"));
-        // mock 方法（回款已审批通过；合同总金额 1000，已有的回款就是它自己）
-        CrmReceivableDO receivable = buildReceivable(RECEIVABLE_ID, "300", CrmAuditStatusEnum.APPROVE);
-        when(receivableMapper.selectById(RECEIVABLE_ID)).thenReturn(receivable);
-        mockContract(CrmAuditStatusEnum.APPROVE);
-        mockContractReceivables(receivable);
+        // mock 方法（回款已审批通过）
+        when(receivableMapper.selectById(RECEIVABLE_ID))
+                .thenReturn(buildReceivable(RECEIVABLE_ID, "300", CrmAuditStatusEnum.APPROVE));
 
-        // 调用，并断言异常：只有草稿、审批中可以编辑
+        // 调用，并断言异常：只有草稿可以编辑
         assertServiceException(() -> receivableService.updateReceivable(reqVO), RECEIVABLE_UPDATE_FAIL_EDITING_PROHIBITED);
         // 断言：未更新
         verify(receivableMapper, never()).updateById(any(CrmReceivableDO.class));
+    }
+
+    @Test
+    public void testUpdateReceivable_process() {
+        // 准备参数
+        CrmReceivableSaveReqVO reqVO = new CrmReceivableSaveReqVO().setId(RECEIVABLE_ID).setPrice(new BigDecimal("300"));
+        // mock 方法（回款审批中）
+        when(receivableMapper.selectById(RECEIVABLE_ID))
+                .thenReturn(buildReceivable(RECEIVABLE_ID, "300", CrmAuditStatusEnum.PROCESS));
+
+        // 调用，并断言异常：只有草稿可以编辑
+        assertServiceException(() -> receivableService.updateReceivable(reqVO), RECEIVABLE_UPDATE_FAIL_EDITING_PROHIBITED);
+        // 断言：未更新
+        verify(receivableMapper, never()).updateById(any(CrmReceivableDO.class));
+    }
+
+    @Test
+    public void testUpdateReceivable_draft() {
+        // 准备参数
+        CrmReceivableSaveReqVO reqVO = new CrmReceivableSaveReqVO().setId(RECEIVABLE_ID).setPrice(new BigDecimal("500"));
+        // mock 方法（回款是草稿；合同总金额 1000，审批中、审批通过的回款共 300）
+        when(receivableMapper.selectById(RECEIVABLE_ID))
+                .thenReturn(buildReceivable(RECEIVABLE_ID, "300", CrmAuditStatusEnum.DRAFT));
+        mockContract(CrmAuditStatusEnum.APPROVE);
+        mockContractReceivables(buildReceivable(1L, "300", CrmAuditStatusEnum.APPROVE));
+
+        // 调用
+        receivableService.updateReceivable(reqVO);
+        // 断言：更新金额，负责人、合同保持原值
+        verify(receivableMapper).updateById(argThat((CrmReceivableDO receivable) ->
+                Objects.equals(receivable.getId(), RECEIVABLE_ID)
+                        && new BigDecimal("500").compareTo(receivable.getPrice()) == 0
+                        && Objects.equals(receivable.getOwnerUserId(), OWNER_USER_ID)
+                        && Objects.equals(receivable.getContractId(), CONTRACT_ID)));
     }
 
     @Test
