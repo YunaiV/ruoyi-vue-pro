@@ -584,7 +584,7 @@ public class AiModelServiceImpl implements AiModelService {
 
         // 创建或获取向量库：内部使用对应的向量模型
         return modelFactory.getOrCreateVectorStore(model.getId(), platform, provider.getApiKey(), provider.getUrl(),
-                provider.getHeaders(), model.getModel());
+                provider.getHeaders(), model.getModel(), metadataFields);
     }
 
     @Override

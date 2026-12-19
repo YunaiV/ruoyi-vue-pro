@@ -2084,7 +2084,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     public static void validateImageInputSupported(AiModelDO model, List<String> attachmentUrls) {
         // TODO @yunai：【LangChain4j / Ollama】图片输入（F-11 一级）未支持，带图片的提问在发送时拒绝：
         //  1. 缺少的行为：Ollama 的对话模型无法接收图片附件
-        //  2. 已知原因：本制品按 URL 直传图片，不下载、不转 Base64；LangChain4j 1.25.0 的 OllamaStreamingChatModel 只接受图片内容
+        //  2. 已知原因：本制品按 URL 直传图片，不下载、不转 Base64；LangChain4j 的 OllamaStreamingChatModel 只接受图片内容
         //  （ImageUtils#base64Image 遇到 URL 抛 UnsupportedFeatureException），Ollama 的 /api/chat 与 OpenAI 兼容接口也只收 Base64 图片
         //  3. 后续验证方向：确认是否允许由服务端读取图片并转 Base64（需要限制来源地址与大小），或 Ollama、LangChain4j 后续版本是否支持图片 URL
         if (!AiPlatformEnum.OLLAMA.getPlatform().equals(model.getPlatform())

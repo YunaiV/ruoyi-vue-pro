@@ -10,10 +10,25 @@ import dev.langchain4j.model.image.ImageModel;
 import dev.langchain4j.model.openai.OpenAiImageModel;
 import java.io.File;
 import cn.hutool.core.io.FileUtil;
+import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties.Knowledge.VectorStoreType;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiLazyEmbeddingStore;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiMilvusEmbeddingStore;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiRedisEmbeddingStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.LangChain4jVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleEmbeddingStore;
+import dev.langchain4j.store.embedding.qdrant.QdrantEmbeddingStore;
+import io.milvus.client.MilvusServiceClient;
+import io.milvus.param.ConnectParam;
+import io.milvus.param.R;
+import io.milvus.param.collection.HasCollectionParam;
+import io.qdrant.client.QdrantClient;
+import io.qdrant.client.QdrantGrpcClient;
+import io.qdrant.client.grpc.Collections.Distance;
+import io.qdrant.client.grpc.Collections.VectorParams;
+import lombok.SneakyThrows;
+import redis.clients.jedis.JedisPooled;
 import dev.langchain4j.http.client.HttpClientBuilder;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
@@ -91,9 +106,12 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.Future;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_PROVIDER_HEADERS_NOT_SUPPORTED;
@@ -198,6 +216,19 @@ public class AiModelFactoryImpl implements AiModelFactory {
     private final Cache<String, OpenAiImageModel> openAiImageModelCache = CacheBuilder.newBuilder()
             .maximumSize(100).expireAfterAccess(Duration.ofMinutes(30)).build();
 
+    /**
+     * 知识库的向量存储配置
+     */
+    private final YudaoAiProperties.Knowledge.VectorStore vectorStoreProperties;
+
+    public AiModelFactoryImpl() {
+        this(new YudaoAiProperties.Knowledge.VectorStore());
+    }
+
+    public AiModelFactoryImpl(YudaoAiProperties.Knowledge.VectorStore vectorStoreProperties) {
+        this.vectorStoreProperties = vectorStoreProperties;
+    }
+
     @Override
     public StreamingChatModel getOrCreateChatModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
                                                    Map<String, String> rawHeaders, Long sessionId) {
@@ -235,6 +266,17 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 .forEach(entry -> canonical.append(entry.getKey().toLowerCase(Locale.ROOT)).append(':')
                         .append(entry.getValue()).append('\n'));
         return "headers-" + DigestUtil.sha256Hex(canonical.toString());
+    }
+
+    /**
+     * 凭据的缓存指纹：取 SHA-256，缓存键里不出现用户名、密码、密钥原文；凭据变化后重新创建客户端
+     */
+    private static String buildCredentialFingerprint(String... credentials) {
+        StringBuilder canonical = new StringBuilder();
+        for (String credential : credentials) {
+            canonical.append(StrUtil.nullToEmpty(credential)).append('\n');
+        }
+        return "credential-" + DigestUtil.sha256Hex(canonical.toString());
     }
 
     /**
@@ -493,9 +535,19 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     @Override
     public AiVectorStore getOrCreateVectorStore(Long modelId, AiPlatformEnum platform, String apiKey, String url,
-                                                Map<String, String> headers, String model) {
+                                                Map<String, String> headers, String model,
+                                                Map<String, Class<?>> metadataFields) {
         EmbeddingModel embeddingModel = getOrCreateEmbeddingModel(platform, apiKey, url, headers, model);
-        // 注意：内存向量索引仅适合本地测试使用，生产建议换成 Qdrant、Milvus 等向量库
+        // 情况一：外部向量库，每个向量模型一个集合，按模型编号、平台、型号命名，不含密钥等配置
+        VectorStoreType type = vectorStoreProperties.getType();
+        if (type != VectorStoreType.SIMPLE) {
+            String name = buildVectorStoreName(vectorStoreProperties.getCollectionPrefix(), modelId, platform, model);
+            Set<String> filterFields = metadataFields != null ? new LinkedHashSet<>(metadataFields.keySet())
+                    : Collections.<String>emptySet();
+            return new LangChain4jVectorStore(embeddingModel, getOrCreateExternalEmbeddingStore(type, name, filterFields));
+        }
+
+        // 情况二：本地文件。注意：内存向量索引仅适合本地测试使用，生产建议使用外部向量库
         // 1. 本地文件按模型编号、平台、型号命名，不含密钥等配置：不同模型互不覆盖，更换密钥、地址后仍读写同一份数据
         String directory = FileUtil.getUserHomePath() + "/vector_store";
         String modelName = StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_");
@@ -504,6 +556,107 @@ public class AiModelFactoryImpl implements AiModelFactory {
         AiSimpleVectorIndex index = Singleton.get(buildClientCacheKey(AiSimpleVectorIndex.class, file.getAbsolutePath()),
                 (Func0<AiSimpleVectorIndex>) () -> new AiSimpleVectorIndex(file));
         return new LangChain4jVectorStore(embeddingModel, new AiSimpleEmbeddingStore(index));
+    }
+
+    /**
+     * 构建外部向量库的集合名：{前缀}_{模型编号}_{平台}_{型号}，非字母数字替换为下划线并转小写，兼容 Qdrant、Milvus、Redis 的命名限制
+     */
+    static String buildVectorStoreName(String prefix, Long modelId, AiPlatformEnum platform, String model) {
+        return StrUtil.format("{}_{}_{}_{}", prefix, modelId, platform.getPlatform(), StrUtil.nullToEmpty(model))
+                .replaceAll("[^A-Za-z0-9_]", "_").toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 构建 Qdrant 客户端的缓存键：地址、端口、是否 TLS 与 API Key 指纹，不含密钥原文
+     */
+    static String buildQdrantClientCacheKey(YudaoAiProperties.Knowledge.VectorStore.Qdrant config) {
+        return buildClientCacheKey(QdrantClient.class, config.getHost(), config.getPort(),
+                config.getUseTls(), buildCredentialFingerprint(config.getApiKey()));
+    }
+
+    /**
+     * 获得外部向量库的向量存储：集合在首次写入时按向量维度创建
+     *
+     * 先获得按连接配置复用的客户端，再获得按客户端、集合名、可过滤字段复用的向量存储；两次缓存调用不嵌套，
+     * 避免 Hutool {@link Singleton} 在同一个 ConcurrentHashMap 里递归 computeIfAbsent（Recursive update）
+     *
+     * Qdrant 使用 LangChain4j 官方的 {@link QdrantEmbeddingStore}，Milvus 使用基于官方实现、写入改为 upsert 的
+     * {@link AiMilvusEmbeddingStore}，Redis 使用 {@link AiRedisEmbeddingStore}
+     */
+    @SuppressWarnings("EnhancedSwitchMigration")
+    private AiLazyEmbeddingStore getOrCreateExternalEmbeddingStore(VectorStoreType type, String name, Set<String> filterFields) {
+        // 可过滤字段排序后参与缓存键：Redis 按它创建 TAG 字段
+        String storeKeySuffix = name + "_" + StrUtil.join(",", new TreeSet<>(filterFields));
+        switch (type) {
+            case REDIS: {
+                YudaoAiProperties.Knowledge.VectorStore.Redis config = vectorStoreProperties.getRedis();
+                String clientKey = buildClientCacheKey(JedisPooled.class, config.getHost(), config.getPort(),
+                        buildCredentialFingerprint(config.getUsername(), config.getPassword()));
+                JedisPooled jedis = Singleton.get(clientKey, (Func0<JedisPooled>) () -> new JedisPooled(
+                        config.getHost(), config.getPort(), StrUtil.emptyToNull(config.getUsername()),
+                        StrUtil.emptyToNull(config.getPassword())));
+                return Singleton.get(buildClientCacheKey(AiLazyEmbeddingStore.class, clientKey, storeKeySuffix),
+                        (Func0<AiLazyEmbeddingStore>) () -> new AiLazyEmbeddingStore(
+                                () -> AiRedisEmbeddingStore.exists(jedis, name),
+                                dimension -> new AiRedisEmbeddingStore(jedis, name, filterFields, dimension)));
+            }
+            case QDRANT: {
+                YudaoAiProperties.Knowledge.VectorStore.Qdrant config = vectorStoreProperties.getQdrant();
+                String clientKey = buildQdrantClientCacheKey(config);
+                QdrantClient client = Singleton.get(clientKey, (Func0<QdrantClient>) () -> {
+                    // 不做创建时的版本兼容检查：避免启动时访问网络，连接问题在首次读写时报错
+                    QdrantGrpcClient.Builder builder = QdrantGrpcClient.newBuilder(config.getHost(), config.getPort(),
+                            Boolean.TRUE.equals(config.getUseTls()), false);
+                    if (StrUtil.isNotEmpty(config.getApiKey())) {
+                        builder.withApiKey(config.getApiKey());
+                    }
+                    return new QdrantClient(builder.build());
+                });
+                return Singleton.get(buildClientCacheKey(AiLazyEmbeddingStore.class, clientKey, storeKeySuffix),
+                        (Func0<AiLazyEmbeddingStore>) () -> new AiLazyEmbeddingStore(
+                                () -> await(client.collectionExistsAsync(name)), dimension -> {
+                            if (dimension != null) {
+                                await(client.createCollectionAsync(name, VectorParams.newBuilder()
+                                        .setDistance(Distance.Cosine).setSize(dimension).build()));
+                            }
+                            // 文本存在 payload 的 doc_content，与 Spring AI 的 QdrantVectorStore 一致
+                            return QdrantEmbeddingStore.builder().client(client).collectionName(name)
+                                    .payloadTextKey("doc_content").build();
+                        }));
+            }
+            case MILVUS: {
+                YudaoAiProperties.Knowledge.VectorStore.Milvus config = vectorStoreProperties.getMilvus();
+                String clientKey = buildClientCacheKey(MilvusServiceClient.class, config.getHost(), config.getPort(),
+                        config.getDatabaseName(), buildCredentialFingerprint(config.getUsername(), config.getPassword()));
+                MilvusServiceClient client = Singleton.get(clientKey, (Func0<MilvusServiceClient>) () -> {
+                    ConnectParam.Builder builder = ConnectParam.newBuilder().withHost(config.getHost())
+                            .withPort(config.getPort()).withDatabaseName(config.getDatabaseName());
+                    if (StrUtil.isNotEmpty(config.getUsername())) {
+                        builder.withAuthorization(config.getUsername(), StrUtil.nullToEmpty(config.getPassword()));
+                    }
+                    return new MilvusServiceClient(builder.build());
+                });
+                return Singleton.get(buildClientCacheKey(AiLazyEmbeddingStore.class, clientKey, storeKeySuffix),
+                        (Func0<AiLazyEmbeddingStore>) () -> new AiLazyEmbeddingStore(
+                                () -> hasMilvusCollection(client, name),
+                                dimension -> new AiMilvusEmbeddingStore(client, name, dimension)));
+            }
+            default:
+                throw new IllegalArgumentException(StrUtil.format("未知向量存储类型({})", type));
+        }
+    }
+
+    private static boolean hasMilvusCollection(MilvusServiceClient client, String name) {
+        R<Boolean> response = client.hasCollection(HasCollectionParam.newBuilder().withCollectionName(name).build());
+        if (response.getStatus() != R.Status.Success.getCode()) {
+            throw new IllegalStateException(StrUtil.format("查询 Milvus 集合({}) 失败", name), response.getException());
+        }
+        return Boolean.TRUE.equals(response.getData());
+    }
+
+    @SneakyThrows
+    private static <T> T await(Future<T> future) {
+        return future.get();
     }
 
     @Override

@@ -184,16 +184,19 @@ public interface AiModelFactory {
      * 基于指定配置，获得向量库：使用对应的向量模型做向量化
      *
      * 如果不存在，则进行创建。每个向量模型一个向量库，不同模型的向量维度不同，不能混在一起
+     * 存储由 yudao.ai.knowledge.vector-store 配置：默认本地文件，可选 Redis Stack、Qdrant、Milvus
      *
-     * @param modelId  模型编号：本地持久化按它隔离，密钥等配置变化后仍使用同一份数据
-     * @param platform 平台
-     * @param apiKey   API KEY，可以包含 Spring 占位符
-     * @param url      API URL
-     * @param headers  供应商的请求 Header，可为 null；值可以包含 Spring 占位符
-     * @param model    模型标识
+     * @param modelId        模型编号：持久化按它隔离，密钥等配置变化后仍使用同一份数据
+     * @param platform       平台
+     * @param apiKey         API KEY，可以包含 Spring 占位符
+     * @param url            API URL
+     * @param headers        供应商的请求 Header，可为 null；值可以包含 Spring 占位符
+     * @param model          模型标识
+     * @param metadataFields 需要过滤的元数据字段，可为 null；Redis 创建索引时声明为 TAG 字段
      * @return 向量库
      */
     AiVectorStore getOrCreateVectorStore(Long modelId, AiPlatformEnum platform, String apiKey, String url,
-                                         Map<String, String> headers, String model);
+                                         Map<String, String> headers, String model,
+                                         Map<String, Class<?>> metadataFields);
 
 }

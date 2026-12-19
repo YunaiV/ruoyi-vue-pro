@@ -820,6 +820,11 @@ public class YudaoAiProperties {
          */
         @Valid
         private Elasticsearch elasticsearch = new Elasticsearch();
+        /**
+         * 向量存储：默认本地文件，可选 Redis Stack、Qdrant、Milvus
+         */
+        @Valid
+        private VectorStore vectorStore = new VectorStore();
 
         @Data
         public static class Docling {
@@ -944,6 +949,124 @@ public class YudaoAiProperties {
             @NotNull(message = "Elasticsearch 副本数不能为空")
             @Min(value = 0, message = "Elasticsearch 副本数不能小于 0")
             private Integer replicas = 0;
+
+        }
+
+        /**
+         * 向量存储
+         *
+         * 每个向量模型一个集合（Redis 为索引），名称为 {collectionPrefix}_{模型编号}_{平台}_{型号}，非字母数字替换为下划线：
+         * 不同模型、不同维度的向量互不混用。检索按元数据等值过滤，由向量库在服务端执行
+         */
+        @Data
+        public static class VectorStore {
+
+            /**
+             * 类型；默认 SIMPLE，即本地文件（~/vector_store），仅适合本地测试、小数据量
+             */
+            @NotNull(message = "向量存储类型不能为空")
+            private VectorStoreType type = VectorStoreType.SIMPLE;
+            /**
+             * 集合（索引）名前缀
+             */
+            @NotEmpty(message = "向量存储集合名前缀不能为空")
+            private String collectionPrefix = "yudao_ai_knowledge";
+
+            /**
+             * Redis Stack（需要 RediSearch 模块）
+             */
+            @Valid
+            private Redis redis = new Redis();
+            /**
+             * Qdrant，使用 gRPC 端口
+             */
+            @Valid
+            private Qdrant qdrant = new Qdrant();
+            /**
+             * Milvus
+             */
+            @Valid
+            private Milvus milvus = new Milvus();
+
+            @Data
+            public static class Redis {
+
+                @NotEmpty(message = "Redis 向量存储地址不能为空")
+                private String host = "localhost";
+                @NotNull(message = "Redis 向量存储端口不能为空")
+                private Integer port = 6379;
+                /**
+                 * 用户名，可空
+                 */
+                private String username;
+                /**
+                 * 密码，可空
+                 */
+                private String password;
+
+            }
+
+            @Data
+            public static class Qdrant {
+
+                @NotEmpty(message = "Qdrant 地址不能为空")
+                private String host = "localhost";
+                /**
+                 * gRPC 端口
+                 */
+                @NotNull(message = "Qdrant 端口不能为空")
+                private Integer port = 6334;
+                /**
+                 * API Key，可空
+                 */
+                private String apiKey;
+                /**
+                 * 是否使用 TLS
+                 */
+                private Boolean useTls = false;
+
+            }
+
+            @Data
+            public static class Milvus {
+
+                @NotEmpty(message = "Milvus 地址不能为空")
+                private String host = "localhost";
+                @NotNull(message = "Milvus 端口不能为空")
+                private Integer port = 19530;
+                /**
+                 * 用户名，可空；开启鉴权时填写
+                 */
+                private String username;
+                /**
+                 * 密码，可空
+                 */
+                private String password;
+                /**
+                 * 数据库名
+                 */
+                @NotEmpty(message = "Milvus 数据库名不能为空")
+                private String databaseName = "default";
+
+            }
+
+        }
+
+        /**
+         * 向量存储类型
+         */
+        public enum VectorStoreType {
+
+            /**
+             * 本地文件
+             */
+            SIMPLE,
+            /**
+             * Redis Stack
+             */
+            REDIS,
+            QDRANT,
+            MILVUS
 
         }
 
