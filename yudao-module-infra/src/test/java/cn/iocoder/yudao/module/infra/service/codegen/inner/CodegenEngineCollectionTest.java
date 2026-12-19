@@ -452,7 +452,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 assertTrue(data.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
                 assertFalse(data.contains("getDictOptions("));
                 assertTrue(data.contains("from '@vben/hooks';"));
-                data.lines().filter(line -> line.contains("from '@vben/hooks'")).forEach(line -> {
+                StrUtil.split(data, '\n').stream().filter(line -> line.contains("from '@vben/hooks'")).forEach(line -> {
                     for (String dictMethod : new String[]{"getBoolDictOptions", "getIntDictOptions", "getStringDictOptions"}) {
                         if (line.contains(dictMethod)) {
                             assertTrue(StrUtil.count(data, dictMethod) > 1, "未使用的导入：" + dictMethod);
