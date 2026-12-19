@@ -78,9 +78,16 @@ public class FilePathUtils {
         if (StrUtil.startWithAny(path, StrUtil.SLASH, "\\")) {
             return false;
         }
-        // 不能包含反斜杠或空字符，避免绕过不同系统的路径解析
-        if (StrUtil.contains(path, "\\") || path.indexOf('\0') >= 0) {
+        // 不能包含反斜杠，避免绕过不同系统的路径解析
+        if (StrUtil.contains(path, "\\")) {
             return false;
+        }
+        // 不能包含 ISO 控制字符（\0、\r、\n、\t 等）：路径最终会拼进 FTP 等协议的控制命令，
+        // 换行会被服务端当成一条新命令；而 Paths#get 只在 Windows 上拒绝控制字符，Linux 上会放行
+        for (int i = 0; i < path.length(); i++) {
+            if (Character.isISOControl(path.charAt(i))) {
+                return false;
+            }
         }
         // 不能是 Windows 盘符路径，例如 C:/test.jpg
         if (path.length() >= 2 && Character.isLetter(path.charAt(0)) && path.charAt(1) == ':') {
