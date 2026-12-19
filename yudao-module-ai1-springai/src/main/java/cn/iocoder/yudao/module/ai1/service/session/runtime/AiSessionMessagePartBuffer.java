@@ -479,40 +479,4 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         return copy;
     }
 
-<<<<<<< HEAD
-=======
-    /**
-     * 深拷贝提问：经 JSON 往返，题目、选项、回答都不与原对象共享
-     */
-    private static AiSessionMessageDO.Ask copyAsk(AiSessionMessageDO.Ask ask) {
-        return ask != null ? JsonUtils.parseObject(JsonUtils.toJsonString(ask), AiSessionMessageDO.Ask.class) : null;
-    }
-
-    /**
-     * 拷贝子 Agent 信息
-     */
-    private static AiSessionMessageDO.SubAgent copySubAgent(AiSessionMessageDO.SubAgent subAgent) {
-        return subAgent != null ? BeanUtils.toBean(subAgent, AiSessionMessageDO.SubAgent.class) : null;
-    }
-
-    /**
-     * 拷贝子 Agent 通知
-     */
-    private static AiSessionMessageDO.Notice copyNotice(AiSessionMessageDO.Notice notice) {
-        return notice != null ? BeanUtils.toBean(notice, AiSessionMessageDO.Notice.class) : null;
-    }
-
-    /**
-     * 深拷贝任务清单
-     */
-    private static List<AiSessionMessageDO.Todo> copyTodos(List<AiSessionMessageDO.Todo> todos) {
-        if (todos == null) {
-            return null;
-        }
-        List<AiSessionMessageDO.Todo> result = new ArrayList<>(todos.size());
-        todos.forEach(todo -> result.add(new AiSessionMessageDO.Todo(todo.getContent(), todo.getActiveForm(), todo.getStatus())));
-        return result;
-    }
-
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 }

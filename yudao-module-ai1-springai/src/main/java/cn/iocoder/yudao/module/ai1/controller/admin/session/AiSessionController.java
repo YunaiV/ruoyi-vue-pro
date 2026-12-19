@@ -53,21 +53,13 @@ public class AiSessionController {
     // ==================== 我的 ====================
 
     @PostMapping("/create-my")
-<<<<<<< HEAD
-    @Operation(summary = "创建【我的】会话")
-=======
     @Operation(summary = "新增【我的】会话", description = "可一并保存选择的模型、联网搜索、思考档位")
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     public CommonResult<Long> createSessionMy(@Valid @RequestBody AiSessionCreateMyReqVO createReqVO) {
         return success(sessionService.createSessionMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/update-my")
-<<<<<<< HEAD
-    @Operation(summary = "修改【我的】会话", description = "修改标题、置顶")
-=======
     @Operation(summary = "更新【我的】会话", description = "更新标题、置顶、联网搜索、思考档位；字段为空时不修改")
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     public CommonResult<Boolean> updateSessionMy(@Valid @RequestBody AiSessionUpdateMyReqVO updateReqVO) {
         sessionService.updateSessionMy(getLoginUserId(), updateReqVO);
         return success(true);

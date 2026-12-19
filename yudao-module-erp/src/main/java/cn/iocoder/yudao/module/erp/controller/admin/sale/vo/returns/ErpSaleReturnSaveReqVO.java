@@ -1,11 +1,7 @@
 package cn.iocoder.yudao.module.erp.controller.admin.sale.vo.returns;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-<<<<<<< HEAD
-=======
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
+import javax.validation.Valid;
 import lombok.Data;
 
 import javax.validation.constraints.NotNull;

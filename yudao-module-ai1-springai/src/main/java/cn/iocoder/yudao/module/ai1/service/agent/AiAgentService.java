@@ -126,11 +126,7 @@ public interface AiAgentService {
     PageResult<AiAgentDO> getAgentPage(AiAgentPageReqVO pageReqVO);
 
     /**
-<<<<<<< HEAD
-     * 获得 Agent 精简列表（控制台筛选使用）：同租户全部 Agent，含私有、关闭的；只包含编号、名称、头像
-=======
      * 查询 Agent 列表（控制台筛选使用）：同租户全部 Agent，含私有、关闭的
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      *
      * @param status 状态，为空时不过滤
      * @return Agent 列表
@@ -203,75 +199,7 @@ public interface AiAgentService {
     List<AiAgentDO> getAgentListByMcpIds(Collection<Long> mcpIds);
 
     /**
-<<<<<<< HEAD
      * 获得引用指定知识库的 Agent 列表
-=======
-     * 查询引用指定工具的 Agent 数量
-     *
-     * @param toolIds 工具编号集合
-     * @return Agent 数量；集合为空时为 0
-     */
-    Long getAgentCountByToolIds(Collection<Long> toolIds);
-
-    /**
-     * 查询引用指定工具的 Agent 列表
-     *
-     * @param toolIds 工具编号集合
-     * @return Agent 列表；集合为空时为空列表
-     */
-    List<AiAgentDO> getAgentListByToolIds(Collection<Long> toolIds);
-
-    /**
-     * 查询引用指定工作流的 Agent 数量
-     *
-     * @param workflowIds 工作流编号集合
-     * @return Agent 数量；集合为空时为 0
-     */
-    Long getAgentCountByWorkflowIds(Collection<Long> workflowIds);
-
-    /**
-     * 查询绑定指定沙箱配置的 Agent 数量
-     *
-     * @param sandboxConfigId 沙箱配置编号
-     * @return Agent 数量
-     */
-    Long getAgentCountBySandboxConfigId(Long sandboxConfigId);
-
-    /**
-     * 查询选用指定敏感词配置的 Agent 数量
-     *
-     * @param sensitiveWordConfigId 敏感词配置编号
-     * @return Agent 数量
-     */
-    Long getAgentCountBySensitiveWordConfigId(Long sensitiveWordConfigId);
-
-    /**
-     * 查询选用指定 Hook 的 Agent 数量
-     *
-     * @param hookIds Hook 编号集合
-     * @return Agent 数量；集合为空时为 0
-     */
-    Long getAgentCountByHookIds(Collection<Long> hookIds);
-
-    /**
-     * 查询选用指定 Hook 的 Agent 列表
-     *
-     * @param hookIds Hook 编号集合
-     * @return Agent 列表；集合为空时为空列表
-     */
-    List<AiAgentDO> getAgentListByHookIds(Collection<Long> hookIds);
-
-    /**
-     * 查询绑定指定沙箱配置的 Agent 列表
-     *
-     * @param sandboxConfigIds 沙箱配置编号集合
-     * @return Agent 列表；集合为空时为空列表
-     */
-    List<AiAgentDO> getAgentListBySandboxConfigIds(Collection<Long> sandboxConfigIds);
-
-    /**
-     * 查询引用指定知识库的 Agent 列表
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      *
      * @param knowledgeIds 知识库编号集合
      * @return Agent 列表；集合为空时为空列表

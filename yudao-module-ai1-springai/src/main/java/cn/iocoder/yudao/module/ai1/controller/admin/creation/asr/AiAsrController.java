@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -47,13 +48,8 @@ public class AiAsrController {
     }
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】识别记录分页")
-    public CommonResult<PageResult<AiAsrRespVO>> getAsrMyPage(@Valid PageParam pageReqVO) {
-=======
     @Operation(summary = "查询【我的】识别记录分页")
     public CommonResult<PageResult<AiAsrRespVO>> getAsrMyPage(@Validated PageParam pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiAsrDO> pageResult = asrService.getAsrMyPage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiAsrRespVO.class));
     }

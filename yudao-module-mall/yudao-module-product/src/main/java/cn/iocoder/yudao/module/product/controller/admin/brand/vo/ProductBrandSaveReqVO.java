@@ -1,19 +1,10 @@
 package cn.iocoder.yudao.module.product.controller.admin.brand.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 
-<<<<<<< HEAD:yudao-module-mall/yudao-module-product/src/main/java/cn/iocoder/yudao/module/product/controller/admin/brand/vo/ProductBrandBaseVO.java
-import javax.validation.constraints.NotNull;
-
-/**
-* 商品品牌 Base VO，提供给添加、修改、详细的子 VO 使用
-* 如果子 VO 存在差异的字段，请不要添加到这里，影响 Swagger 文档生成
-*/
-=======
 @Schema(description = "管理后台 - 商品品牌新增/修改 Request VO")
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937:yudao-module-mall/yudao-module-product/src/main/java/cn/iocoder/yudao/module/product/controller/admin/brand/vo/ProductBrandSaveReqVO.java
 @Data
 public class ProductBrandSaveReqVO {
 

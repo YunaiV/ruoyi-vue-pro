@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolExecutionException;
 import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.core.tool.builtin.TodoTools;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

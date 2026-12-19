@@ -64,13 +64,8 @@ public class AiOcrController {
     }
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
     @Operation(summary = "获得【我的】识别记录分页")
     public CommonResult<PageResult<AiOcrRespVO>> getOcrMyPage(@Valid PageParam pageReqVO) {
-=======
-    @Operation(summary = "查询【我的】识别记录分页")
-    public CommonResult<PageResult<AiOcrRespVO>> getOcrMyPage(@Validated PageParam pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiOcrDO> pageResult = ocrService.getOcrMyPage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiOcrRespVO.class));
     }

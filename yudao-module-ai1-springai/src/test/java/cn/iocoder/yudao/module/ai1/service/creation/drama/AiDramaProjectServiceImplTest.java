@@ -446,13 +446,8 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
     public void testRecomposeProject_otherScriptVersion() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID).setComposeStatus(AiDramaStatusEnum.FAIL.getStatus()));
         when(scriptService.getScriptByProjectId(PROJECT_ID)).thenReturn(new AiDramaScriptDO().setId(2L).setProjectId(PROJECT_ID));
-<<<<<<< HEAD
-        // 准备：2 个已完成的镜头，其中 1 个属于历史剧本版本
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
-=======
         // mock 方法：2 个已完成的镜头，其中 1 个属于历史剧本版本
         when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
                 storyboard(1L, AiDramaStatusEnum.SUCCESS.getStatus()).setScriptId(1L),
                 storyboard(2L, AiDramaStatusEnum.SUCCESS.getStatus()).setScriptId(2L)));
 

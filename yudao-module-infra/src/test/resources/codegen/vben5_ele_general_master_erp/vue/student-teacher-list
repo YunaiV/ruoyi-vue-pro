@@ -110,37 +110,6 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id!);
 }
 
-<<<<<<< HEAD
-  const loading = ref(true) // 列表的加载中
-  const list = ref<StudentTeacher[]>([]) // 列表的数据
-  const total = ref(0) // 列表的总页数
-  const queryParams = reactive({
-      pageNo: 1,
-      pageSize: 10,
-})
-/** 刷新子表 */
-async function handleRefresh() {
-  loading.value = true
-  try {
-    if (!props.studentId) {
-      // 主表为空时，清空旧数据
-      list.value = [];
-      total.value = 0;
-      return;
-    }
-              const data = await getStudentTeacherPage({
-          ...queryParams,
-          studentId: props.studentId,
-        })
-        list.value = data.list
-        total.value = data.total
-  } finally {
-    loading.value = false
-  }
-}
-
-=======
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 /** 随主表的关联字段加载学生班主任，主表为空时清空旧数据 */
 watch(
     () => props.studentId,

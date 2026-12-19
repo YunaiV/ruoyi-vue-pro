@@ -810,7 +810,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         HistoricTaskInstanceQuery historicTaskQuery = mockHistoricTaskQuery();
         HistoricTaskInstance historicTask = mock(HistoricTaskInstance.class);
         lenient().when(historicTask.getTaskDefinitionKey()).thenReturn(taskDefinitionKey);
-        when(historicTaskQuery.singleResult()).thenReturn(historicTask);
+        doReturn(historicTask).when(historicTaskQuery).singleResult();
         return historicTask;
     }
 

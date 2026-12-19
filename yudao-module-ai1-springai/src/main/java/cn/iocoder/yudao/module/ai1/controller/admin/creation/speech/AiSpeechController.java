@@ -56,13 +56,8 @@ public class AiSpeechController {
     }
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】语音分页")
-    public CommonResult<PageResult<AiSpeechRespVO>> getSpeechMyPage(@Valid PageParam pageReqVO) {
-=======
     @Operation(summary = "查询【我的】语音分页")
     public CommonResult<PageResult<AiSpeechRespVO>> getSpeechMyPage(@Validated PageParam pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiSpeechDO> pageResult = speechService.getSpeechMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(convertList(pageResult.getList(), this::buildSpeech), pageResult.getTotal()));
     }

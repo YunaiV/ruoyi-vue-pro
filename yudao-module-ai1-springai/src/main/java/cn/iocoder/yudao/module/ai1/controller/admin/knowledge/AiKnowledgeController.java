@@ -57,13 +57,8 @@ public class AiKnowledgeController {
     // ========== 我的知识库 ==========
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】知识库分页")
-    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMyPage(@Valid AiKnowledgePageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询【我的】知识库分页")
     public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMyPage(@Validated AiKnowledgePageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         pageReqVO.setUserId(getLoginUserId());
         pageReqVO.setPublicStatus(null);
         return success(buildKnowledgePage(knowledgeService.getKnowledgePage(pageReqVO), false));
@@ -108,13 +103,8 @@ public class AiKnowledgeController {
     // ========== 市场 ==========
 
     @GetMapping("/market-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得知识库市场分页", description = "同租户、已公开且启用的知识库；只返回摘要，不含文档、分段")
-    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMarketPage(@Valid AiKnowledgePageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询知识库市场分页", description = "同租户、已公开且启用的知识库；只返回摘要，不含文档、分段")
     public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMarketPage(@Validated AiKnowledgePageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiKnowledgeDO> pageResult = knowledgeService.getKnowledgePage(pageReqVO.setUserId(null)
                 .setPublicStatus(true).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         if (CollUtil.isEmpty(pageResult.getList())) {

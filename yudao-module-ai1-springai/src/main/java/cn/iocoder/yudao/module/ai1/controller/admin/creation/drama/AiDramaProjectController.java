@@ -28,6 +28,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -77,13 +78,8 @@ public class AiDramaProjectController {
     }
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】项目分页")
-    public CommonResult<PageResult<AiDramaProjectRespVO>> getProjectMyPage(@Valid AiDramaProjectMyPageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询【我的】项目分页")
     public CommonResult<PageResult<AiDramaProjectRespVO>> getProjectMyPage(@Validated AiDramaProjectMyPageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiDramaProjectDO> pageResult = projectService.getProjectMyPage(getLoginUserId(), pageReqVO);
         List<AiDramaProjectRespVO> list = buildProjectList(pageResult.getList());
         list.forEach(project -> project.setPublicStatus(null)); // 公开状态只由管理员在管理页维护，个人端不返回
@@ -110,13 +106,8 @@ public class AiDramaProjectController {
     // ================ 短剧市场 ================
 
     @GetMapping("/market-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得短剧市场分页", description = "同租户已公开、成片已完成的项目")
-    public CommonResult<PageResult<AiDramaPublicRespVO>> getProjectMarketPage(@Valid AiDramaProjectPublicPageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询短剧市场分页", description = "同租户已公开、成片已完成的项目")
     public CommonResult<PageResult<AiDramaPublicRespVO>> getProjectMarketPage(@Validated AiDramaProjectPublicPageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiDramaProjectDO> pageResult = projectService.getProjectPublicPage(pageReqVO);
         return success(new PageResult<>(buildPublicList(pageResult.getList()), pageResult.getTotal()));
     }

@@ -53,25 +53,15 @@ public class AiAgentController {
     // ========== 我的 Agent ==========
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】Agent 分页")
-    public CommonResult<PageResult<AiAgentRespVO>> getAgentMyPage(@Valid AiAgentPageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询【我的】Agent 分页")
     public CommonResult<PageResult<AiAgentRespVO>> getAgentMyPage(@Validated AiAgentPageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         pageReqVO.setUserId(getLoginUserId());
         return success(buildAgentPage(agentService.getAgentPage(pageReqVO)));
     }
 
     @GetMapping("/get-my")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】Agent", description = "自己创建的 Agent、市场中已公开的 Agent；拥有 ai1:agent:update 权限时可见租户内全部 Agent。"
-            + "他人的 Agent 不返回系统指令，拥有 ai1:agent:update 权限时除外")
-=======
     @Operation(summary = "查询【我的】Agent", description = "自己创建的 Agent、市场中已公开的 Agent；拥有 ai1:agent:update 权限时可见租户内全部 Agent。"
             + "他人的 Agent 不返回系统指令，拥有 ai1:agent:update 权限时除外；他人的 Agent 一律不返回 A2A 配置")
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiAgentRespVO> getAgentMy(@RequestParam("id") Long id) {
         Long userId = getLoginUserId();
@@ -115,13 +105,8 @@ public class AiAgentController {
     }
 
     @GetMapping("/market-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得 Agent 市场分页", description = "只包含已公开且启用的 Agent；不返回系统指令")
-    public CommonResult<PageResult<AiAgentRespVO>> getAgentMarketPage(@Valid AiAgentPageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询 Agent 市场分页", description = "只包含已公开且启用的 Agent；不返回系统指令")
     public CommonResult<PageResult<AiAgentRespVO>> getAgentMarketPage(@Validated AiAgentPageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiAgentRespVO> pageResult = buildAgentPage(agentService.getAgentPage(pageReqVO.setUserId(null)
                 .setPublicStatus(true).setStatus(CommonStatusEnum.ENABLE.getStatus())));
         pageResult.getList().forEach(agent -> agent.setSystemPrompt(null));

@@ -21,11 +21,7 @@ public class AiMindMapRespVO {
     @Schema(description = "生成的思维导图内容")
     private String generatedContent;
 
-<<<<<<< HEAD
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
-=======
     @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "DEEPSEEK")
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     private String platform;
 
     @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-3.5-turbo-0125")

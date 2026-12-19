@@ -652,7 +652,7 @@ public class BpmTaskSignFlowableTest extends BaseFlowableUnitTest {
         BpmCommentServiceImpl commentServiceImpl = new BpmCommentServiceImpl();
         ReflectionTestUtils.setField(commentServiceImpl, "taskService", flowableTaskService);
         doAnswer(delegatesTo(commentServiceImpl)).when(commentService)
-                .createComment(anyString(), anyString(), any(), any(Object[].class));
+                .createComment(anyString(), anyString(), any(), any()); // Mockito 4：any() 匹配全部可变参数；any(Object[].class) 只匹配单个数组元素
     }
 
     private Comment getComment(String taskId, BpmCommentTypeEnum type) {

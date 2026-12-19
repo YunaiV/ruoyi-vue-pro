@@ -25,12 +25,8 @@ import cn.iocoder.yudao.module.ai1.service.channel.AiChannelService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
 import com.google.common.collect.ImmutableMap;
-<<<<<<< HEAD
 import javax.annotation.Resource;
-=======
-import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskRejectedException;

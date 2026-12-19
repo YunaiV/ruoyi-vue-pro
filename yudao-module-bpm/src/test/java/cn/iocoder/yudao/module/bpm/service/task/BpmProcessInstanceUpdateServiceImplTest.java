@@ -494,7 +494,7 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
         when(runtimeService.createExecutionQuery()).thenReturn(executionQuery);
         Execution execution = mock(Execution.class);
         when(execution.getProcessInstanceId()).thenReturn("parent-process-instance-1");
-        when(executionQuery.singleResult()).thenReturn(execution);
+        doReturn(execution).when(executionQuery).singleResult();
         ProcessInstance parentProcessInstance = mock(ProcessInstance.class);
         lenient().when(parentProcessInstance.getId()).thenReturn("parent-process-instance-1");
         when(parentProcessInstance.getProcessInstanceId()).thenReturn("parent-process-instance-1");

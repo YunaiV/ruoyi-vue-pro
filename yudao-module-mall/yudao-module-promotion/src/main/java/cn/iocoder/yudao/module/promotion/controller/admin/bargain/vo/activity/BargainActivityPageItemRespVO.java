@@ -3,10 +3,6 @@ package cn.iocoder.yudao.module.promotion.controller.admin.bargain.vo.activity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-<<<<<<< HEAD
-import javax.validation.constraints.NotNull;
-=======
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 砍价活动的分页项 Response VO")

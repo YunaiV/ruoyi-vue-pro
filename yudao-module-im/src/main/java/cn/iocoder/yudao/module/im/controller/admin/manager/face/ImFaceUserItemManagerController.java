@@ -17,12 +17,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-<<<<<<< HEAD
 import javax.annotation.Resource;
 import javax.validation.Valid;
-import java.util.List;
-=======
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;

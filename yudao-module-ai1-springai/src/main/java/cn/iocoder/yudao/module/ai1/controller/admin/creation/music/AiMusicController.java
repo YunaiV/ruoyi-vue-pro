@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -77,25 +78,15 @@ public class AiMusicController {
     // ================ 我的作品、音乐市场 ================
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】音乐分页")
-    public CommonResult<PageResult<AiMusicRespVO>> getMusicMyPage(@Valid PageParam pageReqVO) {
-=======
     @Operation(summary = "查询【我的】音乐分页")
     public CommonResult<PageResult<AiMusicRespVO>> getMusicMyPage(@Validated PageParam pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiMusicDO> pageResult = musicService.getMusicMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildMusicList(pageResult.getList(), false), pageResult.getTotal()));
     }
 
     @GetMapping("/market-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得音乐市场分页", description = "同租户已公开、已完成的音乐")
-    public CommonResult<PageResult<AiMusicRespVO>> getMusicMarketPage(@Valid AiMusicPublicPageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询音乐市场分页", description = "同租户已公开、已完成的音乐")
     public CommonResult<PageResult<AiMusicRespVO>> getMusicMarketPage(@Validated AiMusicPublicPageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiMusicDO> pageResult = musicService.getMusicPublicPage(pageReqVO);
         return success(new PageResult<>(buildMusicList(pageResult.getList(), false), pageResult.getTotal()));
     }

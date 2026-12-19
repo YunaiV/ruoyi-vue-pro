@@ -3,21 +3,12 @@ package cn.iocoder.yudao.module.pay.controller.admin.app.vo;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 import org.hibernate.validator.constraints.URL;
 
-<<<<<<< HEAD:yudao-module-pay/src/main/java/cn/iocoder/yudao/module/pay/controller/admin/app/vo/PayAppBaseVO.java
-import javax.validation.constraints.*;
-
-/**
-* 支付应用信息 Base VO，提供给添加、修改、详细的子 VO 使用
-* 如果子 VO 存在差异的字段，请不要添加到这里，影响 Swagger 文档生成
-*/
-=======
 @Schema(description = "管理后台 - 支付应用信息创建/修改 Request VO")
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937:yudao-module-pay/src/main/java/cn/iocoder/yudao/module/pay/controller/admin/app/vo/PayAppSaveReqVO.java
 @Data
 public class PayAppSaveReqVO {
 

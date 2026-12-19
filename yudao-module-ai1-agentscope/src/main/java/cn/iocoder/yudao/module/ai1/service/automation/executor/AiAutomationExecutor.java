@@ -16,12 +16,8 @@ import cn.iocoder.yudao.module.ai1.service.channel.AiChannelService;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.alibaba.ttl.TtlRunnable;
 import com.google.common.annotations.VisibleForTesting;
-<<<<<<< HEAD
+import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
-=======
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.Resource;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Lazy;

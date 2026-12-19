@@ -17,13 +17,8 @@ public class AiImageRespVO {
     @Schema(description = "用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long userId;
 
-<<<<<<< HEAD
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
-    private String platform;  // 参见 AiPlatformEnum 枚举
-=======
     @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "SILICONFLOW")
     private String platform;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 
     @Schema(description = "生成方式，参见 AiImageModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer mode;

@@ -419,11 +419,7 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         assertEquals("1", parentTask.getOwner());
         BpmProcessPrintDataRespVO printData = BpmProcessInstanceConvert.INSTANCE.buildProcessInstancePrintData(processInstance,
                 processDefinitionServiceImpl.getProcessDefinitionInfo(processInstance.getProcessDefinitionId()), finishedTasks,
-<<<<<<< HEAD
-                ImmutableMap.of(1L, new AdminUserRespDTO().setId(1L).setNickname("用户1")), new UserSimpleBaseVO());
-=======
-                Map.of(1L, new AdminUserRespDTO().setId(1L).setNickname("用户1")), new UserSimpleRespVO());
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
+                ImmutableMap.of(1L, new AdminUserRespDTO().setId(1L).setNickname("用户1")), new UserSimpleRespVO());
         Map<String, String> descriptions = printData.getTasks().stream().collect(Collectors.toMap(
                 BpmProcessPrintDataRespVO.Task::getId, BpmProcessPrintDataRespVO.Task::getDescription));
         assertTrue(descriptions.get(taskB1.getId()).startsWith("用户1 / 审批 B1 / "));

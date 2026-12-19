@@ -2,15 +2,11 @@ package cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activi
 
 import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.product.CombinationProductSaveReqVO;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
-<<<<<<< HEAD:yudao-module-mall/yudao-module-promotion/src/main/java/cn/iocoder/yudao/module/promotion/controller/admin/combination/vo/activity/CombinationActivityBaseVO.java
-import javax.validation.constraints.NotNull;
-=======
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937:yudao-module-mall/yudao-module-promotion/src/main/java/cn/iocoder/yudao/module/promotion/controller/admin/combination/vo/activity/CombinationActivitySaveReqVO.java
 import java.time.LocalDateTime;
 import java.util.List;
 

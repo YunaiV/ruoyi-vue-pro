@@ -124,18 +124,6 @@ public interface AiMusicService {
     AiMusicDO getMusic(Long id);
 
     /**
-<<<<<<< HEAD
-=======
-     * 查询同一次中转任务的音乐列表：生成成功后拆分为每首一行，共享 provider_id、task_id
-     *
-     * @param providerId 提交时绑定的模型供应商编号
-     * @param taskId 中转任务编号
-     * @return 音乐列表，按编号升序
-     */
-    List<AiMusicDO> getMusicListByTask(Long providerId, String taskId);
-
-    /**
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      * 更新音乐
      *
      * @param updateReqVO 更新信息

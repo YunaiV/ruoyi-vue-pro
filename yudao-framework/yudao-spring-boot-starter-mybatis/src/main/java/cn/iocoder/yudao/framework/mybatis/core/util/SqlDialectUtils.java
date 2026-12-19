@@ -716,7 +716,7 @@ public class SqlDialectUtils {
     }
 
     /**
-     * H2：规则同 Oracle，整体格式使用 H2 专用的 {@link #H2_LONG_ARRAY_PATTERN}，按 LOCATE 匹配 ,元素,
+     * H2：规则同 Oracle，整体格式使用 H2 专用的 {@link #H2_LONG_ARRAY_PATTERN}，与 Oracle 相同按 INSTR 匹配 ,元素,
      *
      * @param column 代码中固定的 JSON 数组列名
      * @return 包含 {0} 占位符的 SQL 条件片段
@@ -725,8 +725,8 @@ public class SqlDialectUtils {
         String text = "REPLACE(REPLACE(REPLACE(" + column + ", CHR(9), ' '), CHR(10), ' '), CHR(13), ' ')";
         return "(REGEXP_LIKE(" + text + ", '" + H2_LONG_ARRAY_PATTERN + "')"
                 + " AND NOT REGEXP_LIKE(" + column + ", '" + LONG_OVERFLOW_PATTERN + "')"
-                + " AND LOCATE(',' || COALESCE(CAST(CAST({0} AS BIGINT) AS VARCHAR), 'null') || ',',"
-                + " REPLACE(REPLACE(REPLACE(" + text + ", ' ', ''), '[', ','), ']', ',')) > 0)";
+                + " AND INSTR(REPLACE(REPLACE(REPLACE(" + text + ", ' ', ''), '[', ','), ']', ','),"
+                + " ',' || COALESCE(CAST(CAST({0} AS BIGINT) AS VARCHAR), 'null') || ',') > 0)";
     }
 
     /**

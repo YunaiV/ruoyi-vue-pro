@@ -878,11 +878,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
      * 获得剧本的分镜：按场次排序
      */
     private List<AiDramaStoryboardDO> getScriptStoryboardList(Long projectId, Long scriptId) {
-<<<<<<< HEAD
-        return filterList(storyboardService.getStoryboardList(projectId), item -> Objects.equals(item.getScriptId(), scriptId));
-=======
         return filterList(storyboardService.getStoryboardListByProjectId(projectId), item -> ObjUtil.equals(item.getScriptId(), scriptId));
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     }
 
     /**

@@ -1,13 +1,9 @@
 package cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 
-<<<<<<< HEAD:yudao-module-mall/yudao-module-promotion/src/main/java/cn/iocoder/yudao/module/promotion/controller/admin/diy/vo/page/DiyPageBaseVO.java
-import javax.validation.constraints.NotNull;
-=======
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937:yudao-module-mall/yudao-module-promotion/src/main/java/cn/iocoder/yudao/module/promotion/controller/admin/diy/vo/page/DiyPageSaveReqVO.java
 import java.util.List;
 
 @Schema(description = "管理后台 - 装修页面创建/修改 Request VO")

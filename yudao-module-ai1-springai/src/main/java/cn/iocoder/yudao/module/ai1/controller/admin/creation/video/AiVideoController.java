@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -56,25 +57,15 @@ public class AiVideoController {
     // ================ 我的作品、公开作品 ================
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】视频分页")
-    public CommonResult<PageResult<AiVideoRespVO>> getVideoMyPage(@Valid AiVideoMyPageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询【我的】视频分页")
     public CommonResult<PageResult<AiVideoRespVO>> getVideoMyPage(@Validated AiVideoMyPageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiVideoDO> pageResult = videoService.getVideoMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), false), pageResult.getTotal()));
     }
 
     @GetMapping("/market-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得视频市场分页", description = "同租户已公开、已完成的视频")
-    public CommonResult<PageResult<AiVideoRespVO>> getVideoMarketPage(@Valid AiVideoPublicPageReqVO pageReqVO) {
-=======
     @Operation(summary = "查询视频市场分页", description = "同租户已公开、已完成的视频")
     public CommonResult<PageResult<AiVideoRespVO>> getVideoMarketPage(@Validated AiVideoPublicPageReqVO pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiVideoDO> pageResult = videoService.getVideoPublicPage(pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), false), pageResult.getTotal()));
     }

@@ -16,11 +16,6 @@ import cn.iocoder.yudao.module.trade.service.order.TradeOrderUpdateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-<<<<<<< HEAD
-=======
-import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;

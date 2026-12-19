@@ -10,6 +10,9 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.drama.AiDramaStoryboa
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * AI 短剧项目 Service 接口
@@ -132,9 +135,6 @@ public interface AiDramaProjectService {
     List<AiDramaProjectDO> getProjectList(Collection<Long> ids);
 
     /**
-<<<<<<< HEAD
-     * 获得用户的项目列表
-=======
      * 查询项目 Map
      *
      * @param ids 编号
@@ -146,7 +146,6 @@ public interface AiDramaProjectService {
 
     /**
      * 查询用户的项目列表
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      *
      * @param userId 用户编号
      * @return 项目列表

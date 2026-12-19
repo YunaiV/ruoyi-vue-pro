@@ -418,9 +418,9 @@ public class SqlDialectUtilsTest {
         assertEquals("(REGEXP_LIKE(REPLACE(REPLACE(REPLACE(t.label_ids, CHR(9), ' '), CHR(10), ' '), CHR(13), ' '), '"
                         + SqlDialectUtils.H2_LONG_ARRAY_PATTERN + "')"
                         + " AND NOT REGEXP_LIKE(t.label_ids, '" + SqlDialectUtils.LONG_OVERFLOW_PATTERN + "')"
-                        + " AND LOCATE(',' || COALESCE(CAST(CAST({0} AS BIGINT) AS VARCHAR), 'null') || ',',"
-                        + " REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(t.label_ids, CHR(9), ' '), CHR(10), ' '), CHR(13), ' '),"
-                        + " ' ', ''), '[', ','), ']', ',')) > 0)",
+                        + " AND INSTR(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(t.label_ids, CHR(9), ' '), CHR(10), ' '), CHR(13), ' '),"
+                        + " ' ', ''), '[', ','), ']', ','),"
+                        + " ',' || COALESCE(CAST(CAST({0} AS BIGINT) AS VARCHAR), 'null') || ',') > 0)",
                 h2);
         assertFalse(h2.contains(SqlDialectUtils.ORACLE_LONG_ARRAY_PATTERN), h2);
     }

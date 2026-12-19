@@ -7,10 +7,10 @@ import cn.iocoder.yudao.module.trade.controller.app.cart.vo.AppCartUpdateCountRe
 import cn.iocoder.yudao.module.trade.controller.app.cart.vo.AppCartUpdateSelectedReqVO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.cart.CartDO;
 import cn.iocoder.yudao.module.trade.dal.mysql.cart.CartMapper;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Arrays;
 import java.util.List;
@@ -37,9 +37,9 @@ public class CartServiceTest extends BaseDbUnitTest {
     @Resource
     private CartMapper cartMapper;
 
-    @MockitoBean
+    @MockBean
     private ProductSpuApi productSpuApi;
-    @MockitoBean
+    @MockBean
     private ProductSkuApi productSkuApi;
 
     @Test

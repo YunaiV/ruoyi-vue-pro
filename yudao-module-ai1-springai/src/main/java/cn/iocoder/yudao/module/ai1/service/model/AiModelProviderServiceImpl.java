@@ -235,6 +235,12 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     }
 
     @Override
+    public List<String> getImportedModelList(Long id) {
+        validateModelProviderExists(id);
+        return convertList(modelMapper.selectListByProviderId(id), model -> StrUtil.trim(model.getModel()));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public int importRemoteModelList(AiModelProviderImportModelsReqVO reqVO) {
         // 1.1 校验供应商

@@ -1,14 +1,9 @@
 package cn.iocoder.yudao.module.member.controller.admin.user.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-<<<<<<< HEAD
-import lombok.Data;
-
+import javax.validation.constraints.Email;
 import javax.validation.constraints.NotNull;
-=======
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import javax.validation.constraints.Size;
 import lombok.Data;
 import org.hibernate.validator.constraints.URL;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,7 +12,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 
 @Schema(description = "管理后台 - 会员用户更新 Request VO")
 @Data

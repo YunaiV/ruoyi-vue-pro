@@ -379,13 +379,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateStoryboardDetailMy_actingNotes() {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         mockScript();
-<<<<<<< HEAD
-        // 准备：当前剧本 2 个镜头，另有其它剧本版本的镜头
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
-=======
         // mock 方法：当前剧本 2 个镜头，另有其它剧本版本的镜头
         when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
                 new AiDramaStoryboardDO().setId(1L).setScriptId(SCRIPT_ID).setSceneNo(1),
                 new AiDramaStoryboardDO().setId(9L).setScriptId(999L).setSceneNo(1),
                 new AiDramaStoryboardDO().setId(2L).setScriptId(SCRIPT_ID).setSceneNo(2)));

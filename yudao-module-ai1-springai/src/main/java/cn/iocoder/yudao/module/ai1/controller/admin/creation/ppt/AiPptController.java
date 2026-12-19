@@ -20,6 +20,7 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -80,13 +81,8 @@ public class AiPptController {
     // ================ 我的 PPT ================
 
     @GetMapping("/my-page")
-<<<<<<< HEAD
-    @Operation(summary = "获得【我的】PPT 分页")
-    public CommonResult<PageResult<AiPptRespVO>> getPptMyPage(@Valid PageParam pageReqVO) {
-=======
     @Operation(summary = "查询【我的】PPT 分页")
     public CommonResult<PageResult<AiPptRespVO>> getPptMyPage(@Validated PageParam pageReqVO) {
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiPptDO> pageResult = pptService.getPptMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildPptDetailList(pageResult.getList()), pageResult.getTotal()));
     }

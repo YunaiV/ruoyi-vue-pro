@@ -2,17 +2,10 @@ package cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
-<<<<<<< HEAD:yudao-module-mall/yudao-module-promotion/src/main/java/cn/iocoder/yudao/module/promotion/controller/admin/seckill/vo/config/SeckillConfigBaseVO.java
-import lombok.Data;
-
 import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.NotNull;
-=======
-import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937:yudao-module-mall/yudao-module-promotion/src/main/java/cn/iocoder/yudao/module/promotion/controller/admin/seckill/vo/config/SeckillConfigSaveReqVO.java
 import java.time.LocalTime;
 import java.util.List;
 

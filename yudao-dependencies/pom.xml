@@ -101,6 +101,7 @@
         <logback.version>1.2.13</logback.version> <!-- 无法使用 1.3.X 版本，启动会报错 -->
         <micrometer.version>1.15.12</micrometer.version>
         <jackson.version>2.21.4</jackson.version>
+        <snakeyaml.version>1.33</snakeyaml.version> <!-- AgentScope 的 MarkdownSkillParser 需要 1.31+ 的 LoaderOptions.setNestingDepthLimit，Spring Boot 2.7 默认 1.30 运行时报 NoSuchMethodError；不能升级到 2.X，Spring Boot 2.7 不兼容 -->
         <!-- AI 相关 -->
         <spring-ai.version>2.1.1-jdk8-preview-20261206</spring-ai.version>
         <spring-ai-alibaba.version>1.1.2.2-jdk8-20261119</spring-ai-alibaba.version>
@@ -793,6 +794,12 @@
                 <groupId>org.apache.httpcomponents.core5</groupId>
                 <artifactId>httpcore5-h2</artifactId>
                 <version>${httpcore5.version}</version>
+            </dependency>
+            <!-- AgentScope 需要 SnakeYAML 1.31+，覆盖 Spring Boot 2.7 默认的 1.30；不能升级到 2.X -->
+            <dependency>
+                <groupId>org.yaml</groupId>
+                <artifactId>snakeyaml</artifactId>
+                <version>${snakeyaml.version}</version>
             </dependency>
 
             <!-- JS 脚本引擎 -->

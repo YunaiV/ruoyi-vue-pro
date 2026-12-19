@@ -29,12 +29,8 @@ import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import com.google.common.collect.ImmutableList;
-<<<<<<< HEAD
-import javax.annotation.Resource;
-=======
 import com.google.common.collect.ImmutableMap;
-import jakarta.annotation.Resource;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
+import javax.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

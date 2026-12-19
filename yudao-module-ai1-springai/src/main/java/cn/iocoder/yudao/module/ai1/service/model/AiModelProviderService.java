@@ -114,24 +114,20 @@ public interface AiModelProviderService {
     AiModelProviderConnectRespVO testModelProvider(Long id);
 
     /**
-<<<<<<< HEAD
      * 拉取供应商的远程模型标识列表
-=======
-     * 查询供应商的远程模型列表：从供应商拉取模型标识，以及按供应商返回的元数据解析的上下文窗口、输出 Token 上限
-     *
-     * @param id 编号
-     * @return 远程模型列表
-     */
-    List<AiModelProviderRemoteModelRespVO> getRemoteModelList(Long id);
-
-    /**
-     * 查询供应商下已导入的模型标识列表，含已停用的，用于导入弹窗标记已导入
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      *
      * @param id 编号
      * @return 模型标识列表
      */
     List<String> getRemoteModelList(Long id);
+
+    /**
+     * 查询供应商下已导入的模型标识列表，含已停用的，用于导入弹窗标记已导入
+     *
+     * @param id 编号
+     * @return 模型标识列表
+     */
+    List<String> getImportedModelList(Long id);
 
     /**
      * 导入远程模型为对话模型；已存在的模型标识跳过

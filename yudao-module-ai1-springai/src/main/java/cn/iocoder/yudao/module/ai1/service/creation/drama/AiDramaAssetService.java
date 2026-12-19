@@ -19,6 +19,7 @@ import java.util.function.BiConsumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * AI 短剧资产 Service 接口
@@ -46,8 +47,6 @@ public interface AiDramaAssetService {
     List<AiDramaCharacterDO> getCharacterList(Collection<Long> ids);
 
     /**
-<<<<<<< HEAD
-=======
      * 查询角色 Map
      *
      * @param ids 编号
@@ -58,7 +57,6 @@ public interface AiDramaAssetService {
     }
 
     /**
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      * 创建我的角色：同时创建第 1 个形象
      *
      * @param userId 用户编号
@@ -128,8 +126,6 @@ public interface AiDramaAssetService {
     List<AiDramaCharacterAppearanceDO> getAppearanceList(Collection<Long> ids);
 
     /**
-<<<<<<< HEAD
-=======
      * 查询角色形象 Map
      *
      * @param ids 编号
@@ -140,7 +136,6 @@ public interface AiDramaAssetService {
     }
 
     /**
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      * 创建我的角色形象：序号排在该角色已有形象之后
      *
      * @param userId 用户编号

@@ -5,11 +5,8 @@
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($subIndex))
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
-<<<<<<< HEAD
-=======
 #if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 ## ERP 子表分页只按主表编号查询（后端为 PageParam + 关联字段），所以不生成搜索栏
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 <script lang="ts" setup>
 import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
@@ -37,11 +34,7 @@ import { Card } from 'ant-design-vue';
 #end
 
 #if ($table.templateType == 11)## erp
-<<<<<<< HEAD
-import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${table.moduleName}/${table.businessName}';
-=======
 import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${frontModuleName}/${frontBusinessName}';
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 #if ($deleteBatchEnable)
 import { isEmpty } from '@vben/utils';
 #end
@@ -167,53 +160,6 @@ function handleRowCheckboxChange({
 #end
 #end
 
-<<<<<<< HEAD
-const loading = ref(true) // 列表的加载中
-const list = ref<${subSimpleClassName}[]>([]) // 列表的数据
-#if ($table.templateType == 11)## erp
-const total = ref(0) // 列表的总页数
-#end
-#if ($table.templateType == 11)## erp
-const queryParams = reactive({
-  pageNo: 1,
-  pageSize: 10,
-})
-#end
-/** 刷新子表 */
-async function handleRefresh() {
-  loading.value = true
-  try {
-    if (!props.${subJoinColumn.javaField}) {
-      // 主表为空时，清空旧数据
-      list.value = [];
-#if ($table.templateType == 11)## erp
-      total.value = 0;
-#end
-      return;
-    }
-## 特殊：树表专属逻辑（树不需要分页接口）
-      #if ($table.templateType == 11)## erp
-        const data = await get${subSimpleClassName}Page({
-          ...queryParams,
-          ${subJoinColumn.javaField}: props.${subJoinColumn.javaField},
-        })
-        list.value = data.list
-        total.value = data.total
-      #else
-          #if ($subTable.subJoinMany)## 一对多
-           list.value = await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-          #else
-           const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-           list.value = data ? [data] : [];
-          #end
-      #end
-  } finally {
-    loading.value = false
-  }
-}
-
-=======
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 /** 随主表的关联字段加载${subTable.classComment}，主表为空时清空旧数据 */
 watch(
   () => props.${subJoinColumn.javaField},

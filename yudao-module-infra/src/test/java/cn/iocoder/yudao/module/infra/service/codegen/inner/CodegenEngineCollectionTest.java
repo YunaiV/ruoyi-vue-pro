@@ -707,6 +707,8 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     public void testExecute_compile_excelEnable(CodegenTemplateTypeEnum templateType, CodegenVOTypeEnum voType,
                                                 boolean importEnable, boolean exportEnable) throws Exception {
         // 准备参数：status 带字典，覆盖导出的字典转换 import
+        // JDK 8 分支的动态编译类路径使用 javax.*，这里按运行分支生成可编译的源码
+        codegenEngine.setJakartaEnable(false);
         boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
         codegenProperties.setVoType(voType.getType()).setImportEnable(importEnable).setExportEnable(exportEnable);
         codegenEngine.initGlobalBindingMap();

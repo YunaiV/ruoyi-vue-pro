@@ -3,15 +3,10 @@ package cn.iocoder.yudao.module.pay.controller.admin.channel.vo;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-<<<<<<< HEAD
-import lombok.*;
-import javax.validation.constraints.*;
-=======
 import lombok.Data;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
 
 @Schema(description = "管理后台 - 支付渠道 更新 Request VO")
 @Data

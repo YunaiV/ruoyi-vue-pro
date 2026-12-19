@@ -81,15 +81,6 @@ const message = useMessage()
 const dialogVisible = ref(false)
 const title = computed(() => `#[[${]]#formData.value.id ? '编辑' : '新增'}${table.classComment}`)
 const formLoading = ref(false)
-<<<<<<< HEAD
-## 多选框需要独立数组，文件上传组件使用空字符串
-#macro (vue3FormDefaultValue $column)#if ($codegenHelper.isLongCollection($column))[] as string[]#elseif ($column.htmlType == "checkbox")[]#elseif ($column.htmlType == "fileUpload")''#{else}undefined#end#end
-#set ($formArrayDefault = false)
-#foreach ($column in $columns)
-    #if (($column.createOperation || $column.updateOperation) && ($column.htmlType == "checkbox" || $codegenHelper.isLongCollection($column)))
-        #set ($formArrayDefault = true)
-    #end
-#end
 #if ($formArrayDefault)
 const formData = ref<Partial<${saveReqVOType}>>(buildDefaultData())
 #else
@@ -99,17 +90,6 @@ const defaultData: Partial<${saveReqVOType}> = {
   $column.javaField: #vue3FormDefaultValue($column),
     #end
 #end
-=======
-#if ($formArrayDefault)
-const formData = ref<Partial<${saveReqVOType}>>(buildDefaultData())
-#else
-const defaultData: Partial<${saveReqVOType}> = {
-#foreach ($column in $columns)
-    #if ($column.createOperation || $column.updateOperation)
-  $column.javaField: #vue3FormDefaultValue($column),
-    #end
-#end
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 }
 const formData = ref<Partial<${saveReqVOType}>>({ ...defaultData })
 #end
@@ -126,19 +106,6 @@ const formRules = reactive<FormRules>({
 #end
 })
 const formRef = ref<FormInstance>()
-#if ($formArrayDefault)
-
-/** 构建表单默认值，含数组字段时每次返回新对象 */
-function buildDefaultData(): Partial<${saveReqVOType}> {
-  return {
-#foreach ($column in $columns)
-    #if ($column.createOperation || $column.updateOperation)
-    $column.javaField: #vue3FormDefaultValue($column),
-    #end
-#end
-  }
-}
-#end
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
 const ${classNameVar}Tree = ref<Tree[]>([]) // 上级${table.classComment}的选项
@@ -275,11 +242,7 @@ function resetForm() {
 #else
   formData.value = { ...defaultData }
 #end
-<<<<<<< HEAD
-  formRef.value?.resetFields()
-=======
   formRef.value?.clearValidate()
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 }
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )

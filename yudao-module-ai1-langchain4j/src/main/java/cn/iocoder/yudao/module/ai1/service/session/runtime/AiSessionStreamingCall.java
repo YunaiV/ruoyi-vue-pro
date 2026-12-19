@@ -94,6 +94,12 @@ final class AiSessionStreamingCall implements StreamingChatResponseHandler {
                     activeChecker.run();
                 }
             }
+        } catch (CancellationException e) {
+            // JDK 25 起，get 不再原样抛出 completeExceptionally 传入的 CancellationException，而是新建一个、以原异常为 cause
+            if (e.getCause() instanceof CancellationException) {
+                throw (CancellationException) e.getCause();
+            }
+            throw e;
         } catch (ExecutionException e) {
             if (e.getCause() instanceof RuntimeException) {
                 throw (RuntimeException) e.getCause();

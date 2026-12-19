@@ -131,13 +131,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testGenerateStoryboardVideoMy_propsByShotNumbers() {
         mockSubmit();
-<<<<<<< HEAD
-        // 准备：镜头未指定道具，按道具关联的镜头序号匹配
-        when(assetService.getPropList(PROJECT_ID)).thenReturn(Arrays.asList(
-=======
         // mock 方法：镜头未指定道具，按道具关联的镜头序号匹配
         when(assetService.getPropListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
                 prop(41L, "车票", null).setReferenceImages(new AiDramaVisualAssetDO.ReferenceImages().setShotNumbers(ImmutableList.of(1, 2))),
                 prop(42L, "雨伞", null).setReferenceImages(new AiDramaVisualAssetDO.ReferenceImages().setShotNumbers(ImmutableList.of(3)))));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
@@ -765,13 +760,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testGenerateStoryboardVideoMy_staleFrame() {
         mockSubmit();
-<<<<<<< HEAD
-        // 准备：关键帧出图成功，但输入摘要与镜头当前的输入不一致（镜头或参考图已修改）
-        when(assetService.getStoryboardFrame(STORYBOARD_ID)).thenReturn(new AiDramaVisualAssetDO().setId(61L)
-=======
         // mock 方法：关键帧出图成功，但输入摘要与镜头当前的输入不一致（镜头或参考图已修改）
         when(assetService.getStoryboardFrameByStoryboardId(STORYBOARD_ID)).thenReturn(new AiDramaVisualAssetDO().setId(61L)
->>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
                 .setStoryboardId(STORYBOARD_ID).setStatus(AiDramaStatusEnum.SUCCESS.getStatus())
                 .setImageUrl("https://files.example.com/k.png").setSourceHash("stale"));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
