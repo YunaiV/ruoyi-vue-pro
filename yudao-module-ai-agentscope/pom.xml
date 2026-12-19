@@ -102,6 +102,11 @@
             <artifactId>agentscope-extensions-model-openai</artifactId>
         </dependency>
         <dependency>
+            <!-- OpenAI 官方端点、Azure OpenAI v1 接口地址的 Responses API（基于 openai-java） -->
+            <groupId>cn.iocoder.agentscope</groupId>
+            <artifactId>agentscope-extensions-model-openai-official</artifactId>
+        </dependency>
+        <dependency>
             <groupId>cn.iocoder.agentscope</groupId>
             <artifactId>agentscope-extensions-model-anthropic</artifactId>
         </dependency>
@@ -193,6 +198,26 @@
             <groupId>com.knuddels</groupId>
             <artifactId>jtokkit</artifactId>
             <version>1.1.0</version>
+        </dependency>
+
+        <!-- 知识库的外部向量存储（yudao.ai.knowledge.vector-store.type 选择，默认本地文件）：使用各向量库的官方客户端，
+             版本与 AgentScope 上游 rag-simple 扩展一致；Jedis 的版本由 Spring Boot 统一管理 -->
+        <dependency>
+            <!-- Qdrant：gRPC 客户端 -->
+            <groupId>io.qdrant</groupId>
+            <artifactId>client</artifactId>
+            <version>1.17.0</version>
+        </dependency>
+        <dependency>
+            <!-- Milvus -->
+            <groupId>io.milvus</groupId>
+            <artifactId>milvus-sdk-java</artifactId>
+            <version>2.6.17</version>
+        </dependency>
+        <dependency>
+            <!-- Redis Stack：RediSearch 向量检索 -->
+            <groupId>redis.clients</groupId>
+            <artifactId>jedis</artifactId>
         </dependency>
 
         <!-- LangGraph4j：AI 工作流图引擎 -->

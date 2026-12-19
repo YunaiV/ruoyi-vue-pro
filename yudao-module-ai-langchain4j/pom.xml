@@ -94,37 +94,34 @@
             <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-http-client-jdk</artifactId>
         </dependency>
-        <!-- TODO @AI：是不是都用 yudao 支持的，这样更统一噢。其它依赖也是噢。 -->
-        <!-- LangChain4j 官方供应商模块：排除其带入的官方 JAR，类路径只保留一份 cn.iocoder.langchain4j 的 core、http-client -->
+        <!-- 供应商模块：Anthropic、Gemini、Ollama -->
         <dependency>
-            <groupId>dev.langchain4j</groupId>
+            <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-anthropic</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>dev.langchain4j</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
-            <groupId>dev.langchain4j</groupId>
+            <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-google-ai-gemini</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>dev.langchain4j</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
-            <groupId>dev.langchain4j</groupId>
+            <groupId>cn.iocoder.langchain4j</groupId>
             <artifactId>langchain4j-ollama</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>dev.langchain4j</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
+        </dependency>
+        <!-- 知识库的外部向量存储（yudao.ai.knowledge.vector-store.type 选择，默认本地文件）：
+             Qdrant、Milvus 使用芋道发布的向量存储模块；
+             Redis 不使用 langchain4j-community-redis：它按 Jedis 7 编译，与 Spring Boot 管理的 Jedis 6 不兼容，改用 Jedis 直接实现 -->
+        <dependency>
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-qdrant</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-milvus</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Redis Stack：RediSearch 向量检索；版本由 Spring Boot 统一管理 -->
+            <groupId>redis.clients</groupId>
+            <artifactId>jedis</artifactId>
         </dependency>
 
         <!-- 供应商接口：流式 HTTP 调用 -->
