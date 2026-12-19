@@ -93,7 +93,7 @@ public class PmsKnowledgeDocumentShareController {
                 document, PmsKnowledgeDocumentSharePublicRespVO.class);
         if (PmsKnowledgeDocumentTypeEnum.FILE.getType().equals(document.getType())) {
             documentVO.setContent(null).setPreviewUrl(
-                    fileApi.presignGetUrl(document.getContent(), null));
+                    fileApi.presignGetUrlQuietly(document.getContent()));
         }
         return success(documentVO);
     }

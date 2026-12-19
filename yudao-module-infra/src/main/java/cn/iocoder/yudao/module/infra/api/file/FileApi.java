@@ -75,8 +75,21 @@ public interface FileApi {
      * @return 文件预签名地址
      */
     default String presignGetUrlQuietly(String url) {
+        return presignGetUrlQuietly(url, null);
+    }
+
+    /**
+     * 生成文件预签名地址，用于读取
+     *
+     * 不支持预签名的存储（例如本地、数据库），直接返回原地址；其它异常继续抛出
+     *
+     * @param url 完整的文件访问地址
+     * @param expirationSeconds 访问有效期，单位秒
+     * @return 文件预签名地址
+     */
+    default String presignGetUrlQuietly(String url, Integer expirationSeconds) {
         try {
-            return presignGetUrl(url, null);
+            return presignGetUrl(url, expirationSeconds);
         } catch (UnsupportedOperationException e) {
             return url;
         }
