@@ -45,7 +45,7 @@ public class ErpProductController {
     private ErpProductService productService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建产品")
+    @Operation(summary = "新增产品")
     @PreAuthorize("@ss.hasPermission('erp:product:create')")
     public CommonResult<Long> createProduct(@Valid @RequestBody ProductSaveReqVO createReqVO) {
         return success(productService.createProduct(createReqVO));
@@ -69,7 +69,7 @@ public class ErpProductController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品")
+    @Operation(summary = "查询产品")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:product:query')")
     public CommonResult<ErpProductRespVO> getProduct(@RequestParam("id") Long id) {
@@ -78,14 +78,14 @@ public class ErpProductController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品分页")
+    @Operation(summary = "查询产品分页")
     @PreAuthorize("@ss.hasPermission('erp:product:query')")
     public CommonResult<PageResult<ErpProductRespVO>> getProductPage(@Valid ErpProductPageReqVO pageReqVO) {
         return success(productService.getProductVOPage(pageReqVO));
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得产品精简列表", description = "只包含被开启的产品，主要用于前端的下拉选项")
+    @Operation(summary = "查询产品精简列表", description = "只包含被开启的产品，主要用于前端的下拉选项")
     public CommonResult<List<ErpProductRespVO>> getProductSimpleList() {
         List<ErpProductRespVO> list = productService.getProductVOListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, product -> new ErpProductRespVO().setId(product.getId())
@@ -109,7 +109,7 @@ public class ErpProductController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得产品导入模板")
+    @Operation(summary = "下载产品导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导入 demo；分类编码、分类名称、单位名称请按系统中已有的实际数据填写
         // 分类编码与分类名称至少填一个：填了编码按编码唯一定位；只填名称时若存在同名分类会提示改填编码

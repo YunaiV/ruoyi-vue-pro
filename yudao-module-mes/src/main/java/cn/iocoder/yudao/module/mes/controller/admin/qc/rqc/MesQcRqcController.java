@@ -55,7 +55,7 @@ public class MesQcRqcController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建退货检验单")
+    @Operation(summary = "新增退货检验单")
     @PreAuthorize("@ss.hasPermission('mes:qc-rqc:create')")
     public CommonResult<Long> createRqc(@Valid @RequestBody MesQcRqcSaveReqVO createReqVO) {
         return success(rqcService.createRqc(createReqVO));
@@ -88,7 +88,7 @@ public class MesQcRqcController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得退货检验单")
+    @Operation(summary = "查询退货检验单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:qc-rqc:query')")
     public CommonResult<MesQcRqcRespVO> getRqc(@RequestParam("id") Long id) {
@@ -97,7 +97,7 @@ public class MesQcRqcController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得退货检验单分页")
+    @Operation(summary = "查询退货检验单分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-rqc:query')")
     public CommonResult<PageResult<MesQcRqcRespVO>> getRqcPage(@Valid MesQcRqcPageReqVO pageReqVO) {
         PageResult<MesQcRqcDO> pageResult = rqcService.getRqcPage(pageReqVO);
@@ -116,7 +116,7 @@ public class MesQcRqcController {
         ExcelUtils.write(response, "退货检验单.xls", "数据", MesQcRqcRespVO.class, voList);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesQcRqcRespVO> buildRqcRespVOList(List<MesQcRqcDO> list) {
         if (CollUtil.isEmpty(list)) {

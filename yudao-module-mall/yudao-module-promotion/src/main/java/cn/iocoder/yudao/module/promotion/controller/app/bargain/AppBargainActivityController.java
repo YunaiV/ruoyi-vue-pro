@@ -62,7 +62,7 @@ public class AppBargainActivityController {
     private ProductSpuApi spuApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得砍价活动列表", description = "用于小程序首页")
+    @Operation(summary = "查询砍价活动列表", description = "用于小程序首页")
     @Parameter(name = "count", description = "需要展示的数量", example = "6")
     @PermitAll
     public CommonResult<List<AppBargainActivityRespVO>> getBargainActivityList(
@@ -81,7 +81,7 @@ public class AppBargainActivityController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得砍价活动分页")
+    @Operation(summary = "查询砍价活动分页")
     @PermitAll
     public CommonResult<PageResult<AppBargainActivityRespVO>> getBargainActivityPage(PageParam pageReqVO) {
         PageResult<BargainActivityDO> result = bargainActivityService.getBargainActivityPage(pageReqVO);
@@ -94,7 +94,7 @@ public class AppBargainActivityController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得砍价活动详情")
+    @Operation(summary = "查询砍价活动详情")
     @Parameter(name = "id", description = "活动编号", example = "1")
     @PermitAll
     public CommonResult<AppBargainActivityDetailRespVO> getBargainActivityDetail(@RequestParam("id") Long id) {

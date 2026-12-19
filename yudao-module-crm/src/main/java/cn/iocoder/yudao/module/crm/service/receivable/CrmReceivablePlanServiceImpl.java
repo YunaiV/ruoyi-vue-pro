@@ -112,7 +112,7 @@ public class CrmReceivablePlanServiceImpl implements CrmReceivablePlanService {
     /**
      * 校验关联的数据都存在，并用合同的客户编号覆盖请求里的客户编号
      *
-     * @param reqVO 新增/修改请求 VO
+     * @param reqVO 新增/更新请求 VO
      */
     private void validateRelationDataExists(CrmReceivablePlanSaveReqVO reqVO) {
         // 校验负责人存在
@@ -128,9 +128,9 @@ public class CrmReceivablePlanServiceImpl implements CrmReceivablePlanService {
 
     @Override
     public void updateReceivablePlanReceivableId(Long id, Long receivableId) {
-        // 校验存在
+        // 1. 校验存在
         validateReceivablePlanExists(id);
-        // 更新回款计划
+        // 2. 更新回款计划
         receivablePlanMapper.updateById(new CrmReceivablePlanDO().setId(id).setReceivableId(receivableId));
     }
 

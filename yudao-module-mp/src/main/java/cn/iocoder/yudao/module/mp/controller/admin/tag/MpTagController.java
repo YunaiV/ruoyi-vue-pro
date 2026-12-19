@@ -29,7 +29,7 @@ public class MpTagController {
     private MpTagService mpTagService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建公众号标签")
+    @Operation(summary = "新增公众号标签")
     @PreAuthorize("@ss.hasPermission('mp:tag:create')")
     public CommonResult<Long> createTag(@Valid @RequestBody MpTagCreateReqVO createReqVO) {
         return success(mpTagService.createTag(createReqVO));
@@ -45,7 +45,7 @@ public class MpTagController {
 
     @DeleteMapping("/delete")
     @Operation(summary = "删除公众号标签")
-    @Parameter(name = "id", description = "编号", required = true)
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:tag:delete')")
     public CommonResult<Boolean> deleteTag(@RequestParam("id") Long id) {
         mpTagService.deleteTag(id);
@@ -53,15 +53,16 @@ public class MpTagController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获取公众号标签详情")
+    @Operation(summary = "查询公众号标签")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:tag:query')")
     public CommonResult<MpTagRespVO> get(@RequestParam("id") Long id) {
-        MpTagDO mpTagDO = mpTagService.getTag(id);
-        return success(BeanUtils.toBean(mpTagDO, MpTagRespVO.class));
+        MpTagDO tag = mpTagService.getTag(id);
+        return success(BeanUtils.toBean(tag, MpTagRespVO.class));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获取公众号标签分页")
+    @Operation(summary = "查询公众号标签分页")
     @PreAuthorize("@ss.hasPermission('mp:tag:query')")
     public CommonResult<PageResult<MpTagRespVO>> getTagPage(MpTagPageReqVO pageReqVO) {
         PageResult<MpTagDO> pageResult = mpTagService.getTagPage(pageReqVO);
@@ -69,7 +70,7 @@ public class MpTagController {
     }
 
     @GetMapping("/list-all-simple")
-    @Operation(summary = "获取公众号标签精简信息列表")
+    @Operation(summary = "查询公众号标签精简列表")
     @PreAuthorize("@ss.hasPermission('mp:account:query')")
     public CommonResult<List<MpTagSimpleRespVO>> getSimpleTags() {
         List<MpTagDO> list = mpTagService.getTagList();
@@ -78,7 +79,7 @@ public class MpTagController {
 
     @PostMapping("/sync")
     @Operation(summary = "同步公众号标签")
-    @Parameter(name = "accountId", description = "公众号账号的编号", required = true)
+    @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:tag:sync')")
     public CommonResult<Boolean> syncTag(@RequestParam("accountId") Long accountId) {
         mpTagService.syncTag(accountId);

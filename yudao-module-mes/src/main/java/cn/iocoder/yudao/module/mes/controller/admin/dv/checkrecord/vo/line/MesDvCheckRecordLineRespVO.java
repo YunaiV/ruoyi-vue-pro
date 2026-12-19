@@ -45,7 +45,7 @@ public class MesDvCheckRecordLineRespVO {
     @ExcelProperty("检查标准")
     private String subjectStandard;
 
-    @Schema(description = "点检结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "点检结果，参见 MesDvCheckResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "点检结果", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_DV_CHECK_RESULT)
     private Integer checkStatus;

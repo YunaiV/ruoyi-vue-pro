@@ -8,7 +8,7 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 
 /**
- * 积分商城活动 Api 接口实现类
+ * 积分商城活动 API 实现类
  *
  * @author HUIHUI
  */

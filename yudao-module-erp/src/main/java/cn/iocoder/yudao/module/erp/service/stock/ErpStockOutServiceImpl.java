@@ -189,15 +189,21 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         stockOuts.forEach(stockOut -> {
             // 2.1 删除出库单
             stockOutMapper.deleteById(stockOut.getId());
             // 2.2 删除出库单项
-            stockOutItemMapper.deleteByOutId(stockOut.getId());
+            stockOutItemMapper.deleteListByOutId(stockOut.getId());
         });
     }
 
+    /**
+     * 校验其它出库单存在
+     *
+     * @param id 编号
+     * @return 其它出库单
+     */
     private ErpStockOutDO validateStockOutExists(Long id) {
         ErpStockOutDO stockOut = stockOutMapper.selectById(id);
         if (stockOut == null) {
@@ -215,8 +221,6 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
     public PageResult<ErpStockOutDO> getStockOutPage(ErpStockOutPageReqVO pageReqVO) {
         return stockOutMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 出库项 ====================
 
     @Override
     public List<ErpStockOutItemDO> getStockOutItemListByOutId(Long outId) {

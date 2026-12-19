@@ -12,7 +12,7 @@ import java.util.List;
 public interface CrmStatisticsCustomerService {
 
     /**
-     * 总量分析(按日期)
+     * 查询客户总量分析(按日期)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -20,7 +20,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsCustomerSummaryByDateRespVO> getCustomerSummaryByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 总量分析(按用户)
+     * 查询客户总量分析(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -28,7 +28,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsCustomerSummaryByUserRespVO> getCustomerSummaryByUser(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 跟进次数分析(按日期)
+     * 查询客户跟进次数分析(按日期)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -36,7 +36,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsFollowUpSummaryByDateRespVO> getFollowUpSummaryByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 跟进次数分析(按用户)
+     * 查询客户跟进次数分析(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -44,7 +44,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsFollowUpSummaryByUserRespVO> getFollowUpSummaryByUser(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 客户跟进次数分析(按类型)
+     * 查询客户跟进次数分析(按类型)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -52,7 +52,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsFollowUpSummaryByTypeRespVO> getFollowUpSummaryByType(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 获取客户的首次合同、回款信息列表，用于【客户转化率】页面
+     * 查询客户的首次合同、回款信息列表，用于【客户转化率】页面
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -60,7 +60,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsCustomerContractSummaryRespVO> getContractSummary(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 公海客户分析(按日期)
+     * 查询公海客户分析(按日期)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -68,7 +68,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsPoolSummaryByDateRespVO> getPoolSummaryByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 公海客户分析(按用户)
+     * 查询公海客户分析(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -76,7 +76,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsPoolSummaryByUserRespVO> getPoolSummaryByUser(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 客户成交周期(按日期)
+     * 查询客户成交周期(按日期)
      *
      * 成交周期的定义：客户 customer 在创建出来，到合同 contract 第一次成交的时间差
      *
@@ -86,7 +86,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsCustomerDealCycleByDateRespVO> getCustomerDealCycleByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 客户成交周期(按用户)
+     * 查询客户成交周期(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -94,7 +94,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsCustomerDealCycleByUserRespVO> getCustomerDealCycleByUser(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 客户成交周期(按区域)
+     * 查询客户成交周期(按区域)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -102,7 +102,7 @@ public interface CrmStatisticsCustomerService {
     List<CrmStatisticsCustomerDealCycleByAreaRespVO> getCustomerDealCycleByArea(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 客户成交周期(按产品)
+     * 查询客户成交周期(按产品)
      *
      * @param reqVO 请求参数
      * @return 统计数据

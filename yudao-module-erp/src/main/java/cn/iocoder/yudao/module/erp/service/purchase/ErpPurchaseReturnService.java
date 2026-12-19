@@ -19,7 +19,7 @@ import java.util.List;
 public interface ErpPurchaseReturnService {
 
     /**
-     * 创建采购退货
+     * 新增采购退货
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -57,7 +57,7 @@ public interface ErpPurchaseReturnService {
     void deletePurchaseReturnList(List<Long> ids);
 
     /**
-     * 获得采购退货
+     * 查询采购退货
      *
      * @param id 编号
      * @return 采购退货
@@ -73,17 +73,15 @@ public interface ErpPurchaseReturnService {
     ErpPurchaseReturnDO validatePurchaseReturn(Long id);
 
     /**
-     * 获得采购退货分页
+     * 查询采购退货分页
      *
      * @param pageReqVO 分页查询
      * @return 采购退货分页
      */
     PageResult<ErpPurchaseReturnDO> getPurchaseReturnPage(ErpPurchaseReturnPageReqVO pageReqVO);
 
-    // ==================== 采购退货项 ====================
-
     /**
-     * 获得采购退货项列表
+     * 查询指定采购退货的采购退货项列表
      *
      * @param returnId 采购退货编号
      * @return 采购退货项列表
@@ -91,15 +89,15 @@ public interface ErpPurchaseReturnService {
     List<ErpPurchaseReturnItemDO> getPurchaseReturnItemListByReturnId(Long returnId);
 
     /**
-     * 获得采购退货项 List
+     * 批量查询指定采购退货的采购退货项列表
      *
      * @param returnIds 采购退货编号数组
-     * @return 采购退货项 List
+     * @return 采购退货项列表
      */
     List<ErpPurchaseReturnItemDO> getPurchaseReturnItemListByReturnIds(Collection<Long> returnIds);
 
     /**
-     * 获得引用指定产品的采购退货项数量
+     * 查询引用指定产品的采购退货项数量
      *
      * @param productId 产品编号
      * @return 数量

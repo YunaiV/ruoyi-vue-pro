@@ -193,6 +193,9 @@ public class IotModbusTcpServerProtocol implements IotProtocol {
         stop0();
     }
 
+    /**
+     * 停止协议服务：{@link #stop()} 和启动失败的回滚共用，日志前缀统一写 [stop]
+     */
     private void stop0() {
         // 1. 停止下行消息订阅
         if (downstreamSubscriber != null) {
@@ -271,7 +274,7 @@ public class IotModbusTcpServerProtocol implements IotProtocol {
         log.info("[handleConnection][新连接, remoteAddress={}]", socket.remoteAddress());
 
         // 1. 创建 RecordParser 并设置为数据处理器
-        RecordParser recordParser =  frameDecoder.createRecordParser((frame, frameFormat) -> {
+        RecordParser recordParser = frameDecoder.createRecordParser((frame, frameFormat) -> {
             // 【重要】帧处理分发，即消息处理
             upstreamHandler.handleFrame(socket, frame, frameFormat);
         });
@@ -347,6 +350,9 @@ public class IotModbusTcpServerProtocol implements IotProtocol {
         }
     }
 
+    /**
+     * 清理配置已失效的已连接设备：停止轮询、移除待响应请求和配置缓存，并关闭连接
+     */
     private void cleanupMissingDevice(Long deviceId) {
         try {
             pollScheduler.stopPolling(deviceId);

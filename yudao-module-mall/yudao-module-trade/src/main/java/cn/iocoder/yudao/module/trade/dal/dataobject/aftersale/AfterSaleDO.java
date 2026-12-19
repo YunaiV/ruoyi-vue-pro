@@ -36,7 +36,7 @@ public class AfterSaleDO extends BaseDO {
      */
     private String no;
     /**
-     * 退款状态
+     * 售后状态
      *
      * 枚举 {@link AfterSaleStatusEnum}
      */
@@ -107,7 +107,7 @@ public class AfterSaleDO extends BaseDO {
     /**
      * 商品 SPU 名称
      *
-     * 关联 ProductSkuDO 的 name 字段
+     * 关联 ProductSpuDO 的 name 字段
      * 冗余 {@link TradeOrderItemDO#getSpuName()}
      */
     private String spuName;

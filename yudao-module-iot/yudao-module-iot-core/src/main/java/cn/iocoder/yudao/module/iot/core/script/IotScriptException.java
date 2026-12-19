@@ -11,6 +11,9 @@ import lombok.Getter;
 @Getter
 public class IotScriptException extends Exception {
 
+    /**
+     * 状态：{@link IotScriptResult.Status#ERROR} 或 {@link IotScriptResult.Status#OUTPUT_INVALID}
+     */
     private final IotScriptResult.Status status;
     /**
      * 出错行号；未知时为 -1

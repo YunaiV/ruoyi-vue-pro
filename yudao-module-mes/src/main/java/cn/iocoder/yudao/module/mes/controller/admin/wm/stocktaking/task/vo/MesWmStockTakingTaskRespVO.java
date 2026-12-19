@@ -28,7 +28,7 @@ public class MesWmStockTakingTaskRespVO {
     @ExcelProperty("盘点日期")
     private LocalDateTime takingDate;
 
-    @Schema(description = "盘点类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "盘点类型，参见 MesWmStockTakingTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("盘点类型")
     private Integer type;
 
@@ -66,7 +66,7 @@ public class MesWmStockTakingTaskRespVO {
     @ExcelProperty("结束时间")
     private LocalDateTime endTime;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmStockTakingTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

@@ -19,7 +19,7 @@ import java.util.List;
 public interface ErpSaleReturnService {
 
     /**
-     * 创建销售退货
+     * 新增销售退货
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -57,7 +57,7 @@ public interface ErpSaleReturnService {
     void deleteSaleReturnList(List<Long> ids);
 
     /**
-     * 获得销售退货
+     * 查询销售退货
      *
      * @param id 编号
      * @return 销售退货
@@ -73,17 +73,15 @@ public interface ErpSaleReturnService {
     ErpSaleReturnDO validateSaleReturn(Long id);
 
     /**
-     * 获得销售退货分页
+     * 查询销售退货分页
      *
      * @param pageReqVO 分页查询
      * @return 销售退货分页
      */
     PageResult<ErpSaleReturnDO> getSaleReturnPage(ErpSaleReturnPageReqVO pageReqVO);
 
-    // ==================== 销售退货项 ====================
-
     /**
-     * 获得销售退货项列表
+     * 查询指定销售退货的销售退货项列表
      *
      * @param returnId 销售退货编号
      * @return 销售退货项列表
@@ -91,15 +89,15 @@ public interface ErpSaleReturnService {
     List<ErpSaleReturnItemDO> getSaleReturnItemListByReturnId(Long returnId);
 
     /**
-     * 获得销售退货项 List
+     * 批量查询指定销售退货的销售退货项列表
      *
      * @param returnIds 销售退货编号数组
-     * @return 销售退货项 List
+     * @return 销售退货项列表
      */
     List<ErpSaleReturnItemDO> getSaleReturnItemListByReturnIds(Collection<Long> returnIds);
 
     /**
-     * 获得引用指定产品的销售退货项数量
+     * 查询引用指定产品的销售退货项数量
      *
      * @param productId 产品编号
      * @return 数量

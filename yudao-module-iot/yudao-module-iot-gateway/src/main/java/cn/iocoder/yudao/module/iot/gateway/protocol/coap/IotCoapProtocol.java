@@ -150,6 +150,9 @@ public class IotCoapProtocol implements IotProtocol {
         stop0();
     }
 
+    /**
+     * 停止协议服务：{@link #stop()} 和启动失败的回滚共用，日志前缀统一写 [stop]
+     */
     private void stop0() {
         // 1. 停止下行消息订阅者
         if (downstreamSubscriber != null) {

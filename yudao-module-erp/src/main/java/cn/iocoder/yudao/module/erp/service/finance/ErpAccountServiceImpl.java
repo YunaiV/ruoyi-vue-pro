@@ -72,6 +72,11 @@ public class ErpAccountServiceImpl implements ErpAccountService {
         accountMapper.deleteById(id);
     }
 
+    /**
+     * 校验结算账户存在
+     *
+     * @param id 编号
+     */
     private void validateAccountExists(Long id) {
         if (accountMapper.selectById(id) == null) {
             throw exception(ACCOUNT_NOT_EXISTS);

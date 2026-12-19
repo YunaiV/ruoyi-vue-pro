@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.member.enums.MemberExperienceBizTypeEnum;
 public interface MemberLevelApi {
 
     /**
-     * 获得会员等级
+     * 查询会员等级
      *
      * @param id 会员等级编号
      * @return 会员等级
@@ -21,7 +21,7 @@ public interface MemberLevelApi {
     /**
      * 增加会员经验
      *
-     * @param userId     会员ID
+     * @param userId     会员编号
      * @param experience 经验
      * @param bizType    业务类型 {@link MemberExperienceBizTypeEnum}
      * @param bizId      业务编号
@@ -31,7 +31,7 @@ public interface MemberLevelApi {
     /**
      * 扣减会员经验
      *
-     * @param userId     会员ID
+     * @param userId     会员编号
      * @param experience 经验
      * @param bizType    业务类型 {@link MemberExperienceBizTypeEnum}
      * @param bizId      业务编号

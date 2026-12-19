@@ -14,7 +14,7 @@ import java.math.BigDecimal;
 public interface MesWmOutsourceReceiptService {
 
     /**
-     * 创建外协入库单
+     * 新增外协入库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmOutsourceReceiptService {
     Long createOutsourceReceipt(@Valid MesWmOutsourceReceiptSaveReqVO createReqVO);
 
     /**
-     * 修改外协入库单
+     * 更新外协入库单
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmOutsourceReceiptService {
     void deleteOutsourceReceipt(Long id);
 
     /**
-     * 获得外协入库单
+     * 查询外协入库单
      *
      * @param id 编号
      * @return 外协入库单
@@ -44,7 +44,7 @@ public interface MesWmOutsourceReceiptService {
     MesWmOutsourceReceiptDO getOutsourceReceipt(Long id);
 
     /**
-     * 获得外协入库单分页
+     * 查询外协入库单分页
      *
      * @param pageReqVO 分页参数
      * @return 外协入库单分页
@@ -52,21 +52,21 @@ public interface MesWmOutsourceReceiptService {
     PageResult<MesWmOutsourceReceiptDO> getOutsourceReceiptPage(MesWmOutsourceReceiptPageReqVO pageReqVO);
 
     /**
-     * 提交外协入库单（草稿 → 审批中）
+     * 提交外协入库单（草稿 → 待检验/待上架）
      *
      * @param id 编号
      */
     void submitOutsourceReceipt(Long id);
 
     /**
-     * 执行上架（审批中 → 已审批）
+     * 执行上架（待上架 → 待执行入库）
      *
      * @param id 编号
      */
     void stockOutsourceReceipt(Long id);
 
     /**
-     * 完成入库（已审批 → 已完成），更新库存台账
+     * 完成入库（待执行入库 → 已完成），更新库存台账
      *
      * @param id 编号
      */
@@ -100,7 +100,7 @@ public interface MesWmOutsourceReceiptService {
     void validateOutsourceReceiptAndLineExists(Long receiptId, Long lineId);
 
     /**
-     * 根据供应商 ID 统计外协入库单数量
+     * 查询指定供应商的外协入库单数量
      *
      * @param vendorId 供应商 ID
      * @return 数量

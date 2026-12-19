@@ -29,15 +29,15 @@ public class ProductCommentController {
     private ProductCommentService productCommentService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得商品评价分页")
+    @Operation(summary = "查询商品评价分页")
     @PreAuthorize("@ss.hasPermission('product:comment:query')")
-    public CommonResult<PageResult<ProductCommentRespVO>> getCommentPage(@Valid ProductCommentPageReqVO pageVO) {
-        PageResult<ProductCommentDO> pageResult = productCommentService.getCommentPage(pageVO);
+    public CommonResult<PageResult<ProductCommentRespVO>> getCommentPage(@Valid ProductCommentPageReqVO pageReqVO) {
+        PageResult<ProductCommentDO> pageResult = productCommentService.getCommentPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, ProductCommentRespVO.class));
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得商品评价")
+    @Operation(summary = "查询商品评价")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('product:comment:query')")
     public CommonResult<ProductCommentRespVO> getComment(@RequestParam("id") Long id) {
@@ -46,7 +46,7 @@ public class ProductCommentController {
     }
 
     @PutMapping("/update-visible")
-    @Operation(summary = "显示 / 隐藏评论")
+    @Operation(summary = "更新商品评价可见性")
     @PreAuthorize("@ss.hasPermission('product:comment:update')")
     public CommonResult<Boolean> updateCommentVisible(@Valid @RequestBody ProductCommentUpdateVisibleReqVO updateReqVO) {
         productCommentService.updateCommentVisible(updateReqVO);
@@ -54,16 +54,16 @@ public class ProductCommentController {
     }
 
     @PutMapping("/reply")
-    @Operation(summary = "商家回复")
+    @Operation(summary = "回复商品评价")
     @PreAuthorize("@ss.hasPermission('product:comment:update')")
-    public CommonResult<Boolean> commentReply(@Valid @RequestBody ProductCommentReplyReqVO replyVO) {
-        productCommentService.replyComment(replyVO, getLoginUserId());
+    public CommonResult<Boolean> replyComment(@Valid @RequestBody ProductCommentReplyReqVO replyReqVO) {
+        productCommentService.replyComment(replyReqVO, getLoginUserId());
         return success(true);
     }
 
     @PostMapping("/create")
-    @Operation(summary = "添加自评")
-    @PreAuthorize("@ss.hasPermission('product:comment:update')")
+    @Operation(summary = "新增虚拟评价")
+    @PreAuthorize("@ss.hasPermission('product:comment:create')")
     public CommonResult<Boolean> createComment(@Valid @RequestBody ProductCommentCreateReqVO createReqVO) {
         productCommentService.createComment(createReqVO);
         return success(true);

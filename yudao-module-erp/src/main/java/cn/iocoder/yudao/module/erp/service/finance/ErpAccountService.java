@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface ErpAccountService {
 
     /**
-     * 创建结算账户
+     * 新增结算账户
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -50,7 +50,7 @@ public interface ErpAccountService {
     void deleteAccount(Long id);
 
     /**
-     * 获得结算账户
+     * 查询结算账户
      *
      * @param id 编号
      * @return 结算账户
@@ -66,15 +66,15 @@ public interface ErpAccountService {
     ErpAccountDO validateAccount(Long id);
 
     /**
-     * 获得指定状态的结算账户列表
+     * 查询指定状态的结算账户列表
      *
      * @param status 状态
-     * @return 结算账户
+     * @return 结算账户列表
      */
     List<ErpAccountDO> getAccountListByStatus(Integer status);
 
     /**
-     * 获得结算账户列表
+     * 按编号查询结算账户列表
      *
      * @param ids 编号数组
      * @return 结算账户列表
@@ -82,7 +82,7 @@ public interface ErpAccountService {
     List<ErpAccountDO> getAccountList(Collection<Long> ids);
 
     /**
-     * 获得结算账户 Map
+     * 查询指定编号的结算账户 Map
      *
      * @param ids 编号数组
      * @return 结算账户 Map
@@ -92,7 +92,7 @@ public interface ErpAccountService {
     }
 
     /**
-     * 获得结算账户分页
+     * 查询结算账户分页
      *
      * @param pageReqVO 分页查询
      * @return 结算账户分页

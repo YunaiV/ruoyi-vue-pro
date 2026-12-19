@@ -26,7 +26,7 @@ public class MesProWorkRecordRespVO {
     @Schema(description = "工作站名称", example = "注塑工作站")
     private String workstationName;
 
-    @Schema(description = "当前状态", example = "1")
+    @Schema(description = "当前状态，参见 MesProWorkRecordTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "上工时间")

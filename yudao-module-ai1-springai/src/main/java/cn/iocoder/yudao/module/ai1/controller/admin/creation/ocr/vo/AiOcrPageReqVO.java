@@ -21,7 +21,7 @@ public class AiOcrPageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "1024")
     private Long userId;
 
-    @Schema(description = "平台", example = "TENCENT")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "TENCENT")
     private String platform;
 
     @Schema(description = "识别状态，参见 AiOcrStatusEnum 枚举", example = "20")

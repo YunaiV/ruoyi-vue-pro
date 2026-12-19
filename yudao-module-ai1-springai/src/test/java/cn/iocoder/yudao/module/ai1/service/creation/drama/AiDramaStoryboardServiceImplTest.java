@@ -131,8 +131,13 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testGenerateStoryboardVideoMy_propsByShotNumbers() {
         mockSubmit();
+<<<<<<< HEAD
         // 准备：镜头未指定道具，按道具关联的镜头序号匹配
         when(assetService.getPropList(PROJECT_ID)).thenReturn(Arrays.asList(
+=======
+        // mock 方法：镜头未指定道具，按道具关联的镜头序号匹配
+        when(assetService.getPropListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
                 prop(41L, "车票", null).setReferenceImages(new AiDramaVisualAssetDO.ReferenceImages().setShotNumbers(ImmutableList.of(1, 2))),
                 prop(42L, "雨伞", null).setReferenceImages(new AiDramaVisualAssetDO.ReferenceImages().setShotNumbers(ImmutableList.of(3)))));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
@@ -150,7 +155,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
                 .setDialogues(Collections.singletonList(new AiDramaStoryboardDO.Dialogue().setCharacterId(1L).setLine("最后一班了"))));
         when(projectService.validateProjectExists(PROJECT_ID)).thenReturn(project());
-        when(assetService.getStoryboardFrame(STORYBOARD_ID)).thenReturn(new AiDramaVisualAssetDO().setId(61L)
+        when(assetService.getStoryboardFrameByStoryboardId(STORYBOARD_ID)).thenReturn(new AiDramaVisualAssetDO().setId(61L)
                 .setStoryboardId(STORYBOARD_ID).setImageUrl("https://files.example.com/k.png"));
         AiDramaStoryboardFrameReqVO reqVO = new AiDramaStoryboardFrameReqVO();
         reqVO.setId(STORYBOARD_ID);
@@ -184,7 +189,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         .setSpatialAnchor("林夏在画面左侧").setPresentCharacters(ImmutableList.of("林夏"))
                         .setBackgroundExtras("两名乘客坐在后排")));
         when(projectService.validateProjectExists(PROJECT_ID)).thenReturn(project());
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaCharacterDO().setId(1L).setProjectId(PROJECT_ID).setName("林夏"),
                 new AiDramaCharacterDO().setId(2L).setProjectId(PROJECT_ID).setName("周远")));
         when(assetService.getAppearanceList(ImmutableList.of(11L, 12L))).thenReturn(Arrays.asList(
@@ -540,10 +545,10 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         new AiDramaStoryboardDO.Dialogue().setLine("车门关上了"),
                         new AiDramaStoryboardDO.Dialogue().setCharacterId(1L).setLine("最后一班了"),
                         new AiDramaStoryboardDO.Dialogue().setCharacterId(2L).setLine("走吧"))));
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaCharacterDO().setId(1L).setProjectId(PROJECT_ID).setName("林夏").setSampleAudioId(51L),
                 new AiDramaCharacterDO().setId(2L).setProjectId(PROJECT_ID).setName("周远").setSampleAudioId(52L)));
-        when(assetService.getAudioList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(assetService.getAudioListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaAudioDO().setId(51L).setProjectId(PROJECT_ID).setCharacterId(1L)
                         .setType(AiDramaAudioTypeEnum.SAMPLE.getType()).setFileUrl("https://files.example.com/v1.mp3"),
                 new AiDramaAudioDO().setId(52L).setProjectId(PROJECT_ID).setCharacterId(2L)
@@ -569,12 +574,12 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setVisualAssetIds(ImmutableList.of(41L, 42L))
                 .setDialogues(Arrays.asList(new AiDramaStoryboardDO.Dialogue().setCharacterId(1L).setLine("最后一班了"),
                         new AiDramaStoryboardDO.Dialogue().setCharacterId(2L).setLine("走吧"))));
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaCharacterDO().setId(1L).setProjectId(PROJECT_ID).setName("林夏").setSampleAudioId(51L),
                 new AiDramaCharacterDO().setId(2L).setProjectId(PROJECT_ID).setName("周远").setSampleAudioId(52L)));
         when(assetService.getVisualAssetList(ImmutableList.of(41L, 42L))).thenReturn(Arrays.asList(
                 prop(41L, "车票", "https://files.example.com/p.png"), prop(42L, "月票", "https://files.example.com/p.png")));
-        when(assetService.getAudioList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(assetService.getAudioListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaAudioDO().setId(51L).setProjectId(PROJECT_ID).setCharacterId(1L)
                         .setType(AiDramaAudioTypeEnum.SAMPLE.getType()).setFileUrl("https://files.example.com/v.mp3"),
                 new AiDramaAudioDO().setId(52L).setProjectId(PROJECT_ID).setCharacterId(2L)
@@ -760,8 +765,13 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testGenerateStoryboardVideoMy_staleFrame() {
         mockSubmit();
+<<<<<<< HEAD
         // 准备：关键帧出图成功，但输入摘要与镜头当前的输入不一致（镜头或参考图已修改）
         when(assetService.getStoryboardFrame(STORYBOARD_ID)).thenReturn(new AiDramaVisualAssetDO().setId(61L)
+=======
+        // mock 方法：关键帧出图成功，但输入摘要与镜头当前的输入不一致（镜头或参考图已修改）
+        when(assetService.getStoryboardFrameByStoryboardId(STORYBOARD_ID)).thenReturn(new AiDramaVisualAssetDO().setId(61L)
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
                 .setStoryboardId(STORYBOARD_ID).setStatus(AiDramaStatusEnum.SUCCESS.getStatus())
                 .setImageUrl("https://files.example.com/k.png").setSourceHash("stale"));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
@@ -913,7 +923,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).getVideoTask(videoCaptor.capture(), any());
         assertEquals(ImmutableList.of("https://files.example.com/k.png"), videoCaptor.getValue().getInputUrls().get("first_frame"));
-        verify(assetService, never()).getStoryboardFrame(any());
+        verify(assetService, never()).getStoryboardFrameByStoryboardId(any());
     }
 
     @Test
@@ -1200,7 +1210,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(videoService.validateVideoModel(VIDEO_MODEL_ID)).thenReturn(model);
         when(videoService.validateVideoProvider(model)).thenReturn(provider());
         when(projectService.validateProjectExists(PROJECT_ID)).thenReturn(project());
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(Collections.singletonList(
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(Collections.singletonList(
                 new AiDramaCharacterDO().setId(1L).setProjectId(PROJECT_ID).setName("林夏").setDescription("短发")));
         when(assetService.getLocation(31L)).thenReturn(new AiDramaLocationDO().setId(31L).setProjectId(PROJECT_ID)
                 .setName("车厢").setDescription("深夜"));
@@ -1224,10 +1234,10 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setImageUrls(ImmutableList.of("https://files.example.com/l.png")));
         when(assetService.getVisualAssetList(ImmutableList.of(41L))).thenReturn(Collections.singletonList(
                 prop(41L, "车票", "https://files.example.com/p.png")));
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(Collections.singletonList(
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(Collections.singletonList(
                 new AiDramaCharacterDO().setId(1L).setProjectId(PROJECT_ID).setName("林夏").setDescription("短发")
                         .setSampleAudioId(52L)));
-        when(assetService.getAudioList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(assetService.getAudioListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaAudioDO().setId(51L).setProjectId(PROJECT_ID).setCharacterId(1L)
                         .setType(AiDramaAudioTypeEnum.SAMPLE.getType()).setFileUrl("https://files.example.com/s.mp3"),
                 new AiDramaAudioDO().setId(52L).setProjectId(PROJECT_ID).setCharacterId(1L)

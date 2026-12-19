@@ -7,7 +7,7 @@ import lombok.ToString;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 
-@Schema(description = "管理后台 - 驳回申请 Request VO")
+@Schema(description = "管理后台 - 佣金提现驳回 Request VO")
 @Data
 @ToString(callSuper = true)
 public class BrokerageWithdrawRejectReqVO {

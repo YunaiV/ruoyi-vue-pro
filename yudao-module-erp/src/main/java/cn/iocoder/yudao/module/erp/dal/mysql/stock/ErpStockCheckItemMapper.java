@@ -23,7 +23,7 @@ public interface ErpStockCheckItemMapper extends BaseMapperX<ErpStockCheckItemDO
         return selectList(ErpStockCheckItemDO::getCheckId, checkIds);
     }
 
-    default int deleteByCheckId(Long checkId) {
+    default int deleteListByCheckId(Long checkId) {
         return delete(ErpStockCheckItemDO::getCheckId, checkId);
     }
 

@@ -11,7 +11,7 @@ public class SeckillConfigPageReqVO extends PageParam {
     @Schema(description = "秒杀时段名称", example = "上午场")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

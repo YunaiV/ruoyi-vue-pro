@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.RTC_INVITE_BUS
 /**
  * IM 通话同对 / 同群活跃唯一性的锁 Redis DAO
  * <p>
- * invite 入口包一层；锁内做「SELECT 已有活跃通话 → 命中即加入分支；否则 INSERT 新通话」
+ * 发起通话、追加邀请时包一层；锁内先查同对 / 同群的活跃通话和参与者，再写入，避免并发各开一通或超员
  *
  * @author 芋道源码
  */
@@ -42,12 +42,12 @@ public class ImRtcCallLockRedisDAO {
      */
     public <V> V lockPrivate(Long userIdA, Long userIdB, Callable<V> callable) throws Exception {
         String key = String.format(IM_RTC_CALL_LOCK, ImConversationTypeEnum.PRIVATE.getType(),
-                Math.min(userIdA, userIdB)+ "_" + Math.max(userIdA, userIdB));
+                Math.min(userIdA, userIdB) + "_" + Math.max(userIdA, userIdB));
         return doLock(key, callable);
     }
 
     /**
-     * 群通话锁；同群所有 invite 串行
+     * 群通话锁；同群的发起通话、追加邀请串行
      */
     public <V> V lockGroup(Long groupId, Callable<V> callable) throws Exception {
         String key = String.format(IM_RTC_CALL_LOCK, ImConversationTypeEnum.GROUP.getType(), groupId);

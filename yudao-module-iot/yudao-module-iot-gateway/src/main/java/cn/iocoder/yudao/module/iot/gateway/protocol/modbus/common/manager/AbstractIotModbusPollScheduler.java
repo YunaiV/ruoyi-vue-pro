@@ -22,7 +22,6 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  * 子类只需实现 {@link #pollPoint(Long, Long)} 定义具体的轮询动作。
  * 如需将多个点位合并为一个轮询任务，可覆盖 {@link #buildPollTasks(IotModbusDeviceConfigRespDTO)}
  * 和 {@link #pollTask(Long, String)}。
- * <p>
  *
  * @author 芋道源码
  */
@@ -247,6 +246,9 @@ public abstract class AbstractIotModbusPollScheduler {
         }
     }
 
+    /**
+     * 延迟 delayMs 后执行设备队列中的下一个请求：每台设备最多一个延迟定时器，队列被替换（停止、重连）后旧回调不再执行
+     */
     private void scheduleNextRequest(Long deviceId, Queue<Runnable> queue, long delayMs) {
         deviceDelayTimerIds.computeIfAbsent(deviceId, key -> {
             // 1. 只为当前轮询队列创建延迟定时器，每台设备最多一个

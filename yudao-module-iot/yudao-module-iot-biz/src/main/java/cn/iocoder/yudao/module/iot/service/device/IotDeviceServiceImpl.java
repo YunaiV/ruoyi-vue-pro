@@ -710,7 +710,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
                 IotDeviceDO subDevice = addDeviceTopo(gatewayDevice, subDeviceAuth);
                 addedSubDevices.add(new IotDeviceIdentity(subDevice.getProductKey(), subDevice.getDeviceName()));
             } catch (Exception ex) {
-                log.warn("[handleTopoAddMessage][网关({}/{}) 添加子设备失败，message={}]",
+                log.warn("[handleTopoAddMessage][网关({}/{}) 添加子设备失败，message({})]",
                         gatewayDevice.getProductKey(), gatewayDevice.getDeviceName(), message, ex);
             }
         }
@@ -774,7 +774,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
                 deleteDeviceTopo(gatewayDevice, subDeviceIdentity);
                 deletedSubDevices.add(subDeviceIdentity);
             } catch (Exception ex) {
-                log.warn("[handleTopoDeleteMessage][网关({}/{}) 删除子设备失败，productKey={}, deviceName={}]",
+                log.warn("[handleTopoDeleteMessage][网关({}/{}) 删除子设备({}/{})失败]",
                         gatewayDevice.getProductKey(), gatewayDevice.getDeviceName(),
                         subDeviceIdentity.getProductKey(), subDeviceIdentity.getDeviceName(), ex);
             }
@@ -860,11 +860,11 @@ public class IotDeviceServiceImpl implements IotDeviceService {
 
             // 2.2 发送消息
             deviceMessageService.sendDeviceMessage(notifyMessage, gatewayDevice);
-            log.info("[sendTopoChangeNotify][网关({}/{}) 发送拓扑变更通知成功，status={}, subDevices={}]",
+            log.info("[sendTopoChangeNotify][网关({}/{}) 发送拓扑变更通知成功，status({}) subDevices({})]",
                     gatewayDevice.getProductKey(), gatewayDevice.getDeviceName(),
                     status, subList);
         } catch (Exception ex) {
-            log.error("[sendTopoChangeNotify][网关({}/{}) 发送拓扑变更通知失败，status={}]",
+            log.error("[sendTopoChangeNotify][网关({}/{}) 发送拓扑变更通知失败，status({})]",
                     gatewayDevice.getProductKey(), gatewayDevice.getDeviceName(), status, ex);
         }
     }

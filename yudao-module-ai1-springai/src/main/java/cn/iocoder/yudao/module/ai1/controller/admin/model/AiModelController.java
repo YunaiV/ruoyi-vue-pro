@@ -34,7 +34,7 @@ public class AiModelController {
     private AiModelService modelService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建模型")
+    @Operation(summary = "新增模型")
     @PreAuthorize("@ss.hasPermission('ai1:model:create')")
     public CommonResult<Long> createModel(@Valid @RequestBody AiModelSaveReqVO createReqVO) {
         return success(modelService.createModel(createReqVO));
@@ -58,7 +58,7 @@ public class AiModelController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得模型")
+    @Operation(summary = "查询模型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:model:query')")
     public CommonResult<AiModelRespVO> getModel(@RequestParam("id") Long id) {
@@ -67,7 +67,7 @@ public class AiModelController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得模型分页")
+    @Operation(summary = "查询模型分页")
     @PreAuthorize("@ss.hasPermission('ai1:model:query')")
     public CommonResult<PageResult<AiModelRespVO>> getModelPage(@Valid AiModelPageReqVO pageReqVO) {
         PageResult<AiModelDO> pageResult = modelService.getModelPage(pageReqVO);
@@ -83,7 +83,7 @@ public class AiModelController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得模型列表")
+    @Operation(summary = "查询模型精简列表")
     @Parameter(name = "type", description = "类型，为空时返回全部类型", example = "1")
     @Parameter(name = "platform", description = "平台", example = "midjourney")
     public CommonResult<List<AiModelRespVO>> getModelSimpleList(

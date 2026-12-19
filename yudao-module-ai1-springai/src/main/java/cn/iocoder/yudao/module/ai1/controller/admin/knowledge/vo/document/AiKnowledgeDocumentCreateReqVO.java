@@ -30,7 +30,7 @@ public class AiKnowledgeDocumentCreateReqVO extends AiKnowledgeChunkRuleReqVO {
     @URL(message = "文档 URL 格式不正确")
     private String url;
 
-    @Schema(description = "导入方式：10 上传、20 远程链接，缺省 10", example = "10")
+    @Schema(description = "导入方式，参见 AiKnowledgeDocumentSourceEnum 枚举，缺省 10", example = "10")
     @InEnum(AiKnowledgeDocumentSourceEnum.class)
     private Integer source;
 

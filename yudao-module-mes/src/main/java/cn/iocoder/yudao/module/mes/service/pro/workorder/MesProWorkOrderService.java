@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesProWorkOrderService {
 
     /**
-     * 创建生产工单
+     * 新增生产工单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -51,7 +51,7 @@ public interface MesProWorkOrderService {
     MesProWorkOrderDO validateWorkOrderExists(Long id);
 
     /**
-     * 获得生产工单
+     * 查询生产工单
      *
      * @param id 编号
      * @return 生产工单
@@ -59,7 +59,7 @@ public interface MesProWorkOrderService {
     MesProWorkOrderDO getWorkOrder(Long id);
 
     /**
-     * 根据编码获得生产工单
+     * 按编码查询生产工单
      *
      * @param code 编码
      * @return 生产工单
@@ -67,7 +67,7 @@ public interface MesProWorkOrderService {
     MesProWorkOrderDO getWorkOrderByCode(String code);
 
     /**
-     * 获得生产工单分页
+     * 查询生产工单分页
      *
      * @param pageReqVO 分页查询
      * @return 生产工单分页
@@ -75,18 +75,18 @@ public interface MesProWorkOrderService {
     PageResult<MesProWorkOrderDO> getWorkOrderPage(MesProWorkOrderPageReqVO pageReqVO);
 
     /**
-     * 获得工单列表
+     * 按编号查询生产工单列表
      *
      * @param ids 编号数组
-     * @return 工单列表
+     * @return 生产工单列表
      */
     List<MesProWorkOrderDO> getWorkOrderList(Collection<Long> ids);
 
     /**
-     * 获得工单 Map
+     * 查询指定编号的生产工单 Map
      *
      * @param ids 编号数组
-     * @return 工单 Map
+     * @return 生产工单 Map
      */
     default Map<Long, MesProWorkOrderDO> getWorkOrderMap(Collection<Long> ids) {
         return convertMap(getWorkOrderList(ids), MesProWorkOrderDO::getId);
@@ -130,7 +130,7 @@ public interface MesProWorkOrderService {
     void updateWorkOrderQuantityProducedIncr(Long id, BigDecimal incrQuantityProduced);
 
     /**
-     * 根据供应商 ID 统计工单数量
+     * 查询指定供应商的生产工单数量
      *
      * @param vendorId 供应商 ID
      * @return 数量

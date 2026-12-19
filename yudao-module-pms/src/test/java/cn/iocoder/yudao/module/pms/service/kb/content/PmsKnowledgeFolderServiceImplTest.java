@@ -112,7 +112,6 @@ public class PmsKnowledgeFolderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long folderId = folderService.createFolder(reqVO, userId);
-
         // 断言
         PmsKnowledgeFolderDO folder = folderMapper.selectById(folderId);
         assertEquals(library.getId(), folder.getLibraryId());
@@ -176,7 +175,6 @@ public class PmsKnowledgeFolderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         folderService.moveFolder(reqVO, userId);
-
         // 断言
         Set<Long> folderIds = new HashSet<>(Arrays.asList(parent.getId(), child.getId()));
         Set<Long> documentIds = Collections.singleton(document.getId());
@@ -220,7 +218,6 @@ public class PmsKnowledgeFolderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         folderService.deleteFolder(parentFolder.getId(), userId);
-
         // 断言
         assertEquals(-1, folderMapper.selectById(parentFolder.getId()).getStatus());
         assertEquals(-1, folderMapper.selectById(childFolder.getId()).getStatus());

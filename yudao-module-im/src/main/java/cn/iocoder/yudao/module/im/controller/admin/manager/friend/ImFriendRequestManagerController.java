@@ -40,7 +40,7 @@ public class ImFriendRequestManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得好友申请分页")
+    @Operation(summary = "查询好友申请分页")
     @PreAuthorize("@ss.hasPermission('im:manager:friend-request:query')")
     public CommonResult<PageResult<ImFriendRequestManagerRespVO>> getFriendRequestPage(
             @Valid ImFriendRequestManagerPageReqVO pageReqVO) {

@@ -25,7 +25,7 @@ import java.util.Map;
 public interface AiDramaScriptService {
 
     /**
-     * 获得项目的当前剧本：最新的版本
+     * 查询项目的当前剧本：最新的版本
      *
      * @param projectId 项目编号
      * @return 剧本，可能为空
@@ -33,7 +33,7 @@ public interface AiDramaScriptService {
     AiDramaScriptDO getScriptByProjectId(Long projectId);
 
     /**
-     * 获得我的项目的全部剧本版本：新的在前
+     * 查询我的项目的全部剧本版本：新的在前
      *
      * @param userId 用户编号
      * @param projectId 项目编号
@@ -42,7 +42,7 @@ public interface AiDramaScriptService {
     List<AiDramaScriptDO> getScriptListMy(Long userId, Long projectId);
 
     /**
-     * 获得多个项目的当前剧本编号
+     * 查询多个项目的当前剧本编号
      *
      * @param projectIds 项目编号
      * @return key 为项目编号，value 为当前剧本编号；没有剧本的项目不在其中
@@ -59,7 +59,7 @@ public interface AiDramaScriptService {
     Long updateScriptMy(Long userId, AiDramaScriptUpdateReqVO updateReqVO);
 
     /**
-     * 获得剧本
+     * 查询剧本
      *
      * @param id 剧本编号
      * @return 剧本
@@ -156,7 +156,7 @@ public interface AiDramaScriptService {
     Flux<CommonResult<AiDramaScriptCreateRespVO>> createProjectStreamMy(Long userId, AiDramaScriptCreateReqVO reqVO);
 
     /**
-     * 获得项目进行中的流式生成的类型
+     * 查询项目进行中的流式生成的类型
      *
      * @param projectId 项目编号
      * @return 类型，参见 AiDramaChatTypeEnum；没有时为空

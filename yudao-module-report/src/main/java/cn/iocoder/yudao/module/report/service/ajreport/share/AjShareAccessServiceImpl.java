@@ -124,7 +124,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     }
 
     @Override
-    public AjShareVerifyRespVO verify(AjShareVerifyReqVO reqVO) {
+    public AjShareVerifyRespVO verifyShare(AjShareVerifyReqVO reqVO) {
         // 1. 校验分享、报表可用
         AjShareDO share = getAvailableShare(reqVO.getCode());
         AjReportDO report = getAvailableReport(share);
@@ -136,11 +136,11 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
                 throw exception(AJ_SHARE_VERIFY_LOCKED); // 锁定期间，即使分享码正确也拒绝
             }
             if (!constantTimeEquals(share.getPassword(), reqVO.getPassword())) {
-                long failures = shareVerifyRedisDAO.increaseFailure(share.getCode(), maxFailures,
+                long failures = shareVerifyRedisDAO.updateFailureCountIncr(share.getCode(), maxFailures,
                         properties.getShare().getVerifyLockSeconds());
                 throw exception(failures >= maxFailures ? AJ_SHARE_VERIFY_LOCKED : AJ_SHARE_VERIFY_FAILED);
             }
-            shareVerifyRedisDAO.clearFailure(share.getCode());
+            shareVerifyRedisDAO.deleteFailureCount(share.getCode());
         }
 
         // 3. 签发访问令牌：不晚于分享本身的过期时间

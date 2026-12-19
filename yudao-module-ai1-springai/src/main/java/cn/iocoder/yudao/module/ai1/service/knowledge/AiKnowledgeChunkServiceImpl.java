@@ -212,7 +212,7 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
     }
 
     /**
-     * 创建单个分段，并更新文档的分段数
+     * 新增单个分段，并更新文档的分段数
      */
     private AiKnowledgeChunkDO createChunk(AiKnowledgeDocumentDO document, String content, Integer source, int sort) {
         // 1. 入库

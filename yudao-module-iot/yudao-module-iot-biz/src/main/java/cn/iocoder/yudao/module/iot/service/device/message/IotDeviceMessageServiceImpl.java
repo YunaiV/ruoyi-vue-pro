@@ -122,6 +122,11 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
     @Resource
     private IotDeviceMessageProducer deviceMessageProducer;
 
+    /**
+     * 异步记录设备消息日志到时序库：写入失败只记录日志，不影响消息的处理
+     *
+     * @param message 设备消息
+     */
     @Async
     void createDeviceLogAsync(IotDeviceMessage message) {
         IotDeviceMessageDO messageDO = BeanUtils.toBean(message, IotDeviceMessageDO.class)
@@ -380,6 +385,13 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         }
     }
 
+    /**
+     * 按消息的 method 分发处理上行消息
+     *
+     * @param message 消息
+     * @param device  设备
+     * @return 回复消息的 data；不需要回复数据时返回 null
+     */
     private Object handleUpstreamDeviceMessage0(IotDeviceMessage message, IotDeviceDO device) {
         // 设备上下线
         if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.STATE_UPDATE.getMethod())) {
@@ -691,7 +703,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
                 .setSpoolTime(packMessage.getSpoolTime());
     }
 
-    // ========= 设备消息查询 ==========
+    // ========== 设备消息查询 ==========
 
     @Override
     public PageResult<IotDeviceMessageDO> getDeviceMessagePage(IotDeviceMessagePageReqVO pageReqVO) {
@@ -738,6 +750,11 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         });
     }
 
+    /**
+     * 获得自身的代理对象，让 {@link Async}、{@link Transactional} 注解生效
+     *
+     * @return 自身的代理对象
+     */
     private IotDeviceMessageServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

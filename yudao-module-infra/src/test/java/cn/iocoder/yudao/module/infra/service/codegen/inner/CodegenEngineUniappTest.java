@@ -54,7 +54,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
 
         // 调用并断言数字、布尔字典
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
-        String searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/components/search-form.vue");
+        String searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/modules/search-form.vue");
         assertFalse(searchForm.contains("<wd-radio"));
         assertTrue(searchForm.contains("all-option"));
         assertTrue(searchForm.contains(":columns=\"getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)\""));
@@ -65,8 +65,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
                 .orElseThrow(AssertionError::new)
                 .setJavaType("String");
         result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
-        searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/components/search-form.vue");
-        assertTrue(searchForm.contains(":columns=\"getStrDictOptions(DICT_TYPE.SYSTEM_USER_SEX)\""));
+        searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/modules/search-form.vue");
+        assertTrue(searchForm.contains(":columns=\"getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)\""));
         assertTrue(searchForm.contains("sex: undefined as string | undefined,"));
     }
 
@@ -99,11 +99,11 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         // 断言
         String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
-        assertTrue(api.contains("birthday: number"));
-        assertTrue(api.contains("createTime?: number // 创建时间"));
+        assertTrue(api.contains("birthday: Date"));
+        assertFalse(api.contains("birthday: number"));
+        assertTrue(api.contains("createTime?: Date // 创建时间"));
         assertTrue(api.contains("memo: number"));
-        assertFalse(api.contains("createTime?: Date"));
-        assertFalse(api.contains("createTime: Date"));
+        assertFalse(api.contains("createTime?: number"));
         String form = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
         assertTrue(form.contains("v-model=\"formData.memo\""));
         assertTrue(form.contains(":precision=\"2\""));
@@ -165,7 +165,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         String index = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/index.vue");
         assertTrue(index.contains("currentParentId.value === 0\n  ? list.value"));
         assertFalse(index.contains("list.value.filter"));
-        String breadcrumb = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/components/breadcrumb.vue");
+        String breadcrumb = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/modules/breadcrumb.vue");
         assertTrue(breadcrumb.contains("modelValue: number"));
         assertFalse(breadcrumb.contains("TreeValue"));
     }
@@ -332,8 +332,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertFalse(index.contains("function handleAdd"));
         assertFalse(index.contains("function reload"));
         assertFalse(form.contains("getTitle"));
-        // 断言：表单入口编号，数字主键经过 parseId，0 或非法值返回上一页；字符串主键按原值使用
-        assertTrue(form.contains("  if (props.id === undefined) return\n"));
+        // 断言：表单入口编号，未传（微信小程序为 null）按新增；数字主键经过 parseId，0、空串或非法值返回上一页；字符串主键按原值使用
+        assertTrue(form.contains("  if (props.id == null) return\n"));
+        assertFalse(form.contains("props.id === undefined"));
         if (stringPrimaryKey) {
             assertTrue(form.contains("  const id = props.id\n  if (!id) return handleBack()\n"));
             assertFalse(form.contains("parseId(props.id)"));
@@ -345,7 +346,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         }
         // 断言：先写入编号再加载详情，提交按已加载的编号判断新增或更新
         assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
-        assertTrue(form.contains("if (props.id !== undefined && !formData.value.id) return"));
+        assertTrue(form.contains("if (props.id != null && !formData.value.id) return"));
+        assertFalse(form.contains("props.id !== undefined"));
         // 断言：列表、详情的普通字段原样展示，不逐字段补「-」占位
         for (String page : new String[]{index, detail}) {
             assertFalse(page.contains("|| '-'"), page);
@@ -390,6 +392,10 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertTrue(detail.contains("@click=\"handleStudentTeacherForm(item)\">"));
             assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:update'])"), detail);
             assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:delete'])"), detail);
+            // ERP：子表表单未传编号（微信小程序为 null）按新增，仍要求带主表编号；提交同样按 null 判断
+            String subForm = result.get(root + "student-contact/form/index.vue");
+            assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) handleBack()\n    return\n  }\n"));
+            assertTrue(subForm.contains("if (props.id != null && !formData.value.id) return"));
         }
     }
 
@@ -465,11 +471,15 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             String form = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
             assertTrue(form.contains("ref<Partial<StudentTeacher> | null>(null)"));
             assertTrue(form.contains("studentTeacher.value = studentTeacherData || null"));
-            assertTrue(form.contains(":model-value=\"item.birthday || Date.now()\""));
+            assertTrue(form.contains(":model-value=\"item.birthday ?? ''\""));
+            assertTrue(form.contains("@update:model-value=\"item.birthday = $event === '' ? undefined : $event\""));
+            assertFalse(form.contains("Date.now()"));
             assertTrue(form.contains("v-model=\"item.sex\""));
             assertTrue(form.contains("<yd-upload-img v-model=\"item.avatar\""));
             assertTrue(form.contains("<yd-upload-file v-model=\"item.video\""));
-            assertTrue(form.contains("<yd-upload-file v-model=\"item.video\" :limit=\"1\""));
+            // 单文件上传依赖组件默认的 maxNumber = 1，不传组件不存在的 limit
+            assertTrue(form.contains("<yd-upload-file v-model=\"item.video\" directory=\"infra/demo\" />"));
+            assertFalse(form.contains(":limit="));
             assertTrue(form.contains("v-model=\"item.description\""));
             assertTrue(form.contains("v-model=\"item.memo\""));
             assertTrue(form.contains("birthday: undefined"));
@@ -478,11 +488,14 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             // 断言：ERP 模式，子表有独立的表单页
             String contactForm = result.get(
                     "yudao-ui-admin-uniapp/src/pages-infra/demo/student-contact/form/index.vue");
-            assertTrue(contactForm.contains(":model-value=\"formData.birthday || Date.now()\""));
+            assertTrue(contactForm.contains(":model-value=\"formData.birthday ?? ''\""));
+            assertTrue(contactForm.contains("@update:model-value=\"formData.birthday = $event === '' ? undefined : $event\""));
+            assertFalse(contactForm.contains("Date.now()"));
             assertTrue(contactForm.contains("v-model=\"formData.sex\""));
             assertTrue(contactForm.contains("<yd-upload-img v-model=\"formData.avatar\""));
             assertTrue(contactForm.contains("<yd-upload-file v-model=\"formData.video\""));
-            assertTrue(contactForm.contains("<yd-upload-file v-model=\"formData.video\" :limit=\"1\""));
+            assertTrue(contactForm.contains("<yd-upload-file v-model=\"formData.video\" directory=\"infra/demo\" />"));
+            assertFalse(contactForm.contains(":limit="));
             assertTrue(contactForm.contains("v-model=\"formData.description\""));
             assertTrue(contactForm.contains("v-model=\"formData.memo\""));
             assertTrue(contactForm.contains("birthday: undefined"));

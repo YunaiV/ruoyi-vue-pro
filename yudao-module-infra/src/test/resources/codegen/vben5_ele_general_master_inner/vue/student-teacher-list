@@ -17,7 +17,6 @@ const props = defineProps<{
       studentId?: number // 学生编号（主表的关联字段）
 }>()
 
-
   const loading = ref(true) // 列表的加载中
   const list = ref<StudentTeacher[]>([]) // 列表的数据
 /** 刷新子表 */
@@ -35,6 +34,7 @@ async function handleRefresh() {
     loading.value = false
   }
 }
+
 
 /** 随主表的关联字段加载学生班主任，主表为空时清空旧数据 */
 watch(

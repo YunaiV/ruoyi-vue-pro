@@ -145,7 +145,7 @@ public class AjReportServiceImpl implements AjReportService {
             success = AJ_REPORT_DELETE_SUCCESS)
     public void deleteReport(Long id, Collection<String> types) {
         // 1. 校验存在、在可见范围内
-        // TODO DONE @AI：不加锁；改为普通的元数据查询。并发删除同一张报表时，后到的一方在 2.2 影响 0 行，按不存在报错并回滚
+        //    不加锁：并发删除同一张报表时，后到的一方在 2.2 影响 0 行，按不存在报错并回滚
         AjReportDO report = validateReportExists(id, types);
         validateReportReadable(report);
 

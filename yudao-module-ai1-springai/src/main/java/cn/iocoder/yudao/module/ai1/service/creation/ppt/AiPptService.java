@@ -53,7 +53,7 @@ public interface AiPptService {
     // ========== 我的 PPT ==========
 
     /**
-     * 获得【我的】PPT 分页
+     * 查询【我的】PPT 分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -62,7 +62,7 @@ public interface AiPptService {
     PageResult<AiPptDO> getPptMyPage(Long userId, PageParam pageReqVO);
 
     /**
-     * 获得【我的】PPT：不是本人的，按不存在处理
+     * 查询【我的】PPT：不是本人的，按不存在处理
      *
      * @param id 编号
      * @param userId 用户编号
@@ -90,7 +90,7 @@ public interface AiPptService {
     // ========== PPT 生成管理 ==========
 
     /**
-     * 获得 PPT 分页
+     * 查询 PPT 分页
      *
      * @param pageReqVO 分页查询
      * @return PPT 分页
@@ -98,7 +98,7 @@ public interface AiPptService {
     PageResult<AiPptDO> getPptPage(AiPptPageReqVO pageReqVO);
 
     /**
-     * 获得 PPT
+     * 查询 PPT
      *
      * @param id 编号
      * @return PPT

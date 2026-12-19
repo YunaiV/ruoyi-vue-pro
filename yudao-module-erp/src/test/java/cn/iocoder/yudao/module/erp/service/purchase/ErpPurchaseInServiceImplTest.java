@@ -405,7 +405,7 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         purchaseInService.deletePurchaseInList(Collections.singletonList(1L));
         // 断言：删除入库单、入库项，并按剩下的入库单重新汇总采购订单的入库数量
         verify(purchaseInMapper).deleteById(1L);
-        verify(purchaseInItemMapper).deleteByInId(1L);
+        verify(purchaseInItemMapper).deleteListByInId(1L);
         verify(purchaseOrderService).updatePurchaseOrderInCount(10L, inCountMap);
     }
 

@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesQcRqcService {
 
     /**
-     * 创建退货检验单
+     * 新增退货检验单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -54,7 +54,7 @@ public interface MesQcRqcService {
     MesQcRqcDO validateRqcExists(Long id);
 
     /**
-     * 获得退货检验单
+     * 查询退货检验单
      *
      * @param id 编号
      * @return 退货检验单
@@ -62,7 +62,7 @@ public interface MesQcRqcService {
     MesQcRqcDO getRqc(Long id);
 
     /**
-     * 获得退货检验单分页
+     * 查询退货检验单分页
      *
      * @param pageReqVO 分页查询
      * @return 退货检验单分页
@@ -70,7 +70,7 @@ public interface MesQcRqcService {
     PageResult<MesQcRqcDO> getRqcPage(MesQcRqcPageReqVO pageReqVO);
 
     /**
-     * 根据缺陷记录重新计算行级缺陷统计
+     * 根据缺陷记录重新计算主表的缺陷统计（含行级下沉）
      *
      * @param rqcId   退货检验单 ID
      * @param records 缺陷记录列表

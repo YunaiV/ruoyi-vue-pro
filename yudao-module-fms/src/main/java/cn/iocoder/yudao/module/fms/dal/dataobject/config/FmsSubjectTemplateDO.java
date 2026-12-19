@@ -56,7 +56,9 @@ public class FmsSubjectTemplateDO extends BaseDO {
      */
     private Integer type;
     /**
-     * 科目类别
+     * 科目类别，在科目类型内编号，和 type 一起确定具体类别
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.fms.enums.config.FmsSubjectCategoryEnum#getCategory()}
      */
     private Integer category;
     /**

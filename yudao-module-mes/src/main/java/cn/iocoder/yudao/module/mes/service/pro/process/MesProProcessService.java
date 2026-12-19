@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesProProcessService {
 
     /**
-     * 创建生产工序
+     * 新增生产工序
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesProProcessService {
     void deleteProcess(Long id);
 
     /**
-     * 获得生产工序
+     * 查询生产工序
      *
      * @param id 编号
      * @return 生产工序
@@ -50,7 +50,7 @@ public interface MesProProcessService {
     MesProProcessDO getProcess(Long id);
 
     /**
-     * 获得生产工序列表
+     * 按编号查询生产工序列表
      *
      * @param ids 编号列表
      * @return 生产工序列表
@@ -58,7 +58,7 @@ public interface MesProProcessService {
     List<MesProProcessDO> getProcessList(Collection<Long> ids);
 
     /**
-     * 获得生产工序分页
+     * 查询生产工序分页
      *
      * @param pageReqVO 分页查询
      * @return 生产工序分页
@@ -66,7 +66,7 @@ public interface MesProProcessService {
     PageResult<MesProProcessDO> getProcessPage(MesProProcessPageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的生产工序列表
+     * 查询指定状态的生产工序列表
      *
      * @param status 状态
      * @return 生产工序列表
@@ -88,10 +88,10 @@ public interface MesProProcessService {
     void validateProcessExistsAndEnable(Long id);
 
     /**
-     * 获得工序 Map
+     * 查询指定编号的生产工序 Map
      *
      * @param ids 编号列表
-     * @return 工序 Map
+     * @return 生产工序 Map
      */
     default Map<Long, MesProProcessDO> getProcessMap(Collection<Long> ids) {
         return convertMap(getProcessList(ids), MesProProcessDO::getId);

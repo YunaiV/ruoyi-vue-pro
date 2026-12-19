@@ -27,7 +27,11 @@ public class AiWorkflowController {
     private AiWorkflowService workflowService;
 
     @PostMapping("/create")
+<<<<<<< HEAD
     @Operation(summary = "创建 AI 工作流")
+=======
+    @Operation(summary = "新增 AI 工作流", description = "属于当前用户，默认不公开、没有线上版本")
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     @PreAuthorize("@ss.hasPermission('ai1:workflow:create')")
     public CommonResult<Long> createWorkflow(@Valid @RequestBody AiWorkflowSaveReqVO createReqVO) {
         return success(workflowService.createWorkflow(createReqVO));

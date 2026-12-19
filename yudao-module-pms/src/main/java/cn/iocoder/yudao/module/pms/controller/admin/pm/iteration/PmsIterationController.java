@@ -51,7 +51,7 @@ public class PmsIterationController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建项目迭代")
+    @Operation(summary = "新增项目迭代")
     @PreAuthorize("@ss.hasPermission('pms:pm:iteration:create')")
     public CommonResult<Long> createIteration(@Valid @RequestBody PmsIterationSaveReqVO saveReqVO) {
         return success(iterationService.createIteration(saveReqVO, getLoginUserId()));
@@ -92,7 +92,7 @@ public class PmsIterationController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得项目迭代详情")
+    @Operation(summary = "查询项目迭代")
     @Parameter(name = "id", description = "迭代编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:iteration:query')")
     public CommonResult<PmsIterationRespVO> getIteration(@RequestParam("id") Long id) {
@@ -102,7 +102,7 @@ public class PmsIterationController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得项目迭代分页")
+    @Operation(summary = "查询项目迭代分页")
     @PreAuthorize("@ss.hasPermission('pms:pm:iteration:query')")
     public CommonResult<PageResult<PmsIterationRespVO>> getIterationPage(
             @Valid PmsIterationPageReqVO pageReqVO) {
@@ -115,7 +115,7 @@ public class PmsIterationController {
     }
 
     @GetMapping("/overview")
-    @Operation(summary = "获得迭代概览统计")
+    @Operation(summary = "查询项目迭代概览")
     @Parameter(name = "id", description = "迭代编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:iteration:query')")
     public CommonResult<PmsIterationOverviewRespVO> getIterationOverview(@RequestParam("id") Long id) {
@@ -128,7 +128,7 @@ public class PmsIterationController {
         return success(overview.setRecentActivities(activities));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private PmsIterationRespVO buildIterationRespVO(PmsIterationDO iteration) {
         return CollUtil.getFirst(buildIterationRespVOList(Collections.singletonList(iteration)));

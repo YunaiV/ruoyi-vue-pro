@@ -255,7 +255,8 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             saleReturnItemMapper.insertBatch(diffList.get(0));
         }
         if (CollUtil.isNotEmpty(diffList.get(1))) {
-            saleReturnItemMapper.updateBatch(diffList.get(1));
+            // 税率、备注可不填，清空后要把税率、税额、备注一起写成 null，避免明细保留旧值
+            diffList.get(1).forEach(saleReturnItemMapper::updateForSave);
         }
         if (CollUtil.isNotEmpty(diffList.get(2))) {
             saleReturnItemMapper.deleteByIds(convertList(diffList.get(2), ErpSaleReturnItemDO::getId));
@@ -276,18 +277,24 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         saleReturns.forEach(saleReturn -> {
-            // 2.1 删除订单
+            // 2.1 删除销售退货
             saleReturnMapper.deleteById(saleReturn.getId());
-            // 2.2 删除订单项
-            saleReturnItemMapper.deleteByReturnId(saleReturn.getId());
+            // 2.2 删除销售退货项
+            saleReturnItemMapper.deleteListByReturnId(saleReturn.getId());
 
             // 2.3 更新销售订单的退货数量
             updateSaleOrderReturnCount(saleReturn.getOrderId());
         });
     }
 
+    /**
+     * 校验销售退货存在
+     *
+     * @param id 编号
+     * @return 销售退货
+     */
     private ErpSaleReturnDO validateSaleReturnExists(Long id) {
         ErpSaleReturnDO saleReturn = saleReturnMapper.selectById(id);
         if (saleReturn == null) {
@@ -314,8 +321,6 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     public PageResult<ErpSaleReturnDO> getSaleReturnPage(ErpSaleReturnPageReqVO pageReqVO) {
         return saleReturnMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 销售退货项 ====================
 
     @Override
     public List<ErpSaleReturnItemDO> getSaleReturnItemListByReturnId(Long returnId) {

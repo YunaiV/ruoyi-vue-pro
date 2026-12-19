@@ -124,7 +124,7 @@ public class AiChatUtils {
     /**
      * 构建 GenerateOptions（带思考参数、采样参数）
      *
-     * 工具不在这里设置：AgentScope 的工具由 Toolkit 注册到 ReActAgent，随每次模型请求下发
+     * 工具不在这里设置：AgentScope 的工具由 Toolkit 注册到 HarnessAgent，随每次模型请求下发
      *
      * @param reasoningOptions 思考参数（{@link AiReasoningUtils#getReasoningOptions} 返回的深拷贝），null 表示未配置思考。
      *                       OpenAI 路由（含 Azure）reasoning_effort 写强类型字段、其余键追加到请求体；DeepSeek 族整体追加到请求体；

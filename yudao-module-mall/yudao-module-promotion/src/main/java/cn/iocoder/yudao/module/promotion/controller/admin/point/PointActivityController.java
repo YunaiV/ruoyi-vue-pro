@@ -43,7 +43,7 @@ public class PointActivityController {
     private ProductSpuApi productSpuApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建积分商城活动")
+    @Operation(summary = "新增积分商城活动")
     @PreAuthorize("@ss.hasPermission('promotion:point-activity:create')")
     public CommonResult<Long> createPointActivity(@Valid @RequestBody PointActivitySaveReqVO createReqVO) {
         return success(pointActivityService.createPointActivity(createReqVO));
@@ -76,7 +76,7 @@ public class PointActivityController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得积分商城活动")
+    @Operation(summary = "查询积分商城活动")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:point-activity:query')")
     public CommonResult<PointActivityRespVO> getPointActivity(@RequestParam("id") Long id) {
@@ -92,7 +92,7 @@ public class PointActivityController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得积分商城活动分页")
+    @Operation(summary = "查询积分商城活动分页")
     @PreAuthorize("@ss.hasPermission('promotion:point-activity:query')")
     public CommonResult<PageResult<PointActivityRespVO>> getPointActivityPage(@Valid PointActivityPageReqVO pageReqVO) {
         PageResult<PointActivityDO> pageResult = pointActivityService.getPointActivityPage(pageReqVO);
@@ -106,7 +106,7 @@ public class PointActivityController {
     }
 
     @GetMapping("/list-by-ids")
-    @Operation(summary = "获得积分商城活动列表，基于活动编号数组")
+    @Operation(summary = "查询指定编号的积分商城活动列表")
     @Parameter(name = "ids", description = "活动编号数组", required = true, example = "[1024, 1025]")
     public CommonResult<List<PointActivityRespVO>> getPointActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表

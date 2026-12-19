@@ -31,8 +31,8 @@ public class AppCartController {
 
     @PostMapping("/add")
     @Operation(summary = "添加购物车商品")
-    public CommonResult<Long> addCart(@Valid @RequestBody AppCartAddReqVO addCountReqVO) {
-        return success(cartService.addCart(getLoginUserId(), addCountReqVO));
+    public CommonResult<Long> addCart(@Valid @RequestBody AppCartAddReqVO addReqVO) {
+        return success(cartService.addCart(getLoginUserId(), addReqVO));
     }
 
     @PutMapping("/update-count")
@@ -51,8 +51,8 @@ public class AppCartController {
 
     @PutMapping("/reset")
     @Operation(summary = "重置购物车商品")
-    public CommonResult<Boolean> resetCart(@Valid @RequestBody AppCartResetReqVO updateReqVO) {
-        cartService.resetCart(getLoginUserId(), updateReqVO);
+    public CommonResult<Boolean> resetCart(@Valid @RequestBody AppCartResetReqVO resetReqVO) {
+        cartService.resetCart(getLoginUserId(), resetReqVO);
         return success(true);
     }
 

@@ -21,10 +21,10 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface AiKnowledgeChunkService {
 
     /**
-     * 获取知识库分段详情
+     * 查询知识库分段
      *
      * @param id 分段编号
-     * @return 分段详情
+     * @return 分段
      */
     AiKnowledgeChunkDO getKnowledgeChunk(Long id);
 
@@ -32,12 +32,12 @@ public interface AiKnowledgeChunkService {
      * 校验知识库分段是否存在
      *
      * @param id 分段编号
-     * @return 分段详情
+     * @return 分段
      */
     AiKnowledgeChunkDO validateKnowledgeChunkExists(Long id);
 
     /**
-     * 获取知识库分段列表
+     * 按编号查询知识库分段列表
      *
      * @param ids 分段编号列表
      * @return 分段列表
@@ -45,7 +45,7 @@ public interface AiKnowledgeChunkService {
     List<AiKnowledgeChunkDO> getKnowledgeChunkList(Collection<Long> ids);
 
     /**
-     * 按向量编号获取知识库分段列表
+     * 按向量编号查询知识库分段列表
      *
      * @param vectorIds 向量编号列表
      * @return 分段列表
@@ -53,7 +53,7 @@ public interface AiKnowledgeChunkService {
     List<AiKnowledgeChunkDO> getKnowledgeChunkListByVectorIds(Collection<String> vectorIds);
 
     /**
-     * 获取同一文档内、排序落在区间内的启用的文本分段，用于检索时扩展邻近上下文
+     * 查询同一文档内、排序落在区间内的启用的文本分段，用于检索时扩展邻近上下文
      *
      * @param documentId 文档编号
      * @param minSort    最小排序（含）
@@ -70,7 +70,7 @@ public interface AiKnowledgeChunkService {
     void updateKnowledgeChunkRetrievalCountIncr(Collection<Long> ids);
 
     /**
-     * 获取知识库分段 Map
+     * 查询指定编号的知识库分段 Map
      *
      * @param ids 分段编号列表
      * @return 分段 Map
@@ -80,7 +80,7 @@ public interface AiKnowledgeChunkService {
     }
 
     /**
-     * 获取分段分页
+     * 查询知识库分段分页
      *
      * @param pageReqVO 分页查询
      * @return 分段分页
@@ -88,7 +88,7 @@ public interface AiKnowledgeChunkService {
     PageResult<AiKnowledgeChunkDO> getKnowledgeChunkPage(AiKnowledgeChunkPageReqVO pageReqVO);
 
     /**
-     * 创建知识库分段：文档必须处理完成；保存后向量化并写入全文索引
+     * 新增知识库分段：文档必须处理完成；保存后向量化并写入全文索引
      *
      * @param createReqVO 创建信息
      * @return 分段编号

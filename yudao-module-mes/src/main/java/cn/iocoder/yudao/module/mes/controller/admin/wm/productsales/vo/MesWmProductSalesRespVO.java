@@ -70,7 +70,7 @@ public class MesWmProductSalesRespVO {
     @ExcelProperty("运输单号")
     private String shippingNumber;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmProductSalesStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

@@ -25,9 +25,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface CrmContractService {
 
     /**
-     * 创建合同
+     * 新增合同
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @param userId      用户编号
      * @return 编号
      */
@@ -48,15 +48,15 @@ public interface CrmContractService {
     void deleteContract(Long id);
 
     /**
-     * 合同转移
+     * 转移合同
      *
-     * @param reqVO  请求
+     * @param reqVO  转移请求
      * @param userId 用户编号
      */
     void transferContract(CrmContractTransferReqVO reqVO, Long userId);
 
     /**
-     * 更新合同相关的更进信息
+     * 更新合同相关的跟进信息
      *
      * @param id                 合同编号
      * @param contactNextTime    下次联系时间
@@ -65,7 +65,7 @@ public interface CrmContractService {
     void updateContractFollowUp(Long id, LocalDateTime contactNextTime, String contactLastContent);
 
     /**
-     * 发起合同审批流程
+     * 提交合同审批，发起合同审批流程
      *
      * @param id     合同编号
      * @param userId 用户编号
@@ -81,7 +81,7 @@ public interface CrmContractService {
     void updateContractAuditStatus(Long id, Integer bpmResult);
 
     /**
-     * 获得合同
+     * 查询合同
      *
      * @param id 编号
      * @return 合同
@@ -89,7 +89,7 @@ public interface CrmContractService {
     CrmContractDO getContract(Long id);
 
     /**
-     * 校验合同是否合法
+     * 校验合同存在，不存在则抛出业务异常
      *
      * @param id 编号
      * @return 合同
@@ -97,25 +97,25 @@ public interface CrmContractService {
     CrmContractDO validateContract(Long id);
 
     /**
-     * 获得合同列表
+     * 按编号查询合同列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 合同列表
      */
     List<CrmContractDO> getContractList(Collection<Long> ids);
 
     /**
-     * 获得合同 Map
+     * 查询指定编号的合同 Map
      *
-     * @param ids 编号
-     * @return 合同 Map
+     * @param ids 编号数组
+     * @return 合同 Map，key 为合同编号
      */
     default Map<Long, CrmContractDO> getContractMap(Collection<Long> ids) {
         return convertMap(getContractList(ids), CrmContractDO::getId);
     }
 
     /**
-     * 获得合同分页
+     * 查询合同分页
      *
      * 数据权限：基于 {@link CrmContractDO} 读取
      *
@@ -126,7 +126,7 @@ public interface CrmContractService {
     PageResult<CrmContractDO> getContractPage(CrmContractPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得合同分页，基于指定客户
+     * 查询指定客户的合同分页
      *
      * 数据权限：基于 {@link CrmCustomerDO} 读取
      *
@@ -136,7 +136,7 @@ public interface CrmContractService {
     PageResult<CrmContractDO> getContractPageByCustomerId(CrmContractPageReqVO pageReqVO);
 
     /**
-     * 获得合同分页，基于指定商机
+     * 查询指定商机的合同分页
      *
      * 数据权限：基于 {@link CrmBusinessDO} 读取
      *
@@ -146,7 +146,7 @@ public interface CrmContractService {
     PageResult<CrmContractDO> getContractPageByBusinessId(CrmContractPageReqVO pageReqVO);
 
     /**
-     * 查询属于某个联系人的合同数量
+     * 查询指定联系人（客户签约人）的合同数量
      *
      * @param contactId 联系人编号
      * @return 合同数量
@@ -154,55 +154,55 @@ public interface CrmContractService {
     Long getContractCountByContactId(Long contactId);
 
     /**
-     * 获取关联客户的合同数量
+     * 查询指定客户的合同数量
      *
      * @param customerId 客户编号
-     * @return 数量
+     * @return 合同数量
      */
     Long getContractCountByCustomerId(Long customerId);
 
     /**
-     * 根据商机编号，获取关联客户的合同数量
+     * 查询指定商机的合同数量
      *
      * @param businessId 商机编号
-     * @return 数量
+     * @return 合同数量
      */
     Long getContractCountByBusinessId(Long businessId);
 
     /**
-     * 根据合同编号，获得合同的产品列表
+     * 查询指定合同的产品列表
      *
      * @param contractId 合同编号
-     * @return 产品列表
+     * @return 合同产品列表
      */
     List<CrmContractProductDO> getContractProductListByContractId(Long contractId);
 
     /**
-     * 获得引用指定产品的合同产品数量
+     * 查询引用指定产品的合同产品数量
      *
      * @param productId 产品编号
-     * @return 数量
+     * @return 合同产品数量
      */
     Long getContractProductCountByProductId(Long productId);
 
     /**
-     * 获得待审核合同数量
+     * 查询待审核合同数量
      *
      * @param userId 用户编号
-     * @return 提醒数量
+     * @return 待审核合同数量
      */
     Long getAuditContractCount(Long userId);
 
     /**
-     * 获得即将到期（提醒）的合同数量
+     * 查询即将到期（提醒）的合同数量
      *
      * @param userId 用户编号
-     * @return 提醒数量
+     * @return 即将到期的合同数量
      */
     Long getRemindContractCount(Long userId);
 
     /**
-     * 获得合同列表
+     * 查询指定客户、指定负责人的合同列表
      *
      * @param customerId  客户编号
      * @param ownerUserId 负责人编号

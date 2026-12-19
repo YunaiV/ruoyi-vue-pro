@@ -175,7 +175,7 @@ public class MpAccountServiceImpl implements MpAccountService {
      * @param appId 公众号 appId
      */
     @VisibleForTesting
-    public void validateAppIdUnique(Long id, String appId) {
+    void validateAppIdUnique(Long id, String appId) {
         // 多个租户，appId 是不能重复，否则公众号回调会无法识别
         TenantUtils.executeIgnore(() -> {
             MpAccountDO account = mpAccountMapper.selectByAppId(appId);

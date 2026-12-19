@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesMdProductSipService {
 
     /**
-     * 创建产品SIP
+     * 新增产品SIP
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesMdProductSipService {
     void deleteProductSip(Long id);
 
     /**
-     * 获得产品SIP
+     * 查询产品SIP
      *
      * @param id 编号
      * @return 产品SIP
@@ -46,7 +46,7 @@ public interface MesMdProductSipService {
     MesMdProductSipDO getProductSip(Long id);
 
     /**
-     * 获得产品SIP分页
+     * 查询产品SIP分页
      *
      * @param pageReqVO 分页查询
      * @return 产品SIP分页
@@ -54,7 +54,7 @@ public interface MesMdProductSipService {
     PageResult<MesMdProductSipDO> getProductSipPage(MesMdProductSipPageReqVO pageReqVO);
 
     /**
-     * 根据物料产品编号，获得产品SIP列表
+     * 按物料产品编号查询产品SIP列表
      *
      * @param itemId 物料产品编号
      * @return 产品SIP列表
@@ -62,7 +62,7 @@ public interface MesMdProductSipService {
     List<MesMdProductSipDO> getProductSipListByItemId(Long itemId);
 
     /**
-     * 根据物料产品编号，删除产品SIP
+     * 按物料产品编号删除产品SIP
      *
      * @param itemId 物料产品编号
      */

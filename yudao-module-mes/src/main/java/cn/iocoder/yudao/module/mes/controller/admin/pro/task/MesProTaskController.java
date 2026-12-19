@@ -75,7 +75,7 @@ public class MesProTaskController {
     private MesProRouteProcessService routeProcessService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产任务")
+    @Operation(summary = "新增生产任务")
     @PreAuthorize("@ss.hasPermission('mes:pro-task:create')")
     public CommonResult<Long> createTask(@Valid @RequestBody MesProTaskSaveReqVO createReqVO) {
         return success(taskService.createTask(createReqVO));
@@ -99,7 +99,7 @@ public class MesProTaskController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产任务")
+    @Operation(summary = "查询生产任务")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-task:query')")
     public CommonResult<MesProTaskRespVO> getTask(@RequestParam("id") Long id) {
@@ -111,7 +111,7 @@ public class MesProTaskController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得生产任务分页")
+    @Operation(summary = "查询生产任务分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-task:query')")
     public CommonResult<PageResult<MesProTaskRespVO>> getTaskPage(@Valid MesProTaskPageReqVO pageReqVO) {
         PageResult<MesProTaskDO> pageResult = taskService.getTaskPage(pageReqVO);
@@ -119,7 +119,7 @@ public class MesProTaskController {
     }
 
     @GetMapping("/gantt-list")
-    @Operation(summary = "获得甘特图任务列表", description = "后端组装工单=project + 任务=task 列表")
+    @Operation(summary = "查询甘特图任务列表", description = "后端组装工单=project + 任务=task 列表")
     @PreAuthorize("@ss.hasPermission('mes:pro-task:query')")
     public CommonResult<List<GanttDataRespVO>> listGanttTaskList(@Valid MesProWorkOrderPageReqVO reqVO) {
         // 1.1 查询匹配的工单（不分页）
@@ -201,7 +201,7 @@ public class MesProTaskController {
         ExcelUtils.write(response, "生产任务.xls", "数据", MesProTaskRespVO.class, voList);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProTaskRespVO> buildTaskRespVOList(List<MesProTaskDO> list) {
         if (CollUtil.isEmpty(list)) {

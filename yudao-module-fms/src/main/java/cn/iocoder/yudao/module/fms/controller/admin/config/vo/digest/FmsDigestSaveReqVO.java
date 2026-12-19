@@ -7,11 +7,11 @@ import javax.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * FMS 常用摘要保存 Request VO
+ * FMS 常用摘要新增/修改 Request VO
  *
  * @author 芋道源码
  */
-@Schema(description = "管理后台 - FMS 常用摘要保存 Request VO")
+@Schema(description = "管理后台 - FMS 常用摘要新增/修改 Request VO")
 @Data
 public class FmsDigestSaveReqVO {
 

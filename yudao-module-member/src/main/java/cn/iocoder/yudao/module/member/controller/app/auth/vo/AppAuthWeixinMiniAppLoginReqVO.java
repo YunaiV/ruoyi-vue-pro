@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 
 import javax.validation.constraints.NotEmpty;
 
-@Schema(description = "用户 APP - 微信小程序手机登录 Request VO")
+@Schema(description = "用户 App - 微信小程序手机登录 Request VO")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

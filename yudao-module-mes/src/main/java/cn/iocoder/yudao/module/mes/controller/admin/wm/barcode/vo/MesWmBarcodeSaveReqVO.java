@@ -16,7 +16,7 @@ public class MesWmBarcodeSaveReqVO {
     @Schema(description = "条码配置编号", example = "1")
     private Long configId;
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
+    @Schema(description = "业务类型，参见 BarcodeBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
     @NotNull(message = "业务类型不能为空")
     private Integer bizType;
 
@@ -34,7 +34,7 @@ public class MesWmBarcodeSaveReqVO {
     @Schema(description = "业务名称", example = "原料仓")
     private String bizName;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

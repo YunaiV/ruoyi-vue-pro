@@ -61,7 +61,6 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = documentLabelService.createDocumentLabel(reqVO);
-
         // 断言
         PmsKnowledgeDocumentLabelDO documentLabel = documentLabelMapper.selectById(id);
         assertEquals("产品", documentLabel.getName());
@@ -87,7 +86,6 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         documentLabelService.deleteDocumentLabel(documentLabel.getId());
-
         // 断言
         assertNull(documentLabelMapper.selectById(documentLabel.getId()));
     }
@@ -105,7 +103,6 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         documentLabelService.deleteDocumentLabel(deletedLabel.getId());
-
         // 断言：删除标签不改写文档，历史编号在详情读取时忽略
         assertEquals(Arrays.asList(deletedLabel.getId(), otherLabel.getId()),
                 documentMapper.selectById(document.getId()).getLabelIds());
@@ -125,7 +122,6 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
                 Arrays.asList(label.getId(), deletedLabel.getId()));
         Map<Long, PmsKnowledgeDocumentLabelDO> map = documentLabelService.getDocumentLabelMap(
                 Arrays.asList(label.getId(), deletedLabel.getId()));
-
         // 断言
         assertEquals(1, list.size());
         assertEquals(label.getId(), list.get(0).getId());
@@ -162,7 +158,6 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsKnowledgeDocumentLabelDO result = documentLabelService.getDocumentLabel(documentLabel.getId());
-
         // 断言
         assertEquals(documentLabel.getId(), result.getId());
         assertEquals(documentLabel.getName(), result.getName());
@@ -199,7 +194,6 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<PmsKnowledgeDocumentDO> pageResult =
                 documentLabelService.getDocumentPageByLabel(pageReqVO, userId);
-
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(targetLabel.getId(), CollUtil.getFirst(CollUtil.getFirst(pageResult.getList()).getLabelIds()));

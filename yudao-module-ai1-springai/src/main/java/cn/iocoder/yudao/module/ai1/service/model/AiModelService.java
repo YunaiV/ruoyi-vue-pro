@@ -35,7 +35,7 @@ import java.util.Map;
 public interface AiModelService {
 
     /**
-     * 创建模型
+     * 新增模型
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -57,7 +57,7 @@ public interface AiModelService {
     void deleteModel(Long id);
 
     /**
-     * 获得模型
+     * 查询模型
      *
      * @param id 编号
      * @return 模型
@@ -65,16 +65,17 @@ public interface AiModelService {
     AiModelDO getModel(Long id);
 
     /**
-     * 获得默认的模型
+     * 查询默认的模型
      *
      * 如果获取不到，则抛出 {@link cn.iocoder.yudao.framework.common.exception.ServiceException} 业务异常
      *
+     * @param type 模型类型
      * @return 模型
      */
     AiModelDO getRequiredDefaultModel(Integer type);
 
     /**
-     * 获得模型分页
+     * 查询模型分页
      *
      * @param pageReqVO 分页查询
      * @return 模型分页
@@ -90,7 +91,7 @@ public interface AiModelService {
     AiModelDO validateModel(Long id);
 
     /**
-     * 获得模型列表
+     * 查询指定状态、类型、平台的模型列表
      *
      * @param status 状态
      * @param type 类型，允许空
@@ -101,7 +102,7 @@ public interface AiModelService {
                                                 @Nullable String platform);
 
     /**
-     * 获得模型列表
+     * 按编号查询模型列表
      *
      * @param ids 编号集合
      * @return 模型列表
@@ -109,7 +110,7 @@ public interface AiModelService {
     List<AiModelDO> getModelList(Collection<Long> ids);
 
     /**
-     * 获得模型 Map
+     * 查询指定编号的模型 Map
      *
      * @param ids 编号集合
      * @return 模型 Map
@@ -240,7 +241,7 @@ public interface AiModelService {
     RerankModel getRerankModel(Long id);
 
     /**
-     * 获得可用的文字识别模型列表
+     * 查询可用的文字识别模型列表
      *
      * @return 模型列表
      */

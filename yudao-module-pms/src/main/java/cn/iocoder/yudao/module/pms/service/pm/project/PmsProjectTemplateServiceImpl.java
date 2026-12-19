@@ -112,9 +112,9 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
      * 校验同一项目类型下的模板名称唯一
      *
      * @param name 模板名称
-    * @param projectType 项目类型
-    * @param id 排除的模板编号
-    */
+     * @param projectType 项目类型
+     * @param id 排除的模板编号
+     */
     private void validateProjectTemplateNameUnique(String name, Integer projectType, Long id) {
         PmsProjectTemplateDO template = projectTemplateMapper
                 .selectByNameAndProjectType(name, projectType);

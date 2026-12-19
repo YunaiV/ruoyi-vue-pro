@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesMdUnitMeasureService {
 
     /**
-     * 创建计量单位
+     * 新增计量单位
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesMdUnitMeasureService {
     void deleteUnitMeasure(Long id);
 
     /**
-     * 获得计量单位
+     * 查询计量单位
      *
      * @param id 编号
      * @return 计量单位
@@ -50,7 +50,7 @@ public interface MesMdUnitMeasureService {
     MesMdUnitMeasureDO getUnitMeasure(Long id);
 
     /**
-     * 获得计量单位分页
+     * 查询计量单位分页
      *
      * @param pageReqVO 分页查询
      * @return 计量单位分页
@@ -58,7 +58,7 @@ public interface MesMdUnitMeasureService {
     PageResult<MesMdUnitMeasureDO> getUnitMeasurePage(MesMdUnitMeasurePageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的计量单位列表
+     * 查询指定状态的计量单位列表
      *
      * @param status 状态
      * @return 计量单位列表
@@ -66,7 +66,7 @@ public interface MesMdUnitMeasureService {
     List<MesMdUnitMeasureDO> getUnitMeasureListByStatus(Integer status);
 
     /**
-     * 获得计量单位列表
+     * 按编号查询计量单位列表
      *
      * @param ids 编号数组
      * @return 计量单位列表
@@ -74,7 +74,7 @@ public interface MesMdUnitMeasureService {
     List<MesMdUnitMeasureDO> getUnitMeasureList(Collection<Long> ids);
 
     /**
-     * 获得计量单位 Map
+     * 查询指定编号的计量单位 Map
      *
      * @param ids 编号数组
      * @return 计量单位 Map
@@ -84,7 +84,7 @@ public interface MesMdUnitMeasureService {
     }
 
     /**
-     * 根据编码获得计量单位
+     * 按编码查询计量单位
      *
      * @param code 单位编码
      * @return 计量单位

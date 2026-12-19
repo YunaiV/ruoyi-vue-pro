@@ -133,7 +133,19 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
             return null;
         }).when(sessionMessageService).updateSessionMessage(any());
         lenient().when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
+<<<<<<< HEAD
         AiAgentDO agent = new AiAgentDO().setId(1L).setName("客服").setProviderId(1L).setModelId(2L);
+=======
+        // 顶层会话，没有待读取的子 Agent 通知
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
+        // 开关与库表一样非空（运行时直接拆箱）：不启用工具、记忆、子 Agent，开启上下文压缩
+        AiAgentDO agent = new AiAgentDO().setId(1L).setName("客服").setProviderId(1L).setModelId(2L)
+                .setSkillEnabled(false).setMcpEnabled(false).setToolEnabled(false)
+                .setWorkflowEnabled(false).setKnowledgeEnabled(false).setWebSearchEnabled(false)
+                .setMemoryEnabled(false).setSubAgentEnabled(false).setSensitiveFilterEnabled(false)
+                .setCompactionEnabled(true);
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         lenient().when(agentService.validateAgentUsable(1L, USER_ID)).thenReturn(agent);
         lenient().when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setType(AiModelTypeEnum.CHAT.getType()));

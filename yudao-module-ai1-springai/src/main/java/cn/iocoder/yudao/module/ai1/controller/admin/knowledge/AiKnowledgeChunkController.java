@@ -44,7 +44,7 @@ public class AiKnowledgeChunkController {
     private AiKnowledgeService knowledgeService;
 
     @GetMapping("/get")
-    @Operation(summary = "获取分段详情")
+    @Operation(summary = "查询分段")
     @Parameter(name = "id", description = "分段编号", required = true, example = "1024")
     public CommonResult<AiKnowledgeChunkRespVO> getKnowledgeChunk(@RequestParam("id") Long id) {
         // 1. 获得分段
@@ -58,7 +58,7 @@ public class AiKnowledgeChunkController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获取分段分页", description = "按文档内顺序")
+    @Operation(summary = "查询分段分页", description = "按文档内顺序")
     public CommonResult<PageResult<AiKnowledgeChunkRespVO>> getKnowledgeChunkPage(
             @Valid AiKnowledgeChunkPageReqVO pageReqVO) {
         // 1. 校验文档存在，且所属知识库属于当前用户
@@ -70,7 +70,7 @@ public class AiKnowledgeChunkController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建分段")
+    @Operation(summary = "新增分段")
     public CommonResult<Long> createKnowledgeChunk(@Valid @RequestBody AiKnowledgeChunkSaveReqVO createReqVO) {
         // 1.1 校验文档存在
         AiKnowledgeDocumentDO document = knowledgeDocumentService.validateKnowledgeDocumentExists(createReqVO.getDocumentId());
@@ -93,7 +93,7 @@ public class AiKnowledgeChunkController {
     }
 
     @PutMapping("/update-status")
-    @Operation(summary = "启禁用分段")
+    @Operation(summary = "更新分段状态")
     public CommonResult<Boolean> updateKnowledgeChunkStatus(@Valid @RequestBody AiKnowledgeChunkUpdateStatusReqVO reqVO) {
         // 1.1 校验分段存在
         AiKnowledgeChunkDO chunk = knowledgeChunkService.validateKnowledgeChunkExists(reqVO.getId());

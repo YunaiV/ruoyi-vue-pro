@@ -20,31 +20,31 @@ public class PmsWorkItemPageReqVO extends PageParam {
     @NotNull(message = "项目编号不能为空")
     private Long projectId;
 
-    @Schema(description = "工作项类型", example = "3")
+    @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", example = "3")
     @InEnum(PmsWorkItemTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "工作项类型列表", example = "[2, 3, 4]")
+    @Schema(description = "工作项类型列表，参见 PmsWorkItemTypeEnum 枚举", example = "[2, 3, 4]")
     private List<Integer> types;
 
     @Schema(description = "工作项标题", example = "登录")
     private String name;
 
-    @Schema(description = "语义状态", example = "1")
+    @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", example = "1")
     @InEnum(PmsWorkItemStatusTypeEnum.class)
     private Integer status;
 
-    @Schema(description = "语义状态列表", example = "[1, 2]")
+    @Schema(description = "语义状态列表，参见 PmsWorkItemStatusTypeEnum 枚举", example = "[1, 2]")
     private List<Integer> statuses;
 
-    @Schema(description = "优先级", example = "2")
+    @Schema(description = "优先级，参见 PmsWorkItemPriorityEnum 枚举", example = "2")
     @InEnum(PmsWorkItemPriorityEnum.class)
     private Integer priority;
 
-    @Schema(description = "优先级列表", example = "[2, 3]")
+    @Schema(description = "优先级列表，参见 PmsWorkItemPriorityEnum 枚举", example = "[2, 3]")
     private List<Integer> priorities;
 
-    @Schema(description = "生命周期状态，1 正常，2 已归档，3 回收站", example = "1")
+    @Schema(description = "生命周期状态，参见 PmsWorkItemLifecycleStatusEnum 枚举", example = "1")
     @InEnum(PmsWorkItemLifecycleStatusEnum.class)
     private Integer lifecycleStatus;
 

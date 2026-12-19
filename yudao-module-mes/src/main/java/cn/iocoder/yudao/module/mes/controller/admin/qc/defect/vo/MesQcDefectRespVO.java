@@ -32,7 +32,7 @@ public class MesQcDefectRespVO {
     @DictFormat(DictTypeConstants.MES_INDICATOR_TYPE)
     private Integer type;
 
-    @Schema(description = "缺陷等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "缺陷等级，参见 MesQcDefectLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "缺陷等级", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_DEFECT_LEVEL)
     private Integer level;

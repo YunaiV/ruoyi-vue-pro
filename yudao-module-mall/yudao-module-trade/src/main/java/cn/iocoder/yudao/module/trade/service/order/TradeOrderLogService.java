@@ -7,7 +7,7 @@ import org.springframework.scheduling.annotation.Async;
 import java.util.List;
 
 /**
- * 交易下单日志 Service 接口
+ * 交易订单日志 Service 接口
  *
  * @author 陈賝
  * @since 2023/7/6 15:44
@@ -15,17 +15,17 @@ import java.util.List;
 public interface TradeOrderLogService {
 
     /**
-     * 创建交易下单日志
+     * 创建交易订单日志
      *
-     * @param logDTO 日志记录
+     * @param createReqBO 日志记录
      * @author 陈賝
      * @since 2023/7/6 15:45
      */
     @Async
-    void createOrderLog(TradeOrderLogCreateReqBO logDTO);
+    void createOrderLog(TradeOrderLogCreateReqBO createReqBO);
 
     /**
-     * 获得交易订单日志列表
+     * 查询指定订单的交易订单日志列表
      *
      * @param orderId 订单编号
      * @return 交易订单日志列表

@@ -40,7 +40,7 @@ public class FmsAuxiliaryTypeController {
     private FmsAuxiliaryTypeService auxiliaryTypeService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建辅助核算类别")
+    @Operation(summary = "新增辅助核算类别")
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:create')")
     public CommonResult<Long> createAuxiliaryType(@Valid @RequestBody FmsAuxiliaryTypeSaveReqVO createReqVO) {
         return success(auxiliaryTypeService.createAuxiliaryType(createReqVO, getLoginUserId()));
@@ -69,7 +69,7 @@ public class FmsAuxiliaryTypeController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得辅助核算类别列表")
+    @Operation(summary = "查询辅助核算类别列表")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:query')")
     public CommonResult<List<FmsAuxiliaryTypeRespVO>> getAuxiliaryTypeList(
@@ -79,7 +79,7 @@ public class FmsAuxiliaryTypeController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得辅助核算类别精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询辅助核算类别精简列表", description = "主要用于前端的下拉选项")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     public CommonResult<List<FmsAuxiliaryTypeRespVO>> getAuxiliaryTypeSimpleList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {

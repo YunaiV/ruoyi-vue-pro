@@ -33,13 +33,13 @@ public class IotDeviceModbusConfigRespVO {
     @Schema(description = "重试间隔（毫秒）", example = "1000")
     private Integer retryInterval;
 
-    @Schema(description = "工作模式", example = "1")
+    @Schema(description = "工作模式，参见 IotModbusModeEnum 枚举", example = "1")
     private Integer mode;
 
-    @Schema(description = "数据帧格式", example = "1")
+    @Schema(description = "数据帧格式，参见 IotModbusFrameFormatEnum 枚举", example = "1")
     private Integer frameFormat;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

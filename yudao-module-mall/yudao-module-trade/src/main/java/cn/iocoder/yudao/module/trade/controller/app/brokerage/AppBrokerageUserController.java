@@ -54,7 +54,7 @@ public class AppBrokerageUserController {
     private MemberUserApi memberUserApi;
 
     @GetMapping("/get")
-    @Operation(summary = "获得个人分销信息")
+    @Operation(summary = "查询个人分销信息")
     public CommonResult<AppBrokerageUserRespVO> getBrokerageUser() {
         Optional<BrokerageUserDO> user = Optional.ofNullable(brokerageUserService.getOrCreateBrokerageUser(getLoginUserId()));
         // 返回数据
@@ -72,7 +72,7 @@ public class AppBrokerageUserController {
     }
 
     @GetMapping("/get-summary")
-    @Operation(summary = "获得个人分销统计")
+    @Operation(summary = "查询个人分销统计")
     public CommonResult<AppBrokerageUserMySummaryRespVO> getBrokerageUserSummary() {
         // 查询当前登录用户信息
         Long userId = getLoginUserId();
@@ -97,7 +97,7 @@ public class AppBrokerageUserController {
     }
 
     @GetMapping("/rank-page-by-user-count")
-    @Operation(summary = "获得分销用户排行分页（基于用户量）")
+    @Operation(summary = "查询分销用户排行分页（基于用户量）")
     public CommonResult<PageResult<AppBrokerageUserRankByUserCountRespVO>> getBrokerageUserRankPageByUserCount(AppBrokerageUserRankPageReqVO pageReqVO) {
         // 分页查询
         PageResult<AppBrokerageUserRankByUserCountRespVO> pageResult = brokerageUserService.getBrokerageUserRankPageByUserCount(pageReqVO);
@@ -107,17 +107,17 @@ public class AppBrokerageUserController {
     }
 
     @GetMapping("/rank-page-by-price")
-    @Operation(summary = "获得分销用户排行分页（基于佣金）")
-    public CommonResult<PageResult<AppBrokerageUserRankByPriceRespVO>> getBrokerageUserChildSummaryPageByPrice(AppBrokerageUserRankPageReqVO pageReqVO) {
+    @Operation(summary = "查询分销用户排行分页（基于佣金）")
+    public CommonResult<PageResult<AppBrokerageUserRankByPriceRespVO>> getBrokerageUserRankPageByPrice(AppBrokerageUserRankPageReqVO pageReqVO) {
         // 分页查询
-        PageResult<AppBrokerageUserRankByPriceRespVO> pageResult = brokerageRecordService.getBrokerageUserChildSummaryPageByPrice(pageReqVO);
+        PageResult<AppBrokerageUserRankByPriceRespVO> pageResult = brokerageRecordService.getBrokerageUserRankPageByPrice(pageReqVO);
         // 拼接数据
         Map<Long, MemberUserRespDTO> userMap = memberUserApi.getUserMap(convertSet(pageResult.getList(), AppBrokerageUserRankByPriceRespVO::getId));
         return success(BrokerageRecordConvert.INSTANCE.convertPage03(pageResult, userMap));
     }
 
     @GetMapping("/child-summary-page")
-    @Operation(summary = "获得下级分销统计分页")
+    @Operation(summary = "查询下级分销统计分页")
     public CommonResult<PageResult<AppBrokerageUserChildSummaryRespVO>> getBrokerageUserChildSummaryPage(
             AppBrokerageUserChildSummaryPageReqVO pageReqVO) {
         PageResult<AppBrokerageUserChildSummaryRespVO> pageResult = brokerageUserService.getBrokerageUserChildSummaryPage(pageReqVO, getLoginUserId());
@@ -125,7 +125,7 @@ public class AppBrokerageUserController {
     }
 
     @GetMapping("/get-rank-by-price")
-    @Operation(summary = "获得分销用户排行（基于佣金）")
+    @Operation(summary = "查询分销用户排行（基于佣金）")
     @Parameter(name = "times", description = "时间段", required = true)
     public CommonResult<Integer> getRankByPrice(
             @RequestParam("times") @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND) LocalDateTime[] times) {

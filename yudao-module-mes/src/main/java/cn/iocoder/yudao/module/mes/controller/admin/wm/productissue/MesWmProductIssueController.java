@@ -54,14 +54,14 @@ public class MesWmProductIssueController {
     private MesMdClientService clientService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建领料出库单")
+    @Operation(summary = "新增领料出库单")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-issue:create')")
     public CommonResult<Long> createProductIssue(@Valid @RequestBody MesWmProductIssueSaveReqVO createReqVO) {
         return success(issueService.createProductIssue(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改领料出库单")
+    @Operation(summary = "更新领料出库单")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-issue:update')")
     public CommonResult<Boolean> updateProductIssue(@Valid @RequestBody MesWmProductIssueSaveReqVO updateReqVO) {
         issueService.updateProductIssue(updateReqVO);
@@ -78,7 +78,7 @@ public class MesWmProductIssueController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得领料出库单")
+    @Operation(summary = "查询领料出库单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-issue:query')")
     public CommonResult<MesWmProductIssueRespVO> getProductIssue(@RequestParam("id") Long id) {
@@ -90,7 +90,7 @@ public class MesWmProductIssueController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得领料出库单分页")
+    @Operation(summary = "查询领料出库单分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-issue:query')")
     public CommonResult<PageResult<MesWmProductIssueRespVO>> getProductIssuePage(
             @Valid MesWmProductIssuePageReqVO pageReqVO) {
@@ -154,7 +154,7 @@ public class MesWmProductIssueController {
         return success(issueService.checkProductIssueQuantity(id));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmProductIssueRespVO> buildRespVOList(List<MesWmProductIssueDO> list) {
         if (CollUtil.isEmpty(list)) {

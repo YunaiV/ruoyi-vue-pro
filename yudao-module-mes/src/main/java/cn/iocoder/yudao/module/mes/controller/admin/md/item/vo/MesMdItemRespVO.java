@@ -44,11 +44,11 @@ public class MesMdItemRespVO {
     @ExcelProperty("物料分类")
     private String itemTypeName;
 
-    @Schema(description = "物料/产品标识", example = "ITEM")
+    @Schema(description = "物料/产品标识，参见 MesMdItemTypeEnum 枚举", example = "ITEM")
     @ExcelProperty("物料/产品标识")
     private String itemOrProduct;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;

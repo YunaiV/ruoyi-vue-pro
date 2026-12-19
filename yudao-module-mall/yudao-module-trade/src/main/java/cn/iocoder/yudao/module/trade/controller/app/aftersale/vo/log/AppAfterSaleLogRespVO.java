@@ -5,7 +5,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "管理后台 - App 交易售后日志 Response VO")
+@Schema(description = "用户 App - 交易售后日志 Response VO")
 @Data
 public class AppAfterSaleLogRespVO {
 

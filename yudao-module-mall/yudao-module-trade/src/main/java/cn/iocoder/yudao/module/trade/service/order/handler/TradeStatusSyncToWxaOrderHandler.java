@@ -95,7 +95,7 @@ public class TradeStatusSyncToWxaOrderHandler implements TradeOrderHandler {
         try {
             socialClientApi.uploadWxaOrderShippingInfo(UserTypeEnum.MEMBER.getValue(), reqDTO);
         } catch (Exception ex) {
-            log.error("[afterDeliveryOrder][订单({}) 上传订单物流信息到微信小程序失败]", order, ex);
+            log.error("[uploadWxaOrderShippingInfo][订单({}) 上传订单物流信息到微信小程序失败]", order, ex);
         }
     }
 

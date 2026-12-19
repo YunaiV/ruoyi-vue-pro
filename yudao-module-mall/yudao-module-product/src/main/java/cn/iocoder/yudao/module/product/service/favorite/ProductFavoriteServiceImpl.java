@@ -51,13 +51,13 @@ public class ProductFavoriteServiceImpl implements ProductFavoriteService {
     }
 
     @Override
-    public PageResult<ProductFavoriteDO> getFavoritePage(Long userId, @Valid AppFavoritePageReqVO reqVO) {
-        return productFavoriteMapper.selectPageByUserAndType(userId, reqVO);
+    public PageResult<ProductFavoriteDO> getFavoritePage(Long userId, @Valid AppFavoritePageReqVO pageReqVO) {
+        return productFavoriteMapper.selectPageByUserId(userId, pageReqVO);
     }
 
     @Override
-    public PageResult<ProductFavoriteDO> getFavoritePage(@Valid ProductFavoritePageReqVO reqVO) {
-        return productFavoriteMapper.selectPageByUserId(reqVO);
+    public PageResult<ProductFavoriteDO> getFavoritePage(@Valid ProductFavoritePageReqVO pageReqVO) {
+        return productFavoriteMapper.selectPage(pageReqVO);
     }
 
     @Override

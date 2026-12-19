@@ -27,7 +27,7 @@ public class FmsProfitLossSettingsSaveReqVO {
     @Size(max = 500, message = "凭证摘要长度不能超过 500 个字符")
     private String digest;
 
-    @Schema(description = "结转凭证类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "结转凭证类型，参见 FmsClosingVoucherTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "结转凭证类型不能为空")
     @InEnum(FmsClosingVoucherTypeEnum.class)
     private Integer voucherType;

@@ -50,20 +50,21 @@ public class MesWmMaterialStockServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMaterialStockPage_virtualFilterOnly() {
-        // 准备数据：虚拟仓库存 + 普通仓库存
+        // mock 数据：虚拟仓库存 + 普通仓库存
         Long virtualWarehouseId = 100L;
         Long normalWarehouseId = 200L;
         MesWmMaterialStockDO virtualStock = createMaterialStockPojo(o -> o.setWarehouseId(virtualWarehouseId));
         MesWmMaterialStockDO normalStock = createMaterialStockPojo(o -> o.setWarehouseId(normalWarehouseId));
         materialStockMapper.insert(virtualStock);
         materialStockMapper.insert(normalStock);
+        // mock 方法（虚拟仓）
         mockVirtualWarehouse(virtualWarehouseId);
-
-        // 调用：只看虚拟仓
+        // 准备参数：只看虚拟仓
         MesWmMaterialStockPageReqVO reqVO = new MesWmMaterialStockPageReqVO();
         reqVO.setVirtualFilter(MesWmMaterialStockPageReqVO.VIRTUAL_FILTER_ONLY);
-        PageResult<MesWmMaterialStockDO> result = materialStockService.getMaterialStockPage(reqVO);
 
+        // 调用
+        PageResult<MesWmMaterialStockDO> result = materialStockService.getMaterialStockPage(reqVO);
         // 断言：只返回虚拟仓库存，且 total 与列表一致
         assertEquals(1, result.getTotal());
         assertEquals(1, result.getList().size());
@@ -72,20 +73,21 @@ public class MesWmMaterialStockServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMaterialStockPage_virtualFilterExclude() {
-        // 准备数据：虚拟仓库存 + 普通仓库存
+        // mock 数据：虚拟仓库存 + 普通仓库存
         Long virtualWarehouseId = 100L;
         Long normalWarehouseId = 200L;
         MesWmMaterialStockDO virtualStock = createMaterialStockPojo(o -> o.setWarehouseId(virtualWarehouseId));
         MesWmMaterialStockDO normalStock = createMaterialStockPojo(o -> o.setWarehouseId(normalWarehouseId));
         materialStockMapper.insert(virtualStock);
         materialStockMapper.insert(normalStock);
+        // mock 方法（虚拟仓）
         mockVirtualWarehouse(virtualWarehouseId);
-
-        // 调用：排除虚拟仓
+        // 准备参数：排除虚拟仓
         MesWmMaterialStockPageReqVO reqVO = new MesWmMaterialStockPageReqVO();
         reqVO.setVirtualFilter(MesWmMaterialStockPageReqVO.VIRTUAL_FILTER_EXCLUDE);
-        PageResult<MesWmMaterialStockDO> result = materialStockService.getMaterialStockPage(reqVO);
 
+        // 调用
+        PageResult<MesWmMaterialStockDO> result = materialStockService.getMaterialStockPage(reqVO);
         // 断言：只返回普通仓库存，且 total 与列表一致
         assertEquals(1, result.getTotal());
         assertEquals(1, result.getList().size());

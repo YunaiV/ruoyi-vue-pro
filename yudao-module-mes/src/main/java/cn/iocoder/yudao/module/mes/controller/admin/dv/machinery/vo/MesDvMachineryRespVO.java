@@ -49,7 +49,7 @@ public class MesDvMachineryRespVO {
     @ExcelProperty("所属车间")
     private String workshopName;
 
-    @Schema(description = "设备状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "设备状态，参见 MesDvMachineryStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "设备状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_DV_MACHINERY_STATUS)
     private Integer status;

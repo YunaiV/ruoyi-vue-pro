@@ -98,7 +98,7 @@ public class MesWmPackageRespVO {
     @ExcelProperty("检查员")
     private String inspectorName;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmPackageStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

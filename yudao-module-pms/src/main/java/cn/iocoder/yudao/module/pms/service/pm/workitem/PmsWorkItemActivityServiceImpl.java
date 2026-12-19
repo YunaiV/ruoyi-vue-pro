@@ -31,7 +31,6 @@ import java.util.Set;
 import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 /**
@@ -77,8 +76,7 @@ public class PmsWorkItemActivityServiceImpl implements PmsWorkItemActivityServic
         Map<Long, PmsIterationDO> iterationMap = iterationService.getIterationMap(iterationIds);
         Set<Long> relatedWorkItemIds = convertSet(Arrays.asList(oldWorkItem.getParentId(), newWorkItem.getParentId(),
                 oldWorkItem.getRelatedRequirementId(), newWorkItem.getRelatedRequirementId()));
-        Map<Long, PmsWorkItemDO> relatedWorkItemMap = convertMap(workItemService.getWorkItemList(relatedWorkItemIds),
-                PmsWorkItemDO::getId);
+        Map<Long, PmsWorkItemDO> relatedWorkItemMap = workItemService.getWorkItemMap(relatedWorkItemIds);
 
         // 2.1 记录每个发生变化的字段，便于动态列表准确还原修改内容
         createWorkItemActivityIfChanged(oldWorkItem, userId, PmsWorkItemActivityContentEnum.WORK_ITEM_NAME_UPDATED,

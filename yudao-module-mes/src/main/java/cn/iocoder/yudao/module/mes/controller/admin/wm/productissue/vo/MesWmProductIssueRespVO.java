@@ -45,7 +45,7 @@ public class MesWmProductIssueRespVO {
     @Schema(description = "需求时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime requiredTime;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "状态，参见 MesWmProductIssueStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

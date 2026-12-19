@@ -25,13 +25,13 @@ public class AiDramaStoryboardController {
     private AiDramaStoryboardService storyboardService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建分镜")
+    @Operation(summary = "新增分镜")
     public CommonResult<Long> createStoryboard(@Valid @RequestBody AiDramaStoryboardSaveReqVO createReqVO) {
         return success(storyboardService.createStoryboardMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改分镜", description = "镜头视频生成中时不允许")
+    @Operation(summary = "更新分镜", description = "镜头视频生成中时不允许")
     public CommonResult<Boolean> updateStoryboard(@Valid @RequestBody AiDramaStoryboardSaveReqVO updateReqVO) {
         storyboardService.updateStoryboardMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -46,7 +46,7 @@ public class AiDramaStoryboardController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得分镜", description = "包括历史剧本版本的分镜；不存在时为空")
+    @Operation(summary = "查询分镜", description = "包括历史剧本版本的分镜；不存在时为空")
     @Parameter(name = "id", required = true, description = "分镜编号", example = "1024")
     public CommonResult<AiDramaStoryboardRespVO> getStoryboard(@RequestParam("id") Long id) {
         return success(BeanUtils.toBean(storyboardService.getStoryboardMy(getLoginUserId(), id),
@@ -54,7 +54,7 @@ public class AiDramaStoryboardController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得剧本版本的分镜列表", description = "用于只读查看历史剧本版本的镜头")
+    @Operation(summary = "查询指定剧本版本的分镜列表", description = "用于只读查看历史剧本版本的镜头")
     @Parameter(name = "scriptId", required = true, description = "剧本编号", example = "1024")
     public CommonResult<List<AiDramaStoryboardRespVO>> getStoryboardList(@RequestParam("scriptId") Long scriptId) {
         return success(BeanUtils.toBean(storyboardService.getStoryboardListByScriptIdMy(getLoginUserId(), scriptId),
@@ -113,14 +113,14 @@ public class AiDramaStoryboardController {
     // ================ 声音 ================
 
     @GetMapping("/get-voice")
-    @Operation(summary = "获得镜头的声音预览", description = "生成镜头视频时使用的发言角色、参考音频")
+    @Operation(summary = "查询镜头的声音预览", description = "生成镜头视频时使用的发言角色、参考音频")
     @Parameter(name = "id", required = true, description = "分镜编号", example = "1024")
     public CommonResult<AiDramaStoryboardVoiceRespVO> getVoice(@RequestParam("id") Long id) {
         return success(storyboardService.getStoryboardVoiceMy(getLoginUserId(), id));
     }
 
     @PutMapping("/update-speakers")
-    @Operation(summary = "设置镜头的发言角色", description = "为空时按台词自动识别")
+    @Operation(summary = "更新镜头的发言角色", description = "为空时按台词自动识别")
     public CommonResult<Boolean> updateSpeakers(@Valid @RequestBody AiDramaStoryboardSpeakerReqVO reqVO) {
         storyboardService.updateStoryboardSpeakersMy(getLoginUserId(), reqVO);
         return success(true);
@@ -129,7 +129,7 @@ public class AiDramaStoryboardController {
     // ================ 视频提交记录 ================
 
     @GetMapping("/video-submission/list")
-    @Operation(summary = "获得镜头视频的提交记录", description = "新的在前")
+    @Operation(summary = "查询镜头视频的提交记录列表", description = "新的在前")
     @Parameter(name = "storyboardId", required = true, description = "分镜编号", example = "1024")
     public CommonResult<List<AiDramaVideoSubmissionRespVO>> getVideoSubmissionList(@RequestParam("storyboardId") Long storyboardId) {
         return success(BeanUtils.toBean(storyboardService.getVideoSubmissionListMy(getLoginUserId(), storyboardId),

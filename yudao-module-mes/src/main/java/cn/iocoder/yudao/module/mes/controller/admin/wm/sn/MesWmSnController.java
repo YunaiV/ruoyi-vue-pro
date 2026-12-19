@@ -58,7 +58,7 @@ public class MesWmSnController {
     }
 
     @GetMapping("/group-page")
-    @Operation(summary = "获得 SN 码分组分页")
+    @Operation(summary = "查询 SN 码分组分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-sn:query')")
     public CommonResult<PageResult<MesWmSnGroupRespVO>> getSnGroupPage(@Valid MesWmSnPageReqVO reqVO) {
         PageResult<MesWmSnGroupRespVO> pageResult = snService.getSnGroupPage(reqVO);
@@ -70,7 +70,7 @@ public class MesWmSnController {
     }
 
     @GetMapping("/list-by-uuid")
-    @Operation(summary = "获得批次 SN 码明细列表")
+    @Operation(summary = "查询批次 SN 码明细列表")
     @Parameter(name = "uuid", description = "批次 UUID", required = true)
     @PreAuthorize("@ss.hasPermission('mes:wm-sn:query')")
     public CommonResult<List<MesWmSnRespVO>> getSnListByUuid(
@@ -111,7 +111,7 @@ public class MesWmSnController {
         ExcelUtils.write(response, "SN码明细.xls", "数据", MesWmSnRespVO.class, list);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private void buildSnGroupItemVO(List<MesWmSnGroupRespVO> list) {
         if (CollUtil.isEmpty(list)) {

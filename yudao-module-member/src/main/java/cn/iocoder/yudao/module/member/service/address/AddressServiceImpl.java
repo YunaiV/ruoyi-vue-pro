@@ -2,8 +2,7 @@ package cn.iocoder.yudao.module.member.service.address;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressCreateReqVO;
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressSaveReqVO;
 import cn.iocoder.yudao.module.member.convert.address.AddressConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.address.MemberAddressDO;
 import cn.iocoder.yudao.module.member.dal.mysql.address.MemberAddressMapper;
@@ -31,16 +30,15 @@ public class AddressServiceImpl implements AddressService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createAddress(Long userId, AppAddressCreateReqVO createReqVO) {
+    public Long createAddress(Long userId, AppAddressSaveReqVO createReqVO) {
         // 如果添加的是默认收件地址，则将原默认地址修改为非默认
         if (Boolean.TRUE.equals(createReqVO.getDefaultStatus())) {
             List<MemberAddressDO> addresses = memberAddressMapper.selectListByUserIdAndDefaultStatus(userId, true);
             addresses.forEach(address -> memberAddressMapper.updateById(new MemberAddressDO().setId(address.getId()).setDefaultStatus(false)));
         }
 
-        // 插入
-        MemberAddressDO address = AddressConvert.INSTANCE.convert(createReqVO);
-        address.setUserId(userId);
+        // 插入（创建时不接受指定编号）
+        MemberAddressDO address = AddressConvert.INSTANCE.convert(createReqVO).setId(null).setUserId(userId);
         memberAddressMapper.insert(address);
         // 返回
         return address.getId();
@@ -48,8 +46,8 @@ public class AddressServiceImpl implements AddressService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateAddress(Long userId, AppAddressUpdateReqVO updateReqVO) {
-        // 校验存在,校验是否能够操作
+    public void updateAddress(Long userId, AppAddressSaveReqVO updateReqVO) {
+        // 校验存在，校验是否能够操作
         validateAddressExists(userId, updateReqVO.getId());
 
         // 如果修改的是默认收件地址，则将原默认地址修改为非默认
@@ -66,7 +64,7 @@ public class AddressServiceImpl implements AddressService {
 
     @Override
     public void deleteAddress(Long userId, Long id) {
-        // 校验存在,校验是否能够操作
+        // 校验存在，校验是否能够操作
         validateAddressExists(userId, id);
         // 删除
         memberAddressMapper.deleteById(id);

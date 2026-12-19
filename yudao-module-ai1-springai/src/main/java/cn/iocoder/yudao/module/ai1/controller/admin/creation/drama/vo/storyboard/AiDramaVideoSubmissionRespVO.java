@@ -31,7 +31,7 @@ public class AiDramaVideoSubmissionRespVO {
     @Schema(description = "上游视频任务编号：为空且待处理时，提交结果未知", example = "cgt-2025")
     private String taskId;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
+    @Schema(description = "状态，参见 AiDramaStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer status;
 
     @Schema(description = "视频地址", example = "https://www.iocoder.cn/1.mp4")

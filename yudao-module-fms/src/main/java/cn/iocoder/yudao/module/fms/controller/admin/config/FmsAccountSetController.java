@@ -44,7 +44,7 @@ public class FmsAccountSetController {
     private FmsAccountUserService accountUserService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建账套")
+    @Operation(summary = "新增账套")
     @PreAuthorize("@ss.hasPermission('fms:config:account-set:create')")
     public CommonResult<Long> createAccountSet(@Valid @RequestBody FmsAccountSetSaveReqVO createReqVO) {
         return success(accountSetService.createAccountSet(createReqVO, getLoginUserId()));
@@ -68,7 +68,7 @@ public class FmsAccountSetController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得账套")
+    @Operation(summary = "查询账套详情")
     @Parameter(name = "id", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:account-set:query')")
     public CommonResult<FmsAccountSetRespVO> getAccountSet(@RequestParam("id") Long id) {
@@ -78,7 +78,7 @@ public class FmsAccountSetController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得当前用户账套列表")
+    @Operation(summary = "查询当前用户的账套列表")
     @PreAuthorize("@ss.hasPermission('fms:config:account-set:query')")
     public CommonResult<List<FmsAccountSetRespVO>> getAccountSetList() {
         List<FmsAccountUserDO> accountUsers = accountUserService.getAccountUserListByUserId(getLoginUserId());
@@ -87,7 +87,7 @@ public class FmsAccountSetController {
         return success(buildAccountSetRespVOList(accountSetMap, accountUsers));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private FmsAccountSetRespVO buildAccountSetRespVO(
             FmsAccountSetDO accountSet, FmsAccountUserDO accountUser) {

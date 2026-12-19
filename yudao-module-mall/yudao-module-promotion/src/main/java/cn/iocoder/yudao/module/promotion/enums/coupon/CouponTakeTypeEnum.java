@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.Objects;
 
 /**
- * 优惠劵领取方式
+ * 优惠券领取方式枚举
  *
  * @author 芋道源码
  */
@@ -16,8 +16,8 @@ import java.util.Objects;
 @Getter
 public enum CouponTakeTypeEnum implements ArrayValuable<Integer> {
 
-    USER(1, "直接领取"), // 用户可在首页、每日领劵直接领取
-    ADMIN(2, "指定发放"), // 后台指定会员赠送优惠劵
+    USER(1, "直接领取"), // 用户可在首页、每日领券直接领取
+    ADMIN(2, "指定发放"), // 后台指定会员赠送优惠券
     REGISTER(3, "新人券"), // 注册时自动领取
     ;
 

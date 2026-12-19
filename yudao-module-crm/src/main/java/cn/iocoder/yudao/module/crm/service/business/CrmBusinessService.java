@@ -29,9 +29,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface CrmBusinessService {
 
     /**
-     * 创建商机
+     * 新增商机
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @param userId      用户编号
      * @return 编号
      */
@@ -76,7 +76,7 @@ public interface CrmBusinessService {
     void deleteBusiness(Long id);
 
     /**
-     * 商机转移
+     * 转移商机
      *
      * @param reqVO  请求
      * @param userId 用户编号
@@ -84,7 +84,7 @@ public interface CrmBusinessService {
     void transferBusiness(CrmBusinessTransferReqVO reqVO, Long userId);
 
     /**
-     * 获得商机
+     * 查询商机
      *
      * @param id 编号
      * @return 商机
@@ -100,17 +100,17 @@ public interface CrmBusinessService {
     CrmBusinessDO validateBusiness(Long id);
 
     /**
-     * 获得商机列表
+     * 按编号查询商机列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 商机列表
      */
     List<CrmBusinessDO> getBusinessList(Collection<Long> ids);
 
     /**
-     * 获得商机 Map
+     * 查询指定编号的商机 Map
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 商机 Map
      */
     default Map<Long, CrmBusinessDO> getBusinessMap(Collection<Long> ids) {
@@ -118,7 +118,7 @@ public interface CrmBusinessService {
     }
 
     /**
-     * 获得指定商机编号的产品列表
+     * 查询指定商机的产品列表
      *
      * @param businessId 商机编号
      * @return 商机产品列表
@@ -126,7 +126,7 @@ public interface CrmBusinessService {
     List<CrmBusinessProductDO> getBusinessProductListByBusinessId(Long businessId);
 
     /**
-     * 获得商机分页
+     * 查询商机分页
      *
      * 数据权限：基于 {@link CrmBusinessDO}
      *
@@ -137,7 +137,7 @@ public interface CrmBusinessService {
     PageResult<CrmBusinessDO> getBusinessPage(CrmBusinessPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得商机分页，基于指定客户
+     * 查询指定客户的商机分页
      *
      * 数据权限：基于 {@link CrmCustomerDO} 读取
      *
@@ -147,7 +147,7 @@ public interface CrmBusinessService {
     PageResult<CrmBusinessDO> getBusinessPageByCustomerId(CrmBusinessPageReqVO pageReqVO);
 
     /**
-     * 获得商机分页，基于指定联系人
+     * 查询指定联系人的商机分页
      *
      * 数据权限：基于 {@link CrmContactDO} 读取
      *
@@ -157,7 +157,7 @@ public interface CrmBusinessService {
     PageResult<CrmBusinessDO> getBusinessPageByContactId(CrmBusinessPageReqVO pageReqVO);
 
     /**
-     * 获取关联客户的商机数量
+     * 查询指定客户的商机数量
      *
      * @param customerId 客户编号
      * @return 数量
@@ -165,7 +165,7 @@ public interface CrmBusinessService {
     Long getBusinessCountByCustomerId(Long customerId);
 
     /**
-     * 获得引用指定产品的商机产品数量
+     * 查询引用指定产品的商机产品数量
      *
      * @param productId 产品编号
      * @return 数量
@@ -173,7 +173,7 @@ public interface CrmBusinessService {
     Long getBusinessProductCountByProductId(Long productId);
 
     /**
-     * 获得使用指定商机状态组的商机数量
+     * 查询使用指定商机状态组的商机数量
      *
      * @param statusTypeId 商机状态组编号
      * @return 数量
@@ -181,7 +181,7 @@ public interface CrmBusinessService {
     Long getBusinessCountByStatusTypeId(Long statusTypeId);
 
     /**
-     * 获得商机状态名称
+     * 查询商机状态名称
      *
      * @param endStatus 结束状态
      * @param status    商机状态
@@ -195,7 +195,7 @@ public interface CrmBusinessService {
     }
 
     /**
-     * 获得商机列表
+     * 查询指定客户、负责人的商机列表
      *
      * @param customerId  客户编号
      * @param ownerUserId 负责人编号
@@ -204,7 +204,7 @@ public interface CrmBusinessService {
     List<CrmBusinessDO> getBusinessListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId);
 
     /**
-     * 获得商机列表，基于指定客户
+     * 查询指定客户的商机列表
      *
      * @param customerId 客户编号
      * @return 商机列表
@@ -212,7 +212,7 @@ public interface CrmBusinessService {
     List<CrmBusinessDO> getBusinessListByCustomerId(Long customerId);
 
     /**
-     * 获得商机列表，基于指定联系人
+     * 查询指定联系人的商机列表
      *
      * @param contactId 联系人编号
      * @return 商机列表
@@ -220,11 +220,11 @@ public interface CrmBusinessService {
     List<CrmBusinessDO> getBusinessListByContactId(Long contactId);
 
     /**
-     * 获得商机分页，目前用于【数据统计】
+     * 查询商机分页，目前用于【数据统计】
      *
-     * @param pageVO 请求
+     * @param pageReqVO 请求
      * @return 商机分页
      */
-    PageResult<CrmBusinessDO> getBusinessPageByDate(CrmStatisticsFunnelReqVO pageVO);
+    PageResult<CrmBusinessDO> getBusinessPageByDate(CrmStatisticsFunnelReqVO pageReqVO);
 
 }

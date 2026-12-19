@@ -46,7 +46,7 @@ public class MesProAndonConfigController {
     private RoleApi roleApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建安灯呼叫配置")
+    @Operation(summary = "新增安灯呼叫配置")
     @PreAuthorize("@ss.hasPermission('mes:pro-andon-config:create')")
     public CommonResult<Long> createAndonConfig(@Valid @RequestBody MesProAndonConfigSaveReqVO createReqVO) {
         return success(andonConfigService.createAndonConfig(createReqVO));
@@ -70,7 +70,7 @@ public class MesProAndonConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得安灯呼叫配置")
+    @Operation(summary = "查询安灯呼叫配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-andon-config:query')")
     public CommonResult<MesProAndonConfigRespVO> getAndonConfig(@RequestParam("id") Long id) {
@@ -82,7 +82,7 @@ public class MesProAndonConfigController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得安灯呼叫配置分页")
+    @Operation(summary = "查询安灯呼叫配置分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-andon-config:query')")
     public CommonResult<PageResult<MesProAndonConfigRespVO>> getAndonConfigPage(@Valid MesProAndonConfigPageReqVO pageReqVO) {
         PageResult<MesProAndonConfigDO> pageResult = andonConfigService.getAndonConfigPage(pageReqVO);
@@ -90,14 +90,14 @@ public class MesProAndonConfigController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得安灯呼叫配置列表")
+    @Operation(summary = "查询安灯呼叫配置列表")
     @PreAuthorize("@ss.hasPermission('mes:pro-andon-config:query')")
     public CommonResult<List<MesProAndonConfigRespVO>> getAndonConfigList() {
         List<MesProAndonConfigDO> list = andonConfigService.getAndonConfigList();
         return success(buildConfigRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProAndonConfigRespVO> buildConfigRespVOList(List<MesProAndonConfigDO> list) {
         if (CollUtil.isEmpty(list)) {

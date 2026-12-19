@@ -60,7 +60,7 @@ public class PmsWorkbenchController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/work-item-page")
-    @Operation(summary = "获得我负责的工作项分页")
+    @Operation(summary = "查询我负责的工作项分页")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<PageResult<PmsWorkbenchWorkItemRespVO>> getWorkbenchWorkItemPage(
             @Valid PmsWorkbenchPageReqVO pageReqVO) {
@@ -97,7 +97,7 @@ public class PmsWorkbenchController {
     }
 
     @GetMapping("/iteration-page")
-    @Operation(summary = "获得我负责的迭代分页")
+    @Operation(summary = "查询我负责的迭代分页")
     @PreAuthorize("@ss.hasPermission('pms:pm:iteration:query')")
     public CommonResult<PageResult<PmsWorkbenchIterationRespVO>> getWorkbenchIterationPage(
             @Valid PmsWorkbenchPageReqVO pageReqVO) {
@@ -115,7 +115,7 @@ public class PmsWorkbenchController {
     }
 
     @GetMapping("/count")
-    @Operation(summary = "获得我的未完成事项数量")
+    @Operation(summary = "查询我的未完成事项数量")
     @PreAuthorize("@ss.hasAnyPermissions('pms:pm:work-item:query', 'pms:pm:iteration:query')")
     public CommonResult<PmsWorkbenchCountRespVO> getWorkbenchCount(PmsWorkbenchPageReqVO pageReqVO) {
         return success(workbenchService.getWorkbenchCount(pageReqVO, getLoginUserId()));

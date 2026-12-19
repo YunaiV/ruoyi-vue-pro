@@ -12,6 +12,12 @@ const props = defineProps<{
   studentId?: number // 学生编号（主表的关联字段）
 }>()
 
+/** 刷新子表 */
+async function handleRefresh() {
+  const data = await getStudentTeacherByStudentId(props.studentId!);
+  await gridApi.grid.loadData(data ? [data] : []);
+}
+
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
   columns: useStudentTeacherGridColumns(),
@@ -28,12 +34,6 @@ const [Grid, gridApi] = useVbenVxeGrid({
   },
   } as VxeTableGridOptions<StudentTeacher>,
 });
-
-/** 刷新子表 */
-async function handleRefresh() {
-  const data = await getStudentTeacherByStudentId(props.studentId!);
-  await gridApi.grid.loadData(data ? [data] : []);
-}
 
 /** 随主表的关联字段加载学生班主任 */
 watch(

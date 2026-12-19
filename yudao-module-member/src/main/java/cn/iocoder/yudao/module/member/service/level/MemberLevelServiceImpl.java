@@ -3,9 +3,8 @@ package cn.iocoder.yudao.module.member.service.level;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelListReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSaveReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateLevelReqVO;
 import cn.iocoder.yudao.module.member.convert.level.MemberLevelConvert;
 import cn.iocoder.yudao.module.member.convert.level.MemberLevelRecordConvert;
@@ -29,6 +28,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.*;
 
 /**
@@ -52,20 +52,23 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     private MemberUserService memberUserService;
 
     @Override
-    public Long createLevel(MemberLevelCreateReqVO createReqVO) {
+    public Long createLevel(MemberLevelSaveReqVO createReqVO) {
         // 校验配置是否有效
         validateConfigValid(null, createReqVO.getName(), createReqVO.getLevel(), createReqVO.getExperience());
 
-        // 插入
-        MemberLevelDO level = MemberLevelConvert.INSTANCE.convert(createReqVO);
+        // 插入（创建时不接受指定编号）
+        MemberLevelDO level = MemberLevelConvert.INSTANCE.convert(createReqVO).setId(null);
         memberLevelMapper.insert(level);
         // 返回
         return level.getId();
     }
 
     @Override
-    public void updateLevel(MemberLevelUpdateReqVO updateReqVO) {
+    public void updateLevel(MemberLevelSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("编号不能为空");
+        }
         validateLevelExists(updateReqVO.getId());
         // 校验配置是否有效
         validateConfigValid(updateReqVO.getId(), updateReqVO.getName(), updateReqVO.getLevel(), updateReqVO.getExperience());
@@ -263,7 +266,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
      *
      * @param user           会员
      * @param userExperience 会员当前的经验值
-     * @return 会员新的等级，null表示无变化
+     * @return 会员新的等级，null 表示无变化
      */
     private MemberLevelDO calculateNewLevel(MemberUserDO user, int userExperience) {
         List<MemberLevelDO> list = getEnableLevelList();
@@ -292,6 +295,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     /**
      * 给会员发送等级变动消息，目前还没有实现
      *
+     * @param userId 用户编号
      * @param level 变动后的等级；管理员取消等级时为空
      */
     private void notifyMemberLevelChange(Long userId, MemberLevelDO level) {

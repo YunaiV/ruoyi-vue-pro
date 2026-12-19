@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
  * 配合「申请 - 审批」流程：
  * <ul>
  *     <li>用户主动申请：调 apply 接口落库（inviterUserId=null，handleResult=UNHANDLED），群主 / 管理员审批</li>
- *     <li>普通成员邀请：群 joinType=APPLY_AND_NORMAL_INVITE 时落库（inviterUserId=操作人），群主 / 管理员审批</li>
+ *     <li>普通成员邀请：群开启 joinApproval 时落库（inviterUserId=操作人），群主 / 管理员审批</li>
  *     <li>处理：群主 / 管理员调 agree / refuse 推进状态机；同意时把 addSource / inviterUserId 同步写入 {@link ImGroupMemberDO}</li>
  * </ul>
  *

@@ -19,7 +19,7 @@ import java.util.List;
 public interface ErpPurchaseInService {
 
     /**
-     * 创建采购入库
+     * 新增采购入库
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -57,7 +57,7 @@ public interface ErpPurchaseInService {
     void deletePurchaseInList(List<Long> ids);
 
     /**
-     * 获得采购入库
+     * 查询采购入库
      *
      * @param id 编号
      * @return 采购入库
@@ -73,17 +73,15 @@ public interface ErpPurchaseInService {
     ErpPurchaseInDO validatePurchaseIn(Long id);
 
     /**
-     * 获得采购入库分页
+     * 查询采购入库分页
      *
      * @param pageReqVO 分页查询
      * @return 采购入库分页
      */
     PageResult<ErpPurchaseInDO> getPurchaseInPage(ErpPurchaseInPageReqVO pageReqVO);
 
-    // ==================== 采购入库项 ====================
-
     /**
-     * 获得采购入库项列表
+     * 查询指定采购入库的采购入库项列表
      *
      * @param inId 采购入库编号
      * @return 采购入库项列表
@@ -91,15 +89,15 @@ public interface ErpPurchaseInService {
     List<ErpPurchaseInItemDO> getPurchaseInItemListByInId(Long inId);
 
     /**
-     * 获得采购入库项 List
+     * 批量查询指定采购入库的采购入库项列表
      *
      * @param inIds 采购入库编号数组
-     * @return 采购入库项 List
+     * @return 采购入库项列表
      */
     List<ErpPurchaseInItemDO> getPurchaseInItemListByInIds(Collection<Long> inIds);
 
     /**
-     * 获得引用指定产品的采购入库项数量
+     * 查询引用指定产品的采购入库项数量
      *
      * @param productId 产品编号
      * @return 数量

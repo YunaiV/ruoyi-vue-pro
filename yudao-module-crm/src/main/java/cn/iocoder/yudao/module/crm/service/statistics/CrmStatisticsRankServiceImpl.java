@@ -65,8 +65,8 @@ public class CrmStatisticsRankServiceImpl implements CrmStatisticsRankService {
     }
 
     @Override
-    public List<CrmStatisticsRankRespVO> getContactsCountRank(CrmStatisticsRankReqVO rankReqVO) {
-        return getRank(rankReqVO, rankMapper::selectContactsCountRank);
+    public List<CrmStatisticsRankRespVO> getContactCountRank(CrmStatisticsRankReqVO rankReqVO) {
+        return getRank(rankReqVO, rankMapper::selectContactCountRank);
     }
 
     @Override
@@ -80,19 +80,19 @@ public class CrmStatisticsRankServiceImpl implements CrmStatisticsRankService {
     }
 
     /**
-     * 获得排行版数据
+     * 查询排行榜数据
      *
      * @param rankReqVO    参数
      * @param rankFunction 排行榜方法
-     * @return 排行版数据
+     * @return 排行榜数据
      */
     private List<CrmStatisticsRankRespVO> getRank(CrmStatisticsRankReqVO rankReqVO, Function<CrmStatisticsRankReqVO, List<CrmStatisticsRankRespVO>> rankFunction) {
-        // 1. 获得用户编号数组
+        // 1. 查询用户编号数组
         rankReqVO.setUserIds(getUserIds(rankReqVO.getDeptId()));
         if (CollUtil.isEmpty(rankReqVO.getUserIds())) {
             return Collections.emptyList();
         }
-        // 2. 获得排行数据
+        // 2. 查询排行数据
         List<CrmStatisticsRankRespVO> ranks = rankFunction.apply(rankReqVO);
         if (CollUtil.isEmpty(ranks)) {
             return Collections.emptyList();
@@ -118,17 +118,17 @@ public class CrmStatisticsRankServiceImpl implements CrmStatisticsRankService {
     }
 
     /**
-     * 获得部门下的用户编号数组，包括子部门的
+     * 查询部门下的用户编号数组，包括子部门的
      *
      * @param deptId 部门编号
      * @return 用户编号数组
      */
     private List<Long> getUserIds(Long deptId) {
-        // 1. 获得部门列表
+        // 1. 查询部门列表
         List<DeptRespDTO> childDepts = deptApi.getChildDeptList(deptId);
         List<Long> deptIds = convertList(childDepts, DeptRespDTO::getId);
         deptIds.add(deptId);
-        // 2. 获得用户编号
+        // 2. 查询用户编号
         List<AdminUserRespDTO> users = adminUserApi.getUserListByDeptIds(deptIds);
         return convertList(users, AdminUserRespDTO::getId);
     }

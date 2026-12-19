@@ -44,8 +44,9 @@ public interface IotDeviceMessageMapper {
     /**
      * 获得设备消息分页
      *
+     * @param page  分页参数
      * @param reqVO 分页查询条件
-     * @return 设备消息列表
+     * @return 设备消息分页
      */
     IPage<IotDeviceMessageDO> selectPage(IPage<IotDeviceMessageDO> page,
                                          @Param("reqVO") IotDeviceMessagePageReqVO reqVO);
@@ -53,7 +54,7 @@ public interface IotDeviceMessageMapper {
     /**
      * 统计设备消息数量
      *
-     * @param createTime 创建时间，如果为空，则统计所有消息数量
+     * @param createTime 创建时间（毫秒），如果为空，则统计所有消息数量
      * @return 消息数量
      */
     Long selectCountByCreateTime(@Param("createTime") Long createTime);

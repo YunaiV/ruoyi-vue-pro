@@ -37,7 +37,7 @@ public class ErpProductRespVO {
     @ExcelProperty("单位")
     private String unitName;
 
-    @Schema(description = "产品状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "产品状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("产品状态")
     private Integer status;
 

@@ -13,13 +13,13 @@ public class PmsWorkItemStatusRespVO {
     @Schema(description = "项目编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long projectId;
 
-    @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer workItemType;
 
     @Schema(description = "状态名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "未开始")
     private String name;
 
-    @Schema(description = "语义状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer statusType;
 
     @Schema(description = "状态描述", example = "需求已拆分，等待开发")

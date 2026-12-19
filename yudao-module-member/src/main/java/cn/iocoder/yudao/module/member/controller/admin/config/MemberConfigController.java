@@ -35,7 +35,7 @@ public class MemberConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得会员配置")
+    @Operation(summary = "查询会员配置")
     @PreAuthorize("@ss.hasPermission('member:config:query')")
     public CommonResult<MemberConfigRespVO> getConfig() {
         MemberConfigDO config = memberConfigService.getConfig();

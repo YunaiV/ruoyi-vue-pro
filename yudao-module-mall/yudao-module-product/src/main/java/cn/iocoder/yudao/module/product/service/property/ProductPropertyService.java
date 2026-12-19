@@ -16,7 +16,7 @@ import java.util.List;
 public interface ProductPropertyService {
 
     /**
-     * 创建属性项
+     * 新增属性项
      * 注意，如果已经存在该属性项，直接返回它的编号即可
      *
      * @param createReqVO 创建信息
@@ -39,15 +39,15 @@ public interface ProductPropertyService {
     void deleteProperty(Long id);
 
     /**
-     * 获取属性名称分页
+     * 查询属性项分页
      *
-     * @param pageReqVO 分页条件
+     * @param pageReqVO 分页查询
      * @return 属性项分页
      */
     PageResult<ProductPropertyDO> getPropertyPage(ProductPropertyPageReqVO pageReqVO);
 
     /**
-     * 获得指定编号的属性项
+     * 查询属性项
      *
      * @param id 编号
      * @return 属性项
@@ -55,15 +55,15 @@ public interface ProductPropertyService {
     ProductPropertyDO getProperty(Long id);
 
     /**
-     * 根据属性项的编号的集合，获得对应的属性项数组
+     * 按编号查询属性项列表
      *
-     * @param ids 属性项的编号的集合
-     * @return 属性项数组
+     * @param ids 属性项编号数组
+     * @return 属性项列表
      */
     List<ProductPropertyDO> getPropertyList(Collection<Long> ids);
 
     /**
-     * 获得指定状态的属性项列表
+     * 查询全部属性项列表
      *
      * @return 属性项列表
      */

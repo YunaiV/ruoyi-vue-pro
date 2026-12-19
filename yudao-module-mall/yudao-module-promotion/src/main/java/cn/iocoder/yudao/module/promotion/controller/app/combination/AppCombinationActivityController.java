@@ -43,7 +43,7 @@ public class AppCombinationActivityController {
     private ProductSpuApi spuApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得拼团活动分页")
+    @Operation(summary = "查询拼团活动分页")
     @PermitAll
     public CommonResult<PageResult<AppCombinationActivityRespVO>> getCombinationActivityPage(PageParam pageParam) {
         PageResult<CombinationActivityDO> pageResult = activityService.getCombinationActivityPage(pageParam);
@@ -58,7 +58,7 @@ public class AppCombinationActivityController {
     }
 
     @GetMapping("/list-by-ids")
-    @Operation(summary = "获得拼团活动列表，基于活动编号数组")
+    @Operation(summary = "查询指定编号的拼团活动列表")
     @Parameter(name = "ids", description = "活动编号数组", required = true, example = "[1024, 1025]")
     @PermitAll
     public CommonResult<List<AppCombinationActivityRespVO>> getCombinationActivityListByIds(@RequestParam("ids") List<Long> ids) {
@@ -76,7 +76,7 @@ public class AppCombinationActivityController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得拼团活动明细")
+    @Operation(summary = "查询拼团活动详情")
     @Parameter(name = "id", description = "活动编号", required = true, example = "1024")
     @PermitAll
     public CommonResult<AppCombinationActivityDetailRespVO> getCombinationActivityDetail(@RequestParam("id") Long id) {

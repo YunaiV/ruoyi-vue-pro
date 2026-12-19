@@ -43,14 +43,14 @@ public class PmsProjectGroupController {
     private PmsProjectMemberService projectMemberService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建项目分组")
+    @Operation(summary = "新增项目分组")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-group:create')")
     public CommonResult<Long> createProjectGroup(@Valid @RequestBody PmsProjectGroupSaveReqVO createReqVO) {
         return success(projectGroupService.createProjectGroup(createReqVO, getLoginUserId()));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改项目分组")
+    @Operation(summary = "更新项目分组")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-group:update')")
     public CommonResult<Boolean> updateProjectGroup(@Valid @RequestBody PmsProjectGroupSaveReqVO updateReqVO) {
         projectGroupService.updateProjectGroup(updateReqVO, getLoginUserId());
@@ -58,7 +58,7 @@ public class PmsProjectGroupController {
     }
 
     @PutMapping("/update-sort")
-    @Operation(summary = "修改项目分组排序")
+    @Operation(summary = "更新项目分组排序")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-group:update')")
     public CommonResult<Boolean> updateProjectGroupSort(@Valid @RequestBody PmsProjectGroupSortReqVO sortReqVO) {
         projectGroupService.updateProjectGroupListSort(sortReqVO, getLoginUserId());
@@ -75,7 +75,7 @@ public class PmsProjectGroupController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得项目分组列表")
+    @Operation(summary = "查询项目分组列表")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-group:query')")
     public CommonResult<List<PmsProjectGroupRespVO>> getProjectGroupList() {
         Long userId = getLoginUserId();

@@ -19,7 +19,7 @@ public class PmsWorkItemBoardConfigSaveReqVO {
     @NotNull(message = "项目编号不能为空")
     private Long projectId;
 
-    @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     @NotNull(message = "工作项类型不能为空")
     @InEnum(PmsWorkItemTypeEnum.class)
     private Integer workItemType;

@@ -108,7 +108,7 @@ public class MesWmReturnVendorServiceImpl implements MesWmReturnVendorService {
             throw exception(WM_RETURN_VENDOR_NO_LINE);
         }
 
-        // 提交（草稿 -> 待拣货）
+        // 提交（草稿 → 待拣货）
         returnVendorMapper.updateById(new MesWmReturnVendorDO()
                 .setId(id).setStatus(MesWmReturnVendorStatusEnum.APPROVING.getStatus()));
     }
@@ -121,7 +121,7 @@ public class MesWmReturnVendorServiceImpl implements MesWmReturnVendorService {
         if (ObjUtil.notEqual(MesWmReturnVendorStatusEnum.APPROVING.getStatus(), returnVendor.getStatus())) {
             throw exception(WM_RETURN_VENDOR_STATUS_INVALID);
         }
-        // 执行拣货（待拣货 -> 待执行退货）
+        // 执行拣货（待拣货 → 待执行退货）
         returnVendorMapper.updateById(new MesWmReturnVendorDO()
                 .setId(id).setStatus(MesWmReturnVendorStatusEnum.APPROVED.getStatus()));
     }

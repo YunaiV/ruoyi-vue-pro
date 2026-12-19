@@ -44,7 +44,7 @@ public class MesWmProductProduceLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得生产入库单行分页")
+    @Operation(summary = "查询生产入库单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-produce:query')")
     public CommonResult<PageResult<MesWmProductProduceLineRespVO>> getProductProduceLinePage(
             @Valid MesWmProductProduceLinePageReqVO pageReqVO) {
@@ -53,7 +53,7 @@ public class MesWmProductProduceLineController {
         return success(new PageResult<>(buildRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmProductProduceLineRespVO> buildRespVOList(List<MesWmProductProduceLineDO> list) {
         if (CollUtil.isEmpty(list)) {

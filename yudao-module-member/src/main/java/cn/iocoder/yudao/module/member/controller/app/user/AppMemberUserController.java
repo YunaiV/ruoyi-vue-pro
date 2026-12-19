@@ -20,7 +20,7 @@ import javax.validation.Valid;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "用户 APP - 用户个人中心")
+@Tag(name = "用户 App - 用户个人中心")
 @RestController
 @RequestMapping("/member/user")
 @Validated
@@ -33,7 +33,7 @@ public class AppMemberUserController {
     private MemberLevelService levelService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得基本信息")
+    @Operation(summary = "查询基本信息")
     public CommonResult<AppMemberUserInfoRespVO> getUserInfo() {
         MemberUserDO user = userService.getUser(getLoginUserId());
         MemberLevelDO level = levelService.getLevel(user.getLevelId());
@@ -41,28 +41,28 @@ public class AppMemberUserController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改基本信息")
+    @Operation(summary = "更新基本信息")
     public CommonResult<Boolean> updateUser(@RequestBody @Valid AppMemberUserUpdateReqVO reqVO) {
         userService.updateUser(getLoginUserId(), reqVO);
         return success(true);
     }
 
     @PutMapping("/update-mobile")
-    @Operation(summary = "修改用户手机")
+    @Operation(summary = "更新用户手机")
     public CommonResult<Boolean> updateUserMobile(@RequestBody @Valid AppMemberUserUpdateMobileReqVO reqVO) {
         userService.updateUserMobile(getLoginUserId(), reqVO);
         return success(true);
     }
 
     @PutMapping("/update-mobile-by-weixin")
-    @Operation(summary = "基于微信小程序的授权码，修改用户手机")
+    @Operation(summary = "基于微信小程序的授权码，更新用户手机")
     public CommonResult<Boolean> updateUserMobileByWeixin(@RequestBody @Valid AppMemberUserUpdateMobileByWeixinReqVO reqVO) {
         userService.updateUserMobileByWeixin(getLoginUserId(), reqVO);
         return success(true);
     }
 
     @PutMapping("/update-password")
-    @Operation(summary = "修改用户密码", description = "用户修改密码时使用")
+    @Operation(summary = "更新用户密码", description = "用户修改密码时使用")
     public CommonResult<Boolean> updateUserPassword(@RequestBody @Valid AppMemberUserUpdatePasswordReqVO reqVO) {
         userService.updateUserPassword(getLoginUserId(), reqVO);
         return success(true);

@@ -208,10 +208,10 @@ public class ImPrivateMessageServiceImpl implements ImPrivateMessageService {
             throw exception(MESSAGE_QUOTE_INVALID);
         }
         // 校验是同对话
-        boolean sameConversation = (ObjUtil.equal(original.getSenderId(), senderId) // 发送人是当前用户，接收人是对方
-                && ObjUtil.equal(original.getReceiverId(), reqVO.getReceiverId()))
-                || (ObjUtil.equal(original.getSenderId(), reqVO.getReceiverId()) // 发送人是对方，接收人是当前用户
-                        && ObjUtil.equal(original.getReceiverId(), senderId));
+        boolean sameConversation = (ObjUtil.equals(original.getSenderId(), senderId) // 发送人是当前用户，接收人是对方
+                && ObjUtil.equals(original.getReceiverId(), reqVO.getReceiverId()))
+                || (ObjUtil.equals(original.getSenderId(), reqVO.getReceiverId()) // 发送人是对方，接收人是当前用户
+                        && ObjUtil.equals(original.getReceiverId(), senderId));
         if (!sameConversation) {
             throw exception(MESSAGE_QUOTE_INVALID);
         }
@@ -223,14 +223,16 @@ public class ImPrivateMessageServiceImpl implements ImPrivateMessageService {
 
     @Override
     public List<ImPrivateMessageDO> pullPrivateMessageList(Long userId, Long minId, Integer size) {
+        // 1. 校验单次拉取数量
         int maxPullSize = imProperties.getMessage().getMaxPullSize();
         if (size > maxPullSize) {
             throw exception(MESSAGE_PULL_SIZE_EXCEEDED, maxPullSize);
         }
-        // 0. 拉取时间窗；超过窗口的老消息不再通过离线通道推送
+
+        // 2.1 拉取时间窗；超过窗口的老消息不再通过离线通道推送
         LocalDateTime minSendTime = LocalDateTime.now().minusDays(imProperties.getMessage().getPrivatePullMaxDays());
 
-        // 根据 minId 和 minSendTime 拉取消息，避免 minId 恰好被发出后才拉取，导致漏消息
+        // 2.2 根据 minId 和 minSendTime 拉取消息，避免 minId 恰好被发出后才拉取，导致漏消息
         List<ImPrivateMessageDO> messages = privateMessageMapper.selectListByMinId(userId, minId, minSendTime, size);
         log.info("[pullPrivateMessageList][userId({}) minId({}) size({}) result({})]",
                 userId, minId, size, messages.size());

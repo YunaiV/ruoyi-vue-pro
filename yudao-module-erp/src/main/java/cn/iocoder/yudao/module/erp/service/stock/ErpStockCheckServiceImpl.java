@@ -193,15 +193,21 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         stockChecks.forEach(stockCheck -> {
             // 2.1 删除盘点单
             stockCheckMapper.deleteById(stockCheck.getId());
             // 2.2 删除盘点单项
-            stockCheckItemMapper.deleteByCheckId(stockCheck.getId());
+            stockCheckItemMapper.deleteListByCheckId(stockCheck.getId());
         });
     }
 
+    /**
+     * 校验库存盘点单存在
+     *
+     * @param id 编号
+     * @return 库存盘点单
+     */
     private ErpStockCheckDO validateStockCheckExists(Long id) {
         ErpStockCheckDO stockCheck = stockCheckMapper.selectById(id);
         if (stockCheck == null) {
@@ -219,8 +225,6 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
     public PageResult<ErpStockCheckDO> getStockCheckPage(ErpStockCheckPageReqVO pageReqVO) {
         return stockCheckMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 盘点项 ====================
 
     @Override
     public List<ErpStockCheckItemDO> getStockCheckItemListByCheckId(Long checkId) {

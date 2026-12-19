@@ -19,7 +19,7 @@ public class MesProProcessPageReqVO extends PageParam {
     @Schema(description = "工序名称", example = "下料工序")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "创建时间")

@@ -3,7 +3,7 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { InfraStudentRespVO, InfraStudentSaveReqVO, StudentContact, StudentTeacher } from '#/api/infra/demo';
 
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 
 import { getRangePickerDefaultProps } from '#/utils';
 
@@ -54,7 +54,7 @@ export function useFormSchema(): VbenFormSchema<InfraStudentSaveReqVO>[] {
       rules: 'required',
       component: 'Select',
       componentProps: {
-        options: getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number'),
+        options: getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX),
         placeholder: '请选择性别',
       },
     },
@@ -64,7 +64,7 @@ export function useFormSchema(): VbenFormSchema<InfraStudentSaveReqVO>[] {
       rules: 'required',
       component: 'RadioGroup',
       componentProps: {
-        options: getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean'),
+        options: getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING),
         isButton: true,
       },
     },
@@ -116,7 +116,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
       component: 'Select',
       componentProps: {
         clearable: true,
-        options: getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number'),
+        options: getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX),
         placeholder: '请选择性别',
       },
     },
@@ -126,7 +126,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
       component: 'Select',
       componentProps: {
         clearable: true,
-        options: getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean'),
+        options: getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING),
         placeholder: '请选择是否有效',
       },
     },
@@ -242,7 +242,7 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentRespVO>['colum
                             minWidth: 120,
                             slots: { default: 'sex' },
                                     params: {
-                                        options: getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number'),
+                                        options: getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX),
                                     },
                         },
                         {
@@ -251,7 +251,7 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentRespVO>['colum
                             minWidth: 120,
                             slots: { default: 'enabled' },
                                     params: {
-                                        options: getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean'),
+                                        options: getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING),
                                     },
                         },
                         {
@@ -328,7 +328,7 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentRespVO>['colum
                                     rules: 'required',
                                     component: 'Select',
                                     componentProps: {
-                                            options: getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number'),
+                                            options: getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX),
                                         placeholder: '请选择性别',
                                     },
                             },
@@ -338,7 +338,7 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentRespVO>['colum
                                     rules: 'required',
                                     component: 'RadioGroup',
                                     componentProps: {
-                                            options: getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean'),
+                                            options: getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING),
                                         isButton: true,
                                     },
                             },
@@ -361,4 +361,3 @@ export function useGridColumns(): VxeTableGridOptions<InfraStudentRespVO>['colum
                             },
         ];
     }
-

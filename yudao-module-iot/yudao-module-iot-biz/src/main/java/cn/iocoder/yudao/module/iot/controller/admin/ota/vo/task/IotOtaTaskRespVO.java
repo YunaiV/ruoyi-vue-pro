@@ -22,13 +22,13 @@ public class IotOtaTaskRespVO implements VO {
     @Schema(description = "固件编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long firmwareId;
 
-    @Schema(description = "任务状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "任务状态，参见 IotOtaTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
-    @Schema(description = "升级范围", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "升级范围，参见 IotOtaTaskDeviceScopeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer deviceScope;
 
-    @Schema(description = "设备总共数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "设备总数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Integer deviceTotalCount;
 
     @Schema(description = "设备成功数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "66")

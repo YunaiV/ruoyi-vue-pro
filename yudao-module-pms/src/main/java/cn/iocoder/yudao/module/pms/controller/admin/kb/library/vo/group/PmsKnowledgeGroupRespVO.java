@@ -18,7 +18,7 @@ public class PmsKnowledgeGroupRespVO {
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 
-    @Schema(description = "分组类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "分组类型，参见 PmsKnowledgeGroupTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer type;
 
     @Schema(description = "分组内知识库数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")

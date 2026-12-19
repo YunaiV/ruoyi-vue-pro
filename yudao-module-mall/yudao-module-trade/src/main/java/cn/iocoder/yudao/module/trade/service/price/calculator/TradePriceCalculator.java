@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.trade.service.price.bo.TradePriceCalculateRespBO;
  * 价格计算的计算器接口
  *
  * 优惠计算顺序：
- * 1. <a href="https://help.youzan.com/displaylist/detail_4_4-1-53316">积分抵现、会员价、优惠券、粉丝专享价、满减送哪个优先计算？</>
+ * 1. <a href="https://help.youzan.com/displaylist/detail_4_4-1-53316">积分抵现、会员价、优惠券、粉丝专享价、满减送哪个优先计算？</a>
  *
  * @author 芋道源码
  */
@@ -25,7 +25,7 @@ public interface TradePriceCalculator {
     /**
      * 快递运费的计算
      *
-     * 放在各种营销活动、优惠劵后面
+     * 放在各种营销活动、优惠券后面
      */
     int ORDER_DELIVERY = 50;
     /**
@@ -35,6 +35,12 @@ public interface TradePriceCalculator {
      */
     int ORDER_POINT_GIVE = 999;
 
+    /**
+     * 计算价格，计算结果直接更新到 result 中
+     *
+     * @param param  价格计算请求
+     * @param result 价格计算结果
+     */
     void calculate(TradePriceCalculateReqBO param, TradePriceCalculateRespBO result);
 
 }

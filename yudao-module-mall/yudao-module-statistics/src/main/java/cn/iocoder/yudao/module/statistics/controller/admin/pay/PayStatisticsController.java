@@ -27,7 +27,7 @@ public class PayStatisticsController {
     private PayWalletStatisticsService payWalletStatisticsService;
 
     @GetMapping("/summary")
-    @Operation(summary = "获取充值金额")
+    @Operation(summary = "查询充值金额")
     public CommonResult<PaySummaryRespVO> getWalletRechargePrice() {
         Integer rechargePrice = payWalletStatisticsService.getRechargePriceSummary();
         return success(PayStatisticsConvert.INSTANCE.convert(rechargePrice));

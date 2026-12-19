@@ -16,7 +16,7 @@ import javax.validation.Valid;
 public interface GoViewProjectService {
 
     /**
-     * 创建项目
+     * 新增 GoView 项目
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -24,21 +24,21 @@ public interface GoViewProjectService {
     Long createProject(@Valid GoViewProjectCreateReqVO createReqVO);
 
     /**
-     * 更新项目
+     * 更新 GoView 项目
      *
      * @param updateReqVO 更新信息
      */
     void updateProject(@Valid GoViewProjectUpdateReqVO updateReqVO);
 
     /**
-     * 删除项目
+     * 删除 GoView 项目
      *
      * @param id 编号
      */
     void deleteProject(Long id);
 
     /**
-     * 获得项目
+     * 查询 GoView 项目
      *
      * @param id 编号
      * @return 项目
@@ -46,7 +46,7 @@ public interface GoViewProjectService {
     GoViewProjectDO getProject(Long id);
 
     /**
-     * 获得我的项目分页
+     * 查询我的 GoView 项目分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号

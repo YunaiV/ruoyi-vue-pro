@@ -49,7 +49,7 @@ public class MesCalHolidayServiceImplTest extends BaseDbUnitTest {
             o.setDay(LocalDateTime.of(2026, 10, 20, 0, 0));
             o.setType(MesCalHolidayTypeEnum.HOLIDAY.getType());
         });
-        // mock planService 的方法：该日期在已确认的排班计划范围内
+        // mock 方法：该日期在已确认的排班计划范围内
         MesCalPlanDO plan = randomPojo(MesCalPlanDO.class, o -> o.setStatus(MesCalPlanStatusEnum.CONFIRMED.getStatus()));
         when(planService.getPlanListByStatusAndDay(eq(MesCalPlanStatusEnum.CONFIRMED.getStatus()),
                 eq(reqVO.getDay().toLocalDate()))).thenReturn(singletonList(plan));
@@ -76,7 +76,7 @@ public class MesCalHolidayServiceImplTest extends BaseDbUnitTest {
             o.setDay(dbHoliday.getDay());
             o.setType(MesCalHolidayTypeEnum.WORKDAY.getType());
         });
-        // mock planService 的方法：该日期在已确认的排班计划范围内
+        // mock 方法：该日期在已确认的排班计划范围内
         MesCalPlanDO plan = randomPojo(MesCalPlanDO.class, o -> o.setStatus(MesCalPlanStatusEnum.CONFIRMED.getStatus()));
         when(planService.getPlanListByStatusAndDay(eq(MesCalPlanStatusEnum.CONFIRMED.getStatus()),
                 eq(reqVO.getDay().toLocalDate()))).thenReturn(singletonList(plan));
@@ -120,7 +120,7 @@ public class MesCalHolidayServiceImplTest extends BaseDbUnitTest {
             o.setDay(LocalDateTime.of(2026, 10, 20, 0, 0));
             o.setType(MesCalHolidayTypeEnum.HOLIDAY.getType());
         });
-        // mock planService 的方法：该日期没有已确认的排班计划
+        // mock 方法：该日期没有已确认的排班计划
         when(planService.getPlanListByStatusAndDay(eq(MesCalPlanStatusEnum.CONFIRMED.getStatus()),
                 eq(reqVO.getDay().toLocalDate()))).thenReturn(emptyList());
 

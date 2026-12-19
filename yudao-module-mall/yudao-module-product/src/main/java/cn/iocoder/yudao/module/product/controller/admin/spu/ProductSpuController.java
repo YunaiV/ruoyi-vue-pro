@@ -44,9 +44,9 @@ public class ProductSpuController {
     private ProductSkuService productSkuService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建商品 SPU")
+    @Operation(summary = "新增商品 SPU")
     @PreAuthorize("@ss.hasPermission('product:spu:create')")
-    public CommonResult<Long> createProductSpu(@Valid @RequestBody ProductSpuSaveReqVO createReqVO) {
+    public CommonResult<Long> createSpu(@Valid @RequestBody ProductSpuSaveReqVO createReqVO) {
         return success(productSpuService.createSpu(createReqVO));
     }
 
@@ -59,9 +59,9 @@ public class ProductSpuController {
     }
 
     @PutMapping("/update-status")
-    @Operation(summary = "更新商品 SPU Status")
+    @Operation(summary = "更新商品 SPU 状态")
     @PreAuthorize("@ss.hasPermission('product:spu:update')")
-    public CommonResult<Boolean> updateStatus(@Valid @RequestBody ProductSpuUpdateStatusReqVO updateReqVO) {
+    public CommonResult<Boolean> updateSpuStatus(@Valid @RequestBody ProductSpuUpdateStatusReqVO updateReqVO) {
         productSpuService.updateSpuStatus(updateReqVO);
         return success(true);
     }
@@ -76,11 +76,11 @@ public class ProductSpuController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得商品 SPU 明细")
+    @Operation(summary = "查询商品 SPU 详情")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
     public CommonResult<ProductSpuRespVO> getSpuDetail(@RequestParam("id") Long id) {
-        // 获得商品 SPU
+        // 查询商品 SPU
         ProductSpuDO spu = productSpuService.getSpu(id);
         if (spu == null) {
             return success(null);
@@ -91,9 +91,9 @@ public class ProductSpuController {
     }
 
     @GetMapping("/list-all-simple")
-    @Operation(summary = "获得商品 SPU 精简列表")
+    @Operation(summary = "查询商品 SPU 精简列表")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
-    public CommonResult<List<ProductSpuSimpleRespVO>> getSpuSimpleList() {
+    public CommonResult<List<ProductSpuSimpleRespVO>> getSimpleSpuList() {
         List<ProductSpuDO> list = productSpuService.getSpuListByStatus(ProductSpuStatusEnum.ENABLE.getStatus());
         // 降序排序后，返回给前端
         list.sort(Comparator.comparing(ProductSpuDO::getSort).reversed());
@@ -101,37 +101,37 @@ public class ProductSpuController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得商品 SPU 详情列表")
+    @Operation(summary = "查询商品 SPU 详情列表")
     @Parameter(name = "spuIds", description = "spu 编号列表", required = true, example = "[1,2,3]")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
     public CommonResult<List<ProductSpuRespVO>> getSpuList(@RequestParam("spuIds") Collection<Long> spuIds) {
         return success(ProductSpuConvert.INSTANCE.convertForSpuDetailRespListVO(
-                productSpuService.getSpuList(spuIds), productSkuService.getSkuListBySpuId(spuIds)));
+                productSpuService.getSpuList(spuIds), productSkuService.getSkuListBySpuIds(spuIds)));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得商品 SPU 分页")
+    @Operation(summary = "查询商品 SPU 分页")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
-    public CommonResult<PageResult<ProductSpuRespVO>> getSpuPage(@Valid ProductSpuPageReqVO pageVO) {
-        PageResult<ProductSpuDO> pageResult = productSpuService.getSpuPage(pageVO);
+    public CommonResult<PageResult<ProductSpuRespVO>> getSpuPage(@Valid ProductSpuPageReqVO pageReqVO) {
+        PageResult<ProductSpuDO> pageResult = productSpuService.getSpuPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, ProductSpuRespVO.class));
     }
 
     @GetMapping("/get-count")
-    @Operation(summary = "获得商品 SPU 分页 tab count（支持按 name/categoryId/createTime 筛选）")
+    @Operation(summary = "查询商品 SPU 各 Tab 数量（支持按 name/categoryId/createTime 筛选）")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
     public CommonResult<Map<Integer, Long>> getSpuCount(ProductSpuPageReqVO reqVO) {
         return success(productSpuService.getTabsCount(reqVO));
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出商品")
+    @Operation(summary = "导出商品 SPU Excel")
     @PreAuthorize("@ss.hasPermission('product:spu:export')")
     @ApiAccessLog(operateType = EXPORT)
-    public void exportSpuList(@Validated ProductSpuPageReqVO reqVO,
+    public void exportSpuExcel(@Validated ProductSpuPageReqVO pageReqVO,
                                HttpServletResponse response) throws IOException {
-        reqVO.setPageSize(PAGE_SIZE_NONE);
-        List<ProductSpuDO> list = productSpuService.getSpuPage(reqVO).getList();
+        pageReqVO.setPageSize(PAGE_SIZE_NONE);
+        List<ProductSpuDO> list = productSpuService.getSpuPage(pageReqVO).getList();
         // 导出 Excel
         ExcelUtils.write(response, "商品列表.xls", "数据", ProductSpuRespVO.class,
                 BeanUtils.toBean(list, ProductSpuRespVO.class));

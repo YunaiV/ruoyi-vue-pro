@@ -19,7 +19,7 @@ import javax.validation.Valid;
 public interface MpMessageService {
 
     /**
-     * 获得公众号消息分页
+     * 查询公众号消息分页
      *
      * @param pageReqVO 分页查询
      * @return 公众号消息分页

@@ -18,7 +18,7 @@ public class MpMessagePageReqVO extends PageParam {
     @NotNull(message = "公众号账号的编号不能为空")
     private Long accountId;
 
-    @Schema(description = "消息类型 参见 WxConsts.XmlMsgType 枚举", example = "text")
+    @Schema(description = "消息类型，参见 WxConsts.XmlMsgType 枚举", example = "text")
     private String type;
 
     @Schema(description = "公众号粉丝标识", example = "o6_bmjrPTlm6_2sgVt7hMZOPfL2M")

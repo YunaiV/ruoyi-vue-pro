@@ -39,7 +39,7 @@ public class AppActivityController {
     private BargainActivityService bargainActivityService;
 
     @GetMapping("/list-by-spu-id")
-    @Operation(summary = "获得单个商品，进行中的拼团、秒杀、砍价活动信息", description = "每种活动，只返回一个")
+    @Operation(summary = "查询单个商品进行中的拼团、秒杀、砍价活动列表", description = "每种活动，只返回一个")
     @Parameter(name = "spuId", description = "商品编号", required = true)
     @PermitAll
     public CommonResult<List<AppActivityRespVO>> getActivityListBySpuId(@RequestParam("spuId") Long spuId) {

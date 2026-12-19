@@ -220,15 +220,15 @@ public class AfterSaleServiceImpl implements AfterSaleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @AfterSaleLog(operateType = AfterSaleOperateTypeEnum.ADMIN_DISAGREE_APPLY)
-    public void disagreeAfterSale(Long userId, AfterSaleDisagreeReqVO auditReqVO) {
+    public void disagreeAfterSale(Long userId, AfterSaleDisagreeReqVO disagreeReqVO) {
         // 校验售后单存在，并状态未审批
-        AfterSaleDO afterSale = validateAfterSaleAuditable(auditReqVO.getId());
+        AfterSaleDO afterSale = validateAfterSaleAuditable(disagreeReqVO.getId());
 
         // 更新售后单的状态
         Integer newStatus = AfterSaleStatusEnum.SELLER_DISAGREE.getStatus();
         updateAfterSaleStatus(afterSale.getId(), AfterSaleStatusEnum.APPLY.getStatus(), new AfterSaleDO()
                 .setStatus(newStatus).setAuditUserId(userId).setAuditTime(LocalDateTime.now())
-                .setAuditReason(auditReqVO.getAuditReason()));
+                .setAuditReason(disagreeReqVO.getAuditReason()));
 
         // 记录售后日志
         AfterSaleLogUtils.setAfterSaleInfo(afterSale.getId(), afterSale.getStatus(), newStatus);
@@ -405,7 +405,7 @@ public class AfterSaleServiceImpl implements AfterSaleService {
     @Transactional(rollbackFor = Exception.class)
     @AfterSaleLog(operateType = AfterSaleOperateTypeEnum.SYSTEM_REFUND_SUCCESS)
     public void updateAfterSaleRefunded(Long id, Long orderId, Long payRefundId) {
-        // 1. 校验售后单的状态，并状态待退款
+        // 1.1 校验售后单的状态，并状态待退款
         AfterSaleDO afterSale = tradeAfterSaleMapper.selectById(id);
         if (afterSale == null) {
             throw exception(AFTER_SALE_NOT_FOUND);

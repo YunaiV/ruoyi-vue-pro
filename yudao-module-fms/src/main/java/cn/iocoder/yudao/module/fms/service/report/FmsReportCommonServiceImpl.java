@@ -76,13 +76,13 @@ public class FmsReportCommonServiceImpl implements FmsReportCommonService {
     @Resource
     private FmsLedgerService ledgerService;
     @Resource
-    @Lazy // 避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsClosingSchemeService closingSchemeService;
     @Resource
-    @Lazy // 避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsClosingVoucherService closingVoucherService;
     @Resource
-    @Lazy // 避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsVoucherService voucherService;
 
     @Override
@@ -499,6 +499,9 @@ public class FmsReportCommonServiceImpl implements FmsReportCommonService {
                 ? FmsReportPeriodTypeEnum.MONTH.getType() : FmsReportPeriodTypeEnum.QUARTER.getType();
     }
 
+    /**
+     * 把科目余额树按先序展开，辅助核算组合节点排在所属科目节点之后
+     */
     private List<FmsLedgerSubjectBalanceRespVO> flattenBalances(List<FmsLedgerSubjectBalanceRespVO> balances) {
         List<FmsLedgerSubjectBalanceRespVO> result = new ArrayList<>();
         for (FmsLedgerSubjectBalanceRespVO balance : balances) {

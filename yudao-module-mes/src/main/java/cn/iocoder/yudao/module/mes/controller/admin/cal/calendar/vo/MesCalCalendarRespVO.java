@@ -19,8 +19,8 @@ public class MesCalCalendarRespVO {
     @Schema(description = "日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2025-01-15 00:00:00")
     private LocalDateTime day;
 
-    @Schema(description = "轮班方式", example = "2")
-    private Integer shiftType; // 对应 MesCalShiftTypeEnum 枚举值
+    @Schema(description = "轮班方式，参见 MesCalShiftTypeEnum 枚举", example = "2")
+    private Integer shiftType;
 
     @Schema(description = "班组排班列表")
     private List<TeamShiftItem> teamShifts;

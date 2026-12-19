@@ -69,6 +69,13 @@ public class FmsIncomeStatementServiceImpl implements FmsIncomeStatementService 
     private static final String EXCLUDED_PROFIT_LOSS_CODE_PREFIX = "6";
 
     @Resource
+    private FmsIncomeStatementConfigMapper incomeStatementConfigMapper;
+    @Resource
+    private FmsIncomeStatementReportMapper incomeStatementReportMapper;
+    @Resource
+    private FmsReportTemplateMapper reportTemplateMapper;
+
+    @Resource
     private FmsAccountSetService accountSetService;
     @Resource
     private FmsReportCommonService reportCommonService;
@@ -76,12 +83,6 @@ public class FmsIncomeStatementServiceImpl implements FmsIncomeStatementService 
     private FmsSubjectService subjectService;
     @Resource
     private FmsBalanceSheetService balanceSheetService;
-    @Resource
-    private FmsReportTemplateMapper reportTemplateMapper;
-    @Resource
-    private FmsIncomeStatementConfigMapper incomeStatementConfigMapper;
-    @Resource
-    private FmsIncomeStatementReportMapper incomeStatementReportMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)

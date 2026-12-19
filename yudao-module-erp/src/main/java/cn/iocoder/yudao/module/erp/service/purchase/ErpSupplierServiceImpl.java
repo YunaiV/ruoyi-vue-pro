@@ -63,6 +63,11 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
         supplierMapper.deleteById(id);
     }
 
+    /**
+     * 校验供应商存在
+     *
+     * @param id 编号
+     */
     private void validateSupplierExists(Long id) {
         if (supplierMapper.selectById(id) == null) {
             throw exception(SUPPLIER_NOT_EXISTS);

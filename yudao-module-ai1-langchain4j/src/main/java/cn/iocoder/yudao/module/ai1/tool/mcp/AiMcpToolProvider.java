@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.tool.mcp;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
@@ -24,6 +25,8 @@ import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
@@ -32,7 +35,8 @@ import java.util.*;
  * 1. 工具名：MCP 名称净化 + "__" + 净化后的工具名；无有效名称时使用 MCP 编号；超过 64 字符或净化后重名时截短并追加摘要，
  *    摘要由 MCP 编号和原始工具名生成，与装配顺序无关；调用、授权复查仍使用原始工具名
  * 2. 入参：透传 MCP 工具的 JSON Schema，调用落地走 {@link AiMcpService#callMcpTool}；入参不是 JSON 对象时作为工具错误返回给模型
- * 3. 只暴露 MCP 配置的允许工具（为空则不暴露）；执行前按会话用户复查，装配后新改为需要确认的工具不执行；单个服务失败时跳过，不影响会话
+ * 3. 只暴露 MCP 配置的允许工具（为空则不暴露）；执行前按会话用户复查，装配后新改为需要确认的工具不执行；单个服务失败时跳过，不影响会话。
+ *    用户已允许的调用，请求确认之后 Agent 绑定或 MCP 设置有变化时不执行（确认只记了工具名，同名可能已指向别的目标）
  * 4. 工具总数达到阈值（yudao.ai1.mcp.tool-search-threshold，默认 10）时，改为 mcp_tool_search + mcp_tool_call 两个代理工具按需检索、调用，
  *    避免工具定义占满上下文，这里是轻量实现
  * 5. 工具错误统一抛出 {@link AiToolExecutionException}，由会话运行时的工具循环作为工具结果返回给模型，不中断本轮
@@ -51,6 +55,11 @@ public class AiMcpToolProvider implements AiToolProvider {
      * 对模型暴露的工具名最大长度（OpenAI 兼容接口的限制）
      */
     private static final int NAME_MAX_LENGTH = 64;
+    /**
+     * 用户已允许的调用在请求确认之后执行目标有变化时的说明
+     */
+    static final String APPROVED_TARGET_CHANGED_MESSAGE = "MCP 工具（{}）在请求用户确认之后，Agent 的绑定或 MCP 的设置有变化，"
+            + "用户允许的可能已不是同一个目标，没有执行。如仍需要，请单独重新调用该工具，等待用户再次确认";
     // TODO @AI：mcp tool search，和全局的 tool search 是不是一起？不应该有个单独的 mcp tool search 哇？对齐 claude code 这些的话；
     // 保留原因：目前只有 MCP 的工具数量由外部服务决定、可能很多；技能、知识库、联网 provider 各只暴露固定的一个工具，所以检索 + 代理调用只做在本 provider 内。
     // 对齐 Claude Code 的全局 Tool Search，要在 AiSessionStreamRuntime 汇总各 AiToolProvider 的编排层统一做延迟加载，并调整系统提示，
@@ -234,10 +243,18 @@ public class AiMcpToolProvider implements AiToolProvider {
             log.warn("[callTool][MCP({}) 工具({}) 复查失败：{}]", tool.mcp().getName(), toolName, message);
             throw new AiToolExecutionException("MCP 工具调用失败：" + message);
         }
-        // 2. 装配时不需要确认、执行前改为需要确认：本次没有经过用户确认，不执行
+        // 2.1 装配时不需要确认、执行前改为需要确认：本次没有经过用户确认，不执行
         if (CollUtil.contains(mcp.getConfirmTools(), toolName) && !context.getConfirmToolNames().contains(tool.name())) {
             log.warn("[callTool][MCP({}) 工具({}) 已改为需要确认，拒绝本次调用]", mcp.getName(), toolName);
             throw new AiToolExecutionException(buildConfirmAddedMessage(context, tool, proxy));
+        }
+        // 2.2 续接时用户已允许的调用：确认只记了工具名，请求确认之后 Agent 改了绑定（如换绑同名 MCP）或 MCP 改了设置（名称、连接、
+        // 确认清单）时，同一个工具名可能已指向别的目标，不执行
+        Long confirmTime = context.getApprovedConfirmTime().get();
+        if (confirmTime != null && (isChangedSince(context.getAgent().getUpdateTime(), confirmTime)
+                || isChangedSince(mcp.getUpdateTime(), confirmTime))) {
+            log.warn("[callTool][MCP({}) 工具({}) 请求确认之后配置有变化，不执行已允许的调用]", mcp.getName(), toolName);
+            throw new AiToolExecutionException(StrUtil.format(APPROVED_TARGET_CHANGED_MESSAGE, tool.name()));
         }
         // 3. 使用最新的 MCP 配置调用；工具结果会发给模型、落库展示，失败时按最新配置脱敏，不带原异常（避免通过 cause、堆栈泄露请求头、地址凭证）
         try {
@@ -260,6 +277,18 @@ public class AiMcpToolProvider implements AiToolProvider {
         }
         context.getConfirmToolNames().add(tool.name());
         return StrUtil.format("MCP 工具（{}）已改为调用前需要用户确认，本次没有执行。请单独重新调用该工具，等待用户确认", tool.name());
+    }
+
+    /**
+     * 配置是否在请求确认之后有变化：按秒比较，同一秒内的修改也算变化（库中的时间可能截掉毫秒），宁可不执行
+     *
+     * @param updateTime  配置的最后修改时间，可为空
+     * @param confirmTime 请求确认的时间，毫秒时间戳
+     * @return 是否有变化
+     */
+    private static boolean isChangedSince(LocalDateTime updateTime, long confirmTime) {
+        return updateTime != null
+                && !updateTime.isBefore(LocalDateTimeUtil.of(confirmTime).truncatedTo(ChronoUnit.SECONDS));
     }
 
     /**

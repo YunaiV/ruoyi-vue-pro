@@ -142,6 +142,9 @@ public class IoTDBUtils {
         return null;
     }
 
+    /**
+     * 忽略大小写，获得结果行的列值，并转换为字符串；列不存在或值为 null 时，返回 null
+     */
     private static String getString(Map<String, Object> row, String column) {
         Object value = getIgnoreCase(row, column);
         return value != null ? value.toString() : null;

@@ -37,7 +37,7 @@ public class AppDiyTemplateController {
 
     // TODO @疯狂：要不要把 used 和 get 接口合并哈；不传递 id，直接拿默认；
     @GetMapping("/used")
-    @Operation(summary = "使用中的装修模板")
+    @Operation(summary = "查询使用中的装修模板")
     @PermitAll
     public CommonResult<AppDiyTemplatePropertyRespVO> getUsedDiyTemplate() {
         DiyTemplateDO diyTemplate = diyTemplateService.getUsedDiyTemplate();
@@ -45,7 +45,7 @@ public class AppDiyTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得装修模板")
+    @Operation(summary = "查询装修模板")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PermitAll
     public CommonResult<AppDiyTemplatePropertyRespVO> getDiyTemplate(@RequestParam("id") Long id) {

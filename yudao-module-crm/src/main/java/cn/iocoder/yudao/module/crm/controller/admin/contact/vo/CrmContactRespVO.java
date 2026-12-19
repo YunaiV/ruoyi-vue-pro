@@ -44,7 +44,7 @@ public class CrmContactRespVO {
 
     @Schema(description = "负责人编号")
     private Long ownerUserId;
-    @Schema(description = "负责人名字", example = "25682")
+    @Schema(description = "负责人名字", example = "芋道源码")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
     @Schema(description = "负责人部门")
@@ -81,7 +81,7 @@ public class CrmContactRespVO {
     @ExcelProperty(value = "地址", order = 5)
     private String detailAddress;
 
-    @Schema(description = "性别")
+    @Schema(description = "性别，参见 system_user_sex 字典", example = "1")
     @ExcelProperty(value = "性别", converter = DictConvert.class, order = 3)
     @DictFormat(cn.iocoder.yudao.module.system.enums.DictTypeConstants.USER_SEX)
     private Integer sex;

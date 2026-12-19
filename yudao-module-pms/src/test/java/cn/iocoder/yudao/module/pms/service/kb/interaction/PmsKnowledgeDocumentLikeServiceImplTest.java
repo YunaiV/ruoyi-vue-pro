@@ -46,7 +46,6 @@ public class PmsKnowledgeDocumentLikeServiceImplTest extends BaseDbUnitTest {
         // 调用
         documentLikeService.createDocumentLike(documentId, userId);
         documentLikeService.createDocumentLike(documentId, userId);
-
         // 断言
         assertNotNull(documentLikeMapper.selectByDocumentIdAndUserId(documentId, userId));
     }
@@ -65,7 +64,6 @@ public class PmsKnowledgeDocumentLikeServiceImplTest extends BaseDbUnitTest {
         // 调用
         documentLikeService.deleteDocumentLike(documentId, userId);
         documentLikeService.deleteDocumentLike(documentId, userId);
-
         // 断言
         assertNull(documentLikeMapper.selectByDocumentIdAndUserId(documentId, userId));
     }
@@ -83,7 +81,6 @@ public class PmsKnowledgeDocumentLikeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         documentLikeService.deleteDocumentLikeListByDocumentIds(Collections.singleton(documentId));
-
         // 断言
         assertTrue(CollUtil.isEmpty(documentLikeMapper.selectListByDocumentId(documentId)));
     }

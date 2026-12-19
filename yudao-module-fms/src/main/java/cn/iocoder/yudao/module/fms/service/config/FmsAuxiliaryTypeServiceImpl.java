@@ -42,21 +42,21 @@ public class FmsAuxiliaryTypeServiceImpl implements FmsAuxiliaryTypeService {
     private FmsAuxiliaryTypeMapper auxiliaryTypeMapper;
 
     @Resource
-    @Lazy // 延迟加载，解决循环依赖的问题
+    @Lazy // 延迟，避免循环依赖报错
     private FmsAuxiliaryItemService auxiliaryItemService;
     @Resource
     private FmsAccountSetService accountSetService;
     @Resource
-    @Lazy // 延迟加载，解决循环依赖的问题
+    @Lazy // 延迟，避免循环依赖报错
     private FmsSubjectService subjectService;
     @Resource
-    @Lazy // 延迟加载，解决循环依赖的问题
+    @Lazy // 延迟，避免循环依赖报错
     private FmsVoucherService voucherService;
     @Resource
-    @Lazy // 延迟加载，解决循环依赖的问题
+    @Lazy // 延迟，避免循环依赖报错
     private FmsVoucherTemplateService voucherTemplateService;
     @Resource
-    @Lazy // 延迟加载，解决循环依赖的问题
+    @Lazy // 延迟，避免循环依赖报错
     private FmsInitialBalanceService initialBalanceService;
 
     @Override

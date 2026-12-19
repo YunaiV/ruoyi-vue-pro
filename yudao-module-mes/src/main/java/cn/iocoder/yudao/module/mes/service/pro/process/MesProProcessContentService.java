@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesProProcessContentService {
 
     /**
-     * 创建生产工序内容
+     * 新增生产工序内容
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface MesProProcessContentService {
     void deleteProcessContent(Long id);
 
     /**
-     * 获得生产工序内容
+     * 查询生产工序内容
      *
      * @param id 编号
      * @return 生产工序内容
@@ -44,7 +44,7 @@ public interface MesProProcessContentService {
     MesProProcessContentDO getProcessContent(Long id);
 
     /**
-     * 获得生产工序内容列表（按工序编号）
+     * 按工序编号查询生产工序内容列表
      *
      * @param processId 工序编号
      * @return 生产工序内容列表
@@ -52,7 +52,7 @@ public interface MesProProcessContentService {
     List<MesProProcessContentDO> getProcessContentListByProcessId(Long processId);
 
     /**
-     * 删除生产工序内容（按工序编号）
+     * 按工序编号删除生产工序内容
      *
      * @param processId 工序编号
      */

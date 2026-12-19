@@ -245,6 +245,9 @@ public class BaiduOcrModel implements OcrModel {
         }
     }
 
+    /**
+     * 换取新的 access_token 并缓存：按返回的有效期提前刷新，有效期过短时取一半
+     */
     private String refreshAccessToken() {
         // 1. 调用
         String body;
@@ -284,12 +287,18 @@ public class BaiduOcrModel implements OcrModel {
         return token;
     }
 
+    /**
+     * 构建换取 access_token 失败的异常：错误描述里的 API Key、Secret Key 打码，没有描述时用 fallbackMessage
+     */
     private OcrException buildTokenException(OcrException.Type type, JsonNode body, String fallbackMessage) {
         String description = OcrUtils.sanitize(getText(body, "error_description"), clientId, clientSecret);
         return new OcrException(PLATFORM, type, getText(body, "error"), null,
                 "获取 access_token 失败：" + StrUtil.blankToDefault(description, fallbackMessage));
     }
 
+    /**
+     * 按百度的错误码归类异常类型
+     */
     private static OcrException.Type typeOfErrorCode(String errorCode) {
         if (AUTH_FAILED_CODES.contains(errorCode)) {
             return OcrException.Type.AUTH_FAILED;

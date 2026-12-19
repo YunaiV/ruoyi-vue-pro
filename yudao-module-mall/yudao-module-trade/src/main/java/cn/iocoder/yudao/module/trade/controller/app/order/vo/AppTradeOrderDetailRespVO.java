@@ -19,7 +19,7 @@ public class AppTradeOrderDetailRespVO {
     @Schema(description = "订单流水号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1146347329394184195")
     private String no;
 
-    @Schema(description = "订单类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "订单类型，参见 TradeOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer type;
 
     @Schema(description = "下单时间", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -28,7 +28,7 @@ public class AppTradeOrderDetailRespVO {
     @Schema(description = "用户备注", requiredMode = Schema.RequiredMode.REQUIRED, example = "你猜")
     private String userRemark;
 
-    @Schema(description = "订单状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "订单状态，参见 TradeOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "购买的商品数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
@@ -79,7 +79,7 @@ public class AppTradeOrderDetailRespVO {
 
     // ========== 收件 + 物流基本信息 ==========
 
-    @Schema(description = "配送方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "配送方式，参见 DeliveryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer deliveryType;
 
     @Schema(description = "发货物流公司编号", example = "10")
@@ -120,7 +120,7 @@ public class AppTradeOrderDetailRespVO {
 
     // ========== 售后基本信息 ==========
 
-    @Schema(description = "售后状态", example = "0")
+    @Schema(description = "退款状态，参见 TradeOrderRefundStatusEnum 枚举", example = "0")
     private Integer refundStatus;
 
     @Schema(description = "退款金额，单位：分", example = "100")
@@ -128,10 +128,10 @@ public class AppTradeOrderDetailRespVO {
 
     // ========== 营销基本信息 ==========
 
-    @Schema(description = "优惠劵编号", example = "1024")
+    @Schema(description = "优惠券编号", example = "1024")
     private Long couponId;
 
-    @Schema(description = "优惠劵减免金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
+    @Schema(description = "优惠券减免金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer couponPrice;
 
     @Schema(description = "积分抵扣的金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")

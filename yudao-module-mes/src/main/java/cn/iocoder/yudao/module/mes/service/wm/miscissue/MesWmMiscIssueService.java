@@ -13,7 +13,7 @@ import javax.validation.Valid;
 public interface MesWmMiscIssueService {
 
     /**
-     * 创建杂项出库单
+     * 新增杂项出库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -21,7 +21,7 @@ public interface MesWmMiscIssueService {
     Long createMiscIssue(@Valid MesWmMiscIssueSaveReqVO createReqVO);
 
     /**
-     * 修改杂项出库单
+     * 更新杂项出库单
      *
      * @param updateReqVO 修改信息
      */
@@ -35,7 +35,7 @@ public interface MesWmMiscIssueService {
     void deleteMiscIssue(Long id);
 
     /**
-     * 获得杂项出库单
+     * 查询杂项出库单
      *
      * @param id 编号
      * @return 杂项出库单
@@ -43,7 +43,7 @@ public interface MesWmMiscIssueService {
     MesWmMiscIssueDO getMiscIssue(Long id);
 
     /**
-     * 获得杂项出库单分页
+     * 查询杂项出库单分页
      *
      * @param pageReqVO 分页参数
      * @return 杂项出库单分页

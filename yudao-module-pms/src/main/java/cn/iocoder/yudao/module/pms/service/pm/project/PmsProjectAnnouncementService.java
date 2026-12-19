@@ -13,7 +13,7 @@ import java.util.List;
 public interface PmsProjectAnnouncementService {
 
     /**
-     * 创建项目公告
+     * 新增项目公告
      *
      * @param saveReqVO 保存信息
      * @param userId 后台用户编号
@@ -38,7 +38,7 @@ public interface PmsProjectAnnouncementService {
     void deleteProjectAnnouncement(Long id, Long userId);
 
     /**
-     * 获得项目公告详情
+     * 查询项目公告
      *
      * @param id 公告编号
      * @param userId 后台用户编号
@@ -47,7 +47,7 @@ public interface PmsProjectAnnouncementService {
     PmsProjectAnnouncementDO getProjectAnnouncement(Long id, Long userId);
 
     /**
-     * 获得项目公告列表
+     * 查询项目公告列表
      *
      * @param projectId 项目编号
      * @param userId 后台用户编号

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.im.controller.admin.face.vo.useritem;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+<<<<<<< HEAD
 import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotBlank;
@@ -10,6 +11,9 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 
 @Schema(description = "IM 个人表情新增 Request VO")
+=======
+@Schema(description = "管理后台 - IM 个人表情新增 Request VO")
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 @Data
 public class ImFaceUserItemSaveReqVO {
 

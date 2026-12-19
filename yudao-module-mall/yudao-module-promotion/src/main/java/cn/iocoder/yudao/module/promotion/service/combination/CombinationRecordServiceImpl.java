@@ -304,8 +304,8 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     }
 
     @Override
-    public PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordReqPageVO pageVO) {
-        return combinationRecordMapper.selectPage(pageVO);
+    public PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordReqPageVO pageReqVO) {
+        return combinationRecordMapper.selectPage(pageReqVO);
     }
 
     @Override

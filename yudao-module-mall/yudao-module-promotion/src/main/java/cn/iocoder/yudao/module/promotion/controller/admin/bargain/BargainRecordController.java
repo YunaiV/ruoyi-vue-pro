@@ -46,10 +46,10 @@ public class BargainRecordController {
     private MemberUserApi memberUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得砍价记录分页")
+    @Operation(summary = "查询砍价记录分页")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-record:query')")
-    public CommonResult<PageResult<BargainRecordPageItemRespVO>> getBargainRecordPage(@Valid BargainRecordPageReqVO pageVO) {
-        PageResult<BargainRecordDO> pageResult = bargainRecordService.getBargainRecordPage(pageVO);
+    public CommonResult<PageResult<BargainRecordPageItemRespVO>> getBargainRecordPage(@Valid BargainRecordPageReqVO pageReqVO) {
+        PageResult<BargainRecordDO> pageResult = bargainRecordService.getBargainRecordPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }

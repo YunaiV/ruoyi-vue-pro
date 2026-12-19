@@ -50,7 +50,7 @@ public class ThingModelProperty {
     @InEnum(IotThingModelAccessModeEnum.class)
     private String accessMode;
     /**
-     * 是否是标准品类的必选服务
+     * 是否是标准品类的必选属性
      */
     private Boolean required;
     /**

@@ -20,9 +20,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface CrmProductService {
 
     /**
-     * 创建产品
+     * 新增产品
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createProduct(@Valid CrmProductSaveReqVO createReqVO);
@@ -42,7 +42,7 @@ public interface CrmProductService {
     void deleteProduct(Long id);
 
     /**
-     * 获得产品
+     * 查询产品
      *
      * @param id 编号
      * @return 产品
@@ -50,17 +50,17 @@ public interface CrmProductService {
     CrmProductDO getProduct(Long id);
 
     /**
-     * 获得产品列表
+     * 按编号查询产品列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 产品列表
      */
     List<CrmProductDO> getProductList(Collection<Long> ids);
 
     /**
-     * 获得产品 Map
+     * 查询指定编号的产品 Map
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 产品 Map
      */
     default Map<Long, CrmProductDO> getProductMap(Collection<Long> ids) {
@@ -68,7 +68,7 @@ public interface CrmProductService {
     }
 
     /**
-     * 获得产品分页
+     * 查询产品分页
      *
      * @param pageReqVO 分页查询
      * @return 产品分页
@@ -76,7 +76,7 @@ public interface CrmProductService {
     PageResult<CrmProductDO> getProductPage(CrmProductPageReqVO pageReqVO);
 
     /**
-     * 获得指定分类下的产品数量
+     * 查询指定分类下的产品数量
      *
      * @param categoryId 分类编号
      * @return 产品数量
@@ -84,7 +84,7 @@ public interface CrmProductService {
     Long getProductCountByCategoryId(Long categoryId);
 
     /**
-     * 获得指定状态的产品列表
+     * 查询指定状态的产品列表
      *
      * @param status 状态
      * @return 产品列表
@@ -92,7 +92,7 @@ public interface CrmProductService {
     List<CrmProductDO> getProductListByStatus(Integer status);
 
     /**
-     * 校验产品们的有效性
+     * 校验产品列表都存在且已启用
      *
      * @param ids 编号数组
      * @return 产品列表

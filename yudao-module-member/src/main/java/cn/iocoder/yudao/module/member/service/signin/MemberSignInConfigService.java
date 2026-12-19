@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.member.service.signin;
 
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigCreateReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.signin.MemberSignInConfigDO;
 
 import javax.validation.Valid;
@@ -15,19 +14,19 @@ import java.util.List;
 public interface MemberSignInConfigService {
 
     /**
-     * 创建签到规则
+     * 新增签到规则
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createSignInConfig(@Valid MemberSignInConfigCreateReqVO createReqVO);
+    Long createSignInConfig(@Valid MemberSignInConfigSaveReqVO createReqVO);
 
     /**
      * 更新签到规则
      *
      * @param updateReqVO 更新信息
      */
-    void updateSignInConfig(@Valid MemberSignInConfigUpdateReqVO updateReqVO);
+    void updateSignInConfig(@Valid MemberSignInConfigSaveReqVO updateReqVO);
 
     /**
      * 删除签到规则
@@ -37,7 +36,7 @@ public interface MemberSignInConfigService {
     void deleteSignInConfig(Long id);
 
     /**
-     * 获得签到规则
+     * 查询签到规则
      *
      * @param id 编号
      * @return 签到规则
@@ -45,14 +44,14 @@ public interface MemberSignInConfigService {
     MemberSignInConfigDO getSignInConfig(Long id);
 
     /**
-     * 获得签到规则列表
+     * 查询签到规则列表
      *
      * @return 签到规则列表，按签到天数升序
      */
     List<MemberSignInConfigDO> getSignInConfigList();
 
     /**
-     * 获得指定状态的签到规则列表
+     * 查询指定状态的签到规则列表
      *
      * @param status 状态
      * @return 签到规则列表，按签到天数升序

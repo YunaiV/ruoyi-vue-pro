@@ -65,6 +65,12 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
         productUnitMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验产品单位名称唯一
+     *
+     * @param id 产品单位编号，新增时为空
+     * @param name 产品单位名称
+     */
     @VisibleForTesting
     void validateProductUnitNameUnique(Long id, String name) {
         ErpProductUnitDO unit = productUnitMapper.selectByName(name);
@@ -92,6 +98,11 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
         productUnitMapper.deleteById(id);
     }
 
+    /**
+     * 校验产品单位存在
+     *
+     * @param id 编号
+     */
     private void validateProductUnitExists(Long id) {
         if (productUnitMapper.selectById(id) == null) {
             throw exception(PRODUCT_UNIT_NOT_EXISTS);

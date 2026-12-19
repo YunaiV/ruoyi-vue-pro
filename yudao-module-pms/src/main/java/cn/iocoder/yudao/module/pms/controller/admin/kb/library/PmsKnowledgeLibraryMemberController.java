@@ -51,7 +51,7 @@ public class PmsKnowledgeLibraryMemberController {
     private DeptApi deptApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得知识库成员列表")
+    @Operation(summary = "查询知识库成员列表")
     @Parameter(name = "libraryId", description = "知识库编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<List<PmsKnowledgeLibraryMemberRespVO>> getLibraryMemberList(@RequestParam("libraryId") Long libraryId) {
@@ -60,7 +60,7 @@ public class PmsKnowledgeLibraryMemberController {
     }
 
     @PutMapping("/update-list")
-    @Operation(summary = "更新知识库成员")
+    @Operation(summary = "更新知识库成员列表")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Boolean> updateLibraryMemberList(@Valid @RequestBody PmsKnowledgeLibraryUpdateMemberListReqVO updateReqVO) {
         memberService.updateLibraryMemberList(updateReqVO, getLoginUserId());
@@ -68,7 +68,7 @@ public class PmsKnowledgeLibraryMemberController {
     }
 
     @DeleteMapping("/exit")
-    @Operation(summary = "主动退出知识库")
+    @Operation(summary = "退出知识库")
     @Parameter(name = "libraryId", description = "知识库编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<Boolean> exitLibrary(@RequestParam("libraryId") Long libraryId) {
@@ -76,7 +76,7 @@ public class PmsKnowledgeLibraryMemberController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<PmsKnowledgeLibraryMemberRespVO> buildLibraryMemberRespVOList(
             List<PmsKnowledgeLibraryMemberDO> members) {

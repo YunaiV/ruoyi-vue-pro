@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class PaySummaryRespVO {
 
-    @Schema(description = "充值金额，单位分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "充值金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Integer rechargePrice;
 
 }

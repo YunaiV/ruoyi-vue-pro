@@ -102,6 +102,9 @@ public final class IotDeviceShadowProtocolUtils {
         putTimestamps(metadata, STATE_REPORTED, keys, timestamp);
     }
 
+    /**
+     * 读取 metadata.{type}.{identifier}.timestamp：任一层不存在或不是预期类型时返回 null
+     */
     @SuppressWarnings("unchecked")
     private static Long getTimestamp(Map<String, Object> metadata, String type, String identifier) {
         if (metadata == null) {
@@ -119,6 +122,9 @@ public final class IotDeviceShadowProtocolUtils {
         return timestamp instanceof Number ? ((Number) timestamp).longValue() : null;
     }
 
+    /**
+     * 写入 metadata.{type}.{key}.timestamp：覆盖这些属性原有的元数据
+     */
     @SuppressWarnings("unchecked")
     private static void putTimestamps(Map<String, Object> metadata, String type, Set<String> keys, long timestamp) {
         Map<String, Object> typeMeta = (Map<String, Object>) metadata.computeIfAbsent(type, k -> new HashMap<>());

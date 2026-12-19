@@ -381,6 +381,9 @@ public class IotModbusCommonUtils {
         }
     }
 
+    /**
+     * 是否是布尔字面量：Boolean，或忽略大小写的 "true" / "false" 字符串
+     */
     private static boolean isBooleanLiteral(Object value) {
         if (value instanceof Boolean) {
             return true;
@@ -407,6 +410,9 @@ public class IotModbusCommonUtils {
         throw new IllegalArgumentException("需要数值：" + value);
     }
 
+    /**
+     * 按原始数据类型、字节序解析原始数值；数据类型未知时直接返回第一个寄存器值
+     */
     @SuppressWarnings("EnhancedSwitchMigration")
     private static Number parseRawValue(int[] rawValues, String rawDataType, String byteOrder) {
         IotModbusRawDataTypeEnum dataTypeEnum = IotModbusRawDataTypeEnum.getByType(rawDataType);
@@ -435,6 +441,9 @@ public class IotModbusCommonUtils {
         }
     }
 
+    /**
+     * 解析 INT32：寄存器不足 2 个时直接返回第一个寄存器值
+     */
     private static int parseInt32(int[] rawValues, String byteOrder) {
         if (rawValues.length < 2) {
             return rawValues[0];
@@ -443,6 +452,9 @@ public class IotModbusCommonUtils {
         return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getInt();
     }
 
+    /**
+     * 解析 UINT32：寄存器不足 2 个时按无符号返回第一个寄存器值
+     */
     private static long parseUint32(int[] rawValues, String byteOrder) {
         if (rawValues.length < 2) {
             return rawValues[0] & 0xFFFFFFFFL;
@@ -451,6 +463,9 @@ public class IotModbusCommonUtils {
         return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getInt() & 0xFFFFFFFFL;
     }
 
+    /**
+     * 解析 FLOAT：寄存器不足 2 个时把第一个寄存器值当作数值返回
+     */
     private static float parseFloat(int[] rawValues, String byteOrder) {
         if (rawValues.length < 2) {
             return (float) rawValues[0];
@@ -459,6 +474,9 @@ public class IotModbusCommonUtils {
         return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getFloat();
     }
 
+    /**
+     * 解析 DOUBLE：寄存器不足 4 个时把第一个寄存器值当作数值返回
+     */
     private static double parseDouble(int[] rawValues, String byteOrder) {
         if (rawValues.length < 4) {
             return rawValues[0];
@@ -467,6 +485,9 @@ public class IotModbusCommonUtils {
         return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getDouble();
     }
 
+    /**
+     * 把前 count 个寄存器按大端拆成字节数组，寄存器不足时补 0
+     */
     private static byte[] registersToBytes(int[] registers, int count) {
         byte[] bytes = new byte[count * 2];
         for (int i = 0; i < Math.min(registers.length, count); i++) {
@@ -476,6 +497,9 @@ public class IotModbusCommonUtils {
         return bytes;
     }
 
+    /**
+     * 按字节序在大端字节和设备字节之间调整（交换是对称的，编码、解码共用）；字节序为空或大端时原样返回
+     */
     @SuppressWarnings("EnhancedSwitchMigration")
     private static byte[] reorderBytes(byte[] bytes, String byteOrder) {
         IotModbusByteOrderEnum byteOrderEnum = IotModbusByteOrderEnum.getByOrder(byteOrder);
@@ -523,6 +547,9 @@ public class IotModbusCommonUtils {
         return result;
     }
 
+    /**
+     * 把已校验范围的原始值按数据类型、字节序编码为寄存器值
+     */
     @SuppressWarnings("EnhancedSwitchMigration")
     private static int[] encodeToRegisters(BigDecimal rawValue, String rawDataType, String byteOrder, int registerCount) {
         IotModbusRawDataTypeEnum dataTypeEnum = IotModbusRawDataTypeEnum.getByType(rawDataType);
@@ -551,24 +578,36 @@ public class IotModbusCommonUtils {
         }
     }
 
+    /**
+     * INT32 / UINT32 编码为 2 个寄存器
+     */
     private static int[] encodeInt32(int value, String byteOrder) {
         byte[] bytes = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(value).array();
         bytes = reorderBytes(bytes, byteOrder);
         return bytesToRegisters(bytes);
     }
 
+    /**
+     * FLOAT 编码为 2 个寄存器
+     */
     private static int[] encodeFloat(float value, String byteOrder) {
         byte[] bytes = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putFloat(value).array();
         bytes = reorderBytes(bytes, byteOrder);
         return bytesToRegisters(bytes);
     }
 
+    /**
+     * DOUBLE 编码为 4 个寄存器
+     */
     private static int[] encodeDouble(double value, String byteOrder) {
         byte[] bytes = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(value).array();
         bytes = reorderBytes(bytes, byteOrder);
         return bytesToRegisters(bytes);
     }
 
+    /**
+     * 把字节数组每 2 字节按大端合成一个寄存器值
+     */
     private static int[] bytesToRegisters(byte[] bytes) {
         int[] registers = new int[bytes.length / 2];
         for (int i = 0; i < registers.length; i++) {
@@ -577,6 +616,9 @@ public class IotModbusCommonUtils {
         return registers;
     }
 
+    /**
+     * 按数据类型把缩放后的值转换为属性值的 Java 类型：UINT16 / UINT32 返回 Long，数据类型未知时返回 BigDecimal
+     */
     @SuppressWarnings("EnhancedSwitchMigration")
     private static Object formatValue(BigDecimal value, String rawDataType) {
         IotModbusRawDataTypeEnum dataTypeEnum = IotModbusRawDataTypeEnum.getByType(rawDataType);
@@ -633,6 +675,9 @@ public class IotModbusCommonUtils {
         }
     }
 
+    /**
+     * 解析线圈 / 离散输入读响应：按 byteCount × 8 个位展开，包含补齐的余位
+     */
     private static int[] extractCoilValues(byte[] pdu) {
         if (pdu.length < 2) {
             return null;
@@ -646,6 +691,9 @@ public class IotModbusCommonUtils {
         return values;
     }
 
+    /**
+     * 解析寄存器读响应：每 2 字节一个寄存器值
+     */
     private static int[] extractRegisterValues(byte[] pdu) {
         if (pdu.length < 2) {
             return null;
@@ -783,6 +831,9 @@ public class IotModbusCommonUtils {
         }
     }
 
+    /**
+     * 读响应的 byteCount 与总长度是否符合预期
+     */
     private static boolean isReadResponseShapeValid(byte[] responsePdu, int expectedByteCount) {
         return responsePdu.length == 2 + expectedByteCount && (responsePdu[1] & 0xFF) == expectedByteCount;
     }
@@ -803,6 +854,9 @@ public class IotModbusCommonUtils {
                 && ObjectUtil.equal(point.getRegisterCount(), 1);
     }
 
+    /**
+     * 获取寄存器的 bitIndex 位是否为 1
+     */
     public static boolean getBit(int registerValue, int bitIndex) {
         return ((registerValue >> bitIndex) & 1) == 1;
     }

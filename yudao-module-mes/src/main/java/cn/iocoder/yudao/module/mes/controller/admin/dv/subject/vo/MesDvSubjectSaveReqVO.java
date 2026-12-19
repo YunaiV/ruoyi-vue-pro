@@ -31,7 +31,7 @@ public class MesDvSubjectSaveReqVO {
     @Schema(description = "标准", example = "外观完好，无明显损伤")
     private String standard;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

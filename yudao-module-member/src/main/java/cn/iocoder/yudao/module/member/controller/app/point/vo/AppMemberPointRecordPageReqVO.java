@@ -13,11 +13,11 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class AppMemberPointRecordPageReqVO extends PageParam {
 
-    @Schema(description = "是否增加积分", example = "true")
-    private Boolean addStatus; // true - 增加；false - 减少；null - 不筛选
+    @Schema(description = "是否增加积分，true 为增加，false 为减少，为空时不筛选", example = "true")
+    private Boolean addStatus;
 
-    @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     @Schema(description = "创建时间")
+    @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
 }

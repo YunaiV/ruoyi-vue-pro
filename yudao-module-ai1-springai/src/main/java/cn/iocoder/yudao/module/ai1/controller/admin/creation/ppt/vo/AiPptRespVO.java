@@ -25,7 +25,7 @@ public class AiPptRespVO {
     @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "新能源汽车市场分析")
     private String title;
 
-    @Schema(description = "素材来源", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "素材来源，参见 AiPptSourceEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer source;
 
     @Schema(description = "大纲或材料文本", example = "# 新能源汽车市场分析")
@@ -37,7 +37,7 @@ public class AiPptRespVO {
     @Schema(description = "风格与设计要求", example = "极简商务风")
     private String prompt;
 
-    @Schema(description = "格式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "格式，参见 AiPptModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer mode;
 
     @Schema(description = "语言", requiredMode = Schema.RequiredMode.REQUIRED, example = "zh-CN")
@@ -64,7 +64,7 @@ public class AiPptRespVO {
     @Schema(description = "已有配图页数", requiredMode = Schema.RequiredMode.REQUIRED, example = "6")
     private Integer finishCount;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
+    @Schema(description = "状态，参见 AiPptStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer status;
 
     @Schema(description = "失败原因", example = "第 7 页：模型返回内容为空")
@@ -98,7 +98,7 @@ public class AiPptRespVO {
         @Schema(description = "当前图地址，为空表示本页还没有图", example = "https://www.iocoder.cn/ppt/1.png")
         private String imageUrl;
 
-        @Schema(description = "本页最近一次生成的状态，为空表示待生成", example = "20")
+        @Schema(description = "本页最近一次生成的状态，参见 AiPptStatusEnum 枚举，为空表示待生成", example = "20")
         private Integer status;
 
         @Schema(description = "本页最近一次失败的原因", example = "模型返回内容为空")

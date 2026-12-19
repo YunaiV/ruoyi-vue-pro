@@ -31,7 +31,7 @@ public class FmsHomeController {
     private FmsHomeService homeService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得首页")
+    @Operation(summary = "查询首页数据")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:home:query')")
     public CommonResult<FmsHomeRespVO> getHome(@RequestParam("accountSetId") @NotNull Long accountSetId) {
@@ -39,7 +39,7 @@ public class FmsHomeController {
     }
 
     @GetMapping("/metric-detail")
-    @Operation(summary = "获得财务指标明细")
+    @Operation(summary = "查询首页财务指标明细")
     @Parameters({
             @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024"),
             @Parameter(name = "metricKey", description = "财务指标标识", required = true, example = "income")

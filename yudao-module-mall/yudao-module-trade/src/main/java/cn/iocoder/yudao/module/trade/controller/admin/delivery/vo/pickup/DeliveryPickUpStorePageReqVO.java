@@ -24,7 +24,7 @@ public class DeliveryPickUpStorePageReqVO extends PageParam {
     @Schema(description = "区域编号", example = "18733")
     private Integer areaId;
 
-    @Schema(description = "门店状态", example = "1")
+    @Schema(description = "门店状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

@@ -45,7 +45,7 @@ public interface PmsKnowledgeRecycleService {
     void recycleDocument(PmsKnowledgeDocumentDO document, List<PmsKnowledgeDocumentDO> documents, Long userId);
 
     /**
-     * 获得当前用户删除的知识库回收站记录
+     * 查询当前用户删除的知识库回收站记录
      *
      * @param userId 用户编号
      * @return 回收站记录列表
@@ -53,7 +53,7 @@ public interface PmsKnowledgeRecycleService {
     List<PmsKnowledgeRecycleRecordDO> getLibraryRecycleList(Long userId);
 
     /**
-     * 获得知识库的内容回收站记录，只返回当前用户有内容删除权限的记录
+     * 查询知识库的内容回收站记录，只返回当前用户有内容删除权限的记录
      *
      * @param libraryId 知识库编号
      * @param userId 用户编号
@@ -62,7 +62,7 @@ public interface PmsKnowledgeRecycleService {
     List<PmsKnowledgeRecycleRecordDO> getContentRecycleList(Long libraryId, Long userId);
 
     /**
-     * 获得知识库回收站对象及其级联删除内容
+     * 查询知识库回收站对象及其级联删除内容
      *
      * @param recordId 回收站记录编号
      * @param userId 用户编号
@@ -71,7 +71,7 @@ public interface PmsKnowledgeRecycleService {
     PmsKnowledgeRecycleDetailRespVO getContentRecycleDetail(Long recordId, Long userId);
 
     /**
-     * 获得回收站内容预览数据
+     * 查询回收站内容预览数据
      *
      * @param recordId 回收站记录编号
      * @param entityId 预览的级联内容编号，可为空

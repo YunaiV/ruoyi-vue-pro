@@ -219,7 +219,7 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
         customerMapper.updateById(new CrmCustomerDO().setId(reqVO.getId())
                 .setOwnerUserId(reqVO.getNewOwnerUserId()).setOwnerTime(LocalDateTime.now()));
 
-        // 2.3 同时转移
+        // 2.3 同时转移联系人、商机、合同
         if (CollUtil.isNotEmpty(reqVO.getToBizTypes())) {
             transfer(reqVO, userId);
         }
@@ -297,13 +297,13 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
     @Override
     public CrmCustomerImportRespVO importCustomerList(List<CrmCustomerImportExcelVO> importCustomers,
                                                       CrmCustomerImportReqVO importReqVO) {
-        // 校验非空
+        // 1. 校验非空
         importCustomers = filterList(importCustomers, item -> Objects.nonNull(item.getName()));
         if (CollUtil.isEmpty(importCustomers)) {
             throw exception(CUSTOMER_IMPORT_LIST_IS_EMPTY);
         }
 
-        // 逐条处理
+        // 2. 逐条处理
         CrmCustomerImportRespVO respVO = CrmCustomerImportRespVO.builder().createCustomerNames(new ArrayList<>())
                 .updateCustomerNames(new ArrayList<>()).failureCustomerNames(new LinkedHashMap<>()).build();
         importCustomers.forEach(importCustomer -> {
@@ -444,7 +444,7 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
         if (poolConfig == null || !poolConfig.getEnabled()) {
             return 0;
         }
-        // 1. 获得需要放到的客户列表
+        // 1. 查询需要放入公海的客户列表
         List<CrmCustomerDO> customerList = customerMapper.selectListByAutoPool(poolConfig);
         // 2. 逐个放入公海
         int count = 0;
@@ -474,8 +474,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
         ownerRecordService.createOwnerRecord(new CrmOwnerRecordCreateReqBO().setBizType(CrmBizTypeEnum.CRM_CUSTOMER.getType())
                 .setBizId(customer.getId()).setPreOwnerUserId(customer.getOwnerUserId()).setPostOwnerUserId(null));
 
-        // 2. 联系人的负责人，也要设置为 null。因为：因为领取后，负责人也要关联过来，这块和 receiveCustomer 是对应的
-        contactService.updateContactOwnerUserIdByCustomerId(customer.getId(), null);
+        // 2. 联系人的负责人，也要设置为 null。因为领取后，负责人也要关联过来，这块和 receiveCustomer 是对应的
+        contactService.updateContactListOwnerUserIdByCustomerId(customer.getId(), null);
 
         // 3. 删除负责人数据权限
         // 注意：需要放在 contactService 后面，不然【客户】数据权限已经被删除，无法操作！
@@ -519,14 +519,14 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
     }
 
     @Override
-    public PageResult<CrmCustomerDO> getPutPoolRemindCustomerPage(CrmCustomerPageReqVO pageVO, Long userId) {
+    public PageResult<CrmCustomerDO> getPutPoolRemindCustomerPage(CrmCustomerPageReqVO pageReqVO, Long userId) {
         CrmCustomerPoolConfigDO poolConfig = customerPoolConfigService.getCustomerPoolConfig();
         if (ObjUtil.isNull(poolConfig)
                 || Boolean.FALSE.equals(poolConfig.getEnabled())
                 || Boolean.FALSE.equals(poolConfig.getNotifyEnabled())) {
             return PageResult.empty();
         }
-        return customerMapper.selectPutPoolRemindCustomerPage(pageVO, poolConfig, userId);
+        return customerMapper.selectPutPoolRemindPage(pageReqVO, poolConfig, userId);
     }
 
     @Override
@@ -537,11 +537,11 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
                 || Boolean.FALSE.equals(poolConfig.getNotifyEnabled())) {
             return 0L;
         }
-        CrmCustomerPageReqVO pageVO = new CrmCustomerPageReqVO()
+        CrmCustomerPageReqVO pageReqVO = new CrmCustomerPageReqVO()
                 .setPool(null)
                 .setContactStatus(CrmCustomerPageReqVO.CONTACT_TODAY)
                 .setSceneType(CrmSceneTypeEnum.OWNER.getType());
-        return customerMapper.selectPutPoolRemindCustomerCount(pageVO, poolConfig, userId);
+        return customerMapper.selectCountByPutPoolRemind(pageReqVO, poolConfig, userId);
     }
 
     @Override
@@ -588,7 +588,7 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
     /**
      * 校验客户是否存在
      *
-     * @param id 客户 id
+     * @param id 客户编号
      */
     @Override
     public void validateCustomer(Long id) {

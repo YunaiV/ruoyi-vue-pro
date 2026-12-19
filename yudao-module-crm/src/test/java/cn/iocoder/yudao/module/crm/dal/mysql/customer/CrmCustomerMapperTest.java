@@ -202,7 +202,7 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testSelectPutPoolRemindCustomerCount() {
+    public void testSelectCountByPutPoolRemind() {
         // 准备参数：30 天未成交掉入公海，提前 2 天提醒
         CrmCustomerPoolConfigDO poolConfig = new CrmCustomerPoolConfigDO().setEnabled(true)
                 .setContactExpireDays(7).setDealExpireDays(30).setNotifyEnabled(true).setNotifyDays(2);
@@ -220,8 +220,8 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
                 .setOwnerTime(now.minusDays(29)).setContactLastTime(now.minusDays(1)));
 
         // 调用
-        Long count = customerMapper.selectPutPoolRemindCustomerCount(reqVO, poolConfig, LOGIN_USER_ID);
-        PageResult<CrmCustomerDO> pageResult = customerMapper.selectPutPoolRemindCustomerPage(reqVO, poolConfig, LOGIN_USER_ID);
+        Long count = customerMapper.selectCountByPutPoolRemind(reqVO, poolConfig, LOGIN_USER_ID);
+        PageResult<CrmCustomerDO> pageResult = customerMapper.selectPutPoolRemindPage(reqVO, poolConfig, LOGIN_USER_ID);
         // 断言：数量和分页的条件一致
         assertEquals(1L, count);
         assertEquals(1, pageResult.getTotal());

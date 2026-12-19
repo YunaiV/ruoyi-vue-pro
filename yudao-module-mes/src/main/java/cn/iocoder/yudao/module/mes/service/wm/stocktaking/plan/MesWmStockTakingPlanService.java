@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesWmStockTakingPlanService {
 
     /**
-     * 创建盘点方案
+     * 新增盘点方案
      *
      * @param createReqVO 创建信息
      * @return 盘点方案编号
@@ -42,7 +42,7 @@ public interface MesWmStockTakingPlanService {
     void deleteStockTakingPlan(Long id);
 
     /**
-     * 更新盘点方案状态。
+     * 更新盘点方案状态
      *
      * @param id 盘点方案编号
      * @param status 状态
@@ -50,7 +50,7 @@ public interface MesWmStockTakingPlanService {
     void updateStockTakingPlanStatus(Long id, Integer status);
 
     /**
-     * 获得盘点方案
+     * 查询盘点方案
      *
      * @param id 盘点方案编号
      * @return 盘点方案
@@ -82,7 +82,7 @@ public interface MesWmStockTakingPlanService {
     MesWmStockTakingPlanDO validateStockTakingPlanEnabled(Long id);
 
     /**
-     * 获得盘点方案列表。
+     * 按编号查询盘点方案列表
      *
      * @param ids 盘点方案编号集合
      * @return 盘点方案列表
@@ -90,7 +90,7 @@ public interface MesWmStockTakingPlanService {
     List<MesWmStockTakingPlanDO> getStockTakingPlanList(Collection<Long> ids);
 
     /**
-     * 获得盘点方案 Map
+     * 查询指定编号的盘点方案 Map
      *
      * @param ids 盘点方案编号集合
      * @return 盘点方案 Map
@@ -100,10 +100,10 @@ public interface MesWmStockTakingPlanService {
     }
 
     /**
-     * 分页查询盘点方案
+     * 查询盘点方案分页
      *
      * @param pageReqVO 分页查询条件
-     * @return 盘点方案分页结果
+     * @return 盘点方案分页
      */
     PageResult<MesWmStockTakingPlanDO> getStockTakingPlanPage(MesWmStockTakingPlanPageReqVO pageReqVO);
 

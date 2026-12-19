@@ -78,6 +78,8 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
 
     @Resource
     private FmsLedgerQueryMapper ledgerQueryMapper;
+    @Resource
+    private FmsInitialBalanceMapper initialBalanceMapper;
 
     @Resource
     private FmsAccountSetService accountSetService;
@@ -87,8 +89,6 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
     private FmsSubjectService subjectService;
     @Resource
     private FmsAuxiliaryItemService auxiliaryItemService;
-    @Resource
-    private FmsInitialBalanceMapper initialBalanceMapper;
 
     // ==================== 公共查询 ====================
 
@@ -809,6 +809,7 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
      *
      * @param context 普通账簿计算上下文
      * @param subject 科目
+     * @param quantityGeneral 是否用于数量金额总账，为 true 且账簿余额按科目方向展示时按科目方向填充余额
      * @return 科目余额
      */
     private FmsLedgerSubjectBalanceRespVO buildSubjectBalance(

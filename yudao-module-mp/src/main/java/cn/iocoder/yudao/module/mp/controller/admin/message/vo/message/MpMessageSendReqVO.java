@@ -20,7 +20,7 @@ public class MpMessageSendReqVO {
 
     // ========== 消息内容 ==========
 
-    @Schema(description = "消息类型 TEXT/IMAGE/VOICE/VIDEO/NEWS", requiredMode = Schema.RequiredMode.REQUIRED, example = "text")
+    @Schema(description = "消息类型，参见 WxConsts.KefuMsgType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "text")
     @NotEmpty(message = "消息类型不能为空")
     private String type;
 

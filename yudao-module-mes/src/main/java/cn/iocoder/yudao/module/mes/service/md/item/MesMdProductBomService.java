@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesMdProductBomService {
 
     /**
-     * 创建产品BOM
+     * 新增产品BOM
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface MesMdProductBomService {
     void deleteProductBom(Long id);
 
     /**
-     * 获得产品BOM
+     * 查询产品BOM
      *
      * @param id 编号
      * @return 产品BOM
@@ -47,7 +47,7 @@ public interface MesMdProductBomService {
     MesMdProductBomDO getProductBom(Long id);
 
     /**
-     * 获得产品BOM分页
+     * 查询产品BOM分页
      *
      * @param pageReqVO 分页查询
      * @return 产品BOM分页
@@ -55,7 +55,7 @@ public interface MesMdProductBomService {
     PageResult<MesMdProductBomDO> getProductBomPage(MesMdProductBomPageReqVO pageReqVO);
 
     /**
-     * 根据物料产品编号获得产品BOM列表
+     * 按物料产品编号查询产品BOM列表
      *
      * @param itemId 物料产品编号
      * @return 产品BOM列表
@@ -63,7 +63,7 @@ public interface MesMdProductBomService {
     List<MesMdProductBomDO> getProductBomListByItemId(Long itemId);
 
     /**
-     * 根据物料产品编号批量获得产品BOM列表
+     * 按物料产品编号集合查询产品BOM列表
      *
      * @param itemIds 物料产品编号数组
      * @return 产品BOM列表
@@ -71,7 +71,7 @@ public interface MesMdProductBomService {
     List<MesMdProductBomDO> getProductBomListByItemIds(Collection<Long> itemIds);
 
     /**
-     * 根据物料产品编号删除产品BOM
+     * 按物料产品编号删除产品BOM
      *
      * @param itemId 物料产品编号
      */

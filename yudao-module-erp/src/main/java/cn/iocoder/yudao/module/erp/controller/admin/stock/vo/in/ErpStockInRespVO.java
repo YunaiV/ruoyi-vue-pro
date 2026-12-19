@@ -44,7 +44,7 @@ public class ErpStockInRespVO {
     @ExcelProperty("合计金额")
     private BigDecimal totalPrice;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "状态，参见 ErpAuditStatus 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(AUDIT_STATUS)
     private Integer status;

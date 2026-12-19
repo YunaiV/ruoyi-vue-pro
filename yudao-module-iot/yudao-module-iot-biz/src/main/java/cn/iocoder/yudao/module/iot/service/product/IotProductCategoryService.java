@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface IotProductCategoryService {
 
     /**
-     * 创建产品分类
+     * 新增产品分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -44,7 +44,7 @@ public interface IotProductCategoryService {
     void deleteProductCategory(Long id);
 
     /**
-     * 获得产品分类
+     * 查询产品分类
      *
      * @param id 编号
      * @return 产品分类
@@ -52,17 +52,17 @@ public interface IotProductCategoryService {
     IotProductCategoryDO getProductCategory(Long id);
 
     /**
-     * 获得产品分类列表
+     * 按编号查询产品分类列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 产品分类列表
      */
     List<IotProductCategoryDO> getProductCategoryList(Collection<Long> ids);
 
     /**
-     * 获得产品分类 Map
+     * 查询指定编号的产品分类 Map
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 产品分类 Map
      */
     default Map<Long, IotProductCategoryDO> getProductCategoryMap(Collection<Long> ids) {
@@ -70,7 +70,7 @@ public interface IotProductCategoryService {
     }
 
     /**
-     * 获得产品分类分页
+     * 查询产品分类分页
      *
      * @param pageReqVO 分页查询
      * @return 产品分类分页
@@ -78,7 +78,7 @@ public interface IotProductCategoryService {
     PageResult<IotProductCategoryDO> getProductCategoryPage(IotProductCategoryPageReqVO pageReqVO);
 
     /**
-     * 获得产品分类列表，根据状态
+     * 查询指定状态的产品分类列表
      *
      * @param status 状态
      * @return 产品分类列表
@@ -86,7 +86,7 @@ public interface IotProductCategoryService {
     List<IotProductCategoryDO> getProductCategoryListByStatus(Integer status);
 
     /**
-     * 获得产品分类数量
+     * 查询产品分类数量
      *
      * @param createTime 创建时间，如果为空，则统计所有分类数量
      * @return 产品分类数量
@@ -94,9 +94,9 @@ public interface IotProductCategoryService {
     Long getProductCategoryCount(@Nullable LocalDateTime createTime);
 
     /**
-     * 获得各个品类下设备数量统计，其中 key 是产品分类名
+     * 查询各产品分类下的设备数量 Map
      *
-     * @return 品类设备统计列表
+     * @return 设备数量 Map（key: 产品分类名, value: 设备数量）
      */
     Map<String, Integer> getProductCategoryDeviceCountMap();
 

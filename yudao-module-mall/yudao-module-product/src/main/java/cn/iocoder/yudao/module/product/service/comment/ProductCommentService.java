@@ -21,39 +21,39 @@ import org.springframework.validation.annotation.Validated;
 public interface ProductCommentService {
 
     /**
-     * 创建商品评论
-     * 后台管理员创建评论使用
+     * 新增虚拟评价
+     * 管理后台使用，不关联会员和订单
      *
-     * @param createReqVO 商品评价创建 Request VO 对象
+     * @param createReqVO 创建信息
      */
     void createComment(ProductCommentCreateReqVO createReqVO);
 
     /**
-     * 创建评论
-     * 创建商品评论 APP 端创建商品评论使用
+     * 新增商品评论
+     * 用户 App 评价订单项时使用
      *
-     * @param createReqDTO 创建请求 dto
-     * @return 返回评论 id
+     * @param createReqDTO 创建信息
+     * @return 评论编号
      */
     Long createComment(ProductCommentCreateReqDTO createReqDTO);
 
     /**
-     * 修改评论是否可见
+     * 更新商品评价可见性
      *
-     * @param updateReqVO 修改评论可见
+     * @param updateReqVO 更新信息
      */
     void updateCommentVisible(ProductCommentUpdateVisibleReqVO updateReqVO);
 
     /**
-     * 商家回复
+     * 回复商品评价
      *
-     * @param replyVO     商家回复
-     * @param userId 管理后台商家登陆人 ID
+     * @param replyReqVO 回复信息
+     * @param userId     回复的管理员编号
      */
-    void replyComment(ProductCommentReplyReqVO replyVO, Long userId);
+    void replyComment(ProductCommentReplyReqVO replyReqVO, Long userId);
 
     /**
-     * 【管理员】获得商品评价
+     * 【管理员】查询商品评价
      *
      * @param id 评价编号
      * @return 商品评价
@@ -61,7 +61,7 @@ public interface ProductCommentService {
     ProductCommentDO getComment(Long id);
 
     /**
-     * 【管理员】获得商品评价分页
+     * 【管理员】查询商品评价分页
      *
      * @param pageReqVO 分页查询
      * @return 商品评价分页
@@ -69,12 +69,12 @@ public interface ProductCommentService {
     PageResult<ProductCommentDO> getCommentPage(ProductCommentPageReqVO pageReqVO);
 
     /**
-     * 【会员】获得商品评价分页
+     * 【会员】查询商品评价分页
      *
-     * @param pageVO  分页查询
-     * @param visible 是否可见
+     * @param pageReqVO 分页查询
+     * @param visible   是否可见
      * @return 商品评价分页
      */
-    PageResult<ProductCommentDO> getCommentPage(AppCommentPageReqVO pageVO, Boolean visible);
+    PageResult<ProductCommentDO> getCommentPage(AppCommentPageReqVO pageReqVO, Boolean visible);
 
 }

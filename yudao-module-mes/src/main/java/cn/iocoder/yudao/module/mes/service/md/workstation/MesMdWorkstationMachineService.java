@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesMdWorkstationMachineService {
 
     /**
-     * 创建设备资源
+     * 新增设备资源
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -29,7 +29,7 @@ public interface MesMdWorkstationMachineService {
     void deleteWorkstationMachine(Long id);
 
     /**
-     * 获得设备资源列表
+     * 按工作站编号查询设备资源列表
      *
      * @param workstationId 工作站编号
      * @return 设备资源列表

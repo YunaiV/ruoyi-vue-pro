@@ -29,7 +29,7 @@ public class MesProProcessContentController {
     private MesProProcessContentService processContentService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产工序内容")
+    @Operation(summary = "新增生产工序内容")
     @PreAuthorize("@ss.hasPermission('mes:pro-process:update')")
     public CommonResult<Long> createProcessContent(@Valid @RequestBody MesProProcessContentSaveReqVO createReqVO) {
         return success(processContentService.createProcessContent(createReqVO));
@@ -53,7 +53,7 @@ public class MesProProcessContentController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产工序内容")
+    @Operation(summary = "查询生产工序内容")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-process:query')")
     public CommonResult<MesProProcessContentRespVO> getProcessContent(@RequestParam("id") Long id) {
@@ -62,7 +62,7 @@ public class MesProProcessContentController {
     }
 
     @GetMapping("/list-by-process")
-    @Operation(summary = "获得生产工序内容列表（按工序编号）")
+    @Operation(summary = "查询生产工序内容列表（按工序编号）")
     @Parameter(name = "processId", description = "工序编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-process:query')")
     public CommonResult<List<MesProProcessContentRespVO>> getProcessContentListByProcessId(@RequestParam("processId") Long processId) {

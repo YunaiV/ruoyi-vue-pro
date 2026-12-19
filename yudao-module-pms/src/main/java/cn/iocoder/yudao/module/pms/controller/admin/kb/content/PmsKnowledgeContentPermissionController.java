@@ -49,7 +49,7 @@ public class PmsKnowledgeContentPermissionController {
     private DeptApi deptApi;
 
     @GetMapping("/get")
-    @Operation(summary = "获得知识内容协作权限")
+    @Operation(summary = "查询知识内容协作权限")
     @Parameter(name = "id", description = "协作权限编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeContentPermissionRespVO> getContentPermission(@RequestParam("id") Long id) {
@@ -69,7 +69,7 @@ public class PmsKnowledgeContentPermissionController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private PmsKnowledgeContentPermissionRespVO buildPermissionRespVO(PmsKnowledgeContentPermissionDO permission,
                                                                       List<PmsKnowledgeContentPermissionMemberDO> members,

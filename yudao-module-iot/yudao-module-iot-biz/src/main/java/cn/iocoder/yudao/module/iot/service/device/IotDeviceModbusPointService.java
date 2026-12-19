@@ -18,7 +18,7 @@ import java.util.Map;
 public interface IotDeviceModbusPointService {
 
     /**
-     * 创建设备 Modbus 点位配置
+     * 新增设备 Modbus 点位配置
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -40,7 +40,7 @@ public interface IotDeviceModbusPointService {
     void deleteDeviceModbusPoint(Long id);
 
     /**
-     * 获得设备 Modbus 点位配置
+     * 查询设备 Modbus 点位配置
      *
      * @param id 编号
      * @return 设备 Modbus 点位配置
@@ -48,7 +48,7 @@ public interface IotDeviceModbusPointService {
     IotDeviceModbusPointDO getDeviceModbusPoint(Long id);
 
     /**
-     * 获得设备 Modbus 点位配置分页
+     * 查询设备 Modbus 点位配置分页
      *
      * @param pageReqVO 分页查询
      * @return 设备 Modbus 点位配置分页
@@ -65,7 +65,7 @@ public interface IotDeviceModbusPointService {
     void updateDeviceModbusPointListByThingModelId(Long thingModelId, String identifier, String name);
 
     /**
-     * 根据设备编号批量获得启用的点位配置 Map
+     * 按设备编号查询启用的设备 Modbus 点位配置 Map
      *
      * @param deviceIds 设备编号集合
      * @return 设备点位 Map，key 为设备编号，value 为点位配置列表

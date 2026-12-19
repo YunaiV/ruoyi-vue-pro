@@ -13,16 +13,16 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class MesWmBarcodeConfigPageReqVO extends PageParam {
 
-    @Schema(description = "条码格式", example = "1")
+    @Schema(description = "条码格式，参见 BarcodeFormatEnum 枚举", example = "1")
     private Integer format;
 
-    @Schema(description = "业务类型", example = "102")
+    @Schema(description = "业务类型，参见 BarcodeBizTypeEnum 枚举", example = "102")
     private Integer bizType;
 
     @Schema(description = "是否自动生成", example = "true")
     private Boolean autoGenerateFlag;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "创建时间")

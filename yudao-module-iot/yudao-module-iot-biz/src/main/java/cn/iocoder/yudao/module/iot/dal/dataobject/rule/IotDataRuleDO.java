@@ -35,19 +35,19 @@ import java.util.List;
 public class IotDataRuleDO extends BaseDO {
 
     /**
-     * 数据流转规格编号
+     * 数据流转规则编号
      */
     private Long id;
     /**
-     * 数据流转规格名称
+     * 数据流转规则名称
      */
     private String name;
     /**
-     * 数据流转规格描述
+     * 数据流转规则描述
      */
     private String description;
     /**
-     * 数据流转规格状态
+     * 数据流转规则状态
      *
      * 枚举 {@link CommonStatusEnum}
      */

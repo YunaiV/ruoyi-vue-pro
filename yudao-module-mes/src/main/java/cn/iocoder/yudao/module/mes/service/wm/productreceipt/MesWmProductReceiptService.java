@@ -13,7 +13,7 @@ import javax.validation.Valid;
 public interface MesWmProductReceiptService {
 
     /**
-     * 创建产品收货单
+     * 新增产品收货单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -21,7 +21,7 @@ public interface MesWmProductReceiptService {
     Long createProductReceipt(@Valid MesWmProductReceiptSaveReqVO createReqVO);
 
     /**
-     * 修改产品收货单
+     * 更新产品收货单
      *
      * @param updateReqVO 修改信息
      */
@@ -35,7 +35,7 @@ public interface MesWmProductReceiptService {
     void deleteProductReceipt(Long id);
 
     /**
-     * 获得产品收货单
+     * 查询产品收货单
      *
      * @param id 编号
      * @return 产品收货单
@@ -43,7 +43,7 @@ public interface MesWmProductReceiptService {
     MesWmProductReceiptDO getProductReceipt(Long id);
 
     /**
-     * 获得产品收货单分页
+     * 查询产品收货单分页
      *
      * @param pageReqVO 分页参数
      * @return 产品收货单分页
@@ -58,14 +58,14 @@ public interface MesWmProductReceiptService {
     void submitProductReceipt(Long id);
 
     /**
-     * 执行上架（待上架 → 待入库）
+     * 执行上架（待上架 → 待执行入库）
      *
      * @param id 编号
      */
     void stockProductReceipt(Long id);
 
     /**
-     * 执行入库（待入库 → 已完成），更新库存台账
+     * 执行入库（待执行入库 → 已完成），更新库存台账
      *
      * @param id 编号
      */

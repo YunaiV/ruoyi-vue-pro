@@ -16,7 +16,7 @@ import java.util.List;
 public interface TradeOrderStatisticsService {
 
     /**
-     * 获取订单统计
+     * 查询订单统计
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
@@ -25,14 +25,14 @@ public interface TradeOrderStatisticsService {
     TradeOrderSummaryRespBO getOrderSummary(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取地区订单统计
+     * 查询按收件地区分组的订单统计列表
      *
-     * @return 订单统计结果
+     * @return 订单统计列表
      */
     List<MemberAreaStatisticsRespBO> getSummaryListByAreaId();
 
     /**
-     * 获取下单用户数量
+     * 查询下单用户数量
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
@@ -41,7 +41,7 @@ public interface TradeOrderStatisticsService {
     Integer getOrderUserCount(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取支付用户数量
+     * 查询支付用户数量
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
@@ -50,30 +50,32 @@ public interface TradeOrderStatisticsService {
     Integer getPayUserCount(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取支付金额
+     * 查询订单支付金额
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
-     * @return 支付用户金额
+     * @return 订单支付金额
      */
     Integer getOrderPayPrice(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 根据订单状态、物流类型，获得交易订单数量
+     * 查询指定状态和配送方式的订单数量
      *
+     * @param status       订单状态
+     * @param deliveryType 配送方式
      * @return 订单数量
      */
-    Long getCountByStatusAndDeliveryType(Integer status, Integer deliveryType);
+    Long getOrderCountByStatusAndDeliveryType(Integer status, Integer deliveryType);
 
     /**
-     * 交易订单销售额对照
+     * 查询交易订单支付对照（今日与昨日）
      *
-     * @return 销售额对照
+     * @return 订单支付对照
      */
     DataComparisonRespVO<TradeOrderSummaryRespVO> getOrderComparison();
 
     /**
-     * 获得订单量趋势统计
+     * 查询订单量趋势统计
      *
      * @param reqVO 统计参数
      * @return 订单量趋势统计

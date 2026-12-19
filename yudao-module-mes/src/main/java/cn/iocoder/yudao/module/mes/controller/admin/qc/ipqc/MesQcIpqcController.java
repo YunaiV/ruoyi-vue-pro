@@ -67,7 +67,7 @@ public class MesQcIpqcController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建过程检验单")
+    @Operation(summary = "新增过程检验单")
     @PreAuthorize("@ss.hasPermission('mes:qc-ipqc:create')")
     public CommonResult<Long> createIpqc(@Valid @RequestBody MesQcIpqcSaveReqVO createReqVO) {
         return success(ipqcService.createIpqc(createReqVO));
@@ -100,7 +100,7 @@ public class MesQcIpqcController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得过程检验单")
+    @Operation(summary = "查询过程检验单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:qc-ipqc:query')")
     public CommonResult<MesQcIpqcRespVO> getIpqc(@RequestParam("id") Long id) {
@@ -109,7 +109,7 @@ public class MesQcIpqcController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得过程检验单分页")
+    @Operation(summary = "查询过程检验单分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-ipqc:query')")
     public CommonResult<PageResult<MesQcIpqcRespVO>> getIpqcPage(@Valid MesQcIpqcPageReqVO pageReqVO) {
         PageResult<MesQcIpqcDO> pageResult = ipqcService.getIpqcPage(pageReqVO);
@@ -128,7 +128,7 @@ public class MesQcIpqcController {
         ExcelUtils.write(response, "过程检验单.xls", "数据", MesQcIpqcRespVO.class, voList);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesQcIpqcRespVO> buildIpqcRespVOList(List<MesQcIpqcDO> list) {
         if (CollUtil.isEmpty(list)) {

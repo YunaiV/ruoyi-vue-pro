@@ -24,11 +24,11 @@ public class ImFriendManagerRespVO {
     @Schema(description = "好友昵称", example = "李四")
     private String friendNickname;
 
-    @Schema(description = "好友展示备注")
+    @Schema(description = "好友展示备注", example = "老张")
     private String displayName;
 
-    @Schema(description = "添加来源", example = "1")
-    private Integer addSource; // 参见 ImFriendAddSourceEnum 枚举类
+    @Schema(description = "添加来源，参见 ImFriendAddSourceEnum 枚举", example = "1")
+    private Integer addSource;
 
     @Schema(description = "是否免打扰", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean silent;
@@ -39,8 +39,8 @@ public class ImFriendManagerRespVO {
     @Schema(description = "是否拉黑", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean blocked;
 
-    @Schema(description = "好友状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    private Integer status; // 参见 CommonStatusEnum 枚举类
+    @Schema(description = "好友状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer status;
 
     @Schema(description = "添加好友时间")
     private LocalDateTime addTime;

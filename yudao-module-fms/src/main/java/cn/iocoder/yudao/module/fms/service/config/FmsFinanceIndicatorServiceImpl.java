@@ -239,6 +239,9 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
         }
     }
 
+    /**
+     * 首页财务指标预置配置，对应 {@link #PRESET_RESOURCE} 里的一项
+     */
     @Data
     private static class Preset {
 
@@ -263,4 +266,5 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
          */
         private Integer sort;
     }
+
 }

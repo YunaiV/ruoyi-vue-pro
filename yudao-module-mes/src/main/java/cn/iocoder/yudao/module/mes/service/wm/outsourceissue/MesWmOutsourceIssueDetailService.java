@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesWmOutsourceIssueDetailService {
 
     /**
-     * 创建外协发料单明细
+     * 新增外协发料单明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmOutsourceIssueDetailService {
     Long createOutsourceIssueDetail(@Valid MesWmOutsourceIssueDetailSaveReqVO createReqVO);
 
     /**
-     * 修改外协发料单明细
+     * 更新外协发料单明细
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmOutsourceIssueDetailService {
     void deleteOutsourceIssueDetail(Long id);
 
     /**
-     * 获得外协发料单明细
+     * 查询外协发料单明细
      *
      * @param id 编号
      * @return 外协发料单明细
@@ -44,7 +44,7 @@ public interface MesWmOutsourceIssueDetailService {
     MesWmOutsourceIssueDetailDO getOutsourceIssueDetail(Long id);
 
     /**
-     * 获得外协发料单明细列表
+     * 按发料单编号查询外协发料单明细列表
      *
      * @param issueId 发料单ID
      * @return 外协发料单明细列表
@@ -52,7 +52,7 @@ public interface MesWmOutsourceIssueDetailService {
     List<MesWmOutsourceIssueDetailDO> getOutsourceIssueDetailListByIssueId(Long issueId);
 
     /**
-     * 获得外协发料单明细列表
+     * 按行编号查询外协发料单明细列表
      *
      * @param lineId 行ID
      * @return 外协发料单明细列表
@@ -60,14 +60,14 @@ public interface MesWmOutsourceIssueDetailService {
     List<MesWmOutsourceIssueDetailDO> getOutsourceIssueDetailListByLineId(Long lineId);
 
     /**
-     * 删除外协发料单明细
+     * 按发料单编号删除外协发料单明细
      *
      * @param issueId 发料单ID
      */
     void deleteOutsourceIssueDetailByIssueId(Long issueId);
 
     /**
-     * 删除外协发料单明细
+     * 按行编号删除外协发料单明细
      *
      * @param lineId 行ID
      */

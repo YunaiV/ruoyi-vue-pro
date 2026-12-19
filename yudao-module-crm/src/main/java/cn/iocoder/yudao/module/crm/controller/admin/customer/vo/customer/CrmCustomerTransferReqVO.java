@@ -27,13 +27,15 @@ public class CrmCustomerTransferReqVO {
      *
      * 关联 {@link CrmPermissionLevelEnum}
      */
-    @Schema(description = "老负责人加入团队后的权限级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "老负责人加入团队后的权限级别，参见 CrmPermissionLevelEnum 枚举。如果为 null 说明移除",
+            requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer oldOwnerPermissionLevel;
 
     /**
      * 转移客户时，需要额外有【联系人】【商机】【合同】的 checkbox 选择。选中时，也一起转移
      */
-    @Schema(description = "同时转移", requiredMode = Schema.RequiredMode.REQUIRED, example = "10430")
+    @Schema(description = "同时转移的业务类型数组，参见 CrmBizTypeEnum 枚举（联系人、商机、合同）",
+            requiredMode = Schema.RequiredMode.REQUIRED, example = "[3, 4, 5]")
     private List<Integer> toBizTypes;
 
 }

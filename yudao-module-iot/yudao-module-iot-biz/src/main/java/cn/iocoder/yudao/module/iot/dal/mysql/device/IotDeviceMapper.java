@@ -49,8 +49,8 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
                 IotDeviceDO::getDeviceName, deviceName);
     }
 
-    default long selectCountByGatewayId(Long id) {
-        return selectCount(IotDeviceDO::getGatewayId, id);
+    default long selectCountByGatewayId(Long gatewayId) {
+        return selectCount(IotDeviceDO::getGatewayId, gatewayId);
     }
 
     default Long selectCountByProductId(Long productId) {

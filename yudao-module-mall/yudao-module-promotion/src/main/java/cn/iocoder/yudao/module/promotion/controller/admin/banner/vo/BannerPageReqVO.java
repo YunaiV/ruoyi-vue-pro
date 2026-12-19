@@ -18,7 +18,7 @@ public class BannerPageReqVO extends PageParam {
     @Schema(description = "标题", example = "这是一个标题")
     private String title;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.creation.drama.vo.task.AiDra
 public interface AiDramaTaskService {
 
     /**
-     * 获得生成任务分页
+     * 查询生成任务分页
      *
      * 指定类型时直接分页；全部类型时，每类取前 pageNo * pageSize 条，合并后按更新时间倒序再分页
      * 模型筛选对角色形象、场景、视觉资产、镜头视频生效（都记录了上次出图、生成的模型），成片没有模型

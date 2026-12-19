@@ -262,7 +262,7 @@ public class CrmContractServiceImpl implements CrmContractService {
         // 2.1 删除合同
         contractMapper.deleteById(id);
         // 2.2 删除合同产品
-        contractProductMapper.deleteByContractId(id);
+        contractProductMapper.deleteListByContractId(id);
         // 2.3 删除数据权限
         crmPermissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_CONTRACT.getType(), id);
 

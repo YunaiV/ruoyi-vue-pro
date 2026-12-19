@@ -4,9 +4,8 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackageCreateReqVO;
 import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackagePageReqVO;
-import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackageUpdateReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackageSaveReqVO;
 import cn.iocoder.yudao.module.pay.convert.wallet.PayWalletRechargePackageConvert;
 import cn.iocoder.yudao.module.pay.dal.dataobject.wallet.PayWalletRechargePackageDO;
 import cn.iocoder.yudao.module.pay.dal.mysql.wallet.PayWalletRechargePackageMapper;
@@ -17,6 +16,7 @@ import javax.annotation.Resource;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.*;
 
 /**
@@ -48,20 +48,24 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
     }
 
     @Override
-    public Long createWalletRechargePackage(WalletRechargePackageCreateReqVO createReqVO) {
+    public Long createWalletRechargePackage(WalletRechargePackageSaveReqVO createReqVO) {
         // 校验套餐名是否唯一
         validateRechargePackageNameUnique(null, createReqVO.getName());
 
         // 插入
-        PayWalletRechargePackageDO walletRechargePackage = PayWalletRechargePackageConvert.INSTANCE.convert(createReqVO);
+        PayWalletRechargePackageDO walletRechargePackage = PayWalletRechargePackageConvert.INSTANCE.convert(createReqVO)
+                .setId(null); // 创建时不接受指定编号
         walletRechargePackageMapper.insert(walletRechargePackage);
         // 返回
         return walletRechargePackage.getId();
     }
 
     @Override
-    public void updateWalletRechargePackage(WalletRechargePackageUpdateReqVO updateReqVO) {
+    public void updateWalletRechargePackage(WalletRechargePackageSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("编号不能为空");
+        }
         validateWalletRechargePackageExists(updateReqVO.getId());
         // 校验套餐名是否唯一
         validateRechargePackageNameUnique(updateReqVO.getId(), updateReqVO.getName());

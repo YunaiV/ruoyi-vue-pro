@@ -50,14 +50,14 @@ public class MesWmOutsourceIssueLineController {
     private MesWmBatchService batchService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建外协发料单行")
+    @Operation(summary = "新增外协发料单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-issue:create')")
     public CommonResult<Long> createOutsourceIssueLine(@Valid @RequestBody MesWmOutsourceIssueLineSaveReqVO createReqVO) {
         return success(outsourceIssueLineService.createOutsourceIssueLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改外协发料单行")
+    @Operation(summary = "更新外协发料单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-issue:update')")
     public CommonResult<Boolean> updateOutsourceIssueLine(@Valid @RequestBody MesWmOutsourceIssueLineSaveReqVO updateReqVO) {
         outsourceIssueLineService.updateOutsourceIssueLine(updateReqVO);
@@ -74,7 +74,7 @@ public class MesWmOutsourceIssueLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得外协发料单行")
+    @Operation(summary = "查询外协发料单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-issue:query')")
     public CommonResult<MesWmOutsourceIssueLineRespVO> getOutsourceIssueLine(@RequestParam("id") Long id) {
@@ -86,7 +86,7 @@ public class MesWmOutsourceIssueLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得外协发料单行分页")
+    @Operation(summary = "查询外协发料单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-issue:query')")
     public CommonResult<PageResult<MesWmOutsourceIssueLineRespVO>> getOutsourceIssueLinePage(
             @Valid MesWmOutsourceIssueLinePageReqVO pageReqVO) {
@@ -95,7 +95,7 @@ public class MesWmOutsourceIssueLineController {
     }
 
     @GetMapping("/list-by-issue-id")
-    @Operation(summary = "获得外协发料单行列表")
+    @Operation(summary = "查询外协发料单行列表")
     @Parameter(name = "issueId", description = "发料单ID", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-issue:query')")
     public CommonResult<List<MesWmOutsourceIssueLineRespVO>> getOutsourceIssueLineListByIssueId(
@@ -104,7 +104,7 @@ public class MesWmOutsourceIssueLineController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmOutsourceIssueLineRespVO> buildRespVOList(List<MesWmOutsourceIssueLineDO> list) {
         if (CollUtil.isEmpty(list)) {

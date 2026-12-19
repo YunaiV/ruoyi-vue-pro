@@ -47,7 +47,7 @@ public class MesProTaskIssueController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产任务投料")
+    @Operation(summary = "新增生产任务投料")
     @PreAuthorize("@ss.hasPermission('mes:pro-task-issue:create')")
     public CommonResult<Long> createTaskIssue(@Valid @RequestBody MesProTaskIssueSaveReqVO createReqVO) {
         return success(taskIssueService.createTaskIssue(createReqVO));
@@ -71,7 +71,7 @@ public class MesProTaskIssueController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产任务投料")
+    @Operation(summary = "查询生产任务投料")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-task-issue:query')")
     public CommonResult<MesProTaskIssueRespVO> getTaskIssue(@RequestParam("id") Long id) {
@@ -83,7 +83,7 @@ public class MesProTaskIssueController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得生产任务投料分页")
+    @Operation(summary = "查询生产任务投料分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-task-issue:query')")
     public CommonResult<PageResult<MesProTaskIssueRespVO>> getTaskIssuePage(@Valid MesProTaskIssuePageReqVO pageReqVO) {
         PageResult<MesProTaskIssueDO> pageResult = taskIssueService.getTaskIssuePage(pageReqVO);
@@ -91,7 +91,7 @@ public class MesProTaskIssueController {
     }
 
     @GetMapping("/list-by-task")
-    @Operation(summary = "根据任务获得投料列表")
+    @Operation(summary = "按任务查询投料列表")
     @Parameter(name = "taskId", description = "任务编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:pro-task-issue:query')")
     public CommonResult<List<MesProTaskIssueRespVO>> getTaskIssueListByTask(@RequestParam("taskId") Long taskId) {
@@ -99,7 +99,7 @@ public class MesProTaskIssueController {
         return success(buildIssueRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProTaskIssueRespVO> buildIssueRespVOList(List<MesProTaskIssueDO> list) {
         if (CollUtil.isEmpty(list)) {

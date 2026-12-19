@@ -17,9 +17,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 优惠劵模板 DO
+ * 优惠券模板 DO
  *
- * 当用户领取时，会生成 {@link CouponDO} 优惠劵
+ * 当用户领取时，会生成 {@link CouponDO} 优惠券
  *
  * @author 芋道源码
  */
@@ -44,7 +44,7 @@ public class CouponTemplateDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 优惠劵名
+     * 优惠券名
      */
     private String name;
     /**

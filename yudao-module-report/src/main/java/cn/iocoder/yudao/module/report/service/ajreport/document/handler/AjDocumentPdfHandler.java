@@ -80,7 +80,6 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
     /**
      * 系统中文字体探测，可替换（测试用）
      */
-    // TODO DONE @AI：使用 Lombok 生成 setter，供单测替换字体探测
     @Setter
     private AjPdfSystemFontFinder fontFinder = AjPdfSystemFontFinder.defaultFinder();
 
@@ -270,7 +269,7 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
         } catch (ServiceException ex) {
             throw ex;
         } catch (IOException | RuntimeException ex) {
-            log.warn("[export][报表({}) 生成 PDF 失败]", report.getCode(), ex);
+            log.warn("[writePdf][报表({}) 生成 PDF 失败]", report.getCode(), ex);
             throw exception(AJ_PDF_EXPORT_FAILED, ex.getMessage());
         }
     }

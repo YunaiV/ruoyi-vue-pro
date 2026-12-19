@@ -35,7 +35,7 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
 
     @Resource
     @Lazy // 延迟加载，解决循环依赖问题
-    private CrmProductService crmProductService;
+    private CrmProductService productService;
 
     @Override
     @LogRecord(type = CRM_PRODUCT_CATEGORY_TYPE, subType = CRM_PRODUCT_CATEGORY_CREATE_SUB_TYPE, bizNo = "{{#productCategoryId}}",
@@ -116,7 +116,7 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
     private void validateProductCategoryNameUnique(Long id, Long parentId, String name) {
         CrmProductCategoryDO category = productCategoryMapper.selectByParentIdAndName(parentId, name);
         if (category == null
-            || category.getId().equals(id)) {
+                || category.getId().equals(id)) {
             return;
         }
         throw exception(PRODUCT_CATEGORY_EXISTS);
@@ -133,7 +133,7 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
             throw exception(PRODUCT_CATEGORY_EXISTS_CHILDREN);
         }
         // 1.3 校验是否被产品使用
-        if (crmProductService.getProductCountByCategoryId(id) > 0) {
+        if (productService.getProductCountByCategoryId(id) > 0) {
             throw exception(PRODUCT_CATEGORY_USED);
         }
 

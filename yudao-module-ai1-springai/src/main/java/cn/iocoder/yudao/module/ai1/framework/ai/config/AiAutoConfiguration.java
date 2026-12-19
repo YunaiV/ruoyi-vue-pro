@@ -360,6 +360,9 @@ public class AiAutoConfiguration {
                 properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
+    /**
+     * 创建兼容 DeepSeek 接口的 ChatModel：completionsPath 为空时使用 SDK 默认的请求路径
+     */
     private static DeepSeekChatModel buildDeepSeekCompatibleChatModel(String baseUrl, String completionsPath,
                                                                      String apiKey, String model,
                                                                      Double temperature, Integer maxTokens,

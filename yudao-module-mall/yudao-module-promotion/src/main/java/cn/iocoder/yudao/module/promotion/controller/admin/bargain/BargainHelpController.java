@@ -38,10 +38,10 @@ public class BargainHelpController {
     private MemberUserApi memberUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得砍价助力分页")
+    @Operation(summary = "查询砍价助力分页")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-help:query')")
-    public CommonResult<PageResult<BargainHelpRespVO>> getBargainHelpPage(@Valid BargainHelpPageReqVO pageVO) {
-        PageResult<BargainHelpDO> pageResult = bargainHelpService.getBargainHelpPage(pageVO);
+    public CommonResult<PageResult<BargainHelpRespVO>> getBargainHelpPage(@Valid BargainHelpPageReqVO pageReqVO) {
+        PageResult<BargainHelpDO> pageResult = bargainHelpService.getBargainHelpPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }

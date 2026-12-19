@@ -39,7 +39,7 @@ public class ImChannelManagerController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改频道")
+    @Operation(summary = "更新频道")
     @PreAuthorize("@ss.hasPermission('im:manager:channel:update')")
     public CommonResult<Boolean> updateChannel(@Valid @RequestBody ImChannelSaveReqVO reqVO) {
         channelService.updateChannel(reqVO);
@@ -56,7 +56,7 @@ public class ImChannelManagerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得频道分页")
+    @Operation(summary = "查询频道分页")
     @PreAuthorize("@ss.hasPermission('im:manager:channel:query')")
     public CommonResult<PageResult<ImChannelRespVO>> getChannelPage(@Valid ImChannelPageReqVO pageReqVO) {
         PageResult<ImChannelDO> pageResult = channelService.getChannelPage(pageReqVO);
@@ -64,7 +64,7 @@ public class ImChannelManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得频道详情")
+    @Operation(summary = "查询频道")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:channel:query')")
     public CommonResult<ImChannelRespVO> getChannel(@RequestParam("id") Long id) {
@@ -73,7 +73,7 @@ public class ImChannelManagerController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得启用的频道精简列表；前端表单选择频道时调用")
+    @Operation(summary = "查询频道精简列表")
     public CommonResult<List<ImChannelRespVO>> getSimpleChannelList() {
         List<ImChannelDO> list = channelService.getChannelListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(BeanUtils.toBean(list, ImChannelRespVO.class));

@@ -21,7 +21,7 @@ public class PmsWorkItemStatusConfigUpdateReqVO {
     @Size(max = 50, message = "状态名称不能超过 50 个字符")
     private String name;
 
-    @Schema(description = "语义状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "语义状态不能为空")
     @InEnum(PmsWorkItemStatusTypeEnum.class)
     private Integer statusType;

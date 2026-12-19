@@ -16,7 +16,7 @@ public class IotDataRulePageReqVO extends PageParam {
     @Schema(description = "数据流转规则名称", example = "芋艿")
     private String name;
 
-    @Schema(description = "数据流转规则状态", example = "1")
+    @Schema(description = "数据流转规则状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "创建时间")

@@ -93,7 +93,7 @@ public class ProductStatisticsServiceImpl implements ProductStatisticsService {
 
         StopWatch stopWatch = new StopWatch(dateStr);
         stopWatch.start();
-        // 4. 分页统计，避免商品表数据较多时，出现超时问题
+        // 3. 分页统计，避免商品表数据较多时，出现超时问题
         final int pageSize = 100;
         for (int pageNo = 1; ; pageNo++) {
             IPage<ProductStatisticsDO> page = productStatisticsMapper.selectStatisticsResultPageByTimeBetween(
@@ -101,14 +101,14 @@ public class ProductStatisticsServiceImpl implements ProductStatisticsService {
             if (CollUtil.isEmpty(page.getRecords())) {
                 break;
             }
-            // 4.1 计算访客支付转化率（百分比）
+            // 3.1 计算访客支付转化率（百分比）
             for (ProductStatisticsDO record : page.getRecords()) {
                 record.setTime(date.toLocalDate());
                 if (record.getBrowseUserCount() != null && ObjUtil.notEqual(record.getBrowseUserCount(), 0)) {
                     record.setBrowseConvertPercent(100 * record.getOrderPayCount() / record.getBrowseUserCount());
                 }
             }
-            // 4.2 插入数据
+            // 3.2 插入数据
             productStatisticsMapper.insertBatch(page.getRecords());
         }
         return stopWatch.prettyPrint();

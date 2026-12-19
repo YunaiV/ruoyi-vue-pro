@@ -30,7 +30,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
 
 /**
- * 批次管理 Service 实现类
+ * MES 批次管理 Service 实现类
  *
  * @author 芋道源码
  */

@@ -39,7 +39,7 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
     @Override
     public Long createPropertyValue(ProductPropertyValueSaveReqVO createReqVO) {
         // 如果已经添加过该属性值，直接返回
-        ProductPropertyValueDO dbValue = productPropertyValueMapper.selectByName(
+        ProductPropertyValueDO dbValue = productPropertyValueMapper.selectByPropertyIdAndName(
                 createReqVO.getPropertyId(), createReqVO.getName());
         if (dbValue != null) {
             return dbValue.getId();
@@ -55,8 +55,8 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
     public void updatePropertyValue(ProductPropertyValueSaveReqVO updateReqVO) {
         validatePropertyValueExists(updateReqVO.getId());
         // 校验名字唯一
-        ProductPropertyValueDO value = productPropertyValueMapper.selectByName
-                (updateReqVO.getPropertyId(), updateReqVO.getName());
+        ProductPropertyValueDO value = productPropertyValueMapper.selectByPropertyIdAndName(
+                updateReqVO.getPropertyId(), updateReqVO.getName());
         if (value != null && ObjUtil.notEqual(value.getId(), updateReqVO.getId())) {
             throw exception(PROPERTY_VALUE_EXISTS);
         }
@@ -65,7 +65,7 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
         ProductPropertyValueDO updateObj = BeanUtils.toBean(updateReqVO, ProductPropertyValueDO.class);
         productPropertyValueMapper.updateById(updateObj);
         // 更新 sku 相关属性
-        productSkuService.updateSkuPropertyValue(updateObj.getId(), updateObj.getName());
+        productSkuService.updateSkuListValueNameByValueId(updateObj.getId(), updateObj.getName());
     }
 
     @Override
@@ -74,6 +74,11 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
         productPropertyValueMapper.deleteById(id);
     }
 
+    /**
+     * 校验属性值是否存在
+     *
+     * @param id 属性值编号
+     */
     private void validatePropertyValueExists(Long id) {
         if (productPropertyValueMapper.selectById(id) == null) {
             throw exception(PROPERTY_VALUE_NOT_EXISTS);

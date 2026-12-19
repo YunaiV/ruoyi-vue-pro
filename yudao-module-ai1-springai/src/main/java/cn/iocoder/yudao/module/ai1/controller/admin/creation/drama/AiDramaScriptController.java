@@ -43,7 +43,7 @@ public class AiDramaScriptController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得【我的】项目的剧本版本列表", description = "新的在前，第一条为当前剧本；只读查看，不支持回滚")
+    @Operation(summary = "查询【我的】项目的剧本版本列表", description = "新的在前，第一条为当前剧本；只读查看，不支持回滚")
     @Parameter(name = "projectId", required = true, description = "项目编号", example = "1024")
     public CommonResult<List<AiDramaScriptRespVO>> getScriptList(@RequestParam("projectId") Long projectId) {
         return success(BeanUtils.toBean(scriptService.getScriptListMy(getLoginUserId(), projectId), AiDramaScriptRespVO.class));

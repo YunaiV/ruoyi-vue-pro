@@ -2,10 +2,9 @@ package cn.iocoder.yudao.module.promotion.controller.admin.banner;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerRespVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.banner.BannerConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.banner.BannerDO;
 import cn.iocoder.yudao.module.promotion.service.banner.BannerService;
@@ -31,16 +30,16 @@ public class BannerController {
     private BannerService bannerService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 Banner")
+    @Operation(summary = "新增 Banner")
     @PreAuthorize("@ss.hasPermission('promotion:banner:create')")
-    public CommonResult<Long> createBanner(@Valid @RequestBody BannerCreateReqVO createReqVO) {
+    public CommonResult<Long> createBanner(@Valid @RequestBody BannerSaveReqVO createReqVO) {
         return success(bannerService.createBanner(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新 Banner")
     @PreAuthorize("@ss.hasPermission('promotion:banner:update')")
-    public CommonResult<Boolean> updateBanner(@Valid @RequestBody BannerUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateBanner(@Valid @RequestBody BannerSaveReqVO updateReqVO) {
         bannerService.updateBanner(updateReqVO);
         return success(true);
     }
@@ -55,7 +54,7 @@ public class BannerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 Banner")
+    @Operation(summary = "查询 Banner")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:banner:query')")
     public CommonResult<BannerRespVO> getBanner(@RequestParam("id") Long id) {
@@ -64,10 +63,10 @@ public class BannerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 Banner 分页")
+    @Operation(summary = "查询 Banner 分页")
     @PreAuthorize("@ss.hasPermission('promotion:banner:query')")
-    public CommonResult<PageResult<BannerRespVO>> getBannerPage(@Valid BannerPageReqVO pageVO) {
-        PageResult<BannerDO> pageResult = bannerService.getBannerPage(pageVO);
+    public CommonResult<PageResult<BannerRespVO>> getBannerPage(@Valid BannerPageReqVO pageReqVO) {
+        PageResult<BannerDO> pageResult = bannerService.getBannerPage(pageReqVO);
         return success(BannerConvert.INSTANCE.convertPage(pageResult));
     }
 

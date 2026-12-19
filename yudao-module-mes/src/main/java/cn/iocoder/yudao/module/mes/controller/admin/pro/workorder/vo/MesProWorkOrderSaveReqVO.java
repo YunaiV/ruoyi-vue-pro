@@ -23,11 +23,11 @@ public class MesProWorkOrderSaveReqVO {
     @NotEmpty(message = "工单名称不能为空")
     private String name;
 
-    @Schema(description = "工单类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "工单类型，参见 MesProWorkOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "工单类型不能为空")
     private Integer type;
 
-    @Schema(description = "来源类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "来源类型，参见 MesProWorkOrderSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "来源类型不能为空")
     private Integer orderSourceType;
 

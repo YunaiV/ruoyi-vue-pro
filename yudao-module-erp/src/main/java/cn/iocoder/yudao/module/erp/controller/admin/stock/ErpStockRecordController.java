@@ -56,7 +56,7 @@ public class ErpStockRecordController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品库存明细")
+    @Operation(summary = "查询产品库存明细")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:stock-record:query')")
     public CommonResult<ErpStockRecordRespVO> getStockRecord(@RequestParam("id") Long id) {
@@ -65,7 +65,7 @@ public class ErpStockRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品库存明细分页")
+    @Operation(summary = "查询产品库存明细分页")
     @PreAuthorize("@ss.hasPermission('erp:stock-record:query')")
     public CommonResult<PageResult<ErpStockRecordRespVO>> getStockRecordPage(@Valid ErpStockRecordPageReqVO pageReqVO) {
         PageResult<ErpStockRecordDO> pageResult = stockRecordService.getStockRecordPage(pageReqVO);

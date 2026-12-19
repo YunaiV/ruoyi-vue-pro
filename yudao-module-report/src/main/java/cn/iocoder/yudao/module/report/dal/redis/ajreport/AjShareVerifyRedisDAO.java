@@ -38,7 +38,7 @@ public class AjShareVerifyRedisDAO {
      * @param lockSeconds 锁定时长，单位：秒
      * @return 加一后的累计次数
      */
-    public long increaseFailure(String shareCode, int maxFailures, int lockSeconds) {
+    public long updateFailureCountIncr(String shareCode, int maxFailures, int lockSeconds) {
         String key = formatKey(shareCode);
         Long count = stringRedisTemplate.opsForValue().increment(key);
         long result = count == null ? 1L : count;
@@ -51,7 +51,7 @@ public class AjShareVerifyRedisDAO {
     /**
      * 口令正确后清零
      */
-    public void clearFailure(String shareCode) {
+    public void deleteFailureCount(String shareCode) {
         stringRedisTemplate.delete(formatKey(shareCode));
     }
 

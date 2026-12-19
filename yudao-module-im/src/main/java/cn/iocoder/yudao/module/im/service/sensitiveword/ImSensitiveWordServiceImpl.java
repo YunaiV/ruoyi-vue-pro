@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.im.service.sensitiveword;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -98,7 +98,7 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
                     return Futures.immediateFuture(TenantUtils.execute(tenantEnable ? tenantId : null, () -> {
                         LocalDateTime currentMax = sensitiveWordMapper.selectMaxUpdateTime(tenantId);
                         // 没变 → 复用旧实例，避免无谓地重建 trie
-                        if (ObjectUtil.equal(oldValue.getMaxUpdateTime(), currentMax)) {
+                        if (ObjUtil.equals(oldValue.getMaxUpdateTime(), currentMax)) {
                             return oldValue;
                         }
                         // 变了 → 重新读词库并重建 trie
@@ -237,7 +237,7 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
         if (sensitiveWord == null) {
             return;
         }
-        if (id == null || ObjectUtil.notEqual(sensitiveWord.getId(), id)) {
+        if (ObjUtil.notEqual(sensitiveWord.getId(), id)) {
             throw exception(SENSITIVE_WORD_DUPLICATED, word);
         }
     }

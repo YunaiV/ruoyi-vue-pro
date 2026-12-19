@@ -3,9 +3,8 @@ package cn.iocoder.yudao.module.member.service.level;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelListReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSaveReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateLevelReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.level.MemberLevelDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.level.MemberLevelRecordDO;
@@ -62,8 +61,9 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateLevel_success() {
-        // 准备参数
-        MemberLevelCreateReqVO reqVO = randomPojo(MemberLevelCreateReqVO.class, o -> {
+        // 准备参数（带上编号，创建时不使用）
+        MemberLevelSaveReqVO reqVO = randomPojo(MemberLevelSaveReqVO.class, o -> {
+            o.setId(Long.MAX_VALUE);
             o.setDiscountPercent(randomInt());
             o.setIcon(randomURL());
             o.setBackgroundUrl(randomURL());
@@ -74,8 +74,9 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
         Long levelId = levelService.createLevel(reqVO);
         // 断言
         assertNotNull(levelId);
+        assertNotEquals(reqVO.getId(), levelId);
         MemberLevelDO level = memberlevelMapper.selectById(levelId);
-        assertPojoEquals(reqVO, level);
+        assertPojoEquals(reqVO, level, "id");
     }
 
     @Test
@@ -84,7 +85,7 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
         MemberLevelDO dbLevel = randomPojo(MemberLevelDO.class);
         memberlevelMapper.insert(dbLevel);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        MemberLevelUpdateReqVO reqVO = randomPojo(MemberLevelUpdateReqVO.class, o -> {
+        MemberLevelSaveReqVO reqVO = randomPojo(MemberLevelSaveReqVO.class, o -> {
             o.setId(dbLevel.getId()); // 设置更新的 ID
             // 以下要保持一致
             o.setName(dbLevel.getName());
@@ -107,7 +108,7 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateLevel_notExists() {
         // 准备参数
-        MemberLevelUpdateReqVO reqVO = randomPojo(MemberLevelUpdateReqVO.class);
+        MemberLevelSaveReqVO reqVO = randomPojo(MemberLevelSaveReqVO.class);
 
         // 调用，并断言异常
         assertServiceException(() -> levelService.updateLevel(reqVO), LEVEL_NOT_EXISTS);

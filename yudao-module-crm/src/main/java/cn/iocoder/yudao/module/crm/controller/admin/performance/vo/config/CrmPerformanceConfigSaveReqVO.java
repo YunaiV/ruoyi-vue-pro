@@ -20,7 +20,7 @@ public class CrmPerformanceConfigSaveReqVO {
     @NotNull(message = "目标对象编号不能为空")
     private Long objectId;
 
-    @Schema(description = "目标对象类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "目标对象类型，参见 CrmPerformanceConfigObjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "目标对象类型不能为空")
     @InEnum(value = CrmPerformanceConfigObjectTypeEnum.class, message = "目标对象类型，必须是 {value}")
     private Integer objectType;
@@ -65,7 +65,7 @@ public class CrmPerformanceConfigSaveReqVO {
     @Schema(description = "十二月目标金额")
     private BigDecimal decemberTargetPrice;
 
-    @Schema(description = "目标类型",
+    @Schema(description = "目标类型，参见 CrmPerformanceConfigBizTypeEnum 枚举",
             requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
     @NotNull(message = "目标类型不能为空")
     @InEnum(value = CrmPerformanceConfigBizTypeEnum.class, message = "目标类型，必须是 {value}")

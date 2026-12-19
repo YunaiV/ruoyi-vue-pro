@@ -6,7 +6,7 @@ import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "管理后台 - PMS 工作项动态响应 VO")
+@Schema(description = "管理后台 - PMS 工作项动态 Response VO")
 @Data
 @Accessors(chain = true)
 public class PmsWorkItemActivityRespVO {

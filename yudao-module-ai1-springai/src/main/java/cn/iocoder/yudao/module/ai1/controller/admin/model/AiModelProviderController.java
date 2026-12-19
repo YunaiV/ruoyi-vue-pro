@@ -35,7 +35,7 @@ public class AiModelProviderController {
     private AiModelProviderService modelProviderService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建模型供应商")
+    @Operation(summary = "新增模型供应商")
     @PreAuthorize("@ss.hasPermission('ai1:model-provider:create')")
     public CommonResult<Long> createModelProvider(@Valid @RequestBody AiModelProviderSaveReqVO createReqVO) {
         return success(modelProviderService.createModelProvider(createReqVO));
@@ -59,7 +59,11 @@ public class AiModelProviderController {
     }
 
     @GetMapping("/get")
+<<<<<<< HEAD
     @Operation(summary = "获得模型供应商")
+=======
+    @Operation(summary = "查询模型供应商", description = "有更新权限时返回完整的密钥、请求头，用于编辑回填")
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:model-provider:query')")
     public CommonResult<AiModelProviderRespVO> getModelProvider(@RequestParam("id") Long id) {
@@ -69,7 +73,11 @@ public class AiModelProviderController {
     }
 
     @GetMapping("/page")
+<<<<<<< HEAD
     @Operation(summary = "获得模型供应商分页")
+=======
+    @Operation(summary = "查询模型供应商分页", description = "不返回密钥、请求头")
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     @PreAuthorize("@ss.hasPermission('ai1:model-provider:query')")
     public CommonResult<PageResult<AiModelProviderRespVO>> getModelProviderPage(@Valid AiModelProviderPageReqVO pageReqVO) {
         PageResult<AiModelProviderDO> pageResult = modelProviderService.getModelProviderPage(pageReqVO);
@@ -78,7 +86,7 @@ public class AiModelProviderController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得模型供应商精简列表", description = "包含禁用的供应商；只返回展示字段，不返回密钥、地址、请求头")
+    @Operation(summary = "查询模型供应商精简列表", description = "包含禁用的供应商；只返回展示字段，不返回密钥、地址、请求头")
     public CommonResult<List<AiModelProviderRespVO>> getModelProviderSimpleList() {
         List<AiModelProviderDO> list = modelProviderService.getModelProviderList();
         return success(convertList(list, provider -> new AiModelProviderRespVO().setId(provider.getId())
@@ -95,13 +103,28 @@ public class AiModelProviderController {
     }
 
     @GetMapping("/remote-model-list")
+<<<<<<< HEAD
     @Operation(summary = "获得模型供应商的远程模型列表")
+=======
+    @Operation(summary = "查询模型供应商的远程模型列表", description = "含按供应商元数据解析的上下文窗口、输出 Token 上限，用于导入时预填")
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:model-provider:update')")
     public CommonResult<List<String>> getRemoteModelList(@RequestParam("id") Long id) {
         return success(modelProviderService.getRemoteModelList(id));
     }
 
+<<<<<<< HEAD
+=======
+    @GetMapping("/imported-model-list")
+    @Operation(summary = "查询模型供应商已导入的模型标识列表", description = "含已停用的模型，用于导入弹窗标记已导入")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('ai1:model-provider:update')")
+    public CommonResult<List<String>> getImportedModelList(@RequestParam("id") Long id) {
+        return success(modelProviderService.getImportedModelList(id));
+    }
+
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     @PostMapping("/import-model-list")
     @Operation(summary = "导入远程模型", description = "按对话模型导入，已存在的模型标识跳过")
     @PreAuthorize("@ss.hasPermission('ai1:model:create')")

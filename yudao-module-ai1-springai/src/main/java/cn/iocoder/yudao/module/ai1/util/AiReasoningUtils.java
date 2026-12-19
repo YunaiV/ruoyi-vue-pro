@@ -316,6 +316,9 @@ public class AiReasoningUtils {
         return deepCopyReasoningOptions(item.getOptions());
     }
 
+    /**
+     * 深拷贝思考参数：经 JSON 序列化再反序列化，调用方修改返回值不影响模型配置
+     */
     private static Map<String, Object> deepCopyReasoningOptions(Map<String, Object> options) {
         try {
             return REASONING_CANONICAL_MAPPER.readValue(REASONING_CANONICAL_MAPPER.writeValueAsBytes(options), REASONING_OPTIONS_TYPE);

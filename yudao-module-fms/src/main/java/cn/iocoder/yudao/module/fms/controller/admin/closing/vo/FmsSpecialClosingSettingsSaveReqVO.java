@@ -15,7 +15,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.util.List;
 
-@Schema(description = "管理后台 - FMS 专用结转设置保存 Request VO")
+@Schema(description = "管理后台 - FMS 专用结转设置更新 Request VO")
 @Data
 public class FmsSpecialClosingSettingsSaveReqVO {
 
@@ -50,7 +50,7 @@ public class FmsSpecialClosingSettingsSaveReqVO {
         @Size(max = 500, message = "摘要长度不能超过 500 个字符")
         private String digest;
 
-        @Schema(description = "借贷方向", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "借贷方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         @NotNull(message = "借贷方向不能为空")
         @InEnum(FmsDebitCreditDirectionEnum.class)
         private Integer direction;

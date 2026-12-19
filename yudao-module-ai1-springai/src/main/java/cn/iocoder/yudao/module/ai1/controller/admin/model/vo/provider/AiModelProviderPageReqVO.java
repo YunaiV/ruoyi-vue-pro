@@ -16,10 +16,10 @@ public class AiModelProviderPageReqVO extends PageParam {
     @Schema(description = "名称", example = "文心一言")
     private String name;
 
-    @Schema(description = "平台", example = "OPENAI")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "OPENAI")
     private String platform;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

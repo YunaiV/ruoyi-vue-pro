@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.*;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
 import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
 
 import java.util.List;
@@ -13,14 +14,12 @@ import java.util.List;
  *
  * @author owen
  */
-@Mapper
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface DiyPageConvert {
 
     DiyPageConvert INSTANCE = Mappers.getMapper(DiyPageConvert.class);
 
-    DiyPageDO convert(DiyPageCreateReqVO bean);
-
-    DiyPageDO convert(DiyPageUpdateReqVO bean);
+    DiyPageDO convert(DiyPageSaveReqVO bean);
 
     DiyPageRespVO convert(DiyPageDO bean);
 
@@ -28,7 +27,7 @@ public interface DiyPageConvert {
 
     PageResult<DiyPageRespVO> convertPage(PageResult<DiyPageDO> page);
 
-    DiyPageCreateReqVO convertCreateVo(Long templateId, String name, String remark);
+    DiyPageSaveReqVO convertCreateVo(Long templateId, String name, String remark);
 
     DiyPagePropertyRespVO convertPropertyVo(DiyPageDO diyPage);
 

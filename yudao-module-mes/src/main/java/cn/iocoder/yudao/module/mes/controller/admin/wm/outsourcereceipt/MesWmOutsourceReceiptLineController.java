@@ -44,14 +44,14 @@ public class MesWmOutsourceReceiptLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建外协入库单行")
+    @Operation(summary = "新增外协入库单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:create')")
     public CommonResult<Long> createOutsourceReceiptLine(@Valid @RequestBody MesWmOutsourceReceiptLineSaveReqVO createReqVO) {
         return success(receiptLineService.createOutsourceReceiptLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改外协入库单行")
+    @Operation(summary = "更新外协入库单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:update')")
     public CommonResult<Boolean> updateOutsourceReceiptLine(@Valid @RequestBody MesWmOutsourceReceiptLineSaveReqVO updateReqVO) {
         receiptLineService.updateOutsourceReceiptLine(updateReqVO);
@@ -68,7 +68,7 @@ public class MesWmOutsourceReceiptLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得外协入库单行")
+    @Operation(summary = "查询外协入库单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:query')")
     public CommonResult<MesWmOutsourceReceiptLineRespVO> getOutsourceReceiptLine(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class MesWmOutsourceReceiptLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得外协入库单行分页")
+    @Operation(summary = "查询外协入库单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:query')")
     public CommonResult<PageResult<MesWmOutsourceReceiptLineRespVO>> getOutsourceReceiptLinePage(
             @Valid MesWmOutsourceReceiptLinePageReqVO pageReqVO) {
@@ -88,7 +88,7 @@ public class MesWmOutsourceReceiptLineController {
         return success(new PageResult<>(buildRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmOutsourceReceiptLineRespVO> buildRespVOList(List<MesWmOutsourceReceiptLineDO> list) {
         if (CollUtil.isEmpty(list)) {

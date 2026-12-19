@@ -74,7 +74,7 @@ public class AjShareAccessController {
     private AjPrintService printService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得 AJ 分享基本信息", description = "只返回报表类型、报表名称、是否需要分享码")
+    @Operation(summary = "查询 AJ 分享基本信息", description = "只返回报表类型、报表名称、是否需要分享码")
     @Parameter(name = "code", description = "分享编码", required = true)
     public CommonResult<AjShareInfoRespVO> getShareInfo(@RequestParam("code") String code) {
         // 1. 按分享编码定位分享所属的租户
@@ -90,12 +90,12 @@ public class AjShareAccessController {
         // 1. 按分享编码定位分享所属的租户
         Long tenantId = shareAccessService.getTenantIdByShareCode(reqVO.getCode());
         // 2. 切换到该租户，校验分享码并签发访问令牌
-        AjShareVerifyRespVO token = TenantUtils.execute(tenantId, () -> shareAccessService.verify(reqVO));
+        AjShareVerifyRespVO token = TenantUtils.execute(tenantId, () -> shareAccessService.verifyShare(reqVO));
         return success(token);
     }
 
     @GetMapping("/dashboard")
-    @Operation(summary = "匿名获得 AJ 大屏详情", description = "形状同管理端的大屏详情")
+    @Operation(summary = "匿名查询 AJ 大屏详情", description = "形状同管理端的大屏详情")
     public CommonResult<AjDashboardDesignRespVO> getDashboard(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
         // 1. 按访问令牌定位分享所属的租户
@@ -106,7 +106,7 @@ public class AjShareAccessController {
     }
 
     @PostMapping("/dashboard-data")
-    @Operation(summary = "匿名获取 AJ 大屏单个图层的数据", description = "数据集必须是该大屏已保存组件引用的数据集")
+    @Operation(summary = "匿名查询 AJ 大屏单个图层的数据", description = "数据集必须是该大屏已保存组件引用的数据集")
     public CommonResult<List<Map<String, Object>>> getDashboardData(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
             @RequestBody AjDashboardGetDataReqVO reqVO) {
@@ -119,7 +119,7 @@ public class AjShareAccessController {
     }
 
     @PostMapping("/dashboard-data-page")
-    @Operation(summary = "匿名分页获取 AJ 大屏表格组件的数据",
+    @Operation(summary = "匿名查询 AJ 大屏表格组件的数据分页",
             description = "只支持表格组件；数据集必须是该大屏已保存组件引用的数据集；contextData 带 pageNo、pageSize")
     public CommonResult<PageResult<Map<String, Object>>> getDashboardDataPage(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
@@ -133,7 +133,7 @@ public class AjShareAccessController {
     }
 
     @GetMapping("/document")
-    @Operation(summary = "匿名获得 AJ 数据报表",
+    @Operation(summary = "匿名查询 AJ 数据报表",
             description = "Excel 报表带工作簿模板、查询参数、数据集编码；Word、PDF 报表只返回报表名称、类型，不返回模板原文、查询参数；还没保存过内容时返回空")
     public CommonResult<AjShareDocumentRespVO> getDocument(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
@@ -144,7 +144,7 @@ public class AjShareAccessController {
             AjReportDO report = shareAccessService.validateDocumentAccess(accessToken);
             return documentService.getDocumentForShare(report.getId(), report.getType());
         });
-        return success(toShareRespVO(document));
+        return success(buildShareDocumentRespVO(document));
     }
 
     @PostMapping("/document-preview")
@@ -162,7 +162,7 @@ public class AjShareAccessController {
             AjReportDO report = shareAccessService.validateDocumentAccess(accessToken);
             return documentService.previewDocumentForShare(report.getId(), report.getType(), setParam);
         });
-        return success(toShareRespVO(preview));
+        return success(buildShareDocumentRespVO(preview));
     }
 
     @PostMapping("/document-export")
@@ -200,7 +200,7 @@ public class AjShareAccessController {
     }
 
     @GetMapping("/print")
-    @Operation(summary = "匿名获得 AJ 打印模板", description = "只读预览用：返回模板名称和保存的版式；不接收业务数据，不能编辑")
+    @Operation(summary = "匿名查询 AJ 打印模板", description = "只读预览用：返回模板名称和保存的版式；不接收业务数据，不能编辑")
     public CommonResult<AjSharePrintRespVO> getPrint(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
         // 1. 按访问令牌定位分享所属的租户
@@ -235,7 +235,7 @@ public class AjShareAccessController {
      * 转成匿名响应：只带可以公开的字段。PDF 报表只取报表名称、类型和公开快照（服务层已按渲染白名单组装），逐个字段赋值，
      * 不按同名字段拷贝：下游对象即使带了查询参数、数据集编码也不会传出去；其余按共用响应的字段拷贝
      */
-    private static AjShareDocumentRespVO toShareRespVO(AjDocumentDesignRespVO document) {
+    private static AjShareDocumentRespVO buildShareDocumentRespVO(AjDocumentDesignRespVO document) {
         if (document != null && AjReportTypeEnum.PDF.getType().equals(document.getReportType())) {
             return new AjShareDocumentRespVO().setReportName(document.getReportName())
                     .setReportType(document.getReportType()).setContent(document.getContent());

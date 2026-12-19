@@ -46,7 +46,7 @@ public class MesDvMaintenRecordLineController {
     private MesDvSubjectService subjectService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备保养记录明细")
+    @Operation(summary = "新增设备保养记录明细")
     @PreAuthorize("@ss.hasPermission('mes:dv-mainten-record:create')")
     public CommonResult<Long> createMaintenRecordLine(@Valid @RequestBody MesDvMaintenRecordLineSaveReqVO createReqVO) {
         return success(maintenRecordLineService.createMaintenRecordLine(createReqVO));
@@ -70,7 +70,7 @@ public class MesDvMaintenRecordLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备保养记录明细")
+    @Operation(summary = "查询设备保养记录明细")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:dv-mainten-record:query')")
     public CommonResult<MesDvMaintenRecordLineRespVO> getMaintenRecordLine(@RequestParam("id") Long id) {
@@ -82,7 +82,7 @@ public class MesDvMaintenRecordLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备保养记录明细分页")
+    @Operation(summary = "查询设备保养记录明细分页")
     @PreAuthorize("@ss.hasPermission('mes:dv-mainten-record:query')")
     public CommonResult<PageResult<MesDvMaintenRecordLineRespVO>> getMaintenRecordLinePage(@Valid MesDvMaintenRecordLinePageReqVO pageReqVO) {
         PageResult<MesDvMaintenRecordLineDO> pageResult = maintenRecordLineService.getMaintenRecordLinePage(pageReqVO);
@@ -90,7 +90,7 @@ public class MesDvMaintenRecordLineController {
     }
 
     @GetMapping("/list-by-record-id")
-    @Operation(summary = "获得指定保养记录的明细列表")
+    @Operation(summary = "查询指定保养记录的明细列表")
     @Parameter(name = "recordId", description = "保养记录编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:dv-mainten-record:query')")
     public CommonResult<List<MesDvMaintenRecordLineRespVO>> getMaintenRecordLineListByRecordId(
@@ -112,7 +112,7 @@ public class MesDvMaintenRecordLineController {
                 buildMaintenRecordLineRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesDvMaintenRecordLineRespVO> buildMaintenRecordLineRespVOList(List<MesDvMaintenRecordLineDO> list) {
         if (CollUtil.isEmpty(list)) {

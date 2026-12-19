@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesQcTemplateService {
 
     /**
-     * 创建质检方案
+     * 新增质检方案
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesQcTemplateService {
     void deleteTemplate(Long id);
 
     /**
-     * 获得质检方案
+     * 查询质检方案
      *
      * @param id 编号
      * @return 质检方案
@@ -50,7 +50,7 @@ public interface MesQcTemplateService {
     MesQcTemplateDO getTemplate(Long id);
 
     /**
-     * 获得质检方案分页
+     * 查询质检方案分页
      *
      * @param pageReqVO 分页查询
      * @return 质检方案分页
@@ -58,14 +58,14 @@ public interface MesQcTemplateService {
     PageResult<MesQcTemplateDO> getTemplatePage(MesQcTemplatePageReqVO pageReqVO);
 
     /**
-     * 获得质检方案列表（用于下拉选择）
+     * 查询全部质检方案列表（用于下拉选择）
      *
      * @return 质检方案列表
      */
     List<MesQcTemplateDO> getTemplateList();
 
     /**
-     * 获得质检方案列表
+     * 按编号查询质检方案列表
      *
      * @param ids 编号数组
      * @return 质检方案列表
@@ -73,7 +73,7 @@ public interface MesQcTemplateService {
     List<MesQcTemplateDO> getTemplateList(Collection<Long> ids);
 
     /**
-     * 获得质检方案 Map
+     * 查询指定编号的质检方案 Map
      *
      * @param ids 编号数组
      * @return 质检方案 Map

@@ -59,7 +59,7 @@ public class JobLogServiceImpl implements JobLogService {
         for (int i = 0; i < Short.MAX_VALUE; i++) {
             int deleteCount = jobLogMapper.deleteListByCreateTimeLt(expireDate, deleteLimit);
             count += deleteCount;
-            // 达到删除预期条数，说明到底了
+            // 未达到删除预期条数，说明已删除完
             if (deleteCount < deleteLimit) {
                 break;
             }

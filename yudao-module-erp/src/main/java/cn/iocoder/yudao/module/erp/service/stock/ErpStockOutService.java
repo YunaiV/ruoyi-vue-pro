@@ -18,7 +18,7 @@ import java.util.List;
 public interface ErpStockOutService {
 
     /**
-     * 创建其它出库单
+     * 新增其它出库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface ErpStockOutService {
     void deleteStockOutList(List<Long> ids);
 
     /**
-     * 获得其它出库单
+     * 查询其它出库单
      *
      * @param id 编号
      * @return 其它出库单
@@ -56,17 +56,15 @@ public interface ErpStockOutService {
     ErpStockOutDO getStockOut(Long id);
 
     /**
-     * 获得其它出库单分页
+     * 查询其它出库单分页
      *
      * @param pageReqVO 分页查询
      * @return 其它出库单分页
      */
     PageResult<ErpStockOutDO> getStockOutPage(ErpStockOutPageReqVO pageReqVO);
 
-    // ==================== 出库项 ====================
-
     /**
-     * 获得其它出库单项列表
+     * 查询指定其它出库单的其它出库单项列表
      *
      * @param outId 出库编号
      * @return 其它出库单项列表
@@ -74,15 +72,15 @@ public interface ErpStockOutService {
     List<ErpStockOutItemDO> getStockOutItemListByOutId(Long outId);
 
     /**
-     * 获得其它出库单项 List
+     * 批量查询指定其它出库单的其它出库单项列表
      *
      * @param outIds 出库编号数组
-     * @return 其它出库单项 List
+     * @return 其它出库单项列表
      */
     List<ErpStockOutItemDO> getStockOutItemListByOutIds(Collection<Long> outIds);
 
     /**
-     * 获得引用指定产品的其它出库项数量
+     * 查询引用指定产品的其它出库项数量
      *
      * @param productId 产品编号
      * @return 数量

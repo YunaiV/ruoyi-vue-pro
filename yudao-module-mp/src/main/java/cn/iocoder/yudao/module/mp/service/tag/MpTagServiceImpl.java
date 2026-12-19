@@ -91,7 +91,7 @@ public class MpTagServiceImpl implements MpTagService {
         // 校验标签存在
         MpTagDO tag = validateTagExists(id);
 
-        // 第一步，删除标签到公众号平台。
+        // 第一步，从公众号平台删除标签
         WxMpService mpService = mpServiceFactory.getRequiredMpService(tag.getAccountId());
         try {
             mpService.getUserTagService().tagDelete(tag.getTagId());
@@ -99,7 +99,7 @@ public class MpTagServiceImpl implements MpTagService {
             throw exception(TAG_DELETE_FAIL, e.getError().getErrorMsg());
         }
 
-        // 第二步，删除标签到数据库
+        // 第二步，从数据库删除标签
         mpTagMapper.deleteById(tag.getId());
     }
 

@@ -44,14 +44,14 @@ public class MesWmReturnVendorLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建供应商退货单行")
+    @Operation(summary = "新增供应商退货单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:create')")
     public CommonResult<Long> createReturnVendorLine(@Valid @RequestBody MesWmReturnVendorLineSaveReqVO createReqVO) {
         return success(returnVendorLineService.createReturnVendorLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改供应商退货单行")
+    @Operation(summary = "更新供应商退货单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:update')")
     public CommonResult<Boolean> updateReturnVendorLine(@Valid @RequestBody MesWmReturnVendorLineSaveReqVO updateReqVO) {
         returnVendorLineService.updateReturnVendorLine(updateReqVO);
@@ -68,7 +68,7 @@ public class MesWmReturnVendorLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得供应商退货单行")
+    @Operation(summary = "查询供应商退货单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:query')")
     public CommonResult<MesWmReturnVendorLineRespVO> getReturnVendorLine(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class MesWmReturnVendorLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得供应商退货单行分页")
+    @Operation(summary = "查询供应商退货单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:query')")
     public CommonResult<PageResult<MesWmReturnVendorLineRespVO>> getReturnVendorLinePage(
             @Valid MesWmReturnVendorLinePageReqVO pageReqVO) {
@@ -89,7 +89,7 @@ public class MesWmReturnVendorLineController {
     }
 
     @GetMapping("/list-by-return-vendor")
-    @Operation(summary = "获得供应商退货单行列表（按退货单编号）")
+    @Operation(summary = "查询供应商退货单行列表（按退货单编号）")
     @Parameter(name = "returnId", description = "退货单编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-vendor:query')")
     public CommonResult<List<MesWmReturnVendorLineRespVO>> getReturnVendorLineListByReturnId(
@@ -98,7 +98,7 @@ public class MesWmReturnVendorLineController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmReturnVendorLineRespVO> buildRespVOList(List<MesWmReturnVendorLineDO> list) {
         if (CollUtil.isEmpty(list)) {

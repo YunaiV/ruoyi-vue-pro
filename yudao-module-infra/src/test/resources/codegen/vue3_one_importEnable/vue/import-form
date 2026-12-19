@@ -1,0 +1,39 @@
+<!-- 学生导入表单 -->
+<script setup lang="ts">
+import type { InfraStudentImportRespVO } from '@/api/infra/demo'
+
+import { importStudent, importStudentTemplate } from '@/api/infra/demo'
+import { ExcelImportForm } from '@/components/excel-import-form'
+
+defineOptions({ name: 'StudentImportForm' })
+const emit = defineEmits<{ success: [] }>()
+
+const importFormRef = ref<InstanceType<typeof ExcelImportForm>>()
+
+/** 打开弹窗 */
+function open() {
+  importFormRef.value?.open()
+}
+
+/** 拼接学生导入结果：成功、失败的数量和失败行 */
+function formatResult(result: InfraStudentImportRespVO) {
+  const failures = Object.entries(result.failureRows)
+    .map(([rowNo, reason]) => `< 第 ${rowNo} 行: ${reason} >`)
+    .join('')
+  return `导入成功数量：${result.successCount}；导入失败数量：${result.failureCount}；${failures}`
+}
+
+defineExpose({ open })
+</script>
+
+<template>
+  <ExcelImportForm
+    ref="importFormRef"
+    title="学生导入"
+    :import-api="importStudent"
+    :template-api="importStudentTemplate"
+    template-file-name="学生导入模板.xls"
+    :format-result="formatResult"
+    @success="emit('success')"
+  />
+</template>

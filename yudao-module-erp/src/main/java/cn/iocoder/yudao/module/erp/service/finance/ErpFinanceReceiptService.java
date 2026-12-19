@@ -18,7 +18,7 @@ import java.util.List;
 public interface ErpFinanceReceiptService {
 
     /**
-     * 创建收款单
+     * 新增收款单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface ErpFinanceReceiptService {
     void deleteFinanceReceiptList(List<Long> ids);
 
     /**
-     * 获得收款单
+     * 查询收款单
      *
      * @param id 编号
      * @return 收款单
@@ -56,17 +56,15 @@ public interface ErpFinanceReceiptService {
     ErpFinanceReceiptDO getFinanceReceipt(Long id);
 
     /**
-     * 获得收款单分页
+     * 查询收款单分页
      *
      * @param pageReqVO 分页查询
      * @return 收款单分页
      */
     PageResult<ErpFinanceReceiptDO> getFinanceReceiptPage(ErpFinanceReceiptPageReqVO pageReqVO);
 
-    // ==================== 收款单项 ====================
-
     /**
-     * 获得收款单项列表
+     * 查询指定收款单的收款单项列表
      *
      * @param receiptId 收款单编号
      * @return 收款单项列表
@@ -74,10 +72,10 @@ public interface ErpFinanceReceiptService {
     List<ErpFinanceReceiptItemDO> getFinanceReceiptItemListByReceiptId(Long receiptId);
 
     /**
-     * 获得收款单项 List
+     * 批量查询指定收款单的收款单项列表
      *
      * @param receiptIds 收款单编号数组
-     * @return 收款单项 List
+     * @return 收款单项列表
      */
     List<ErpFinanceReceiptItemDO> getFinanceReceiptItemListByReceiptIds(Collection<Long> receiptIds);
 

@@ -22,7 +22,7 @@ public class FmsAccountSetInitializeReqVO {
     @NotNull(message = "账套编号不能为空")
     private Long accountSetId;
 
-    @Schema(description = "本位币编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "RMB")
+    @Schema(description = "本位币编码，参见 FmsCurrencyPresetEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "RMB")
     @NotBlank(message = "本位币不能为空")
     @InEnum(value = FmsCurrencyPresetEnum.class, message = "本位币必须是 {value}")
     private String currencyCode;
@@ -31,7 +31,7 @@ public class FmsAccountSetInitializeReqVO {
     @NotNull(message = "启用期间不能为空")
     private LocalDateTime startTime;
 
-    @Schema(description = "会计制度", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "会计制度，参见 FmsAccountingStandardEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "会计制度不能为空")
     @InEnum(value = FmsAccountingStandardEnum.class, message = "会计制度必须是 {value}")
     private Integer standard;
@@ -47,7 +47,7 @@ public class FmsAccountSetInitializeReqVO {
     @Size(max = 64, message = "科目编码规则不能超过 64 个字符")
     private String subjectCodeRule;
 
-    @Schema(description = "账簿余额方向模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "账簿余额方向模式，参见 FmsLedgerBalanceModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "账簿余额方向模式不能为空")
     @InEnum(FmsLedgerBalanceModeEnum.class)
     private Integer ledgerBalanceMode;

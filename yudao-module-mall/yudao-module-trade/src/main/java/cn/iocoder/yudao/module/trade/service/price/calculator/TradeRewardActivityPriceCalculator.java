@@ -53,9 +53,16 @@ public class TradeRewardActivityPriceCalculator implements TradePriceCalculator 
         }
     }
 
+    /**
+     * 计算单个满减送活动的优惠
+     *
+     * @param param          价格计算请求
+     * @param result         价格计算结果
+     * @param rewardActivity 满减送活动
+     */
     private void calculate(TradePriceCalculateReqBO param, TradePriceCalculateRespBO result,
                            RewardActivityMatchRespDTO rewardActivity) {
-        // 1.1 获得满减送的订单项（商品）列表
+        // 1.1 筛选满减送活动匹配的订单项（商品）列表
         List<TradePriceCalculateRespBO.OrderItem> orderItems = filterMatchActivityOrderItems(result, rewardActivity);
         if (CollUtil.isEmpty(orderItems)) {
             return;
@@ -78,7 +85,7 @@ public class TradeRewardActivityPriceCalculator implements TradePriceCalculator 
             result.setFreeDelivery(true);
         }
 
-        // 3.1 记录使用的优惠劵
+        // 3.1 记录使用的优惠券
         result.setCouponId(param.getCouponId());
         // 3.2 记录优惠明细
         TradePriceCalculatorHelper.addPromotion(result, orderItems,
@@ -119,7 +126,7 @@ public class TradeRewardActivityPriceCalculator implements TradePriceCalculator 
     }
 
     /**
-     * 获得满减送的订单项（商品）列表
+     * 筛选满减送活动匹配的订单项（商品）列表
      *
      * @param result 计算结果
      * @param rewardActivity 满减送活动

@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface PmsKnowledgeLibraryService {
 
     /**
-     * 创建知识库，并将创建人和初始成员加入知识库
+     * 新增知识库，并将创建人和初始成员加入知识库
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -68,7 +68,7 @@ public interface PmsKnowledgeLibraryService {
     void deleteLibraryPermanently(Long id);
 
     /**
-     * 获得知识库
+     * 查询知识库
      *
      * @param id 知识库编号
      * @return 知识库
@@ -76,7 +76,7 @@ public interface PmsKnowledgeLibraryService {
     PmsKnowledgeLibraryDO getLibrary(Long id);
 
     /**
-     * 获得当前用户可见的知识库分页
+     * 查询当前用户可见的知识库分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号
@@ -85,7 +85,7 @@ public interface PmsKnowledgeLibraryService {
     PageResult<PmsKnowledgeLibraryDO> getLibraryPage(PmsKnowledgeLibraryPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得知识库列表
+     * 按编号查询知识库列表
      *
      * @param ids 知识库编号集合
      * @return 知识库列表
@@ -93,7 +93,7 @@ public interface PmsKnowledgeLibraryService {
     List<PmsKnowledgeLibraryDO> getLibraryList(Collection<Long> ids);
 
     /**
-     * 获得知识库 Map
+     * 按编号查询知识库 Map
      *
      * @param ids 知识库编号集合
      * @return 知识库编号到知识库的映射
@@ -103,7 +103,7 @@ public interface PmsKnowledgeLibraryService {
     }
 
     /**
-     * 获得符合公开状态的正常知识库编号列表
+     * 查询符合公开状态的正常知识库编号列表
      *
      * @param openStatus 公开状态，为空时查询全部
      * @return 知识库编号列表

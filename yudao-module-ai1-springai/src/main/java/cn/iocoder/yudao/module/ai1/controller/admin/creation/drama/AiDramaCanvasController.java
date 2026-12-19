@@ -27,7 +27,7 @@ public class AiDramaCanvasController {
     private AiDramaCanvasService canvasService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得【我的】项目的画布", description = "未保存过时，修订号为 0、文档为空")
+    @Operation(summary = "查询【我的】项目的画布", description = "未保存过时，修订号为 0、文档为空")
     @Parameter(name = "projectId", required = true, description = "项目编号", example = "1024")
     public CommonResult<AiDramaCanvasRespVO> getCanvas(@RequestParam("projectId") Long projectId) {
         AiDramaCanvasDO canvas = canvasService.getCanvasMy(getLoginUserId(), projectId);
@@ -44,7 +44,7 @@ public class AiDramaCanvasController {
     }
 
     @GetMapping("/get-director")
-    @Operation(summary = "获得【我的】项目的 3D 导演工程", description = "未保存过时，修订号为 0、文档为空")
+    @Operation(summary = "查询【我的】项目的 3D 导演工程", description = "未保存过时，修订号为 0、文档为空")
     @Parameter(name = "projectId", required = true, description = "项目编号", example = "1024")
     @Parameter(name = "nodeId", required = true, description = "画布预演节点编号", example = "n-1f0e")
     public CommonResult<AiDramaDirectorRespVO> getDirector(@RequestParam("projectId") Long projectId,

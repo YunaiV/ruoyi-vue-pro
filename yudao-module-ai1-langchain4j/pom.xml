@@ -239,6 +239,7 @@
             <artifactId>groovy</artifactId>
         </dependency>
 
+<<<<<<< HEAD
         <!-- A2A：远端 A2A 智能体的客户端，A2A 官方 Java SDK 1.5 的 JDK8 版本（协议 1.0，JSON-RPC 绑定）。
              JDK8 没有协议 0.3 的 SDK（io.a2a 0.3.X 需要 JDK17），与 yudao-module-ai1-agentscope 一致使用协议 1.0 -->
         <dependency>
@@ -246,6 +247,23 @@
             <artifactId>agentscope-a2a-sdk-java8</artifactId>
         </dependency>
         <!-- A2A SDK 1.5 需要 protobuf 4.x，其它依赖（火山引擎 SDK 等）带进来的是 3.x：直接声明以统一版本 -->
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>4.36.2</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java-util</artifactId>
+            <version>4.36.2</version>
+=======
+        <!-- A2A：远端 A2A 智能体的客户端，A2A Java SDK（协议 1.0，JSON-RPC 绑定） -->
+        <dependency>
+            <groupId>org.a2aproject.sdk</groupId>
+            <artifactId>a2a-java-sdk-client</artifactId>
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
+        </dependency>
+        <!-- A2A 1.0 的消息编解码依赖 Protobuf 4，避免被其它 SDK 带入的 3.x 覆盖 -->
         <dependency>
             <groupId>com.google.protobuf</groupId>
             <artifactId>protobuf-java</artifactId>

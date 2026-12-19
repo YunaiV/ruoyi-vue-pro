@@ -183,7 +183,7 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         // 统一校验用户状态，避免登录方式增加后遗漏
         validateUserStatus(user, mobile, logType);
 
-        // 插入登陆日志
+        // 插入登录日志
         createLoginLog(user.getId(), mobile, logType, LoginResultEnum.SUCCESS);
         // 创建 Token 令牌
         OAuth2AccessTokenRespDTO accessTokenRespDTO = oauth2TokenApi.createAccessToken(new OAuth2AccessTokenCreateReqDTO()

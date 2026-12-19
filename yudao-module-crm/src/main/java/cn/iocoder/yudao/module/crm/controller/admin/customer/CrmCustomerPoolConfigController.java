@@ -27,7 +27,7 @@ public class CrmCustomerPoolConfigController {
     private CrmCustomerPoolConfigService customerPoolConfigService;
 
     @GetMapping("/get")
-    @Operation(summary = "获取客户公海规则设置")
+    @Operation(summary = "查询客户公海规则设置")
     @PreAuthorize("@ss.hasPermission('crm:customer-pool-config:query')")
     public CommonResult<CrmCustomerPoolConfigRespVO> getCustomerPoolConfig() {
         CrmCustomerPoolConfigDO poolConfig = customerPoolConfigService.getCustomerPoolConfig();

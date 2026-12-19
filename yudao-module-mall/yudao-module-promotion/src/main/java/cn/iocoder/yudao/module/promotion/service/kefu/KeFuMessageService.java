@@ -45,15 +45,15 @@ public interface KeFuMessageService {
     void updateKeFuMessageReadStatus(Long conversationId, Long userId, Integer userType);
 
     /**
-     * 【管理员】获得客服消息列表
+     * 【管理员】查询客服消息列表
      *
-     * @param pageReqVO 列表查询
+     * @param listReqVO 列表查询
      * @return 客服消息列表
      */
-    List<KeFuMessageDO> getKeFuMessageList(KeFuMessageListReqVO pageReqVO);
+    List<KeFuMessageDO> getKeFuMessageList(KeFuMessageListReqVO listReqVO);
 
     /**
-     * 【会员】获得客服消息列表
+     * 【会员】查询客服消息列表
      *
      * 只查询该用户自己的会话，忽略请求里的会话编号
      *

@@ -41,23 +41,26 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectListByLineId_match() {
+        // mock 数据
         Long lineId = 100L;
         MesWmProductSalesDetailDO match = createDetailPojo(o -> {
             o.setLineId(lineId);
             o.setSalesId(1L);
         });
         detailMapper.insert(match);
-        // 插入另一条不同 lineId 的记录，不应被返回
+        // mock 数据：另一条不同 lineId 的记录，不应被返回
         detailMapper.insert(cloneIgnoreId(match, o -> o.setLineId(999L)));
 
+        // 调用
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListByLineId(lineId);
-
+        // 断言
         assertEquals(1, result.size());
         assertPojoEquals(match, result.get(0));
     }
 
     @Test
     public void testSelectListByLineId_multipleRows() {
+        // mock 数据
         Long lineId = 200L;
         MesWmProductSalesDetailDO detail1 = createDetailPojo(o -> {
             o.setLineId(lineId);
@@ -70,21 +73,24 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
         detailMapper.insert(detail1);
         detailMapper.insert(detail2);
 
+        // 调用
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListByLineId(lineId);
-
+        // 断言
         assertEquals(2, result.size());
     }
 
     @Test
     public void testSelectListByLineId_noMatch() {
+        // mock 数据
         MesWmProductSalesDetailDO detail = createDetailPojo(o -> {
             o.setLineId(300L);
             o.setSalesId(3L);
         });
         detailMapper.insert(detail);
 
+        // 调用
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListByLineId(999L);
-
+        // 断言
         assertTrue(result.isEmpty());
     }
 
@@ -92,23 +98,26 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectListBySalesId_match() {
+        // mock 数据
         Long salesId = 10L;
         MesWmProductSalesDetailDO match = createDetailPojo(o -> {
             o.setSalesId(salesId);
             o.setLineId(1L);
         });
         detailMapper.insert(match);
-        // 插入另一条不同 salesId 的记录
+        // mock 数据：另一条不同 salesId 的记录，不应被返回
         detailMapper.insert(cloneIgnoreId(match, o -> o.setSalesId(888L)));
 
+        // 调用
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListBySalesId(salesId);
-
+        // 断言
         assertEquals(1, result.size());
         assertPojoEquals(match, result.get(0));
     }
 
     @Test
     public void testSelectListBySalesId_multipleRows() {
+        // mock 数据
         Long salesId = 20L;
         MesWmProductSalesDetailDO detail1 = createDetailPojo(o -> {
             o.setSalesId(salesId);
@@ -121,21 +130,24 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
         detailMapper.insert(detail1);
         detailMapper.insert(detail2);
 
+        // 调用
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListBySalesId(salesId);
-
+        // 断言
         assertEquals(2, result.size());
     }
 
     @Test
     public void testSelectListBySalesId_noMatch() {
+        // mock 数据
         MesWmProductSalesDetailDO detail = createDetailPojo(o -> {
             o.setSalesId(30L);
             o.setLineId(2L);
         });
         detailMapper.insert(detail);
 
+        // 调用
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListBySalesId(9999L);
-
+        // 断言
         assertTrue(result.isEmpty());
     }
 
@@ -143,6 +155,7 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteByLineId_deletesOnlyTargetLine() {
+        // mock 数据
         Long lineId = 400L;
         MesWmProductSalesDetailDO toDelete = createDetailPojo(o -> {
             o.setLineId(lineId);
@@ -155,25 +168,26 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
         detailMapper.insert(toDelete);
         detailMapper.insert(toKeep);
 
+        // 调用
         detailMapper.deleteByLineId(lineId);
-
-        // lineId=400 的记录已被逻辑删除
+        // 断言：lineId=400 的记录已被逻辑删除
         List<MesWmProductSalesDetailDO> deletedResult = detailMapper.selectListByLineId(lineId);
         assertTrue(deletedResult.isEmpty(), "lineId=400 的记录应被删除");
-
-        // lineId=500 的记录保留
+        // 断言：lineId=500 的记录保留
         List<MesWmProductSalesDetailDO> keptResult = detailMapper.selectListByLineId(500L);
         assertEquals(1, keptResult.size());
     }
 
     @Test
     public void testDeleteByLineId_multipleRows() {
+        // mock 数据
         Long lineId = 600L;
         detailMapper.insert(createDetailPojo(o -> { o.setLineId(lineId); o.setSalesId(5L); }));
         detailMapper.insert(createDetailPojo(o -> { o.setLineId(lineId); o.setSalesId(5L); }));
 
+        // 调用
         detailMapper.deleteByLineId(lineId);
-
+        // 断言
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListByLineId(lineId);
         assertTrue(result.isEmpty(), "同 lineId 下的所有记录均应被删除");
     }
@@ -182,6 +196,7 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteBySalesId_deletesOnlyTargetSales() {
+        // mock 数据
         Long salesId = 700L;
         MesWmProductSalesDetailDO toDelete = createDetailPojo(o -> {
             o.setSalesId(salesId);
@@ -194,26 +209,27 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
         detailMapper.insert(toDelete);
         detailMapper.insert(toKeep);
 
+        // 调用
         detailMapper.deleteBySalesId(salesId);
-
-        // salesId=700 的记录已被逻辑删除
+        // 断言：salesId=700 的记录已被逻辑删除
         List<MesWmProductSalesDetailDO> deletedResult = detailMapper.selectListBySalesId(salesId);
         assertTrue(deletedResult.isEmpty(), "salesId=700 的记录应被删除");
-
-        // salesId=800 的记录保留
+        // 断言：salesId=800 的记录保留
         List<MesWmProductSalesDetailDO> keptResult = detailMapper.selectListBySalesId(800L);
         assertEquals(1, keptResult.size());
     }
 
     @Test
     public void testDeleteBySalesId_multipleRows() {
+        // mock 数据
         Long salesId = 900L;
         detailMapper.insert(createDetailPojo(o -> { o.setSalesId(salesId); o.setLineId(8L); }));
         detailMapper.insert(createDetailPojo(o -> { o.setSalesId(salesId); o.setLineId(9L); }));
         detailMapper.insert(createDetailPojo(o -> { o.setSalesId(salesId); o.setLineId(10L); }));
 
+        // 调用
         detailMapper.deleteBySalesId(salesId);
-
+        // 断言
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListBySalesId(salesId);
         assertTrue(result.isEmpty(), "同 salesId 下的所有记录均应被删除");
     }

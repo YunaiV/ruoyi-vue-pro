@@ -4,10 +4,9 @@ import type { InfraCategoryRespVO } from '#/api/infra/demo';
 
 import { ref, h, reactive, onMounted } from 'vue';
 
-import { ContentWrap, Page, useVbenModal } from '@vben/common-ui';
-import { getDictOptions } from '@vben/hooks';
+import { confirm, ContentWrap, Page, useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart } from '@vben/utils';
+import { cloneDeep, download } from '@vben/utils';
 import { ElButton, ElMessage, ElLoading, ElForm, ElFormItem, ElSelect, ElOption, ElInput } from 'element-plus';
 import CategoryForm from './modules/form.vue';
 import { Download, Plus } from '@vben/icons';
@@ -60,6 +59,7 @@ function handleForm(id?: number, parentId?: number) {
 
 /** 删除分类 */
 async function handleDelete(row: InfraCategoryRespVO) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
@@ -80,7 +80,7 @@ try {
   exportLoading.value = true;
     const params = cloneDeep(queryParams) as any;
   const data = await exportCategory(params);
-  downloadFileFromBlobPart({ fileName: '分类.xls', source: data });
+  download.excel(data, '分类.xls');
 }finally {
   exportLoading.value = false;
 }

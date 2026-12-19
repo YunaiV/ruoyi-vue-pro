@@ -70,7 +70,7 @@ public class MesWmBatchController {
     private MesTmToolService toolService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得批次详情")
+    @Operation(summary = "查询批次")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-batch:query')")
     public CommonResult<MesWmBatchRespVO> getBatch(@RequestParam("id") Long id) {
@@ -79,7 +79,7 @@ public class MesWmBatchController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得批次分页")
+    @Operation(summary = "查询批次分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-batch:query')")
     public CommonResult<PageResult<MesWmBatchRespVO>> getBatchPage(@Valid MesWmBatchPageReqVO pageReqVO) {
         PageResult<MesWmBatchDO> pageResult = batchService.getBatchPage(pageReqVO);
@@ -104,7 +104,7 @@ public class MesWmBatchController {
         return success(buildBatchRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmBatchRespVO> buildBatchRespVOList(List<MesWmBatchDO> list) {
         if (CollUtil.isEmpty(list)) {

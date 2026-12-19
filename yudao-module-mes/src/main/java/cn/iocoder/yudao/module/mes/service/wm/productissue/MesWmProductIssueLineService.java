@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesWmProductIssueLineService {
 
     /**
-     * 创建领料出库单行
+     * 新增领料出库单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface MesWmProductIssueLineService {
     void deleteProductIssueLine(Long id);
 
     /**
-     * 获得领料出库单行
+     * 查询领料出库单行
      *
      * @param id 编号
      * @return 领料出库单行
@@ -44,7 +44,7 @@ public interface MesWmProductIssueLineService {
     MesWmProductIssueLineDO getProductIssueLine(Long id);
 
     /**
-     * 获得领料出库单行分页
+     * 查询领料出库单行分页
      *
      * @param pageReqVO 分页查询
      * @return 领料出库单行分页
@@ -52,15 +52,15 @@ public interface MesWmProductIssueLineService {
     PageResult<MesWmProductIssueLineDO> getProductIssueLinePage(MesWmProductIssueLinePageReqVO pageReqVO);
 
     /**
-     * 根据领料单ID获取行列表
+     * 按领料单编号查询领料出库单行列表
      *
      * @param issueId 领料单ID
-     * @return 行列表
+     * @return 领料出库单行列表
      */
     List<MesWmProductIssueLineDO> getProductIssueLineListByIssueId(Long issueId);
 
     /**
-     * 根据领料单ID删除行
+     * 按领料单编号删除领料出库单行
      *
      * @param issueId 领料单ID
      */

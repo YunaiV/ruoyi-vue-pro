@@ -1,8 +1,8 @@
 /**
- * trade 模块，product 模块，主要实现商品相关功能
- * 例如：品牌、商品分类、spu、sku等功能。
+ * trade 模块，主要实现交易相关功能
+ * 例如：购物车、订单、售后、配送、分销等功能。
  *
- * 1. Controller URL：以 /product/ 开头，避免和其它 Module 冲突
- * 2. DataObject 表名：以 product_ 开头，方便在数据库中区分
+ * 1. Controller URL：以 /trade/ 开头，避免和其它 Module 冲突
+ * 2. DataObject 表名：以 trade_ 开头，方便在数据库中区分
  */
 package cn.iocoder.yudao.module.trade;

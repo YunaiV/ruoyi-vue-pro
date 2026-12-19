@@ -18,7 +18,7 @@ public class PmsIterationPageReqVO extends PageParam {
     @Schema(description = "迭代名称", example = "第一期")
     private String name;
 
-    @Schema(description = "迭代状态", example = "1")
+    @Schema(description = "迭代状态，参见 PmsIterationStatusEnum 枚举", example = "1")
     @InEnum(PmsIterationStatusEnum.class)
     private Integer status;
 

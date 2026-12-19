@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.member.service.group;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupPageReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 
 import javax.validation.Valid;
@@ -19,19 +18,19 @@ import java.util.List;
 public interface MemberGroupService {
 
     /**
-     * 创建用户分组
+     * 新增用户分组
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createGroup(@Valid MemberGroupCreateReqVO createReqVO);
+    Long createGroup(@Valid MemberGroupSaveReqVO createReqVO);
 
     /**
      * 更新用户分组
      *
      * @param updateReqVO 更新信息
      */
-    void updateGroup(@Valid MemberGroupUpdateReqVO updateReqVO);
+    void updateGroup(@Valid MemberGroupSaveReqVO updateReqVO);
 
     /**
      * 删除用户分组
@@ -41,7 +40,7 @@ public interface MemberGroupService {
     void deleteGroup(Long id);
 
     /**
-     * 获得用户分组
+     * 查询用户分组
      *
      * @param id 编号
      * @return 用户分组
@@ -49,7 +48,7 @@ public interface MemberGroupService {
     MemberGroupDO getGroup(Long id);
 
     /**
-     * 获得用户分组列表
+     * 按编号查询用户分组列表
      *
      * @param ids 编号
      * @return 用户分组列表
@@ -57,7 +56,7 @@ public interface MemberGroupService {
     List<MemberGroupDO> getGroupList(Collection<Long> ids);
 
     /**
-     * 获得用户分组分页
+     * 查询用户分组分页
      *
      * @param pageReqVO 分页查询
      * @return 用户分组分页
@@ -65,7 +64,7 @@ public interface MemberGroupService {
     PageResult<MemberGroupDO> getGroupPage(MemberGroupPageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的用户分组列表
+     * 查询指定状态的用户分组列表
      *
      * @param status 状态
      * @return 用户分组列表
@@ -73,7 +72,7 @@ public interface MemberGroupService {
     List<MemberGroupDO> getGroupListByStatus(Integer status);
 
     /**
-     * 获得开启状态的用户分组列表
+     * 查询开启状态的用户分组列表
      *
      * @return 用户分组列表
      */

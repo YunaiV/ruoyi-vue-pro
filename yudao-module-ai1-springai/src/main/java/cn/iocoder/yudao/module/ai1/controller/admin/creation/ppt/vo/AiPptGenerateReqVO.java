@@ -18,7 +18,7 @@ import java.util.Objects;
 @Data
 public class AiPptGenerateReqVO {
 
-    @Schema(description = "素材来源", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "素材来源，参见 AiPptSourceEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "素材来源不能为空")
     @InEnum(AiPptSourceEnum.class)
     private Integer source;
@@ -35,7 +35,7 @@ public class AiPptGenerateReqVO {
     @Size(max = 1024, message = "风格与设计要求不能超过 1024 个字符")
     private String prompt;
 
-    @Schema(description = "格式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "格式，参见 AiPptModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "格式不能为空")
     @InEnum(AiPptModeEnum.class)
     private Integer mode;

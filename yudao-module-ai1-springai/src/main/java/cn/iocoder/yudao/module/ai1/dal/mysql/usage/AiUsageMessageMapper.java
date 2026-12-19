@@ -24,14 +24,14 @@ public interface AiUsageMessageMapper extends BaseMapperX<AiSessionMessageDO> {
     // ========== 用量分析：消息数（用户与助手消息合计），关联会话，排除已删除的会话与消息 ==========
 
     /**
-     * 获得消息数汇总
+     * 查询消息数汇总
      */
     default Long selectUsageCount(AiUsageReqVO reqVO) {
         return selectJoinCount(buildUsageQueryWrapper(reqVO));
     }
 
     /**
-     * 获得消息数趋势：按日分组，hour 为 true 时按日期加小时分组；只返回有消息的时间点
+     * 查询消息数趋势：按日分组，hour 为 true 时按日期加小时分组；只返回有消息的时间点
      */
     default List<Map<String, Object>> selectUsageTrendMapList(AiUsageReqVO reqVO, boolean hour) {
         String dateColumn = SqlDialectUtils.castDateText("t.create_time");
@@ -45,7 +45,7 @@ public interface AiUsageMessageMapper extends BaseMapperX<AiSessionMessageDO> {
     }
 
     /**
-     * 获得消息数明细：按维度分组，返回消息数与最后消息时间；分组值为空的消息（如用户消息没有模型）不计入
+     * 查询消息数明细：按维度分组，返回消息数与最后消息时间；分组值为空的消息（如用户消息没有模型）不计入
      *
      * @param dimension 用户、Agent、模型或日期，见 {@link AiUsageReqVO#DIMENSION_USER} 等
      */

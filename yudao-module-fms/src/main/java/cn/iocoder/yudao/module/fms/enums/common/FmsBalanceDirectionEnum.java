@@ -23,6 +23,12 @@ public enum FmsBalanceDirectionEnum {
      */
     private final String name;
 
+    /**
+     * 按「借正贷负」的带符号余额取余额方向，为 0 时是平
+     *
+     * @param balance 带符号余额
+     * @return 余额方向
+     */
     public static FmsBalanceDirectionEnum valueOf(BigDecimal balance) {
         return balance.signum() > 0 ? DEBIT : balance.signum() < 0 ? CREDIT : FLAT;
     }

@@ -19,7 +19,7 @@ public class ErpStockRecordPageReqVO extends PageParam {
     @Schema(description = "仓库编号", example = "32407")
     private Long warehouseId;
 
-    @Schema(description = "业务类型", example = "10")
+    @Schema(description = "业务类型，参见 ErpStockRecordBizTypeEnum 枚举", example = "10")
     private Integer bizType;
 
     @Schema(description = "业务单号", example = "Z110")

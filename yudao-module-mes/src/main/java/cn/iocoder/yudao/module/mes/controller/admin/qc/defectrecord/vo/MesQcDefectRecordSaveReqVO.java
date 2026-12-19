@@ -16,7 +16,7 @@ public class MesQcDefectRecordSaveReqVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "检验类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "检验类型，参见 MesQcTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "检验类型不能为空")
     @InEnum(MesQcTypeEnum.class)
     private Integer qcType;
@@ -33,7 +33,7 @@ public class MesQcDefectRecordSaveReqVO {
     @NotEmpty(message = "缺陷描述不能为空")
     private String name;
 
-    @Schema(description = "缺陷等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "缺陷等级，参见 MesQcDefectLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "缺陷等级不能为空")
     @InEnum(MesQcDefectLevelEnum.class)
     private Integer level;

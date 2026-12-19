@@ -61,7 +61,7 @@ public class ErpSaleOutController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建销售出库")
+    @Operation(summary = "新增销售出库")
     @PreAuthorize("@ss.hasPermission('erp:sale-out:create')")
     public CommonResult<Long> createSaleOut(@Valid @RequestBody ErpSaleOutSaveReqVO createReqVO) {
         return success(saleOutService.createSaleOut(createReqVO));
@@ -94,7 +94,7 @@ public class ErpSaleOutController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得销售出库")
+    @Operation(summary = "查询销售出库")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:sale-out:query')")
     public CommonResult<ErpSaleOutRespVO> getSaleOut(@RequestParam("id") Long id) {
@@ -115,7 +115,7 @@ public class ErpSaleOutController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得销售出库分页")
+    @Operation(summary = "查询销售出库分页")
     @PreAuthorize("@ss.hasPermission('erp:sale-out:query')")
     public CommonResult<PageResult<ErpSaleOutRespVO>> getSaleOutPage(@Valid ErpSaleOutPageReqVO pageReqVO) {
         PageResult<ErpSaleOutDO> pageResult = saleOutService.getSaleOutPage(pageReqVO);

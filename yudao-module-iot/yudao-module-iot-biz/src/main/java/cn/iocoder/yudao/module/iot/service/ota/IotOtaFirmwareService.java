@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface IotOtaFirmwareService {
 
     /**
-     * 创建 OTA 固件
+     * 新增 OTA 固件
      *
      * @param saveReqVO 固件信息
      * @return 固件编号
@@ -30,21 +30,21 @@ public interface IotOtaFirmwareService {
     Long createOtaFirmware(@Valid IotOtaFirmwareCreateReqVO saveReqVO);
 
     /**
-     * 更新 OTA 固件信息
+     * 更新 OTA 固件
      *
      * @param updateReqVO 固件信息
      */
     void updateOtaFirmware(@Valid IotOtaFirmwareUpdateReqVO updateReqVO);
 
     /**
-     * 删除 OTA 固件信息
+     * 删除 OTA 固件
      *
      * @param id 固件编号
      */
     void deleteOtaFirmware(Long id);
 
     /**
-     * 获取 OTA 固件信息
+     * 查询 OTA 固件
      *
      * @param id 固件编号
      * @return 固件信息
@@ -52,7 +52,7 @@ public interface IotOtaFirmwareService {
     IotOtaFirmwareDO getOtaFirmware(Long id);
 
     /**
-     * 根据产品、版本号，获取 OTA 固件信息
+     * 查询指定产品、版本号的 OTA 固件
      *
      * @param productId 产品编号
      * @param version 版本号
@@ -61,7 +61,7 @@ public interface IotOtaFirmwareService {
     IotOtaFirmwareDO getOtaFirmwareByProductIdAndVersion(Long productId, String version);
 
     /**
-     * 获取 OTA 固件信息列表
+     * 按编号查询 OTA 固件列表
      *
      * @param ids 固件编号集合
      * @return 固件信息列表
@@ -69,7 +69,7 @@ public interface IotOtaFirmwareService {
     List<IotOtaFirmwareDO> getOtaFirmwareList(Collection<Long> ids);
 
     /**
-     * 获取 OTA 固件信息 Map
+     * 查询指定编号的 OTA 固件 Map
      *
      * @param ids 固件编号集合
      * @return 固件信息 Map
@@ -79,7 +79,7 @@ public interface IotOtaFirmwareService {
     }
 
     /**
-     * 分页查询 OTA 固件信息
+     * 查询 OTA 固件分页
      *
      * @param pageReqVO 分页查询条件
      * @return 分页结果
@@ -87,7 +87,7 @@ public interface IotOtaFirmwareService {
     PageResult<IotOtaFirmwareDO> getOtaFirmwarePage(@Valid IotOtaFirmwarePageReqVO pageReqVO);
 
     /**
-     * 验证 OTA 固件是否存在
+     * 校验 OTA 固件存在
      *
      * @param id  固件编号
      * @return 固件信息

@@ -30,14 +30,14 @@ public class MesWmStockTakingPlanParamController {
     private MesWmStockTakingPlanParamService stockTakingPlanParamService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建盘点方案参数")
+    @Operation(summary = "新增盘点方案参数")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-plan:update')")
     public CommonResult<Long> createStockTakingPlanParam(@Valid @RequestBody MesWmStockTakingPlanParamSaveReqVO createReqVO) {
         return success(stockTakingPlanParamService.createStockTakingPlanParam(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改盘点方案参数")
+    @Operation(summary = "更新盘点方案参数")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-plan:update')")
     public CommonResult<Boolean> updateStockTakingPlanParam(@Valid @RequestBody MesWmStockTakingPlanParamSaveReqVO updateReqVO) {
         stockTakingPlanParamService.updateStockTakingPlanParam(updateReqVO);
@@ -54,7 +54,7 @@ public class MesWmStockTakingPlanParamController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得盘点方案参数")
+    @Operation(summary = "查询盘点方案参数")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-plan:query')")
     public CommonResult<MesWmStockTakingPlanParamRespVO> getStockTakingPlanParam(@RequestParam("id") Long id) {
@@ -63,7 +63,7 @@ public class MesWmStockTakingPlanParamController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得盘点方案参数分页")
+    @Operation(summary = "查询盘点方案参数分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-plan:query')")
     public CommonResult<PageResult<MesWmStockTakingPlanParamRespVO>> getStockTakingPlanParamPage(
             @Valid MesWmStockTakingPlanParamPageReqVO pageReqVO) {

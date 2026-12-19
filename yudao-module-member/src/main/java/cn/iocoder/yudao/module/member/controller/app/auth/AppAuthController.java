@@ -26,7 +26,7 @@ import javax.validation.Valid;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "用户 APP - 认证")
+@Tag(name = "用户 App - 认证")
 @RestController
 @RequestMapping("/member/auth")
 @Validated
@@ -104,7 +104,7 @@ public class AppAuthController {
     // ========== 社交登录相关 ==========
 
     @GetMapping("/social-auth-redirect")
-    @Operation(summary = "社交授权的跳转")
+    @Operation(summary = "查询社交授权跳转 URL")
     @Parameters({
             @Parameter(name = "type", description = "社交类型", required = true),
             @Parameter(name = "redirectUri", description = "回调路径")

@@ -8,14 +8,14 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.dv.maintenrecord.MesDvMaintenR
 import javax.validation.Valid;
 
 /**
- * 设备保养记录 Service 接口
+ * MES 设备保养记录 Service 接口
  *
  * @author 芋道源码
  */
 public interface MesDvMaintenRecordService {
 
     /**
-     * 创建设备保养记录
+     * 新增设备保养记录
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -59,7 +59,7 @@ public interface MesDvMaintenRecordService {
     MesDvMaintenRecordDO validateMaintenRecordDraft(Long id);
 
     /**
-     * 获得指定设备的保养记录数量
+     * 查询指定设备的保养记录数量
      *
      * @param machineryId 设备编号
      * @return 保养记录数量
@@ -67,7 +67,7 @@ public interface MesDvMaintenRecordService {
     Long getMaintenRecordCountByMachineryId(Long machineryId);
 
     /**
-     * 获得设备保养记录
+     * 查询设备保养记录
      *
      * @param id 编号
      * @return 设备保养记录
@@ -75,7 +75,7 @@ public interface MesDvMaintenRecordService {
     MesDvMaintenRecordDO getMaintenRecord(Long id);
 
     /**
-     * 获得设备保养记录分页
+     * 查询设备保养记录分页
      *
      * @param pageReqVO 分页查询
      * @return 设备保养记录分页

@@ -258,13 +258,32 @@ public interface AiSessionMessageService {
     void updateGeneratingAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts);
 
     /**
-     * 修改已成功结束的助手消息的分块：续接时保存已允许工具的执行进度与结果
+     * 认领续接时用户已允许的工具调用：短事务内锁定续接占位与确认所在的消息，重读后登记开始执行的时间。
+     * 事务提交后调用方才执行工具；同一次确认只能被认领一次，重复投递、接管、并发的执行方都认领不到
      *
-     * @param id    助手消息编号
-     * @param parts 分块
-     * @return 是否修改；已不是成功状态时返回 false
+     * @param confirmMessageId      确认所在的助手消息编号
+     * @param continuationMessageId 续接占位的助手消息编号
+     * @param sessionId             会话编号
+     * @param toolCallId            原 tool call 编号
+     * @param executionChecker      执行权校验：取得两把行锁之后、登记之前调用，失去执行权时抛出异常，事务回滚
+     * @return 认领到的确认，执行时按它的工具名与原始入参调用；续接占位已不在生成中、确认不是这次续接的、
+     *         用户没有允许、已被认领时返回 null
      */
-    boolean updateSuccessAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts);
+    AiSessionMessageDO.Ask claimApprovedToolCall(Long confirmMessageId, Long continuationMessageId, Long sessionId,
+                                                 String toolCallId, Runnable executionChecker);
+
+    /**
+     * 保存已认领工具的执行结果：只写回由这次认领（开始执行的时间一致）登记、还没有结果的确认
+     *
+     * @param confirmMessageId 确认所在的助手消息编号
+     * @param toolCallId       原 tool call 编号
+     * @param executeTime      认领时登记的开始执行时间
+     * @param result           返回给模型的结果
+     * @param executionChecker 执行权校验：取得行锁之后、写入之前调用，失去执行权时抛出异常，不写入
+     * @return 是否写入
+     */
+    boolean updateApprovedToolCallResult(Long confirmMessageId, String toolCallId, Long executeTime, String result,
+                                         Runnable executionChecker);
 
     // ========== 内部：长期记忆归档使用 ==========
 

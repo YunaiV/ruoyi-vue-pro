@@ -20,10 +20,10 @@ public class AppBargainRecordRespVO {
     @Schema(description = "活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "22901")
     private Long activityId;
 
-    @Schema(description = "砍价记录状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "砍价记录状态，参见 BargainRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "当前价格", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
+    @Schema(description = "当前价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
     private Integer bargainPrice;
 
     // ========== 活动相关 ==========

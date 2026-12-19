@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesProTaskIssueService {
 
     /**
-     * 创建生产任务投料
+     * 新增生产任务投料
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesProTaskIssueService {
     void deleteTaskIssue(Long id);
 
     /**
-     * 获得生产任务投料
+     * 查询生产任务投料
      *
      * @param id 编号
      * @return 生产任务投料
@@ -46,7 +46,7 @@ public interface MesProTaskIssueService {
     MesProTaskIssueDO getTaskIssue(Long id);
 
     /**
-     * 获得生产任务投料分页
+     * 查询生产任务投料分页
      *
      * @param pageReqVO 分页查询
      * @return 生产任务投料分页
@@ -54,7 +54,7 @@ public interface MesProTaskIssueService {
     PageResult<MesProTaskIssueDO> getTaskIssuePage(MesProTaskIssuePageReqVO pageReqVO);
 
     /**
-     * 根据任务编号，获得投料列表
+     * 按任务编号查询投料列表
      *
      * @param taskId 任务编号
      * @return 投料列表
@@ -62,7 +62,7 @@ public interface MesProTaskIssueService {
     List<MesProTaskIssueDO> getTaskIssueListByTaskId(Long taskId);
 
     /**
-     * 获取指定计量单位的投料记录数量
+     * 查询指定计量单位的投料记录数量
      *
      * @param unitMeasureId 计量单位编号
      * @return 投料记录数量

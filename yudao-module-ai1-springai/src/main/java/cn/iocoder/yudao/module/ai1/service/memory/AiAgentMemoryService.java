@@ -20,9 +20,9 @@ public interface AiAgentMemoryService {
     // ========== 管理后台 ==========
 
     /**
-     * 修改长期记忆正文
+     * 更新长期记忆正文
      *
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      */
     void updateMemory(@Valid AiAgentMemoryUpdateReqVO updateReqVO);
 
@@ -41,7 +41,7 @@ public interface AiAgentMemoryService {
     void deleteMemoryListByIds(List<Long> ids);
 
     /**
-     * 获得长期记忆
+     * 查询长期记忆
      *
      * @param id 编号
      * @return 长期记忆
@@ -49,7 +49,7 @@ public interface AiAgentMemoryService {
     AiAgentMemoryDO getMemory(Long id);
 
     /**
-     * 获得长期记忆分页
+     * 查询长期记忆分页
      *
      * @param pageReqVO 分页查询
      * @return 长期记忆分页
@@ -59,7 +59,7 @@ public interface AiAgentMemoryService {
     // ========== 我的 ==========
 
     /**
-     * 获得【我的】长期记忆
+     * 查询【我的】长期记忆
      *
      * @param userId  用户编号
      * @param agentId Agent 编号
@@ -68,10 +68,10 @@ public interface AiAgentMemoryService {
     AiAgentMemoryDO getMemoryMy(Long userId, Long agentId);
 
     /**
-     * 修改【我的】长期记忆；不存在时创建，之后的归档基于该正文继续合并
+     * 更新【我的】长期记忆；不存在时新增，之后的归档基于该正文继续合并
      *
      * @param userId      用户编号
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      */
     void updateMemoryMy(Long userId, @Valid AiAgentMemoryUpdateMyReqVO updateReqVO);
 
@@ -86,7 +86,7 @@ public interface AiAgentMemoryService {
     // ========== 内部：对话注入使用 ==========
 
     /**
-     * 获得用户在 Agent 下的长期记忆
+     * 查询用户在 Agent 下的长期记忆
      *
      * @param agentId Agent 编号
      * @param userId  用户编号

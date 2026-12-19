@@ -30,7 +30,7 @@ public class IotDataRuleController {
     private IotDataRuleService dataRuleService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建数据流转规则")
+    @Operation(summary = "新增数据流转规则")
     @PreAuthorize("@ss.hasPermission('iot:data-rule:create')")
     public CommonResult<Long> createDataRule(@Valid @RequestBody IotDataRuleSaveReqVO createReqVO) {
         return success(dataRuleService.createDataRule(createReqVO));
@@ -54,7 +54,7 @@ public class IotDataRuleController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得数据流转规则")
+    @Operation(summary = "查询数据流转规则")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:data-rule:query')")
     public CommonResult<IotDataRuleRespVO> getDataRule(@RequestParam("id") Long id) {
@@ -63,7 +63,7 @@ public class IotDataRuleController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得数据流转规则分页")
+    @Operation(summary = "查询数据流转规则分页")
     @PreAuthorize("@ss.hasPermission('iot:data-rule:query')")
     public CommonResult<PageResult<IotDataRuleRespVO>> getDataRulePage(@Valid IotDataRulePageReqVO pageReqVO) {
         PageResult<IotDataRuleDO> pageResult = dataRuleService.getDataRulePage(pageReqVO);

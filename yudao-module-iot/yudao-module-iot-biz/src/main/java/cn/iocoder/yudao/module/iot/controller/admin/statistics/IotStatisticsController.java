@@ -41,7 +41,7 @@ public class IotStatisticsController {
     private IotDeviceMessageService deviceMessageService;
 
     @GetMapping("/get-summary")
-    @Operation(summary = "获取全局的数据统计")
+    @Operation(summary = "查询全局的数据统计")
     public CommonResult<IotStatisticsSummaryRespVO> getStatisticsSummary(){
         IotStatisticsSummaryRespVO respVO = new IotStatisticsSummaryRespVO();
         // 1.1 获取总数
@@ -68,7 +68,7 @@ public class IotStatisticsController {
     }
 
     @GetMapping("/get-device-message-summary-by-date")
-    @Operation(summary = "获取设备消息的数据统计")
+    @Operation(summary = "查询设备消息的数据统计")
     public CommonResult<List<IotStatisticsDeviceMessageSummaryByDateRespVO>> getDeviceMessageSummaryByDate(
             @Valid IotStatisticsDeviceMessageReqVO reqVO) {
         return success(deviceMessageService.getDeviceMessageSummaryByDate(reqVO));

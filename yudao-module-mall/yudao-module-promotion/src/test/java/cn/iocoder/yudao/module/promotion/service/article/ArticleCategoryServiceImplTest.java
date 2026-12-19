@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.article;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategoryCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategoryPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategoryUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategorySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleCategoryDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.article.ArticleCategoryMapper;
 import org.junit.jupiter.api.Disabled;
@@ -41,15 +40,17 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateArticleCategory_success() {
         // 准备参数
-        ArticleCategoryCreateReqVO reqVO = randomPojo(ArticleCategoryCreateReqVO.class);
+        ArticleCategorySaveReqVO reqVO = randomPojo(ArticleCategorySaveReqVO.class,
+                o -> o.setId(Long.MAX_VALUE)); // 创建时传入的编号应被忽略
 
         // 调用
         Long articleCategoryId = articleCategoryService.createArticleCategory(reqVO);
         // 断言
         assertNotNull(articleCategoryId);
+        assertNotEquals(reqVO.getId(), articleCategoryId);
         // 校验记录的属性是否正确
         ArticleCategoryDO articleCategory = articleCategoryMapper.selectById(articleCategoryId);
-        assertPojoEquals(reqVO, articleCategory);
+        assertPojoEquals(reqVO, articleCategory, "id");
     }
 
     @Test
@@ -58,7 +59,7 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
         ArticleCategoryDO dbArticleCategory = randomPojo(ArticleCategoryDO.class);
         articleCategoryMapper.insert(dbArticleCategory);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        ArticleCategoryUpdateReqVO reqVO = randomPojo(ArticleCategoryUpdateReqVO.class, o -> {
+        ArticleCategorySaveReqVO reqVO = randomPojo(ArticleCategorySaveReqVO.class, o -> {
             o.setId(dbArticleCategory.getId()); // 设置更新的 ID
         });
 
@@ -72,9 +73,9 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateArticleCategory_notExists() {
         // 准备参数
-        ArticleCategoryUpdateReqVO reqVO = randomPojo(ArticleCategoryUpdateReqVO.class);
+        ArticleCategorySaveReqVO reqVO = randomPojo(ArticleCategorySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> articleCategoryService.updateArticleCategory(reqVO), ARTICLE_CATEGORY_NOT_EXISTS);
     }
 
@@ -97,7 +98,7 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> articleCategoryService.deleteArticleCategory(id), ARTICLE_CATEGORY_NOT_EXISTS);
     }
 

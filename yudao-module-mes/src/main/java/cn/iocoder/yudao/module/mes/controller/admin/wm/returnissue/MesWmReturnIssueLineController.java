@@ -44,14 +44,14 @@ public class MesWmReturnIssueLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产退料单行")
+    @Operation(summary = "新增生产退料单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:create')")
     public CommonResult<Long> createReturnIssueLine(@Valid @RequestBody MesWmReturnIssueLineSaveReqVO createReqVO) {
         return success(issueLineService.createReturnIssueLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改生产退料单行")
+    @Operation(summary = "更新生产退料单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:update')")
     public CommonResult<Boolean> updateReturnIssueLine(@Valid @RequestBody MesWmReturnIssueLineSaveReqVO updateReqVO) {
         issueLineService.updateReturnIssueLine(updateReqVO);
@@ -68,7 +68,7 @@ public class MesWmReturnIssueLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产退料单行")
+    @Operation(summary = "查询生产退料单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:query')")
     public CommonResult<MesWmReturnIssueLineRespVO> getReturnIssueLine(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class MesWmReturnIssueLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得生产退料单行分页")
+    @Operation(summary = "查询生产退料单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:query')")
     public CommonResult<PageResult<MesWmReturnIssueLineRespVO>> getReturnIssueLinePage(
             @Valid MesWmReturnIssueLinePageReqVO pageReqVO) {
@@ -89,7 +89,7 @@ public class MesWmReturnIssueLineController {
     }
 
     @GetMapping("/list-by-issue")
-    @Operation(summary = "获得生产退料单行列表（按退料单编号）")
+    @Operation(summary = "查询生产退料单行列表（按退料单编号）")
     @Parameter(name = "issueId", description = "退料单编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:query')")
     public CommonResult<List<MesWmReturnIssueLineRespVO>> getReturnIssueLineListByIssueId(
@@ -98,7 +98,7 @@ public class MesWmReturnIssueLineController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmReturnIssueLineRespVO> buildRespVOList(List<MesWmReturnIssueLineDO> list) {
         if (CollUtil.isEmpty(list)) {

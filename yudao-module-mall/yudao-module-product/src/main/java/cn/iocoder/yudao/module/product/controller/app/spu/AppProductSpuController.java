@@ -49,7 +49,7 @@ public class AppProductSpuController {
     private ProductBrowseHistoryService productBrowseHistoryService;
 
     @GetMapping("/list-by-ids")
-    @Operation(summary = "获得商品 SPU 列表")
+    @Operation(summary = "查询指定编号的商品 SPU 列表")
     @Parameter(name = "ids", description = "编号列表", required = true)
     @PermitAll
     public CommonResult<List<AppProductSpuRespVO>> getSpuList(@RequestParam("ids") Set<Long> ids) {
@@ -65,10 +65,10 @@ public class AppProductSpuController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得商品 SPU 分页")
+    @Operation(summary = "查询商品 SPU 分页")
     @PermitAll
-    public CommonResult<PageResult<AppProductSpuRespVO>> getSpuPage(@Valid AppProductSpuPageReqVO pageVO) {
-        PageResult<ProductSpuDO> pageResult = productSpuService.getSpuPage(pageVO);
+    public CommonResult<PageResult<AppProductSpuRespVO>> getSpuPage(@Valid AppProductSpuPageReqVO pageReqVO) {
+        PageResult<ProductSpuDO> pageResult = productSpuService.getSpuPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }
@@ -80,11 +80,11 @@ public class AppProductSpuController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得商品 SPU 明细")
+    @Operation(summary = "查询商品 SPU 详情")
     @Parameter(name = "id", description = "编号", required = true)
     @PermitAll
     public CommonResult<AppProductSpuDetailRespVO> getSpuDetail(@RequestParam("id") Long id) {
-        // 获得商品 SPU
+        // 查询商品 SPU
         ProductSpuDO spu = productSpuService.getSpu(id);
         if (spu == null) {
             throw exception(SPU_NOT_EXISTS);
@@ -92,7 +92,7 @@ public class AppProductSpuController {
         if (!ProductSpuStatusEnum.isEnable(spu.getStatus())) {
             throw exception(SPU_NOT_ENABLE, spu.getName());
         }
-        // 获得商品 SKU
+        // 查询商品 SKU
         List<ProductSkuDO> skus = productSkuService.getSkuListBySpuId(spu.getId());
 
         // 增加浏览量

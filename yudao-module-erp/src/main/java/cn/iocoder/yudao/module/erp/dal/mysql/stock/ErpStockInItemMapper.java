@@ -23,7 +23,7 @@ public interface ErpStockInItemMapper extends BaseMapperX<ErpStockInItemDO> {
         return selectList(ErpStockInItemDO::getInId, inIds);
     }
 
-    default int deleteByInId(Long inId) {
+    default int deleteListByInId(Long inId) {
         return delete(ErpStockInItemDO::getInId, inId);
     }
 

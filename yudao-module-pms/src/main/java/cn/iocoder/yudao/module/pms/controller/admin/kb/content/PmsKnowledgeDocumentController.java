@@ -77,14 +77,14 @@ public class PmsKnowledgeDocumentController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建文档")
+    @Operation(summary = "新增文档")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Long> createDocument(@Valid @RequestBody PmsKnowledgeDocumentCreateReqVO createReqVO) {
         return success(documentService.createDocument(createReqVO, getLoginUserId()));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "更新文档内容")
+    @Operation(summary = "更新文档")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Boolean> updateDocument(@Valid @RequestBody PmsKnowledgeDocumentUpdateReqVO updateReqVO) {
         documentService.updateDocument(updateReqVO, getLoginUserId());
@@ -109,7 +109,7 @@ public class PmsKnowledgeDocumentController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得文档详情")
+    @Operation(summary = "查询文档详情")
     @Parameter(name = "id", description = "文档编号", required = true, example = "1024")
     @Parameter(name = "view", description = "是否记录本次浏览", example = "true")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
@@ -128,7 +128,7 @@ public class PmsKnowledgeDocumentController {
     }
 
     @GetMapping("/search-page")
-    @Operation(summary = "使用 MySQL 全局搜索文档")
+    @Operation(summary = "查询文档搜索分页")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PageResult<PmsKnowledgeDocumentRespVO>> getDocumentSearchPage(
             @Valid PmsKnowledgeDocumentSearchPageReqVO pageReqVO) {
@@ -137,7 +137,7 @@ public class PmsKnowledgeDocumentController {
         return success(new PageResult<>(buildDocumentRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private PmsKnowledgeDocumentRespVO buildDocumentRespVO(PmsKnowledgeDocumentDO document, Long userId) {
         // 1.1 拼接当前用户的内容权限和互动状态

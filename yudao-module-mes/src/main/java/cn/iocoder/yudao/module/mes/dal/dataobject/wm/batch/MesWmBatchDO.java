@@ -16,7 +16,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 /**
- * 批次管理 DO
+ * MES 批次管理 DO
  *
  * @author 芋道源码
  */

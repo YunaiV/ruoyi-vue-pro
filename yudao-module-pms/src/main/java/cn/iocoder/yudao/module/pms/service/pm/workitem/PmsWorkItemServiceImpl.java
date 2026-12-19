@@ -227,6 +227,13 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
 
     /**
      * 发送工作项指派站内信。通知配置异常不能阻断工作项主业务
+     *
+     * @param receiverUserId 接收人用户编号
+     * @param operatorUserId 操作人用户编号
+     * @param projectId 项目编号
+     * @param projectName 项目名称
+     * @param serialNumber 工作项序号
+     * @param workItemName 工作项名称
      */
     private void sendWorkItemAssignedNotify(Long receiverUserId, Long operatorUserId, Long projectId,
                                             String projectName, Integer serialNumber, String workItemName) {
@@ -521,7 +528,7 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteWorkItemListByProjectId(Long projectId) {
-        // 1. 删除项目工作项动态、评论、个人排序和参与人
+        // 1. 删除项目工作项的动态、评论、工时、参与人和个人排序
         workItemActivityService.deleteWorkItemActivityListByProjectId(projectId);
         List<PmsWorkItemDO> workItems = workItemMapper.selectListByProjectId(projectId);
         workItemCommentService.deleteWorkItemCommentListByWorkItemIds(convertSet(workItems, PmsWorkItemDO::getId));
@@ -695,6 +702,13 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
 
     /**
      * 将 Excel 导入行转换为工作项保存数据
+     *
+     * @param importItem 导入行
+     * @param projectId 项目编号
+     * @param workItemType 工作项类型
+     * @param statusIdMap 状态名称与编号的映射
+     * @param labelIdMap 标签名称与编号的映射
+     * @return 工作项保存数据
      */
     private PmsWorkItemSaveReqVO parseImportData(PmsWorkItemImportExcelVO importItem, Long projectId, Integer workItemType,
                                                  Map<String, Long> statusIdMap, Map<String, Long> labelIdMap) {
@@ -780,7 +794,7 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
     }
 
     /**
-     * 校验并获得工作项
+     * 校验工作项存在
      *
      * @param id 工作项编号
      * @return 工作项

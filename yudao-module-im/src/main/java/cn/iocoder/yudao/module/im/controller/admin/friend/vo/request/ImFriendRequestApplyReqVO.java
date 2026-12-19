@@ -29,7 +29,7 @@ public class ImFriendRequestApplyReqVO {
     @Size(max = 16, message = "好友备注最多 16 个字符")
     private String displayName;
 
-    @Schema(description = "添加来源", example = "1")
+    @Schema(description = "添加来源，参见 ImFriendAddSourceEnum 枚举", example = "1")
     @InEnum(ImFriendAddSourceEnum.class)
     private Integer addSource;
 

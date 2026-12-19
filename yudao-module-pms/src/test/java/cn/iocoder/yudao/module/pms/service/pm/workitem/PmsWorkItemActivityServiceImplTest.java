@@ -50,7 +50,6 @@ public class PmsWorkItemActivityServiceImplTest extends BaseDbUnitTest {
         // 调用
         activityService.createWorkItemActivity(projectId, workItemId, userId, WORK_ITEM_CREATED);
         List<PmsWorkItemActivityDO> activities = activityService.getWorkItemActivityList(workItemId);
-
         // 断言
         assertEquals(1, activities.size());
         PmsWorkItemActivityDO activity = CollUtil.getFirst(activities);
@@ -69,7 +68,6 @@ public class PmsWorkItemActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         activityService.deleteWorkItemActivityListByProjectId(projectId);
-
         // 断言
         assertEquals(0, activityService.getWorkItemActivityList(activity.getWorkItemId()).size());
     }

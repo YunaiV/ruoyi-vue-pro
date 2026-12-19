@@ -34,7 +34,7 @@ public class AppFavoriteController {
     private ProductSpuService productSpuService;
 
     @PostMapping(value = "/create")
-    @Operation(summary = "添加商品收藏")
+    @Operation(summary = "新增商品收藏")
     public CommonResult<Long> createFavorite(@RequestBody @Valid AppFavoriteReqVO reqVO) {
         return success(productFavoriteService.createFavorite(getLoginUserId(), reqVO.getSpuId()));
     }
@@ -43,13 +43,13 @@ public class AppFavoriteController {
     @Operation(summary = "取消单个商品收藏")
     public CommonResult<Boolean> deleteFavorite(@RequestBody @Valid AppFavoriteReqVO reqVO) {
         productFavoriteService.deleteFavorite(getLoginUserId(), reqVO.getSpuId());
-        return success(Boolean.TRUE);
+        return success(true);
     }
 
     @GetMapping(value = "/page")
-    @Operation(summary = "获得商品收藏分页")
-    public CommonResult<PageResult<AppFavoriteRespVO>> getFavoritePage(AppFavoritePageReqVO reqVO) {
-        PageResult<ProductFavoriteDO> favoritePage = productFavoriteService.getFavoritePage(getLoginUserId(), reqVO);
+    @Operation(summary = "查询商品收藏分页")
+    public CommonResult<PageResult<AppFavoriteRespVO>> getFavoritePage(AppFavoritePageReqVO pageReqVO) {
+        PageResult<ProductFavoriteDO> favoritePage = productFavoriteService.getFavoritePage(getLoginUserId(), pageReqVO);
         if (CollUtil.isEmpty(favoritePage.getList())) {
             return success(PageResult.empty());
         }
@@ -73,7 +73,7 @@ public class AppFavoriteController {
     }
 
     @GetMapping(value = "/get-count")
-    @Operation(summary = "获得商品收藏数量")
+    @Operation(summary = "查询商品收藏数量")
     public CommonResult<Long> getFavoriteCount() {
         return success(productFavoriteService.getFavoriteCount(getLoginUserId()));
     }

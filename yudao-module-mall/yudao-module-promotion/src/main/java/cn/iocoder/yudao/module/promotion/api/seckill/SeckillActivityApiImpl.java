@@ -8,7 +8,7 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 
 /**
- * 秒杀活动接口 Api 接口实现类
+ * 秒杀活动 API 实现类
  *
  * @author HUIHUI
  */

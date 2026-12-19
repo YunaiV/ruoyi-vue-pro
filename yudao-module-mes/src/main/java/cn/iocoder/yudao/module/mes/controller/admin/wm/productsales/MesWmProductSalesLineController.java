@@ -45,14 +45,14 @@ public class MesWmProductSalesLineController {
 
 
     @PostMapping("/create")
-    @Operation(summary = "创建销售出库单行")
+    @Operation(summary = "新增销售出库单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-sales:create')")
     public CommonResult<Long> createProductSalesLine(@Valid @RequestBody MesWmProductSalesLineSaveReqVO createReqVO) {
         return success(productSalesLineService.createProductSalesLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改销售出库单行")
+    @Operation(summary = "更新销售出库单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-sales:update')")
     public CommonResult<Boolean> updateProductSalesLine(@Valid @RequestBody MesWmProductSalesLineSaveReqVO updateReqVO) {
         productSalesLineService.updateProductSalesLine(updateReqVO);
@@ -69,7 +69,7 @@ public class MesWmProductSalesLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得销售出库单行")
+    @Operation(summary = "查询销售出库单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-sales:query')")
     public CommonResult<MesWmProductSalesLineRespVO> getProductSalesLine(@RequestParam("id") Long id) {
@@ -81,7 +81,7 @@ public class MesWmProductSalesLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得销售出库单行分页")
+    @Operation(summary = "查询销售出库单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-sales:query')")
     public CommonResult<PageResult<MesWmProductSalesLineRespVO>> getProductSalesLinePage(
             @Valid MesWmProductSalesLinePageReqVO pageReqVO) {
@@ -89,7 +89,7 @@ public class MesWmProductSalesLineController {
         return success(new PageResult<>(buildRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmProductSalesLineRespVO> buildRespVOList(List<MesWmProductSalesLineDO> list) {
         if (CollUtil.isEmpty(list)) {

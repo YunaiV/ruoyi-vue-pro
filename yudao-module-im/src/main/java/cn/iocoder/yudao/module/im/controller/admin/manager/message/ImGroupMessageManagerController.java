@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.im.controller.admin.manager.message;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -26,7 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -50,7 +50,7 @@ public class ImGroupMessageManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得群聊消息分页")
+    @Operation(summary = "查询群聊消息分页")
     @PreAuthorize("@ss.hasPermission('im:manager:message:query')")
     public CommonResult<PageResult<ImGroupMessageManagerRespVO>> getGroupMessagePage(
             @Valid ImGroupMessageManagerPageReqVO pageReqVO) {
@@ -65,7 +65,7 @@ public class ImGroupMessageManagerController {
         Set<Long> userIds = convertSetByFlatMap(pageResult.getList(), m -> Stream.concat(
                 Stream.of(m.getSenderId()),
                 CollUtil.emptyIfNull(m.getAtUserIds()).stream()
-                        .filter(id -> !Objects.equals(id, AT_USER_ID_ALL))));
+                        .filter(id -> ObjUtil.notEqual(id, AT_USER_ID_ALL))));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
         // 2.2 转换为 VO，填充群名 / 发送人昵称 / @ 用户昵称（-1 位置留 null，由前端展示「@所有人」）
         return success(BeanUtils.toBean(pageResult, ImGroupMessageManagerRespVO.class, vo -> {
@@ -81,7 +81,7 @@ public class ImGroupMessageManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得群聊消息详情")
+    @Operation(summary = "查询群聊消息")
     @Parameter(name = "id", description = "消息编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:message:query')")
     public CommonResult<ImGroupMessageManagerRespVO> getGroupMessage(@RequestParam("id") Long id) {

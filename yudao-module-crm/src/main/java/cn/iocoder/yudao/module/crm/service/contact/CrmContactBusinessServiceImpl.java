@@ -120,7 +120,7 @@ public class CrmContactBusinessServiceImpl implements CrmContactBusinessService 
 
     @Override
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CONTACT, bizId = "#contactId", level = CrmPermissionLevelEnum.WRITE)
-    public void deleteContactBusinessByContactId(Long contactId) {
+    public void deleteContactBusinessListByContactId(Long contactId) {
         contactBusinessMapper.delete(CrmContactBusinessDO::getContactId, contactId);
     }
 

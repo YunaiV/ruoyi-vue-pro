@@ -20,7 +20,7 @@ public class MesDvMaintenRecordLineSaveReqVO {
     @NotNull(message = "项目不能为空")
     private Long subjectId;
 
-    @Schema(description = "保养结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "保养结果，参见 MesDvMaintenStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "保养结果不能为空")
     private Integer status;
 

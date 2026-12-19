@@ -22,7 +22,7 @@ import java.util.Map;
 public interface AiMcpService {
 
     /**
-     * 获得 MCP
+     * 查询 MCP
      *
      * @param id 编号
      * @return MCP
@@ -30,7 +30,7 @@ public interface AiMcpService {
     AiMcpDO getMcp(Long id);
 
     /**
-     * 获得 MCP 分页
+     * 查询 MCP 分页
      *
      * @param pageReqVO 分页查询
      * @return MCP 分页
@@ -38,7 +38,7 @@ public interface AiMcpService {
     PageResult<AiMcpDO> getMcpPage(AiMcpPageReqVO pageReqVO);
 
     /**
-     * 获得 MCP 列表
+     * 按编号查询 MCP 列表
      *
      * @param ids 编号集合
      * @return MCP 列表
@@ -57,7 +57,7 @@ public interface AiMcpService {
     // ========== 我的、市场 ==========
 
     /**
-     * 创建【我的】MCP
+     * 新增【我的】MCP
      *
      * 至少勾选一个允许的工具（{@link AiMcpSaveReqVO.CreateGroup} 校验）：按当前连接配置实时测试，工具须都在服务端返回的工具中，同时保存工具快照与允许的工具
      *
@@ -100,7 +100,7 @@ public interface AiMcpService {
     void updateMcpPublicStatus(Long id, Boolean publicStatus);
 
     /**
-     * 获得指定用户可用的 MCP 列表：启用，且已公开或属于该用户
+     * 查询指定用户可用的 MCP 列表：启用，且已公开或属于该用户
      *
      * @param userId 用户编号；为空表示管理后台
      * @return MCP 列表
@@ -123,7 +123,7 @@ public interface AiMcpService {
     void validateMcpListPublic(Collection<Long> ids);
 
     /**
-     * 获得 Agent 当前可用的 MCP：Agent 绑定、启用、且本人所有或已公开（按会话用户复查）
+     * 查询 Agent 当前可用的 MCP：Agent 绑定、启用、且本人所有或已公开（按会话用户复查）
      *
      * @param agent  Agent
      * @param userId 会话用户编号
@@ -146,7 +146,7 @@ public interface AiMcpService {
     // ========== 运行时 ==========
 
     /**
-     * 获得 MCP 服务暴露的工具列表（带缓存，配置变化自动重建）
+     * 查询 MCP 服务暴露的工具列表（带缓存，配置变化自动重建）
      *
      * 直接返回 SDK 的工具定义（含名称、描述、入参 JSON Schema），供 Agent 运行时桥接 ToolCallback 使用
      *

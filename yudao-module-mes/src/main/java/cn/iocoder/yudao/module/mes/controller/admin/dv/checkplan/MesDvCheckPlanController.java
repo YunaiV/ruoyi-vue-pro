@@ -37,7 +37,7 @@ public class MesDvCheckPlanController {
     private MesDvCheckPlanService checkPlanService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建点检保养方案")
+    @Operation(summary = "新增点检保养方案")
     @PreAuthorize("@ss.hasPermission('mes:dv-check-plan:create')")
     public CommonResult<Long> createCheckPlan(@Valid @RequestBody MesDvCheckPlanSaveReqVO createReqVO) {
         return success(checkPlanService.createCheckPlan(createReqVO));
@@ -79,7 +79,7 @@ public class MesDvCheckPlanController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得点检保养方案")
+    @Operation(summary = "查询点检保养方案")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:dv-check-plan:query')")
     public CommonResult<MesDvCheckPlanRespVO> getCheckPlan(@RequestParam("id") Long id) {
@@ -88,7 +88,7 @@ public class MesDvCheckPlanController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得点检保养方案分页")
+    @Operation(summary = "查询点检保养方案分页")
     @PreAuthorize("@ss.hasPermission('mes:dv-check-plan:query')")
     public CommonResult<PageResult<MesDvCheckPlanRespVO>> getCheckPlanPage(@Valid MesDvCheckPlanPageReqVO pageReqVO) {
         PageResult<MesDvCheckPlanDO> pageResult = checkPlanService.getCheckPlanPage(pageReqVO);

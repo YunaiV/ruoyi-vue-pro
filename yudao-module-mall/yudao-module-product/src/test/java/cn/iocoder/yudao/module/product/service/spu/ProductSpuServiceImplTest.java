@@ -157,7 +157,7 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         ProductSpuSaveReqVO reqVO = randomPojo(ProductSpuSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> productSpuService.updateSpu(reqVO), SPU_NOT_EXISTS);
     }
 
@@ -204,7 +204,7 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         ProductSpuDO dbSpu = randomSpuDO(o -> o.setStatus(ProductSpuStatusEnum.DISABLE.getStatus()));
         productSpuMapper.insert(dbSpu);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> productSpuService.deleteSpu(dbSpu.getId()), SPU_NOT_RECYCLE);
         // 断言
         assertNotNull(productSpuMapper.selectById(dbSpu.getId()));

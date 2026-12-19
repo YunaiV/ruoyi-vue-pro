@@ -5,7 +5,7 @@ import lombok.Data;
 
 import java.util.List;
 
-@Schema(description = "IM 表情包（用户端） Response VO")
+@Schema(description = "管理后台 - IM 表情包（用户端） Response VO")
 @Data
 public class ImFacePackUserRespVO {
 

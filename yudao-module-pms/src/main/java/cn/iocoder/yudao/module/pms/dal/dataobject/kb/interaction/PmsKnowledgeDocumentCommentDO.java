@@ -19,7 +19,7 @@ import lombok.Data;
 public class PmsKnowledgeDocumentCommentDO extends BaseDO {
 
     /**
-     * 主评论编号
+     * 主评论使用的根编号
      */
     public static final Long MAIN_ID_ROOT = 0L;
 
@@ -41,7 +41,7 @@ public class PmsKnowledgeDocumentCommentDO extends BaseDO {
      */
     private Long userId;
     /**
-     * 主评论编号，0 表示主评论
+     * 主评论编号，{@link #MAIN_ID_ROOT} 表示主评论
      *
      * 关联 {@link #getId()}
      */

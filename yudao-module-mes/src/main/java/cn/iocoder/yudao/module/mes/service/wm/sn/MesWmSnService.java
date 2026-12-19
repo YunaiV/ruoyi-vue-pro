@@ -23,7 +23,7 @@ public interface MesWmSnService {
     void generateSnCodes(MesWmSnGenerateReqVO reqVO);
 
     /**
-     * 获得 SN 码分组分页（按 UUID 聚合）
+     * 查询 SN 码分组分页（按 UUID 聚合）
      *
      * @param reqVO 分页查询
      * @return SN 码分组分页
@@ -31,7 +31,7 @@ public interface MesWmSnService {
     PageResult<MesWmSnGroupRespVO> getSnGroupPage(MesWmSnPageReqVO reqVO);
 
     /**
-     * 获得批次 SN 码列表
+     * 查询批次 SN 码明细列表
      *
      * @param uuid 批次 UUID
      * @return SN 码列表

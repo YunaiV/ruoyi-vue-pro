@@ -70,10 +70,10 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
     }
 
     /**
-     * 统计各项目下不同工作项状态的数量，仅统计生命周期正常的工作项
+     * 统计各项目下不同语义状态的工作项数量，仅统计生命周期正常的工作项
      *
      * @param projectIds 项目编号集合
-     * @return 项目编号 ->（状态 -> 工作项数量）
+     * @return 项目编号 ->（语义状态 -> 工作项数量）
      */
     default Map<Long, Map<Integer, Long>> selectStatusCountMapByProjectIds(Collection<Long> projectIds) {
         List<Map<String, Object>> rows = selectMaps(new QueryWrapperX<PmsWorkItemDO>()
@@ -433,6 +433,14 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
                 .eq(PmsWorkItemDO::getId, id));
     }
 
+    /**
+     * 更新工作项的生命周期状态，同时写入归档时间和回收时间；传 null 的时间会被清空
+     *
+     * @param id 工作项编号
+     * @param lifecycleStatus 生命周期状态
+     * @param archiveTime 归档时间
+     * @param recycleTime 移入回收站时间
+     */
     default void updateLifecycleStatusById(Long id, Integer lifecycleStatus, LocalDateTime archiveTime,
                                            LocalDateTime recycleTime) {
         update(null, new LambdaUpdateWrapper<PmsWorkItemDO>()

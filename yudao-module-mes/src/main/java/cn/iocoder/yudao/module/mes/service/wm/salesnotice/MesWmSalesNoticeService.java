@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesWmSalesNoticeService {
 
     /**
-     * 创建发货通知单
+     * 新增发货通知单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -26,7 +26,7 @@ public interface MesWmSalesNoticeService {
     Long createSalesNotice(@Valid MesWmSalesNoticeSaveReqVO createReqVO);
 
     /**
-     * 修改发货通知单
+     * 更新发货通知单
      *
      * @param updateReqVO 修改信息
      */
@@ -48,7 +48,7 @@ public interface MesWmSalesNoticeService {
     MesWmSalesNoticeDO validateSalesNoticeExists(Long id);
 
     /**
-     * 获得发货通知单
+     * 查询发货通知单
      *
      * @param id 编号
      * @return 发货通知单
@@ -56,7 +56,7 @@ public interface MesWmSalesNoticeService {
     MesWmSalesNoticeDO getSalesNotice(Long id);
 
     /**
-     * 获得发货通知单分页
+     * 查询发货通知单分页
      *
      * @param pageReqVO 分页参数
      * @return 发货通知单分页
@@ -71,7 +71,7 @@ public interface MesWmSalesNoticeService {
     void submitSalesNotice(Long id);
 
     /**
-     * 获得发货通知单列表
+     * 按编号查询发货通知单列表
      *
      * @param ids 编号列表
      * @return 发货通知单列表
@@ -79,7 +79,7 @@ public interface MesWmSalesNoticeService {
     List<MesWmSalesNoticeDO> getSalesNoticeList(Collection<Long> ids);
 
     /**
-     * 获得发货通知单 Map
+     * 查询指定编号的发货通知单 Map
      *
      * @param ids 编号列表
      * @return 发货通知单 Map

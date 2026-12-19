@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmTransferLineService {
 
     /**
-     * 创建转移单行
+     * 新增转移单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -34,7 +34,7 @@ public interface MesWmTransferLineService {
     void deleteTransferLine(Long id);
 
     /**
-     * 获得转移单行
+     * 查询转移单行
      *
      * @param id 编号
      * @return 转移单行
@@ -42,15 +42,15 @@ public interface MesWmTransferLineService {
     MesWmTransferLineDO getTransferLine(Long id);
 
     /**
-     * 根据转移单 ID 获取行列表
+     * 按转移单编号查询转移单行列表
      *
      * @param transferId 转移单 ID
-     * @return 行列表
+     * @return 转移单行列表
      */
     List<MesWmTransferLineDO> getTransferLineListByTransferId(Long transferId);
 
     /**
-     * 根据转移单 ID 删除行
+     * 按转移单编号删除转移单行
      *
      * @param transferId 转移单 ID
      */

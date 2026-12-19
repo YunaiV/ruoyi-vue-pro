@@ -31,7 +31,7 @@ public class IotOpcUaServerNodeSaveReqVO {
     @Pattern(regexp = "^[A-Za-z0-9_.-]+$", message = "浏览名称只能包含字母、数字、下划线、点和中划线")
     private String browseName;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

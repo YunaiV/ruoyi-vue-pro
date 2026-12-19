@@ -37,7 +37,6 @@ public class PmsWorkItemLabelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long labelId = labelService.createWorkItemLabel(createReqVO);
-
         // 断言
         PmsWorkItemLabelDO label = labelMapper.selectById(labelId);
         assertEquals("紧急", label.getName());
@@ -55,7 +54,6 @@ public class PmsWorkItemLabelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         labelService.updateWorkItemLabel(reqVO);
-
         // 断言
         assertEquals("普通", labelMapper.selectById(label.getId()).getName());
     }

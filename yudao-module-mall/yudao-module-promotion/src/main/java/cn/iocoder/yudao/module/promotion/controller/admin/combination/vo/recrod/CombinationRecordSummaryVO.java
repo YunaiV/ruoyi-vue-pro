@@ -7,13 +7,13 @@ import lombok.Data;
 @Data
 public class CombinationRecordSummaryVO {
 
-    @Schema(description = "所有拼团记录", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "参与拼团的用户数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long userCount;
 
-    @Schema(description = "成团记录", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "成团数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long successCount;
 
-    @Schema(description = "虚拟成团记录", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "虚拟成团数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long virtualGroupCount;
 
 }

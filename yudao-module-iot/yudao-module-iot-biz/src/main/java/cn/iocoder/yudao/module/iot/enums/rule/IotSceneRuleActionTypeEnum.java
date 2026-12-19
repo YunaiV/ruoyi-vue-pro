@@ -8,9 +8,7 @@ import lombok.RequiredArgsConstructor;
 import java.util.Arrays;
 
 /**
- * IoT 规则场景的触发类型枚举
- *
- * 设备触发，定时触发
+ * IoT 场景联动的执行动作类型枚举
  */
 @RequiredArgsConstructor
 @Getter
@@ -40,6 +38,9 @@ public enum IotSceneRuleActionTypeEnum implements ArrayValuable<Integer> {
 
     ;
 
+    /**
+     * 类型
+     */
     private final Integer type;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(IotSceneRuleActionTypeEnum::getType).toArray(Integer[]::new);

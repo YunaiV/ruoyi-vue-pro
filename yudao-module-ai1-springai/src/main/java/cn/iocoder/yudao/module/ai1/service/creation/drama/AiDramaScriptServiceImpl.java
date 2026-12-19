@@ -454,9 +454,9 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         // 1. 每场相同的部分
         String prefix = buildStoryboardSkillPrompt(project) + buildWorldbuildingPrompt(script);
         String style = getStyleName(project, script);
-        List<AiDramaCharacterDO> characters = assetService.getCharacterList(project.getId());
+        List<AiDramaCharacterDO> characters = assetService.getCharacterListByProjectId(project.getId());
         String locationNames = buildLocationNames(project.getId());
-        String propNames = joinNames(convertList(assetService.getPropList(project.getId()), AiDramaVisualAssetDO::getTitle));
+        String propNames = joinNames(convertList(assetService.getPropListByProjectId(project.getId()), AiDramaVisualAssetDO::getTitle));
         String outline = StrUtil.blankToDefault(StrUtil.trim(script.getOutline()), "无");
         int[] budgets = estimateSceneSeconds(scenes);
 
@@ -784,7 +784,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
      * 校验剧本的分镜没有镜头视频在生成中：拆分分镜会替换它们
      */
     private void validateStoryboardNotRunning(Long projectId, Long scriptId) {
-        List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardList(projectId);
+        List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardListByProjectId(projectId);
         if (CollUtil.contains(storyboards, storyboard ->
                 Objects.equals(storyboard.getScriptId(), scriptId) && AiDramaStatusEnum.isRunning(storyboard.getVideoStatus()))) {
             throw exception(DRAMA_TASK_RUNNING);
@@ -823,8 +823,8 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
             default: {
                 // 拆分分镜：技能在前；提供可用的资产名称（角色带可换的形象，场景带站位），便于按名称关联
                 return buildStoryboardSkillPrompt(project) + worldbuilding + StrUtil.format(GENERATE_STORYBOARDS_PROMPT, style,
-                        buildCharacterNames(assetService.getCharacterList(project.getId())), buildLocationNames(project.getId()),
-                        joinNames(convertList(assetService.getPropList(project.getId()), AiDramaVisualAssetDO::getTitle)),
+                        buildCharacterNames(assetService.getCharacterListByProjectId(project.getId())), buildLocationNames(project.getId()),
+                        joinNames(convertList(assetService.getPropListByProjectId(project.getId()), AiDramaVisualAssetDO::getTitle)),
                         script.getContent(), STORYBOARDS_JSON_FORMAT);
             }
         }
@@ -865,7 +865,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
      * 拼接场景名称：带可用站位
      */
     private String buildLocationNames(Long projectId) {
-        return joinNames(convertList(assetService.getLocationList(projectId), location -> location.getName()
+        return joinNames(convertList(assetService.getLocationListByProjectId(projectId), location -> location.getName()
                 + (CollUtil.isNotEmpty(location.getAvailableSlots()) ? "（站位：" + CollUtil.join(location.getAvailableSlots(), "、") + "）" : "")));
     }
 
@@ -878,7 +878,11 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
      * 获得剧本的分镜：按场次排序
      */
     private List<AiDramaStoryboardDO> getScriptStoryboardList(Long projectId, Long scriptId) {
+<<<<<<< HEAD
         return filterList(storyboardService.getStoryboardList(projectId), item -> Objects.equals(item.getScriptId(), scriptId));
+=======
+        return filterList(storyboardService.getStoryboardListByProjectId(projectId), item -> ObjUtil.equals(item.getScriptId(), scriptId));
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     }
 
     /**
@@ -887,11 +891,11 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     private String buildPanelText(AiDramaProjectDO project, AiDramaScriptDO script) {
         // 1. 资产名称：出场角色按形象找到角色
         List<AiDramaStoryboardDO> storyboards = getScriptStoryboardList(project.getId(), script.getId());
-        Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterList(project.getId()),
+        Map<Long, AiDramaCharacterDO> characterMap = convertMap(assetService.getCharacterListByProjectId(project.getId()),
                 AiDramaCharacterDO::getId);
         Map<Long, Long> appearanceCharacterMap = convertMap(assetService.getAppearanceListByCharacterIds(characterMap.keySet()),
                 AiDramaCharacterAppearanceDO::getId, AiDramaCharacterAppearanceDO::getCharacterId);
-        Map<Long, AiDramaLocationDO> locationMap = convertMap(assetService.getLocationList(project.getId()), AiDramaLocationDO::getId);
+        Map<Long, AiDramaLocationDO> locationMap = convertMap(assetService.getLocationListByProjectId(project.getId()), AiDramaLocationDO::getId);
 
         // 2. 逐个镜头拼接
         List<Map<String, Object>> panels = new ArrayList<>();
@@ -1022,7 +1026,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
      */
     private void saveAssetList(AiDramaProjectDO project, JsonNode root) {
         // 1. 角色：同时创建主形象
-        Set<String> characterNames = new HashSet<>(convertSet(assetService.getCharacterList(project.getId()),
+        Set<String> characterNames = new HashSet<>(convertSet(assetService.getCharacterListByProjectId(project.getId()),
                 AiDramaCharacterDO::getName));
         for (JsonNode node : root.path("characters")) {
             String name = StrUtil.trim(node.path("name").asText());
@@ -1038,7 +1042,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
                     .setVoiceDescription(textOrNull(node, "voiceDescription")));
         }
         // 2. 场景
-        Set<String> locationNames = new HashSet<>(convertSet(assetService.getLocationList(project.getId()),
+        Set<String> locationNames = new HashSet<>(convertSet(assetService.getLocationListByProjectId(project.getId()),
                 AiDramaLocationDO::getName));
         for (JsonNode node : root.path("locations")) {
             String name = StrUtil.trim(node.path("name").asText());
@@ -1052,7 +1056,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
                     .setImageUrls(new ArrayList<>()).setImageDescriptions(new ArrayList<>()));
         }
         // 3. 道具：出现的场次记在参考图中，分镜未单独指定道具时按它匹配
-        Set<String> propTitles = new HashSet<>(convertSet(assetService.getPropList(project.getId()),
+        Set<String> propTitles = new HashSet<>(convertSet(assetService.getPropListByProjectId(project.getId()),
                 AiDramaVisualAssetDO::getTitle));
         for (JsonNode node : root.path("props")) {
             String title = StrUtil.trim(node.path("title").asText());
@@ -1112,14 +1116,14 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         }
 
         // 2. 构建分镜：资产按名称关联
-        List<AiDramaCharacterDO> characters = assetService.getCharacterList(project.getId());
+        List<AiDramaCharacterDO> characters = assetService.getCharacterListByProjectId(project.getId());
         Map<String, AiDramaCharacterDO> characterMap = convertMap(characters, AiDramaCharacterDO::getName);
         Map<Long, List<AiDramaCharacterAppearanceDO>> appearanceMap = convertMultiMap(
                 assetService.getAppearanceListByCharacterIds(convertList(characters, AiDramaCharacterDO::getId)),
                 AiDramaCharacterAppearanceDO::getCharacterId);
-        Map<String, AiDramaLocationDO> locationMap = convertMap(assetService.getLocationList(project.getId()),
+        Map<String, AiDramaLocationDO> locationMap = convertMap(assetService.getLocationListByProjectId(project.getId()),
                 AiDramaLocationDO::getName);
-        Map<String, AiDramaVisualAssetDO> visualAssetMap = convertMap(assetService.getPropList(project.getId()),
+        Map<String, AiDramaVisualAssetDO> visualAssetMap = convertMap(assetService.getPropListByProjectId(project.getId()),
                 AiDramaVisualAssetDO::getTitle);
         List<AiDramaStoryboardPlanRespBO> storyboards = new ArrayList<>();
         int index = 0;

@@ -174,7 +174,7 @@ function handleBack() {
 
 /** 加载学生详情 */
 async function getDetail() {
-  if (props.id === undefined) return
+  if (props.id == null) return
   const id = parseId(props.id)
   if (!id) return handleBack()
   formData.value.id = id
@@ -198,7 +198,7 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id !== undefined && !formData.value.id) return
+  if (props.id != null && !formData.value.id) return
   // 校验表单
   const { valid } = await formRef.value.validate()
   if (!valid) return
@@ -264,15 +264,15 @@ onMounted(getDetail)
             title-width="180rpx"
             prop="birthday"
             is-link
-            :value="formData.birthday ? formatDateTime(formData.birthday) : ''"
+            :value="formatDateTime(formData.birthday)"
             placeholder="请选择出生日期"
             @click="birthdayVisible = true"
           />
           <wd-datetime-picker
             v-model:visible="birthdayVisible"
-            :model-value="formData.birthday || Date.now()"
+            :model-value="formData.birthday ?? ''"
             type="datetime"
-            @update:model-value="value => formData.birthday = value"
+            @update:model-value="formData.birthday = $event === '' ? undefined : $event"
           />
           <yd-form-picker
             v-model="formData.sex"
@@ -297,7 +297,7 @@ onMounted(getDetail)
             <yd-upload-img v-model="formData.avatar" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="附件" title-width="180rpx" prop="video">
-            <yd-upload-file v-model="formData.video" :limit="1" directory="infra/demo" />
+            <yd-upload-file v-model="formData.video" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="备注" title-width="180rpx" prop="memo">
             <wd-textarea
@@ -347,15 +347,15 @@ onMounted(getDetail)
             title="出生日期"
             title-width="180rpx"
             is-link
-            :value="item.birthday ? formatDateTime(item.birthday) : ''"
+            :value="formatDateTime(item.birthday)"
             placeholder="请选择出生日期"
             @click="subDateVisible[`studentContacts.${index}.birthday`] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible[`studentContacts.${index}.birthday`]"
-            :model-value="item.birthday || Date.now()"
+            :model-value="item.birthday ?? ''"
             type="datetime"
-            @update:model-value="value => item.birthday = value"
+            @update:model-value="item.birthday = $event === '' ? undefined : $event"
           />
           <yd-form-picker
             v-model="item.sex"
@@ -379,7 +379,7 @@ onMounted(getDetail)
             <yd-upload-img v-model="item.avatar" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="附件" title-width="180rpx">
-            <yd-upload-file v-model="item.video" :limit="1" directory="infra/demo" />
+            <yd-upload-file v-model="item.video" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="备注" title-width="180rpx">
             <wd-textarea
@@ -425,15 +425,15 @@ onMounted(getDetail)
             title="出生日期"
             title-width="180rpx"
             is-link
-            :value="studentTeacher.birthday ? formatDateTime(studentTeacher.birthday) : ''"
+            :value="formatDateTime(studentTeacher.birthday)"
             placeholder="请选择出生日期"
             @click="subDateVisible['studentTeacher.birthday'] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible['studentTeacher.birthday']"
-            :model-value="studentTeacher.birthday || Date.now()"
+            :model-value="studentTeacher.birthday ?? ''"
             type="datetime"
-            @update:model-value="value => studentTeacher.birthday = value"
+            @update:model-value="studentTeacher.birthday = $event === '' ? undefined : $event"
           />
           <yd-form-picker
             v-model="studentTeacher.sex"
@@ -457,7 +457,7 @@ onMounted(getDetail)
             <yd-upload-img v-model="studentTeacher.avatar" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="附件" title-width="180rpx">
-            <yd-upload-file v-model="studentTeacher.video" :limit="1" directory="infra/demo" />
+            <yd-upload-file v-model="studentTeacher.video" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="备注" title-width="180rpx">
             <wd-textarea

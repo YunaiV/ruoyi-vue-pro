@@ -28,7 +28,7 @@ import java.time.LocalDateTime;
 public class CrmReceivableDO extends BaseDO {
 
     /**
-     * ID
+     * 编号
      */
     @TableId
     private Long id;
@@ -70,7 +70,7 @@ public class CrmReceivableDO extends BaseDO {
      */
     private Integer returnType;
     /**
-     * 计划回款金额，单位：元
+     * 回款金额，单位：元
      */
     private BigDecimal price;
     /**

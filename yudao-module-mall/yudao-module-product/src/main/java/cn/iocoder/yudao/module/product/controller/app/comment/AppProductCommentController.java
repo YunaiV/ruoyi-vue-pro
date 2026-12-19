@@ -31,11 +31,11 @@ public class AppProductCommentController {
     private ProductCommentService productCommentService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得商品评价分页")
+    @Operation(summary = "查询商品评价分页")
     @PermitAll
-    public CommonResult<PageResult<AppProductCommentRespVO>> getCommentPage(@Valid AppCommentPageReqVO pageVO) {
+    public CommonResult<PageResult<AppProductCommentRespVO>> getCommentPage(@Valid AppCommentPageReqVO pageReqVO) {
         // 查询评论分页
-        PageResult<ProductCommentDO> pageResult = productCommentService.getCommentPage(pageVO, Boolean.TRUE);
+        PageResult<ProductCommentDO> pageResult = productCommentService.getCommentPage(pageReqVO, Boolean.TRUE);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }

@@ -14,10 +14,10 @@ public class MesQcTemplatePageReqVO extends PageParam {
     @Schema(description = "方案名称", example = "出货检验")
     private String name;
 
-    @Schema(description = "检测种类", example = "1")
+    @Schema(description = "检测种类，参见 MesQcTypeEnum 枚举", example = "1")
     private Integer type;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

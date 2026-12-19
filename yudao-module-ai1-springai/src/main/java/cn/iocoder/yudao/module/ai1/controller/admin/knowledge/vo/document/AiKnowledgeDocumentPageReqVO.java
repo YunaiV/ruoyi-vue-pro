@@ -18,7 +18,7 @@ public class AiKnowledgeDocumentPageReqVO extends PageParam {
     @Schema(description = "文档名称", example = "Java 开发手册")
     private String name;
 
-    @Schema(description = "处理状态：0 待处理、1 解析中、2 处理中、3 处理完成、4 处理失败", example = "3")
+    @Schema(description = "处理状态，参见 AiKnowledgeProcessStatusEnum 枚举", example = "3")
     @InEnum(AiKnowledgeProcessStatusEnum.class)
     private Integer processStatus;
 

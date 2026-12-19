@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * 会话回复的 AgentScope 中间件：把平台的回合规则接入 ReActAgent 的工具执行阶段与模型请求阶段
+ * 会话回复的 AgentScope 中间件：把平台的回合规则接入 HarnessAgent（内部的 ReActAgent 循环）的工具执行阶段与模型请求阶段
  *
  * 1. 工具抛出未处理的异常：{@link cn.iocoder.yudao.module.ai1.tool.AiToolCallbackRecorder} 把它记到
  *    {@link AiToolContext#getFatalError()}，本批工具结束后以该异常终止本轮，整条回复按失败收尾，不再请求模型

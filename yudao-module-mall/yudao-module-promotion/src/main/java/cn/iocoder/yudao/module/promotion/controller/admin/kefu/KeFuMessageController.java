@@ -57,11 +57,11 @@ public class KeFuMessageController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得客服消息列表")
+    @Operation(summary = "查询客服消息列表")
     @PreAuthorize("@ss.hasPermission('promotion:kefu-message:query')")
-    public CommonResult<List<KeFuMessageRespVO>> getKeFuMessageList(@Valid KeFuMessageListReqVO pageReqVO) {
+    public CommonResult<List<KeFuMessageRespVO>> getKeFuMessageList(@Valid KeFuMessageListReqVO listReqVO) {
         // 获得数据
-        List<KeFuMessageDO> list = messageService.getKeFuMessageList(pageReqVO);
+        List<KeFuMessageDO> list = messageService.getKeFuMessageList(listReqVO);
 
         // 拼接数据
         List<KeFuMessageRespVO> result = BeanUtils.toBean(list, KeFuMessageRespVO.class);

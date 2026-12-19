@@ -36,14 +36,14 @@ public class PmsWorkItemLabelController {
     private PmsWorkItemLabelService labelService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建工作项标签")
+    @Operation(summary = "新增工作项标签")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Long> createWorkItemLabel(@Valid @RequestBody PmsWorkItemLabelSaveReqVO saveReqVO) {
         return success(labelService.createWorkItemLabel(saveReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改工作项标签")
+    @Operation(summary = "更新工作项标签")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Boolean> updateWorkItemLabel(@Valid @RequestBody PmsWorkItemLabelSaveReqVO saveReqVO) {
         labelService.updateWorkItemLabel(saveReqVO);
@@ -60,7 +60,8 @@ public class PmsWorkItemLabelController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得工作项标签列表")
+    @Operation(summary = "查询工作项标签列表")
+    @Parameter(name = "name", description = "标签名称，模糊匹配", example = "紧急")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<List<PmsWorkItemLabelRespVO>> getWorkItemLabelList(
             @RequestParam(value = "name", required = false) String name) {

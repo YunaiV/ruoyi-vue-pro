@@ -52,6 +52,9 @@ public interface AjReportMapper extends BaseMapperX<AjReportDO> {
                 .orderByDesc(AjReportDO::getId));
     }
 
+    /**
+     * 按编号查元数据，带类型条件：除 content 以外的全部列，见 {@link #META_EXCLUDE_PROPERTIES}
+     */
     default AjReportDO selectMetaById(Long id, Collection<String> types) {
         return selectOne(metaQuery(new LambdaQueryWrapperX<AjReportDO>()).eq(AjReportDO::getId, id).in(AjReportDO::getType, types));
     }

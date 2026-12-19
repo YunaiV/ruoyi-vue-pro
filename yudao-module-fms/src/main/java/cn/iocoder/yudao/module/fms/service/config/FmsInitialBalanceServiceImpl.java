@@ -685,7 +685,7 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     }
 
     /**
-     * 获得科目启用的辅助核算类别 Map，类别不属于当前账套时抛出业务异常
+     * 查询科目启用的辅助核算类别 Map，类别不属于当前账套时抛出业务异常
      */
     private Map<Long, FmsAuxiliaryTypeDO> getAuxiliaryTypeMap(
             Long accountSetId, List<FmsSubjectDO> subjects) {

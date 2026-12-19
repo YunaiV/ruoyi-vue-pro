@@ -38,21 +38,21 @@ public class FmsClosingSchemeController {
     private FmsClosingSchemeService closingSchemeService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得结账方案列表")
+    @Operation(summary = "查询结账方案列表")
     @PreAuthorize("@ss.hasPermission('fms:closing:query')")
     public CommonResult<List<FmsClosingSchemeRespVO>> getClosingSchemeList(@Valid FmsClosingQueryReqVO queryReqVO) {
         return success(closingSchemeService.getClosingSchemeList(queryReqVO, getLoginUserId()));
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建结账方案")
+    @Operation(summary = "新增结账方案")
     @PreAuthorize("@ss.hasPermission('fms:closing:update')")
     public CommonResult<Long> createClosingScheme(@Valid @RequestBody FmsClosingSchemeSaveReqVO createReqVO) {
         return success(closingSchemeService.createClosingScheme(createReqVO, getLoginUserId()));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改结账方案")
+    @Operation(summary = "更新结账方案")
     @PreAuthorize("@ss.hasPermission('fms:closing:update')")
     public CommonResult<Boolean> updateClosingScheme(@Valid @RequestBody FmsClosingSchemeSaveReqVO updateReqVO) {
         closingSchemeService.updateClosingScheme(updateReqVO, getLoginUserId());
@@ -67,7 +67,7 @@ public class FmsClosingSchemeController {
     }
 
     @PutMapping("/update-special-settings")
-    @Operation(summary = "保存专用结转设置")
+    @Operation(summary = "更新专用结转设置")
     @PreAuthorize("@ss.hasPermission('fms:closing:update')")
     public CommonResult<Boolean> updateSpecialClosingSettings(@Valid @RequestBody FmsSpecialClosingSettingsSaveReqVO updateReqVO) {
         closingSchemeService.updateSpecialClosingSettings(updateReqVO, getLoginUserId());

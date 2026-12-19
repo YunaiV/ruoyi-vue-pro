@@ -11,6 +11,8 @@ public interface ExpressClientFactory {
 
     /**
      * 获取默认的快递客户端
+     *
+     * @return 快递客户端
      */
     ExpressClient getDefaultExpressClient();
 
@@ -18,6 +20,7 @@ public interface ExpressClientFactory {
      * 通过枚举获取快递客户端，如果不存在，就创建一个对应快递客户端
      *
      * @param clientEnum 快递客户端枚举
+     * @return 快递客户端
      */
     ExpressClient getOrCreateExpressClient(ExpressClientEnum clientEnum);
 

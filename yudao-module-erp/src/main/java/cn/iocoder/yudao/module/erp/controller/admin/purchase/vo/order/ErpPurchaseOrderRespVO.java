@@ -23,7 +23,7 @@ public class ErpPurchaseOrderRespVO {
     @ExcelProperty("采购单编号")
     private String no;
 
-    @Schema(description = "采购状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "采购状态，参见 ErpAuditStatus 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty("采购状态")
     private Integer status;
 
@@ -92,7 +92,7 @@ public class ErpPurchaseOrderRespVO {
     @Schema(description = "采购入库数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
     private BigDecimal inCount;
 
-    // ========== 采购退货（出库）） ==========
+    // ========== 采购退货（出库） ==========
 
     @Schema(description = "采购退货数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
     private BigDecimal returnCount;
@@ -130,7 +130,7 @@ public class ErpPurchaseOrderRespVO {
         @Schema(description = "采购入库数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
         private BigDecimal inCount;
 
-        // ========== 采购退货（入库）） ==========
+        // ========== 采购退货（出库） ==========
 
         @Schema(description = "采购退货数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
         private BigDecimal returnCount;

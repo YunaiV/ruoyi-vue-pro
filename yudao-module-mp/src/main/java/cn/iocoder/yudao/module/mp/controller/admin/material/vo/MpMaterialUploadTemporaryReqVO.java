@@ -16,7 +16,7 @@ public class MpMaterialUploadTemporaryReqVO {
     @NotNull(message = "公众号账号的编号不能为空")
     private Long accountId;
 
-    @Schema(description = "文件类型 参见 WxConsts.MediaFileType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "image")
+    @Schema(description = "文件类型，参见 WxConsts.MediaFileType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "image")
     @NotEmpty(message = "文件类型不能为空")
     private String type;
 

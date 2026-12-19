@@ -244,7 +244,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
     public void testClosePeriod_voucherNumberDiscontinuous() {
         // mock 数据
         mockClosePeriodChecks();
-        when(voucherService.getVoucherListByPeriod(eq(1L), any(), any())).thenReturn(java.util.Arrays.asList(
+        when(voucherService.getVoucherListByPeriod(eq(1L), any(), any())).thenReturn(Arrays.asList(
                 new FmsVoucherDO().setVoucherWordId(1L).setVoucherNumber(1),
                 new FmsVoucherDO().setVoucherWordId(1L).setVoucherNumber(3)));
 

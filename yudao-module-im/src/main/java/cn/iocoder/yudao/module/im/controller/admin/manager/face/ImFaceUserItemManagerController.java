@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.im.controller.admin.manager.face;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.im.controller.admin.manager.face.vo.useritem.ImFaceUserItemManagerPageReqVO;
 import cn.iocoder.yudao.module.im.controller.admin.manager.face.vo.useritem.ImFaceUserItemManagerRespVO;
@@ -17,12 +17,16 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+<<<<<<< HEAD
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import java.util.List;
+=======
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - IM 用户表情")
 @RestController
@@ -36,23 +40,16 @@ public class ImFaceUserItemManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得用户表情分页")
+    @Operation(summary = "查询用户表情分页")
     @PreAuthorize("@ss.hasPermission('im:manager:face-user-item:query')")
     public CommonResult<PageResult<ImFaceUserItemManagerRespVO>> getFaceUserItemPage(
             @Valid ImFaceUserItemManagerPageReqVO pageReqVO) {
         PageResult<ImFaceUserItemDO> pageResult = faceUserItemService.getFaceUserItemPage(pageReqVO);
         // 关联回填用户昵称
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
-                CollectionUtils.convertSet(pageResult.getList(), ImFaceUserItemDO::getUserId));
-        List<ImFaceUserItemManagerRespVO> voList = CollectionUtils.convertList(pageResult.getList(), item -> {
-            ImFaceUserItemManagerRespVO vo = BeanUtils.toBean(item, ImFaceUserItemManagerRespVO.class);
-            AdminUserRespDTO user = userMap.get(item.getUserId());
-            if (user != null) {
-                vo.setUserNickname(user.getNickname());
-            }
-            return vo;
-        });
-        return success(new PageResult<>(voList, pageResult.getTotal()));
+                convertSet(pageResult.getList(), ImFaceUserItemDO::getUserId));
+        return success(BeanUtils.toBean(pageResult, ImFaceUserItemManagerRespVO.class, vo ->
+                MapUtils.findAndThen(userMap, vo.getUserId(), user -> vo.setUserNickname(user.getNickname()))));
     }
 
     @DeleteMapping("/delete")

@@ -8,23 +8,23 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 优惠劵 API 接口
+ * 优惠券 API 接口
  *
  * @author 芋道源码
  */
 public interface CouponApi {
 
     /**
-     * 获得用户的优惠劵列表
+     * 查询指定用户和状态的优惠券列表
      *
      * @param userId 用户编号
-     * @param status 优惠劵状态
-     * @return 优惠劵列表
+     * @param status 优惠券状态
+     * @return 优惠券列表
      */
     List<CouponRespDTO> getCouponListByUserId(Long userId, Integer status);
 
     /**
-     * 使用优惠劵
+     * 使用优惠券
      *
      * @param useReqDTO 使用请求
      */
@@ -40,14 +40,14 @@ public interface CouponApi {
     /**
      * 【管理员】给指定用户批量发送优惠券
      *
-     * @param giveCoupons  key: 优惠劵模版编号，value：对应的数量
+     * @param giveCoupons key: 优惠券模板编号，value：对应的数量
      * @param userId      用户编号
      * @return 优惠券编号列表
      */
     List<Long> takeCouponsByAdmin(Map<Long, Integer> giveCoupons, Long userId);
 
     /**
-     * 【管理员】作废指定用户的指定优惠劵
+     * 【管理员】作废指定用户的指定优惠券
      *
      * @param giveCouponIds  赠送的优惠券编号
      * @param userId         用户编号

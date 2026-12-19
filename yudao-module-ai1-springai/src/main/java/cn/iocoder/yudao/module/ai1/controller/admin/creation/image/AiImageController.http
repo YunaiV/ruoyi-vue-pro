@@ -53,12 +53,12 @@ tenant-id: {{adminTenentId}}
   "prompt": "一只猫在雨后的小巷"
 }
 
-### 获取【我的】绘图分页
+### 查询【我的】绘图分页
 GET {{baseUrl}}/ai1/image/my-page?pageNo=1&pageSize=10
 Authorization: {{token}}
 tenant-id: {{adminTenentId}}
 
-### 获取图片市场分页
+### 查询图片市场分页
 GET {{baseUrl}}/ai1/image/market-page?pageNo=1&pageSize=10
 Authorization: {{token}}
 tenant-id: {{adminTenentId}}

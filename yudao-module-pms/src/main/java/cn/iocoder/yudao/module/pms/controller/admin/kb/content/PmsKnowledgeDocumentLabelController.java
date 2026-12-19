@@ -56,7 +56,7 @@ public class PmsKnowledgeDocumentLabelController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建文档标签")
+    @Operation(summary = "新增文档标签")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Long> createDocumentLabel(
             @Valid @RequestBody PmsKnowledgeDocumentLabelSaveReqVO saveReqVO) {
@@ -64,7 +64,7 @@ public class PmsKnowledgeDocumentLabelController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改文档标签")
+    @Operation(summary = "更新文档标签")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Boolean> updateDocumentLabel(
             @Valid @RequestBody PmsKnowledgeDocumentLabelSaveReqVO saveReqVO) {
@@ -82,7 +82,7 @@ public class PmsKnowledgeDocumentLabelController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得文档标签详情")
+    @Operation(summary = "查询文档标签")
     @Parameter(name = "id", description = "文档标签编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeDocumentLabelRespVO> getDocumentLabel(@RequestParam("id") Long id) {
@@ -91,7 +91,7 @@ public class PmsKnowledgeDocumentLabelController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得文档标签列表")
+    @Operation(summary = "查询文档标签列表")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<List<PmsKnowledgeDocumentLabelRespVO>> getDocumentLabelList() {
         return success(BeanUtils.toBean(documentLabelService.getDocumentLabelList(),
@@ -99,7 +99,7 @@ public class PmsKnowledgeDocumentLabelController {
     }
 
     @GetMapping("/document-page")
-    @Operation(summary = "获得指定标签的文档分页")
+    @Operation(summary = "查询指定标签的文档分页")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PageResult<PmsKnowledgeDocumentRespVO>> getDocumentPageByLabel(
             @Valid PmsKnowledgeDocumentLabelPageReqVO pageReqVO) {
@@ -108,7 +108,7 @@ public class PmsKnowledgeDocumentLabelController {
         return success(new PageResult<>(buildDocumentRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<PmsKnowledgeDocumentRespVO> buildDocumentRespVOList(List<PmsKnowledgeDocumentDO> documents) {
         if (CollUtil.isEmpty(documents)) {

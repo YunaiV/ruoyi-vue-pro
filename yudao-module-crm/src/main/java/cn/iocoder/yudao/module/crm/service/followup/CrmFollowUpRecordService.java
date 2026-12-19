@@ -18,22 +18,26 @@ import java.util.List;
 public interface CrmFollowUpRecordService {
 
     /**
-     * 创建跟进记录 (数据权限基于 bizType、 bizId)
+     * 新增跟进记录
      *
-     * @param createReqVO 创建信息
+     * 数据权限：基于 bizType、bizId
+     *
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createFollowUpRecord(@Valid CrmFollowUpRecordSaveReqVO createReqVO);
 
     /**
-     * 批量创建跟进记录
+     * 批量新增跟进记录
      *
      * @param list 请求
      */
     void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> list);
 
     /**
-     * 删除跟进记录 (数据权限基于 bizType、 bizId)
+     * 删除跟进记录
+     *
+     * 数据权限：基于 bizType、bizId
      *
      * @param id     编号
      * @param userId 用户编号
@@ -41,7 +45,7 @@ public interface CrmFollowUpRecordService {
     void deleteFollowUpRecord(Long id, Long userId);
 
     /**
-     * 删除跟进
+     * 删除指定数据的跟进记录
      *
      * @param bizType 模块类型
      * @param bizId   模块数据编号
@@ -49,7 +53,7 @@ public interface CrmFollowUpRecordService {
     void deleteFollowUpRecordByBiz(Integer bizType, Long bizId);
 
     /**
-     * 获得跟进记录
+     * 查询跟进记录
      *
      * @param id 编号
      * @return 跟进记录
@@ -57,7 +61,9 @@ public interface CrmFollowUpRecordService {
     CrmFollowUpRecordDO getFollowUpRecord(Long id);
 
     /**
-     * 获得跟进记录分页 (数据权限基于 bizType、 bizId)
+     * 查询跟进记录分页
+     *
+     * 数据权限：基于 bizType、bizId
      *
      * @param pageReqVO 分页查询
      * @return 跟进记录分页
@@ -65,11 +71,11 @@ public interface CrmFollowUpRecordService {
     PageResult<CrmFollowUpRecordDO> getFollowUpRecordPage(CrmFollowUpRecordPageReqVO pageReqVO);
 
     /**
-     * 获取跟进记录
+     * 查询指定数据的跟进记录列表
      *
      * @param bizType 模块类型
      * @param bizIds  模块数据编号
-     * @return 跟进列表
+     * @return 跟进记录列表
      */
     List<CrmFollowUpRecordDO> getFollowUpRecordListByBiz(Integer bizType, Collection<Long> bizIds);
 

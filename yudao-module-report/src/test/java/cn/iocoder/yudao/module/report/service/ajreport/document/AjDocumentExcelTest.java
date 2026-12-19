@@ -2768,7 +2768,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
 
     // ========== 匿名 Excel 分享的跨层链路 ==========
 
-    // DONE @AI：融合到 AjDocumentServiceImpl Test 里。不要单独；（原 AjShareExcelChainIntegrationTest，并入为本类的 @Nested ShareChainIntegrationTest）
     /**
      * 匿名 Excel 分享的跨层集成测试：{@link AjShareAccessController} → {@link AjShareAccessServiceImpl}（令牌）→
      * {@link AjDocumentServiceImpl}（展开）→ {@link AjDataSetServiceImpl}（JS 参数校验、参数替换）→ 真实 {@link AjJdbcManager}

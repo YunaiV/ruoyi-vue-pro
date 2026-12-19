@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance;
 
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleBaseVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.process.BpmProcessDefinitionRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRespVO;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -76,7 +76,7 @@ public class BpmApprovalDetailRespVO {
         private List<Long> candidateUserIds;
 
         @Schema(description = "候选人用户列表")
-        private List<UserSimpleBaseVO> candidateUsers; // 只包含未生成 ApprovalTaskInfo 的用户列表
+        private List<UserSimpleRespVO> candidateUsers; // 只包含未生成 ApprovalTaskInfo 的用户列表
 
         @Schema(description = "流程编号", example = "8761d8e0-0922-11f0-bd37-00ff1db677bf")
         private String processInstanceId; // 当且仅当，该节点是子流程节点时，才会有值（CallActivity 的 calledProcessInstanceId 字段）
@@ -95,14 +95,14 @@ public class BpmApprovalDetailRespVO {
         private Long owner;
 
         @Schema(description = "任务所属人", example = "1024")
-        private UserSimpleBaseVO ownerUser;
+        private UserSimpleRespVO ownerUser;
 
         @Schema(description = "任务分配人编号", requiredMode = Schema.RequiredMode.NOT_REQUIRED, example = "2048")
         @JsonIgnore // 不返回，只是方便后续读取，赋值给 assigneeUser
         private Long assignee;
 
         @Schema(description = "任务分配人", example = "2048")
-        private UserSimpleBaseVO assigneeUser;
+        private UserSimpleRespVO assigneeUser;
 
         @Schema(description = "退回修改的目标节点编号")
         private String revisionTargetNode;
@@ -114,7 +114,7 @@ public class BpmApprovalDetailRespVO {
         private Long revisionAssignee;
 
         @Schema(description = "退回修改的处理人")
-        private UserSimpleBaseVO revisionAssigneeUser;
+        private UserSimpleRespVO revisionAssigneeUser;
 
         @Schema(description = "任务状态，参见 BpmTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer status;

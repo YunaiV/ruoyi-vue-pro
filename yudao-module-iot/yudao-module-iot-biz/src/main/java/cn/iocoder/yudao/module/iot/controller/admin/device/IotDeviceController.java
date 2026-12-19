@@ -45,7 +45,7 @@ public class IotDeviceController {
     private IotProductService productService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备")
+    @Operation(summary = "新增设备")
     @PreAuthorize("@ss.hasPermission('iot:device:create')")
     public CommonResult<Long> createDevice(@Valid @RequestBody IotDeviceSaveReqVO createReqVO) {
         return success(deviceService.createDevice(createReqVO));
@@ -77,7 +77,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/sub-device-list")
-    @Operation(summary = "获取网关的子设备列表")
+    @Operation(summary = "查询网关的子设备列表")
     @Parameter(name = "gatewayId", description = "网关设备编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<List<IotDeviceRespVO>> getSubDeviceList(@RequestParam("gatewayId") Long gatewayId) {
@@ -97,7 +97,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/unbound-sub-device-page")
-    @Operation(summary = "获取未绑定网关的子设备分页")
+    @Operation(summary = "查询未绑定网关的子设备分页")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<PageResult<IotDeviceRespVO>> getUnboundSubDevicePage(@Valid IotDevicePageReqVO pageReqVO) {
         PageResult<IotDeviceDO> pageResult = deviceService.getUnboundSubDevicePage(pageReqVO);
@@ -121,7 +121,7 @@ public class IotDeviceController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除单个设备")
+    @Operation(summary = "删除设备")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('iot:device:delete')")
     public CommonResult<Boolean> deleteDevice(@RequestParam("id") Long id) {
@@ -130,7 +130,7 @@ public class IotDeviceController {
     }
 
     @DeleteMapping("/delete-list")
-    @Operation(summary = "删除多个设备")
+    @Operation(summary = "批量删除设备")
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('iot:device:delete')")
     public CommonResult<Boolean> deleteDeviceList(@RequestParam("ids") Collection<Long> ids) {
@@ -139,7 +139,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备")
+    @Operation(summary = "查询设备")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<IotDeviceRespVO> getDevice(@RequestParam("id") Long id) {
@@ -148,7 +148,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备分页")
+    @Operation(summary = "查询设备分页")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<PageResult<IotDeviceRespVO>> getDevicePage(@Valid IotDevicePageReqVO pageReqVO) {
         PageResult<IotDeviceDO> pageResult = deviceService.getDevicePage(pageReqVO);
@@ -169,7 +169,7 @@ public class IotDeviceController {
     }
 
     @GetMapping({"/count", "/get-count"})
-    @Operation(summary = "获得设备数量")
+    @Operation(summary = "查询设备数量")
     @Parameter(name = "productId", description = "产品编号", example = "1")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<Long> getDeviceCount(@RequestParam("productId") Long productId) {
@@ -177,7 +177,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获取设备的精简信息列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询设备精简列表", description = "主要用于前端的下拉选项")
     @Parameters({
             @Parameter(name = "deviceType", description = "设备类型", example = "1"),
             @Parameter(name = "productId", description = "产品编号", example = "1024")
@@ -192,7 +192,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/location-list")
-    @Operation(summary = "获取设备位置列表", description = "获取有经纬度信息的设备列表，用于地图展示")
+    @Operation(summary = "查询设备位置列表", description = "获取有经纬度信息的设备列表，用于地图展示")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<List<IotDeviceRespVO>> getDeviceLocationList() {
         // 1. 获取有位置信息的设备列表
@@ -223,7 +223,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得导入设备模板")
+    @Operation(summary = "下载设备导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导出 demo
         List<IotDeviceImportExcelVO> list = Arrays.asList(
@@ -236,7 +236,7 @@ public class IotDeviceController {
     }
 
     @GetMapping("/get-auth-info")
-    @Operation(summary = "获得设备连接信息")
+    @Operation(summary = "查询设备连接信息")
     @PreAuthorize("@ss.hasPermission('iot:device:auth-info')")
     public CommonResult<IotDeviceAuthInfoRespVO> getDeviceAuthInfo(@RequestParam("id") Long id) {
         return success(deviceService.getDeviceAuthInfo(id));
@@ -244,7 +244,7 @@ public class IotDeviceController {
 
     // TODO @haohao：可以使用 @RequestParam("productKey") String productKey, @RequestParam("deviceNames") List<String> deviceNames 来接收哇？
     @GetMapping("/list-by-product-key-and-names")
-    @Operation(summary = "通过产品标识和设备名称列表获取设备")
+    @Operation(summary = "按产品标识和设备名称查询设备列表")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<List<IotDeviceRespVO>> getDevicesByProductKeyAndNames(@Valid IotDeviceByProductKeyAndNamesReqVO reqVO) {
         List<IotDeviceDO> devices = deviceService.getDeviceListByProductKeyAndNames(reqVO.getProductKey(), reqVO.getDeviceNames());

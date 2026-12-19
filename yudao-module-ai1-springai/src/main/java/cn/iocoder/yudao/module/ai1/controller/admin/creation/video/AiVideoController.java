@@ -56,21 +56,31 @@ public class AiVideoController {
     // ================ 我的作品、公开作品 ================
 
     @GetMapping("/my-page")
+<<<<<<< HEAD
     @Operation(summary = "获得【我的】视频分页")
     public CommonResult<PageResult<AiVideoRespVO>> getVideoMyPage(@Valid AiVideoMyPageReqVO pageReqVO) {
+=======
+    @Operation(summary = "查询【我的】视频分页")
+    public CommonResult<PageResult<AiVideoRespVO>> getVideoMyPage(@Validated AiVideoMyPageReqVO pageReqVO) {
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiVideoDO> pageResult = videoService.getVideoMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), false), pageResult.getTotal()));
     }
 
     @GetMapping("/market-page")
+<<<<<<< HEAD
     @Operation(summary = "获得视频市场分页", description = "同租户已公开、已完成的视频")
     public CommonResult<PageResult<AiVideoRespVO>> getVideoMarketPage(@Valid AiVideoPublicPageReqVO pageReqVO) {
+=======
+    @Operation(summary = "查询视频市场分页", description = "同租户已公开、已完成的视频")
+    public CommonResult<PageResult<AiVideoRespVO>> getVideoMarketPage(@Validated AiVideoPublicPageReqVO pageReqVO) {
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiVideoDO> pageResult = videoService.getVideoPublicPage(pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), false), pageResult.getTotal()));
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得视频详情", description = "本人的视频，或已公开、已完成的视频")
+    @Operation(summary = "查询视频详情", description = "本人的视频，或已公开、已完成的视频")
     @Parameter(name = "id", required = true, description = "视频编号", example = "1024")
     public CommonResult<AiVideoRespVO> getVideoDetail(@RequestParam("id") Long id) {
         AiVideoDO video = videoService.getVideoDetail(id, getLoginUserId());
@@ -88,7 +98,7 @@ public class AiVideoController {
     // ================ 视频生成管理 ================
 
     @GetMapping("/page")
-    @Operation(summary = "获得视频分页")
+    @Operation(summary = "查询视频分页")
     @PreAuthorize("@ss.hasPermission('ai1:video:query')")
     public CommonResult<PageResult<AiVideoRespVO>> getVideoPage(@Valid AiVideoPageReqVO pageReqVO) {
         PageResult<AiVideoDO> pageResult = videoService.getVideoPage(pageReqVO);
@@ -96,7 +106,7 @@ public class AiVideoController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得视频")
+    @Operation(summary = "查询视频")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:video:query')")
     public CommonResult<AiVideoRespVO> getVideo(@RequestParam("id") Long id) {

@@ -16,7 +16,7 @@ import java.util.List;
 public interface ProductCategoryService {
 
     /**
-     * 创建商品分类
+     * 新增商品分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface ProductCategoryService {
     void deleteCategory(Long id);
 
     /**
-     * 获得商品分类
+     * 查询商品分类
      *
      * @param id 编号
      * @return 商品分类
@@ -46,14 +46,14 @@ public interface ProductCategoryService {
     ProductCategoryDO getCategory(Long id);
 
     /**
-     * 校验商品分类
+     * 校验商品分类是否有效：存在且未禁用
      *
      * @param id 分类编号
      */
     void validateCategory(Long id);
 
     /**
-     * 获得商品分类的层级
+     * 查询商品分类的层级
      *
      * @param id 编号
      * @return 商品分类的层级
@@ -61,7 +61,7 @@ public interface ProductCategoryService {
     Integer getCategoryLevel(Long id);
 
     /**
-     * 获得商品分类列表
+     * 查询商品分类列表
      *
      * @param listReqVO 查询条件
      * @return 商品分类列表
@@ -69,14 +69,14 @@ public interface ProductCategoryService {
     List<ProductCategoryDO> getCategoryList(ProductCategoryListReqVO listReqVO);
 
     /**
-     * 获得开启状态的商品分类列表
+     * 查询开启状态的商品分类列表
      *
      * @return 商品分类列表
      */
     List<ProductCategoryDO> getEnableCategoryList();
 
     /**
-     * 获得开启状态的商品分类列表，指定编号
+     * 查询指定编号中开启状态的商品分类列表
      *
      * @param ids 商品分类编号数组
      * @return 商品分类列表

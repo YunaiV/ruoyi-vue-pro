@@ -17,7 +17,7 @@ public class MesProAndonConfigSaveReqVO {
     @NotEmpty(message = "呼叫原因不能为空")
     private String reason;
 
-    @Schema(description = "级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "级别，参见 MesProAndonLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "级别不能为空")
     private Integer level;
 

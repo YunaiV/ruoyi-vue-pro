@@ -16,7 +16,7 @@ import javax.validation.Valid;
 public interface MesDvRepairService {
 
     /**
-     * 创建维修工单
+     * 新增维修工单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -46,7 +46,7 @@ public interface MesDvRepairService {
     MesDvRepairDO validateRepairExists(Long id);
 
     /**
-     * 获得指定设备的维修工单数量
+     * 查询指定设备的维修工单数量
      *
      * @param machineryId 设备编号
      * @return 维修工单数量
@@ -54,7 +54,7 @@ public interface MesDvRepairService {
     Long getRepairCountByMachineryId(Long machineryId);
 
     /**
-     * 获得维修工单
+     * 查询维修工单
      *
      * @param id 编号
      * @return 维修工单
@@ -62,7 +62,7 @@ public interface MesDvRepairService {
     MesDvRepairDO getRepair(Long id);
 
     /**
-     * 获得维修工单分页
+     * 查询维修工单分页
      *
      * @param pageReqVO 分页查询
      * @return 维修工单分页

@@ -187,6 +187,12 @@ public class AiImageServiceImpl implements AiImageService {
         return image.getId();
     }
 
+    /**
+     * 异步执行绘图：调用 Spring AI 的 ImageModel 生成，转存到文件服务后更新为成功；异常时更新为失败
+     *
+     * @param image 绘图记录
+     * @param imageModel 图片模型
+     */
     @Async
     public void executeDrawImage(AiImageDO image, ImageModel imageModel) {
         try {
@@ -214,6 +220,12 @@ public class AiImageServiceImpl implements AiImageService {
         }
     }
 
+    /**
+     * 异步执行 Seedream 绘图：调用火山方舟生成，转存到文件服务后更新为成功；返回错误、结果为空或转存失败时更新为失败
+     *
+     * @param image 绘图记录
+     * @param arkService 火山方舟客户端
+     */
     @Async
     public void executeSeedream(AiImageDO image, ArkService arkService) {
         AiImageDO.SeedreamOptions options = ObjUtil.defaultIfNull(image.getSeedreamOptions(), new AiImageDO.SeedreamOptions());

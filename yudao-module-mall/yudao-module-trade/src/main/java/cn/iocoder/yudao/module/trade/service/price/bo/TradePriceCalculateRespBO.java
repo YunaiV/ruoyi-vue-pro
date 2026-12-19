@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.trade.service.price.bo;
 
 import cn.iocoder.yudao.module.product.api.property.dto.ProductPropertyValueDetailRespDTO;
+import cn.iocoder.yudao.module.promotion.enums.common.PromotionDiscountTypeEnum;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionTypeEnum;
 import cn.iocoder.yudao.module.trade.enums.order.TradeOrderTypeEnum;
 import lombok.Data;
@@ -41,16 +42,16 @@ public class TradePriceCalculateRespBO {
     /**
      * 营销活动数组
      *
-     * 只对应 {@link Price#items} 商品匹配的活动
+     * 只对应 {@link #items} 商品匹配的活动
      */
     private List<Promotion> promotions;
 
     /**
-     * 使用的优惠劵编号
+     * 使用的优惠券编号
      */
     private Long couponId;
     /**
-     * 用户的优惠劵列表（可用 + 不可用）
+     * 用户的优惠券列表（可用 + 不可用）
      */
     private List<Coupon> coupons;
 
@@ -79,9 +80,9 @@ public class TradePriceCalculateRespBO {
     private Boolean freeDelivery;
 
     /**
-     * 赠送的优惠劵
+     * 赠送的优惠券
      *
-     * key: 优惠劵模版编号
+     * key: 优惠券模板编号
      * value：对应的优惠券数量
      *
      * 目的：用于订单支付后赠送优惠券
@@ -113,7 +114,7 @@ public class TradePriceCalculateRespBO {
          */
         private Integer deliveryPrice;
         /**
-         * 优惠劵减免金额（总），单位：分
+         * 优惠券减免金额（总），单位：分
          *
          * 对应 taobao 的 trade.coupon_fee 字段
          */
@@ -187,7 +188,7 @@ public class TradePriceCalculateRespBO {
          */
         private Integer deliveryPrice;
         /**
-         * 优惠劵减免金额，单位：分
+         * 优惠券减免金额，单位：分
          *
          * 对应 taobao 的 trade.coupon_fee 字段
          */
@@ -246,7 +247,7 @@ public class TradePriceCalculateRespBO {
         /**
          * 物流配置模板编号
          *
-         * 对应 TradeDeliveryExpressTemplateDO 的 id 编号
+         * 对应 DeliveryExpressTemplateDO 的 id 编号
          */
         private Long deliveryTemplateId;
 
@@ -256,7 +257,7 @@ public class TradePriceCalculateRespBO {
          */
         private Double weight;
         /**
-         * 商品体积，单位：m^3 平米
+         * 商品体积，单位：m^3 立方米
          */
         private Double volume;
 
@@ -281,7 +282,7 @@ public class TradePriceCalculateRespBO {
         /**
          * 营销编号
          *
-         * 例如说：营销活动的编号、优惠劵的编号
+         * 例如说：营销活动的编号、优惠券的编号
          */
         private Long id;
         /**
@@ -345,17 +346,17 @@ public class TradePriceCalculateRespBO {
     }
 
     /**
-     * 优惠劵信息
+     * 优惠券信息
      */
     @Data
     public static class Coupon {
 
         /**
-         * 优惠劵编号
+         * 优惠券编号
          */
         private Long id;
         /**
-         * 优惠劵名
+         * 优惠券名
          */
         private String name;
 
@@ -375,6 +376,8 @@ public class TradePriceCalculateRespBO {
 
         /**
          * 优惠类型
+         *
+         * 枚举 {@link PromotionDiscountTypeEnum}
          */
         private Integer discountType;
         /**

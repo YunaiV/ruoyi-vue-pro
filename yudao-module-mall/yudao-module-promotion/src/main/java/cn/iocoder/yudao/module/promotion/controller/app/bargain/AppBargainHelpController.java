@@ -37,14 +37,14 @@ public class AppBargainHelpController {
     private MemberUserApi memberUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建砍价助力", description = "给拼团记录砍一刀") // 返回结果为砍价金额，单位：分
+    @Operation(summary = "新增砍价助力", description = "给砍价记录砍一刀") // 返回结果为砍价金额，单位：分
     public CommonResult<Integer> createBargainHelp(@RequestBody AppBargainHelpCreateReqVO reqVO) {
         BargainHelpDO help = bargainHelpService.createBargainHelp(getLoginUserId(), reqVO);
         return success(help.getReducePrice());
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得砍价助力列表")
+    @Operation(summary = "查询砍价助力列表")
     @Parameter(name = "recordId", description = "砍价记录编号", required = true, example = "111")
     public CommonResult<List<AppBargainHelpRespVO>> getBargainHelpList(@RequestParam("recordId") Long recordId) {
         List<BargainHelpDO> helps = bargainHelpService.getBargainHelpListByRecordId(recordId);

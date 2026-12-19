@@ -24,7 +24,7 @@ public class MesWmTransferSaveReqVO {
     @NotBlank(message = "转移单名称不能为空")
     private String name;
 
-    @Schema(description = "转移单类型", requiredMode = REQUIRED, example = "1")
+    @Schema(description = "转移单类型，参见 MesWmTransferTypeEnum 枚举", requiredMode = REQUIRED, example = "1")
     @NotNull(message = "转移单类型不能为空")
     private Integer type;
 

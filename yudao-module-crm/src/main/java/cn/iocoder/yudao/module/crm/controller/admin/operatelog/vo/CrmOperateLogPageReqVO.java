@@ -12,7 +12,7 @@ import javax.validation.constraints.NotNull;
 @Data
 public class CrmOperateLogPageReqVO extends PageParam {
 
-    @Schema(description = "数据类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "数据类型，参见 CrmBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @InEnum(CrmBizTypeEnum.class)
     @NotNull(message = "数据类型不能为空")
     private Integer bizType;

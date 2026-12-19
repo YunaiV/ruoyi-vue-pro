@@ -66,7 +66,7 @@ public class MesWmMaterialStockController {
     private MesMdVendorService vendorService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得库存记录")
+    @Operation(summary = "查询库存台账")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-material-stock:query')")
     public CommonResult<MesWmMaterialStockRespVO> getMaterialStock(@RequestParam("id") Long id) {
@@ -78,7 +78,7 @@ public class MesWmMaterialStockController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得库存台账分页")
+    @Operation(summary = "查询库存台账分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-material-stock:query')")
     public CommonResult<PageResult<MesWmMaterialStockRespVO>> getMaterialStockPage(
             @Valid MesWmMaterialStockPageReqVO pageReqVO) {
@@ -107,7 +107,7 @@ public class MesWmMaterialStockController {
                 buildRespVOList(pageResult.getList()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmMaterialStockRespVO> buildRespVOList(List<MesWmMaterialStockDO> list) {
         if (CollUtil.isEmpty(list)) {

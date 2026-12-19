@@ -2,10 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.discount;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityBaseVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountProductDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.discount.DiscountActivityMapper;
@@ -52,13 +50,13 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateDiscountActivity_success() {
         // 准备参数
-        DiscountActivityCreateReqVO reqVO = randomPojo(DiscountActivityCreateReqVO.class, o -> {
+        DiscountActivitySaveReqVO reqVO = randomPojo(DiscountActivitySaveReqVO.class, o -> {
             // 用于触发进行中的状态
             o.setStartTime(addTime(Duration.ofDays(1))).setEndTime(addTime(Duration.ofDays(2)));
             // 设置商品
-            o.setProducts(asList(new DiscountActivityBaseVO.Product().setSpuId(1L).setSkuId(2L)
+            o.setProducts(asList(new DiscountActivitySaveReqVO.Product().setSpuId(1L).setSkuId(2L)
                             .setDiscountType(PromotionDiscountTypeEnum.PRICE.getType()).setDiscountPrice(3),
-                    new DiscountActivityBaseVO.Product().setSpuId(10L).setSkuId(20L)
+                    new DiscountActivitySaveReqVO.Product().setSpuId(10L).setSkuId(20L)
                             .setDiscountType(PromotionDiscountTypeEnum.PERCENT.getType()).setDiscountPercent(30)));
         });
 
@@ -68,13 +66,13 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
         assertNotNull(discountActivityId);
         // 校验活动
         DiscountActivityDO discountActivity = discountActivityMapper.selectById(discountActivityId);
-        assertPojoEquals(reqVO, discountActivity);
+        assertPojoEquals(reqVO, discountActivity, "id");
         assertEquals(discountActivity.getStatus(), PromotionActivityStatusEnum.WAIT.getStatus());
         // 校验商品
         List<DiscountProductDO> discountProducts = discountProductMapper.selectList(DiscountProductDO::getActivityId, discountActivity.getId());
         assertEquals(discountProducts.size(), reqVO.getProducts().size());
         for (int i = 0; i < reqVO.getProducts().size(); i++) {
-            DiscountActivityBaseVO.Product product = reqVO.getProducts().get(i);
+            DiscountActivitySaveReqVO.Product product = reqVO.getProducts().get(i);
             DiscountProductDO discountProduct = discountProducts.get(i);
             assertEquals(discountProduct.getActivityId(), discountActivity.getId());
             assertEquals(discountProduct.getSpuId(), product.getSpuId());
@@ -98,14 +96,14 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
         discountProductMapper.insert(dbDiscountProduct01);
         discountProductMapper.insert(dbDiscountProduct02);
         // 准备参数
-        DiscountActivityUpdateReqVO reqVO = randomPojo(DiscountActivityUpdateReqVO.class, o -> {
+        DiscountActivitySaveReqVO reqVO = randomPojo(DiscountActivitySaveReqVO.class, o -> {
             o.setId(dbDiscountActivity.getId()); // 设置更新的 ID
             // 用于触发进行中的状态
             o.setStartTime(addTime(Duration.ofDays(1))).setEndTime(addTime(Duration.ofDays(2)));
             // 设置商品
-            o.setProducts(asList(new DiscountActivityBaseVO.Product().setSpuId(1L).setSkuId(2L)
+            o.setProducts(asList(new DiscountActivitySaveReqVO.Product().setSpuId(1L).setSkuId(2L)
                             .setDiscountType(PromotionDiscountTypeEnum.PRICE.getType()).setDiscountPrice(3).setDiscountPercent(null),
-                    new DiscountActivityBaseVO.Product().setSpuId(100L).setSkuId(200L)
+                    new DiscountActivitySaveReqVO.Product().setSpuId(100L).setSkuId(200L)
                             .setDiscountType(PromotionDiscountTypeEnum.PERCENT.getType()).setDiscountPercent(30).setDiscountPrice(null)));
         });
 
@@ -119,7 +117,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
         List<DiscountProductDO> discountProducts = discountProductMapper.selectList(DiscountProductDO::getActivityId, discountActivity.getId());
         assertEquals(discountProducts.size(), reqVO.getProducts().size());
         for (int i = 0; i < reqVO.getProducts().size(); i++) {
-            DiscountActivityBaseVO.Product product = reqVO.getProducts().get(i);
+            DiscountActivitySaveReqVO.Product product = reqVO.getProducts().get(i);
             DiscountProductDO discountProduct = discountProducts.get(i);
             assertEquals(discountProduct.getActivityId(), discountActivity.getId());
             assertEquals(discountProduct.getSpuId(), product.getSpuId());
@@ -149,7 +147,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateDiscountActivity_notExists() {
         // 准备参数
-        DiscountActivityUpdateReqVO reqVO = randomPojo(DiscountActivityUpdateReqVO.class);
+        DiscountActivitySaveReqVO reqVO = randomPojo(DiscountActivitySaveReqVO.class);
 
         // 调用, 并断言异常
         assertServiceException(() -> discountActivityService.updateDiscountActivity(reqVO), DISCOUNT_ACTIVITY_NOT_EXISTS);

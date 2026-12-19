@@ -8,10 +8,10 @@ import lombok.Data;
 @Data
 public class ProductFavoriteRespVO  extends ProductSpuRespVO {
 
-    @Schema(description = "userId", requiredMode = Schema.RequiredMode.REQUIRED, example = "111")
+    @Schema(description = "用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "111")
     private Long userId;
 
-    @Schema(description = "spuId", requiredMode = Schema.RequiredMode.REQUIRED, example = "111")
+    @Schema(description = "商品 SPU 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "111")
     private Long spuId;
 
 }

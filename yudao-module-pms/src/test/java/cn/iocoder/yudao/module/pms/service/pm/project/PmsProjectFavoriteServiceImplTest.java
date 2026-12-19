@@ -43,7 +43,6 @@ public class PmsProjectFavoriteServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         favoriteService.createProjectFavorite(projectId, userId);
-
         // 断言
         assertNotNull(favoriteMapper.selectByProjectIdAndUserId(projectId, userId));
     }
@@ -61,7 +60,6 @@ public class PmsProjectFavoriteServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         favoriteService.deleteProjectFavorite(projectId, userId);
-
         // 断言
         assertNull(favoriteMapper.selectByProjectIdAndUserId(projectId, userId));
     }
@@ -79,7 +77,6 @@ public class PmsProjectFavoriteServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         favoriteService.deleteProjectFavoriteListByProjectId(projectId);
-
         // 断言
         assertTrue(CollUtil.isEmpty(favoriteMapper.selectProjectIdListByUserId(userId)));
     }

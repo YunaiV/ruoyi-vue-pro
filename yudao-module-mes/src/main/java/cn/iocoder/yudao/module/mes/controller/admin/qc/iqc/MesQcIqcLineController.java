@@ -46,7 +46,7 @@ public class MesQcIqcLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得来料检验单行")
+    @Operation(summary = "查询来料检验单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:qc-iqc:query')")
     public CommonResult<MesQcIqcLineRespVO> getIqcLine(@RequestParam("id") Long id) {
@@ -55,14 +55,14 @@ public class MesQcIqcLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得来料检验单行分页")
+    @Operation(summary = "查询来料检验单行分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-iqc:query')")
     public CommonResult<PageResult<MesQcIqcLineRespVO>> getIqcLinePage(@Valid MesQcIqcLinePageReqVO pageReqVO) {
         PageResult<MesQcIqcLineDO> pageResult = iqcLineService.getIqcLinePage(pageReqVO);
         return success(new PageResult<>(buildLineRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesQcIqcLineRespVO> buildLineRespVOList(List<MesQcIqcLineDO> list) {
         if (CollUtil.isEmpty(list)) {

@@ -61,7 +61,7 @@ public class TradeOrderStatisticsServiceImpl implements TradeOrderStatisticsServ
     }
 
     @Override
-    public Long getCountByStatusAndDeliveryType(Integer status, Integer deliveryType) {
+    public Long getOrderCountByStatusAndDeliveryType(Integer status, Integer deliveryType) {
         return tradeOrderStatisticsMapper.selectCountByStatusAndDeliveryType(status, deliveryType);
     }
 
@@ -72,6 +72,12 @@ public class TradeOrderStatisticsServiceImpl implements TradeOrderStatisticsServ
                 .setReference(getPayPriceSummary(LocalDateTime.now().minusDays(1)));
     }
 
+    /**
+     * 查询指定日期的已支付订单数量与支付金额
+     *
+     * @param date 日期
+     * @return 订单支付汇总
+     */
     private TradeOrderSummaryRespVO getPayPriceSummary(LocalDateTime date) {
         LocalDateTime beginTime = LocalDateTimeUtil.beginOfDay(date);
         LocalDateTime endTime = LocalDateTimeUtil.endOfDay(date);
@@ -95,6 +101,14 @@ public class TradeOrderStatisticsServiceImpl implements TradeOrderStatisticsServ
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 查询订单量趋势：按年统计时以月分组，其它以天分组
+     *
+     * @param timeRangeType 时间范围类型，参见 TimeRangeTypeEnum 枚举
+     * @param beginTime     起始时间
+     * @param endTime       截止时间
+     * @return 订单量趋势列表
+     */
     private List<TradeOrderTrendRespVO> getOrderCountTrend(Integer timeRangeType, LocalDateTime beginTime, LocalDateTime endTime) {
         // 情况一：按年统计时，以月份分组
         if (TimeRangeTypeEnum.YEAR.getType().equals(timeRangeType)) {

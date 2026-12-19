@@ -24,7 +24,7 @@ public class TradePriceCalculateReqBO {
     private Long userId;
 
     /**
-     * 优惠劵编号
+     * 优惠券编号
      *
      * 对应 CouponDO 的 id 编号
      */
@@ -51,7 +51,7 @@ public class TradePriceCalculateReqBO {
     /**
      * 自提门店编号
      *
-     * 对应 PickUpStoreDO 的 id 编号
+     * 对应 DeliveryPickUpStoreDO 的 id 编号
      */
     private Long pickUpStoreId;
 

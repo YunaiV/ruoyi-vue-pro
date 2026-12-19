@@ -8,7 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * Midjourney 同步 Job：定时拉去 midjourney 绘制状态
+ * Midjourney 同步 Job：定时拉取 midjourney 绘制状态
  *
  * @author fansili
  */

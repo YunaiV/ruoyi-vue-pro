@@ -17,10 +17,10 @@ public class IotDeviceOpcUaPointPageReqVO extends PageParam {
     @Schema(description = "NodeId（模糊匹配）", example = "Temperature")
     private String nodeId;
 
-    @Schema(description = "采集方式", example = "1")
+    @Schema(description = "采集方式，参见 IotOpcUaCollectModeEnum 枚举", example = "1")
     private Integer collectMode;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

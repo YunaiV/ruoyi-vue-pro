@@ -19,10 +19,10 @@ public class MesCalPlanPageReqVO extends PageParam {
     @Schema(description = "计划名称", example = "2024年排班")
     private String name;
 
-    @Schema(description = "轮班方式", example = "1")
+    @Schema(description = "轮班方式，参见 MesCalShiftTypeEnum 枚举", example = "1")
     private Integer shiftType;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesCalPlanStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "班组类型", example = "1")

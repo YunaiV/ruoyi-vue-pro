@@ -25,10 +25,10 @@ public class FmsClosingSchemeRespVO {
     @Schema(description = "来源科目编号", example = "1024")
     private Long subjectId;
 
-    @Schema(description = "取数规则", example = "0")
+    @Schema(description = "取数规则，参见 FmsFormulaRuleEnum 枚举", example = "0")
     private Integer formulaRule;
 
-    @Schema(description = "取数时间类型", example = "1")
+    @Schema(description = "取数时间类型，参见 FmsClosingTimeTypeEnum 枚举", example = "1")
     private Integer timeType;
 
     @Schema(description = "凭证字编号", example = "11")
@@ -37,7 +37,7 @@ public class FmsClosingSchemeRespVO {
     @Schema(description = "凭证摘要", example = "结转损益")
     private String digest;
 
-    @Schema(description = "结转凭证类型", example = "2")
+    @Schema(description = "结转凭证类型，参见 FmsClosingVoucherTypeEnum 枚举", example = "2")
     private Integer voucherType;
 
     @Schema(description = "以前年度损益调整科目编号", example = "1024")
@@ -55,7 +55,7 @@ public class FmsClosingSchemeRespVO {
     @Schema(description = "结转日期", example = "31")
     private Integer closingDay;
 
-    @Schema(description = "类型", example = "1")
+    @Schema(description = "类型，参见 FmsClosingTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "结转科目规则数组")
@@ -80,7 +80,7 @@ public class FmsClosingSchemeRespVO {
         @Schema(description = "摘要", example = "结转本月房租")
         private String digest;
 
-        @Schema(description = "借贷方向", example = "1")
+        @Schema(description = "借贷方向，参见 FmsDebitCreditDirectionEnum 枚举", example = "1")
         private Integer direction;
 
         @Schema(description = "金额比例", example = "100")

@@ -18,7 +18,7 @@ import java.util.List;
 public interface MesWmStockTakingTaskLineService {
 
     /**
-     * 根据盘点方案生成盘点明细行
+     * 按盘点方案生成盘点明细行
      *
      * @param task 盘点任务
      * @param isCreate 是否为创建操作（true-创建，false-更新时需先清理旧数据）
@@ -26,15 +26,15 @@ public interface MesWmStockTakingTaskLineService {
     void generateStockTakingLines(MesWmStockTakingTaskDO task, boolean isCreate);
 
     /**
-     * 分页查询盘点任务行
+     * 查询盘点任务行分页
      *
      * @param pageReqVO 分页查询条件
-     * @return 盘点任务行分页结果
+     * @return 盘点任务行分页
      */
     PageResult<MesWmStockTakingTaskLineDO> getStockTakingTaskLinePage(MesWmStockTakingTaskLinePageReqVO pageReqVO);
 
     /**
-     * 获得盘点任务行
+     * 查询盘点任务行
      *
      * @param id 编号
      * @return 盘点任务行
@@ -42,7 +42,7 @@ public interface MesWmStockTakingTaskLineService {
     MesWmStockTakingTaskLineDO getStockTakingTaskLine(Long id);
 
     /**
-     * 创建盘点任务行
+     * 新增盘点任务行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -64,7 +64,7 @@ public interface MesWmStockTakingTaskLineService {
     void deleteStockTakingTaskLine(Long id);
 
     /**
-     * 根据任务编号获取盘点任务行列表
+     * 按任务编号查询盘点任务行列表
      *
      * @param taskId 任务编号
      * @return 盘点任务行列表
@@ -72,7 +72,7 @@ public interface MesWmStockTakingTaskLineService {
     List<MesWmStockTakingTaskLineDO> getStockTakingTaskLineListByTaskId(Long taskId);
 
     /**
-     * 根据任务编号删除盘点任务行
+     * 按任务编号删除盘点任务行
      *
      * @param taskId 任务编号
      */
@@ -89,7 +89,7 @@ public interface MesWmStockTakingTaskLineService {
     Long createStockTakingTaskLine(MesWmStockTakingTaskResultSaveReqVO createReqVO);
 
     /**
-     * 根据 taskId + itemId + areaId 查询盘点任务行
+     * 按任务编号、物料编号和库位编号查询盘点任务行
      *
      * @param taskId 盘点任务编号
      * @param itemId 物料编号

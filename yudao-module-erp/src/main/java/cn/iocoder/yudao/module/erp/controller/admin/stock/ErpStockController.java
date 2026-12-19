@@ -53,7 +53,7 @@ public class ErpStockController {
     private ErpWarehouseService warehouseService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品库存")
+    @Operation(summary = "查询产品库存")
     @Parameters({
             @Parameter(name = "id", description = "编号", example = "1"), // 方案一：传递 id
             @Parameter(name = "productId", description = "产品编号", example = "10"), // 方案二：传递 productId + warehouseId
@@ -68,14 +68,14 @@ public class ErpStockController {
     }
 
     @GetMapping("/get-count")
-    @Operation(summary = "获得产品库存数量")
+    @Operation(summary = "查询产品库存数量")
     @Parameter(name = "productId", description = "产品编号", example = "10")
     public CommonResult<BigDecimal> getStockCount(@RequestParam("productId") Long productId) {
         return success(stockService.getStockCount(productId));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品库存分页")
+    @Operation(summary = "查询产品库存分页")
     @PreAuthorize("@ss.hasPermission('erp:stock:query')")
     public CommonResult<PageResult<ErpStockRespVO>> getStockPage(@Valid ErpStockPageReqVO pageReqVO) {
         PageResult<ErpStockDO> pageResult = stockService.getStockPage(pageReqVO);

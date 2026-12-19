@@ -41,7 +41,7 @@ public interface UReport2FileService {
     void deleteFile(Long id);
 
     /**
-     * 获得模板
+     * 按名称查询模板
      *
      * @param name 模板名称，不包含存储前缀
      * @return 模板
@@ -49,14 +49,14 @@ public interface UReport2FileService {
     UReport2FileDO getFileByName(String name);
 
     /**
-     * 获得模板列表，不包含模板内容
+     * 查询全部模板列表，不包含模板内容
      *
      * @return 模板列表
      */
     List<UReport2FileDO> getFileList();
 
     /**
-     * 获得模板分页，不包含模板内容
+     * 查询模板分页，不包含模板内容
      *
      * @param pageReqVO 分页查询
      * @return 模板分页

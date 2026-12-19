@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class AppBrokerageProductPriceRespVO {
 
-    @Schema(description = "是否开启", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "是否开启", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean enabled;
 
     @Schema(description = "分销最小金额，单位：分", example = "100")

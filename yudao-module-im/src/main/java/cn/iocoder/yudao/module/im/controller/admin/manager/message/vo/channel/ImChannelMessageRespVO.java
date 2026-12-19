@@ -16,20 +16,20 @@ public class ImChannelMessageRespVO {
     @Schema(description = "频道编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long channelId;
 
-    @Schema(description = "频道名称（关联查询填充）")
+    @Schema(description = "频道名称（关联查询填充）", example = "系统公告")
     private String channelName;
 
     @Schema(description = "素材编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long materialId;
 
-    @Schema(description = "素材标题（关联查询填充）")
+    @Schema(description = "素材标题（关联查询填充）", example = "双十一活动来啦")
     private String materialTitle;
 
-    @Schema(description = "素材封面 URL（关联查询填充）")
+    @Schema(description = "素材封面 URL（关联查询填充）", example = "https://cdn.example.com/cover.png")
     private String materialCoverUrl;
 
-    @Schema(description = "消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "125")
-    private Integer type; // 参见 ImContentTypeEnum 枚举类
+    @Schema(description = "消息类型，参见 ImContentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "125")
+    private Integer type;
 
     @Schema(description = "消息内容；payload JSON 快照")
     private String content;

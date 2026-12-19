@@ -17,7 +17,7 @@ import java.util.List;
 public interface IotDataRuleService {
 
     /**
-     * 创建数据流转规则
+     * 新增数据流转规则
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface IotDataRuleService {
     void deleteDataRule(Long id);
 
     /**
-     * 获得数据流转规则
+     * 查询数据流转规则
      *
      * @param id 编号
      * @return 数据流转规则
@@ -47,7 +47,7 @@ public interface IotDataRuleService {
     IotDataRuleDO getDataRule(Long id);
 
     /**
-     * 获得数据流转规则分页
+     * 查询数据流转规则分页
      *
      * @param pageReqVO 分页查询
      * @return 数据流转规则分页
@@ -55,10 +55,10 @@ public interface IotDataRuleService {
     PageResult<IotDataRuleDO> getDataRulePage(IotDataRulePageReqVO pageReqVO);
 
     /**
-     * 根据数据目的编号，获得数据流转规则列表
+     * 查询引用指定数据目的的数据流转规则列表
      *
      * @param sinkId 数据目的编号
-     * @return 是否被使用
+     * @return 数据流转规则列表
      */
     List<IotDataRuleDO> getDataRuleListBySinkId(Long sinkId);
 

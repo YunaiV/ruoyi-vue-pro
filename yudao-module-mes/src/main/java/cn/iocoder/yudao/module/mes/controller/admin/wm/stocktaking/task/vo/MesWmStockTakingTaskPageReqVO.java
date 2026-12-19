@@ -19,10 +19,10 @@ public class MesWmStockTakingTaskPageReqVO extends PageParam {
     @Schema(description = "任务名称", example = "原料仓月度盘点任务")
     private String name;
 
-    @Schema(description = "盘点类型", example = "1")
+    @Schema(description = "盘点类型，参见 MesWmStockTakingTypeEnum 枚举", example = "1")
     private Integer type;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesWmStockTakingTaskStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "盘点人 ID", example = "1")

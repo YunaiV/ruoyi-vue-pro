@@ -7,7 +7,7 @@ import lombok.Getter;
 import java.util.Arrays;
 
 /**
- * 优惠劵状态枚举
+ * 优惠券状态枚举
  *
  * @author 芋道源码
  */

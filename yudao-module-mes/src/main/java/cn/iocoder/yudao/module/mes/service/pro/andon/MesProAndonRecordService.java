@@ -16,7 +16,7 @@ import javax.validation.Valid;
 public interface MesProAndonRecordService {
 
     /**
-     * 创建安灯呼叫记录
+     * 新增安灯呼叫记录
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesProAndonRecordService {
     void updateAndonRecord(@Valid MesProAndonRecordUpdateReqVO updateReqVO);
 
     /**
-     * 获得安灯呼叫记录
+     * 查询安灯呼叫记录
      *
      * @param id 编号
      * @return 安灯呼叫记录
@@ -46,7 +46,7 @@ public interface MesProAndonRecordService {
     MesProAndonRecordDO getAndonRecord(Long id);
 
     /**
-     * 获得安灯呼叫记录分页
+     * 查询安灯呼叫记录分页
      *
      * @param pageReqVO 分页查询
      * @return 安灯呼叫记录分页

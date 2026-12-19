@@ -24,7 +24,7 @@ public interface TradeOrderUpdateService {
     // =================== Order ===================
 
     /**
-     * 获得订单结算信息
+     * 查询订单结算信息
      *
      * @param userId          登录用户
      * @param settlementReqVO 订单结算请求
@@ -33,11 +33,11 @@ public interface TradeOrderUpdateService {
     AppTradeOrderSettlementRespVO settlementOrder(Long userId, AppTradeOrderSettlementReqVO settlementReqVO);
 
     /**
-     * 【会员】创建交易订单
+     * 【会员】新增交易订单
      *
      * @param userId      登录用户
      * @param createReqVO 创建交易订单请求模型
-     * @return 交易订单的
+     * @return 交易订单
      */
     TradeOrderDO createOrder(Long userId, AppTradeOrderCreateReqVO createReqVO);
 
@@ -106,28 +106,28 @@ public interface TradeOrderUpdateService {
     void deleteOrder(Long userId, Long id);
 
     /**
-     * 【管理员】交易订单备注
+     * 【管理员】更新订单备注
      *
      * @param reqVO 请求
      */
     void updateOrderRemark(TradeOrderRemarkReqVO reqVO);
 
     /**
-     * 【管理员】调整价格
+     * 【管理员】订单调价
      *
      * @param reqVO 请求
      */
     void updateOrderPrice(TradeOrderUpdatePriceReqVO reqVO);
 
     /**
-     * 【管理员】调整地址
+     * 【管理员】更新订单收货地址
      *
      * @param reqVO 请求
      */
     void updateOrderAddress(TradeOrderUpdateAddressReqVO reqVO);
 
     /**
-     * 【管理员】核销订单
+     * 【管理员】按编号核销订单
      *
      * @param userId 管理员编号
      * @param id 订单编号
@@ -135,7 +135,7 @@ public interface TradeOrderUpdateService {
     void pickUpOrderByAdmin(Long userId, Long id);
 
     /**
-     * 【管理员】核销订单
+     * 【管理员】按核销码核销订单
      *
      * @param userId 管理员编号
      * @param pickUpVerifyCode 自提核销码
@@ -143,7 +143,7 @@ public interface TradeOrderUpdateService {
     void pickUpOrderByAdmin(Long userId, String pickUpVerifyCode);
 
     /**
-     * 【管理员】根据自提核销码，查询订单
+     * 【管理员】查询核销码对应的订单
      *
      * @param pickUpVerifyCode 自提核销码
      * @return 交易订单，不存在时返回 null
@@ -176,16 +176,16 @@ public interface TradeOrderUpdateService {
     void updateOrderItemWhenAfterSaleCancel(@NotNull Long id);
 
     /**
-     * 【会员】创建订单项的评论
+     * 【会员】新增交易订单项的评价
      *
      * @param userId      用户编号
      * @param createReqVO 创建请求
-     * @return 得到评价 id
+     * @return 评价编号
      */
     Long createOrderItemCommentByMember(Long userId, AppTradeOrderItemCommentCreateReqVO createReqVO);
 
     /**
-     * 【系统】创建订单项的评论
+     * 【系统】自动评价交易订单项
      *
      * @return 被评论的订单数
      */
@@ -202,7 +202,7 @@ public interface TradeOrderUpdateService {
     void updateOrderCombinationInfo(Long orderId, Long activityId, Long combinationRecordId, Long headId);
 
     /**
-     * 取消支付订单
+     * 取消已支付的交易订单
      *
      * @param userId           用户编号
      * @param orderId          订单编号
@@ -211,7 +211,7 @@ public interface TradeOrderUpdateService {
     void cancelPaidOrder(Long userId, Long orderId, Integer cancelType);
 
     /**
-     * 取消支付订单的退款回调
+     * 取消已支付交易订单的退款回调
      *
      * @param id               订单编号
      * @param payRefundId      支付退款编号

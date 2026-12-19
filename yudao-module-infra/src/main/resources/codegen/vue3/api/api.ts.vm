@@ -1,7 +1,7 @@
 import request from '@/config/axios'
 #set ($baseURL = "/${table.moduleName}/${simpleClassName_strikeCase}")
-## 字段的 TS 类型：新增、修改和返回（日期为后端返回的时间戳或日期选择器 value-format="x" 的值）
-#macro (vue3ApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string | number#else${column.javaType.toLowerCase()}#end#end
+## 字段的 TS 类型：新增、修改和返回（日期时间为 Date，el-date-picker 的 v-model 接受 Date；纯日期 LocalDate 沿用原有的 string | number）
+#macro (vue3ApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#elseif (${column.javaType.toLowerCase()} == "localdate")string | number#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdatetime")Date#else${column.javaType.toLowerCase()}#end#end
 ## 字段的 TS 类型：查询条件（集合字段按单个元素查询，日期按搜索栏的 value-format 提交字符串）
 #macro (vue3ApiQueryType $column)#if ($codegenHelper.isLongCollection($column))string#elseif ($codegenHelper.isCollection($column))#if (${column.javaType} == "String")string#{else}number#end#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#else${column.javaType.toLowerCase()}#end#end
 ## 请求、响应类型名：和后端 VO 一致；VO 类型为 DO 时，新增、修改和返回共用一个类型
@@ -104,11 +104,21 @@ export interface ${subSimpleClassName} {
 #end
 }
 #end
+#if ($importEnable)
+#set ($importRespVOType = "${sceneEnum.prefixClass}${table.className}ImportRespVO")
+
+/** ${table.classComment}导入 Response VO */
+export interface ${importRespVOType} {
+  successCount: number // 导入成功的数量
+  failureCount: number // 导入失败的数量
+  failureRows: Record<number, string> // 导入失败的数据集合，key 为行号，value 为失败原因
+}
+#end
 
 #if ( $table.templateType != 2 )
 /** 查询${table.classComment}分页 */
 export const get${simpleClassName}Page = async (params: ${queryReqVOType}) => {
-  return await request.get<PageResult<${respVOType}[]>>({ url: `${baseURL}/page`, params })
+  return await request.get<PageResult<${respVOType}>>({ url: `${baseURL}/page`, params })
 }
 #else
 /** 查询${table.classComment}列表 */
@@ -143,11 +153,13 @@ export const delete${simpleClassName}List = async (ids: number[]) => {
   return await request.delete<boolean>({ url: `${baseURL}/delete-list?ids=${ids.join(',')}` })
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} Excel */
 export const export${simpleClassName} = async (params: ${queryReqVOType}) => {
   return await request.download<Blob>({ url: `${baseURL}/export-excel`, params })
 }
+#end
 #if ($importEnable)
 
 /** 下载${table.classComment}导入模板 */
@@ -156,8 +168,12 @@ export const import${simpleClassName}Template = async () => {
 }
 
 /** 导入${table.classComment} */
-export const import${simpleClassName} = async (data: FormData) => {
-  return await request.upload({ url: `${baseURL}/import`, data })
+export const import${simpleClassName} = async (file: File) => {
+  return await request.post<${importRespVOType}>({
+    url: `${baseURL}/import`,
+    data: { file },
+    headersType: 'multipart/form-data'
+  })
 }
 #end
 ## 特殊：主子表专属逻辑
@@ -174,7 +190,7 @@ export const import${simpleClassName} = async (data: FormData) => {
 
 /** 查询${subTable.classComment}分页 */
 export const get${subSimpleClassName}Page = async (params: PageParam & { ${subJoinColumn.javaField}: ${subJoinTsType} }) => {
-  return await request.get<PageResult<${subSimpleClassName}[]>>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/page`, params })
+  return await request.get<PageResult<${subSimpleClassName}>>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/page`, params })
 }
 ## 情况二：非 MASTER_ERP 时，需要列表查询子表
 #elseif ( $subTable.subJoinMany )

@@ -17,9 +17,9 @@ import java.util.List;
 public interface CrmPerformanceConfigService {
 
     /**
-     * 创建业绩目标
+     * 新增业绩目标
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createPerformanceConfig(@Valid CrmPerformanceConfigSaveReqVO createReqVO);
@@ -39,7 +39,7 @@ public interface CrmPerformanceConfigService {
     void deletePerformanceConfig(Long id);
 
     /**
-     * 获得业绩目标
+     * 查询业绩目标
      *
      * @param id 编号
      * @return 业绩目标
@@ -47,7 +47,7 @@ public interface CrmPerformanceConfigService {
     CrmPerformanceConfigDO getPerformanceConfig(Long id);
 
     /**
-     * 获得业绩目标分页
+     * 查询业绩目标分页
      *
      * @param pageReqVO 分页查询
      * @return 业绩目标分页
@@ -55,23 +55,23 @@ public interface CrmPerformanceConfigService {
     PageResult<CrmPerformanceConfigDO> getPerformanceConfigPage(CrmPerformanceConfigPageReqVO pageReqVO);
 
     /**
-     * 根据对象、年份、目标类型获得业绩目标配置
+     * 查询指定对象、年份、目标类型的业绩目标配置
      *
      * @param objectId 对象编号
      * @param objectType 对象类型
      * @param year 年份
-     * @param bizType 业务类型
+     * @param bizType 目标类型
      * @return 业绩目标配置
      */
     CrmPerformanceConfigDO getPerformanceConfig(Long objectId, Integer objectType, Integer year, Integer bizType);
 
     /**
-     * 根据对象数组、年份、目标类型获得业绩目标配置列表
+     * 查询指定对象、年份、目标类型的业绩目标配置列表
      *
      * @param objectIds 对象编号数组
      * @param objectType 对象类型
      * @param year 年份
-     * @param bizType 业务类型
+     * @param bizType 目标类型
      * @return 业绩目标配置列表
      */
     List<CrmPerformanceConfigDO> getPerformanceConfigList(Collection<Long> objectIds, Integer objectType, Integer year,

@@ -22,6 +22,13 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Mapper
 public interface PmsKnowledgeLibraryMapper extends BaseMapperX<PmsKnowledgeLibraryDO> {
 
+    /**
+     * 查询指定状态的知识库编号列表；只查 id 列
+     *
+     * @param openStatus 是否公开，为空时不过滤
+     * @param status 知识库状态
+     * @return 知识库编号列表
+     */
     default List<Long> selectIdList(Boolean openStatus, Integer status) {
         return convertList(selectList(new LambdaQueryWrapperX<PmsKnowledgeLibraryDO>()
                 .eq(PmsKnowledgeLibraryDO::getStatus, status)

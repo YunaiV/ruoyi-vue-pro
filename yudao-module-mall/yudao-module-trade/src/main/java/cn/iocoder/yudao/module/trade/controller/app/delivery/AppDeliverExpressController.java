@@ -30,7 +30,7 @@ public class AppDeliverExpressController {
     private DeliveryExpressService deliveryExpressService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得快递公司列表")
+    @Operation(summary = "查询快递公司列表")
     @PermitAll
     public CommonResult<List<AppDeliveryExpressRespVO>> getDeliveryExpressList() {
         List<DeliveryExpressDO> list = deliveryExpressService.getDeliveryExpressListByStatus(CommonStatusEnum.ENABLE.getStatus());

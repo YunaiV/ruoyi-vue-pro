@@ -17,7 +17,7 @@ import java.util.List;
 public interface MpTagService {
 
     /**
-     * 创建公众号标签
+     * 新增公众号标签
      *
      * @param createReqVO 创建标签信息
      * @return 标签编号
@@ -39,7 +39,7 @@ public interface MpTagService {
     void deleteTag(Long id);
 
     /**
-     * 获得公众号标签分页
+     * 查询公众号标签分页
      *
      * @param pageReqVO 分页查询
      * @return 公众号标签分页
@@ -47,15 +47,15 @@ public interface MpTagService {
     PageResult<MpTagDO> getTagPage(MpTagPageReqVO pageReqVO);
 
     /**
-     * 获得公众号标签详情
+     * 查询公众号标签
      *
      * @param id 编号
-     * @return 公众号标签详情
+     * @return 公众号标签
      */
     MpTagDO getTag(Long id);
 
     /**
-     * 获得公众号标签列表
+     * 查询全部公众号标签列表
      *
      * @return 公众号标签列表
      */

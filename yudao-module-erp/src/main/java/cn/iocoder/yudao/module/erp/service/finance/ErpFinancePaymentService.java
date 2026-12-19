@@ -18,7 +18,7 @@ import java.util.List;
 public interface ErpFinancePaymentService {
 
     /**
-     * 创建付款单
+     * 新增付款单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface ErpFinancePaymentService {
     void deleteFinancePaymentList(List<Long> ids);
 
     /**
-     * 获得付款单
+     * 查询付款单
      *
      * @param id 编号
      * @return 付款单
@@ -56,17 +56,15 @@ public interface ErpFinancePaymentService {
     ErpFinancePaymentDO getFinancePayment(Long id);
 
     /**
-     * 获得付款单分页
+     * 查询付款单分页
      *
      * @param pageReqVO 分页查询
      * @return 付款单分页
      */
     PageResult<ErpFinancePaymentDO> getFinancePaymentPage(ErpFinancePaymentPageReqVO pageReqVO);
 
-    // ==================== 付款单项 ====================
-
     /**
-     * 获得付款单项列表
+     * 查询指定付款单的付款单项列表
      *
      * @param paymentId 付款单编号
      * @return 付款单项列表
@@ -74,10 +72,10 @@ public interface ErpFinancePaymentService {
     List<ErpFinancePaymentItemDO> getFinancePaymentItemListByPaymentId(Long paymentId);
 
     /**
-     * 获得付款单项 List
+     * 批量查询指定付款单的付款单项列表
      *
      * @param paymentIds 付款单编号数组
-     * @return 付款单项 List
+     * @return 付款单项列表
      */
     List<ErpFinancePaymentItemDO> getFinancePaymentItemListByPaymentIds(Collection<Long> paymentIds);
 

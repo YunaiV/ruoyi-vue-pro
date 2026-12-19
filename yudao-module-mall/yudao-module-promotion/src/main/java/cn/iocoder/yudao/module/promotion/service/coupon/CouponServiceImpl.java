@@ -37,7 +37,7 @@ import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.*;
 import static java.util.Arrays.asList;
 
 /**
- * 优惠劵 Service 实现类
+ * 优惠券 Service 实现类
  *
  * @author 芋道源码
  */
@@ -62,7 +62,7 @@ public class CouponServiceImpl implements CouponService {
         if (ObjectUtil.notEqual(coupon.getStatus(), CouponStatusEnum.UNUSED.getStatus())) {
             throw exception(COUPON_STATUS_NOT_UNUSED);
         }
-        // 校验有效期；为避免定时器没跑，实际优惠劵已经过期
+        // 校验有效期；为避免定时器没跑，实际优惠券已经过期
         if (!LocalDateTimeUtils.isBetween(coupon.getValidStartTime(), coupon.getValidEndTime())) {
             throw exception(COUPON_VALID_TIME_NOT_NOW);
         }
@@ -107,14 +107,14 @@ public class CouponServiceImpl implements CouponService {
         // 校验存在
         CouponDO coupon = validateCouponExists(id);
 
-        // 更新优惠劵
+        // 更新优惠券
         int deleteCount = couponMapper.deleteByIdAndStatuses(id,
                 asList(CouponStatusEnum.UNUSED.getStatus(), CouponStatusEnum.EXPIRE.getStatus()));
         if (deleteCount == 0) {
             throw exception(COUPON_DELETE_FAIL_USED);
         }
 
-        // 减少优惠劵模板的领取数量 -1
+        // 减少优惠券模板的领取数量 -1
         // 若模板已被删除则跳过：已删模板的领取计数无业务意义，
         // 且 updateTakeCountIncr 对逻辑删除的模板匹配 0 行，会误报「优惠券模板剩余数量不足」导致删券失败
         if (couponTemplateService.getCouponTemplate(coupon.getTemplateId()) != null) {
@@ -129,17 +129,25 @@ public class CouponServiceImpl implements CouponService {
         return takeCoupon(template, userIds, takeType);
     }
 
+    /**
+     * 按优惠券模板给用户发放优惠券
+     *
+     * @param template 优惠券模板，可能为空，由 {@link #validateCouponTemplateCanTake} 校验
+     * @param userIds  用户编号数组，会移除达到领取上限的用户
+     * @param takeType 领取方式
+     * @return key: userId, value: 优惠券编号列表
+     */
     private Map<Long, List<Long>> takeCoupon(CouponTemplateDO template, Set<Long> userIds, CouponTakeTypeEnum takeType) {
         // 1. 过滤掉达到领取限制的用户
         removeTakeLimitUser(userIds, template);
-        // 2. 校验优惠劵是否可以领取
+        // 2. 校验优惠券是否可以领取
         validateCouponTemplateCanTake(template, userIds, takeType);
 
-        // 3. 批量保存优惠劵
+        // 3. 批量保存优惠券
         List<CouponDO> couponList = convertList(userIds, userId -> CouponConvert.INSTANCE.convert(template, userId));
         couponMapper.insertBatch(couponList);
 
-        // 4. 增加优惠劵模板的领取数量
+        // 4. 增加优惠券模板的领取数量
         couponTemplateService.updateCouponTemplateTakeCount(template.getId(), userIds.size());
         return convertMultiMap(couponList, CouponDO::getUserId, CouponDO::getId);
     }
@@ -185,7 +193,7 @@ public class CouponServiceImpl implements CouponService {
     /**
      * 【管理员】收回优惠券
      *
-     * @param couponId 模版编号
+     * @param couponId 优惠券编号
      * @param userId   用户编号
      */
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW) // 每次调用开启一个新的事务，避免在一个大的事务里面
@@ -209,9 +217,9 @@ public class CouponServiceImpl implements CouponService {
             return;
         }
 
-        // 2.1 减少优惠劵模板的领取数量
+        // 2.1 减少优惠券模板的领取数量
         couponTemplateService.updateCouponTemplateTakeCount(couponTemplate.getId(), -1);
-        // 2.2 作废优惠劵
+        // 2.2 作废优惠券
         couponMapper.deleteById(couponId);
     }
 
@@ -270,9 +278,9 @@ public class CouponServiceImpl implements CouponService {
     }
 
     /**
-     * 过期单个优惠劵
+     * 过期单个优惠券
      *
-     * @param coupon 优惠劵
+     * @param coupon 优惠券
      * @return 是否过期成功
      */
     private boolean expireCoupon(CouponDO coupon) {
@@ -323,10 +331,10 @@ public class CouponServiceImpl implements CouponService {
     }
 
     /**
-     * 过滤掉达到领取上线的用户
+     * 过滤掉达到领取上限的用户
      *
      * @param userIds        用户编号数组
-     * @param couponTemplate 优惠劵模版
+     * @param couponTemplate 优惠券模板
      */
     private void removeTakeLimitUser(Set<Long> userIds, CouponTemplateDO couponTemplate) {
         if (couponTemplateService.isTakeLimitCountUnlimited(couponTemplate.getTakeLimitCount())) {
@@ -389,7 +397,7 @@ public class CouponServiceImpl implements CouponService {
                 template -> !couponTemplateService.isTakeLimitCountUnlimited(template.getTakeLimitCount()));
         // 2.2 检查用户领取的数量是否超过限制
         if (CollUtil.isNotEmpty(templateIds)) {
-            Map<Long, Integer> couponTakeCountMap = this.getTakeCountMapByTemplateIds(templateIds, userId);
+            Map<Long, Integer> couponTakeCountMap = getTakeCountMapByTemplateIds(templateIds, userId);
             for (CouponTemplateDO template : templates) {
                 Integer takeCount = couponTakeCountMap.get(template.getId());
                 userCanTakeMap.put(template.getId(), takeCount == null || takeCount < template.getTakeLimitCount());
@@ -408,6 +416,12 @@ public class CouponServiceImpl implements CouponService {
         return couponMapper.selectById(id);
     }
 
+    /**
+     * 校验优惠券是否存在
+     *
+     * @param id 优惠券编号
+     * @return 优惠券
+     */
     private CouponDO validateCouponExists(Long id) {
         CouponDO coupon = couponMapper.selectById(id);
         if (coupon == null) {

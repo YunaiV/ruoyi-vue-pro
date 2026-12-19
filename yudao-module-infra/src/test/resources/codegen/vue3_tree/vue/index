@@ -1,15 +1,15 @@
 <!-- 分类树表页 -->
 <script setup lang="ts">
-import type { FormInstance } from 'element-plus'
+import type { FormInstance, TableInstance } from 'element-plus'
 import type { InfraCategoryListReqVO, InfraCategoryRespVO } from '@/api/infra/demo'
-import { handleTree } from '@/utils/tree'
+import { eachTree, handleTree } from '@/utils/tree'
 import download from '@/utils/download'
 import {
   deleteCategory,
   exportCategory,
   getCategoryList
 } from '@/api/infra/demo'
-import CategoryForm from './CategoryForm.vue'
+import CategoryForm from './modules/form.vue'
 
 defineOptions({ name: 'InfraCategory' })
 
@@ -48,8 +48,8 @@ async function handleReset() {
 }
 
 /** 新增或编辑分类 */
-function handleForm(id?: number) {
-  return formRef.value?.open(id)
+function handleForm(id?: number, parentId?: number) {
+  return formRef.value?.open(id, parentId)
 }
 
 /** 删除分类 */
@@ -79,13 +79,15 @@ async function handleExport() {
 }
 
 /** 展开或折叠全部分类 */
+const tableRef = ref<TableInstance>()
 const isExpandAll = ref(true) // 是否展开，默认全部展开
-const refreshTable = ref(true) // 重新渲染表格状态
-async function handleToggleExpandAll() {
-  refreshTable.value = false
+function handleToggleExpandAll() {
   isExpandAll.value = !isExpandAll.value
-  await nextTick()
-  refreshTable.value = true
+  // 逐个切换父节点，不重建表格
+  eachTree(list.value, (row: InfraCategoryRespVO) => {
+    if (!row.children?.length) return
+    tableRef.value?.toggleRowExpansion(row, isExpandAll.value)
+  })
 }
 
 /** 初始化 */
@@ -141,19 +143,27 @@ onMounted(handleRefresh)
   <!-- 列表 -->
   <ContentWrap>
     <el-table
+      ref="tableRef"
       v-loading="loading"
       :data="list"
       :stripe="true"
       :show-overflow-tooltip="true"
       row-key="id"
       :default-expand-all="isExpandAll"
-      v-if="refreshTable"
     >
       <el-table-column label="编号" align="center" prop="id" />
       <el-table-column label="名字" align="center" prop="name" />
       <el-table-column label="父编号" align="center" prop="parentId" />
       <el-table-column label="操作" align="center" min-width="120px">
         <template #default="scope">
+          <el-button
+            link
+            type="primary"
+            @click="handleForm(undefined, scope.row.id)"
+            v-hasPermi="['infra:category:create']"
+          >
+            新增下级
+          </el-button>
           <el-button
             link
             type="primary"

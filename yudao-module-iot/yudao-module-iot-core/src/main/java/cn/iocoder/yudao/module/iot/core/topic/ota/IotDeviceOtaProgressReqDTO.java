@@ -25,6 +25,8 @@ public class IotDeviceOtaProgressReqDTO {
 
     /**
      * 升级状态
+     *
+     * 枚举 IotOtaTaskRecordStatusEnum（biz 模块）
      */
     private Integer status;
 

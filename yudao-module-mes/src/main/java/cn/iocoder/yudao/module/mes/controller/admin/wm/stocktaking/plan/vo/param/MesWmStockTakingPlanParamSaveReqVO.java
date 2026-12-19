@@ -16,7 +16,7 @@ public class MesWmStockTakingPlanParamSaveReqVO {
     @NotNull(message = "方案 ID 不能为空")
     private Long planId;
 
-    @Schema(description = "参数类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
+    @Schema(description = "参数类型，参见 MesWmStockTakingPlanParamTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
     @NotNull(message = "参数类型不能为空")
     private Integer type;
 

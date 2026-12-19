@@ -93,14 +93,23 @@ public class AiKnowledgeKeywordIndexer {
 
     // ========== 状态 ==========
 
+    /**
+     * 读取 Elasticsearch 的部署配置
+     */
     private YudaoAiProperties.Knowledge.Elasticsearch getElasticsearchConfig() {
         return aiProperties.getKnowledge().getElasticsearch();
     }
 
+    /**
+     * 是否在配置中启用了 Elasticsearch
+     */
     private boolean isEsEnabled() {
         return Boolean.TRUE.equals(getElasticsearchConfig().getEnabled());
     }
 
+    /**
+     * 获得 Elasticsearch 客户端：首次使用时创建，之后复用
+     */
     private AiKnowledgeElasticsearchClient getClient() {
         if (elasticsearchClient == null) {
             synchronized (this) {
@@ -112,6 +121,9 @@ public class AiKnowledgeKeywordIndexer {
         return elasticsearchClient;
     }
 
+    /**
+     * 获得知识库的写入锁，不存在时创建
+     */
     private ReentrantLock lockOf(Long knowledgeId) {
         return locks.computeIfAbsent(knowledgeId, id -> new ReentrantLock());
     }

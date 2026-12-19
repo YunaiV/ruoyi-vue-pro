@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePropertyUpdateRequestVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyTemplateDO;
 
 import javax.validation.Valid;
@@ -17,19 +16,19 @@ import javax.validation.Valid;
 public interface DiyTemplateService {
 
     /**
-     * 创建装修模板
+     * 新增装修模板
      *
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createDiyTemplate(@Valid DiyTemplateCreateReqVO createReqVO);
+    Long createDiyTemplate(@Valid DiyTemplateSaveReqVO createReqVO);
 
     /**
      * 更新装修模板
      *
      * @param updateReqVO 更新信息
      */
-    void updateDiyTemplate(@Valid DiyTemplateUpdateReqVO updateReqVO);
+    void updateDiyTemplate(@Valid DiyTemplateSaveReqVO updateReqVO);
 
     /**
      * 删除装修模板
@@ -39,7 +38,7 @@ public interface DiyTemplateService {
     void deleteDiyTemplate(Long id);
 
     /**
-     * 获得装修模板
+     * 查询装修模板
      *
      * @param id 编号
      * @return 装修模板
@@ -47,7 +46,7 @@ public interface DiyTemplateService {
     DiyTemplateDO getDiyTemplate(Long id);
 
     /**
-     * 获得装修模板分页
+     * 查询装修模板分页
      *
      * @param pageReqVO 分页查询
      * @return 装修模板分页
@@ -69,7 +68,7 @@ public interface DiyTemplateService {
     void updateDiyTemplateProperty(DiyTemplatePropertyUpdateRequestVO updateReqVO);
 
     /**
-     * 获取使用中的装修模板
+     * 查询使用中的装修模板
      *
      * @return 装修模板
      */

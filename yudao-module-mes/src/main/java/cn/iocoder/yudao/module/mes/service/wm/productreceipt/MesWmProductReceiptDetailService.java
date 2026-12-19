@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmProductReceiptDetailService {
 
     /**
-     * 创建产品收货单明细
+     * 新增产品收货单明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -20,7 +20,7 @@ public interface MesWmProductReceiptDetailService {
     Long createProductReceiptDetail(@Valid MesWmProductReceiptDetailSaveReqVO createReqVO);
 
     /**
-     * 修改产品收货单明细
+     * 更新产品收货单明细
      *
      * @param updateReqVO 修改信息
      */
@@ -34,7 +34,7 @@ public interface MesWmProductReceiptDetailService {
     void deleteProductReceiptDetail(Long id);
 
     /**
-     * 获得产品收货单明细
+     * 查询产品收货单明细
      *
      * @param id 编号
      * @return 产品收货单明细
@@ -42,30 +42,30 @@ public interface MesWmProductReceiptDetailService {
     MesWmProductReceiptDetailDO getProductReceiptDetail(Long id);
 
     /**
-     * 按收货单编号获得明细列表
+     * 按收货单编号查询产品收货单明细列表
      *
      * @param receiptId 收货单编号
-     * @return 明细列表
+     * @return 产品收货单明细列表
      */
     List<MesWmProductReceiptDetailDO> getProductReceiptDetailListByReceiptId(Long receiptId);
 
     /**
-     * 按收货单行编号获得明细列表
+     * 按收货单行编号查询产品收货单明细列表
      *
      * @param lineId 行编号
-     * @return 明细列表
+     * @return 产品收货单明细列表
      */
     List<MesWmProductReceiptDetailDO> getProductReceiptDetailListByLineId(Long lineId);
 
     /**
-     * 按收货单行编号批量删除明细
+     * 按收货单行编号删除产品收货单明细
      *
      * @param lineId 行编号
      */
     void deleteProductReceiptDetailByLineId(Long lineId);
 
     /**
-     * 按收货单编号批量删除明细
+     * 按收货单编号删除产品收货单明细
      *
      * @param receiptId 收货单编号
      */

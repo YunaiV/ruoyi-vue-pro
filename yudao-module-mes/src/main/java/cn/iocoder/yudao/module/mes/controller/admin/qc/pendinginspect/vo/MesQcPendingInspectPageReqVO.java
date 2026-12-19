@@ -11,7 +11,7 @@ public class MesQcPendingInspectPageReqVO extends PageParam {
     @Schema(description = "来源单据编号", example = "AN2025001")
     private String sourceDocCode;
 
-    @Schema(description = "检验类型", example = "1")
+    @Schema(description = "检验类型，参见 MesQcTypeEnum 枚举", example = "1")
     private Integer qcType;
 
     @Schema(description = "物料编号", example = "1024")

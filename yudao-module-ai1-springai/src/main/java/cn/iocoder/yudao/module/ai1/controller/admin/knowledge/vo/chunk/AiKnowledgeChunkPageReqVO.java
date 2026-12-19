@@ -21,7 +21,7 @@ public class AiKnowledgeChunkPageReqVO extends PageParam {
     @Schema(description = "分段内容关键字", example = "Java 开发")
     private String content;
 
-    @Schema(description = "分段状态", example = "0")
+    @Schema(description = "分段状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

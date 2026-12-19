@@ -23,7 +23,7 @@ public class ErpSaleOutRespVO {
     @ExcelProperty("出库单编号")
     private String no;
 
-    @Schema(description = "出库状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "出库状态，参见 ErpAuditStatus 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty("出库状态")
     private Integer status;
 

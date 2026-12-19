@@ -42,10 +42,10 @@ public class FmsSubjectRespVO {
     @Schema(description = "上级科目编号", example = "1024")
     private Long parentId;
 
-    @Schema(description = "科目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "科目类型，参见 FmsSubjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "科目类别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "科目类别，参见 FmsSubjectCategoryEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer category;
 
     @JsonIgnore // 仅 excel 导出使用
@@ -53,7 +53,7 @@ public class FmsSubjectRespVO {
     @DictFormat(DictTypeConstants.SUBJECT_CATEGORY)
     private String categoryDictValue;
 
-    @Schema(description = "余额方向", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "余额方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "余额方向", index = 3, converter = DictConvert.class)
     @DictFormat(DictTypeConstants.DEBIT_CREDIT_DIRECTION)
     private Integer balanceDirection;
@@ -76,7 +76,7 @@ public class FmsSubjectRespVO {
     @DictFormat(BOOLEAN_STRING)
     private Boolean cash;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "层级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

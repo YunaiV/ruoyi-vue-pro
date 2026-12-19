@@ -250,7 +250,7 @@ public class MesProFeedbackServiceImpl implements MesProFeedbackService {
     }
 
     /**
-     * 校验报工单的业务数据（创建 & 修改共用）
+     * 校验报工单的业务数据（新增、更新共用）
      *
      * @param reqVO 报工请求
      * @return 关联的生产任务

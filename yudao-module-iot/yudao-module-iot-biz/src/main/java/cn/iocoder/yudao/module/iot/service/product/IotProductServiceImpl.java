@@ -238,7 +238,7 @@ public class IotProductServiceImpl implements IotProductService {
     }
 
     @Override
-    public List<IotProductDO> getProductList(Integer deviceType) {
+    public List<IotProductDO> getProductListByDeviceType(Integer deviceType) {
         return productMapper.selectListByDeviceType(deviceType);
     }
 
@@ -257,7 +257,7 @@ public class IotProductServiceImpl implements IotProductService {
         // 1. 校验产品存在
         validateProductExists(id);
 
-        // 2. 同步指定产品的 TDengine 表结构
+        // 2. 同步指定产品的时序库属性表结构
         devicePropertyDataService.defineDevicePropertyData(id);
     }
 

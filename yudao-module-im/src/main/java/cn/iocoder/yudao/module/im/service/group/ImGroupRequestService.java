@@ -54,9 +54,7 @@ public interface ImGroupRequestService {
     void createInviteRequestList(Long groupId, Long inviterUserId, Collection<Long> invitedUserIds);
 
     /**
-     * 拉取「我管理的所有群」下的未处理申请列表
-     * <p>
-     * 前端 store 据此派生：每个群的未处理总数（用于群顶部横幅红点）+ 列表内容（用于 Drawer）
+     * 查询我管理的群下未处理的加群申请列表
      *
      * @param userId 当前用户编号；后端按 ImGroupMember.role 过滤出我作为 OWNER / ADMIN 的群
      * @return 未处理申请列表（不分页）
@@ -77,18 +75,18 @@ public interface ImGroupRequestService {
     List<ImGroupRequestDO> pullGroupRequestList(Long userId, Long lastUpdateTime, Long lastId, Integer limit);
 
     /**
-     * 拉取指定群下的全部加群申请（含已处理）；仅群主 / 管理员可查
-     * <p>
-     * 用于群「进群申请」子页：最新一条卡片化突出 + 历史申请按 id 倒序
+     * 查询指定群的加群申请列表（含已处理，仅群主 / 管理员）
      *
      * @param userId  当前用户编号；用于校验 owner / admin 身份
      * @param groupId 群编号
-     * @return 申请记录列表，按 id 倒序
+     * @return 申请记录列表，按更新时间倒序
      */
     List<ImGroupRequestDO> getGroupRequestListByGroupId(Long userId, Long groupId);
 
     /**
-     * 按 id 单查申请记录；通用读接口，越权过滤交由调用方
+     * 查询加群申请
+     * <p>
+     * 不做越权过滤，由调用方负责
      *
      * @param id 申请记录编号
      * @return 申请记录
@@ -98,7 +96,10 @@ public interface ImGroupRequestService {
     // ==================== 管理后台 ====================
 
     /**
-     * 【管理后台】分页查询加群申请记录
+     * 【管理后台】查询加群申请分页
+     *
+     * @param reqVO 分页查询条件
+     * @return 加群申请分页
      */
     PageResult<ImGroupRequestDO> getGroupRequestPage(ImGroupRequestManagerPageReqVO reqVO);
 

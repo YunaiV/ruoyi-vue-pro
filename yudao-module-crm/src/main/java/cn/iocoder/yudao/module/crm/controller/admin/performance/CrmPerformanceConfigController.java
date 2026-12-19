@@ -48,7 +48,7 @@ public class CrmPerformanceConfigController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建业绩目标")
+    @Operation(summary = "新增业绩目标")
     @PreAuthorize("@ss.hasPermission('crm:performance-config:create')")
     public CommonResult<Long> createPerformanceConfig(@Valid @RequestBody CrmPerformanceConfigSaveReqVO createReqVO) {
         return success(performanceConfigService.createPerformanceConfig(createReqVO));
@@ -72,11 +72,11 @@ public class CrmPerformanceConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得业绩目标")
+    @Operation(summary = "查询业绩目标")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('crm:performance-config:query')")
     public CommonResult<CrmPerformanceConfigRespVO> getPerformanceConfig(@RequestParam("id") Long id) {
-        // 1. 获取业绩目标
+        // 1. 查询业绩目标
         CrmPerformanceConfigDO performanceConfig = performanceConfigService.getPerformanceConfig(id);
         // 2. 拼接数据
         return success(buildPerformanceConfigDetail(performanceConfig));
@@ -93,7 +93,7 @@ public class CrmPerformanceConfigController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得业绩目标分页")
+    @Operation(summary = "查询业绩目标分页")
     @PreAuthorize("@ss.hasPermission('crm:performance-config:query')")
     public CommonResult<PageResult<CrmPerformanceConfigRespVO>> getPerformanceConfigPage(@Valid CrmPerformanceConfigPageReqVO pageReqVO) {
         // 1. 查询业绩目标分页

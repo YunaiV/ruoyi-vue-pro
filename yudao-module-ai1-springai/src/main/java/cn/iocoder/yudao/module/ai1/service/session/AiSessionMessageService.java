@@ -54,7 +54,7 @@ public interface AiSessionMessageService {
     // ========== 查询 ==========
 
     /**
-     * 获得消息
+     * 查询会话消息
      *
      * @param id 编号
      * @return 消息
@@ -62,7 +62,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO getSessionMessage(Long id);
 
     /**
-     * 获得会话的消息列表，按编号升序
+     * 查询会话的消息列表，按编号升序
      *
      * @param sessionId 会话编号
      * @return 消息列表
@@ -70,7 +70,7 @@ public interface AiSessionMessageService {
     List<AiSessionMessageDO> getSessionMessageListBySessionId(Long sessionId);
 
     /**
-     * 获得会话消息分页，按编号倒序取最新页，页内按时间正序
+     * 查询会话消息分页，按编号倒序取最新页，页内按时间正序
      *
      * @param pageReqVO 分页查询
      * @return 消息分页
@@ -78,7 +78,7 @@ public interface AiSessionMessageService {
     PageResult<AiSessionMessageDO> getSessionMessagePage(AiSessionMessagePageReqVO pageReqVO);
 
     /**
-     * 获得会话的消息数
+     * 查询会话的消息数
      *
      * @param sessionIds 会话编号集合
      * @return 会话编号 => 消息数
@@ -96,17 +96,66 @@ public interface AiSessionMessageService {
     // ========== 内部：生成 worker 使用 ==========
 
     /**
+<<<<<<< HEAD
      * 获得会话中指定消息之前最近的若干条消息，按编号倒序
+=======
+     * 查询会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      *
      * @param sessionId 会话编号
      * @param id             消息编号（不含）
      * @param limit          数量上限
      * @return 消息列表
      */
+<<<<<<< HEAD
     List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit);
+=======
+    List<AiSessionMessageDO> getNormalSessionMessageList(Long sessionId, Long minId, Long maxId);
 
     /**
-     * 获得会话中生成中的助手消息编号列表
+     * 查询助手消息所在轮次的原提问：会话中编号小于该助手消息的最后一条 user 消息；续接时多次提问也是同一条
+     *
+     * @param sessionId 会话编号
+     * @param messageId 助手消息编号（不含）
+     * @return 用户消息；没有时返回 null
+     */
+    AiSessionMessageDO getLastUserSessionMessage(Long sessionId, Long messageId);
+
+    /**
+     * 查询会话最新的一条上下文摘要
+     *
+     * @param sessionId 会话编号
+     * @return 摘要消息；没有时返回 null
+     */
+    AiSessionMessageDO getLatestCompactSummaryMessage(Long sessionId);
+
+    /**
+     * 追加上下文摘要消息：短事务内先锁定会话、再锁定本轮助手消息，校验通过后才插入
+     *
+     * 1. 会话仍存在、本轮助手消息仍在生成中；助手消息的终态写入与这里在同一行上串行
+     * 2. 同一请求编号的摘要已存在时直接复用，不重复插入
+     * 3. 最新摘要与生成本摘要时的基线一致，且覆盖边界前进；其他执行方已落下覆盖不小于本次的摘要时复用它
+     * 4. 两把行锁都取得之后、插入之前，调用 executionChecker 校验执行权；它抛出异常时事务回滚，不落摘要
+     *
+     * @param assistantMessageId 本轮助手消息编号
+     * @param summary            摘要消息：已设置会话、分块、请求编号等
+     * @param executionChecker   执行权校验：调用方已失去执行权（生成已停止、执行锁已不属于它）时抛出异常
+     * @return 生效的摘要消息；校验不通过、没有摘要可用时返回 null
+     */
+    AiSessionMessageDO createCompactSummaryMessage(Long assistantMessageId, AiSessionMessageDO summary, Runnable executionChecker);
+
+    /**
+     * 按请求编号查询会话的上下文摘要，用于摘要落库结果未知时的确认
+     *
+     * @param sessionId 会话编号
+     * @param requestId 请求编号
+     * @return 摘要消息；没有时返回 null
+     */
+    AiSessionMessageDO getCompactSummaryMessageByRequestId(Long sessionId, String requestId);
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
+
+    /**
+     * 查询会话中生成中的助手消息编号列表
      *
      * @param sessionId 会话编号
      * @return 消息编号列表
@@ -114,7 +163,21 @@ public interface AiSessionMessageService {
     List<Long> getGeneratingAssistantMessageIdList(Long sessionId);
 
     /**
+<<<<<<< HEAD
      * 更新消息（worker 回填助手消息）
+=======
+     * 查询会话中编号在 id 之后的第一条助手消息，不限状态：跟随会话的连接按它逐条转发新的回复，
+     * 已结束的也不漏（例如在两次复查之间就结束的自动续轮）
+     *
+     * @param sessionId 会话编号
+     * @param id        上一条已转发的助手消息编号
+     * @return 助手消息；没有时返回 null
+     */
+    AiSessionMessageDO getNextAssistantMessage(Long sessionId, Long id);
+
+    /**
+     * 回填仍在生成中的助手消息；已有终态（成功、失败、已停止）时不改动，避免覆盖其他执行方已写入的结果
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      *
      * @param updateObj 更新对象
      */
@@ -128,10 +191,76 @@ public interface AiSessionMessageService {
      */
     boolean failGeneratingAssistantMessage(Long id);
 
+<<<<<<< HEAD
+=======
+    // ========== 内部：子 Agent 使用 ==========
+
+    /**
+     * 新增会话消息：子会话的提问与 assistant 占位、自动续轮的 assistant 占位
+     *
+     * @param message 消息
+     * @return 编号
+     */
+    Long createSessionMessage(AiSessionMessageDO message);
+
+    /**
+     * 查询多个会话的助手消息列表
+     *
+     * @param sessionIds 会话编号集合
+     * @return 助手消息列表
+     */
+    List<AiSessionMessageDO> getAssistantMessageListBySessionIds(Collection<Long> sessionIds);
+
+    /**
+     * 锁定会话中仍在生成中的助手消息，持有到事务提交：锁定读取，读到最新提交的数据
+     *
+     * @param id        助手消息编号
+     * @param sessionId 会话编号
+     * @return 助手消息；不存在、不属于该会话、已不在生成中时返回 null
+     */
+    AiSessionMessageDO lockGeneratingAssistantMessage(Long id, Long sessionId);
+
+    /**
+     * 更新仍在生成中的助手消息的分块，不做其他处理：已有终态时不改动
+     *
+     * @param id    助手消息编号
+     * @param parts 分块
+     */
+    void updateGeneratingAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts);
+
+    /**
+     * 认领续接时用户已允许的工具调用：短事务内锁定续接占位与确认所在的消息，重读后登记开始执行的时间。
+     * 事务提交后调用方才执行工具；同一次确认只能被认领一次，重复投递、接管、并发的执行方都认领不到
+     *
+     * @param confirmMessageId      确认所在的助手消息编号
+     * @param continuationMessageId 续接占位的助手消息编号
+     * @param sessionId             会话编号
+     * @param toolCallId            原 tool call 编号
+     * @param executionChecker      执行权校验：取得两把行锁之后、登记之前调用，失去执行权时抛出异常，事务回滚
+     * @return 认领到的确认，执行时按它的工具名与原始入参调用；续接占位已不在生成中、确认不是这次续接的、
+     *         用户没有允许、已被认领时返回 null
+     */
+    AiSessionMessageDO.Ask claimApprovedToolCall(Long confirmMessageId, Long continuationMessageId, Long sessionId,
+                                                 String toolCallId, Runnable executionChecker);
+
+    /**
+     * 保存已认领工具的执行结果：只写回由这次认领（开始执行的时间一致）登记、还没有结果的确认
+     *
+     * @param confirmMessageId 确认所在的助手消息编号
+     * @param toolCallId       原 tool call 编号
+     * @param executeTime      认领时登记的开始执行时间
+     * @param result           返回给模型的结果
+     * @param executionChecker 执行权校验：取得行锁之后、写入之前调用，失去执行权时抛出异常，不写入
+     * @return 是否写入
+     */
+    boolean updateApprovedToolCallResult(Long confirmMessageId, String toolCallId, Long executeTime, String result,
+                                         Runnable executionChecker);
+
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     // ========== 内部：长期记忆归档使用 ==========
 
     /**
-     * 获得多个会话中，编号大于 id 的第一条指定状态的消息
+     * 查询多个会话中，编号大于 id 的第一条指定状态的消息
      *
      * @param sessionIds 会话编号集合
      * @param status     状态
@@ -141,7 +270,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO getFirstSessionMessageBySessionIdsAndStatusAndIdGt(Collection<Long> sessionIds, Integer status, Long id);
 
     /**
-     * 获得多个会话中，编号在 (minId, maxId) 之间的指定状态消息，按编号升序
+     * 查询多个会话中，编号在 (minId, maxId) 之间的指定状态消息，按编号升序
      *
      * @param sessionIds 会话编号集合
      * @param status     状态
@@ -154,7 +283,7 @@ public interface AiSessionMessageService {
                                                                                     Long minId, Long maxId, Integer limit);
 
     /**
-     * 获得多个会话中指定状态的最大消息编号
+     * 查询多个会话中指定状态的最大消息编号
      *
      * @param sessionIds 会话编号集合
      * @param status     消息状态

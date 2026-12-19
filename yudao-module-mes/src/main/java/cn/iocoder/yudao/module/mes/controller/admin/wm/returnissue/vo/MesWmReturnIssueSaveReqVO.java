@@ -29,7 +29,7 @@ public class MesWmReturnIssueSaveReqVO {
     @Schema(description = "工作站 ID", example = "1")
     private Long workstationId;
 
-    @Schema(description = "退料类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "退料类型，参见 MesWmReturnIssueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "退料类型不能为空")
     private Integer type;
 

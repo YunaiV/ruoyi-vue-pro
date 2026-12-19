@@ -65,13 +65,13 @@ public class MpMenuSaveReqVO {
         @NotEmpty(message = "小程序的页面路径不能为空", groups = MiniProgramButtonGroup.class)
         private String miniProgramPagePath;
 
-        @Schema(description ="跳转图文的媒体编号", example = "jCQk93AIIgp8ixClWcW_NXXqBKInNWNmq2XnPeDZl7IMVqWiNeL4FfELtggRXd83")
+        @Schema(description = "跳转图文的媒体编号", example = "jCQk93AIIgp8ixClWcW_NXXqBKInNWNmq2XnPeDZl7IMVqWiNeL4FfELtggRXd83")
         @NotEmpty(message = "跳转图文的媒体编号不能为空", groups = ViewLimitedButtonGroup.class)
         private String articleId;
 
         // ========== 消息内容 ==========
 
-        @Schema(description = "回复的消息类型 枚举 TEXT、IMAGE、VOICE、VIDEO、NEWS、MUSIC", example = "text")
+        @Schema(description = "回复的消息类型，参见 WxConsts.XmlMsgType 枚举", example = "text")
         @NotEmpty(message = "回复的消息类型不能为空", groups = {ClickButtonGroup.class, ScanCodeWaitMsgButtonGroup.class})
         private String replyMessageType;
 
@@ -91,7 +91,7 @@ public class MpMenuSaveReqVO {
         @Schema(description = "缩略图的媒体 id", example = "123456")
         @NotEmpty(message = "回复的消息 thumbMediaId 不能为空", groups = {MusicMessageGroup.class})
         private String replyThumbMediaId;
-        @Schema(description = "缩略图的媒体 URL",example = "https://www.iocoder.cn/xxx.jpg")
+        @Schema(description = "缩略图的媒体 URL", example = "https://www.iocoder.cn/xxx.jpg")
         @NotEmpty(message = "回复的消息 thumbMedia 地址不能为空", groups = {MusicMessageGroup.class})
         private String replyThumbMediaUrl;
 

@@ -28,7 +28,7 @@ public interface AiDramaVisualAssetMapper extends BaseMapperX<AiDramaVisualAsset
     }
 
     /**
-     * 获得项目的当前资产：不含历史版本
+     * 查询项目的当前资产：不含历史版本
      */
     default List<AiDramaVisualAssetDO> selectListByProjectIdAndKindAndParentIdIsNull(Long projectId, Integer kind) {
         return selectList(new LambdaQueryWrapperX<AiDramaVisualAssetDO>()
@@ -39,7 +39,7 @@ public interface AiDramaVisualAssetMapper extends BaseMapperX<AiDramaVisualAsset
     }
 
     /**
-     * 获得镜头的当前关键帧：不含历史版本
+     * 查询镜头的当前关键帧：不含历史版本
      */
     default AiDramaVisualAssetDO selectByStoryboardIdAndKindAndParentIdIsNull(Long storyboardId, Integer kind) {
         return selectFirstOne(new LambdaQueryWrapperX<AiDramaVisualAssetDO>()
@@ -58,7 +58,7 @@ public interface AiDramaVisualAssetMapper extends BaseMapperX<AiDramaVisualAsset
     }
 
     /**
-     * 获得最近一个历史版本
+     * 查询最近一个历史版本
      */
     default AiDramaVisualAssetDO selectLatestByParentId(Long parentId) {
         return selectFirstOne(new LambdaQueryWrapperX<AiDramaVisualAssetDO>()

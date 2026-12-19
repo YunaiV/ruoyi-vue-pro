@@ -47,7 +47,7 @@ public class ImChannelMaterialManagerController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改素材")
+    @Operation(summary = "更新素材")
     @PreAuthorize("@ss.hasPermission('im:manager:channel-material:update')")
     public CommonResult<Boolean> updateMaterial(@Valid @RequestBody ImChannelMaterialSaveReqVO reqVO) {
         channelMaterialService.updateMaterial(reqVO);
@@ -64,7 +64,7 @@ public class ImChannelMaterialManagerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得素材分页；含频道名回填")
+    @Operation(summary = "查询素材分页")
     @PreAuthorize("@ss.hasPermission('im:manager:channel-material:query')")
     public CommonResult<PageResult<ImChannelMaterialRespVO>> getMaterialPage(@Valid ImChannelMaterialPageReqVO pageReqVO) {
         PageResult<ImChannelMaterialDO> pageResult = channelMaterialService.getMaterialPage(pageReqVO);
@@ -80,7 +80,7 @@ public class ImChannelMaterialManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得素材详情（含富文本正文）")
+    @Operation(summary = "查询素材")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:channel-material:query')")
     public CommonResult<ImChannelMaterialRespVO> getMaterial(@RequestParam("id") Long id) {
@@ -89,7 +89,7 @@ public class ImChannelMaterialManagerController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得指定频道下的素材精简列表；用于推送弹窗的素材下拉")
+    @Operation(summary = "查询指定频道下的素材精简列表")
     @Parameter(name = "channelId", description = "频道编号", required = true, example = "1")
     public CommonResult<List<ImChannelMaterialRespVO>> getSimpleMaterialList(@RequestParam("channelId") Long channelId) {
         List<ImChannelMaterialDO> list = channelMaterialService.getMaterialListByChannelId(channelId);

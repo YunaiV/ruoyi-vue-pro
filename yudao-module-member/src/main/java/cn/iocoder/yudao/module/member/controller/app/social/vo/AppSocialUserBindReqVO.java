@@ -7,7 +7,7 @@ import lombok.Data;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 
-@Schema(description = "用户 APP - 社交绑定 Request VO，使用 code 授权码")
+@Schema(description = "用户 App - 社交绑定 Request VO，使用 code 授权码")
 @Data
 public class AppSocialUserBindReqVO {
 

@@ -7,7 +7,7 @@ import lombok.Getter;
 import java.util.Arrays;
 
 /**
- * 优惠劵模板的有限期类型的枚举
+ * 优惠券模板的有效期类型枚举
  *
  * @author 芋道源码
  */

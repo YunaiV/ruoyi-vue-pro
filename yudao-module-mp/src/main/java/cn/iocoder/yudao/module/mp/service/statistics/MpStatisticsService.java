@@ -16,7 +16,7 @@ import java.util.List;
 public interface MpStatisticsService {
 
     /**
-     * 获取粉丝增减数据
+     * 查询粉丝增减数据
      *
      * @param accountId 公众号账号编号
      * @param date 时间区间
@@ -25,7 +25,7 @@ public interface MpStatisticsService {
     List<WxDataCubeUserSummary> getUserSummary(Long accountId, LocalDateTime[] date);
 
     /**
-     * 获取粉丝累计数据
+     * 查询粉丝累计数据
      *
      * @param accountId 公众号账号编号
      * @param date 时间区间
@@ -34,7 +34,7 @@ public interface MpStatisticsService {
     List<WxDataCubeUserCumulate> getUserCumulate(Long accountId, LocalDateTime[] date);
 
     /**
-     * 获取消息发送概况数据
+     * 查询消息发送概况数据
      *
      * @param accountId 公众号账号编号
      * @param date 时间区间
@@ -43,7 +43,7 @@ public interface MpStatisticsService {
     List<WxDataCubeMsgResult> getUpstreamMessage(Long accountId, LocalDateTime[] date);
 
     /**
-     * 获取接口分析数据
+     * 查询接口分析数据
      *
      * @param accountId 公众号账号编号
      * @param date 时间区间

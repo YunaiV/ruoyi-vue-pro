@@ -11,8 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -27,6 +29,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -39,7 +42,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * {@link AiSandboxSshWorkspace} 的单元测试：控制命令由本机 bash 执行，SFTP 通道映射到本机文件系统，远端即本机的另一个临时目录
+ * {@link AiSandboxSshWorkspace} 的单元测试：控制命令由本机 bash 执行，SFTP 通道映射到本机文件系统，远端即本机的另一个临时目录；
+ * 远端 Windows 的用例只模拟 PowerShell 的返回，SFTP 的 /C:/... 路径映射到本机目录
  *
  * @author 芋道源码
  */
@@ -307,6 +311,80 @@ public class AiSandboxSshWorkspaceTest {
         verify(client, times(2)).execute(anyString());
     }
 
+    @Test
+    public void testPrepare_windows() throws Exception {
+        // mock 数据（本地工作目录：普通文件、Windows 不允许的文件名；Skills）
+        write(workspace.resolve("a.txt"), "a");
+        write(workspace.resolve("中文.txt"), "中文");
+        write(workspace.resolve("bad:name.txt"), "keep");
+        write(workspace.resolve("CON.txt"), "keep");
+        write(skills.resolve("demo/SKILL.md"), "skill");
+        // mock 方法（远端 Windows：临时根在用户临时目录下，SFTP 的 /C:/... 映射到本机目录）
+        String windowsRoot = "C:\\Users\\张三\\AppData\\Local\\Temp\\ai1-sandbox-ab12cd34";
+        String sftpRoot = "/C:/Users/张三/AppData/Local/Temp/ai1-sandbox-ab12cd34";
+        Path remoteRoot = Files.createDirectory(tempDir.resolve("remote"));
+        ChannelSftp windowsSftp = mockSftp(path -> {
+            assertTrue(path.startsWith(sftpRoot), path);
+            return Paths.get(remoteRoot + path.substring(sftpRoot.length()));
+        });
+        AiSandboxSshClient windowsClient = mock(AiSandboxSshClient.class);
+        when(windowsClient.isWindows()).thenReturn(true);
+        when(windowsClient.openSftp()).thenReturn(windowsSftp);
+        when(windowsClient.execute(anyString())).thenReturn(windowsRoot + "\r\n", "");
+
+        try (AiSandboxSshWorkspace remote = AiSandboxSshWorkspace.prepare(windowsClient, workspace, skills)) {
+            // 断言：远端路径按 Windows 格式；Windows 不允许的文件名不上传；不设置权限
+            assertEquals(windowsRoot, remote.getRoot());
+            assertEquals(windowsRoot + "\\workspace", remote.getDirectory());
+            assertEquals(windowsRoot + "\\skills", remote.getSkillsDirectory());
+            assertEquals("中文", read(remoteRoot.resolve("workspace/中文.txt")));
+            assertEquals("skill", read(remoteRoot.resolve("skills/demo/SKILL.md")));
+            assertFalse(Files.exists(remoteRoot.resolve("workspace/bad:name.txt")));
+            assertFalse(Files.exists(remoteRoot.resolve("workspace/CON.txt")));
+            verify(windowsSftp, never()).chmod(anyInt(), anyString());
+            // 准备参数：远端修改 a.txt（SFTP 报告执行位）、新增 b.txt
+            write(remoteRoot.resolve("workspace/a.txt"), "remote");
+            Files.setPosixFilePermissions(remoteRoot.resolve("workspace/a.txt"), PosixFilePermissions.fromString("rwxr-xr-x"));
+            write(remoteRoot.resolve("workspace/b.txt"), "b");
+
+            // 调用
+            remote.syncBack();
+            // 断言：变更回写本地，不带 Windows 模拟的执行位；没有上传的文件不当作远端已删除
+            assertEquals("remote", read(workspace.resolve("a.txt")));
+            assertFalse(getPermissions(workspace.resolve("a.txt")).contains(PosixFilePermission.OWNER_EXECUTE));
+            assertEquals("b", read(workspace.resolve("b.txt")));
+            assertEquals("keep", read(workspace.resolve("bad:name.txt")));
+            assertEquals("keep", read(workspace.resolve("CON.txt")));
+
+            // 调用：在临时根下写入执行脚本
+            assertEquals(windowsRoot + "\\exec.ps1", remote.writeRootFile("exec.ps1", "Write-Output '中文'"));
+            assertEquals("Write-Output '中文'", read(remoteRoot.resolve("exec.ps1")));
+        }
+        // 断言：创建与清理都经 PowerShell，清理只针对本次临时根，且不进入链接
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+        verify(windowsClient, times(2)).execute(captor.capture());
+        assertTrue(AiSandboxSshClientTest.decodePowerShell(captor.getAllValues().get(0)).contains("'ai1-sandbox-'"));
+        String cleanup = AiSandboxSshClientTest.decodePowerShell(captor.getAllValues().get(1));
+        assertTrue(cleanup.contains("$root = '" + windowsRoot + "'") && cleanup.contains("ReparsePoint"), cleanup);
+    }
+
+    @Test
+    public void testPrepare_windowsInvalidRemoteRoot() {
+        // mock 方法（远端 Windows 返回不符合模板的目录）
+        AiSandboxSshClient windowsClient = mock(AiSandboxSshClient.class);
+        when(windowsClient.isWindows()).thenReturn(true);
+        when(windowsClient.execute(anyString())).thenReturn("C:\\Windows\\..\\ai1-sandbox-ab12cd34", "/tmp/ai1-sandbox-AbCd1234");
+
+        // 调用，并断言异常
+        assertServiceException(() -> AiSandboxSshWorkspace.prepare(windowsClient, workspace, null),
+                SANDBOX_UNAVAILABLE, "远程临时目录不正确");
+        assertServiceException(() -> AiSandboxSshWorkspace.prepare(windowsClient, workspace, null),
+                SANDBOX_UNAVAILABLE, "远程临时目录不正确");
+        // 断言：不打开 SFTP，也不执行清理命令
+        verify(windowsClient, never()).openSftp();
+        verify(windowsClient, times(2)).execute(anyString());
+    }
+
     // ==================== 远端模拟 ====================
 
     private static String bash(String command) throws Exception {
@@ -322,19 +400,28 @@ public class AiSandboxSshWorkspaceTest {
      * 模拟 SFTP 通道：远程路径即本机路径
      */
     private static ChannelSftp mockSftp() throws Exception {
+        return mockSftp(Paths::get);
+    }
+
+    /**
+     * 模拟 SFTP 通道：远程路径按 resolver 映射到本机路径
+     */
+    private static ChannelSftp mockSftp(Function<String, Path> resolver) throws Exception {
         ChannelSftp sftp = mock(ChannelSftp.class);
-        doAnswer(invocation -> Files.createDirectory(Paths.get(invocation.<String>getArgument(0))))
+        doAnswer(invocation -> Files.createDirectory(resolver.apply(invocation.getArgument(0))))
                 .when(sftp).mkdir(anyString());
-        when(sftp.put(anyString())).thenAnswer(invocation -> Files.newOutputStream(Paths.get(invocation.<String>getArgument(0))));
-        when(sftp.get(anyString())).thenAnswer(invocation -> Files.newInputStream(Paths.get(invocation.<String>getArgument(0))));
-        doAnswer(invocation -> Files.setLastModifiedTime(Paths.get(invocation.<String>getArgument(0)),
+        when(sftp.put(anyString())).thenAnswer(invocation -> Files.newOutputStream(resolver.apply(invocation.getArgument(0))));
+        doAnswer(invocation -> Files.copy(invocation.<InputStream>getArgument(0), resolver.apply(invocation.getArgument(1))))
+                .when(sftp).put(any(InputStream.class), anyString());
+        when(sftp.get(anyString())).thenAnswer(invocation -> Files.newInputStream(resolver.apply(invocation.getArgument(0))));
+        doAnswer(invocation -> Files.setLastModifiedTime(resolver.apply(invocation.getArgument(0)),
                 FileTime.from(invocation.<Integer>getArgument(1), TimeUnit.SECONDS)))
                 .when(sftp).setMtime(anyString(), anyInt());
-        doAnswer(invocation -> Files.setPosixFilePermissions(Paths.get(invocation.<String>getArgument(1)),
+        doAnswer(invocation -> Files.setPosixFilePermissions(resolver.apply(invocation.getArgument(1)),
                 toPermissions(invocation.<Integer>getArgument(0))))
                 .when(sftp).chmod(anyInt(), anyString());
         doAnswer(invocation -> {
-            ls(invocation.getArgument(0), invocation.getArgument(1));
+            ls(resolver.apply(invocation.getArgument(0)), invocation.getArgument(1));
             return null;
         }).when(sftp).ls(anyString(), any(ChannelSftp.LsEntrySelector.class));
         return sftp;
@@ -343,10 +430,10 @@ public class AiSandboxSshWorkspaceTest {
     /**
      * 模拟 SFTP 列目录：含 . 条目，其余按名称排序，属性不跟随符号链接
      */
-    private static void ls(String directory, ChannelSftp.LsEntrySelector selector) throws IOException {
+    private static void ls(Path directory, ChannelSftp.LsEntrySelector selector) throws IOException {
         List<Path> children = new ArrayList<>();
-        children.add(Paths.get(directory));
-        try (Stream<Path> stream = Files.list(Paths.get(directory))) {
+        children.add(directory);
+        try (Stream<Path> stream = Files.list(directory)) {
             stream.sorted().forEach(children::add);
         }
         for (int i = 0; i < children.size(); i++) {

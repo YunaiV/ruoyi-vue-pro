@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesDvCheckPlanMachineryService {
 
     /**
-     * 创建方案设备关联
+     * 新增方案设备关联
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -29,7 +29,7 @@ public interface MesDvCheckPlanMachineryService {
     void deleteCheckPlanMachinery(Long id);
 
     /**
-     * 获得指定方案的设备列表
+     * 查询指定方案的设备列表
      *
      * @param planId 方案编号
      * @return 设备关联列表
@@ -37,7 +37,7 @@ public interface MesDvCheckPlanMachineryService {
     List<MesDvCheckPlanMachineryDO> getCheckPlanMachineryListByPlanId(Long planId);
 
     /**
-     * 获得指定方案的设备数量
+     * 查询指定方案的设备数量
      *
      * @param planId 方案编号
      * @return 设备数量
@@ -45,14 +45,14 @@ public interface MesDvCheckPlanMachineryService {
     Long getCheckPlanMachineryCountByPlanId(Long planId);
 
     /**
-     * 根据方案编号删除所有设备关联
+     * 按方案编号删除所有设备关联
      *
      * @param planId 方案编号
      */
     void deleteCheckPlanMachineryByPlanId(Long planId);
 
     /**
-     * 获得指定设备关联的方案设备数量
+     * 查询指定设备关联的方案设备数量
      *
      * @param machineryId 设备编号
      * @return 方案设备数量
@@ -60,7 +60,7 @@ public interface MesDvCheckPlanMachineryService {
     Long getCheckPlanMachineryCountByMachineryId(Long machineryId);
 
     /**
-     * 获得指定设备关联的方案设备列表
+     * 查询指定设备关联的方案设备列表
      *
      * @param machineryId 设备编号
      * @return 方案设备列表

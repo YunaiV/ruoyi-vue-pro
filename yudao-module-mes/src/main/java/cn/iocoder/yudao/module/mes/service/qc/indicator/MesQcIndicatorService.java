@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesQcIndicatorService {
 
     /**
-     * 创建质检指标
+     * 新增质检指标
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesQcIndicatorService {
     void deleteIndicator(Long id);
 
     /**
-     * 获得质检指标
+     * 查询质检指标
      *
      * @param id 编号
      * @return 质检指标
@@ -50,7 +50,7 @@ public interface MesQcIndicatorService {
     MesQcIndicatorDO getIndicator(Long id);
 
     /**
-     * 获得质检指标分页
+     * 查询质检指标分页
      *
      * @param pageReqVO 分页查询
      * @return 质检指标分页
@@ -58,14 +58,14 @@ public interface MesQcIndicatorService {
     PageResult<MesQcIndicatorDO> getIndicatorPage(MesQcIndicatorPageReqVO pageReqVO);
 
     /**
-     * 获得质检指标列表
+     * 查询全部质检指标列表
      *
      * @return 质检指标列表
      */
     List<MesQcIndicatorDO> getIndicatorList();
 
     /**
-     * 获得质检指标列表
+     * 按编号查询质检指标列表
      *
      * @param ids 编号数组
      * @return 质检指标列表
@@ -73,7 +73,7 @@ public interface MesQcIndicatorService {
     List<MesQcIndicatorDO> getIndicatorList(Collection<Long> ids);
 
     /**
-     * 获得质检指标 Map
+     * 查询指定编号的质检指标 Map
      *
      * @param ids 编号数组
      * @return 质检指标 Map

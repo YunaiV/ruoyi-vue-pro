@@ -151,11 +151,11 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     }
 
     /**
-     * 获得用户地址
+     * 查询用户的收货地址，未指定地址编号时取默认地址
      *
      * @param userId    用户编号
      * @param addressId 地址编号
-     * @return 地址
+     * @return 收货地址
      */
     private MemberAddressRespDTO getAddress(Long userId, Long addressId) {
         if (addressId != null) {
@@ -259,7 +259,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     /**
      * 订单创建后，执行后置逻辑
      * <p>
-     * 例如说：优惠劵的扣减、积分的扣减、支付单的创建等等
+     * 例如说：优惠券的扣减、积分的扣减、支付单的创建等等
      *
      * @param order       订单
      * @param orderItems  订单项
@@ -1100,7 +1100,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     }
 
     /**
-     * 创建单个订单的评论
+     * 自动评价单个订单的所有未评价订单项
      *
      * @param order 订单
      */

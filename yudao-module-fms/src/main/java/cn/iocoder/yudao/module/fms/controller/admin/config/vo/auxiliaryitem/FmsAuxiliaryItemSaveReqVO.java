@@ -7,11 +7,11 @@ import javax.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * FMS 辅助核算项目创建或修改 Request VO
+ * FMS 辅助核算项目新增/修改 Request VO
  *
  * @author 芋道源码
  */
-@Schema(description = "管理后台 - FMS 辅助核算项目创建或修改 Request VO")
+@Schema(description = "管理后台 - FMS 辅助核算项目新增/修改 Request VO")
 @Data
 public class FmsAuxiliaryItemSaveReqVO {
 

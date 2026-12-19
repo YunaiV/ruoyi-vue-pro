@@ -19,12 +19,12 @@ import java.util.Map;
 @Data
 public class AiVideoGenerateReqVO {
 
-    @Schema(description = "创作类型，参见 AiVideoTypeEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "创作类型，参见 AiVideoTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "创作类型不能为空")
     @InEnum(AiVideoTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "生成方式（视频生成），参见 AiVideoModeEnum 枚举类", example = "text")
+    @Schema(description = "生成方式（视频生成），参见 AiVideoModeEnum 枚举", example = "text")
     @InEnum(AiVideoModeEnum.class)
     private String mode;
 
@@ -50,7 +50,7 @@ public class AiVideoGenerateReqVO {
     @Schema(description = "其它生成参数：随机种子、水印、生成音频等，按模型开放")
     private AiVideoDO.Options options;
 
-    @Schema(description = "输入文件：键为角色（first_frame、last_frame、reference_image、reference_video、reference_audio、image、audio、video），值为文件地址")
+    @Schema(description = "输入文件：键为角色，参见 AiVideoInputRoleEnum 枚举，值为文件地址")
     private Map<String, List<String>> inputUrls;
 
 }

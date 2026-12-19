@@ -24,14 +24,14 @@ public class ImGroupMemberRespVO {
     @Schema(description = "群备注", example = "核心群")
     private String groupRemark;
 
-    @Schema(description = "是否免打扰")
+    @Schema(description = "是否免打扰", example = "false")
     private Boolean silent;
 
-    @Schema(description = "成员状态", example = "0")
+    @Schema(description = "成员状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
-    @Schema(description = "成员角色", example = "3")
-    private Integer role; // 参见 ImGroupMemberRoleEnum 枚举类
+    @Schema(description = "成员角色，参见 ImGroupMemberRoleEnum 枚举", example = "3")
+    private Integer role;
 
     @Schema(description = "入群时间")
     private LocalDateTime joinTime;
@@ -50,7 +50,7 @@ public class ImGroupMemberRespVO {
     @Schema(description = "用户昵称", example = "芋道")
     private String nickname;
 
-    @Schema(description = "用户头像")
+    @Schema(description = "用户头像", example = "https://www.iocoder.cn/1.png")
     private String avatar;
 
 }

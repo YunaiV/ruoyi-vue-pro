@@ -25,7 +25,7 @@ public class IotDeviceModbusPointRespVO {
     @Schema(description = "属性名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "温度")
     private String name;
 
-    @Schema(description = "Modbus 功能码", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "Modbus 功能码，参见 IotModbusFunctionCodeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer functionCode;
 
     @Schema(description = "寄存器起始地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
@@ -37,10 +37,10 @@ public class IotDeviceModbusPointRespVO {
     @Schema(description = "位索引（0-15，0 为最低位）", example = "8")
     private Integer bitIndex;
 
-    @Schema(description = "字节序", requiredMode = Schema.RequiredMode.REQUIRED, example = "AB")
+    @Schema(description = "字节序，参见 IotModbusByteOrderEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "AB")
     private String byteOrder;
 
-    @Schema(description = "原始数据类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "INT16")
+    @Schema(description = "原始数据类型，参见 IotModbusRawDataTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "INT16")
     private String rawDataType;
 
     @Schema(description = "缩放因子", requiredMode = Schema.RequiredMode.REQUIRED, example = "1.0")
@@ -49,7 +49,7 @@ public class IotDeviceModbusPointRespVO {
     @Schema(description = "轮询间隔（毫秒）", requiredMode = Schema.RequiredMode.REQUIRED, example = "5000")
     private Integer pollInterval;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

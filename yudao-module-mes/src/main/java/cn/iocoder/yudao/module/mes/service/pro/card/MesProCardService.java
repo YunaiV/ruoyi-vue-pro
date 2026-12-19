@@ -15,7 +15,7 @@ import javax.validation.Valid;
 public interface MesProCardService {
 
     /**
-     * 创建生产流转卡
+     * 新增生产流转卡
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -51,7 +51,7 @@ public interface MesProCardService {
     void validateCardExistsAndPrepare(Long id);
 
     /**
-     * 获得生产流转卡
+     * 查询生产流转卡
      *
      * @param id 编号
      * @return 生产流转卡
@@ -59,7 +59,7 @@ public interface MesProCardService {
     MesProCardDO getCard(Long id);
 
     /**
-     * 获得生产流转卡分页
+     * 查询生产流转卡分页
      *
      * @param pageReqVO 分页查询
      * @return 生产流转卡分页

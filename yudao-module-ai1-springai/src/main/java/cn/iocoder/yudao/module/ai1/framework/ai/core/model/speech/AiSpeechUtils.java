@@ -183,6 +183,9 @@ public class AiSpeechUtils {
         }
     }
 
+    /**
+     * 判断 data 从 offset 开始是否为指定的 ASCII 文件头
+     */
     private static boolean startsWith(byte[] data, int offset, String magic) {
         byte[] bytes = magic.getBytes(StandardCharsets.US_ASCII);
         if (data.length < offset + bytes.length) {
@@ -282,6 +285,9 @@ public class AiSpeechUtils {
         return block(mono, timeout, action);
     }
 
+    /**
+     * 读取响应的状态码、响应头和响应体；没有响应体时为空数组
+     */
     private static Mono<HttpResult> readResult(ClientResponse response) {
         HttpStatusCode status = HttpStatusCode.valueOf(response.rawStatusCode());
         HttpHeaders headers = response.headers().asHttpHeaders();

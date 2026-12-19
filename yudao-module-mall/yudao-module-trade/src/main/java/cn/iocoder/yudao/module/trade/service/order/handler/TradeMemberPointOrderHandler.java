@@ -51,7 +51,7 @@ public class TradeMemberPointOrderHandler implements TradeOrderHandler {
 
     @Override
     public void afterCancelOrder(TradeOrderDO order, List<TradeOrderItemDO> orderItems) {
-        // 售后的订单项，已经在 afterCancelOrderItem 回滚库存，所以这里不需要重复回滚
+        // 售后的订单项，已经在 afterCancelOrderItem 回滚积分、经验，所以这里不需要重复回滚
         orderItems = filterOrderItemListByNoneAfterSale(orderItems);
         if (CollUtil.isEmpty(orderItems)) {
             return;
@@ -62,7 +62,7 @@ public class TradeMemberPointOrderHandler implements TradeOrderHandler {
         addPoint(order.getUserId(), usePoint, MemberPointBizTypeEnum.ORDER_USE_CANCEL,
                 order.getId());
 
-        // 如下的返还，需要经过支持，也就是经历 afterPayOrder 流程
+        // 如下的返还，需要经过支付，也就是经历 afterPayOrder 流程
         if (!order.getPayStatus()) {
             return;
         }
@@ -100,7 +100,7 @@ public class TradeMemberPointOrderHandler implements TradeOrderHandler {
      *
      * @param userId  用户编号
      * @param point   增加积分数量
-     * @param bizType 业务编号
+     * @param bizType 业务类型
      * @param bizId   业务编号
      */
     protected void addPoint(Long userId, Integer point, MemberPointBizTypeEnum bizType, Long bizId) {
@@ -109,6 +109,14 @@ public class TradeMemberPointOrderHandler implements TradeOrderHandler {
         }
     }
 
+    /**
+     * 扣减用户积分
+     *
+     * @param userId  用户编号
+     * @param point   扣减积分数量
+     * @param bizType 业务类型
+     * @param bizId   业务编号
+     */
     protected void reducePoint(Long userId, Integer point, MemberPointBizTypeEnum bizType, Long bizId) {
         if (point != null && point > 0) {
             memberPointApi.reducePoint(userId, point, bizType.getType(), String.valueOf(bizId));

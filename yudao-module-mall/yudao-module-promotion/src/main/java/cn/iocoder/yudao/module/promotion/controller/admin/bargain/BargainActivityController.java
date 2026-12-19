@@ -45,16 +45,16 @@ public class BargainActivityController {
     private ProductSpuApi spuApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建砍价活动")
+    @Operation(summary = "新增砍价活动")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-activity:create')")
-    public CommonResult<Long> createBargainActivity(@Valid @RequestBody BargainActivityCreateReqVO createReqVO) {
+    public CommonResult<Long> createBargainActivity(@Valid @RequestBody BargainActivitySaveReqVO createReqVO) {
         return success(bargainActivityService.createBargainActivity(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新砍价活动")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-activity:update')")
-    public CommonResult<Boolean> updateBargainActivity(@Valid @RequestBody BargainActivityUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateBargainActivity(@Valid @RequestBody BargainActivitySaveReqVO updateReqVO) {
         bargainActivityService.updateBargainActivity(updateReqVO);
         return success(true);
     }
@@ -78,7 +78,7 @@ public class BargainActivityController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得砍价活动")
+    @Operation(summary = "查询砍价活动")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-activity:query')")
     public CommonResult<BargainActivityRespVO> getBargainActivity(@RequestParam("id") Long id) {
@@ -86,12 +86,12 @@ public class BargainActivityController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得砍价活动分页")
+    @Operation(summary = "查询砍价活动分页")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-activity:query')")
     public CommonResult<PageResult<BargainActivityPageItemRespVO>> getBargainActivityPage(
-            @Valid BargainActivityPageReqVO pageVO) {
+            @Valid BargainActivityPageReqVO pageReqVO) {
         // 查询砍价活动
-        PageResult<BargainActivityDO> pageResult = bargainActivityService.getBargainActivityPage(pageVO);
+        PageResult<BargainActivityDO> pageResult = bargainActivityService.getBargainActivityPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }

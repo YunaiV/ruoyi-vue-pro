@@ -13,10 +13,10 @@ import java.util.List;
 public interface DiscountActivityApi {
 
     /**
-     * 获得 skuId 商品匹配的的限时折扣信息
+     * 查询指定 SKU 匹配的限时折扣商品列表
      *
      * @param skuIds 商品 SKU 编号数组
-     * @return 限时折扣信息
+     * @return 限时折扣商品列表
      */
     List<DiscountProductRespDTO> getMatchDiscountProductListBySkuIds(Collection<Long> skuIds);
 

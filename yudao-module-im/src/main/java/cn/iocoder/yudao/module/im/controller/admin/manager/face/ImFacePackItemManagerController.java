@@ -39,7 +39,7 @@ public class ImFacePackItemManagerController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改表情")
+    @Operation(summary = "更新表情")
     @PreAuthorize("@ss.hasPermission('im:manager:face-pack-item:update')")
     public CommonResult<Boolean> updateFacePackItem(@Valid @RequestBody ImFacePackItemSaveReqVO reqVO) {
         facePackItemService.updateFacePackItem(reqVO);
@@ -66,7 +66,7 @@ public class ImFacePackItemManagerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得表情分页")
+    @Operation(summary = "查询表情分页")
     @PreAuthorize("@ss.hasPermission('im:manager:face-pack-item:query')")
     public CommonResult<PageResult<ImFacePackItemRespVO>> getFacePackItemPage(@Valid ImFacePackItemPageReqVO pageReqVO) {
         PageResult<ImFacePackItemDO> pageResult = facePackItemService.getFacePackItemPage(pageReqVO);
@@ -74,7 +74,7 @@ public class ImFacePackItemManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得表情详情")
+    @Operation(summary = "查询表情")
     @Parameter(name = "id", description = "编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('im:manager:face-pack-item:query')")
     public CommonResult<ImFacePackItemRespVO> getFacePackItem(@RequestParam("id") Long id) {

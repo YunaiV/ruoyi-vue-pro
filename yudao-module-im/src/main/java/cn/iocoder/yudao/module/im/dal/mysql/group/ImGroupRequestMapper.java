@@ -37,7 +37,7 @@ public interface ImGroupRequestMapper extends BaseMapperX<ImGroupRequestDO> {
     }
 
     default List<ImGroupRequestDO> selectListByGroupId(Long groupId) {
-        // 同上，update_time 倒序优先于 id
+        // update_time 倒序优先于 id：重置复用的申请记录 id 不变，需按更新时间排在前面
         return selectList(new LambdaQueryWrapperX<ImGroupRequestDO>()
                 .eq(ImGroupRequestDO::getGroupId, groupId)
                 .orderByDesc(ImGroupRequestDO::getUpdateTime)

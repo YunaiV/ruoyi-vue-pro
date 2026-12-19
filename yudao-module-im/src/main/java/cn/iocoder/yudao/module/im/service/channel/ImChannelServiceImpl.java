@@ -74,10 +74,10 @@ public class ImChannelServiceImpl implements ImChannelService {
 
     @Override
     public Long createChannel(ImChannelSaveReqVO reqVO) {
-        // 校验 code 唯一
+        // 1. 校验 code 唯一
         validateCodeUnique(null, reqVO.getCode());
 
-        // 插入
+        // 2. 插入
         ImChannelDO channel = BeanUtils.toBean(reqVO, ImChannelDO.class);
         channelMapper.insert(channel);
         return channel.getId();
@@ -116,7 +116,7 @@ public class ImChannelServiceImpl implements ImChannelService {
         if (exist == null) {
             return;
         }
-        if (id == null || ObjUtil.notEqual(exist.getId(), id)) {
+        if (ObjUtil.notEqual(exist.getId(), id)) {
             throw exception(IM_CHANNEL_CODE_DUPLICATED, code);
         }
     }

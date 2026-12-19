@@ -19,7 +19,7 @@ public class MesMdAutoCodeRulePageReqVO extends PageParam {
     @Schema(description = "规则名称", example = "物料编码规则")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "创建时间")

@@ -27,7 +27,7 @@ public class AfterSaleStatisticsServiceImpl implements AfterSaleStatisticsServic
     }
 
     @Override
-    public Long getCountByStatus(AfterSaleStatusEnum status) {
+    public Long getAfterSaleCountByStatus(AfterSaleStatusEnum status) {
         return afterSaleStatisticsMapper.selectCountByStatus(status.getStatus());
     }
 

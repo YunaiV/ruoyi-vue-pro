@@ -16,7 +16,7 @@ import javax.validation.Valid;
 public interface MesQcTemplateItemService {
 
     /**
-     * 创建产品关联
+     * 新增产品关联
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesQcTemplateItemService {
     void deleteTemplateItem(Long id);
 
     /**
-     * 获得产品关联
+     * 查询产品关联
      *
      * @param id 编号
      * @return 产品关联
@@ -46,7 +46,7 @@ public interface MesQcTemplateItemService {
     MesQcTemplateItemDO getTemplateItem(Long id);
 
     /**
-     * 获得产品关联分页
+     * 查询产品关联分页
      *
      * @param pageReqVO 分页查询
      * @return 产品关联分页
@@ -54,14 +54,14 @@ public interface MesQcTemplateItemService {
     PageResult<MesQcTemplateItemDO> getTemplateItemPage(MesQcTemplateItemPageReqVO pageReqVO);
 
     /**
-     * 根据方案编号删除所有产品关联
+     * 按方案编号删除所有产品关联
      *
      * @param templateId 质检方案编号
      */
     void deleteTemplateItemByTemplateId(Long templateId);
 
     /**
-     * 根据产品物料 ID 和 QC 类型查找检验模板的产品关联（必须存在，否则抛异常）
+     * 按物料编号和检验类型查询质检方案的产品关联（必须存在，否则抛异常）
      *
      * @param itemId 产品物料 ID
      * @param qcType 检测种类（枚举 {@link MesQcTypeEnum}）

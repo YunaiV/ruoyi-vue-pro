@@ -13,7 +13,7 @@ import java.util.List;
 public interface CrmStatisticsPerformanceTargetService {
 
     /**
-     * 获取业绩目标完成情况
+     * 查询业绩目标完成情况
      *
      * @param reqVO 请求参数
      * @return 业绩目标完成情况

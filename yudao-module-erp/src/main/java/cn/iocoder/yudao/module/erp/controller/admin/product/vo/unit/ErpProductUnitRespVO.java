@@ -22,7 +22,7 @@ public class ErpProductUnitRespVO {
     @ExcelProperty("单位名字")
     private String name;
 
-    @Schema(description = "单位状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "单位状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("单位状态")
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;

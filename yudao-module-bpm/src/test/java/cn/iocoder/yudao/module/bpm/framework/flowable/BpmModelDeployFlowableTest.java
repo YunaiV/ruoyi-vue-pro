@@ -10,7 +10,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleBaseVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelUpdateReqVO;
@@ -419,7 +419,11 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         assertEquals("1", parentTask.getOwner());
         BpmProcessPrintDataRespVO printData = BpmProcessInstanceConvert.INSTANCE.buildProcessInstancePrintData(processInstance,
                 processDefinitionServiceImpl.getProcessDefinitionInfo(processInstance.getProcessDefinitionId()), finishedTasks,
+<<<<<<< HEAD
                 ImmutableMap.of(1L, new AdminUserRespDTO().setId(1L).setNickname("用户1")), new UserSimpleBaseVO());
+=======
+                Map.of(1L, new AdminUserRespDTO().setId(1L).setNickname("用户1")), new UserSimpleRespVO());
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         Map<String, String> descriptions = printData.getTasks().stream().collect(Collectors.toMap(
                 BpmProcessPrintDataRespVO.Task::getId, BpmProcessPrintDataRespVO.Task::getDescription));
         assertTrue(descriptions.get(taskB1.getId()).startsWith("用户1 / 审批 B1 / "));

@@ -96,7 +96,6 @@ public class MesProWorkOrderBomServiceImpl implements MesProWorkOrderBomService 
     private void validateWorkOrderBomSaveData(MesProWorkOrderBomSaveReqVO reqVO) {
         // 校验工单存在
         MesProWorkOrderDO workOrder = workOrderService.validateWorkOrderExists(reqVO.getWorkOrderId());
-        // DONE @AI：增加注释
         // 校验物料存在
         itemService.validateItemExists(reqVO.getItemId());
         // 校验物料属于产品 BOM

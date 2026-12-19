@@ -87,7 +87,7 @@ public class MemberSignInRecordServiceImpl implements MemberSignInRecordService 
 
     @Override
     public PageResult<MemberSignInRecordDO> getSignInRecordPage(MemberSignInRecordPageReqVO pageReqVO) {
-        // 根据用户昵称查询出用户ids
+        // 根据用户昵称查询出用户 ids
         Set<Long> userIds = null;
         if (StringUtils.isNotBlank(pageReqVO.getNickname())) {
             List<MemberUserDO> users = memberUserService.getUserListByNickname(pageReqVO.getNickname());

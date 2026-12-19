@@ -15,7 +15,7 @@ import javax.validation.Valid;
 public interface MesQcDefectRecordService {
 
     /**
-     * 创建质检缺陷记录
+     * 新增质检缺陷记录
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -37,7 +37,7 @@ public interface MesQcDefectRecordService {
     void deleteDefectRecord(Long id);
 
     /**
-     * 获得质检缺陷记录
+     * 查询质检缺陷记录
      *
      * @param id 编号
      * @return 质检缺陷记录
@@ -45,7 +45,7 @@ public interface MesQcDefectRecordService {
     MesQcDefectRecordDO getDefectRecord(Long id);
 
     /**
-     * 获得质检缺陷记录分页
+     * 查询质检缺陷记录分页
      *
      * @param pageReqVO 分页查询
      * @return 质检缺陷记录分页
@@ -53,7 +53,7 @@ public interface MesQcDefectRecordService {
     PageResult<MesQcDefectRecordDO> getDefectRecordPage(MesQcDefectRecordPageReqVO pageReqVO);
 
     /**
-     * 根据检验类型和检验单 ID 级联删除所有缺陷记录
+     * 按检验类型和检验单编号级联删除所有缺陷记录
      *
      * @param qcType 检验类型
      * @param qcId 检验单 ID

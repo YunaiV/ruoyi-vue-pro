@@ -20,6 +20,9 @@ public enum IotThingModelAccessModeEnum implements ArrayValuable<String> {
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(IotThingModelAccessModeEnum::getMode).toArray(String[]::new);
 
+    /**
+     * 读写类型
+     */
     private final String mode;
 
     @Override

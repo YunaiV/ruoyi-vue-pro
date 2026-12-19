@@ -37,6 +37,7 @@ public class PmsKnowledgeFavoriteServiceImpl implements PmsKnowledgeFavoriteServ
 
     @Resource
     private PmsKnowledgeFavoriteMapper favoriteMapper;
+
     @Resource
     private PmsKnowledgeInteractionTargetService interactionTargetService;
 

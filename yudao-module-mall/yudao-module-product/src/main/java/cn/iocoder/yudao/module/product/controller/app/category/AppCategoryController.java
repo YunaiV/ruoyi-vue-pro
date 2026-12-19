@@ -33,7 +33,7 @@ public class AppCategoryController {
     private ProductCategoryService categoryService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得商品分类列表")
+    @Operation(summary = "查询商品分类列表")
     @PermitAll
     public CommonResult<List<AppCategoryRespVO>> getProductCategoryList() {
         List<ProductCategoryDO> list = categoryService.getEnableCategoryList();
@@ -42,7 +42,7 @@ public class AppCategoryController {
     }
 
     @GetMapping("/list-by-ids")
-    @Operation(summary = "获得商品分类列表，指定编号")
+    @Operation(summary = "查询指定编号的商品分类列表")
     @Parameter(name = "ids", description = "商品分类编号数组", required = true)
     @PermitAll
     public CommonResult<List<AppCategoryRespVO>> getProductCategoryList(@RequestParam("ids") List<Long> ids) {

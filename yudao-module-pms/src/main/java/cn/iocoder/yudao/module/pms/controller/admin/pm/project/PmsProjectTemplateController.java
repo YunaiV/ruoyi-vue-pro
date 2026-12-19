@@ -37,7 +37,7 @@ public class PmsProjectTemplateController {
     private PmsProjectTemplateService projectTemplateService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建项目模板")
+    @Operation(summary = "新增项目模板")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-template:create')")
     public CommonResult<Long> createProjectTemplate(@Valid @RequestBody PmsProjectTemplateSaveReqVO createReqVO) {
         return success(projectTemplateService.createProjectTemplate(createReqVO));
@@ -61,7 +61,7 @@ public class PmsProjectTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得项目模板")
+    @Operation(summary = "查询项目模板")
     @Parameter(name = "id", description = "模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-template:query')")
     public CommonResult<PmsProjectTemplateRespVO> getProjectTemplate(@RequestParam("id") Long id) {
@@ -70,7 +70,7 @@ public class PmsProjectTemplateController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得项目模板分页")
+    @Operation(summary = "查询项目模板分页")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-template:query')")
     public CommonResult<PageResult<PmsProjectTemplateRespVO>> getProjectTemplatePage(
             @Valid PmsProjectTemplatePageReqVO pageReqVO) {

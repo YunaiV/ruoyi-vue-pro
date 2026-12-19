@@ -47,7 +47,7 @@ public interface AiVideoService {
     // ========== 我的作品、公开作品 ==========
 
     /**
-     * 获得【我的】视频分页
+     * 查询【我的】视频分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -56,7 +56,7 @@ public interface AiVideoService {
     PageResult<AiVideoDO> getVideoMyPage(Long userId, AiVideoMyPageReqVO pageReqVO);
 
     /**
-     * 获得公开作品分页：已公开、已完成的视频
+     * 查询公开作品分页：已公开、已完成的视频
      *
      * @param pageReqVO 分页查询
      * @return 视频分页
@@ -64,7 +64,7 @@ public interface AiVideoService {
     PageResult<AiVideoDO> getVideoPublicPage(AiVideoPublicPageReqVO pageReqVO);
 
     /**
-     * 获得视频详情：本人的，或已公开、已完成的
+     * 查询视频详情：本人的，或已公开、已完成的
      *
      * @param id 编号
      * @param userId 用户编号
@@ -83,7 +83,7 @@ public interface AiVideoService {
     // ========== 视频生成管理 ==========
 
     /**
-     * 获得视频分页
+     * 查询视频分页
      *
      * @param pageReqVO 分页查询
      * @return 视频分页
@@ -91,7 +91,7 @@ public interface AiVideoService {
     PageResult<AiVideoDO> getVideoPage(AiVideoPageReqVO pageReqVO);
 
     /**
-     * 获得视频
+     * 查询视频
      *
      * @param id 编号
      * @return 视频
@@ -99,9 +99,9 @@ public interface AiVideoService {
     AiVideoDO getVideo(Long id);
 
     /**
-     * 修改视频：目前只支持修改是否公开
+     * 更新视频：目前只支持修改是否公开
      *
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      */
     void updateVideo(AiVideoUpdateReqVO updateReqVO);
 

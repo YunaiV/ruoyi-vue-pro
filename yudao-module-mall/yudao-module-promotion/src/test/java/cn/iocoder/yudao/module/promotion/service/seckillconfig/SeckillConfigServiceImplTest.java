@@ -1,8 +1,7 @@
 package cn.iocoder.yudao.module.promotion.service.seckillconfig;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigCreateReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillConfigDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillconfig.SeckillConfigMapper;
 import cn.iocoder.yudao.module.promotion.service.seckill.SeckillConfigServiceImpl;
@@ -45,7 +44,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
     public void testJacksonSerializ() {
 
         // 准备参数
-        SeckillConfigCreateReqVO reqVO = randomPojo(SeckillConfigCreateReqVO.class);
+        SeckillConfigSaveReqVO reqVO = randomPojo(SeckillConfigSaveReqVO.class);
 //        ObjectMapper objectMapper = new ObjectMapper();
         try {
             String string = objectMapper.writeValueAsString(reqVO);
@@ -60,7 +59,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateSeckillConfig_success() {
         // 准备参数
-        SeckillConfigCreateReqVO reqVO = randomPojo(SeckillConfigCreateReqVO.class);
+        SeckillConfigSaveReqVO reqVO = randomPojo(SeckillConfigSaveReqVO.class);
 
         // 调用
         Long SeckillConfigId = SeckillConfigService.createSeckillConfig(reqVO);
@@ -68,7 +67,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
         assertNotNull(SeckillConfigId);
         // 校验记录的属性是否正确
         SeckillConfigDO SeckillConfig = seckillConfigMapper.selectById(SeckillConfigId);
-        assertPojoEquals(reqVO, SeckillConfig);
+        assertPojoEquals(reqVO, SeckillConfig, "id");
     }
 
     @Test
@@ -77,7 +76,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
         SeckillConfigDO dbSeckillConfig = randomPojo(SeckillConfigDO.class);
         seckillConfigMapper.insert(dbSeckillConfig);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        SeckillConfigUpdateReqVO reqVO = randomPojo(SeckillConfigUpdateReqVO.class, o -> {
+        SeckillConfigSaveReqVO reqVO = randomPojo(SeckillConfigSaveReqVO.class, o -> {
             o.setId(dbSeckillConfig.getId()); // 设置更新的 ID
         });
 
@@ -91,7 +90,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateSeckillConfig_notExists() {
         // 准备参数
-        SeckillConfigUpdateReqVO reqVO = randomPojo(SeckillConfigUpdateReqVO.class);
+        SeckillConfigSaveReqVO reqVO = randomPojo(SeckillConfigSaveReqVO.class);
 
         // 调用, 并断言异常
         assertServiceException(() -> SeckillConfigService.updateSeckillConfig(reqVO), SECKILL_CONFIG_NOT_EXISTS);

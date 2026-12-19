@@ -40,7 +40,7 @@ public class ErpAccountController {
     private ErpAccountService accountService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建结算账户")
+    @Operation(summary = "新增结算账户")
     @PreAuthorize("@ss.hasPermission('erp:account:create')")
     public CommonResult<Long> createAccount(@Valid @RequestBody ErpAccountSaveReqVO createReqVO) {
         return success(accountService.createAccount(createReqVO));
@@ -76,7 +76,7 @@ public class ErpAccountController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得结算账户")
+    @Operation(summary = "查询结算账户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:account:query')")
     public CommonResult<ErpAccountRespVO> getAccount(@RequestParam("id") Long id) {
@@ -85,7 +85,7 @@ public class ErpAccountController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得结算账户精简列表", description = "只包含被开启的结算账户，主要用于前端的下拉选项")
+    @Operation(summary = "查询结算账户精简列表", description = "只包含被开启的结算账户，主要用于前端的下拉选项")
     public CommonResult<List<ErpAccountRespVO>> getWarehouseSimpleList() {
         List<ErpAccountDO> list = accountService.getAccountListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, account -> new ErpAccountRespVO().setId(account.getId())
@@ -93,7 +93,7 @@ public class ErpAccountController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得结算账户分页")
+    @Operation(summary = "查询结算账户分页")
     @PreAuthorize("@ss.hasPermission('erp:account:query')")
     public CommonResult<PageResult<ErpAccountRespVO>> getAccountPage(@Valid ErpAccountPageReqVO pageReqVO) {
         PageResult<ErpAccountDO> pageResult = accountService.getAccountPage(pageReqVO);

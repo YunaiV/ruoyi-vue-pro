@@ -14,7 +14,7 @@ public class AiMidjourneyImagineReqVO {
     @NotNull(message = "模型编号不能为空")
     private Long modelId;
 
-    @Schema(description = "生成方式：20 文生图、21 图生图、24 一致性", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
+    @Schema(description = "生成方式，参见 AiImageModeEnum 枚举，只支持文生图、图生图、一致性", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     @NotNull(message = "生成方式不能为空")
     private Integer mode;
 

@@ -42,11 +42,11 @@ public class CombinationRecordController {
     private CombinationRecordService combinationRecordService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得拼团记录分页")
+    @Operation(summary = "查询拼团记录分页")
     @PreAuthorize("@ss.hasPermission('promotion:combination-record:query')")
     public CommonResult<PageResult<CombinationRecordPageItemRespVO>> getCombinationRecordPage(
-            @Valid CombinationRecordReqPageVO pageVO) {
-        PageResult<CombinationRecordDO> recordPage = combinationRecordService.getCombinationRecordPage(pageVO);
+            @Valid CombinationRecordReqPageVO pageReqVO) {
+        PageResult<CombinationRecordDO> recordPage = combinationRecordService.getCombinationRecordPage(pageReqVO);
         // 拼接数据
         List<CombinationActivityDO> activities = combinationActivityService.getCombinationActivityList(
                 convertSet(recordPage.getList(), CombinationRecordDO::getActivityId));
@@ -68,7 +68,7 @@ public class CombinationRecordController {
     }
 
     @GetMapping("/get-summary")
-    @Operation(summary = "获得拼团记录的概要信息", description = "用于拼团记录页面展示")
+    @Operation(summary = "查询拼团记录概要", description = "用于拼团记录页面展示")
     @PreAuthorize("@ss.hasPermission('promotion:combination-record:query')")
     public CommonResult<CombinationRecordSummaryVO> getCombinationRecordSummary() {
         CombinationRecordSummaryVO summaryVO = new CombinationRecordSummaryVO();

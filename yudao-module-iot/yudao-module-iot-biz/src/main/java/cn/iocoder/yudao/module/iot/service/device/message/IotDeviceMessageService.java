@@ -74,7 +74,7 @@ public interface IotDeviceMessageService {
     void handleUpstreamDeviceMessage(IotDeviceMessage message, IotDeviceDO device);
 
     /**
-     * 获得设备消息分页
+     * 查询设备消息分页
      *
      * @param pageReqVO 分页查询
      * @return 设备消息分页
@@ -82,7 +82,7 @@ public interface IotDeviceMessageService {
     PageResult<IotDeviceMessageDO> getDeviceMessagePage(IotDeviceMessagePageReqVO pageReqVO);
 
     /**
-     * 获得指定 requestId 的设备消息列表
+     * 按请求编号查询设备消息列表
      *
      * @param deviceId 设备编号
      * @param requestIds requestId 列表
@@ -95,7 +95,7 @@ public interface IotDeviceMessageService {
             Boolean reply);
 
     /**
-     * 获得设备消息数量
+     * 查询设备消息数量
      *
      * @param createTime 创建时间，如果为空，则统计所有消息数量
      * @return 消息数量
@@ -103,7 +103,7 @@ public interface IotDeviceMessageService {
     Long getDeviceMessageCount(@Nullable LocalDateTime createTime);
 
     /**
-     * 获取设备消息的数据统计
+     * 查询设备消息的数据统计
      *
      * @param reqVO 统计请求
      * @return 设备消息的数据统计

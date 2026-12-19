@@ -28,7 +28,7 @@ public class MesTmToolTypeSaveReqVO {
     @NotNull(message = "是否编码管理不能为空")
     private Boolean codeFlag;
 
-    @Schema(description = "保养维护类型", example = "1")
+    @Schema(description = "保养维护类型，参见 MesTmMaintenTypeEnum 枚举", example = "1")
     private Integer maintenType;
 
     @Schema(description = "保养周期", example = "30")

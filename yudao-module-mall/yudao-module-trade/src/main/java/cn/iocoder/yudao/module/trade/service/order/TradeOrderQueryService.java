@@ -24,7 +24,7 @@ public interface TradeOrderQueryService {
     // =================== Order ===================
 
     /**
-     * 获得指定编号的交易订单
+     * 查询指定编号的交易订单
      *
      * @param id 交易订单编号
      * @return 交易订单
@@ -32,7 +32,7 @@ public interface TradeOrderQueryService {
     TradeOrderDO getOrder(Long id);
 
     /**
-     * 获得指定用户，指定的交易订单
+     * 查询指定用户的交易订单
      *
      * @param userId 用户编号
      * @param id     交易订单编号
@@ -41,7 +41,7 @@ public interface TradeOrderQueryService {
     TradeOrderDO getOrder(Long userId, Long id);
 
     /**
-     * 获得指定用户，指定活动，指定状态的交易订单
+     * 查询指定用户、拼团活动、状态的交易订单
      *
      * @param userId                用户编号
      * @param combinationActivityId 活动编号
@@ -51,23 +51,23 @@ public interface TradeOrderQueryService {
     TradeOrderDO getOrderByUserIdAndCombinationActivityIdAndStatus(Long userId, Long combinationActivityId, Integer status);
 
     /**
-     * 获得订单列表
+     * 按编号查询交易订单列表
      *
      * @param ids 订单编号数组
-     * @return 订单列表
+     * @return 交易订单列表
      */
     List<TradeOrderDO> getOrderList(Collection<Long> ids);
 
     /**
-     * 【管理员】获得交易订单分页
+     * 【管理员】查询交易订单分页
      *
-     * @param reqVO 分页请求
-     * @return 交易订单
+     * @param pageReqVO 分页请求
+     * @return 交易订单分页
      */
-    PageResult<TradeOrderDO> getOrderPage(TradeOrderPageReqVO reqVO);
+    PageResult<TradeOrderDO> getOrderPage(TradeOrderPageReqVO pageReqVO);
 
     /**
-     * 获得订单统计
+     * 查询交易订单统计
      *
      * @param reqVO 请求参数
      * @return 订单统计
@@ -75,16 +75,16 @@ public interface TradeOrderQueryService {
     TradeOrderSummaryRespVO getOrderSummary(TradeOrderPageReqVO reqVO);
 
     /**
-     * 【会员】获得交易订单分页
+     * 【会员】查询交易订单分页
      *
-     * @param userId 用户编号
-     * @param reqVO  分页请求
-     * @return 交易订单
+     * @param userId    用户编号
+     * @param pageReqVO 分页请求
+     * @return 交易订单分页
      */
-    PageResult<TradeOrderDO> getOrderPage(Long userId, AppTradeOrderPageReqVO reqVO);
+    PageResult<TradeOrderDO> getOrderPage(Long userId, AppTradeOrderPageReqVO pageReqVO);
 
     /**
-     * 【会员】获得交易订单数量
+     * 【会员】查询交易订单数量
      *
      * @param userId       用户编号
      * @param status       订单状态。如果为空，则不进行筛选
@@ -94,24 +94,24 @@ public interface TradeOrderQueryService {
     Long getOrderCount(Long userId, Integer status, Boolean commentStatus);
 
     /**
-     * 【前台】获得订单的物流轨迹
+     * 【前台】查询交易订单的物流轨迹列表
      *
      * @param id     订单编号
      * @param userId 用户编号
-     * @return 物流轨迹数组
+     * @return 物流轨迹列表
      */
     List<ExpressTrackRespDTO> getExpressTrackList(Long id, Long userId);
 
     /**
-     * 【后台】获得订单的物流轨迹
+     * 【后台】查询交易订单的物流轨迹列表
      *
      * @param id 订单编号
-     * @return 物流轨迹数组
+     * @return 物流轨迹列表
      */
     List<ExpressTrackRespDTO> getExpressTrackList(Long id);
 
     /**
-     * 【会员】在指定活动下，用户购买的商品数量
+     * 【会员】查询用户在指定活动下购买的商品数量
      *
      * @param userId     用户编号
      * @param activityId 活动编号
@@ -123,7 +123,7 @@ public interface TradeOrderQueryService {
     // =================== Order Item ===================
 
     /**
-     * 获得指定用户，指定的交易订单项
+     * 查询指定用户的交易订单项
      *
      * @param userId 用户编号
      * @param itemId 交易订单项编号
@@ -132,28 +132,28 @@ public interface TradeOrderQueryService {
     TradeOrderItemDO getOrderItem(Long userId, Long itemId);
 
     /**
-     * 获得交易订单项
+     * 查询交易订单项
      *
-     * @param id 交易订单项编号 itemId
+     * @param id 交易订单项编号
      * @return 交易订单项
      */
     TradeOrderItemDO getOrderItem(Long id);
 
     /**
-     * 根据交易订单编号，查询交易订单项
+     * 查询指定交易订单的交易订单项列表
      *
      * @param orderId 交易订单编号
-     * @return 交易订单项数组
+     * @return 交易订单项列表
      */
     default List<TradeOrderItemDO> getOrderItemListByOrderId(Long orderId) {
         return getOrderItemListByOrderIds(singleton(orderId));
     }
 
     /**
-     * 根据交易订单编号数组，查询交易订单项
+     * 查询指定交易订单的交易订单项列表
      *
      * @param orderIds 交易订单编号数组
-     * @return 交易订单项数组
+     * @return 交易订单项列表
      */
     List<TradeOrderItemDO> getOrderItemListByOrderIds(Collection<Long> orderIds);
 

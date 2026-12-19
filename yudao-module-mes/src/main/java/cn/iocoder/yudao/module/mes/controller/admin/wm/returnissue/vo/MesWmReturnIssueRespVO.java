@@ -30,13 +30,13 @@ public class MesWmReturnIssueRespVO {
     @Schema(description = "工作站名称", example = "装配工作站")
     private String workstationName;
 
-    @Schema(description = "退料类型", example = "1")
+    @Schema(description = "退料类型，参见 MesWmReturnIssueTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "退料日期")
     private LocalDateTime returnDate;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmReturnIssueStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesQcIndicatorResultService {
 
     /**
-     * 创建检验结果（含明细）
+     * 新增检验结果（含明细）
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface MesQcIndicatorResultService {
     void deleteIndicatorResult(Long id);
 
     /**
-     * 获得检验结果
+     * 查询检验结果
      *
      * @param id 编号
      * @return 检验结果
@@ -47,7 +47,7 @@ public interface MesQcIndicatorResultService {
     MesQcIndicatorResultDO getIndicatorResult(Long id);
 
     /**
-     * 获得检验结果分页
+     * 查询检验结果分页
      *
      * @param pageReqVO 分页查询
      * @return 检验结果分页
@@ -55,15 +55,15 @@ public interface MesQcIndicatorResultService {
     PageResult<MesQcIndicatorResultDO> getIndicatorResultPage(MesQcIndicatorResultPageReqVO pageReqVO);
 
     /**
-     * 获取检验结果明细列表
+     * 按检验结果编号查询检验结果明细列表
      *
      * @param resultId 检验结果 ID
-     * @return 明细列表
+     * @return 检验结果明细列表
      */
     List<MesQcIndicatorResultDetailDO> getIndicatorResultDetailListByResultId(Long resultId);
 
     /**
-     * 获取指定质检单下的检验结果数量
+     * 查询指定质检单下的检验结果数量
      *
      * @param qcId   质检单 ID
      * @param qcType 质检类型

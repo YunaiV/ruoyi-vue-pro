@@ -78,17 +78,17 @@ public class CrmCustomerSaveReqVO {
     @DiffLogField(name = "详细地址")
     private String detailAddress;
 
-    @Schema(description = "所属行业", example = "1")
+    @Schema(description = "所属行业，参见 crm_customer_industry 字典", example = "1")
     @DiffLogField(name = "所属行业", function = CrmCustomerIndustryParseFunction.NAME)
     @DictFormat(CRM_CUSTOMER_INDUSTRY)
     private Integer industryId;
 
-    @Schema(description = "客户等级", example = "2")
+    @Schema(description = "客户等级，参见 CrmCustomerLevelEnum 枚举", example = "2")
     @DiffLogField(name = "客户等级", function = CrmCustomerLevelParseFunction.NAME)
     @InEnum(CrmCustomerLevelEnum.class)
     private Integer level;
 
-    @Schema(description = "客户来源", example = "3")
+    @Schema(description = "客户来源，参见 crm_customer_source 字典", example = "3")
     @DiffLogField(name = "客户来源", function = CrmCustomerSourceParseFunction.NAME)
     private Integer source;
 

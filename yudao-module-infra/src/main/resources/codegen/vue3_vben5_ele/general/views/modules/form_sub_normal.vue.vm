@@ -1,14 +1,11 @@
 #set ($subTable = $subTables.get($subIndex))##当前表
 #set ($subColumns = $subColumnsList.get($subIndex))##当前字段数组
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subClassNameVar = $subClassNameVars.get($subIndex))
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
-#if ($subTable.subJoinMany)## 一对多：表格内编辑，不渲染 join 字段；一对一：表单渲染全部字段
-#set ($subFormColumns = $codegenHelper.excludeColumn($subColumns, $subJoinColumn))
-#else
-#set ($subFormColumns = $subColumns)
-#end
+#set ($subFormColumns = $codegenHelper.excludeColumn($subColumns, $subJoinColumn))## 一对多、一对一都不渲染 join 字段：由主表编号带入，后端保存时写入
 #set ($hasRequiredColumn = $codegenHelper.hasFormRequiredColumn($codegenHelper.excludeColumn($subColumns, $subJoinColumn)))## 是否有必填字段（排除 join 字段）
 <script lang="ts" setup>
 #if ($subTable.subJoinMany)
@@ -16,7 +13,7 @@ import type { VxeTableInstance } from '#/adapter/vxe-table';
 #else
 import type { FormRules } from 'element-plus';
 #end
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 #if ($subTable.subJoinMany)
 import { ref } from 'vue';
@@ -26,7 +23,7 @@ import { reactive, ref } from 'vue';
 
 #if ($codegenHelper.hasFormDict($subFormColumns))
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 #end
 #if ($subTable.subJoinMany)
 import { Plus } from '@vben/icons';
@@ -67,12 +64,12 @@ import {
 
 #if ($subTable.subJoinMany)## 一对多
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else
 #if ($codegenHelper.hasFormHtmlType($subFormColumns, "editor"))
 import { Tinymce as RichTextarea } from '#/components/tinymce';
 #end
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #if ($codegenHelper.hasFormHtmlType($subFormColumns, "imageUpload") && $codegenHelper.hasFormHtmlType($subFormColumns, "fileUpload"))
 import { ImageUpload, FileUpload } from "#/components/upload";
@@ -89,7 +86,7 @@ import { $t } from '#/locales';
 const list = ref<${subSimpleClassName}[]>([]) // 列表的数据
 const tableRef = ref<VxeTableInstance>();
 /** 加载${subTable.classComment} */
-async function load(${subJoinColumn.javaField}: number) {
+async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
   list.value = await get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField});
 #if ($codegenHelper.hasCollectionFormColumn($subColumns))
   // 多选字段：历史数据可能为 null，归一化为空数组
@@ -166,7 +163,7 @@ const formData = ref<Partial<${subSimpleClassName}>>({
 });
 const rules = reactive<FormRules>({
     #foreach ($column in $subColumns)
-        #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
+        #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey} && $column.id != $subJoinColumn.id)## 创建或者更新操作 && 要求非空 && 非主键 && 非 join 字段（由后端按主表编号写入）
             #set($comment=$column.columnComment)
                 #if ($codegenHelper.isCollection($column))## 集合字段：使用 array 类型校验，避免空数组通过必填校验
                 $column.javaField: [{ required: true, type: 'array', message: '${comment}不能为空', trigger: 'change' }],
@@ -177,7 +174,7 @@ const rules = reactive<FormRules>({
     #end
 });
 /** 加载${subTable.classComment}，不存在时保留可编辑的空表单 */
-async function load(${subJoinColumn.javaField}: number) {
+async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
   const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField});
   if (!data) return;
   formData.value = data;
@@ -190,9 +187,9 @@ async function load(${subJoinColumn.javaField}: number) {
 #end
 }
 
-/** 校验${subTable.classComment} */
-async function validate() {
-  return await formRef.value?.validate();
+/** 校验${subTable.classComment}，字段校验失败返回 false */
+function validate(): Promise<boolean> {
+  return formRef.value!.validate(() => undefined);
 }
 
 defineExpose({ getValues: () => formData.value, load, validate });
@@ -209,13 +206,13 @@ defineExpose({ getValues: () => formData.value, load, validate });
               #set ($javaField = $column.javaField)
               #set ($javaType = $column.javaType)
               #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                  #set ($dictMethod = "number")
+                  #set ($dictMethod = "getIntDictOptions")
               #elseif ($javaType == "String")
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Boolean")
-                  #set ($dictMethod = "boolean")
+                  #set ($dictMethod = "getBoolDictOptions")
               #end
               #if ( $column.id == $subJoinColumn.id)## 特殊：忽略主子表的 join 字段，不用填写
               #elseif ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
@@ -242,7 +239,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                     <ElSelect v-model="row.${javaField}" placeholder="请选择${comment}">
                         #if ("" != $dictType)## 有数据字典
                           <ElOption
-                              v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                              v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                               :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                               :value="dict.value"
                               :label="dict.label"
@@ -259,7 +256,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                     <ElCheckboxGroup v-model="row.${javaField}">
                         #if ("" != $dictType)## 有数据字典
                           <ElCheckbox
-                              v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                              v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                               :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                               :value="dict.value"
                           >
@@ -277,7 +274,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                     <ElRadioGroup v-model="row.${javaField}">
                         #if ("" != $dictType)## 有数据字典
                           <ElRadio
-                              v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                              v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                               :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                               :value="dict.value"
                           >
@@ -337,20 +334,20 @@ defineExpose({ getValues: () => formData.value, load, validate });
       label-width="120px"
       label-position="right"
   >
-      #foreach($column in $subColumns)
+      #foreach($column in $subFormColumns)
           #if ($column.createOperation || $column.updateOperation)
               #set ($dictType = $column.dictType)
               #set ($javaField = $column.javaField)
               #set ($javaType = $column.javaType)
               #set ($comment = $column.columnComment)
               #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                  #set ($dictMethod = "number")
+                  #set ($dictMethod = "getIntDictOptions")
               #elseif ($javaType == "String")
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Boolean")
-                  #set ($dictMethod = "boolean")
+                  #set ($dictMethod = "getBoolDictOptions")
               #end
               #if ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
                 <ElFormItem label="${comment}" prop="${javaField}">
@@ -373,7 +370,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                   <ElSelect v-model="formData.${javaField}" placeholder="请选择${comment}">
                       #if ("" != $dictType)## 有数据字典
                         <ElOption
-                            v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                            v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                             :value="dict.value"
                             :label="dict.label"
@@ -388,7 +385,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                   <ElCheckboxGroup v-model="formData.${javaField}">
                       #if ("" != $dictType)## 有数据字典
                         <ElCheckbox
-                            v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                            v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                             :value="dict.value"
                         >
@@ -404,7 +401,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                   <ElRadioGroup v-model="formData.${javaField}">
                       #if ("" != $dictType)## 有数据字典
                         <ElRadio
-                            v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                            v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                             :value="dict.value"
                         >

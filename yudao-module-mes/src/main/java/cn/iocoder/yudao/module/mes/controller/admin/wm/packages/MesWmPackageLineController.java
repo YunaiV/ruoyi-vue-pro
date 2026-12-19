@@ -48,14 +48,14 @@ public class MesWmPackageLineController {
         private MesProWorkOrderService workOrderService;
 
         @PostMapping("/create")
-        @Operation(summary = "创建装箱明细")
+        @Operation(summary = "新增装箱明细")
         @PreAuthorize("@ss.hasPermission('mes:wm-package:create')")
         public CommonResult<Long> createPackageLine(@Valid @RequestBody MesWmPackageLineSaveReqVO createReqVO) {
                 return success(packageLineService.createPackageLine(createReqVO));
         }
 
         @PutMapping("/update")
-        @Operation(summary = "修改装箱明细")
+        @Operation(summary = "更新装箱明细")
         @PreAuthorize("@ss.hasPermission('mes:wm-package:update')")
         public CommonResult<Boolean> updatePackageLine(@Valid @RequestBody MesWmPackageLineSaveReqVO updateReqVO) {
                 packageLineService.updatePackageLine(updateReqVO);
@@ -72,7 +72,7 @@ public class MesWmPackageLineController {
         }
 
         @GetMapping("/get")
-        @Operation(summary = "获得装箱明细")
+        @Operation(summary = "查询装箱明细")
         @Parameter(name = "id", description = "编号", required = true, example = "1024")
         @PreAuthorize("@ss.hasPermission('mes:wm-package:query')")
         public CommonResult<MesWmPackageLineRespVO> getPackageLine(@RequestParam("id") Long id) {
@@ -84,7 +84,7 @@ public class MesWmPackageLineController {
         }
 
         @GetMapping("/page")
-        @Operation(summary = "获得装箱明细分页")
+        @Operation(summary = "查询装箱明细分页")
         @PreAuthorize("@ss.hasPermission('mes:wm-package:query')")
         public CommonResult<PageResult<MesWmPackageLineRespVO>> getPackageLinePage(
                         @Valid MesWmPackageLinePageReqVO pageReqVO) {

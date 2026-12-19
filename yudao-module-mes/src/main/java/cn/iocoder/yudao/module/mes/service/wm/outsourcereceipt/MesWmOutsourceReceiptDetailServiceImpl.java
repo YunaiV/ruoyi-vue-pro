@@ -16,7 +16,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_OUTSOURCE_RECEIPT_DETAIL_NOT_EXISTS;
 
 /**
- * MES 委外收货明细 Service 实现类
+ * MES 外协入库明细 Service 实现类
  */
 @Service
 @Validated
@@ -97,7 +97,7 @@ public class MesWmOutsourceReceiptDetailServiceImpl implements MesWmOutsourceRec
     }
 
     /**
-     * 校验委外收货明细存在
+     * 校验外协入库明细存在
      */
     private void validateOutsourceReceiptDetailExists(Long id) {
         if (detailMapper.selectById(id) == null) {

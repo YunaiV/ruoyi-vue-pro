@@ -44,7 +44,7 @@ public class CrmCustomerLimitConfigController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建客户限制配置")
+    @Operation(summary = "新增客户限制配置")
     @PreAuthorize("@ss.hasPermission('crm:customer-limit-config:create')")
     public CommonResult<Long> createCustomerLimitConfig(@Valid @RequestBody CrmCustomerLimitConfigSaveReqVO createReqVO) {
         return success(customerLimitConfigService.createCustomerLimitConfig(createReqVO));
@@ -68,7 +68,7 @@ public class CrmCustomerLimitConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得客户限制配置")
+    @Operation(summary = "查询客户限制配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('crm:customer-limit-config:query')")
     public CommonResult<CrmCustomerLimitConfigRespVO> getCustomerLimitConfig(@RequestParam("id") Long id) {
@@ -83,10 +83,10 @@ public class CrmCustomerLimitConfigController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得客户限制配置分页")
+    @Operation(summary = "查询客户限制配置分页")
     @PreAuthorize("@ss.hasPermission('crm:customer-limit-config:query')")
-    public CommonResult<PageResult<CrmCustomerLimitConfigRespVO>> getCustomerLimitConfigPage(@Valid CrmCustomerLimitConfigPageReqVO pageVO) {
-        PageResult<CrmCustomerLimitConfigDO> pageResult = customerLimitConfigService.getCustomerLimitConfigPage(pageVO);
+    public CommonResult<PageResult<CrmCustomerLimitConfigRespVO>> getCustomerLimitConfigPage(@Valid CrmCustomerLimitConfigPageReqVO pageReqVO) {
+        PageResult<CrmCustomerLimitConfigDO> pageResult = customerLimitConfigService.getCustomerLimitConfigPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }

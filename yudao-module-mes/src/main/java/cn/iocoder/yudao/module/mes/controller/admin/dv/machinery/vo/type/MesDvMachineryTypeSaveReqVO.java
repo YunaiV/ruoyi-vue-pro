@@ -25,7 +25,7 @@ public class MesDvMachineryTypeSaveReqVO {
     @NotNull(message = "父类型编号不能为空")
     private Long parentId;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

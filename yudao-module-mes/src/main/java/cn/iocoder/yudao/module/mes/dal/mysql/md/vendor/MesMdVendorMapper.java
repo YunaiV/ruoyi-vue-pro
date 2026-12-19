@@ -36,4 +36,5 @@ public interface MesMdVendorMapper extends BaseMapperX<MesMdVendorDO> {
     default MesMdVendorDO selectByNickname(String nickname) {
         return selectOne(MesMdVendorDO::getNickname, nickname);
     }
+
 }

@@ -18,7 +18,7 @@ public class CrmCluePageReqVO extends PageParam {
     @Schema(description = "线索名称", example = "线索xxx")
     private String name;
 
-    @Schema(description = "转化状态", example = "2048")
+    @Schema(description = "转化状态", example = "true")
     private Boolean transformStatus;
 
     @Schema(description = "电话", example = "18000000000")
@@ -27,17 +27,17 @@ public class CrmCluePageReqVO extends PageParam {
     @Schema(description = "手机号", example = "18000000000")
     private String mobile;
 
-    @Schema(description = "场景类型", example = "1")
+    @Schema(description = "场景类型，参见 CrmSceneTypeEnum 枚举；为空时表示全部", example = "1")
     @InEnum(CrmSceneTypeEnum.class)
-    private Integer sceneType; // 场景类型，为 null 时则表示全部
+    private Integer sceneType;
 
-    @Schema(description = "所属行业", example = "1")
+    @Schema(description = "所属行业，参见 crm_customer_industry 字典", example = "1")
     private Integer industryId;
 
-    @Schema(description = "客户等级", example = "1")
+    @Schema(description = "客户等级，参见 CrmCustomerLevelEnum 枚举", example = "1")
     private Integer level;
 
-    @Schema(description = "客户来源", example = "1")
+    @Schema(description = "客户来源，参见 crm_customer_source 字典", example = "1")
     private Integer source;
 
     @Schema(description = "跟进状态", example = "true")

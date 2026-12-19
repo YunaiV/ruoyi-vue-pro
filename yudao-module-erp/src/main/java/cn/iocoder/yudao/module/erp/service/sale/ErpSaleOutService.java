@@ -19,7 +19,7 @@ import java.util.List;
 public interface ErpSaleOutService {
 
     /**
-     * 创建销售出库
+     * 新增销售出库
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -57,7 +57,7 @@ public interface ErpSaleOutService {
     void deleteSaleOutList(List<Long> ids);
 
     /**
-     * 获得销售出库
+     * 查询销售出库
      *
      * @param id 编号
      * @return 销售出库
@@ -73,17 +73,15 @@ public interface ErpSaleOutService {
     ErpSaleOutDO validateSaleOut(Long id);
 
     /**
-     * 获得销售出库分页
+     * 查询销售出库分页
      *
      * @param pageReqVO 分页查询
      * @return 销售出库分页
      */
     PageResult<ErpSaleOutDO> getSaleOutPage(ErpSaleOutPageReqVO pageReqVO);
 
-    // ==================== 销售出库项 ====================
-
     /**
-     * 获得销售出库项列表
+     * 查询指定销售出库的销售出库项列表
      *
      * @param outId 销售出库编号
      * @return 销售出库项列表
@@ -91,15 +89,15 @@ public interface ErpSaleOutService {
     List<ErpSaleOutItemDO> getSaleOutItemListByOutId(Long outId);
 
     /**
-     * 获得销售出库项 List
+     * 批量查询指定销售出库的销售出库项列表
      *
      * @param outIds 销售出库编号数组
-     * @return 销售出库项 List
+     * @return 销售出库项列表
      */
     List<ErpSaleOutItemDO> getSaleOutItemListByOutIds(Collection<Long> outIds);
 
     /**
-     * 获得引用指定产品的销售出库项数量
+     * 查询引用指定产品的销售出库项数量
      *
      * @param productId 产品编号
      * @return 数量

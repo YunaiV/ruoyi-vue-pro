@@ -115,7 +115,7 @@ public class ImStatisticsManagerServiceImpl implements ImStatisticsManagerServic
     }
 
     /**
-     * 把 [{statDate, count}] 行映射为 {LocalDateTime -> Long}；
+     * 把 [{statDate, count}] 行映射为 {当天零点 -> 数量}
      */
     private static Map<LocalDateTime, Long> toDailyCountMap(List<Map<String, Object>> rows) {
         return convertMap(rows,

@@ -103,11 +103,14 @@ public class ImChannelMaterialServiceImpl implements ImChannelMaterialService {
 
     @Override
     public void deleteMaterial(Long id) {
+        // 1.1 校验存在
         validateMaterialExists(id);
-        // 防止删除素材导致历史 channel_message 反查不到内容
+        // 1.2 防止删除素材导致历史 channel_message 反查不到内容
         if (channelMessageMapper.selectCountByMaterialId(id) > 0) {
             throw exception(IM_CHANNEL_MATERIAL_USED);
         }
+
+        // 2. 删除素材
         channelMaterialMapper.deleteById(id);
     }
 

@@ -44,7 +44,7 @@ public class IotDeviceOpcUaPointController {
     private IotDeviceService deviceService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备 OPC UA 点位配置")
+    @Operation(summary = "新增设备 OPC UA 点位配置")
     @PreAuthorize("@ss.hasPermission('iot:device:update')")
     public CommonResult<Long> createDeviceOpcUaPoint(@Valid @RequestBody IotDeviceOpcUaPointSaveReqVO createReqVO) {
         return success(opcUaPointService.createDeviceOpcUaPoint(createReqVO));
@@ -68,7 +68,7 @@ public class IotDeviceOpcUaPointController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备 OPC UA 点位配置")
+    @Operation(summary = "查询设备 OPC UA 点位配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<IotDeviceOpcUaPointRespVO> getDeviceOpcUaPoint(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class IotDeviceOpcUaPointController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备 OPC UA 点位配置分页")
+    @Operation(summary = "查询设备 OPC UA 点位配置分页")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<PageResult<IotDeviceOpcUaPointRespVO>> getDeviceOpcUaPointPage(@Valid IotDeviceOpcUaPointPageReqVO pageReqVO) {
         PageResult<IotDeviceOpcUaPointDO> pageResult = opcUaPointService.getDeviceOpcUaPointPage(pageReqVO);

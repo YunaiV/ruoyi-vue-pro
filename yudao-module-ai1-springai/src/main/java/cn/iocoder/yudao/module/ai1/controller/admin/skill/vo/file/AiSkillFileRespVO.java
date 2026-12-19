@@ -21,7 +21,7 @@ public class AiSkillFileRespVO {
     @Schema(description = "名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "SKILL.md")
     private String name;
 
-    @Schema(description = "类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "类型，参见 AiSkillFileTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer type;
 
     @Schema(description = "文件类型，即扩展名；目录为空", example = "md")

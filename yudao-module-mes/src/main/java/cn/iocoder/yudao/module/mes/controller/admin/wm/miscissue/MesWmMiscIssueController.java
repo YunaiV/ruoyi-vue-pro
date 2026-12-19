@@ -39,14 +39,14 @@ public class MesWmMiscIssueController {
     private MesWmMiscIssueService miscIssueService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建杂项出库单")
+    @Operation(summary = "新增杂项出库单")
     @PreAuthorize("@ss.hasPermission('mes:wm-misc-issue:create')")
     public CommonResult<Long> createMiscIssue(@Valid @RequestBody MesWmMiscIssueSaveReqVO createReqVO) {
         return success(miscIssueService.createMiscIssue(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改杂项出库单")
+    @Operation(summary = "更新杂项出库单")
     @PreAuthorize("@ss.hasPermission('mes:wm-misc-issue:update')")
     public CommonResult<Boolean> updateMiscIssue(@Valid @RequestBody MesWmMiscIssueSaveReqVO updateReqVO) {
         miscIssueService.updateMiscIssue(updateReqVO);
@@ -63,7 +63,7 @@ public class MesWmMiscIssueController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得杂项出库单")
+    @Operation(summary = "查询杂项出库单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-misc-issue:query')")
     public CommonResult<MesWmMiscIssueRespVO> getMiscIssue(@RequestParam("id") Long id) {
@@ -75,7 +75,7 @@ public class MesWmMiscIssueController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得杂项出库单分页")
+    @Operation(summary = "查询杂项出库单分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-misc-issue:query')")
     public CommonResult<PageResult<MesWmMiscIssueRespVO>> getMiscIssuePage(
             @Valid MesWmMiscIssuePageReqVO pageReqVO) {
@@ -122,7 +122,7 @@ public class MesWmMiscIssueController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmMiscIssueRespVO> buildRespVOList(List<MesWmMiscIssueDO> list) {
         if (CollUtil.isEmpty(list)) {

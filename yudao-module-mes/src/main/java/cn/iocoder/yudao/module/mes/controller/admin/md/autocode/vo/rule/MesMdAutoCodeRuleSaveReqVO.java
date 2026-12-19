@@ -33,10 +33,10 @@ public class MesMdAutoCodeRuleSaveReqVO {
     @Schema(description = "补齐字符", example = "0")
     private String paddedChar;
 
-    @Schema(description = "补齐方式", example = "1")
+    @Schema(description = "补齐方式，参见 MesMdAutoCodePaddedMethodEnum 枚举", example = "1")
     private Integer paddedMethod;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

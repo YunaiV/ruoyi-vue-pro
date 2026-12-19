@@ -19,7 +19,7 @@ public class ErpProductUnitSaveReqVO {
     @NotEmpty(message = "单位名字不能为空")
     private String name;
 
-    @Schema(description = "单位状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "单位状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "单位状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

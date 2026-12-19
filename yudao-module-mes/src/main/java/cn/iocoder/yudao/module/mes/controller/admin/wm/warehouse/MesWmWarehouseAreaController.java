@@ -44,7 +44,7 @@ public class MesWmWarehouseAreaController {
     private MesWmWarehouseService warehouseService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建库位")
+    @Operation(summary = "新增库位")
     @PreAuthorize("@ss.hasPermission('mes:wm-warehouse:create')")
     public CommonResult<Long> createWarehouseArea(@Valid @RequestBody MesWmWarehouseAreaSaveReqVO createReqVO) {
         return success(areaService.createWarehouseArea(createReqVO));
@@ -68,7 +68,7 @@ public class MesWmWarehouseAreaController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得库位")
+    @Operation(summary = "查询库位")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-warehouse:query')")
     public CommonResult<MesWmWarehouseAreaRespVO> getWarehouseArea(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class MesWmWarehouseAreaController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得库位分页")
+    @Operation(summary = "查询库位分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-warehouse:query')")
     public CommonResult<PageResult<MesWmWarehouseAreaRespVO>> getWarehouseAreaPage(@Valid MesWmWarehouseAreaPageReqVO pageReqVO) {
         PageResult<MesWmWarehouseAreaDO> pageResult = areaService.getWarehouseAreaPage(pageReqVO);
@@ -88,14 +88,14 @@ public class MesWmWarehouseAreaController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得库位精简列表", description = "可按库区过滤")
+    @Operation(summary = "查询库位精简列表", description = "可按库区过滤")
     public CommonResult<List<MesWmWarehouseAreaRespVO>> getWarehouseAreaSimpleList(
             @Parameter(name = "locationId", description = "库区编号") @RequestParam(value = "locationId", required = false) Long locationId) {
         List<MesWmWarehouseAreaDO> list = areaService.getWarehouseAreaListByLocationId(locationId);
         return success(buildWarehouseAreaRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 批量构建库位响应 VO 列表（填充库区、仓库信息）

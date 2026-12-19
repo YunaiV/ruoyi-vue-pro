@@ -58,7 +58,7 @@ public class MesDvRepairRespVO {
     @ExcelProperty("验收日期")
     private LocalDateTime confirmDate;
 
-    @Schema(description = "维修结果", example = "1")
+    @Schema(description = "维修结果，参见 MesDvRepairResultEnum 枚举", example = "1")
     @ExcelProperty(value = "维修结果", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_DV_REPAIR_RESULT)
     private Integer result;
@@ -86,7 +86,7 @@ public class MesDvRepairRespVO {
     @Schema(description = "来源单据编码", example = "DOC001")
     private String sourceDocCode;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "状态，参见 MesDvRepairStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_DV_REPAIR_STATUS)
     private Integer status;

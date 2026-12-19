@@ -166,7 +166,7 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
             }
         }
 
-        // 执行上架（待上架 → 待入库）
+        // 执行上架（待上架 → 待执行入库）
         itemReceiptMapper.updateById(new MesWmItemReceiptDO()
                 .setId(id).setStatus(MesWmItemReceiptStatusEnum.APPROVED.getStatus()));
     }

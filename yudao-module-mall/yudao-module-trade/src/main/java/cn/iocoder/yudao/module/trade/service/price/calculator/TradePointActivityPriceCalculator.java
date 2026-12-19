@@ -81,6 +81,15 @@ public class TradePointActivityPriceCalculator implements TradePriceCalculator {
         TradePriceCalculatorHelper.recountAllPrice(result);
     }
 
+    /**
+     * 校验用户是否可以参与积分商城活动，包括活动自身的校验和总限购数量的校验
+     *
+     * @param userId     用户编号
+     * @param activityId 积分商城活动编号
+     * @param skuId      商品 SKU 编号
+     * @param count      购买数量
+     * @return 积分商城活动信息
+     */
     private PointValidateJoinRespDTO validateJoinPointActivity(Long userId, Long activityId, Long skuId, Integer count) {
         // 1. 校验是否可以参与积分商城活动
         PointValidateJoinRespDTO pointValidateJoinRespDTO = pointActivityApi.validateJoinPointActivity(activityId, skuId, count);

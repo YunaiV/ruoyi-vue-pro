@@ -13,7 +13,7 @@ import javax.validation.Valid;
 public interface MesMdItemBatchConfigService {
 
     /**
-     * 根据物料编号获取批次属性配置
+     * 按物料编号查询批次属性配置
      *
      * @param itemId 物料编号
      * @return 批次属性配置，不存在则返回 null
@@ -23,7 +23,7 @@ public interface MesMdItemBatchConfigService {
     /**
      * 校验物料批次配置存在
      *
-     * @param itemId 物料 ID
+     * @param itemId 物料编号
      * @return 物料批次配置
      */
     MesMdItemBatchConfigDO validateItemBatchConfigExists(Long itemId);
@@ -37,7 +37,7 @@ public interface MesMdItemBatchConfigService {
     Long saveItemBatchConfig(@Valid MesMdItemBatchConfigSaveReqVO saveReqVO);
 
     /**
-     * 根据物料编号删除批次属性配置
+     * 按物料编号删除批次属性配置
      *
      * @param itemId 物料编号
      */

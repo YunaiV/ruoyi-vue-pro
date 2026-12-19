@@ -25,9 +25,9 @@ public interface ImSensitiveWordService {
     // ==================== 管理后台 ====================
 
     /**
-     * 【管理后台】创建敏感词
+     * 【管理后台】新增敏感词
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 敏感词编号
      */
     Long createSensitiveWord(@Valid ImSensitiveWordSaveReqVO createReqVO);
@@ -54,7 +54,7 @@ public interface ImSensitiveWordService {
     void deleteSensitiveWordList(List<Long> ids);
 
     /**
-     * 【管理后台】获得敏感词
+     * 【管理后台】查询敏感词
      *
      * @param id 敏感词编号
      * @return 敏感词
@@ -62,7 +62,7 @@ public interface ImSensitiveWordService {
     ImSensitiveWordDO getSensitiveWord(Long id);
 
     /**
-     * 【管理后台】获得敏感词分页
+     * 【管理后台】查询敏感词分页
      *
      * @param pageReqVO 分页查询
      * @return 敏感词分页

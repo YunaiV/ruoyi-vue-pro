@@ -408,8 +408,14 @@ public class AiSessionCompactor {
      * 助手消息按文本回放时的内容：正文 + 提问文本（没有提问时只有正文）
      */
     private static String getAssistantText(String text, AiSessionMessageDO.Ask ask) {
+        return joinAssistantText(text, AiAskQuestionUtils.buildText(ask));
+    }
+
+    /**
+     * 助手消息的正文 + 提问文本：正文在前，提问文本在后；任一为空时只取另一个
+     */
+    private static String joinAssistantText(String text, String askText) {
         // 1. 没有提问：只有正文
-        String askText = AiAskQuestionUtils.buildText(ask);
         if (StrUtil.isEmpty(askText)) {
             return text;
         }
@@ -626,8 +632,9 @@ public class AiSessionCompactor {
      * 单条消息在摘要用户提示中的文本：角色前缀 + 正文 + 换行；没有正文时为空。输入上限按它估算
      */
     private static String buildMessagePrompt(AiSessionMessageDO message) {
-        // 只取正文与提问：思考、其他工具调用等片段不进摘要输入；提问连同回答整体进摘要；没有内容的消息不占一行
-        String text = getMessageText(message);
+        // 只取正文与提问：思考、其他工具调用等片段不进摘要输入；提问连同回答整体进摘要，工具调用确认不带原始入参与结果；
+        // 没有内容的消息不占一行
+        String text = getMessageText(message, true);
         if (StrUtil.isEmpty(text)) {
             return "";
         }
@@ -693,9 +700,20 @@ public class AiSessionCompactor {
     }
 
     /**
-     * 单条消息参与估算、摘要的文本：用户消息为正文；助手消息为正文 + 提问文本（含回答）
+     * 单条消息参与估算的文本：用户消息为正文；助手消息为正文 + 提问文本（含回答）
      */
     private static String getMessageText(AiSessionMessageDO message) {
+        return getMessageText(message, false);
+    }
+
+    /**
+     * 单条消息参与估算、摘要的文本：用户消息为正文；助手消息为正文 + 提问文本（含回答）
+     *
+     * @param message      消息
+     * @param summaryInput 是否用于摘要输入：工具调用确认只取工具名与用户的决定，见 {@link AiAskQuestionUtils#buildSummaryText}
+     * @return 文本
+     */
+    private static String getMessageText(AiSessionMessageDO message, boolean summaryInput) {
         // 1. 用户消息：只有正文
         String text = AiSessionUtils.getText(message.getParts());
         if (AiSessionMessageRoleEnum.isUser(message.getRole())) {
@@ -705,7 +723,9 @@ public class AiSessionCompactor {
         List<String> texts = new ArrayList<>();
         String lastText = AiSessionUtils.getText(splitNoticeParts(message.getParts(), texts::add,
                 notices -> texts.add(AiSubAgentUtils.buildNoticeText(notices))));
-        texts.add(getAssistantText(lastText, AiAskQuestionUtils.getAsk(message.getParts())));
+        AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
+        texts.add(joinAssistantText(lastText, summaryInput ? AiAskQuestionUtils.buildSummaryText(ask)
+                : AiAskQuestionUtils.buildText(ask)));
         return texts.stream().filter(StrUtil::isNotEmpty).collect(Collectors.joining("\n\n"));
     }
 

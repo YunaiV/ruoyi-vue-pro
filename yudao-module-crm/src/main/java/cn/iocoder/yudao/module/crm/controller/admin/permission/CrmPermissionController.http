@@ -1,4 +1,4 @@
-### 请求 /add
+### 新增团队成员
 POST {{baseUrl}}/crm/permission/create
 Content-Type: application/json
 Authorization: Bearer {{token}}
@@ -8,25 +8,24 @@ tenant-id: {{adminTenantId}}
   "userId": 1,
   "bizType": 2,
   "bizId": 2,
-  "level": 1
+  "level": 2
 }
 
-### 请求 /update
+### 更新团队成员
 PUT {{baseUrl}}/crm/permission/update
 Content-Type: application/json
 Authorization: Bearer {{token}}
 tenant-id: {{adminTenantId}}
 
 {
-  "userId": 1,
+  "ids": [1],
   "bizType": 2,
   "bizId": 2,
-  "level": 1,
-  "id": 1
+  "level": 3
 }
 
-### 请求 /delete
-DELETE {{baseUrl}}/crm/permission/delete?bizType=2&bizId=1&id=1
+### 删除团队成员
+DELETE {{baseUrl}}/crm/permission/delete?ids=1
 Authorization: Bearer {{token}}
 tenant-id: {{adminTenantId}}
 

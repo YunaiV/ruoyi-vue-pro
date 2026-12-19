@@ -23,7 +23,6 @@ public interface MemberLevelMapper extends BaseMapperX<MemberLevelDO> {
                 .orderByAsc(MemberLevelDO::getLevel));
     }
 
-
     default List<MemberLevelDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<MemberLevelDO>()
                 .eq(MemberLevelDO::getStatus, status)

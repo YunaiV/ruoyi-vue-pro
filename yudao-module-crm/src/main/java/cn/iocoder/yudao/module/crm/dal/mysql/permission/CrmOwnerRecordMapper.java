@@ -18,7 +18,7 @@ import java.util.List;
 public interface CrmOwnerRecordMapper extends BaseMapperX<CrmOwnerRecordDO> {
 
     /**
-     * 进入公海客户数(按日期)
+     * 查询进入公海客户数(按日期)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -26,7 +26,7 @@ public interface CrmOwnerRecordMapper extends BaseMapperX<CrmOwnerRecordDO> {
     List<CrmStatisticsPoolSummaryByDateRespVO> selectPoolCustomerPutCountByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 公海领取客户数(按日期)
+     * 查询公海领取客户数(按日期)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -34,7 +34,7 @@ public interface CrmOwnerRecordMapper extends BaseMapperX<CrmOwnerRecordDO> {
     List<CrmStatisticsPoolSummaryByDateRespVO> selectPoolCustomerTakeCountByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 进入公海客户数(按用户)
+     * 查询进入公海客户数(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -42,7 +42,7 @@ public interface CrmOwnerRecordMapper extends BaseMapperX<CrmOwnerRecordDO> {
     List<CrmStatisticsPoolSummaryByUserRespVO> selectPoolCustomerPutCountByUser(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 公海领取客户数(按用户)
+     * 查询公海领取客户数(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据

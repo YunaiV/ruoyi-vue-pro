@@ -12,14 +12,14 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * IoT 规则场景规则 Service 接口
+ * IoT 场景联动规则 Service 接口
  *
  * @author 芋道源码
  */
 public interface IotSceneRuleService {
 
     /**
-     * 创建场景联动
+     * 新增场景联动
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -49,7 +49,7 @@ public interface IotSceneRuleService {
     void deleteSceneRule(Long id);
 
     /**
-     * 获得场景联动
+     * 查询场景联动
      *
      * @param id 编号
      * @return 场景联动
@@ -57,7 +57,7 @@ public interface IotSceneRuleService {
     IotSceneRuleDO getSceneRule(Long id);
 
     /**
-     * 获得场景联动分页
+     * 查询场景联动分页
      *
      * @param pageReqVO 分页查询
      * @return 场景联动分页
@@ -65,15 +65,15 @@ public interface IotSceneRuleService {
     PageResult<IotSceneRuleDO> getSceneRulePage(IotSceneRulePageReqVO pageReqVO);
 
     /**
-     * 校验规则场景联动规则编号们是否存在。如下情况，视为无效：
-     * 1. 规则场景联动规则编号不存在
+     * 校验场景联动规则编号们是否存在。如下情况，视为无效：
+     * 1. 场景联动规则编号不存在
      *
      * @param ids 场景联动规则编号数组
      */
     void validateSceneRuleList(Collection<Long> ids);
 
     /**
-     * 获得指定状态的场景联动列表
+     * 查询指定状态的场景联动列表
      *
      * @param status 状态
      * @return 场景联动列表
@@ -81,27 +81,28 @@ public interface IotSceneRuleService {
     List<IotSceneRuleDO> getSceneRuleListByStatus(Integer status);
 
     /**
-     * 【缓存】获得指定设备的场景列表
+     * 从缓存中查询指定产品、设备的场景联动列表
      *
-     * @param productId 产品 ID
-     * @param deviceId  设备 ID
-     * @return 场景列表
+     * @param productId 产品编号
+     * @param deviceId  设备编号
+     * @return 场景联动列表
      */
     List<IotSceneRuleDO> getSceneRuleListByProductIdAndDeviceIdFromCache(Long productId, Long deviceId);
 
     /**
-     * 基于 {@link IotSceneRuleTriggerTypeEnum} 场景，执行规则场景
+     * 基于 {@link IotSceneRuleTriggerTypeEnum} 场景，执行场景联动规则
      * 1. {@link IotSceneRuleTriggerTypeEnum#DEVICE_STATE_UPDATE}
      * 2. {@link IotSceneRuleTriggerTypeEnum#DEVICE_PROPERTY_POST}
      *    {@link IotSceneRuleTriggerTypeEnum#DEVICE_EVENT_POST}
      * 3. {@link IotSceneRuleTriggerTypeEnum#DEVICE_EVENT_POST}
      *    {@link IotSceneRuleTriggerTypeEnum#DEVICE_SERVICE_INVOKE}
+     *
      * @param message 消息
      */
     void executeSceneRuleByDevice(IotDeviceMessage message);
 
     /**
-     * 基于 {@link IotSceneRuleTriggerTypeEnum#TIMER} 场景，执行规则场景
+     * 基于 {@link IotSceneRuleTriggerTypeEnum#TIMER} 场景，执行场景联动规则
      *
      * @param id 场景联动规则编号
      */

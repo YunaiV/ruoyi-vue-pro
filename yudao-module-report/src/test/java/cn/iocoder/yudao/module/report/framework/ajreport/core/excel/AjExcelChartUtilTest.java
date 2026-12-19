@@ -237,7 +237,6 @@ public class AjExcelChartUtilTest {
         }
     }
 
-    // TODO @AI：应该AjDataSetService 所爱 的 Test 噢。DONE：（原 AjExcelChartPairingTest，并入为本类的 @Nested PairingTest；实际被测的是 AjExcelChartUtil.refreshCharts，AjDataSetService 只是 mock 的数据来源）
     /**
      * 图表（上游 IB74GZ）的配对与系列顺序：
      * 1. 只有部分列扩展、各列下移的行数不同时，同一图表里的 x 值、y 值按模板行（及扩展序号）配对，不按展开后的物理行
@@ -587,7 +586,6 @@ public class AjExcelChartUtilTest {
         }
     }
 
-    // TODO @AI：应该AjDataSetService 所爱 的 Test 噢。DONE：（原 AjExcelChartReviewTest，并入为本类的 @Nested ReviewTest；实际被测的是 AjExcelChartUtil.refreshCharts，AjDataSetService 只是 mock 的数据来源）
     /**
      * 图表（上游 IB74GZ）的评审场景：公式重算后的 chartData 与 xlsx 缓存、作者显式的转置与标题设置、
      * 不需要图表的路径与大范围图表的 chartData、只有部分列扩展的数据区域、数据恰好一行（展开前后行列数相同）时的标题识别

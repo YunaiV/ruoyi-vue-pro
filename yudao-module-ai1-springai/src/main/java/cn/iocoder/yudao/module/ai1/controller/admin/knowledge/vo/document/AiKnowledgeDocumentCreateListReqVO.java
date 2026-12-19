@@ -26,11 +26,11 @@ public class AiKnowledgeDocumentCreateListReqVO extends AiKnowledgeChunkRuleReqV
     @NotNull(message = "知识库编号不能为空")
     private Long knowledgeId;
 
-    @Schema(description = "导入预览时的去重策略，取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "2")
+    @Schema(description = "导入预览时的去重策略，参见 AiKnowledgeDedupStrategyEnum 枚举；取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "2")
     @InEnum(AiKnowledgeDedupStrategyEnum.class)
     private Integer expectedDedupStrategy;
 
-    @Schema(description = "导入预览时的冲突动作，取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "1")
+    @Schema(description = "导入预览时的冲突动作，参见 AiKnowledgeDedupActionEnum 枚举；取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "1")
     @InEnum(AiKnowledgeDedupActionEnum.class)
     private Integer expectedDedupAction;
 
@@ -54,7 +54,7 @@ public class AiKnowledgeDocumentCreateListReqVO extends AiKnowledgeChunkRuleReqV
         @URL(message = "文档 URL 格式不正确")
         private String url;
 
-        @Schema(description = "导入方式：10 上传、20 远程链接，缺省 10", example = "10")
+        @Schema(description = "导入方式，参见 AiKnowledgeDocumentSourceEnum 枚举，缺省 10", example = "10")
         @InEnum(AiKnowledgeDocumentSourceEnum.class)
         private Integer source;
 
@@ -64,7 +64,7 @@ public class AiKnowledgeDocumentCreateListReqVO extends AiKnowledgeChunkRuleReqV
         @Schema(description = "原文件字节数", example = "1024")
         private Long fileSize;
 
-        @Schema(description = "导入预览时该文件的处理结果，取自预览结果；传入时提交会核对结果与命中的文档，不一致则该文件不导入、需重新预览", example = "3")
+        @Schema(description = "导入预览时该文件的处理结果，参见 AiKnowledgeDocumentImportResultEnum 枚举；取自预览结果；传入时提交会核对结果与命中的文档，不一致则该文件不导入、需重新预览", example = "3")
         @InEnum(AiKnowledgeDocumentImportResultEnum.class)
         private Integer expectedResult;
 

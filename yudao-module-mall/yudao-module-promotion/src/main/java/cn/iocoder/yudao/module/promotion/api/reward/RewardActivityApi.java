@@ -13,9 +13,9 @@ import java.util.List;
 public interface RewardActivityApi {
 
     /**
-     * 获得 spuId 商品匹配的的满减送活动列表
+     * 查询指定 SPU 匹配的满减送活动列表
      *
-     * @param spuIds   SPU 编号
+     * @param spuIds SPU 编号数组
      * @return 满减送活动列表
      */
     List<RewardActivityMatchRespDTO> getMatchRewardActivityListBySpuIds(Collection<Long> spuIds);

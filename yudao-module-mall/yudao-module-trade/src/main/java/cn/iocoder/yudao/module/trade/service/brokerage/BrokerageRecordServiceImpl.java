@@ -117,7 +117,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
         }
 
         records.forEach(record -> {
-            // 1. 更新佣金记录为已失效
+            // 1. 更新佣金记录为已取消
             BrokerageRecordDO updateObj = new BrokerageRecordDO().setStatus(BrokerageRecordStatusEnum.CANCEL.getStatus());
             int updateRows = brokerageRecordMapper.updateByIdAndStatus(record.getId(), record.getStatus(), updateObj);
             if (updateRows == 0) {
@@ -262,7 +262,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
         if (CollUtil.isEmpty(userIds)) {
             return Collections.emptyList();
         }
-        return brokerageRecordMapper.selectCountAndSumPriceByUserIdInAndBizTypeAndStatus(userIds, bizType, status);
+        return brokerageRecordMapper.selectCountAndSumPriceByUserIdsAndBizTypeAndStatus(userIds, bizType, status);
     }
 
     @Override
@@ -273,7 +273,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
     }
 
     @Override
-    public PageResult<AppBrokerageUserRankByPriceRespVO> getBrokerageUserChildSummaryPageByPrice(AppBrokerageUserRankPageReqVO pageReqVO) {
+    public PageResult<AppBrokerageUserRankByPriceRespVO> getBrokerageUserRankPageByPrice(AppBrokerageUserRankPageReqVO pageReqVO) {
         IPage<AppBrokerageUserRankByPriceRespVO> pageResult = brokerageRecordMapper.selectSummaryPricePageGroupByUserId(
                 MyBatisUtils.buildPage(pageReqVO),
                 BrokerageRecordBizTypeEnum.ORDER.getType(), BrokerageRecordStatusEnum.SETTLEMENT.getStatus(),

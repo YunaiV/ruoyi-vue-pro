@@ -29,7 +29,7 @@ public class AppRewardActivityController {
     private RewardActivityService rewardActivityService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得满减送活动")
+    @Operation(summary = "查询满减送活动")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PermitAll
     public CommonResult<AppRewardActivityRespVO> getRewardActivity(@RequestParam("id") Long id) {

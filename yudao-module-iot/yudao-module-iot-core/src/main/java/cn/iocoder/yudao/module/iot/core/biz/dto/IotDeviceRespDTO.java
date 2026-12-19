@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.iot.core.biz.dto;
 
+import cn.iocoder.yudao.module.iot.core.enums.IotProtocolTypeEnum;
+import cn.iocoder.yudao.module.iot.core.enums.IotSerializeTypeEnum;
 import lombok.Data;
 
 /**
@@ -35,10 +37,14 @@ public class IotDeviceRespDTO {
     private Long productId;
     /**
      * 协议类型
+     *
+     * 枚举 {@link IotProtocolTypeEnum}
      */
     private String protocolType;
     /**
      * 序列化类型
+     *
+     * 枚举 {@link IotSerializeTypeEnum}
      */
     private String serializeType;
     /**

@@ -44,7 +44,7 @@ public class ErpCustomerController {
     private ErpCustomerService customerService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建客户")
+    @Operation(summary = "新增客户")
     @PreAuthorize("@ss.hasPermission('erp:customer:create')")
     public CommonResult<Long> createCustomer(@Valid @RequestBody ErpCustomerSaveReqVO createReqVO) {
         return success(customerService.createCustomer(createReqVO));
@@ -68,7 +68,7 @@ public class ErpCustomerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得客户")
+    @Operation(summary = "查询客户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:customer:query')")
     public CommonResult<ErpCustomerRespVO> getCustomer(@RequestParam("id") Long id) {
@@ -77,7 +77,7 @@ public class ErpCustomerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得客户分页")
+    @Operation(summary = "查询客户分页")
     @PreAuthorize("@ss.hasPermission('erp:customer:query')")
     public CommonResult<PageResult<ErpCustomerRespVO>> getCustomerPage(@Valid ErpCustomerPageReqVO pageReqVO) {
         PageResult<ErpCustomerDO> pageResult = customerService.getCustomerPage(pageReqVO);
@@ -85,7 +85,7 @@ public class ErpCustomerController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得客户精简列表", description = "只包含被开启的客户，主要用于前端的下拉选项")
+    @Operation(summary = "查询客户精简列表", description = "只包含被开启的客户，主要用于前端的下拉选项")
     public CommonResult<List<ErpCustomerRespVO>> getCustomerSimpleList() {
         List<ErpCustomerDO> list = customerService.getCustomerListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, customer -> new ErpCustomerRespVO().setId(customer.getId()).setName(customer.getName())));
@@ -105,7 +105,7 @@ public class ErpCustomerController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得客户导入模板")
+    @Operation(summary = "下载客户导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导入 demo
         List<ErpCustomerImportExcelVO> list = Arrays.asList(

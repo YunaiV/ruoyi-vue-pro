@@ -50,7 +50,7 @@ public class MesTmToolRespVO {
     @ExcelProperty("可用数量")
     private Integer availableQuantity;
 
-    @Schema(description = "保养维护类型", example = "1")
+    @Schema(description = "保养维护类型，参见 MesTmMaintenTypeEnum 枚举", example = "1")
     @ExcelProperty(value = "保养维护类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_TM_MAINTEN_TYPE)
     private Integer maintenType;
@@ -63,7 +63,7 @@ public class MesTmToolRespVO {
     @ExcelProperty("下次保养日期")
     private LocalDateTime nextMaintenDate;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 MesTmToolStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_TM_TOOL_STATUS)
     private Integer status;

@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class CrmStatisticCustomerLevelRespVO {
 
-    @Schema(description = "客户级别编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "客户级别，参见 CrmCustomerLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer level;
 
     @Schema(description = "客户个数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

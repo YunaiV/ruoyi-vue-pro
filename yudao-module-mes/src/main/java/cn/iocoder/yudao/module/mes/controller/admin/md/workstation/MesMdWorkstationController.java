@@ -51,7 +51,7 @@ public class MesMdWorkstationController {
     private MesProProcessService processService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建工作站")
+    @Operation(summary = "新增工作站")
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:create')")
     public CommonResult<Long> createWorkstation(@Valid @RequestBody MesMdWorkstationSaveReqVO createReqVO) {
         return success(workstationService.createWorkstation(createReqVO));
@@ -75,7 +75,7 @@ public class MesMdWorkstationController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得工作站")
+    @Operation(summary = "查询工作站")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:query')")
     public CommonResult<MesMdWorkstationRespVO> getWorkstation(@RequestParam("id") Long id) {
@@ -84,13 +84,12 @@ public class MesMdWorkstationController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得工作站分页")
+    @Operation(summary = "查询工作站分页")
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:query')")
     public CommonResult<PageResult<MesMdWorkstationRespVO>> getWorkstationPage(@Valid MesMdWorkstationPageReqVO pageReqVO) {
         PageResult<MesMdWorkstationDO> pageResult = workstationService.getWorkstationPage(pageReqVO);
         return success(new PageResult<>(buildWorkstationRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
-
 
     @GetMapping("/export-excel")
     @Operation(summary = "导出工作站 Excel")
@@ -104,7 +103,7 @@ public class MesMdWorkstationController {
         ExcelUtils.write(response, "工作站.xls", "数据", MesMdWorkstationRespVO.class, voList);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     @SuppressWarnings("CodeBlock2Expr")
     private List<MesMdWorkstationRespVO> buildWorkstationRespVOList(List<MesMdWorkstationDO> list) {

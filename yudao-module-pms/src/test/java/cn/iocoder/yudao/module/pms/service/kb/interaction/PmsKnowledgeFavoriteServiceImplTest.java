@@ -105,7 +105,6 @@ public class PmsKnowledgeFavoriteServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<PmsKnowledgeInteractionItemRespVO> favoritePage = favoriteService.getFavoritePage(pageReqVO,
                 userId);
-
         // 断言
         assertEquals(2, favoritePage.getTotal());
         assertEquals(1, favoritePage.getList().size());
@@ -130,7 +129,6 @@ public class PmsKnowledgeFavoriteServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<PmsKnowledgeInteractionItemRespVO> favoriteList = favoriteService
                 .getFavoriteListByLibraryId(libraryId, userId);
-
         // 断言
         assertEquals(1, favoriteList.size());
         assertEquals(libraryId, CollUtil.getFirst(favoriteList).getLibraryId());
@@ -151,7 +149,6 @@ public class PmsKnowledgeFavoriteServiceImplTest extends BaseDbUnitTest {
         // 调用
         favoriteService.deleteFavoriteListByEntityIds(Collections.singleton(folderId),
                 Collections.singleton(documentId));
-
         // 断言
         assertTrue(CollUtil.isEmpty(favoriteMapper.selectListByUserId(userId)));
     }
@@ -173,7 +170,6 @@ public class PmsKnowledgeFavoriteServiceImplTest extends BaseDbUnitTest {
         // 调用
         favoriteService.updateFavoriteListLibraryIdByEntityIds(Collections.singleton(entityId),
                 Collections.singleton(entityId), targetLibraryId);
-
         // 断言
         assertEquals(targetLibraryId, favoriteMapper.selectByUserIdAndTypeAndEntityId(userId,
                 PmsKnowledgeObjectTypeEnum.FOLDER.getType(), entityId).getLibraryId());

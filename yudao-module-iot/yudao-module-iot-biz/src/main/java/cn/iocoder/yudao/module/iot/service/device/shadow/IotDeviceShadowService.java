@@ -14,7 +14,7 @@ import java.util.Map;
 public interface IotDeviceShadowService {
 
     /**
-     * 获取或创建设备影子
+     * 查询设备影子，不存在时创建
      * <p>
      * 优先读缓存，仅用于展示；写入、版本校验等，需以 DB 为准
      *
@@ -32,7 +32,7 @@ public interface IotDeviceShadowService {
     void handleDeviceShadowUpdate(IotDeviceDO device, IotDeviceMessage message);
 
     /**
-     * 更新期望状态
+     * 更新设备影子期望状态
      *
      * @param deviceId 设备编号
      * @param desired  期望状态
@@ -40,14 +40,14 @@ public interface IotDeviceShadowService {
     void updateDesiredState(Long deviceId, Map<String, Object> desired);
 
     /**
-     * 重置影子
+     * 重置设备影子
      *
      * @param deviceId 设备编号
      */
     void resetShadow(Long deviceId);
 
     /**
-     * 更新影子开关状态
+     * 更新设备影子开关状态
      *
      * @param deviceId 设备编号
      * @param status   状态

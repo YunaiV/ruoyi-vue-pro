@@ -31,8 +31,8 @@ public class AppTradeProductSettlementRespVO {
         @Schema(description = "优惠后价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
         private Integer promotionPrice;
 
-        @Schema(description = "营销类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "4")
-        private Integer promotionType; // 对应 PromotionTypeEnum 枚举，目前只有 4 和 6 两种
+        @Schema(description = "营销类型，参见 PromotionTypeEnum 枚举，目前只有 4 和 6 两种", requiredMode = Schema.RequiredMode.REQUIRED, example = "4")
+        private Integer promotionType;
 
         @Schema(description = "营销编号", requiredMode = Schema.RequiredMode.REQUIRED)
         private Long promotionId; // 目前只有限时折扣活动的编号
@@ -49,7 +49,7 @@ public class AppTradeProductSettlementRespVO {
         @Schema(description = "满减活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Long id;
 
-        @Schema(description = "条件类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "条件类型，参见 PromotionConditionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer conditionType;
 
         @Schema(description = "优惠规则的数组", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -73,7 +73,7 @@ public class AppTradeProductSettlementRespVO {
         @Schema(description = "赠送的积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
         private Integer point;
 
-        @Schema(description = "赠送的优惠劵编号的数组")
+        @Schema(description = "赠送的优惠券，key 为优惠券模板编号，value 为数量")
         private Map<Long, Integer> giveCouponTemplateCounts;
 
     }

@@ -80,7 +80,7 @@ public class MemberUserController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得会员用户")
+    @Operation(summary = "查询会员用户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('member:user:query')")
     public CommonResult<MemberUserRespVO> getUser(@RequestParam("id") Long id) {
@@ -99,7 +99,7 @@ public class MemberUserController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得会员用户分页")
+    @Operation(summary = "查询会员用户分页")
     @PreAuthorize("@ss.hasPermission('member:user:query')")
     public CommonResult<PageResult<MemberUserRespVO>> getUserPage(@Valid MemberUserPageReqVO pageVO) {
         PageResult<MemberUserDO> pageResult = memberUserService.getUserPage(pageVO);
@@ -124,26 +124,26 @@ public class MemberUserController {
     }
 
     @GetMapping("/select-page")
-    @Operation(summary = "获得可选择的会员分页")
+    @Operation(summary = "查询可选择的会员分页")
     @PreAuthorize("@ss.hasPermission('member:user:query')")
     public CommonResult<PageResult<MemberUserRespVO>> getUserSelectPage(@Valid MemberUserPageReqVO pageReqVO) {
         pageReqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         PageResult<MemberUserDO> pageResult = memberUserService.getUserPage(pageReqVO);
-        return success(new PageResult<>(convertList(pageResult.getList(), this::convertUserSelectRespVO),
+        return success(new PageResult<>(convertList(pageResult.getList(), this::buildUserSelectRespVO),
                 pageResult.getTotal()));
     }
 
     @GetMapping("/select-list")
-    @Operation(summary = "根据编号获得已选会员")
+    @Operation(summary = "按编号查询已选会员列表")
     @Parameter(name = "ids", description = "会员编号列表", required = true, example = "[1024, 2048]")
     @PreAuthorize("@ss.hasPermission('member:user:query')")
     public CommonResult<List<MemberUserRespVO>> getUserSelectList(
             @RequestParam("ids") @Size(max = 1000) List<Long> ids) {
         List<MemberUserDO> users = memberUserService.getUserList(ids);
-        return success(convertList(users, this::convertUserSelectRespVO));
+        return success(convertList(users, this::buildUserSelectRespVO));
     }
 
-    private MemberUserRespVO convertUserSelectRespVO(MemberUserDO user) {
+    private MemberUserRespVO buildUserSelectRespVO(MemberUserDO user) {
         MemberUserRespVO userVO = new MemberUserRespVO();
         userVO.setId(user.getId());
         userVO.setNickname(user.getNickname());

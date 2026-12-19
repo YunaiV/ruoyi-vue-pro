@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface PmsProjectService {
 
     /**
-     * 创建项目
+     * 新增项目
      *
      * @param saveReqVO 保存信息
      * @param userId 创建人编号
@@ -37,7 +37,7 @@ public interface PmsProjectService {
     void updateProject(PmsProjectSaveReqVO saveReqVO, Long userId);
 
     /**
-     * 获得项目
+     * 查询项目
      *
      * @param id 项目编号
      * @return 项目
@@ -45,7 +45,7 @@ public interface PmsProjectService {
     PmsProjectDO getProject(Long id);
 
     /**
-     * 获得项目，并锁定项目行
+     * 查询项目，并锁定项目行
      *
      * 需在事务中调用，锁保持至事务结束
      *
@@ -55,7 +55,7 @@ public interface PmsProjectService {
     PmsProjectDO getProjectForUpdate(Long id);
 
     /**
-     * 获得项目详情并记录访问时间
+     * 查询项目并记录访问时间
      *
      * @param id 项目编号
      * @param userId 当前用户编号
@@ -64,7 +64,7 @@ public interface PmsProjectService {
     PmsProjectDO getProjectAndUpdateVisitTime(Long id, Long userId);
 
     /**
-     * 获得项目分页
+     * 查询项目分页
      *
      * @param pageReqVO 分页条件
      * @param userId 当前用户编号
@@ -73,7 +73,7 @@ public interface PmsProjectService {
     PageResult<PmsProjectDO> getProjectPage(PmsProjectPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得当前用户的星标项目列表
+     * 查询当前用户的星标项目列表
      *
      * @param userId 当前用户编号
      * @return 星标项目列表
@@ -81,7 +81,7 @@ public interface PmsProjectService {
     List<PmsProjectDO> getFavoriteProjectList(Long userId);
 
     /**
-     * 获得项目列表
+     * 按编号查询项目列表
      *
      * @param ids 项目编号集合
      * @return 项目列表
@@ -89,7 +89,7 @@ public interface PmsProjectService {
     List<PmsProjectDO> getProjectList(Collection<Long> ids);
 
     /**
-     * 获得项目 Map
+     * 查询指定编号的项目 Map
      *
      * @param ids 项目编号集合
      * @return 项目 Map
@@ -99,7 +99,7 @@ public interface PmsProjectService {
     }
 
     /**
-     * 获得项目概况
+     * 查询项目概况
      *
      * @param id 项目编号
      * @param userId 当前用户编号

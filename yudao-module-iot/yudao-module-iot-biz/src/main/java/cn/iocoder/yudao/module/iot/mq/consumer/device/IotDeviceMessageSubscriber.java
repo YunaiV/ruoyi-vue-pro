@@ -97,6 +97,12 @@ public class IotDeviceMessageSubscriber implements IotMessageSubscriber<IotDevic
         });
     }
 
+    /**
+     * 设备非在线时，发送一条上线的状态消息，将设备标记为在线；失败时只记录日志，不影响消息处理
+     *
+     * @param message 触发的上行消息
+     * @param device  设备
+     */
     private void forceDeviceOnline(IotDeviceMessage message, IotDeviceDO device) {
         // 已经在线，无需处理
         if (ObjectUtil.equal(device.getState(), IotDeviceStateEnum.ONLINE.getState())) {

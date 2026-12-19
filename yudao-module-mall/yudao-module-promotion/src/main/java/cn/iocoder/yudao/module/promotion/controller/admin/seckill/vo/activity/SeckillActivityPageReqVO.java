@@ -18,10 +18,10 @@ public class SeckillActivityPageReqVO extends PageParam {
     @Schema(description = "秒杀活动名称", example = "晚九点限时秒杀")
     private String name;
 
-    @Schema(description = "活动状态", example = "进行中")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
-    @Schema(description = "秒杀时段id", example = "1")
+    @Schema(description = "秒杀时段编号", example = "1")
     private Long configId;
 
     @Schema(description = "创建时间")

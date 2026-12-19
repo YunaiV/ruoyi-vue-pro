@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * TDEngine 表字段
+ * TDengine 表字段
  */
 @Data
 @NoArgsConstructor

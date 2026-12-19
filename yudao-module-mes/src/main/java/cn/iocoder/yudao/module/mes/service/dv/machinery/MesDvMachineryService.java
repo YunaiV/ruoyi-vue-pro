@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesDvMachineryService {
 
     /**
-     * 创建设备
+     * 新增设备
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -45,7 +45,7 @@ public interface MesDvMachineryService {
     void deleteMachinery(Long id);
 
     /**
-     * 获得设备
+     * 查询设备
      *
      * @param id 编号
      * @return 设备
@@ -53,7 +53,7 @@ public interface MesDvMachineryService {
     MesDvMachineryDO getMachinery(Long id);
 
     /**
-     * 获得设备分页
+     * 查询设备分页
      *
      * @param pageReqVO 分页查询
      * @return 设备分页
@@ -61,7 +61,7 @@ public interface MesDvMachineryService {
     PageResult<MesDvMachineryDO> getMachineryPage(MesDvMachineryPageReqVO pageReqVO);
 
     /**
-     * 获得指定设备类型下的设备数量
+     * 查询指定设备类型下的设备数量
      *
      * @param machineryTypeId 设备类型编号
      * @return 设备数量
@@ -76,14 +76,14 @@ public interface MesDvMachineryService {
     void validateMachineryExists(Long id);
 
     /**
-     * 获得设备列表
+     * 查询全部设备列表
      *
      * @return 设备列表
      */
     List<MesDvMachineryDO> getMachineryList();
 
     /**
-     * 获得设备列表
+     * 按编号查询设备列表
      *
      * @param ids 编号数组
      * @return 设备列表
@@ -91,7 +91,7 @@ public interface MesDvMachineryService {
     List<MesDvMachineryDO> getMachineryList(Collection<Long> ids);
 
     /**
-     * 获得设备 Map
+     * 查询指定编号的设备 Map
      *
      * @param ids 编号数组
      * @return 设备 Map

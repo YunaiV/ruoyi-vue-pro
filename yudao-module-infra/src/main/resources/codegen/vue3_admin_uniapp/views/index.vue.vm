@@ -26,10 +26,10 @@
     #end
   #end
 #end
-import type { ${pageReqVOType}, ${respVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${pageReqVOType}, ${respVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { onUnload } from '@dcloudio/uni-app'
 import { onMounted, ref } from 'vue'
-import { get${simpleClassName}Page } from '@/api/${table.moduleName}/${table.businessName}'
+import { get${simpleClassName}Page } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { useAccess } from '@/hooks/useAccess'
 import { navigateBackPlus } from '@/utils'
 #if ($hasDict == 1)
@@ -38,7 +38,7 @@ import { DICT_TYPE } from '@/utils/constants'
 #if ($hasDateTime == 1)
 import { formatDateTime } from '@/utils/date'
 #end
-import SearchForm from './components/search-form.vue'
+import SearchForm from './modules/search-form.vue'
 
 definePage({
   style: {
@@ -86,25 +86,25 @@ function handleReset() {
 /** 新增${table.classComment} */
 function handleForm() {
   uni.navigateTo({
-    url: '/pages-${table.moduleName}/${table.businessName}/form/index',
+    url: '/pages-${frontModuleName}/${frontBusinessName}/form/index',
   })
 }
 
 /** 查看${table.classComment}详情 */
 function handleDetail(id: ${primaryTsType}) {
   uni.navigateTo({
-    url: `/pages-${table.moduleName}/${table.businessName}/detail/index?id=#[[${]]#id#[[}]]#`,
+    url: `/pages-${frontModuleName}/${frontBusinessName}/detail/index?id=#[[${]]#id#[[}]]#`,
   })
 }
 
 /** 初始化 */
 onMounted(() => {
-  uni.$on('${table.moduleName}:${table.businessName}:reload', handleRefresh)
+  uni.$on('${frontModuleName}:${frontBusinessName}:reload', handleRefresh)
 })
 
 /** 卸载 */
 onUnload(() => {
-  uni.$off('${table.moduleName}:${table.businessName}:reload', handleRefresh)
+  uni.$off('${frontModuleName}:${frontBusinessName}:reload', handleRefresh)
 })
 </script>
 

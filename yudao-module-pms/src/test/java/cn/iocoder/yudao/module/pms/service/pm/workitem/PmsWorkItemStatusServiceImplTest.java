@@ -90,7 +90,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         workItemStatusService.initProjectWorkItemStatuses(projectId, PmsProjectTypeEnum.GENERAL.getType());
         List<PmsWorkItemStatusDO> statuses = workItemStatusService.getWorkItemStatusList(projectId,
                 PmsWorkItemTypeEnum.TASK.getType());
-
         // 断言
         assertEquals(3, statuses.size());
         assertEquals(PmsWorkItemStatusTypeEnum.PENDING.getType(), CollUtil.getFirst(statuses).getStatusType());
@@ -116,7 +115,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<PmsWorkItemStatusDO> statuses = workItemStatusService.getWorkItemStatusList(projectId,
                 PmsWorkItemTypeEnum.TASK.getType(), userId);
-
         // 断言
         assertEquals(3, statuses.size());
         assertEquals(PmsWorkItemStatusTypeEnum.PENDING.getType(), CollUtil.getFirst(statuses).getStatusType());
@@ -130,7 +128,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<PmsWorkItemBoardDO> boards = workItemStatusService.getWorkItemBoardList(projectId,
                 PmsWorkItemTypeEnum.TASK.getType());
-
         // 断言：读取看板配置不会补建任何数据
         assertTrue(CollUtil.isEmpty(boards));
         assertTrue(CollUtil.isEmpty(workItemBoardMapper.selectListByProjectIdAndWorkItemType(projectId,
@@ -153,7 +150,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsWorkItemStatusDO result = workItemStatusService.getWorkItemStatus(status.getId(), userId);
-
         // 断言
         assertEquals(status.getId(), result.getId());
     }
@@ -165,7 +161,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workItemStatusService.initProjectWorkItemStatuses(projectId, PmsProjectTypeEnum.GENERAL.getType());
-
         // 断言
         assertEquals(3, workItemStatusMapper.selectListByProjectIdAndWorkItemType(projectId,
                 PmsWorkItemTypeEnum.TASK.getType()).size());
@@ -184,7 +179,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workItemStatusService.initProjectWorkItemStatuses(projectId, PmsProjectTypeEnum.AGILE.getType());
-
         // 断言
         assertEquals(3, workItemStatusMapper.selectListByProjectIdAndWorkItemType(projectId,
                 PmsWorkItemTypeEnum.TASK.getType()).size());
@@ -208,7 +202,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         // 调用
         workItemStatusService.initProjectWorkItemStatuses(projectId, PmsProjectTypeEnum.AGILE.getType());
         workItemStatusService.initProjectWorkItemStatuses(projectId, PmsProjectTypeEnum.AGILE.getType());
-
         // 断言
         assertEquals(3, workItemStatusMapper.selectListByProjectIdAndWorkItemType(projectId,
                 PmsWorkItemTypeEnum.REQUIREMENT.getType()).size());
@@ -233,7 +226,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
                 .setId(processingStatus.getId()), userId);
         List<PmsWorkItemStatusDO> recreatedStatuses = workItemStatusService
                 .getWorkItemStatusList(projectId, PmsWorkItemTypeEnum.TASK.getType());
-
         // 断言：读取接口只查询已保存数据，不会重新创建被删除的系统状态
         assertEquals(2, recreatedStatuses.size());
         assertFalse(recreatedStatuses.stream().anyMatch(status ->
@@ -278,7 +270,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         workItemStatusService.updateWorkItemStatusConfig(new PmsWorkItemStatusConfigUpdateReqVO().setId(statusId)
                 .setName("已验收").setStatusType(PmsWorkItemStatusTypeEnum.COMPLETED.getType())
                 .setDescription("产品验收完成"), userId);
-
         // 断言
         assertEquals("已验收", workItemStatusMapper.selectById(statusId).getName());
         assertEquals("产品验收完成", workItemStatusMapper.selectById(statusId).getDescription());
@@ -312,7 +303,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workItemStatusService.updateWorkItemBoardConfig(reqVO, userId);
-
         // 断言
         List<PmsWorkItemBoardDO> boards = workItemBoardMapper
                 .selectListByProjectIdAndWorkItemType(projectId, PmsWorkItemTypeEnum.TASK.getType());
@@ -357,7 +347,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         workItemStatusService.updateDefaultWorkItemStatus(statuses.get(1).getId(), userId);
         workItemStatusService.updateWorkItemStatusListSort(new PmsWorkItemStatusSortReqVO().setStatusIds(Arrays.asList(
                 statuses.get(2).getId(), statuses.get(1).getId(), CollUtil.getFirst(statuses).getId())), userId);
-
         // 断言
         List<PmsWorkItemStatusDO> results = workItemStatusMapper
                 .selectListByProjectIdAndWorkItemType(projectId, PmsWorkItemTypeEnum.TASK.getType());
@@ -386,7 +375,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         // 调用
         workItemStatusService.deleteWorkItemStatus(new PmsWorkItemStatusDeleteReqVO().setId(statuses.get(1).getId())
                 .setTransferStatusId(statuses.get(2).getId()), userId);
-
         // 断言
         assertNull(workItemStatusMapper.selectById(statuses.get(1).getId()));
         assertEquals(statuses.get(2).getId(), workItemMapper.selectById(workItem.getId()).getStatusId());

@@ -101,7 +101,7 @@ public class FmsVoucherController {
     private FileApi fileApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建凭证")
+    @Operation(summary = "新增凭证")
     @PreAuthorize("@ss.hasPermission('fms:voucher:create')")
     public CommonResult<Long> createVoucher(@Valid @RequestBody FmsVoucherSaveReqVO createReqVO) {
         return success(voucherService.createVoucher(createReqVO, getLoginUserId()));
@@ -125,7 +125,7 @@ public class FmsVoucherController {
     }
 
     @DeleteMapping("/delete-list")
-    @Operation(summary = "删除凭证")
+    @Operation(summary = "批量删除凭证")
     @PreAuthorize("@ss.hasPermission('fms:voucher:delete')")
     public CommonResult<Boolean> deleteVoucherList(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
@@ -160,7 +160,7 @@ public class FmsVoucherController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得凭证详情")
+    @Operation(summary = "查询凭证详情")
     @PreAuthorize("@ss.hasAnyPermissions('fms:voucher:query', 'fms:voucher:update')")
     public CommonResult<FmsVoucherRespVO> getVoucher(@RequestParam("accountSetId") @NotNull Long accountSetId,
                                                      @RequestParam("id") @NotNull Long id) {
@@ -169,7 +169,7 @@ public class FmsVoucherController {
     }
 
     @GetMapping("/subject-balance-list")
-    @Operation(summary = "获得凭证科目余额列表")
+    @Operation(summary = "查询凭证科目余额列表")
     @PreAuthorize("@ss.hasAnyPermissions('fms:voucher:query', 'fms:voucher:create', 'fms:voucher:update')")
     public CommonResult<List<FmsVoucherSubjectBalanceRespVO>> getVoucherSubjectBalanceList(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
@@ -183,7 +183,7 @@ public class FmsVoucherController {
     }
 
     @GetMapping("/auxiliary-balance")
-    @Operation(summary = "获得凭证辅助核算组合余额")
+    @Operation(summary = "查询凭证辅助核算组合余额")
     @PreAuthorize("@ss.hasAnyPermissions('fms:voucher:query', 'fms:voucher:create', 'fms:voucher:update')")
     public CommonResult<FmsVoucherSubjectBalanceRespVO> getVoucherAuxiliaryBalance(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
@@ -199,7 +199,7 @@ public class FmsVoucherController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得凭证分页")
+    @Operation(summary = "查询凭证分页")
     @PreAuthorize("@ss.hasPermission('fms:voucher:query')")
     public CommonResult<PageResult<FmsVoucherRespVO>> getVoucherPage(@Valid FmsVoucherPageReqVO pageReqVO) {
         PageResult<FmsVoucherDO> pageResult = voucherService.getVoucherPage(pageReqVO, getLoginUserId());
@@ -208,29 +208,29 @@ public class FmsVoucherController {
     }
 
     @GetMapping("/print-list")
-    @Operation(summary = "获得待打印凭证列表")
+    @Operation(summary = "查询待打印凭证列表")
     @PreAuthorize("@ss.hasPermission('fms:voucher:print')")
-    public CommonResult<List<FmsVoucherRespVO>> getVoucherPrintList(@Valid FmsVoucherPageReqVO queryReqVO) {
-        queryReqVO.setPageSize(PAGE_SIZE_NONE);
-        List<FmsVoucherDO> vouchers = voucherService.getVoucherPage(queryReqVO, getLoginUserId()).getList();
-        return success(buildVoucherRespVOList(queryReqVO.getAccountSetId(), vouchers));
+    public CommonResult<List<FmsVoucherRespVO>> getVoucherPrintList(@Valid FmsVoucherPageReqVO pageReqVO) {
+        pageReqVO.setPageSize(PAGE_SIZE_NONE);
+        List<FmsVoucherDO> vouchers = voucherService.getVoucherPage(pageReqVO, getLoginUserId()).getList();
+        return success(buildVoucherRespVOList(pageReqVO.getAccountSetId(), vouchers));
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出凭证")
+    @Operation(summary = "导出凭证 Excel")
     @PreAuthorize("@ss.hasPermission('fms:voucher:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportVoucherExcel(@Valid FmsVoucherPageReqVO exportReqVO, HttpServletResponse response)
+    public void exportVoucherExcel(@Valid FmsVoucherPageReqVO pageReqVO, HttpServletResponse response)
             throws IOException {
-        exportReqVO.setPageSize(PAGE_SIZE_NONE);
-        List<FmsVoucherDO> list = voucherService.getVoucherPage(exportReqVO, getLoginUserId()).getList();
-        List<FmsVoucherRespVO> vouchers = buildVoucherRespVOList(exportReqVO.getAccountSetId(), list);
+        pageReqVO.setPageSize(PAGE_SIZE_NONE);
+        List<FmsVoucherDO> list = voucherService.getVoucherPage(pageReqVO, getLoginUserId()).getList();
+        List<FmsVoucherRespVO> vouchers = buildVoucherRespVOList(pageReqVO.getAccountSetId(), list);
         ExcelUtils.write(response, "凭证列表.xls", "凭证列表", FmsVoucherExportRespVO.class,
                 buildVoucherExportRespVOList(vouchers));
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得凭证导入模板")
+    @Operation(summary = "下载凭证导入模板")
     @PreAuthorize("@ss.hasPermission('fms:voucher:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
     public void getVoucherImportTemplate(@RequestParam("accountSetId") @NotNull Long accountSetId,
@@ -272,14 +272,14 @@ public class FmsVoucherController {
     }
 
     @GetMapping("/statistics/list")
-    @Operation(summary = "获得凭证汇总")
+    @Operation(summary = "查询凭证汇总列表")
     @PreAuthorize("@ss.hasPermission('fms:voucher:statistics:query')")
     public CommonResult<List<FmsVoucherStatisticsRespVO>> getVoucherStatisticsList(@Valid FmsVoucherStatisticsReqVO queryReqVO) {
         return success(voucherService.getVoucherStatisticsList(queryReqVO, getLoginUserId()));
     }
 
     @GetMapping("/statistics/export-excel")
-    @Operation(summary = "导出凭证汇总")
+    @Operation(summary = "导出凭证汇总 Excel")
     @PreAuthorize("@ss.hasPermission('fms:voucher:statistics:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
     public void exportVoucherStatisticsExcel(
@@ -289,7 +289,7 @@ public class FmsVoucherController {
     }
 
     @GetMapping("/next-number")
-    @Operation(summary = "获得下一凭证号")
+    @Operation(summary = "查询下一凭证号")
     @Parameters({
             @Parameter(name = "accountSetId", description = "账套编号", required = true),
             @Parameter(name = "voucherWordId", description = "凭证字编号", required = true),
@@ -304,13 +304,19 @@ public class FmsVoucherController {
         return success(voucherService.getNextVoucherNumber(accountSetId, voucherWordId, voucherTime, getLoginUserId()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
+    /**
+     * 拼接单个凭证的响应 VO
+     */
     private FmsVoucherRespVO buildVoucherRespVO(Long accountSetId, FmsVoucherDO voucher) {
         return CollUtil.getFirst(buildVoucherRespVOList(
                 accountSetId, Collections.singletonList(voucher)));
     }
 
+    /**
+     * 先序展开科目余额树，按期末余额拼接凭证科目余额响应 VO
+     */
     private void appendVoucherSubjectBalanceRespVOList(
             List<FmsVoucherSubjectBalanceRespVO> respVOList,
             List<FmsLedgerSubjectBalanceRespVO> balances) {
@@ -326,6 +332,9 @@ public class FmsVoucherController {
         });
     }
 
+    /**
+     * 批量拼接凭证响应 VO，填充分录、凭证字、制单人、审核人和是否结账生成
+     */
     private List<FmsVoucherRespVO> buildVoucherRespVOList(
             Long accountSetId, List<FmsVoucherDO> vouchers) {
         if (CollUtil.isEmpty(vouchers)) {
@@ -358,6 +367,9 @@ public class FmsVoucherController {
         });
     }
 
+    /**
+     * 按分录展开凭证，拼接凭证导出 Excel 行；有辅助核算时科目名称后拼接辅助核算项目名称
+     */
     private List<FmsVoucherExportRespVO> buildVoucherExportRespVOList(
             List<FmsVoucherRespVO> vouchers) {
         return convertListByFlatMap(vouchers, voucher -> voucher.getEntries().stream().map(entry -> {

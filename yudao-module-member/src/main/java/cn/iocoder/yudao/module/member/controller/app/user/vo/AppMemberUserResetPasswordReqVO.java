@@ -12,7 +12,7 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.Pattern;
 
-@Schema(description = "用户 APP - 重置密码 Request VO")
+@Schema(description = "用户 App - 重置密码 Request VO")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -30,7 +30,7 @@ public class AppMemberUserResetPasswordReqVO {
     @Pattern(regexp = "^[0-9]+$", message = "手机验证码必须都是数字")
     private String code;
 
-    @Schema(description = "手机号",requiredMode = Schema.RequiredMode.REQUIRED,example = "15878962356")
+    @Schema(description = "手机号", requiredMode = Schema.RequiredMode.REQUIRED, example = "15878962356")
     @NotBlank(message = "手机号不能为空")
     @Mobile
     private String mobile;

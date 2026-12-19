@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesWmWarehouseService {
 
     /**
-     * 创建仓库
+     * 新增仓库
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface MesWmWarehouseService {
     MesWmWarehouseDO validateWarehouseExists(Long id);
 
     /**
-     * 获得仓库
+     * 查询仓库
      *
      * @param id 编号
      * @return 仓库
@@ -56,7 +56,7 @@ public interface MesWmWarehouseService {
     MesWmWarehouseDO getWarehouse(Long id);
 
     /**
-     * 获得仓库分页
+     * 查询仓库分页
      *
      * @param pageReqVO 分页参数
      * @return 仓库分页
@@ -64,26 +64,32 @@ public interface MesWmWarehouseService {
     PageResult<MesWmWarehouseDO> getWarehousePage(MesWmWarehousePageReqVO pageReqVO);
 
     /**
-     * 获得仓库列表
+     * 查询全部仓库列表
      *
      * @return 仓库列表
      */
     List<MesWmWarehouseDO> getWarehouseList();
 
     /**
-     * 按编号集合获得仓库列表
+     * 按编号查询仓库列表
      *
      * @param ids 编号集合
      * @return 仓库列表
      */
     List<MesWmWarehouseDO> getWarehouseList(Collection<Long> ids);
 
+    /**
+     * 查询指定编号的仓库 Map
+     *
+     * @param ids 编号集合
+     * @return 仓库 Map
+     */
     default Map<Long, MesWmWarehouseDO> getWarehouseMap(Collection<Long> ids) {
         return convertMap(getWarehouseList(ids), MesWmWarehouseDO::getId);
     }
 
     /**
-     * 按编码获得仓库（如果是虚拟线边库编码且不存在，会自动插入）
+     * 按编码查询仓库（如果是虚拟线边库编码且不存在，会自动插入）
      *
      * @param code 编码
      * @return 仓库

@@ -11,7 +11,7 @@ public class RewardActivityPageReqVO extends PageParam {
     @Schema(description = "活动标题", example = "满啦满啦")
     private String name;
 
-    @Schema(description = "活动状态", example = "1")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

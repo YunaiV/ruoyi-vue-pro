@@ -54,7 +54,7 @@ public class ProductBrowseHistoryServiceImpl implements ProductBrowseHistoryServ
     }
 
     @Override
-    public void hideUserBrowseHistory(Long userId, Collection<Long> spuIds) {
+    public void updateBrowseHistoryListUserDeleted(Long userId, Collection<Long> spuIds) {
         browseHistoryMapper.updateListUserDeletedByUserIdAndSpuIds(userId, spuIds, true);
     }
 

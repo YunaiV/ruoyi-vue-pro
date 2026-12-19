@@ -42,7 +42,7 @@ public class PmsWorkItemActivityController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得工作项动态列表")
+    @Operation(summary = "查询工作项动态列表")
     @Parameter(name = "workItemId", description = "工作项编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<List<PmsWorkItemActivityRespVO>> getWorkItemActivityList(

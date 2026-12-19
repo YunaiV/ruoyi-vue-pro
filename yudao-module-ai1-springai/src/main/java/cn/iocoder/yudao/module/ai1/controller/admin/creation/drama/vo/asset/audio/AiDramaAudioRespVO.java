@@ -19,7 +19,7 @@ public class AiDramaAudioRespVO {
     @Schema(description = "角色编号", example = "1")
     private Long characterId;
 
-    @Schema(description = "类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "类型，参见 AiDramaAudioTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "名称", example = "雨夜钢琴")

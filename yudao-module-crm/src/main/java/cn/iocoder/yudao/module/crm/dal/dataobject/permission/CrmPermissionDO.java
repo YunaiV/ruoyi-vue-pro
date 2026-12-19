@@ -50,7 +50,7 @@ public class CrmPermissionDO extends BaseDO {
     /**
      * 权限级别
      *
-     * 关联 {@link CrmPermissionLevelEnum}
+     * 枚举 {@link CrmPermissionLevelEnum}
      */
     private Integer level;
 

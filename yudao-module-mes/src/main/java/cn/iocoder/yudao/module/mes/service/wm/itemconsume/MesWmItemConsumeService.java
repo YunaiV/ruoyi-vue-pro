@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.itemconsume.MesWmItemConsum
 public interface MesWmItemConsumeService {
 
     /**
-     * 根据报工单生成物料消耗记录
+     * 按报工单生成物料消耗记录
      *
      * 1. 查询当前工序的 BOM 物料配置
      * 2. 生成消耗单头 + 行（消耗数量 = BOM 用料比例 × 报工数量）
@@ -31,7 +31,7 @@ public interface MesWmItemConsumeService {
     void finishItemConsume(Long consumeId);
 
     /**
-     * 根据报工记录编号获取消耗记录
+     * 按报工记录编号查询物料消耗记录
      *
      * @param feedbackId 报工记录编号
      * @return 消耗记录，不存在返回 null

@@ -21,10 +21,10 @@ public class IotThingModelTSLRespVO {
     @Schema(description = "属性列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<ThingModelProperty> properties;
 
-    @Schema(description = "服务列表", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "事件列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<ThingModelEvent> events;
 
-    @Schema(description = "事件列表", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "服务列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<ThingModelService> services;
 
 }

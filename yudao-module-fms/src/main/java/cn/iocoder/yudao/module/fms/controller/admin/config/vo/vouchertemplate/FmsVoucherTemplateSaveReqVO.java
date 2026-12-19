@@ -10,7 +10,7 @@ import lombok.Data;
 
 import java.util.List;
 
-@Schema(description = "管理后台 - FMS 凭证模板保存 Request VO")
+@Schema(description = "管理后台 - FMS 凭证模板新增/修改 Request VO")
 @Data
 public class FmsVoucherTemplateSaveReqVO {
 

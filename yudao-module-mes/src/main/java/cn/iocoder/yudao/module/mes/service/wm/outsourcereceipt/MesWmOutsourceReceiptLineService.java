@@ -8,12 +8,12 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.outsourcereceipt.MesWmOutso
 import java.util.List;
 
 /**
- * MES 委外收货单行 Service 接口
+ * MES 外协入库单行 Service 接口
  */
 public interface MesWmOutsourceReceiptLineService {
 
     /**
-     * 创建外协入库单行
+     * 新增外协入库单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -35,7 +35,7 @@ public interface MesWmOutsourceReceiptLineService {
     void deleteOutsourceReceiptLine(Long id);
 
     /**
-     * 获得外协入库单行
+     * 查询外协入库单行
      *
      * @param id 编号
      * @return 外协入库单行
@@ -43,7 +43,7 @@ public interface MesWmOutsourceReceiptLineService {
     MesWmOutsourceReceiptLineDO getOutsourceReceiptLine(Long id);
 
     /**
-     * 获得外协入库单行分页
+     * 查询外协入库单行分页
      *
      * @param pageReqVO 分页查询
      * @return 外协入库单行分页
@@ -51,7 +51,7 @@ public interface MesWmOutsourceReceiptLineService {
     PageResult<MesWmOutsourceReceiptLineDO> getOutsourceReceiptLinePage(MesWmOutsourceReceiptLinePageReqVO pageReqVO);
 
     /**
-     * 获得外协入库单行列表（根据入库单编号）
+     * 按入库单编号查询外协入库单行列表
      *
      * @param receiptId 入库单编号
      * @return 外协入库单行列表
@@ -59,7 +59,7 @@ public interface MesWmOutsourceReceiptLineService {
     List<MesWmOutsourceReceiptLineDO> getOutsourceReceiptLineListByReceiptId(Long receiptId);
 
     /**
-     * 删除外协入库单行（根据入库单编号）
+     * 按入库单编号删除外协入库单行
      *
      * @param receiptId 入库单编号
      */

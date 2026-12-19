@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.pay.service.wallet;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackageCreateReqVO;
 import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackagePageReqVO;
-import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackageUpdateReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackageSaveReqVO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.wallet.PayWalletRechargePackageDO;
 
 import javax.validation.Valid;
@@ -39,14 +38,14 @@ public interface PayWalletRechargePackageService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createWalletRechargePackage(@Valid WalletRechargePackageCreateReqVO createReqVO);
+    Long createWalletRechargePackage(@Valid WalletRechargePackageSaveReqVO createReqVO);
 
     /**
      * 更新钱包充值套餐
      *
      * @param updateReqVO 更新信息
      */
-    void updateWalletRechargePackage(@Valid WalletRechargePackageUpdateReqVO updateReqVO);
+    void updateWalletRechargePackage(@Valid WalletRechargePackageSaveReqVO updateReqVO);
 
     /**
      * 删除钱包充值套餐

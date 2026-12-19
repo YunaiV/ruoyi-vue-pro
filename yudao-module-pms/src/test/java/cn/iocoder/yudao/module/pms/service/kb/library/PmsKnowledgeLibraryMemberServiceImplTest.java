@@ -95,7 +95,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsKnowledgeLibraryDO readableLibrary = memberService.validateLibraryReadable(libraryId, userId);
-
         // 断言
         assertEquals(library, readableLibrary);
     }
@@ -116,7 +115,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsKnowledgeLibraryDO readableLibrary = memberService.validateLibraryReadable(libraryId, userId);
-
         // 断言
         assertEquals(library, readableLibrary);
     }
@@ -155,7 +153,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<Long> joinedLibraryIds = memberService.getJoinedLibraryIdList(userId);
-
         // 断言
         assertEquals(Collections.singletonList(validLibraryId), joinedLibraryIds);
     }
@@ -170,7 +167,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // 调用
         memberService.createLibraryMemberList(libraryId, creatorUserId,
                 Collections.singletonList(adminUserId), Collections.singletonList(memberUserId));
-
         // 断言
         List<PmsKnowledgeLibraryMemberDO> members = memberMapper.selectListByLibraryId(libraryId);
         assertEquals(3, members.size());
@@ -274,7 +270,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         memberService.updateLibraryMemberList(reqVO, creatorUserId);
-
         // 断言
         List<PmsKnowledgeLibraryMemberDO> members = memberMapper.selectListByLibraryId(libraryId);
         assertEquals(2, members.size());
@@ -299,7 +294,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         memberService.updateLibraryMemberList(reqVO, creatorUserId);
-
         // 断言
         List<PmsKnowledgeLibraryMemberDO> members = memberMapper.selectListByLibraryId(libraryId);
         assertEquals(2, members.size());
@@ -328,7 +322,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         memberService.updateLibraryMemberList(reqVO, creatorUserId);
-
         // 断言
         List<PmsKnowledgeLibraryMemberDO> members = memberMapper.selectListByLibraryId(libraryId);
         assertEquals(2, members.size());
@@ -371,7 +364,6 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         memberService.exitLibrary(libraryId, userId);
-
         // 断言
         assertNull(memberMapper.selectByLibraryIdAndUserId(libraryId, userId));
         verify(contentPermissionService).deleteContentPermissionMemberListByLibraryId(libraryId, Collections.singleton(userId),

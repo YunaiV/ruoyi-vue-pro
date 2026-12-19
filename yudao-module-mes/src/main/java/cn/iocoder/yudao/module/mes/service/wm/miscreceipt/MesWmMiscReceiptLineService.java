@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesWmMiscReceiptLineService {
 
     /**
-     * 创建杂项入库单行
+     * 新增杂项入库单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmMiscReceiptLineService {
     Long createMiscReceiptLine(@Valid MesWmMiscReceiptLineSaveReqVO createReqVO);
 
     /**
-     * 修改杂项入库单行
+     * 更新杂项入库单行
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmMiscReceiptLineService {
     void deleteMiscReceiptLine(Long id);
 
     /**
-     * 获得杂项入库单行
+     * 查询杂项入库单行
      *
      * @param id 编号
      * @return 杂项入库单行
@@ -44,7 +44,7 @@ public interface MesWmMiscReceiptLineService {
     MesWmMiscReceiptLineDO getMiscReceiptLine(Long id);
 
     /**
-     * 获得杂项入库单行列表
+     * 按入库单编号查询杂项入库单行列表
      *
      * @param receiptId 入库单编号
      * @return 杂项入库单行列表
@@ -52,7 +52,7 @@ public interface MesWmMiscReceiptLineService {
     List<MesWmMiscReceiptLineDO> getMiscReceiptLineListByReceiptId(Long receiptId);
 
     /**
-     * 获得杂项入库单行分页
+     * 查询杂项入库单行分页
      *
      * @param pageReqVO 分页参数
      * @return 杂项入库单行分页
@@ -60,7 +60,7 @@ public interface MesWmMiscReceiptLineService {
     PageResult<MesWmMiscReceiptLineDO> getMiscReceiptLinePage(MesWmMiscReceiptLinePageReqVO pageReqVO);
 
     /**
-     * 删除指定入库单的所有行（级联删除）
+     * 按入库单编号删除杂项入库单行
      *
      * @param receiptId 入库单编号
      */

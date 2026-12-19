@@ -27,8 +27,8 @@ public class AppBannerController {
     private BannerService bannerService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得 banner 列表")
-    @Parameter(name = "position", description = "Banner position", example = "1")
+    @Operation(summary = "查询 Banner 列表")
+    @Parameter(name = "position", description = "定位，参见 BannerPositionEnum 枚举", example = "1")
     @PermitAll
     public CommonResult<List<AppBannerRespVO>> getBannerList(@RequestParam("position") Integer position) {
         List<BannerDO> bannerList = bannerService.getBannerListByPosition(position);

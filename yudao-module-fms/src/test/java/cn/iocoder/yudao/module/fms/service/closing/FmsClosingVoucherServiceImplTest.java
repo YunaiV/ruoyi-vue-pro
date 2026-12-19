@@ -206,8 +206,8 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("9100.00"), entries.get(2).getCreditAmount());
         assertEquals("期末结转损益", entries.get(0).getDigest());
         List<FmsClosingVoucherDO> closingVouchers = closingVoucherMapper.selectListByPeriod(1L,
-                java.time.LocalDateTime.of(2026, 8, 1, 0, 0),
-                java.time.LocalDateTime.of(2026, 8, 31, 23, 59, 59));
+                LocalDateTime.of(2026, 8, 1, 0, 0),
+                LocalDateTime.of(2026, 8, 31, 23, 59, 59));
         assertEquals(1, closingVouchers.size());
         assertEquals(99L, closingVouchers.get(0).getVoucherId());
     }
@@ -615,6 +615,8 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
                 CLOSING_NOT_CURRENT_PERIOD);
     }
 
+    // ========== 随机对象 ==========
+
     private FmsClosingSchemeDO.SubjectRule buildSubjectRule(
             Long subjectId, String digest, Integer direction, String amountRatio) {
         return FmsClosingSchemeDO.SubjectRule.builder().subjectId(subjectId).digest(digest)
@@ -625,7 +627,5 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         return new FmsClosingVoucherDO().setAccountSetId(accountSetId).setClosingId(11L)
                 .setVoucherId(voucherId).setVoucherTime(voucherTime).setClosed(false);
     }
-
-    // ========== 随机对象 ==========
 
 }

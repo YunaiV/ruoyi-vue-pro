@@ -23,7 +23,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -40,19 +39,19 @@ public class AppProductBrowseHistoryController {
     @DeleteMapping(value = "/delete")
     @Operation(summary = "删除商品浏览记录")
     public CommonResult<Boolean> deleteBrowseHistory(@RequestBody @Valid AppProductBrowseHistoryDeleteReqVO reqVO) {
-        productBrowseHistoryService.hideUserBrowseHistory(getLoginUserId(), reqVO.getSpuIds());
-        return success(Boolean.TRUE);
+        productBrowseHistoryService.updateBrowseHistoryListUserDeleted(getLoginUserId(), reqVO.getSpuIds());
+        return success(true);
     }
 
     @DeleteMapping(value = "/clean")
     @Operation(summary = "清空商品浏览记录")
     public CommonResult<Boolean> deleteBrowseHistory() {
-        productBrowseHistoryService.hideUserBrowseHistory(getLoginUserId(), null);
-        return success(Boolean.TRUE);
+        productBrowseHistoryService.updateBrowseHistoryListUserDeleted(getLoginUserId(), null);
+        return success(true);
     }
 
     @GetMapping(value = "/page")
-    @Operation(summary = "获得商品浏览记录分页")
+    @Operation(summary = "查询商品浏览记录分页")
     public CommonResult<PageResult<AppProductBrowseHistoryRespVO>> getBrowseHistoryPage(AppProductBrowseHistoryPageReqVO reqVO) {
         ProductBrowseHistoryPageReqVO pageReqVO = BeanUtils.toBean(reqVO, ProductBrowseHistoryPageReqVO.class)
                 .setUserId(getLoginUserId())
@@ -64,7 +63,7 @@ public class AppProductBrowseHistoryController {
 
         // 得到商品 spu 信息
         Set<Long> spuIds = convertSet(pageResult.getList(), ProductBrowseHistoryDO::getSpuId);
-        Map<Long, ProductSpuDO> spuMap = convertMap(productSpuService.getSpuList(spuIds), ProductSpuDO::getId);
+        Map<Long, ProductSpuDO> spuMap = productSpuService.getSpuMap(spuIds);
         return success(BeanUtils.toBean(pageResult, AppProductBrowseHistoryRespVO.class,
                 vo -> Optional.ofNullable(spuMap.get(vo.getSpuId()))
                         .ifPresent(spu -> vo.setSpuName(spu.getName()).setPicUrl(spu.getPicUrl()).setPrice(spu.getPrice())

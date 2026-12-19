@@ -39,7 +39,7 @@ public class ImGroupMemberManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得群成员列表（含已退群成员，由前端按需过滤）")
+    @Operation(summary = "查询群成员列表（含已退群成员）")
     @Parameter(name = "groupId", description = "群编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:group:query')")
     public CommonResult<List<ImGroupMemberManagerRespVO>> getGroupMemberList(@RequestParam("groupId") Long groupId) {

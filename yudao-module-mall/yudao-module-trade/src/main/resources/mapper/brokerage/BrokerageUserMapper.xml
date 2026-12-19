@@ -13,7 +13,7 @@
         </choose>
     </sql>
 
-    <select id="selectSummaryPageByUserId"
+    <select id="selectSummaryPageByIds"
             resultType="cn.iocoder.yudao.module.trade.controller.app.brokerage.vo.user.AppBrokerageUserChildSummaryRespVO">
         SELECT bu.id, bu.bind_user_time AS brokerageTime,
         (SELECT SUM(price) FROM trade_brokerage_record r

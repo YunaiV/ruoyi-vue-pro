@@ -25,7 +25,7 @@ public enum DeliveryTypeEnum implements ArrayValuable<Integer> {
      */
     private final Integer type;
     /**
-     * 状态名
+     * 类型名
      */
     private final String name;
 

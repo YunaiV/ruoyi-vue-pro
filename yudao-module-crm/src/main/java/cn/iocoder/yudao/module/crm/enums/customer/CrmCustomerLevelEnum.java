@@ -22,11 +22,11 @@ public enum CrmCustomerLevelEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(CrmCustomerLevelEnum::getLevel).toArray(Integer[]::new);
 
     /**
-     * 状态
+     * 等级
      */
     private final Integer level;
     /**
-     * 状态名
+     * 等级名称
      */
     private final String name;
 

@@ -18,7 +18,7 @@ import java.util.Map;
 public interface AjDashboardService {
 
     /**
-     * 获得大屏设计详情
+     * 查询大屏设计详情
      *
      * 登录入口，校验状态和可见范围。报表不存在或不是大屏时返回空对象；存在时始终带报表编号、编码、版本号，
      * content 原样返回保存的 {dashboard, widgets} JSON 串，还没保存过设计时为 null
@@ -29,7 +29,7 @@ public interface AjDashboardService {
     AjDashboardDesignRespVO getDashboardDesign(String reportCode);
 
     /**
-     * 匿名分享读取大屏设计：不校验登录用户的可见范围，由调用方校验分享令牌
+     * 匿名分享查询大屏设计：不校验登录用户的可见范围，由调用方校验分享令牌
      *
      * @param reportId 报表编号，取自校验分享令牌时确认的那张报表；不按编码再查，避免期间同编码重建后读到另一张
      * @return 大屏，结构同 {@link #getDashboardDesign(String)}；报表已不存在时返回空对象

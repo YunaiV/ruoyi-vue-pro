@@ -39,7 +39,7 @@ public class ImFacePackManagerController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改表情包")
+    @Operation(summary = "更新表情包")
     @PreAuthorize("@ss.hasPermission('im:manager:face-pack:update')")
     public CommonResult<Boolean> updateFacePack(@Valid @RequestBody ImFacePackSaveReqVO reqVO) {
         facePackService.updateFacePack(reqVO);
@@ -66,7 +66,7 @@ public class ImFacePackManagerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得表情包分页")
+    @Operation(summary = "查询表情包分页")
     @PreAuthorize("@ss.hasPermission('im:manager:face-pack:query')")
     public CommonResult<PageResult<ImFacePackRespVO>> getFacePackPage(@Valid ImFacePackPageReqVO pageReqVO) {
         PageResult<ImFacePackDO> pageResult = facePackService.getFacePackPage(pageReqVO);
@@ -74,7 +74,7 @@ public class ImFacePackManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得表情包详情")
+    @Operation(summary = "查询表情包")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:face-pack:query')")
     public CommonResult<ImFacePackRespVO> getFacePack(@RequestParam("id") Long id) {

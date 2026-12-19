@@ -31,7 +31,7 @@ public class MesMdProductSopController {
     private MesMdProductSopService productSopService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建产品SOP")
+    @Operation(summary = "新增产品SOP")
     @PreAuthorize("@ss.hasPermission('mes:md-item:create')")
     public CommonResult<Long> createProductSop(@Valid @RequestBody MesMdProductSopSaveReqVO createReqVO) {
         return success(productSopService.createProductSop(createReqVO));
@@ -55,7 +55,7 @@ public class MesMdProductSopController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品SOP")
+    @Operation(summary = "查询产品SOP")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:md-item:query')")
     public CommonResult<MesMdProductSopRespVO> getProductSop(@RequestParam("id") Long id) {
@@ -64,7 +64,7 @@ public class MesMdProductSopController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品SOP分页")
+    @Operation(summary = "查询产品SOP分页")
     @PreAuthorize("@ss.hasPermission('mes:md-item:query')")
     public CommonResult<PageResult<MesMdProductSopRespVO>> getProductSopPage(@Valid MesMdProductSopPageReqVO pageReqVO) {
         PageResult<MesMdProductSopDO> pageResult = productSopService.getProductSopPage(pageReqVO);
@@ -73,7 +73,7 @@ public class MesMdProductSopController {
     }
 
     @GetMapping("/list-by-item-id")
-    @Operation(summary = "根据物料产品编号，获得产品SOP列表")
+    @Operation(summary = "按物料产品编号查询产品SOP列表")
     @Parameter(name = "itemId", description = "物料产品编号", required = true, example = "69")
     @PreAuthorize("@ss.hasPermission('mes:md-item:query')")
     public CommonResult<List<MesMdProductSopRespVO>> getProductSopListByItemId(

@@ -22,14 +22,14 @@ public class AiVideoPageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "1")
     private Long userId;
 
-    @Schema(description = "创作类型", example = "1")
+    @Schema(description = "创作类型，参见 AiVideoTypeEnum 枚举", example = "1")
     @InEnum(AiVideoTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "平台", example = "MINIMAX")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "MINIMAX")
     private String platform;
 
-    @Schema(description = "状态", example = "40")
+    @Schema(description = "状态，参见 AiVideoStatusEnum 枚举", example = "40")
     @InEnum(AiVideoStatusEnum.class)
     private Integer status;
 

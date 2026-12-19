@@ -305,9 +305,9 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
     }
 
     /**
-     * 删除校验合同是关联合同
+     * 校验商机没有关联合同
      *
-     * @param businessId 商机id
+     * @param businessId 商机编号
      * @author lzxhqs
      */
     private void validateContractExists(Long businessId) {
@@ -439,8 +439,8 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
     }
 
     @Override
-    public PageResult<CrmBusinessDO> getBusinessPageByDate(CrmStatisticsFunnelReqVO pageVO) {
-        return businessMapper.selectPage(pageVO);
+    public PageResult<CrmBusinessDO> getBusinessPageByDate(CrmStatisticsFunnelReqVO pageReqVO) {
+        return businessMapper.selectPage(pageReqVO);
     }
 
 }

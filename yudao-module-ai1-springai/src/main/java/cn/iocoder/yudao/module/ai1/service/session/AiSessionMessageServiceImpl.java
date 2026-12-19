@@ -63,7 +63,6 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
     private AiKnowledgeDocumentService knowledgeDocumentService;
-
     @Resource
     private AiSessionStreamRuntime sessionStreamRuntime;
 
@@ -233,9 +232,12 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     @Override
     public Map<Long, Long> getSessionMessageCountMap(Collection<Long> sessionIds) {
         Map<Long, Long> result = new HashMap<>();
-        if (CollUtil.isNotEmpty(sessionIds)) {
-            sessionIds.forEach(sessionId -> result.put(sessionId, sessionMessageMapper.selectCountBySessionId(sessionId)));
+        if (CollUtil.isEmpty(sessionIds)) {
+            return result;
         }
+        // 一次分组统计；没有消息的会话补 0
+        Map<Long, Long> countMap = sessionMessageMapper.selectCountMapBySessionIds(sessionIds);
+        sessionIds.forEach(sessionId -> result.put(sessionId, countMap.getOrDefault(sessionId, 0L)));
         return result;
     }
 
@@ -303,8 +305,116 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     @Override
     public boolean failGeneratingAssistantMessage(Long id) {
         // 调用方只传已定位到的助手消息编号；仅当仍是生成中时更新，避免覆盖其他执行方已回填的终态
+<<<<<<< HEAD
         return sessionMessageMapper.updateByIdAndStatus(id, AiSessionMessageStatusEnum.GENERATING.getStatus(),
                 new AiSessionMessageDO().setStatus(AiSessionMessageStatusEnum.FAILED.getStatus())) > 0;
+=======
+        if (sessionMessageMapper.updateByIdAndStatus(id, AiSessionMessageStatusEnum.GENERATING.getStatus(),
+                new AiSessionMessageDO().setStatus(AiSessionMessageStatusEnum.FAILED.getStatus())) == 0) {
+            return false;
+        }
+        sessionService.handleAssistantMessageFinished(id);
+        return true;
+    }
+
+    // ========== 内部：子 Agent 使用 ==========
+
+    @Override
+    public Long createSessionMessage(AiSessionMessageDO message) {
+        sessionMessageMapper.insert(message);
+        return message.getId();
+    }
+
+    @Override
+    public List<AiSessionMessageDO> getAssistantMessageListBySessionIds(Collection<Long> sessionIds) {
+        if (CollUtil.isEmpty(sessionIds)) {
+            return Collections.emptyList();
+        }
+        return sessionMessageMapper.selectListBySessionIdsAndRole(sessionIds, AiSessionMessageRoleEnum.ASSISTANT.getRole());
+    }
+
+    @Override
+    public AiSessionMessageDO lockGeneratingAssistantMessage(Long id, Long sessionId) {
+        AiSessionMessageDO message = CollUtil.getFirst(sessionMessageMapper.selectListForUpdate(
+                AiSessionMessageDO::getId, Collections.singletonList(id)));
+        if (message == null || ObjUtil.notEqual(message.getSessionId(), sessionId)
+                || !AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
+            return null;
+        }
+        return message;
+    }
+
+    @Override
+    public void updateGeneratingAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts) {
+        sessionMessageMapper.updateByIdAndStatus(id, AiSessionMessageStatusEnum.GENERATING.getStatus(),
+                new AiSessionMessageDO().setParts(parts));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AiSessionMessageDO.Ask claimApprovedToolCall(Long confirmMessageId, Long continuationMessageId, Long sessionId,
+                                                        String toolCallId, Runnable executionChecker) {
+        // 1.1 锁定续接占位，并确认仍在生成中：已被停止、接管收尾、判定丢失时放弃。加锁顺序固定为「续接占位 → 确认消息」
+        if (sessionMessageMapper.updateForLockByIdAndSessionIdAndStatus(continuationMessageId, sessionId,
+                AiSessionMessageStatusEnum.GENERATING.getStatus()) == 0) {
+            return null;
+        }
+        // 1.2 锁定确认所在的消息并重读：须属于该会话、已成功结束；确认已允许、续接占位是本条、原 tool call 一致、还没被认领
+        AiSessionMessageDO message = lockSuccessAssistantMessage(confirmMessageId, sessionId);
+        AiSessionMessageDO.Ask ask = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
+        if (!AiAskQuestionUtils.isConfirm(ask) || !Boolean.TRUE.equals(ask.getApproved())
+                || ObjUtil.notEqual(ask.getContinuationMessageId(), continuationMessageId)
+                || ObjUtil.notEqual(ask.getToolCallId(), toolCallId) || ask.getExecuteTime() != null) {
+            return null;
+        }
+
+        // 2. 校验执行权：两把行锁都已取得（等锁期间执行权可能已失效），紧挨着登记；失去执行权时抛出异常、事务回滚
+        executionChecker.run();
+        // 3. 登记开始执行：提交之后才执行工具，之后的重复投递、接管都认领不到，没有结果的按「结果未知」回放
+        ask.setExecuteTime(System.currentTimeMillis());
+        if (sessionMessageMapper.updateByIdAndStatus(message.getId(), AiSessionMessageStatusEnum.SUCCESS.getStatus(),
+                new AiSessionMessageDO().setParts(message.getParts())) == 0) {
+            return null;
+        }
+        return ask;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateApprovedToolCallResult(Long confirmMessageId, String toolCallId, Long executeTime, String result,
+                                                Runnable executionChecker) {
+        // 1. 锁定确认所在的消息并重读：只写回这次认领登记的、还没有结果的确认
+        AiSessionMessageDO message = lockSuccessAssistantMessage(confirmMessageId, null);
+        AiSessionMessageDO.Ask ask = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
+        if (!AiAskQuestionUtils.isConfirm(ask) || ObjUtil.notEqual(ask.getToolCallId(), toolCallId)
+                || executeTime == null || ObjUtil.notEqual(ask.getExecuteTime(), executeTime) || ask.getResult() != null) {
+            return false;
+        }
+        // 2. 校验执行权：失去执行权的旧执行方不写入，按「结果未知」回放
+        executionChecker.run();
+        // 3. 写入结果：续接与之后的历史回放都按它还原，不重复执行
+        ask.setResult(result);
+        return sessionMessageMapper.updateByIdAndStatus(message.getId(), AiSessionMessageStatusEnum.SUCCESS.getStatus(),
+                new AiSessionMessageDO().setParts(message.getParts())) > 0;
+    }
+
+    /**
+     * 锁定已成功结束的助手消息，持有到事务提交：锁定读取，读到最新提交的数据
+     *
+     * @param id        助手消息编号
+     * @param sessionId 会话编号；为空时不校验
+     * @return 助手消息；不存在、不属于该会话、不是助手消息、不是成功状态时返回 null
+     */
+    private AiSessionMessageDO lockSuccessAssistantMessage(Long id, Long sessionId) {
+        AiSessionMessageDO message = CollUtil.getFirst(sessionMessageMapper.selectListForUpdate(
+                AiSessionMessageDO::getId, Collections.singletonList(id)));
+        if (message == null || (sessionId != null && ObjUtil.notEqual(message.getSessionId(), sessionId))
+                || !AiSessionMessageRoleEnum.isAssistant(message.getRole())
+                || !AiSessionMessageStatusEnum.SUCCESS.getStatus().equals(message.getStatus())) {
+            return null;
+        }
+        return message;
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     }
 
     // ========== 内部：长期记忆归档使用 ==========

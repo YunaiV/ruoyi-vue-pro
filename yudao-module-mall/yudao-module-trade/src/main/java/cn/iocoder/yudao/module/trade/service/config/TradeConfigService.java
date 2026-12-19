@@ -13,14 +13,14 @@ import javax.validation.Valid;
 public interface TradeConfigService {
 
     /**
-     * 更新交易中心配置
+     * 更新交易中心配置，还没有配置时新增
      *
      * @param updateReqVO 更新信息
      */
     void saveTradeConfig(@Valid TradeConfigSaveReqVO updateReqVO);
 
     /**
-     * 获得交易中心配置
+     * 查询交易中心配置
      *
      * @return 交易中心配置
      */

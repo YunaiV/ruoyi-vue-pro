@@ -17,13 +17,13 @@ public class AppAfterSaleRespVO {
     @Schema(description = "售后流水号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1146347329394184195")
     private String no;
 
-    @Schema(description = "售后状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "售后状态，参见 AfterSaleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
-    @Schema(description = "售后方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "售后方式，参见 AfterSaleWayEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer way;
 
-    @Schema(description = "售后类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "售后类型，参见 AfterSaleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer type;
 
     @Schema(description = "申请原因", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

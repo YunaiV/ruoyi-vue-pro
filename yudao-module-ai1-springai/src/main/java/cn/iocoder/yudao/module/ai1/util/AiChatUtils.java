@@ -59,10 +59,55 @@ public class AiChatUtils {
             "qwen3-omni-flash", "qwen-omni-turbo"
     );
 
+<<<<<<< HEAD
+=======
+    /**
+     * Azure OpenAI 的推理模型 ID：Chat Completions 只接受 max_completion_tokens，不接受 max_tokens
+     *
+     * 部署名与模型 ID 一致（可带日期快照后缀）时才能识别；自定义部署名无法判断真实型号
+     *
+     * @see <a href="https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning#api-and-feature-support">API and feature support</a>
+     */
+    private static final Set<String> AZURE_REASONING_MODELS = SetUtils.asSet(
+            // GPT-6
+            "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol",
+            // GPT-5
+            "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5",
+            "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.4-pro",
+            "gpt-5.3-codex", "gpt-5.2", "gpt-5.2-codex",
+            "gpt-5.1", "gpt-5.1-chat", "gpt-5.1-codex", "gpt-5.1-codex-max", "gpt-5.1-codex-mini",
+            "gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-pro", "gpt-5-codex",
+            // o 系列
+            "o1", "o3", "o3-mini", "o3-pro", "o4-mini", "codex-mini");
+    /**
+     * Azure OpenAI 推理模型中，文档明确接受 temperature 的型号
+     *
+     * Azure 文档的 GPT-6 表格标注各型号均支持 temperature，但「Unsupported parameters」只排除 GPT-6 Astra，
+     * 两处都允许的只有 gpt-6-astra；其它推理模型保守不发送
+     */
+    private static final Set<String> AZURE_TEMPERATURE_REASONING_MODELS = SetUtils.asSet("gpt-6-astra");
+
+    /**
+     * Azure OpenAI 的部署名是否为已知推理模型 ID（可带日期快照后缀）；自定义部署名无法判断真实型号，返回 false
+     *
+     * @param deploymentName 部署名
+     * @return 是否为已知推理模型
+     */
+    public static boolean isAzureReasoningModel(String deploymentName) {
+        return AZURE_REASONING_MODELS.contains(OpenAiDelegateChatModel.getBaseModel(deploymentName));
+    }
+
+    /**
+     * 构建 ChatOptions：不带工具，Prompt 不含 Media，不配置思考
+     */
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens) {
         return buildChatOptions(platform, model, temperature, maxTokens, null, null);
     }
 
+    /**
+     * 构建 ChatOptions：带工具，Prompt 不含 Media，不配置思考
+     */
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens,
                                                List<ToolCallback> toolCallbacks, Map<String, Object> toolContext) {
         return buildChatOptions(platform, model, temperature, maxTokens, toolCallbacks, toolContext, false);
@@ -177,6 +222,9 @@ public class AiChatUtils {
         throw new IllegalArgumentException(StrUtil.format("未知消息类型({})", type));
     }
 
+    /**
+     * 构建通用的工具上下文：当前线程的登录用户、租户编号
+     */
     public static Map<String, Object> buildCommonToolContext() {
         Map<String, Object> context = new HashMap<>();
         context.put(TOOL_CONTEXT_LOGIN_USER, SecurityFrameworkUtils.getLoginUser());
@@ -184,6 +232,12 @@ public class AiChatUtils {
         return context;
     }
 
+    /**
+     * 读取对话响应的正文
+     *
+     * @param response 对话响应
+     * @return 正文；响应或输出为空时返回 null
+     */
     @SuppressWarnings("ConstantValue")
     public static String getChatResponseContent(ChatResponse response) {
         if (response == null
@@ -194,6 +248,12 @@ public class AiChatUtils {
         return response.getResult().getOutput().getText();
     }
 
+    /**
+     * 读取对话响应的思考内容：按平台从专属消息、元数据或 ReasoningPart 中取
+     *
+     * @param response 对话响应
+     * @return 思考内容；没有时返回 null
+     */
     @SuppressWarnings("ConstantValue")
     public static String getChatResponseReasoningContent(ChatResponse response) {
         if (response == null

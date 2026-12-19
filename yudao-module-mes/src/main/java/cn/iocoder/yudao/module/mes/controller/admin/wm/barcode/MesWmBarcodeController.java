@@ -51,7 +51,7 @@ public class MesWmBarcodeController {
     private MesWmBarcodeConfigService barcodeConfigService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建条码")
+    @Operation(summary = "新增条码")
     @PreAuthorize("@ss.hasPermission('mes:wm-barcode:create')")
     public CommonResult<Long> createBarcode(@Valid @RequestBody MesWmBarcodeSaveReqVO createReqVO) {
         return success(barcodeService.createBarcode(createReqVO));
@@ -75,7 +75,7 @@ public class MesWmBarcodeController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得条码")
+    @Operation(summary = "查询条码")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-barcode:query')")
     public CommonResult<MesWmBarcodeRespVO> getBarcode(@RequestParam("id") Long id) {
@@ -84,7 +84,7 @@ public class MesWmBarcodeController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得条码分页")
+    @Operation(summary = "查询条码分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-barcode:query')")
     public CommonResult<PageResult<MesWmBarcodeRespVO>> getBarcodePage(@Valid MesWmBarcodePageReqVO pageReqVO) {
         PageResult<MesWmBarcodeDO> pageResult = barcodeService.getBarcodePage(pageReqVO);
@@ -92,7 +92,7 @@ public class MesWmBarcodeController {
     }
 
     @GetMapping("/get-by-business")
-    @Operation(summary = "根据业务对象获取条码信息", description = "前端用于生成条码图片")
+    @Operation(summary = "按业务对象查询条码", description = "前端用于生成条码图片")
     @Parameter(name = "bizType", description = "业务类型", required = true, example = "102")
     @Parameter(name = "bizId", description = "业务编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-barcode:query')")
@@ -126,7 +126,7 @@ public class MesWmBarcodeController {
         ExcelUtils.write(response, "条码清单.xls", "数据", MesWmBarcodeRespVO.class, voList);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private MesWmBarcodeRespVO buildBarcodeRespVO(MesWmBarcodeDO barcode) {
         if (barcode == null) {

@@ -4,11 +4,11 @@ import type { InfraStudentRespVO } from '#/api/infra/demo';
 
 import { ref, h, reactive, onMounted } from 'vue';
 
-import { Page, useVbenModal } from '@vben/common-ui';
+import { confirm, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart, formatDateTime, isEmpty } from '@vben/utils';
+import { cloneDeep, download, formatDateTime, isEmpty } from '@vben/utils';
 import { Button, Card, message, Pagination, Form, RangePicker, DatePicker, Select, Input } from 'ant-design-vue';
 import StudentForm from './modules/form.vue';
 import { Download, Plus, Trash2 } from '@vben/icons';
@@ -80,6 +80,7 @@ function handleForm(id?: number) {
 
 /** 删除学生 */
 async function handleDelete(row: InfraStudentRespVO) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
@@ -97,6 +98,7 @@ async function handleDelete(row: InfraStudentRespVO) {
 
 /** 批量删除学生 */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting'),
     duration: 0,
@@ -136,7 +138,7 @@ try {
                   params.createTime = (params.createTime as string[]).join(',');
                 }
   const data = await exportStudent(params);
-  downloadFileFromBlobPart({ fileName: '学生.xls', source: data });
+  download.excel(data, '学生.xls');
 }finally {
   exportLoading.value = false;
 }
@@ -192,7 +194,7 @@ onMounted(handleRefresh);
                            class="w-full"
                       >
                             <Select.Option
-                                v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                                v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                                 :key="dict.value"
                                 :value="dict.value"
                             >
@@ -208,7 +210,7 @@ onMounted(handleRefresh);
                            class="w-full"
                       >
                             <Select.Option
-                                v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                                v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                                 :key="String(dict.value)"
                                 :value="dict.value"
                             >

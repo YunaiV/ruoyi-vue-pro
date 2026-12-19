@@ -29,6 +29,7 @@ public class PmsKnowledgeFolderReadServiceImpl implements PmsKnowledgeFolderRead
 
     @Resource
     private PmsKnowledgeFolderMapper folderMapper;
+
     @Resource
     private PmsKnowledgeLibraryMemberService libraryMemberService;
     @Resource

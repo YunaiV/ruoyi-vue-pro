@@ -42,7 +42,7 @@ public class IotOtaTaskRecordController {
     private IotOtaFirmwareService otaFirmwareService;
 
     @GetMapping("/get-status-statistics")
-    @Operation(summary = "获得 OTA 升级记录状态统计")
+    @Operation(summary = "查询 OTA 升级记录状态统计")
     @Parameters({
         @Parameter(name = "firmwareId", description = "固件编号", example = "1024"),
         @Parameter(name = "taskId", description = "升级任务编号", example = "2048")
@@ -55,7 +55,7 @@ public class IotOtaTaskRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 OTA 升级记录分页")
+    @Operation(summary = "查询 OTA 升级记录分页")
     @PreAuthorize("@ss.hasPermission('iot:ota-task-record:query')")
     public CommonResult<PageResult<IotOtaTaskRecordRespVO>> getOtaTaskRecordPage(
             @Valid IotOtaTaskRecordPageReqVO pageReqVO) {
@@ -64,8 +64,8 @@ public class IotOtaTaskRecordController {
             return success(PageResult.empty());
         }
 
-         // 批量查询固件信息
-         Map<Long, IotOtaFirmwareDO> firmwareMap = otaFirmwareService.getOtaFirmwareMap(
+        // 批量查询固件信息
+        Map<Long, IotOtaFirmwareDO> firmwareMap = otaFirmwareService.getOtaFirmwareMap(
             convertSet(pageResult.getList(), IotOtaTaskRecordDO::getFromFirmwareId));
         Map<Long, IotDeviceDO> deviceMap = deviceService.getDeviceMap(
             convertSet(pageResult.getList(), IotOtaTaskRecordDO::getDeviceId));
@@ -79,7 +79,7 @@ public class IotOtaTaskRecordController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 OTA 升级记录")
+    @Operation(summary = "查询 OTA 升级记录")
     @PreAuthorize("@ss.hasPermission('iot:ota-task-record:query')")
     @Parameter(name = "id", description = "升级记录编号", required = true, example = "1024")
     public CommonResult<IotOtaTaskRecordRespVO> getOtaTaskRecord(@RequestParam("id") Long id) {

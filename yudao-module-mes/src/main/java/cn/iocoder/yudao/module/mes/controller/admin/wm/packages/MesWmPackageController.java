@@ -49,14 +49,14 @@ public class MesWmPackageController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建装箱单")
+    @Operation(summary = "新增装箱单")
     @PreAuthorize("@ss.hasPermission('mes:wm-package:create')")
     public CommonResult<Long> createPackage(@Valid @RequestBody MesWmPackageSaveReqVO createReqVO) {
         return success(packageService.createPackage(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改装箱单")
+    @Operation(summary = "更新装箱单")
     @PreAuthorize("@ss.hasPermission('mes:wm-package:update')")
     public CommonResult<Boolean> updatePackage(@Valid @RequestBody MesWmPackageSaveReqVO updateReqVO) {
         packageService.updatePackage(updateReqVO);
@@ -73,7 +73,7 @@ public class MesWmPackageController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得装箱单")
+    @Operation(summary = "查询装箱单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-package:query')")
     public CommonResult<MesWmPackageRespVO> getPackage(@RequestParam("id") Long id) {
@@ -85,7 +85,7 @@ public class MesWmPackageController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得装箱单分页")
+    @Operation(summary = "查询装箱单分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-package:query')")
     public CommonResult<PageResult<MesWmPackageRespVO>> getPackagePage(
             @Valid MesWmPackagePageReqVO pageReqVO) {

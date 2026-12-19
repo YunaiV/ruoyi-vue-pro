@@ -17,7 +17,7 @@ import java.util.Collection;
 public interface MesWmBarcodeService {
 
     /**
-     * 创建条码
+     * 新增条码
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface MesWmBarcodeService {
     void deleteBarcode(Long id);
 
     /**
-     * 基于业务类型和业务编号数组，删除条码
+     * 按业务类型和业务编号集合删除条码
      *
      * @param bizType 业务类型
      * @param bizIds 业务编号数组
@@ -47,7 +47,7 @@ public interface MesWmBarcodeService {
     void deleteBarcodeListByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds);
 
     /**
-     * 获得条码
+     * 查询条码
      *
      * @param id 编号
      * @return 条码
@@ -55,7 +55,7 @@ public interface MesWmBarcodeService {
     MesWmBarcodeDO getBarcode(Long id);
 
     /**
-     * 获得条码分页
+     * 查询条码分页
      *
      * @param pageReqVO 分页参数
      * @return 条码分页
@@ -63,7 +63,7 @@ public interface MesWmBarcodeService {
     PageResult<MesWmBarcodeDO> getBarcodePage(MesWmBarcodePageReqVO pageReqVO);
 
     /**
-     * 根据业务类型和业务编号获取条码
+     * 按业务类型和业务编号查询条码
      *
      * @param bizType 业务类型
      * @param bizId 业务编号
@@ -91,7 +91,7 @@ public interface MesWmBarcodeService {
     String generateBarcodeContent(Integer bizType, String bizCode);
 
     /**
-     * 根据条码配置编号获取相关联的条码数量
+     * 按条码配置编号查询关联的条码数量
      *
      * @param configId 条码配置编号
      * @return 条码数量

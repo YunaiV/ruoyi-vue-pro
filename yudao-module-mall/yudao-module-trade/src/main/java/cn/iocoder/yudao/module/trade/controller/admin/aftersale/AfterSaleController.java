@@ -55,11 +55,11 @@ public class AfterSaleController {
     private MemberUserApi memberUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得售后订单分页")
+    @Operation(summary = "查询售后订单分页")
     @PreAuthorize("@ss.hasPermission('trade:after-sale:query')")
-    public CommonResult<PageResult<AfterSaleRespPageItemVO>> getAfterSalePage(@Valid AfterSalePageReqVO pageVO) {
+    public CommonResult<PageResult<AfterSaleRespPageItemVO>> getAfterSalePage(@Valid AfterSalePageReqVO pageReqVO) {
         // 查询售后
-        PageResult<AfterSaleDO> pageResult = afterSaleService.getAfterSalePage(pageVO);
+        PageResult<AfterSaleDO> pageResult = afterSaleService.getAfterSalePage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty());
         }
@@ -71,7 +71,7 @@ public class AfterSaleController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得售后订单详情")
+    @Operation(summary = "查询售后订单详情")
     @Parameter(name = "id", description = "售后编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('trade:after-sale:query')")
     public CommonResult<AfterSaleDetailRespVO> getOrderDetail(@RequestParam("id") Long id) {
@@ -103,8 +103,13 @@ public class AfterSaleController {
     @PutMapping("/disagree")
     @Operation(summary = "拒绝售后")
     @PreAuthorize("@ss.hasPermission('trade:after-sale:disagree')")
+<<<<<<< HEAD
     public CommonResult<Boolean> disagreeAfterSale(@Valid @RequestBody AfterSaleDisagreeReqVO confirmReqVO) {
         afterSaleService.disagreeAfterSale(getLoginUserId(), confirmReqVO);
+=======
+    public CommonResult<Boolean> disagreeAfterSale(@Valid @RequestBody AfterSaleDisagreeReqVO disagreeReqVO) {
+        afterSaleService.disagreeAfterSale(getLoginUserId(), disagreeReqVO);
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         return success(true);
     }
 

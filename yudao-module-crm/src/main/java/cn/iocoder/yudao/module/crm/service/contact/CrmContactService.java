@@ -24,9 +24,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface CrmContactService {
 
     /**
-     * 创建联系人
+     * 新增联系人
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @param userId      用户编号
      * @return 编号
      */
@@ -47,7 +47,7 @@ public interface CrmContactService {
     void deleteContact(Long id);
 
     /**
-     * 联系人转移
+     * 转移联系人
      *
      * @param reqVO  请求
      * @param userId 用户编号
@@ -61,7 +61,7 @@ public interface CrmContactService {
      * @param customerId  客户编号
      * @param ownerUserId 用户编号
      */
-    void updateContactOwnerUserIdByCustomerId(Long customerId, Long ownerUserId);
+    void updateContactListOwnerUserIdByCustomerId(Long customerId, Long ownerUserId);
 
     /**
      * 更新联系人相关跟进信息
@@ -81,7 +81,7 @@ public interface CrmContactService {
     void updateContactListContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime);
 
     /**
-     * 获得联系人
+     * 查询联系人
      *
      * @param id 编号
      * @return 联系人
@@ -96,17 +96,17 @@ public interface CrmContactService {
     void validateContact(Long id);
 
     /**
-     * 获得联系人列表
+     * 按编号查询联系人列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 联系人列表
      */
     List<CrmContactDO> getContactList(Collection<Long> ids);
 
     /**
-     * 获得联系人 Map
+     * 查询指定编号的联系人 Map
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 联系人 Map
      */
     default Map<Long, CrmContactDO> getContactMap(Collection<Long> ids) {
@@ -114,7 +114,7 @@ public interface CrmContactService {
     }
 
     /**
-     * 获取联系人列表（校验权限）
+     * 查询指定用户有权限的联系人列表
      *
      * @param userId 用户编号
      * @return 联系人列表
@@ -122,7 +122,7 @@ public interface CrmContactService {
     List<CrmContactDO> getContactList(Long userId);
 
     /**
-     * 获得联系人分页
+     * 查询联系人分页
      *
      * 数据权限：基于 {@link CrmContactDO}
      *
@@ -133,27 +133,27 @@ public interface CrmContactService {
     PageResult<CrmContactDO> getContactPage(CrmContactPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得联系人分页
+     * 查询指定客户的联系人分页
      *
      * 数据权限：基于 {@link CrmCustomerDO}
      *
-     * @param pageVO 分页查询
+     * @param pageReqVO 分页查询
      * @return 联系人分页
      */
-    PageResult<CrmContactDO> getContactPageByCustomerId(CrmContactPageReqVO pageVO);
+    PageResult<CrmContactDO> getContactPageByCustomerId(CrmContactPageReqVO pageReqVO);
 
     /**
-     * 获得联系人分页
+     * 查询指定商机的联系人分页
      *
      * 数据权限：基于 {@link CrmBusinessDO}
      *
-     * @param pageVO 分页查询
+     * @param pageReqVO 分页查询
      * @return 联系人分页
      */
-    PageResult<CrmContactDO> getContactPageByBusinessId(CrmContactPageReqVO pageVO);
+    PageResult<CrmContactDO> getContactPageByBusinessId(CrmContactPageReqVO pageReqVO);
 
     /**
-     * 获取关联客户的联系人数量
+     * 查询指定客户的联系人数量
      *
      * @param customerId 客户编号
      * @return 数量
@@ -161,7 +161,7 @@ public interface CrmContactService {
     Long getContactCountByCustomerId(Long customerId);
 
     /**
-     * 获得联系人列表
+     * 查询指定客户、负责人的联系人列表
      *
      * @param customerId  客户编号
      * @param ownerUserId 负责人编号
@@ -170,7 +170,7 @@ public interface CrmContactService {
     List<CrmContactDO> getContactListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId);
 
     /**
-     * 获得联系人列表，基于指定客户
+     * 查询指定客户的联系人列表
      *
      * @param customerId 客户编号
      * @return 联系人列表

@@ -82,7 +82,7 @@ public class ErpPurchaseOrderItemDO extends BaseDO {
      */
     private BigDecimal inCount;
 
-    // ========== 采购退货（出库）） ==========
+    // ========== 采购退货（出库） ==========
     /**
      * 采购退货数量
      */

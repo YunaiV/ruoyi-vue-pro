@@ -43,7 +43,7 @@ public class IotOpcUaServerConfigSaveReqVO {
     @Max(value = 10000, message = "每个会话的最大 MonitoredItem 数不能大于 10000")
     private Integer maxMonitoredItemsPerSession;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

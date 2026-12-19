@@ -29,7 +29,7 @@ import type {
 #foreach ($subSimpleClassName in $subSimpleClassNames)
   ${subSimpleClassName},
 #end
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 import { onShow } from '@dcloudio/uni-app'
 import { nextTick, ref } from 'vue'
 import { useDialog } from '@wot-ui/ui/components/wd-dialog'
@@ -43,7 +43,7 @@ import {
 #foreach ($subSimpleClassName in $subSimpleClassNames)
   get${subSimpleClassName}Page,
 #end
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 import { useAccess } from '@/hooks/useAccess'
 import { delay, navigateBackPlus } from '@/utils'
 #if ($hasDict == 1)
@@ -83,7 +83,7 @@ const deleting = ref(false) // 删除中
 
 /** 返回上一页 */
 function handleBack() {
-  navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
+  navigateBackPlus('/pages-${frontModuleName}/${frontBusinessName}/index')
 }
 
 /** 加载${table.classComment}详情 */
@@ -148,7 +148,7 @@ function handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.
 #end
   if (!id) return
   const idParam = item?.${subPrimaryColumn.javaField} ? `&id=#[[${]]#item.${subPrimaryColumn.javaField}#[[}]]#` : ''
-  uni.navigateTo({ url: `/pages-${table.moduleName}/${table.businessName}/${subSimpleClassName_strikeCases.get($index)}/form/index?${subJoinColumn.javaField}=#[[${]]#id#[[}${]]#idParam#[[}]]#` })
+  uni.navigateTo({ url: `/pages-${frontModuleName}/${frontBusinessName}/${subSimpleClassName_strikeCases.get($index)}/form/index?${subJoinColumn.javaField}=#[[${]]#id#[[}${]]#idParam#[[}]]#` })
 }
 
 /** 删除${subTable.classComment} */
@@ -174,7 +174,7 @@ function handleEdit() {
 #end
   if (!id) return
   uni.navigateTo({
-    url: `/pages-${table.moduleName}/${table.businessName}/form/index?id=#[[${]]#id#[[}]]#`,
+    url: `/pages-${frontModuleName}/${frontBusinessName}/form/index?id=#[[${]]#id#[[}]]#`,
   })
 }
 
@@ -197,7 +197,7 @@ async function handleDelete() {
     await delete${simpleClassName}(id)
     toast.success('删除成功')
     // 通知列表刷新并返回
-    uni.$emit('${table.moduleName}:${table.businessName}:reload')
+    uni.$emit('${frontModuleName}:${frontBusinessName}:reload')
     delay(handleBack)
   } finally {
     deleting.value = false

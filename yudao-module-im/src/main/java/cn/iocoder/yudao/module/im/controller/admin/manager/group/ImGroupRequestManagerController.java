@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -46,7 +45,7 @@ public class ImGroupRequestManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得加群申请分页")
+    @Operation(summary = "查询加群申请分页")
     @PreAuthorize("@ss.hasPermission('im:manager:group-request:query')")
     public CommonResult<PageResult<ImGroupRequestManagerRespVO>> getGroupRequestPage(
             @Valid ImGroupRequestManagerPageReqVO pageReqVO) {
@@ -56,10 +55,9 @@ public class ImGroupRequestManagerController {
             return success(PageResult.empty(pageResult.getTotal()));
         }
 
-        // 2.1 批量聚合 user / inviter / handler 用户昵称
+        // 2.1 批量聚合 user / inviter / handler 用户昵称；convertSetByFlatMap 内部已过滤 null
         Set<Long> userIds = convertSetByFlatMap(pageResult.getList(),
-                request -> Stream.of(request.getUserId(), request.getInviterUserId(), request.getHandleUserId())
-                        .filter(Objects::nonNull));
+                request -> Stream.of(request.getUserId(), request.getInviterUserId(), request.getHandleUserId()));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
         // 2.2 批量聚合群信息（取群名）
         Set<Long> groupIds = convertSet(pageResult.getList(), ImGroupRequestDO::getGroupId);

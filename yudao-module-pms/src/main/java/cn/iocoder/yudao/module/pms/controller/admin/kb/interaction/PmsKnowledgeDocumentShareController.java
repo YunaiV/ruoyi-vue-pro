@@ -73,7 +73,7 @@ public class PmsKnowledgeDocumentShareController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得文档分享配置")
+    @Operation(summary = "查询文档分享配置")
     @Parameter(name = "documentId", description = "文档编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeDocumentShareRespVO> getDocumentShare(@RequestParam("documentId") Long documentId) {
@@ -82,7 +82,7 @@ public class PmsKnowledgeDocumentShareController {
     }
 
     @GetMapping("/get-by-token")
-    @Operation(summary = "通过分享令牌获得文档")
+    @Operation(summary = "按分享令牌查询文档")
     @Parameter(name = "token", description = "分享令牌", required = true)
     @PermitAll
     @TenantIgnore

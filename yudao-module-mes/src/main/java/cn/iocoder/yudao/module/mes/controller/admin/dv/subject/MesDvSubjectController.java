@@ -37,7 +37,7 @@ public class MesDvSubjectController {
     private MesDvSubjectService subjectService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建点检保养项目")
+    @Operation(summary = "新增点检保养项目")
     @PreAuthorize("@ss.hasPermission('mes:dv-subject:create')")
     public CommonResult<Long> createSubject(@Valid @RequestBody MesDvSubjectSaveReqVO createReqVO) {
         return success(subjectService.createSubject(createReqVO));
@@ -61,7 +61,7 @@ public class MesDvSubjectController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得点检保养项目")
+    @Operation(summary = "查询点检保养项目")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:dv-subject:query')")
     public CommonResult<MesDvSubjectRespVO> getSubject(@RequestParam("id") Long id) {
@@ -70,7 +70,7 @@ public class MesDvSubjectController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得点检保养项目分页")
+    @Operation(summary = "查询点检保养项目分页")
     @PreAuthorize("@ss.hasPermission('mes:dv-subject:query')")
     public CommonResult<PageResult<MesDvSubjectRespVO>> getSubjectPage(@Valid MesDvSubjectPageReqVO pageReqVO) {
         PageResult<MesDvSubjectDO> pageResult = subjectService.getSubjectPage(pageReqVO);
@@ -78,7 +78,7 @@ public class MesDvSubjectController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得点检保养项目精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询点检保养项目精简列表", description = "主要用于前端的下拉选项")
     @PreAuthorize("@ss.hasPermission('mes:dv-subject:query')")
     public CommonResult<List<MesDvSubjectRespVO>> getSubjectSimpleList() {
         List<MesDvSubjectDO> list = subjectService.getSubjectList();

@@ -29,9 +29,9 @@ public interface AjDataSetService {
     // ========== 管理端 ==========
 
     /**
-     * 创建数据集（连同查询参数、数据转换）
+     * 新增数据集（连同查询参数、数据转换）
      *
-     * 编码唯一；结果案例只保留一行；转换顺序号按提交顺序从 1 起；含脚本时要求当前用户有脚本权限
+     * 编码唯一；结果样例只保留一行；转换顺序号按提交顺序从 1 起；含脚本时要求当前用户有脚本权限
      *
      * @param createReqVO 数据集信息
      * @return 编号
@@ -62,7 +62,7 @@ public interface AjDataSetService {
     void deleteDataSetList(List<Long> ids);
 
     /**
-     * 获得数据集详情，连同查询参数、数据转换
+     * 查询数据集详情，连同查询参数、数据转换
      *
      * @param id 编号
      * @return 数据集；不存在返回 null
@@ -70,7 +70,7 @@ public interface AjDataSetService {
     AjDataSetRespVO getDataSetDetail(Long id);
 
     /**
-     * 获得数据集分页
+     * 查询数据集分页
      *
      * @param pageReqVO 分页条件
      * @return 分页
@@ -78,7 +78,7 @@ public interface AjDataSetService {
     PageResult<AjDataSetDO> getDataSetPage(AjDataSetPageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的数据集列表
+     * 查询指定状态的数据集列表
      *
      * @param status 状态，参见 CommonStatusEnum 枚举
      * @return 数据集列表
@@ -86,7 +86,7 @@ public interface AjDataSetService {
     List<AjDataSetDO> getDataSetListByStatus(Integer status);
 
     /**
-     * 按编码获得数据集，最少披露：不含 query、sourceCode、脚本、sampleResult
+     * 按编码查询数据集，最少披露：不含 query、sourceCode、脚本、sampleResult
      *
      * @param setCode 数据集编码
      * @return 数据集；不存在返回 null

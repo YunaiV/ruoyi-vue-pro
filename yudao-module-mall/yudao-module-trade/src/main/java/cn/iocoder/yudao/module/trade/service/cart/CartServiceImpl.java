@@ -44,7 +44,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public Long addCart(Long userId, AppCartAddReqVO addReqVO) {
-        // 查询 TradeCartDO
+        // 查询 CartDO
         CartDO cart = cartMapper.selectByUserIdAndSkuId(userId, addReqVO.getSkuId());
         // 校验 SKU：已存在时，按合并后的数量校验库存 https://github.com/YunaiV/ruoyi-vue-pro/issues/1267
         Integer count = cart != null ? cart.getCount() + addReqVO.getCount() : addReqVO.getCount();
@@ -65,18 +65,18 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
-    public void updateCartCount(Long userId, AppCartUpdateCountReqVO updateReqVO) {
-        // 校验 TradeCartDO 存在
-        CartDO cart = cartMapper.selectByIdAndUserId(updateReqVO.getId(), userId);
+    public void updateCartCount(Long userId, AppCartUpdateCountReqVO updateCountReqVO) {
+        // 校验 CartDO 存在
+        CartDO cart = cartMapper.selectByIdAndUserId(updateCountReqVO.getId(), userId);
         if (cart == null) {
             throw exception(CARD_ITEM_NOT_FOUND);
         }
         // 校验商品 SKU
-        checkProductSku(cart.getSkuId(), updateReqVO.getCount());
+        checkProductSku(cart.getSkuId(), updateCountReqVO.getCount());
 
         // 更新数量
         cartMapper.updateById(new CartDO().setId(cart.getId())
-                .setCount(updateReqVO.getCount()));
+                .setCount(updateCountReqVO.getCount()));
     }
 
     @Override
@@ -114,7 +114,7 @@ public class CartServiceImpl implements CartService {
      */
     @Override
     public void deleteCartList(Long userId, Collection<Long> ids) {
-        // 查询 TradeCartDO 列表
+        // 查询 CartDO 列表
         List<CartDO> carts = cartMapper.selectListByIdsAndUserId(ids, userId);
         if (CollUtil.isEmpty(carts)) {
             return;
@@ -134,7 +134,7 @@ public class CartServiceImpl implements CartService {
         // 获得购物车的商品
         List<CartDO> carts = cartMapper.selectListByUserId(userId);
         carts.sort(Comparator.comparing(CartDO::getId).reversed());
-        // 如果未空，则返回空结果
+        // 如果为空，则返回空结果
         if (CollUtil.isEmpty(carts)) {
             return new AppCartListRespVO().setValidList(emptyList())
                     .setInvalidList(emptyList());

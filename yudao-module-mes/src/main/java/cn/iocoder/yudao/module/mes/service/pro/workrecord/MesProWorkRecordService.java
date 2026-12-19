@@ -13,18 +13,18 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.pro.workrecord.MesProWorkRecor
 public interface MesProWorkRecordService {
 
     /**
-     * 获得上下工记录流水分页
+     * 查询工作记录流水分页
      *
      * @param pageReqVO 分页查询
-     * @return 上下工记录流水分页
+     * @return 工作记录流水分页
      */
     PageResult<MesProWorkRecordLogDO> getWorkRecordLogPage(MesProWorkRecordLogPageReqVO pageReqVO);
 
     /**
-     * 获得上下工记录流水
+     * 查询工作记录流水
      *
      * @param id 编号
-     * @return 上下工记录流水
+     * @return 工作记录流水
      */
     MesProWorkRecordLogDO getWorkRecordLog(Long id);
 
@@ -46,7 +46,7 @@ public interface MesProWorkRecordService {
     Long clockOutWorkRecord(Long userId);
 
     /**
-     * 获取指定用户当前的绑定状态
+     * 查询指定用户当前的工作站绑定状态
      *
      * @param userId 用户编号
      * @return 绑定关系，如果未绑定则返回 null

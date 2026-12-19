@@ -46,14 +46,14 @@ public class MesWmSalesNoticeController {
     private MesMdClientService clientService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建发货通知单")
+    @Operation(summary = "新增发货通知单")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:create')")
     public CommonResult<Long> createSalesNotice(@Valid @RequestBody MesWmSalesNoticeSaveReqVO createReqVO) {
         return success(salesNoticeService.createSalesNotice(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改发货通知单")
+    @Operation(summary = "更新发货通知单")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:update')")
     public CommonResult<Boolean> updateSalesNotice(@Valid @RequestBody MesWmSalesNoticeSaveReqVO updateReqVO) {
         salesNoticeService.updateSalesNotice(updateReqVO);
@@ -70,7 +70,7 @@ public class MesWmSalesNoticeController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得发货通知单")
+    @Operation(summary = "查询发货通知单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:query')")
     public CommonResult<MesWmSalesNoticeRespVO> getSalesNotice(@RequestParam("id") Long id) {
@@ -82,7 +82,7 @@ public class MesWmSalesNoticeController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得发货通知单分页")
+    @Operation(summary = "查询发货通知单分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-sales-notice:query')")
     public CommonResult<PageResult<MesWmSalesNoticeRespVO>> getSalesNoticePage(
             @Valid MesWmSalesNoticePageReqVO pageReqVO) {
@@ -111,7 +111,7 @@ public class MesWmSalesNoticeController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmSalesNoticeRespVO> buildRespVOList(List<MesWmSalesNoticeDO> list) {
         if (CollUtil.isEmpty(list)) {

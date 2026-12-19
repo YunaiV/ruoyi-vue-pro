@@ -16,7 +16,7 @@ public class MemberGroupPageReqVO extends PageParam {
     @Schema(description = "名称", example = "购物达人")
     private String name;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "创建时间")

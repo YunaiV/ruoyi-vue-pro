@@ -14,21 +14,21 @@ import java.util.List;
 public interface MesHomeStatisticsService {
 
     /**
-     * 获得首页汇总统计
+     * 查询首页汇总统计
      *
      * @return 汇总统计数据
      */
     MesHomeSummaryRespVO getHomeSummary();
 
     /**
-     * 获得工单状态分布
+     * 查询工单状态分布
      *
      * @return 各状态的工单数量列表
      */
     List<MesHomeWorkOrderStatusRespVO> getWorkOrderStatusDistribution();
 
     /**
-     * 获得生产趋势（近 N 天）
+     * 查询生产趋势（近 N 天）
      *
      * @param days 天数
      * @return 每天的产量数据

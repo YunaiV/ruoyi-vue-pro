@@ -167,7 +167,7 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
             }
         }
 
-        // 2. 入库上架（待上架 → 已审批）
+        // 2. 入库上架（待上架 → 待执行入库）
         outsourceReceiptMapper.updateById(new MesWmOutsourceReceiptDO()
                 .setId(id).setStatus(MesWmOutsourceReceiptStatusEnum.APPROVED.getStatus()));
     }

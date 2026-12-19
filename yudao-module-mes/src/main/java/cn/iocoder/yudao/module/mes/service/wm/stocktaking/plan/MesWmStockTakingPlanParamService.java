@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesWmStockTakingPlanParamService {
 
     /**
-     * 创建盘点方案参数
+     * 新增盘点方案参数
      *
      * @param createReqVO 创建信息
      * @return 参数编号
@@ -38,7 +38,7 @@ public interface MesWmStockTakingPlanParamService {
     void deleteStockTakingPlanParam(Long id);
 
     /**
-     * 获得盘点方案参数
+     * 查询盘点方案参数
      *
      * @param id 参数编号
      * @return 盘点方案参数
@@ -46,15 +46,15 @@ public interface MesWmStockTakingPlanParamService {
     MesWmStockTakingPlanParamDO getStockTakingPlanParam(Long id);
 
     /**
-     * 分页查询盘点方案参数
+     * 查询盘点方案参数分页
      *
      * @param pageReqVO 分页查询条件
-     * @return 盘点方案参数分页结果
+     * @return 盘点方案参数分页
      */
     PageResult<MesWmStockTakingPlanParamDO> getStockTakingPlanParamPage(MesWmStockTakingPlanParamPageReqVO pageReqVO);
 
     /**
-     * 根据盘点方案编号删除参数
+     * 按盘点方案编号删除参数
      *
      * @param planId 盘点方案编号
      */
@@ -69,7 +69,7 @@ public interface MesWmStockTakingPlanParamService {
     MesWmStockTakingPlanParamDO validateStockTakingPlanParamExists(Long id);
 
     /**
-     * 根据盘点方案编号获取参数列表
+     * 按盘点方案编号查询参数列表
      *
      * @param planId 盘点方案编号
      * @return 盘点方案参数列表

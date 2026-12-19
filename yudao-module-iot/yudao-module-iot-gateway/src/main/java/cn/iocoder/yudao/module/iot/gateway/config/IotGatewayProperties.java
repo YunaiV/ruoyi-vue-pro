@@ -24,6 +24,9 @@ import javax.validation.constraints.Positive;
 import java.time.Duration;
 import java.util.List;
 
+/**
+ * IoT 网关配置属性
+ */
 @ConfigurationProperties(prefix = "yudao.iot.gateway")
 @Validated
 @Data
@@ -53,6 +56,9 @@ public class IotGatewayProperties {
      */
     private List<ProtocolProperties> protocols;
 
+    /**
+     * 设备 RPC 服务配置：网关调用 biz 的 /rpc-api/iot/** 接口
+     */
     @Data
     public static class RpcProperties {
 
@@ -74,6 +80,9 @@ public class IotGatewayProperties {
 
     }
 
+    /**
+     * Token 配置：HTTP、CoAP 等协议设备认证后签发的令牌
+     */
     @Data
     public static class TokenProperties {
 

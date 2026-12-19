@@ -10,7 +10,7 @@ public class AiKnowledgeDocumentProcessRespVO {
     @Schema(description = "文档编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long id;
 
-    @Schema(description = "处理状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "处理状态，参见 AiKnowledgeProcessStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer processStatus;
 
     @Schema(description = "处理失败消息")

@@ -20,7 +20,7 @@ import java.util.List;
 public interface KeFuMessageMapper extends BaseMapperX<KeFuMessageDO> {
 
     /**
-     * 获得消息列表
+     * 查询消息列表
      * 1. 第一次查询时，不带时间，默认查询最新的十条消息
      * 2. 第二次查询时，带时间，查询历史消息
      *

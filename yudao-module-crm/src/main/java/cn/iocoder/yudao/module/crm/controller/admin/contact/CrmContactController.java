@@ -57,7 +57,7 @@ public class CrmContactController {
     @Resource
     private CrmCustomerService customerService;
     @Resource
-    private CrmContactBusinessService contactBusinessLinkService;
+    private CrmContactBusinessService contactBusinessService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -65,7 +65,7 @@ public class CrmContactController {
     private DeptApi deptApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建联系人")
+    @Operation(summary = "新增联系人")
     @PreAuthorize("@ss.hasPermission('crm:contact:create')")
     public CommonResult<Long> createContact(@Valid @RequestBody CrmContactSaveReqVO createReqVO) {
         return success(contactService.createContact(createReqVO, getLoginUserId()));
@@ -89,7 +89,7 @@ public class CrmContactController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得联系人")
+    @Operation(summary = "查询联系人")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('crm:contact:query')")
     public CommonResult<CrmContactRespVO> getContact(@RequestParam("id") Long id) {
@@ -105,7 +105,7 @@ public class CrmContactController {
     }
 
     @GetMapping("/simple-all-list")
-    @Operation(summary = "获得联系人的精简列表")
+    @Operation(summary = "查询联系人精简列表")
     @PreAuthorize("@ss.hasPermission('crm:contact:query')")
     public CommonResult<List<CrmContactRespVO>> getSimpleContactList() {
         List<CrmContactDO> list = contactService.getContactList(getLoginUserId());
@@ -115,7 +115,7 @@ public class CrmContactController {
     }
 
     @GetMapping("/list-by-customer")
-    @Operation(summary = "获得联系人列表，基于指定客户")
+    @Operation(summary = "查询指定客户的联系人列表")
     @Parameter(name = "customerId", description = "客户编号", required = true)
     @PreAuthorize("@ss.hasPermission('crm:contact:query')")
     public CommonResult<List<CrmContactRespVO>> getContactListByCustomer(@RequestParam("customerId") Long customerId) {
@@ -126,26 +126,26 @@ public class CrmContactController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得联系人分页")
+    @Operation(summary = "查询联系人分页")
     @PreAuthorize("@ss.hasPermission('crm:contact:query')")
-    public CommonResult<PageResult<CrmContactRespVO>> getContactPage(@Valid CrmContactPageReqVO pageVO) {
-        PageResult<CrmContactDO> pageResult = contactService.getContactPage(pageVO, getLoginUserId());
+    public CommonResult<PageResult<CrmContactRespVO>> getContactPage(@Valid CrmContactPageReqVO pageReqVO) {
+        PageResult<CrmContactDO> pageResult = contactService.getContactPage(pageReqVO, getLoginUserId());
         return success(new PageResult<>(buildContactDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/page-by-customer")
-    @Operation(summary = "获得联系人分页，基于指定客户")
-    public CommonResult<PageResult<CrmContactRespVO>> getContactPageByCustomer(@Valid CrmContactPageReqVO pageVO) {
-        Assert.notNull(pageVO.getCustomerId(), "客户编号不能为空");
-        PageResult<CrmContactDO> pageResult = contactService.getContactPageByCustomerId(pageVO);
+    @Operation(summary = "查询指定客户的联系人分页")
+    public CommonResult<PageResult<CrmContactRespVO>> getContactPageByCustomer(@Valid CrmContactPageReqVO pageReqVO) {
+        Assert.notNull(pageReqVO.getCustomerId(), "客户编号不能为空");
+        PageResult<CrmContactDO> pageResult = contactService.getContactPageByCustomerId(pageReqVO);
         return success(new PageResult<>(buildContactDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/page-by-business")
-    @Operation(summary = "获得联系人分页，基于指定商机")
-    public CommonResult<PageResult<CrmContactRespVO>> getContactPageByBusiness(@Valid CrmContactPageReqVO pageVO) {
-        Assert.notNull(pageVO.getBusinessId(), "商机编号不能为空");
-        PageResult<CrmContactDO> pageResult = contactService.getContactPageByBusinessId(pageVO);
+    @Operation(summary = "查询指定商机的联系人分页")
+    public CommonResult<PageResult<CrmContactRespVO>> getContactPageByBusiness(@Valid CrmContactPageReqVO pageReqVO) {
+        Assert.notNull(pageReqVO.getBusinessId(), "商机编号不能为空");
+        PageResult<CrmContactDO> pageResult = contactService.getContactPageByBusinessId(pageReqVO);
         return success(new PageResult<>(buildContactDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
@@ -153,10 +153,10 @@ public class CrmContactController {
     @Operation(summary = "导出联系人 Excel")
     @PreAuthorize("@ss.hasPermission('crm:contact:export')")
     @ApiAccessLog(operateType = EXPORT)
-    public void exportContactExcel(@Valid CrmContactPageReqVO exportReqVO,
+    public void exportContactExcel(@Valid CrmContactPageReqVO pageReqVO,
                                    HttpServletResponse response) throws IOException {
-        exportReqVO.setPageNo(PAGE_SIZE_NONE);
-        List<CrmContactDO> list = contactService.getContactPage(exportReqVO, getLoginUserId()).getList();
+        pageReqVO.setPageNo(PAGE_SIZE_NONE);
+        List<CrmContactDO> list = contactService.getContactPage(pageReqVO, getLoginUserId()).getList();
         ExcelUtils.write(response, "联系人.xls", "数据", CrmContactRespVO.class, buildContactDetailList(list));
     }
 
@@ -192,7 +192,7 @@ public class CrmContactController {
     }
 
     @PutMapping("/transfer")
-    @Operation(summary = "联系人转移")
+    @Operation(summary = "转移联系人")
     @PreAuthorize("@ss.hasPermission('crm:contact:update')")
     public CommonResult<Boolean> transferContact(@Valid @RequestBody CrmContactTransferReqVO reqVO) {
         contactService.transferContact(reqVO, getLoginUserId());
@@ -202,34 +202,34 @@ public class CrmContactController {
     // ================== 关联/取关商机 ===================
 
     @PostMapping("/create-business-list")
-    @Operation(summary = "创建联系人与商机的关联")
+    @Operation(summary = "新增联系人与商机的关联【通过联系人，关联商机】")
     @PreAuthorize("@ss.hasPermission('crm:contact:create-business')")
     public CommonResult<Boolean> createContactBusinessList(@Valid @RequestBody CrmContactBusinessReqVO createReqVO) {
-        contactBusinessLinkService.createContactBusinessList(createReqVO);
+        contactBusinessService.createContactBusinessList(createReqVO);
         return success(true);
     }
 
     @PostMapping("/create-business-list2")
-    @Operation(summary = "创建联系人与商机的关联")
+    @Operation(summary = "新增联系人与商机的关联【通过商机，关联联系人】")
     @PreAuthorize("@ss.hasPermission('crm:contact:create-business')")
     public CommonResult<Boolean> createContactBusinessList2(@Valid @RequestBody CrmContactBusiness2ReqVO createReqVO) {
-        contactBusinessLinkService.createContactBusinessList2(createReqVO);
+        contactBusinessService.createContactBusinessList2(createReqVO);
         return success(true);
     }
 
     @DeleteMapping("/delete-business-list")
-    @Operation(summary = "删除联系人与联系人的关联")
+    @Operation(summary = "删除联系人与商机的关联【通过联系人，取关商机】")
     @PreAuthorize("@ss.hasPermission('crm:contact:delete-business')")
     public CommonResult<Boolean> deleteContactBusinessList(@Valid @RequestBody CrmContactBusinessReqVO deleteReqVO) {
-        contactBusinessLinkService.deleteContactBusinessList(deleteReqVO);
+        contactBusinessService.deleteContactBusinessList(deleteReqVO);
         return success(true);
     }
 
     @DeleteMapping("/delete-business-list2")
-    @Operation(summary = "删除联系人与联系人的关联")
+    @Operation(summary = "删除联系人与商机的关联【通过商机，取关联系人】")
     @PreAuthorize("@ss.hasPermission('crm:contact:delete-business')")
     public CommonResult<Boolean> deleteContactBusinessList(@Valid @RequestBody CrmContactBusiness2ReqVO deleteReqVO) {
-        contactBusinessLinkService.deleteContactBusinessList2(deleteReqVO);
+        contactBusinessService.deleteContactBusinessList2(deleteReqVO);
         return success(true);
     }
 

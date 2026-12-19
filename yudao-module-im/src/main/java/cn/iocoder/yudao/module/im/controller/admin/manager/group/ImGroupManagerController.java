@@ -43,7 +43,7 @@ public class ImGroupManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得群分页")
+    @Operation(summary = "查询群分页")
     @PreAuthorize("@ss.hasPermission('im:manager:group:query')")
     public CommonResult<PageResult<ImGroupManagerRespVO>> getGroupPage(@Valid ImGroupManagerPageReqVO pageReqVO) {
         // 1. 分页查询群
@@ -65,7 +65,7 @@ public class ImGroupManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得群详情")
+    @Operation(summary = "查询群")
     @Parameter(name = "id", description = "群编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:group:query')")
     public CommonResult<ImGroupManagerRespVO> getGroup(@RequestParam("id") Long id) {

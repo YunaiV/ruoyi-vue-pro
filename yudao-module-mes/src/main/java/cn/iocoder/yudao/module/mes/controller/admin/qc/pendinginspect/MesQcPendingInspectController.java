@@ -57,7 +57,7 @@ public class MesQcPendingInspectController {
     private MesProTaskService taskService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得待检任务分页")
+    @Operation(summary = "查询待检任务分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-pending-inspect:query')")
     public CommonResult<PageResult<MesQcPendingInspectRespVO>> getPendingInspectPage(
             @Valid MesQcPendingInspectPageReqVO pageReqVO) {
@@ -67,7 +67,7 @@ public class MesQcPendingInspectController {
         return success(pageResult);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private void buildPendingInspectRespVOList(List<MesQcPendingInspectRespVO> list) {
         if (CollUtil.isEmpty(list)) {

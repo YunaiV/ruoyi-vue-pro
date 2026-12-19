@@ -20,7 +20,7 @@ public class PmsWorkItemRespVO {
     @Schema(description = "项目编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long projectId;
 
-    @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     @ExcelProperty("类型")
     private Integer type;
 
@@ -36,7 +36,7 @@ public class PmsWorkItemRespVO {
     @ExcelProperty("描述")
     private String description;
 
-    @Schema(description = "优先级", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "优先级，参见 PmsWorkItemPriorityEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @ExcelProperty("优先级")
     private Integer priority;
 
@@ -60,10 +60,10 @@ public class PmsWorkItemRespVO {
     @ExcelProperty("状态")
     private String statusName;
 
-    @Schema(description = "语义状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "生命周期状态，1 正常，2 已归档，3 回收站", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "生命周期状态，参见 PmsWorkItemLifecycleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
     private Integer lifecycleStatus;
 
     @Schema(description = "归档时间")
@@ -88,7 +88,7 @@ public class PmsWorkItemRespVO {
     @Schema(description = "关联需求标题", example = "用户登录")
     private String relatedRequirementName;
 
-    @Schema(description = "缺陷类型", example = "1")
+    @Schema(description = "缺陷类型，参见 PmsWorkItemDefectTypeEnum 枚举", example = "1")
     private Integer defectType;
 
     @Schema(description = "开始时间")

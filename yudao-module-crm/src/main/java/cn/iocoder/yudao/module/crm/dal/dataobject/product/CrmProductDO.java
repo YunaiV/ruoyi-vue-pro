@@ -49,11 +49,11 @@ public class CrmProductDO extends BaseDO {
     /**
      * 状态
      *
-     * 关联 {@link CrmProductStatusEnum}
+     * 枚举 {@link CrmProductStatusEnum}
      */
     private Integer status;
     /**
-     * 产品分类 ID
+     * 产品分类编号
      *
      * 关联 {@link CrmProductCategoryDO#getId()} 字段
      */

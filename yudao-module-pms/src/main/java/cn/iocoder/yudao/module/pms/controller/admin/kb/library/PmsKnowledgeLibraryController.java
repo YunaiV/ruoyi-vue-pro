@@ -69,7 +69,7 @@ public class PmsKnowledgeLibraryController {
     private PermissionApi permissionApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建知识库")
+    @Operation(summary = "新增知识库")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:create')")
     public CommonResult<Long> createLibrary(@Valid @RequestBody PmsKnowledgeLibrarySaveReqVO saveReqVO) {
         return success(libraryService.createLibrary(saveReqVO, getLoginUserId()));
@@ -93,7 +93,7 @@ public class PmsKnowledgeLibraryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得知识库详情")
+    @Operation(summary = "查询知识库详情")
     @Parameter(name = "id", description = "知识库编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeLibraryRespVO> getLibrary(@RequestParam("id") Long id) {
@@ -103,7 +103,7 @@ public class PmsKnowledgeLibraryController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得知识库分页")
+    @Operation(summary = "查询知识库分页")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PageResult<PmsKnowledgeLibraryRespVO>> getLibraryPage(
             @Valid PmsKnowledgeLibraryPageReqVO pageReqVO) {
@@ -112,7 +112,7 @@ public class PmsKnowledgeLibraryController {
         return success(new PageResult<>(buildLibraryRespVOList(pageResult.getList(), userId), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<PmsKnowledgeLibraryRespVO> buildLibraryRespVOList(
             List<PmsKnowledgeLibraryDO> libraries, Long userId) {

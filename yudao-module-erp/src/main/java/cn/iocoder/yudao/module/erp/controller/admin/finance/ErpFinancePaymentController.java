@@ -57,7 +57,7 @@ public class ErpFinancePaymentController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建付款单")
+    @Operation(summary = "新增付款单")
     @PreAuthorize("@ss.hasPermission('erp:finance-payment:create')")
     public CommonResult<Long> createFinancePayment(@Valid @RequestBody ErpFinancePaymentSaveReqVO createReqVO) {
         return success(financePaymentService.createFinancePayment(createReqVO));
@@ -90,7 +90,7 @@ public class ErpFinancePaymentController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得付款单")
+    @Operation(summary = "查询付款单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:finance-payment:query')")
     public CommonResult<ErpFinancePaymentRespVO> getFinancePayment(@RequestParam("id") Long id) {
@@ -104,7 +104,7 @@ public class ErpFinancePaymentController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得付款单分页")
+    @Operation(summary = "查询付款单分页")
     @PreAuthorize("@ss.hasPermission('erp:finance-payment:query')")
     public CommonResult<PageResult<ErpFinancePaymentRespVO>> getFinancePaymentPage(@Valid ErpFinancePaymentPageReqVO pageReqVO) {
         PageResult<ErpFinancePaymentDO> pageResult = financePaymentService.getFinancePaymentPage(pageReqVO);

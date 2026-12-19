@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "用户 APP - 用户个人信息 Response VO")
+@Schema(description = "用户 App - 用户个人信息 Response VO")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -31,7 +31,7 @@ public class AppMemberUserInfoRespVO {
     @Schema(description = "邮箱", example = "member@iocoder.cn")
     private String email;
 
-    @Schema(description = "用户性别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "用户性别，参见 SexEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sex;
 
     @Schema(description = "生日，毫秒时间戳", example = "1786032000000")

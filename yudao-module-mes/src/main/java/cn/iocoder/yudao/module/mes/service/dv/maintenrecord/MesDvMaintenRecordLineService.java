@@ -9,14 +9,14 @@ import javax.validation.Valid;
 import java.util.List;
 
 /**
- * 设备保养记录明细 Service 接口
+ * MES 设备保养记录明细 Service 接口
  *
  * @author 芋道源码
  */
 public interface MesDvMaintenRecordLineService {
 
     /**
-     * 创建设备保养记录明细
+     * 新增设备保养记录明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesDvMaintenRecordLineService {
     void deleteMaintenRecordLine(Long id);
 
     /**
-     * 获得设备保养记录明细
+     * 查询设备保养记录明细
      *
      * @param id 编号
      * @return 设备保养记录明细
@@ -46,7 +46,7 @@ public interface MesDvMaintenRecordLineService {
     MesDvMaintenRecordLineDO getMaintenRecordLine(Long id);
 
     /**
-     * 获得设备保养记录明细分页
+     * 查询设备保养记录明细分页
      *
      * @param pageReqVO 分页查询
      * @return 设备保养记录明细分页
@@ -54,7 +54,7 @@ public interface MesDvMaintenRecordLineService {
     PageResult<MesDvMaintenRecordLineDO> getMaintenRecordLinePage(MesDvMaintenRecordLinePageReqVO pageReqVO);
 
     /**
-     * 获得指定保养记录的明细列表
+     * 查询指定保养记录的明细列表
      *
      * @param recordId 保养记录编号
      * @return 明细列表
@@ -62,7 +62,7 @@ public interface MesDvMaintenRecordLineService {
     List<MesDvMaintenRecordLineDO> getMaintenRecordLineListByRecordId(Long recordId);
 
     /**
-     * 根据保养记录编号删除所有明细
+     * 按保养记录编号删除所有明细
      *
      * @param recordId 保养记录编号
      */

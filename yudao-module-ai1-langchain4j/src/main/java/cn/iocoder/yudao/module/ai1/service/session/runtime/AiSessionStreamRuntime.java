@@ -74,6 +74,7 @@ import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
+<<<<<<< HEAD
 import dev.langchain4j.model.chat.response.PartialResponse;
 import dev.langchain4j.model.chat.response.PartialResponseContext;
 import dev.langchain4j.model.chat.response.PartialThinking;
@@ -81,6 +82,9 @@ import dev.langchain4j.model.chat.response.PartialThinkingContext;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.chat.response.StreamingHandle;
 import javax.annotation.Resource;
+=======
+import jakarta.annotation.Resource;
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -103,17 +107,13 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
@@ -209,9 +209,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 结果流丢失判定：转发到连接超时前该时长，结果流仍不存在时，判定任务丢失（预留两个阻塞读窗口，保证 error 能在连接超时前送达）
      *
-     * 注意：结果流在 worker 开始执行时才创建，任务仍在队列中排队、等待超过该时长时，同样按任务丢失收尾，之后 worker 取到任务不再调用模型
+     * 注意：结果流在 worker 开始执行时才创建；任务仍在队列中排队、尚未被 worker 取走时不判定丢失，
+     * 本次转发到连接超时结束，由客户端续传后再次检查，见 {@link #isTaskQueued(Long)}
      */
     private static final long LOST_CHECK_ADVANCE_MILLIS = READ_BLOCK_MILLIS * 2;
+    /**
+     * 排队检查时，最多读取的未消费任务数：只在判定丢失、超时前读取一次，不扫描整个队列
+     */
+    private static final int QUEUED_CHECK_BATCH_SIZE = 50;
 
     /**
      * 压缩阶段标记的过期缓冲，单位：毫秒；过期时间 = 摘要调用超时 + 缓冲，worker 异常退出后自动释放
@@ -308,10 +313,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 工具循环的轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
      */
     private static final int TOOL_LOOP_EXTRA_ROUNDS = 8;
-    /**
-     * 等待模型流式响应时，检查停止的间隔
-     */
-    private static final long MODEL_WAIT_INTERVAL_MS = 100;
 
     private static final String FIELD_MESSAGE_ID = "messageId";
     private static final String FIELD_AGENT_ID = "agentId";
@@ -805,8 +806,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 收尾超时的孤儿生成：任务记录被裁剪或丢失时，助手消息会一直停在生成中，阻塞长期记忆归档
      *
-     * 超时阈值与超时任务认领一致，仍有任务记录的消息此前已被认领收尾；
-     * 先判定超时再抢执行锁，避免短暂持锁使 worker 把排队中的新任务误判为在途而跳过
+     * 超时阈值与超时任务认领一致，已投递给 worker 的任务记录此前已被认领收尾；
+     * 任务仍在队列中排队（worker 繁忙尚未取走）时不是孤儿，保留生成中；
+     * 先判定超时、排队再抢执行锁，避免短暂持锁使 worker 把排队中的新任务误判为在途而跳过
      *
      * @param message 生成中的助手消息
      * @return 是否已不在生成中；仍在执行或未超时时返回 false
@@ -817,8 +819,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (!isStaleMessage(message)) {
             return false;
         }
-        // 2. 抢不到执行锁说明仍有 worker 在生成
+        // 2.1 任务仍在队列中排队：worker 繁忙尚未取走，不是孤儿
         Long messageId = message.getId();
+        if (isTaskQueued(messageId)) {
+            log.info("[failStaleMessage][助手消息({}) 生成任务仍在队列中排队，保留生成中]", messageId);
+            return false;
+        }
+        // 2.2 抢不到执行锁说明仍有 worker 在生成
         RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_TASK_LOCK, messageId));
         if (!lock.tryLock()) {
             return false;
@@ -1463,7 +1470,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 aiProperties.getSession().getTool().getMaxCallsPerReply(), toolContext.getToolTitles());
         // 3.4 续接：先执行用户已允许的工具，结果写回原确认，由下面的上下文视图按原 tool call 回放给模型
         if (continuation) {
-            executeApprovedTool(context, messageId, sessionId, originalUserMessage, toolCallbacks, toolContext);
+            executeApprovedTool(context, messageId, sessionId, originalUserMessage, toolCallbacks, toolContext,
+                    lock, workerThreadId);
         }
 
         // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限。
@@ -1728,8 +1736,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 // toolContext 给出的是「不使用」，让模型基于已有结果收尾
                 ChatRequestParameters parameters = AiChatUtils.applyTools(chatOptions, toolSpecifications,
                         toolContext.getToolChoiceStrategy(), toolContext.getToolChoiceName());
-                ChatResponse response = streamModel(context, buffer, chatModel,
-                        ChatRequest.builder().messages(conversation).parameters(parameters).build());
+                ChatResponse response = AiSessionStreamingCall.call(chatModel,
+                        ChatRequest.builder().messages(conversation).parameters(parameters).build(),
+                        context::checkActive, buffer::appendDelta);
                 requestLogService.setCreateReqDTO(requestLog, response, "round:" + round);
                 AiMessage aiMessage = response.aiMessage();
                 if (aiMessage == null || !aiMessage.hasToolExecutionRequests()) {
@@ -1803,106 +1812,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             return StrUtil.nullToEmpty(toolCallback.call(StrUtil.blankToDefault(toolCall.arguments(), "{}")));
         } catch (AiToolExecutionException e) {
             return AiCommonUtils.getErrorMessage(e);
-        }
-    }
-
-    /**
-     * 调用一次流式模型并等待结束：正文、思考的增量按到达顺序写入分块缓冲；等待期间检查停止，停止后取消上游的流
-     *
-     * @return 本轮的完整响应
-     */
-    private ChatResponse streamModel(RunContext context, AiSessionMessagePartBuffer buffer, StreamingChatModel chatModel,
-                                     ChatRequest request) {
-        CompletableFuture<ChatResponse> future = new CompletableFuture<>();
-        AtomicBoolean closed = new AtomicBoolean();
-        AtomicReference<StreamingHandle> streamingHandle = new AtomicReference<>();
-        chatModel.chat(request, new StreamingChatResponseHandler() {
-
-            @Override
-            public void onPartialResponse(String partialResponse) {
-                appendDelta(AiSessionMessagePartTypeEnum.TEXT.getType(), partialResponse);
-            }
-
-            @Override
-            public void onPartialThinking(PartialThinking partialThinking) {
-                appendDelta(AiSessionMessagePartTypeEnum.REASONING.getType(), partialThinking.text());
-            }
-
-            @Override
-            public void onPartialResponse(PartialResponse partialResponse, PartialResponseContext partialContext) {
-                streamingHandle.compareAndSet(null, partialContext != null ? partialContext.streamingHandle() : null);
-                appendDelta(AiSessionMessagePartTypeEnum.TEXT.getType(), partialResponse.text());
-            }
-
-            @Override
-            public void onPartialThinking(PartialThinking partialThinking, PartialThinkingContext partialContext) {
-                streamingHandle.compareAndSet(null, partialContext != null ? partialContext.streamingHandle() : null);
-                appendDelta(AiSessionMessagePartTypeEnum.REASONING.getType(), partialThinking.text());
-            }
-
-            @Override
-            public void onCompleteResponse(ChatResponse completeResponse) {
-                future.complete(completeResponse);
-            }
-
-            @Override
-            public void onError(Throwable error) {
-                future.completeExceptionally(error);
-            }
-
-            private void appendDelta(String partType, String text) {
-                // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
-                if (closed.get()) {
-                    cancelStream(streamingHandle.get());
-                    return;
-                }
-                try {
-                    context.checkActive();
-                    buffer.appendDelta(partType, text);
-                } catch (RuntimeException e) {
-                    closed.set(true);
-                    cancelStream(streamingHandle.get());
-                    future.completeExceptionally(e);
-                }
-            }
-
-        });
-        try {
-            while (true) {
-                try {
-                    return future.get(MODEL_WAIT_INTERVAL_MS, TimeUnit.MILLISECONDS);
-                } catch (TimeoutException e) {
-                    context.checkActive();
-                }
-            }
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof RuntimeException) {
-                throw (RuntimeException) e.getCause();
-            }
-            throw new IllegalStateException(e.getCause());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new CancellationException("生成已停止");
-        } finally {
-            // 结束等待后不再写入：停止、失败时上游可能仍在回调
-            closed.set(true);
-            if (!future.isDone()) {
-                cancelStream(streamingHandle.get());
-            }
-        }
-    }
-
-    /**
-     * 取消上游的流式响应：还没拿到句柄时跳过；取消失败只记日志，不覆盖原有的结束原因
-     */
-    private static void cancelStream(StreamingHandle streamingHandle) {
-        if (streamingHandle == null) {
-            return;
-        }
-        try {
-            streamingHandle.cancel();
-        } catch (RuntimeException e) {
-            log.warn("[cancelStream][取消模型流式响应异常]", e);
         }
     }
 
@@ -2372,7 +2281,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             // 2.3 阻塞窗口内无新条目时，下发空闲心跳，防止网关、浏览器因长时间无数据断开
             if (MapUtil.isEmpty(records)) {
                 // 临近连接超时，结果流仍不存在：任务丢失（投递失败、worker 回填失败、结果流已过期等），
-                // 回写失败并下发 error 终态，避免消息永远停在生成中、前端反复续传
+                // 回写失败并下发 error 终态，避免消息永远停在生成中、前端反复续传；任务仍在排队时不算丢失，见 failLostMessage
                 if (!lostChecked && System.currentTimeMillis() >= lostCheckTime) {
                     lostChecked = true;
                     if (!getResultStream(messageId).isExists() && failLostMessage(messageId, tenantId)) {
@@ -2585,11 +2494,16 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 任务丢失时，把仍处于生成中的助手消息回写为失败；已完成或已失败的消息不改动
      *
-     * 持有执行锁复核：worker 正在执行（刚开始生成）或结果流已出现时不是丢失，不改动消息，继续转发
+     * 1. 任务仍在队列中排队（worker 繁忙尚未取走）时不是丢失：先于执行锁判断，避免短暂持锁使 worker 跳过刚取到的任务
+     * 2. 持有执行锁复核：worker 正在执行（刚开始生成）或结果流已出现时不是丢失，不改动消息，继续转发
      *
-     * @return 是否判定为丢失；false 表示生成仍在进行，调用方继续转发
+     * @return 是否判定为丢失；false 表示生成仍在进行（含排队中），调用方继续转发
      */
     boolean failLostMessage(Long messageId, Long tenantId) {
+        if (isTaskQueued(messageId)) {
+            log.info("[failLostMessage][助手消息({}) 结果流不存在，生成任务仍在队列中排队，不判定丢失]", messageId);
+            return false;
+        }
         // 只更新仍在生成中的助手消息；回写失败只记录日志，仍按丢失处理
         return runIfUnclaimed(messageId, () -> {
             try {
@@ -2612,6 +2526,49 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         AtomicBoolean failed = new AtomicBoolean();
         runIfUnclaimed(messageId, () -> failed.set(sessionMessageService.failGeneratingAssistantMessage(messageId)));
         return failed.get();
+    }
+
+    /**
+     * 生成任务是否仍在队列中排队：消费组游标（已投递的最大编号）之后的未消费任务里有该消息
+     *
+     * 只读取游标之后的一小批，不扫描整个队列：
+     * 1. 队列不存在：任务已无法被取到，不算排队
+     * 2. 消费组不存在：worker 重建消费组后从头消费，从队列开头读取
+     * 3. 未消费的任务超过一批、没有读到该消息：可能排在更后面，保守按排队处理，延后到积压消化后再判定丢失
+     * 已投递给 worker（含取走后异常退出、等待认领）、已被裁剪的任务不算排队，仍按原有的丢失、超时判定收尾
+     *
+     * @param messageId 助手消息编号
+     * @return 是否仍在排队
+     */
+    private boolean isTaskQueued(Long messageId) {
+        RStream<String, String> taskStream = getTaskStream();
+        if (!taskStream.isExists()) {
+            return false;
+        }
+        // 1. 消费组游标：之后的任务尚未投递给任何 worker；消费组不存在时从头读取
+        StreamMessageId cursor = new StreamMessageId(0, 0);
+        for (StreamGroup group : taskStream.listGroups()) {
+            if (RedisKeyConstants.SESSION_TASK_GROUP.equals(group.getName())) {
+                cursor = group.getLastDeliveredId();
+                break;
+            }
+        }
+        // 2. 读取游标之后的一小批：range 包含起点，多读一条以跳过游标本身；游标条目已被裁剪时从其后第一条开始
+        Map<StreamMessageId, Map<String, String>> records = taskStream.range(QUEUED_CHECK_BATCH_SIZE + 1,
+                cursor, StreamMessageId.MAX);
+        String messageIdValue = String.valueOf(messageId);
+        int count = 0;
+        for (Map.Entry<StreamMessageId, Map<String, String>> record : records.entrySet()) {
+            if (record.getKey().equals(cursor)) {
+                continue;
+            }
+            if (messageIdValue.equals(record.getValue().get(FIELD_MESSAGE_ID))) {
+                return true;
+            }
+            count++;
+        }
+        // 3. 积压超过一批：没读到不代表不在队列中，延后判定
+        return count >= QUEUED_CHECK_BATCH_SIZE;
     }
 
     /**
@@ -2701,9 +2658,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 续接时执行用户已允许的工具：暂停时随分块保存在上一条助手消息的确认上，结果写回该确认，由上下文视图按原 tool call 回放给模型
      *
-     * 1. 只执行一次：执行前先写入开始执行的时间；已写入时（重复投递、接管）不再执行，没有保存结果的按「结果未知」回放
-     * 2. 经工具包装执行：与模型发起的调用一样经过 Hook、展示与次数上限，确认闸门按已允许放行，执行过程登记在本条续接消息里
-     * 3. 工具失败时把错误说明作为结果；生成被停止时抛出，按停止收尾
+     * 1. 只执行一次：先在短事务内认领（锁行重读，核验续接占位、原 tool call、执行权后登记开始执行的时间），提交之后才执行；
+     *    认领不到时（重复投递、接管、并发的执行方已认领）不再执行，没有保存结果的按「结果未知」回放，不自动重跑
+     * 2. 执行的目标与入参取自认领时锁内重读的确认，即用户允许的原 tool call；经工具包装执行，与模型发起的调用一样经过 Hook、
+     *    展示与次数上限，确认闸门按已允许放行，Hook 改写入参时不执行，执行过程登记在本条续接消息里
+     * 3. 工具失败时把错误说明作为结果；生成被停止时抛出，按停止收尾。失去执行权的旧执行方不写回结果
      *
      * @param context             运行上下文
      * @param messageId           续接的助手消息编号
@@ -2711,25 +2670,33 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param originalUserMessage 本轮的原提问，可为空
      * @param toolCallbacks       已包装的工具
      * @param toolContext         工具上下文
+     * @param lock                执行锁
+     * @param workerThreadId      worker 线程编号，用于校验执行锁归属
      */
     private void executeApprovedTool(RunContext context, Long messageId, Long sessionId,
                                      AiSessionMessageDO originalUserMessage, List<AiToolCallback> toolCallbacks,
-                                     AiToolContext toolContext) {
+                                     AiToolContext toolContext, RLock lock, long workerThreadId) {
         // 1.1 找到本次续接对应的确认：原提问之后的最后一条消息，确认已允许、记录的续接占位是本条、还没执行
         if (originalUserMessage == null) {
             return;
         }
         AiSessionMessageDO message = CollUtil.getLast(sessionMessageService.getNormalSessionMessageList(
                 sessionId, originalUserMessage.getId(), messageId));
-        AiSessionMessageDO.Ask ask = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
-        if (!AiAskQuestionUtils.isConfirm(ask) || !Boolean.TRUE.equals(ask.getApproved())
-                || ObjUtil.notEqual(ask.getContinuationMessageId(), messageId) || ask.getExecuteTime() != null) {
+        AiSessionMessageDO.Ask candidate = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
+        if (!AiAskQuestionUtils.isConfirm(candidate) || !Boolean.TRUE.equals(candidate.getApproved())
+                || ObjUtil.notEqual(candidate.getContinuationMessageId(), messageId) || candidate.getExecuteTime() != null) {
             return;
         }
-        // 1.2 先登记开始执行：没有写入（消息状态已变化）时不执行
-        ask.setExecuteTime(System.currentTimeMillis());
-        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
-            log.warn("[executeApprovedTool][助手消息({}) 登记工具({}) 开始执行失败，不再执行]", message.getId(), ask.getToolName());
+        // 1.2 认领：短事务内锁行重读并登记开始执行，提交之后才执行；认领前已停止、失去执行权时抛出，不登记
+        AiSessionMessageDO.Ask ask = sessionMessageService.claimApprovedToolCall(message.getId(), messageId, sessionId,
+                candidate.getToolCallId(), () -> {
+                    synchronized (context) {
+                        context.checkActive();
+                        checkTaskLock(lock, workerThreadId);
+                    }
+                });
+        if (ask == null) {
+            log.warn("[executeApprovedTool][助手消息({}) 工具({}) 没有认领到，不再执行]", message.getId(), candidate.getToolName());
             return;
         }
 
@@ -2741,6 +2708,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             output = StrUtil.format(TOOL_CONFIRM_UNAVAILABLE_RESULT, ask.getToolName());
         } else {
             toolContext.getApprovedToolName().set(ask.getToolName());
+            // 请求确认的时间：执行目标（Agent 绑定、MCP 配置）在这之后有变化时，工具不执行，见 AiMcpToolProvider
+            toolContext.getApprovedConfirmTime().set(getConfirmStartTime(message.getParts()));
             try {
                 output = StrUtil.nullToEmpty(callback.call(StrUtil.blankToDefault(ask.getArguments(), "{}")));
             } catch (AiToolExecutionException e) {
@@ -2755,14 +2724,27 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                         AiCommonUtils.getErrorMessage(e));
             } finally {
                 toolContext.getApprovedToolName().set(null);
+                toolContext.getApprovedConfirmTime().set(null);
             }
         }
 
-        // 3. 保存结果：续接与之后的历史回放都按它还原，不重复执行
-        ask.setResult(AiAskQuestionUtils.buildConfirmResult(output));
-        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
+        // 3. 保存结果：续接与之后的历史回放都按它还原，不重复执行。工具已执行，停止不影响保存；失去执行权时不写回
+        if (!sessionMessageService.updateApprovedToolCallResult(message.getId(), ask.getToolCallId(), ask.getExecuteTime(),
+                AiAskQuestionUtils.buildConfirmResult(output), () -> checkTaskLock(lock, workerThreadId))) {
             log.warn("[executeApprovedTool][助手消息({}) 保存工具({}) 结果失败]", message.getId(), ask.getToolName());
         }
+    }
+
+    /**
+     * 获得工具调用确认登记「待确认」的时间：确认所在 tool 分块的开始时间
+     *
+     * @param parts 确认所在助手消息的分块
+     * @return 毫秒时间戳；找不到时为空
+     */
+    private static Long getConfirmStartTime(List<AiSessionMessageDO.Part> parts) {
+        AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> item.getToolCall() != null
+                && AiAskQuestionUtils.isConfirm(item.getToolCall().getAsk()));
+        return part != null ? part.getToolCall().getStartTime() : null;
     }
 
     /**

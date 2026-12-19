@@ -15,7 +15,7 @@ public class CrmFollowUpRecordSaveReqVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "28800")
     private Long id;
 
-    @Schema(description = "数据类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "数据类型，参见 CrmBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "数据类型不能为空")
     private Integer bizType;
 
@@ -23,7 +23,7 @@ public class CrmFollowUpRecordSaveReqVO {
     @NotNull(message = "数据编号不能为空")
     private Long bizId;
 
-    @Schema(description = "跟进类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "跟进类型，参见 crm_follow_up_type 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "跟进类型不能为空")
     private Integer type;
 

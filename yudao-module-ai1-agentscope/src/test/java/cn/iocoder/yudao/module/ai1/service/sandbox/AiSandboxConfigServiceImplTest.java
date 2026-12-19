@@ -257,9 +257,11 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
             sshClient.verifyNoInteractions();
 
             // 调用：用表单里的密码连接；不访问 Docker，探测目录随后删除
+            sshClient.when(() -> AiSandboxSshClient.test(any())).thenReturn("Windows（PowerShell）");
             AiSandboxConfigTestRespVO respVO = sandboxConfigService.testSandboxConfig(buildRemoteReqVO("form-pwd").setId(id));
-            // 断言
+            // 断言：提示中带自动判断出的远端系统
             assertTrue(respVO.getSuccess(), respVO.getMessage());
+            assertTrue(respVO.getMessage().contains("192.168.1.10:22（Windows（PowerShell））连接成功"), respVO.getMessage());
             sshClient.verify(() -> AiSandboxSshClient.test(argThat(backendConfig -> "form-pwd".equals(backendConfig.getPassword())
                     && "192.168.1.10".equals(backendConfig.getHost()) && backendConfig.getPort() == 22)));
             verifyNoInteractions(dockerClient);

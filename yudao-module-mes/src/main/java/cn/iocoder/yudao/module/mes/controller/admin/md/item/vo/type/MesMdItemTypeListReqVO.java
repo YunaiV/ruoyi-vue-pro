@@ -10,7 +10,7 @@ public class MesMdItemTypeListReqVO {
     @Schema(description = "分类名称", example = "原材料")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

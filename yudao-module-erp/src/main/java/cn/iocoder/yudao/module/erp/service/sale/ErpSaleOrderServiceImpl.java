@@ -203,7 +203,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             saleOrderItemMapper.insertBatch(diffList.get(0));
         }
         if (CollUtil.isNotEmpty(diffList.get(1))) {
-            saleOrderItemMapper.updateBatch(diffList.get(1));
+            // 单价、税率可不填，清空后要把单价、金额、税额一起写成 null，避免明细保留旧值
+            diffList.get(1).forEach(saleOrderItemMapper::updateForSave);
         }
         if (CollUtil.isNotEmpty(diffList.get(2))) {
             saleOrderItemMapper.deleteByIds(convertList(diffList.get(2), ErpSaleOrderItemDO::getId));
@@ -264,15 +265,21 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         saleOrders.forEach(saleOrder -> {
             // 2.1 删除订单
             saleOrderMapper.deleteById(saleOrder.getId());
             // 2.2 删除订单项
-            saleOrderItemMapper.deleteByOrderId(saleOrder.getId());
+            saleOrderItemMapper.deleteListByOrderId(saleOrder.getId());
         });
     }
 
+    /**
+     * 校验销售订单存在
+     *
+     * @param id 编号
+     * @return 销售订单
+     */
     private ErpSaleOrderDO validateSaleOrderExists(Long id) {
         ErpSaleOrderDO saleOrder = saleOrderMapper.selectById(id);
         if (saleOrder == null) {
@@ -299,8 +306,6 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     public PageResult<ErpSaleOrderDO> getSaleOrderPage(ErpSaleOrderPageReqVO pageReqVO) {
         return saleOrderMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 订单项 ====================
 
     @Override
     public List<ErpSaleOrderItemDO> getSaleOrderItemListByOrderId(Long orderId) {

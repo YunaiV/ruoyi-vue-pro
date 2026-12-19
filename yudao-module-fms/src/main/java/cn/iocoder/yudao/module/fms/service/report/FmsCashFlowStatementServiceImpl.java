@@ -591,6 +591,7 @@ public class FmsCashFlowStatementServiceImpl implements FmsCashFlowStatementServ
      * @param currentBalanceMap 本期资产负债行次到报表项目的 Map
      * @param yearBalanceMap 本年资产负债行次到报表项目的 Map
      * @param adjustmentMap 辅助数据行次到项目的 Map
+     * @param reportMap 行次到期间报表快照的 Map，快照已保存人工调整金额时不覆盖
      */
     private void reconcileCashFlow(List<FmsReportItemRespVO> result,
             Map<Integer, FmsReportItemRespVO> lineMap,

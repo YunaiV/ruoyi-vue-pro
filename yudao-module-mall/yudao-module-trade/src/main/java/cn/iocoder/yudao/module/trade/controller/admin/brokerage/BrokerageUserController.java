@@ -49,17 +49,17 @@ public class BrokerageUserController {
     private MemberUserApi memberUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建分销用户")
+    @Operation(summary = "新增分销用户")
     @PreAuthorize("@ss.hasPermission('trade:brokerage-user:create')")
     public CommonResult<Long> createBrokerageUser(@Valid @RequestBody BrokerageUserCreateReqVO createReqVO) {
         return success(brokerageUserService.createBrokerageUser(createReqVO));
     }
 
     @PutMapping("/update-bind-user")
-    @Operation(summary = "修改推广员")
+    @Operation(summary = "更新推广员")
     @PreAuthorize("@ss.hasPermission('trade:brokerage-user:update-bind-user')")
     public CommonResult<Boolean> updateBindUser(@Valid @RequestBody BrokerageUserUpdateBrokerageUserReqVO updateReqVO) {
-        brokerageUserService.updateBrokerageUserId(updateReqVO.getId(), updateReqVO.getBindUserId());
+        brokerageUserService.updateBrokerageUserBindUserId(updateReqVO.getId(), updateReqVO.getBindUserId());
         return success(true);
     }
 
@@ -67,12 +67,12 @@ public class BrokerageUserController {
     @Operation(summary = "清除推广员")
     @PreAuthorize("@ss.hasPermission('trade:brokerage-user:clear-bind-user')")
     public CommonResult<Boolean> clearBindUser(@Valid @RequestBody BrokerageUserClearBrokerageUserReqVO updateReqVO) {
-        brokerageUserService.updateBrokerageUserId(updateReqVO.getId(), null);
+        brokerageUserService.updateBrokerageUserBindUserId(updateReqVO.getId(), null);
         return success(true);
     }
 
     @PutMapping("/update-brokerage-enable")
-    @Operation(summary = "修改推广资格")
+    @Operation(summary = "更新推广资格")
     @PreAuthorize("@ss.hasPermission('trade:brokerage-user:update-brokerage-enable')")
     public CommonResult<Boolean> updateBrokerageEnabled(@Valid @RequestBody BrokerageUserUpdateBrokerageEnabledReqVO updateReqVO) {
         brokerageUserService.updateBrokerageUserEnabled(updateReqVO.getId(), updateReqVO.getEnabled());
@@ -80,7 +80,7 @@ public class BrokerageUserController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得分销用户")
+    @Operation(summary = "查询分销用户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('trade:brokerage-user:query')")
     public CommonResult<BrokerageUserRespVO> getBrokerageUser(@RequestParam("id") Long id) {
@@ -91,11 +91,11 @@ public class BrokerageUserController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得分销用户分页")
+    @Operation(summary = "查询分销用户分页")
     @PreAuthorize("@ss.hasPermission('trade:brokerage-user:query')")
-    public CommonResult<PageResult<BrokerageUserRespVO>> getBrokerageUserPage(@Valid BrokerageUserPageReqVO pageVO) {
+    public CommonResult<PageResult<BrokerageUserRespVO>> getBrokerageUserPage(@Valid BrokerageUserPageReqVO pageReqVO) {
         // 分页查询
-        PageResult<BrokerageUserDO> pageResult = brokerageUserService.getBrokerageUserPage(pageVO);
+        PageResult<BrokerageUserDO> pageResult = brokerageUserService.getBrokerageUserPage(pageReqVO);
 
         // 查询用户信息
         Set<Long> userIds = convertSet(pageResult.getList(), BrokerageUserDO::getId);

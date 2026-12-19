@@ -30,9 +30,9 @@ public interface CombinationRecordService {
      * 如果校验失败，则抛出业务异常
      *
      * @param userId     用户编号
-     * @param activityId 活动编号
+     * @param activityId 拼团活动编号
      * @param headId     团长编号
-     * @param skuId      sku 编号
+     * @param skuId      SKU 编号
      * @param count      数量
      * @return 拼团信息
      */
@@ -40,15 +40,15 @@ public interface CombinationRecordService {
                                                                                     Long skuId, Integer count);
 
     /**
-     * 创建拼团记录
+     * 新增拼团记录
      *
      * @param reqDTO 创建信息
-     * @return 团信息
+     * @return 拼团记录
      */
     CombinationRecordDO createCombinationRecord(CombinationRecordCreateReqDTO reqDTO);
 
     /**
-     * 获得拼团记录
+     * 查询指定用户、指定订单的拼团记录
      *
      * @param userId  用户编号
      * @param orderId 订单编号
@@ -62,33 +62,33 @@ public interface CombinationRecordService {
      * 如果校验失败，则抛出业务异常
      *
      * @param userId     用户编号
-     * @param activityId 活动编号
+     * @param activityId 拼团活动编号
      * @param headId     团长编号
-     * @param skuId      sku 编号
+     * @param skuId      SKU 编号
      * @param count      数量
      * @return 拼团信息
      */
     CombinationValidateJoinRespDTO validateJoinCombination(Long userId, Long activityId, Long headId, Long skuId, Integer count);
 
     /**
-     * 获取拼团记录数
+     * 查询拼团记录数量
      *
-     * @param status       状态-允许为空
-     * @param virtualGroup 是否虚拟成团-允许为空
+     * @param status       拼团状态，允许为空
+     * @param virtualGroup 是否虚拟成团，允许为空
      * @param headId       团长编号，允许空。目的 headId 设置为 {@link CombinationRecordDO#HEAD_ID_GROUP} 时，可以设置
      * @return 记录数
      */
     Long getCombinationRecordCount(@Nullable Integer status, @Nullable Boolean virtualGroup, Long headId);
 
     /**
-     * 查询用户拼团记录（DISTINCT 去重），也就是说查询会员表中的用户有多少人参与过拼团活动每个人只统计一次
+     * 查询参与过拼团的用户数量（按用户去重，每个用户只统计一次）
      *
      * @return 参加过拼团的用户数
      */
     Long getCombinationUserCount();
 
     /**
-     * 获取最近的 count 条拼团记录
+     * 查询最近的 count 条拼团记录
      *
      * @param count 限制数量
      * @return 拼团记录列表
@@ -96,17 +96,17 @@ public interface CombinationRecordService {
     List<CombinationRecordDO> getLatestCombinationRecordList(int count);
 
     /**
-     * 获得最近 n 条拼团记录（团长发起的）
+     * 查询最近 n 条拼团记录（团长发起的）
      *
      * @param activityId 拼团活动编号
-     * @param status     状态
+     * @param status     拼团状态
      * @param count      数量
      * @return 拼团记录列表
      */
     List<CombinationRecordDO> getHeadCombinationRecordList(Long activityId, Integer status, Integer count);
 
     /**
-     * 获取指定编号的拼团记录
+     * 查询拼团记录
      *
      * @param id 拼团记录编号
      * @return 拼团记录
@@ -114,7 +114,7 @@ public interface CombinationRecordService {
     CombinationRecordDO getCombinationRecord(Long id);
 
     /**
-     * 获取指定团长编号的拼团记录
+     * 查询指定团长的团员拼团记录列表（不包含团长）
      *
      * @param headId 团长编号
      * @return 拼团记录列表
@@ -122,17 +122,17 @@ public interface CombinationRecordService {
     List<CombinationRecordDO> getCombinationRecordListByHeadId(Long headId);
 
     /**
-     * 获得指定编号的拼团记录列表
+     * 按编号查询拼团记录列表
      *
-     * @param ids 记录编号集合
+     * @param ids 编号数组
      * @return 拼团记录列表
      */
     List<CombinationRecordDO> getCombinationRecordList(Collection<Long> ids);
 
     /**
-     * 获得指定编号的拼团记录 Map
+     * 查询指定编号的拼团记录 Map
      *
-     * @param ids 记录编号集合
+     * @param ids 编号数组
      * @return 拼团记录 Map
      */
     default Map<Long, CombinationRecordDO> getCombinationRecordMap(Collection<Long> ids) {
@@ -140,20 +140,20 @@ public interface CombinationRecordService {
     }
 
     /**
-     * 获取拼团记录分页数据
+     * 【管理员】查询拼团记录分页
      *
-     * @param pageVO 分页请求
-     * @return 拼团记录分页数据
+     * @param pageReqVO 分页查询
+     * @return 拼团记录分页
      */
-    PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordReqPageVO pageVO);
+    PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordReqPageVO pageReqVO);
 
     /**
-     * 【拼团活动】获得拼团记录数量 Map
+     * 查询指定拼团活动的参与用户数量 Map（按用户去重）
      *
-     * @param activityIds 活动记录编号数组
+     * @param activityIds 拼团活动编号数组
      * @param status      拼团状态，允许空
      * @param headId      团长编号，允许空。目的 headId 设置为 {@link CombinationRecordDO#HEAD_ID_GROUP} 时，可以设置
-     * @return 拼团记录数量 Map
+     * @return 参与用户数量 Map
      */
     Map<Long, Integer> getCombinationRecordCountMapByActivityIds(Collection<Long> activityIds,
                                                               @Nullable Integer status,
@@ -167,11 +167,11 @@ public interface CombinationRecordService {
     KeyValue<Integer, Integer> expireCombinationRecord();
 
     /**
-     * 获得拼团记录分页数据
+     * 【会员】查询拼团记录分页
      *
      * @param userId 用户编号
-     * @param pageReqVO 分页请求
-     * @return 拼团记录分页数据
+     * @param pageReqVO 分页查询
+     * @return 拼团记录分页
      */
     PageResult<CombinationRecordDO> getCombinationRecordPage(Long userId, AppCombinationRecordPageReqVO pageReqVO);
 

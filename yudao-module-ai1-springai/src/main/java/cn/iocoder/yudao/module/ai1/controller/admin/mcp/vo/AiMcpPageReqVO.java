@@ -15,7 +15,7 @@ public class AiMcpPageReqVO extends PageParam {
     @Schema(description = "名称，模糊匹配", example = "天气")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "是否公开", example = "true")

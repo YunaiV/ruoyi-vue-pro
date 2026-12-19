@@ -1132,7 +1132,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
      * 跨租户、同编码、列表与元数据的投影、数据集登记往返也在这里测：原来单独的 AjReportMapperTest 已删除，
      * 其中 Service 用例没覆盖到的部分改从 Service 入口验证（编码唯一、删除后重建、版本号、类型条件、下载计数在外层已有用例）
      */
-    // TODO DONE @AI：mapper 不写单测；AjReportMapperTest 已删除，有意义的覆盖迁到这里，经 AjReportService 验证
+    // Mapper 不单独写单测，有意义的覆盖经 AjReportService 验证
     @Nested
     @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
     @Import({AjReportServiceImpl.class, AjShareServiceImpl.class, AjShareAccessServiceImplTest.TenantPluginConfig.class})

@@ -32,7 +32,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "用户 APP - 拼团活动")
+@Tag(name = "用户 APP - 拼团记录")
 @RestController
 @RequestMapping("/promotion/combination-record")
 @Validated
@@ -42,7 +42,7 @@ public class AppCombinationRecordController {
     private CombinationRecordService combinationRecordService;
 
     @GetMapping("/get-summary")
-    @Operation(summary = "获得拼团记录的概要信息", description = "用于小程序首页")
+    @Operation(summary = "查询拼团记录概要", description = "用于小程序首页")
     @PermitAll
     public CommonResult<AppCombinationRecordSummaryRespVO> getCombinationRecordSummary() {
         AppCombinationRecordSummaryRespVO summary = new AppCombinationRecordSummaryRespVO();
@@ -63,10 +63,10 @@ public class AppCombinationRecordController {
     }
 
     @GetMapping("/get-head-list")
-    @Operation(summary = "获得最近 n 条拼团记录（团长发起的）")
+    @Operation(summary = "查询最近 n 条拼团记录（团长发起的）")
     @Parameters({
             @Parameter(name = "activityId", description = "拼团活动编号"),
-            @Parameter(name = "status", description = "拼团状态"), // 对应 CombinationRecordStatusEnum 枚举
+            @Parameter(name = "status", description = "拼团状态，参见 CombinationRecordStatusEnum 枚举"),
             @Parameter(name = "count", description = "数量")
     })
     @PermitAll
@@ -79,7 +79,7 @@ public class AppCombinationRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得我的拼团记录分页")
+    @Operation(summary = "查询我的拼团记录分页")
     public CommonResult<PageResult<AppCombinationRecordRespVO>> getCombinationRecordPage(
             @Valid AppCombinationRecordPageReqVO pageReqVO) {
         PageResult<CombinationRecordDO> pageResult = combinationRecordService.getCombinationRecordPage(
@@ -88,7 +88,7 @@ public class AppCombinationRecordController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得拼团记录明细")
+    @Operation(summary = "查询拼团记录详情")
     @Parameter(name = "id", description = "拼团记录编号", required = true, example = "1024")
     @PermitAll
     public CommonResult<AppCombinationRecordDetailRespVO> getCombinationRecordDetail(@RequestParam("id") Long id) {

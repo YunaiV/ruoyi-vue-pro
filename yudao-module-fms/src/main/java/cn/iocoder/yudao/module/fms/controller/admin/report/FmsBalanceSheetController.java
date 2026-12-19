@@ -38,14 +38,14 @@ public class FmsBalanceSheetController {
     private FmsBalanceSheetService balanceSheetService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得资产负债表")
+    @Operation(summary = "查询资产负债表")
     @PreAuthorize("@ss.hasPermission('fms:report:balance-sheet:query')")
     public CommonResult<List<FmsBalanceSheetRowRespVO>> getBalanceSheet(@Valid FmsReportListReqVO listReqVO) {
         return success(balanceSheetService.getBalanceSheet(listReqVO, getLoginUserId()));
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出资产负债表")
+    @Operation(summary = "导出资产负债表 Excel")
     @PreAuthorize("@ss.hasPermission('fms:report:balance-sheet:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
     public void exportBalanceSheet(@Valid FmsReportListReqVO listReqVO,

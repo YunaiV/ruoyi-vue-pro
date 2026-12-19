@@ -28,8 +28,14 @@ public enum IotDataSinkTypeEnum implements ArrayValuable<Integer> {
     RABBITMQ(31, "RabbitMQ"),
     KAFKA(32, "Kafka");
 
+    /**
+     * 类型
+     */
     private final Integer type;
 
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(IotDataSinkTypeEnum::getType).toArray(Integer[]::new);

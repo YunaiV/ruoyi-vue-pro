@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesMdWorkshopService {
 
     /**
-     * 创建车间
+     * 新增车间
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesMdWorkshopService {
     void deleteWorkshop(Long id);
 
     /**
-     * 获得车间
+     * 查询车间
      *
      * @param id 编号
      * @return 车间
@@ -50,7 +50,7 @@ public interface MesMdWorkshopService {
     MesMdWorkshopDO getWorkshop(Long id);
 
     /**
-     * 获得车间分页
+     * 查询车间分页
      *
      * @param pageReqVO 分页查询
      * @return 车间分页
@@ -58,7 +58,7 @@ public interface MesMdWorkshopService {
     PageResult<MesMdWorkshopDO> getWorkshopPage(MesMdWorkshopPageReqVO pageReqVO);
 
     /**
-     * 获得车间列表
+     * 按编号查询车间列表
      *
      * @param ids 编号列表
      * @return 车间列表
@@ -66,7 +66,7 @@ public interface MesMdWorkshopService {
     List<MesMdWorkshopDO> getWorkshopList(Collection<Long> ids);
 
     /**
-     * 获得车间 Map
+     * 查询指定编号的车间 Map
      *
      * @param ids 编号列表
      * @return 车间 Map
@@ -76,7 +76,7 @@ public interface MesMdWorkshopService {
     }
 
     /**
-     * 获得指定状态的车间列表
+     * 查询指定状态的车间列表
      *
      * @param status 状态
      * @return 车间列表

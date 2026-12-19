@@ -20,9 +20,9 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVICE_TOKEN_EXPIRED;
 
 /**
- * IoT 设备 Token Service 实现类：调用远程的 device http 接口，进行设备 Token 生成、解析等逻辑
+ * IoT 设备 Token Service 实现类：基于网关配置的密钥，在本地签发、校验设备的 JWT Token
  *
- * 注意：目前仅 HTTP 协议使用
+ * 注意：目前 HTTP、CoAP、UDP 协议使用
  *
  * @author 芋道源码
  */

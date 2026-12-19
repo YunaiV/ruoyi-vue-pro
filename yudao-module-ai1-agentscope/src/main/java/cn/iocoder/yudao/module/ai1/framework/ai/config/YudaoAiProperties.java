@@ -428,6 +428,19 @@ public class YudaoAiProperties {
         @NotNull(message = "定时任务补偿分钟数不能为空")
         @Min(value = 1, message = "定时任务补偿分钟数不能小于 1")
         private Integer misfireWindowMinutes = 5;
+        /**
+         * 执行线程数：同时执行的定时任务上限。执行期间线程一直等待 Agent 回复、工作流运行结束，
+         * 使用独立的线程池，不占用公共的 @Async 线程池
+         */
+        @NotNull(message = "定时任务执行线程数不能为空")
+        @Min(value = 1, message = "定时任务执行线程数不能小于 1")
+        private Integer executeThreadCount = 8;
+        /**
+         * 执行排队数：执行线程都在执行时，最多排队等待的执行数；超过时本次执行回写为失败，不阻塞调度
+         */
+        @NotNull(message = "定时任务执行排队数不能为空")
+        @Min(value = 1, message = "定时任务执行排队数不能小于 1")
+        private Integer executeQueueCapacity = 100;
 
     }
 

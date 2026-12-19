@@ -17,7 +17,7 @@ public class UserUpdateStatusReqVO {
     @NotNull(message = "用户编号不能为空")
     private Long id;
 
-    @Schema(description = "状态，见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     @InEnum(value = CommonStatusEnum.class, message = "修改状态必须是 {value}")
     @InDict(type = DictTypeConstants.COMMON_STATUS)

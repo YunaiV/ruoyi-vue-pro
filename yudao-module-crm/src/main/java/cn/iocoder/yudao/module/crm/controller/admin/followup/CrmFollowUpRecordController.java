@@ -58,7 +58,7 @@ public class CrmFollowUpRecordController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建跟进记录")
+    @Operation(summary = "新增跟进记录")
     public CommonResult<Long> createFollowUpRecord(@Valid @RequestBody CrmFollowUpRecordSaveReqVO createReqVO) {
         return success(followUpRecordService.createFollowUpRecord(createReqVO));
     }
@@ -72,7 +72,7 @@ public class CrmFollowUpRecordController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得跟进记录")
+    @Operation(summary = "查询跟进记录")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<CrmFollowUpRecordRespVO> getFollowUpRecord(@RequestParam("id") Long id) {
         CrmFollowUpRecordDO followUpRecord = followUpRecordService.getFollowUpRecord(id);
@@ -87,7 +87,7 @@ public class CrmFollowUpRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得跟进记录分页")
+    @Operation(summary = "查询跟进记录分页")
     public CommonResult<PageResult<CrmFollowUpRecordRespVO>> getFollowUpRecordPage(@Valid CrmFollowUpRecordPageReqVO pageReqVO) {
         PageResult<CrmFollowUpRecordDO> pageResult = followUpRecordService.getFollowUpRecordPage(pageReqVO);
         // 1.1 查询联系人和商机

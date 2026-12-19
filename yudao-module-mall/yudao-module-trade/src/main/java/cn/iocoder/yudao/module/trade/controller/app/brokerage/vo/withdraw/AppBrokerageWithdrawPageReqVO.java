@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-@Schema(description = "应用 App - 分销提现分页 Request VO")
+@Schema(description = "用户 App - 分销提现分页 Request VO")
 @Data
 public class AppBrokerageWithdrawPageReqVO extends PageParam {
 

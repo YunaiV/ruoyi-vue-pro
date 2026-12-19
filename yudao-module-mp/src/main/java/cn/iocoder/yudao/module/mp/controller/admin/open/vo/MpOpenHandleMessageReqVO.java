@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.mp.controller.admin.open.vo;
 
-
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 

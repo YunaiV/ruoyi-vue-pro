@@ -48,7 +48,7 @@ public class AiOcrController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/model-list")
-    @Operation(summary = "获得可用的文字识别模型列表", description = "模型、API 密钥均启用，且平台支持文字识别；不返回密钥")
+    @Operation(summary = "查询可用的文字识别模型列表", description = "模型、API 密钥均启用，且平台支持文字识别；不返回密钥")
     public CommonResult<List<AiModelRespVO>> getOcrModelList() {
         return success(convertList(modelService.getOcrModelList(), model -> new AiModelRespVO()
                 .setId(model.getId()).setName(model.getName()).setModel(model.getModel())
@@ -64,14 +64,19 @@ public class AiOcrController {
     }
 
     @GetMapping("/my-page")
+<<<<<<< HEAD
     @Operation(summary = "获得【我的】识别记录分页")
     public CommonResult<PageResult<AiOcrRespVO>> getOcrMyPage(@Valid PageParam pageReqVO) {
+=======
+    @Operation(summary = "查询【我的】识别记录分页")
+    public CommonResult<PageResult<AiOcrRespVO>> getOcrMyPage(@Validated PageParam pageReqVO) {
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
         PageResult<AiOcrDO> pageResult = ocrService.getOcrMyPage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiOcrRespVO.class));
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获得【我的】识别记录")
+    @Operation(summary = "查询【我的】识别记录")
     @Parameter(name = "id", required = true, description = "编号", example = "1024")
     public CommonResult<AiOcrRespVO> getOcrMy(@RequestParam("id") Long id) {
         AiOcrDO ocr = ocrService.getOcrMy(id, getLoginUserId());
@@ -89,7 +94,7 @@ public class AiOcrController {
     // ================ 图片识别管理 ================
 
     @GetMapping("/page")
-    @Operation(summary = "获得识别记录分页")
+    @Operation(summary = "查询识别记录分页")
     @PreAuthorize("@ss.hasPermission('ai1:ocr:query')")
     public CommonResult<PageResult<AiOcrRespVO>> getOcrPage(@Valid AiOcrPageReqVO pageReqVO) {
         PageResult<AiOcrDO> pageResult = ocrService.getOcrPage(pageReqVO);
@@ -97,7 +102,7 @@ public class AiOcrController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得识别记录")
+    @Operation(summary = "查询识别记录")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:ocr:query')")
     public CommonResult<AiOcrRespVO> getOcr(@RequestParam("id") Long id) {

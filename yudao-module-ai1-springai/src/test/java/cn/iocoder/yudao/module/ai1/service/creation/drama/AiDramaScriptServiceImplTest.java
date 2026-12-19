@@ -281,7 +281,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     public void testAnalyzeAssetListMy_skipExisting() {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         mockScript();
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(
                 Collections.singletonList(new AiDramaCharacterDO().setId(1L).setName("林夏")));
         mockChat("{\"characters\":[{\"name\":\"林夏\"},{\"name\":\"老周\",\"description\":\"列车长\"}],"
                 + "\"locations\":[{\"name\":\"车厢\"}],\"props\":[{\"title\":\"怀表\"},{\"title\":\" \"}]}");
@@ -305,7 +305,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateStoryboardListMy_running() {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         mockScript();
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Collections.singletonList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Collections.singletonList(
                 new AiDramaStoryboardDO().setId(1L).setScriptId(SCRIPT_ID).setVideoStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus())));
 
         assertServiceException(() -> scriptService.generateStoryboardListMy(USER_ID, chatReqVO()), DRAMA_TASK_RUNNING);
@@ -316,15 +316,15 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateStoryboardListMy_success() {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         mockScript();
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaCharacterDO().setId(1L).setName("林夏"), new AiDramaCharacterDO().setId(2L).setName("老周")));
         when(assetService.getAppearanceListByCharacterIds(any())).thenReturn(Arrays.asList(
                 new AiDramaCharacterAppearanceDO().setId(11L).setCharacterId(1L).setAppearanceIndex(0),
                 new AiDramaCharacterAppearanceDO().setId(12L).setCharacterId(1L).setAppearanceIndex(1),
                 new AiDramaCharacterAppearanceDO().setId(21L).setCharacterId(2L).setAppearanceIndex(0)));
-        when(assetService.getLocationList(PROJECT_ID)).thenReturn(
+        when(assetService.getLocationListByProjectId(PROJECT_ID)).thenReturn(
                 Collections.singletonList(new AiDramaLocationDO().setId(31L).setName("车厢")));
-        when(assetService.getPropList(PROJECT_ID)).thenReturn(
+        when(assetService.getPropListByProjectId(PROJECT_ID)).thenReturn(
                 Collections.singletonList(new AiDramaVisualAssetDO().setId(41L).setTitle("怀表")));
         ChatModel chatModel = mockChat("```json\n[{\"sceneNo\":1,\"title\":\"进站\",\"duration\":6,\"videoPrompt\":\"列车进站\","
                 + "\"dialogues\":[{\"character\":\"林夏\",\"line\":\"最后一班了\"},{\"character\":\"\",\"line\":\"夜深了\"}],"
@@ -379,8 +379,13 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateStoryboardDetailMy_actingNotes() {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         mockScript();
+<<<<<<< HEAD
         // 准备：当前剧本 2 个镜头，另有其它剧本版本的镜头
         when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
+=======
+        // mock 方法：当前剧本 2 个镜头，另有其它剧本版本的镜头
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
                 new AiDramaStoryboardDO().setId(1L).setScriptId(SCRIPT_ID).setSceneNo(1),
                 new AiDramaStoryboardDO().setId(9L).setScriptId(999L).setSceneNo(1),
                 new AiDramaStoryboardDO().setId(2L).setScriptId(SCRIPT_ID).setSceneNo(2)));
@@ -406,7 +411,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateStoryboardDetailMy_framePlan() {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         mockScript();
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Collections.singletonList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Collections.singletonList(
                 new AiDramaStoryboardDO().setId(1L).setScriptId(SCRIPT_ID).setSceneNo(1)
                         .setContinuity(new AiDramaStoryboardDO.Continuity().setKeyframeDirective("人物居中"))));
         mockChat("[{\"panelNumber\":1,\"imagePrompt\":\"林夏站在车门边\",\"frameFocus\":\"车票\"}]");
@@ -426,7 +431,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateStoryboardDetailMy_missingPanel() {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         mockScript();
-        when(storyboardService.getStoryboardList(PROJECT_ID)).thenReturn(Arrays.asList(
+        when(storyboardService.getStoryboardListByProjectId(PROJECT_ID)).thenReturn(Arrays.asList(
                 new AiDramaStoryboardDO().setId(1L).setScriptId(SCRIPT_ID).setSceneNo(1),
                 new AiDramaStoryboardDO().setId(2L).setScriptId(SCRIPT_ID).setSceneNo(2)));
         mockChat("[{\"panelNumber\":1,\"colorTone\":\"冷蓝\"}]");
@@ -829,7 +834,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         when(scriptMapper.selectLatestByProjectId(PROJECT_ID)).thenReturn(new AiDramaScriptDO().setId(1L).setProjectId(PROJECT_ID)
                 .setContent("第一场 车厢\n林夏上车。\n第二场 站台\n林夏下车，额头流血。"));
-        when(assetService.getCharacterList(PROJECT_ID)).thenReturn(ImmutableList.of(new AiDramaCharacterDO().setId(1L).setName("林夏")));
+        when(assetService.getCharacterListByProjectId(PROJECT_ID)).thenReturn(ImmutableList.of(new AiDramaCharacterDO().setId(1L).setName("林夏")));
         when(assetService.getAppearanceListByCharacterIds(any())).thenReturn(Arrays.asList(
                 appearance(11L, 0, null, "白衬衫").setCharacterId(1L), appearance(12L, 1, "受伤", "额头缠着纱布").setCharacterId(1L)));
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(chatModelDO(AiPlatformEnum.OPENAI, "gpt-4o"));

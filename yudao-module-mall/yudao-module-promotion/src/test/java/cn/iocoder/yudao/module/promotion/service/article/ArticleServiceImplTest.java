@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.article;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticlePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.article.ArticleMapper;
 import org.junit.jupiter.api.Disabled;
@@ -40,15 +39,16 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateArticle_success() {
         // 准备参数
-        ArticleCreateReqVO reqVO = randomPojo(ArticleCreateReqVO.class);
+        ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class, o -> o.setId(Long.MAX_VALUE)); // 创建时传入的编号应被忽略
 
         // 调用
         Long articleId = articleService.createArticle(reqVO);
         // 断言
         assertNotNull(articleId);
+        assertNotEquals(reqVO.getId(), articleId);
         // 校验记录的属性是否正确
         ArticleDO article = articleMapper.selectById(articleId);
-        assertPojoEquals(reqVO, article);
+        assertPojoEquals(reqVO, article, "id");
     }
 
     @Test
@@ -57,7 +57,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         ArticleDO dbArticle = randomPojo(ArticleDO.class);
         articleMapper.insert(dbArticle);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        ArticleUpdateReqVO reqVO = randomPojo(ArticleUpdateReqVO.class, o -> {
+        ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class, o -> {
             o.setId(dbArticle.getId()); // 设置更新的 ID
         });
 
@@ -71,9 +71,9 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateArticle_notExists() {
         // 准备参数
-        ArticleUpdateReqVO reqVO = randomPojo(ArticleUpdateReqVO.class);
+        ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> articleService.updateArticle(reqVO), ARTICLE_NOT_EXISTS);
     }
 
@@ -96,7 +96,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> articleService.deleteArticle(id), ARTICLE_NOT_EXISTS);
     }
 

@@ -127,6 +127,320 @@ public class YudaoAiProperties {
     private Knowledge knowledge = new Knowledge();
 
     /**
+<<<<<<< HEAD
+=======
+     * 工作流运行
+     */
+    @Valid
+    private Workflow workflow = new Workflow();
+
+    /**
+     * 定时任务
+     */
+    @Valid
+    private Automation automation = new Automation();
+
+    /**
+     * 工作流运行的配置
+     *
+     * 每个运行中的工作流占用一个运行线程，直到结束；有超时的节点在节点线程中执行与判定，并行分支在本运行的分支线程中执行。
+     * 各项默认 0，表示不限；配置为正数时，运行、并行分支超出的按提交顺序（FIFO）排队等待，节点线程满时节点直接失败
+     */
+    @Data
+    public static class Workflow {
+
+        /**
+         * 单实例同时执行的运行数（多实例部署时为每个实例的数量）
+         *
+         * 0 表示不限；配置为正数时，超出的运行按提交顺序排队，排队时间计入运行最长时长。对照：Dify 的 APP_MAX_ACTIVE_REQUESTS（按应用限制活跃请求）；
+         * n8n 的 N8N_CONCURRENCY_PRODUCTION_LIMIT（仅限生产执行），或队列模式 worker 的 --concurrency
+         */
+        @NotNull(message = "工作流运行并发数不能为空")
+        @Min(value = 0, message = "工作流运行并发数不能为负数，0 表示不限")
+        private Integer workerCount = 0;
+        /**
+         * 单实例同时执行的节点线程数：大模型、知识检索等有超时的节点在节点线程中执行
+         *
+         * 0 表示不限；配置为正数时不排队，节点线程已满则该节点直接失败（“节点线程已满”）。
+         * 对照：Dify 的 MAX_SUBMIT_COUNT（近似，为并行节点线程池的提交上限）；
+         * n8n 没有直接同口径的参数
+         */
+        @NotNull(message = "工作流节点线程数不能为空")
+        @Min(value = 0, message = "工作流节点线程数不能为负数，0 表示不限")
+        private Integer nodeThreadMax = 0;
+        /**
+         * 单个运行内同时执行的并行分支数
+         *
+         * 0 表示不限。对照：Dify 的 GRAPH_ENGINE_MAX_WORKERS（每个图引擎的 worker 数）；n8n 没有直接同口径的参数
+         */
+        @NotNull(message = "工作流并行分支并发数不能为空")
+        @Min(value = 0, message = "工作流并行分支并发数不能为负数，0 表示不限")
+        private Integer branchConcurrency = 0;
+        /**
+         * 单次运行的最长执行时长，从运行开始时间起算（含排队），超出时运行失败；也用于判定执行实例中断后残留的运行
+         *
+         * 0 表示不限：不计算截止时间，也不按时长判定残留运行。对照：Dify 的 WORKFLOW_MAX_EXECUTION_TIME；
+         * n8n 的 EXECUTIONS_TIMEOUT（-1 表示无超时）
+         */
+        @NotNull(message = "工作流运行最长时长不能为空")
+        private Duration runTimeout = Duration.ZERO;
+
+        /**
+         * JS 代码节点的执行限制
+         */
+        @Valid
+        private Code code = new Code();
+        /**
+         * HTTP 请求节点的执行限制
+         */
+        @Valid
+        private Http http = new Http();
+        /**
+         * 联网搜索节点的默认值
+         */
+        @Valid
+        private Search search = new Search();
+        /**
+         * 人工确认节点的默认值
+         */
+        @Valid
+        private Confirm confirm = new Confirm();
+        /**
+         * 生图节点的默认值
+         */
+        @Valid
+        private Image image = new Image();
+        /**
+         * 语音合成节点的执行设置
+         */
+        @Valid
+        private Speech speech = new Speech();
+        /**
+         * 生成视频节点的执行设置
+         */
+        @Valid
+        private Video video = new Video();
+        /**
+         * 生成音乐节点的执行设置
+         */
+        @Valid
+        private Music music = new Music();
+
+        @AssertTrue(message = "工作流运行最长时长不能为负数，0 表示不限")
+        public boolean isRunTimeoutValid() {
+            return runTimeout == null || !runTimeout.isNegative();
+        }
+
+        /**
+         * HTTP 请求节点的执行限制。对照：Dify 的 HTTP_REQUEST_NODE_MAX_TEXT_SIZE
+         */
+        @Data
+        public static class Http {
+
+            /**
+             * 响应体的最大字节数：超出时节点失败，不读取剩余内容
+             */
+            @NotNull(message = "HTTP 请求节点响应体最大字节数不能为空")
+            @Min(value = 1, message = "HTTP 请求节点响应体最大字节数不能小于 1")
+            private Integer maxResponseBytes = 1024 * 1024;
+
+        }
+
+        /**
+         * 联网搜索节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Search {
+
+            /**
+             * 默认超时秒数；节点可配置的上限为 30 秒
+             */
+            @NotNull(message = "联网搜索节点默认超时秒数不能为空")
+            @Min(value = 1, message = "联网搜索节点默认超时秒数不能小于 1")
+            @Max(value = 30, message = "联网搜索节点默认超时秒数不能大于 30")
+            private Integer timeoutSeconds = 15;
+            /**
+             * 默认结果条数；节点可配置的上限为 10 条
+             */
+            @NotNull(message = "联网搜索节点默认结果条数不能为空")
+            @Min(value = 1, message = "联网搜索节点默认结果条数不能小于 1")
+            @Max(value = 10, message = "联网搜索节点默认结果条数不能大于 10")
+            private Integer count = 5;
+
+        }
+
+        /**
+         * 人工确认节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Confirm {
+
+            /**
+             * 默认超时小时数；节点可配置的上限为 720 小时
+             */
+            @NotNull(message = "人工确认节点默认超时小时数不能为空")
+            @Min(value = 1, message = "人工确认节点默认超时小时数不能小于 1")
+            @Max(value = 720, message = "人工确认节点默认超时小时数不能大于 720")
+            private Integer timeoutHours = 72;
+
+        }
+
+        /**
+         * 生图节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Image {
+
+            /**
+             * 默认超时秒数；节点可配置的上限为 600 秒
+             */
+            @NotNull(message = "生图节点默认超时秒数不能为空")
+            @Min(value = 1, message = "生图节点默认超时秒数不能小于 1")
+            @Max(value = 600, message = "生图节点默认超时秒数不能大于 600")
+            private Integer timeoutSeconds = 300;
+            /**
+             * 查询生图结果的间隔
+             */
+            @NotNull(message = "生图节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(3);
+
+            @AssertTrue(message = "生图节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 语音合成节点的执行设置：提交后在节点线程中等待结果；结果由语音的合成线程产生，腾讯云长文本由每次查询时按任务编号同步
+         */
+        @Data
+        public static class Speech {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "语音合成节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "语音合成节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 生成视频节点的执行设置：提交后在节点线程中等待结果；结果由视频的同步任务（AiVideoSyncJob）查询、转存
+         */
+        @Data
+        public static class Video {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "生成视频节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "生成视频节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 生成音乐节点的执行设置：提交后在节点线程中等待结果；结果由音乐的同步任务（AiMusicSyncJob）查询、拆分、转存
+         */
+        @Data
+        public static class Music {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "生成音乐节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "生成音乐节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * JS 代码节点（Rhino）的执行限制。对照：Dify 的 CODE_MAX_STRING_LENGTH、CODE_MAX_DEPTH 等代码执行限制
+         */
+        @Data
+        public static class Code {
+
+            /**
+             * 默认超时秒数：节点未配置 timeoutSeconds 时使用；节点可配置的上限仍为 5 秒
+             */
+            @NotNull(message = "JS 代码节点默认超时秒数不能为空")
+            @Min(value = 1, message = "JS 代码节点默认超时秒数不能小于 1")
+            private Integer timeoutSeconds = 5;
+            /**
+             * 单次执行的解释器指令上限（含正则回溯）
+             */
+            @NotNull(message = "JS 代码节点指令上限不能为空")
+            @Min(value = 1, message = "JS 代码节点指令上限不能小于 1")
+            private Long maxInstructions = 50_000_000L;
+            /**
+             * 解释器最大栈深（递归深度）
+             */
+            @NotNull(message = "JS 代码节点最大栈深不能为空")
+            @Min(value = 1, message = "JS 代码节点最大栈深不能小于 1")
+            private Integer maxStackDepth = 64;
+            /**
+             * main 返回值序列化为 JSON 后的最大字符数
+             */
+            @NotNull(message = "JS 代码节点返回值最大长度不能为空")
+            @Min(value = 1, message = "JS 代码节点返回值最大长度不能小于 1")
+            private Integer maxResultLength = 65536;
+
+        }
+
+    }
+
+    /**
+     * 定时任务的配置
+     */
+    @Data
+    public static class Automation {
+
+        /**
+         * 单次执行的超时分钟数：工作流运行、Agent 回复超过该时长仍没有结束时停止，记为失败。
+         * 执行中的记录超过「超时 + 5 分钟余量」仍没有回写（实例重启等原因），收尾为失败，不再阻止下一次执行
+         */
+        @NotNull(message = "定时任务执行超时分钟数不能为空")
+        @Min(value = 1, message = "定时任务执行超时分钟数不能小于 1")
+        private Integer executeTimeoutMinutes = 30;
+        /**
+         * 错过触发的补偿分钟数：调度 Job 停止、宕机后恢复时，只补触发这段时间内错过的触发点，更早的不再补。
+         * 不能小于调度 Job 的执行间隔，否则两次扫描之间的触发点会漏掉
+         */
+        @NotNull(message = "定时任务补偿分钟数不能为空")
+        @Min(value = 1, message = "定时任务补偿分钟数不能小于 1")
+        private Integer misfireWindowMinutes = 5;
+        /**
+         * 执行线程数：同时执行的定时任务上限。执行期间线程一直等待 Agent 回复、工作流运行结束，
+         * 使用独立的线程池，不占用公共的 @Async 线程池
+         */
+        @NotNull(message = "定时任务执行线程数不能为空")
+        @Min(value = 1, message = "定时任务执行线程数不能小于 1")
+        private Integer executeThreadCount = 8;
+        /**
+         * 执行排队数：执行线程都在执行时，最多排队等待的执行数；超过时本次执行回写为失败，不阻塞调度
+         */
+        @NotNull(message = "定时任务执行排队数不能为空")
+        @Min(value = 1, message = "定时任务执行排队数不能小于 1")
+        private Integer executeQueueCapacity = 100;
+
+    }
+
+    /**
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
      * 提供对话能力的提供方
      */
     @Data

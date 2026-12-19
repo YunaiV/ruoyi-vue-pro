@@ -37,10 +37,10 @@ public interface ProductSpuMapper extends BaseMapperX<ProductSpuDO> {
     ProductSpuDO selectByIdIncludeDeleted(@Param("id") Long id);
 
     /**
-     * 获取商品 SPU 分页列表数据
+     * 查询商品 SPU 分页，提供给管理后台使用
      *
      * @param reqVO 分页请求参数
-     * @return 商品 SPU 分页列表数据
+     * @return 商品 SPU 分页
      */
     default PageResult<ProductSpuDO> selectPage(ProductSpuPageReqVO reqVO) {
         Integer tabType = reqVO.getTabType();
@@ -69,7 +69,7 @@ public interface ProductSpuMapper extends BaseMapperX<ProductSpuDO> {
     }
 
     /**
-     * 获得商品 SPU 分页，提供给用户 App 使用
+     * 查询商品 SPU 分页，提供给用户 App 使用
      */
     default PageResult<ProductSpuDO> selectPage(AppProductSpuPageReqVO pageReqVO, Set<Long> categoryIds) {
         LambdaQueryWrapperX<ProductSpuDO> query = new LambdaQueryWrapperX<ProductSpuDO>()

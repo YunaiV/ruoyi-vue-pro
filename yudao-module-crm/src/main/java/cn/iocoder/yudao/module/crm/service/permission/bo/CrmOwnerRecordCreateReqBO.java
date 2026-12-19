@@ -15,6 +15,8 @@ public class CrmOwnerRecordCreateReqBO {
 
     /**
      * CRM 业务类型
+     *
+     * 枚举 {@link CrmBizTypeEnum}
      */
     @NotNull(message = "CRM 业务类型不能为空")
     @InEnum(CrmBizTypeEnum.class)
@@ -27,12 +29,12 @@ public class CrmOwnerRecordCreateReqBO {
     private Long bizId;
 
     /**
-     * 变更前负责人
+     * 变更前负责人的用户编号；为空表示变更前没有负责人
      */
     private Long preOwnerUserId;
 
     /**
-     * 变更后负责人
+     * 变更后负责人的用户编号；为空表示变更后没有负责人
      */
     private Long postOwnerUserId;
 

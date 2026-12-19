@@ -154,6 +154,11 @@ public class ErpProductServiceImpl implements ErpProductService {
         return list;
     }
 
+    /**
+     * 校验产品存在
+     *
+     * @param id 编号
+     */
     private void validateProductExists(Long id) {
         if (productMapper.selectById(id) == null) {
             throw exception(PRODUCT_NOT_EXISTS);

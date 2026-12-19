@@ -14,14 +14,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 砍价记录 service 接口
+ * 砍价记录 Service 接口
  *
  * @author HUIHUI
  */
 public interface BargainRecordService {
 
     /**
-     * 【会员】创建砍价记录（参与参加活动）
+     * 【会员】新增砍价记录（参与砍价活动）
      *
      * @param userId 用户编号
      * @param reqVO 创建信息
@@ -66,7 +66,7 @@ public interface BargainRecordService {
     void updateBargainRecordOrderId(Long id, Long orderId);
 
     /**
-     * 获得砍价记录
+     * 查询砍价记录
      *
      * @param id 砍价记录编号
      * @return 砍价记录
@@ -74,25 +74,25 @@ public interface BargainRecordService {
     BargainRecordDO getBargainRecord(Long id);
 
     /**
-     * 获得用户在当前砍价活动中的最后一条砍价记录
+     * 查询用户在指定砍价活动中的最后一条砍价记录
      *
      * @param userId 用户编号
-     * @param activityId 砍价记录编号
+     * @param activityId 砍价活动编号
      * @return 砍价记录
      */
     BargainRecordDO getLastBargainRecord(Long userId, Long activityId);
 
     /**
-     * 获得砍价人数 Map
+     * 查询指定砍价活动的砍价人数 Map
      *
-     * @param activityIds 活动编号
+     * @param activityIds 砍价活动编号数组
      * @param status 砍价记录状态
      * @return 砍价人数 Map
      */
     Map<Long, Integer> getBargainRecordUserCountMap(Collection<Long> activityIds, @Nullable Integer status);
 
     /**
-     * 获得砍价人数
+     * 查询指定状态的砍价人数
      *
      * @param status 砍价记录状态
      * @return 砍价人数
@@ -100,7 +100,7 @@ public interface BargainRecordService {
     Integer getBargainRecordUserCount(Integer status);
 
     /**
-     * 获得砍价人数
+     * 查询指定砍价活动、指定状态的砍价人数
      *
      * @param activityId 砍价活动编号
      * @param status 砍价记录状态
@@ -109,7 +109,7 @@ public interface BargainRecordService {
     Integer getBargainRecordUserCount(Long activityId, Integer status);
 
     /**
-     * 【管理员】获得砍价记录分页
+     * 【管理员】查询砍价记录分页
      *
      * @param pageReqVO 分页查询
      * @return 砍价记录分页
@@ -117,7 +117,7 @@ public interface BargainRecordService {
     PageResult<BargainRecordDO> getBargainRecordPage(BargainRecordPageReqVO pageReqVO);
 
     /**
-     * 【会员】获得砍价记录分页
+     * 【会员】查询砍价记录分页
      *
      * @param userId 用户编号
      * @param pageParam 分页查询
@@ -126,7 +126,7 @@ public interface BargainRecordService {
     PageResult<BargainRecordDO> getBargainRecordPage(Long userId, PageParam pageParam);
 
     /**
-     * 获得砍价记录列表
+     * 查询指定状态的砍价记录列表
      *
      * @param status 砍价记录状态
      * @param count 条数

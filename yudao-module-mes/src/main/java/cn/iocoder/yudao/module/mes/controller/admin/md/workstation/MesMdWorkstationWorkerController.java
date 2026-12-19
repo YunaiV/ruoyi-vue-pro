@@ -39,7 +39,7 @@ public class MesMdWorkstationWorkerController {
     private PostApi postApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建人力资源")
+    @Operation(summary = "新增人力资源")
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:update')")
     public CommonResult<Long> createWorkstationWorker(@Valid @RequestBody MesMdWorkstationWorkerSaveReqVO createReqVO) {
         return success(workstationWorkerService.createWorkstationWorker(createReqVO));
@@ -63,7 +63,7 @@ public class MesMdWorkstationWorkerController {
     }
 
     @GetMapping("/list-by-workstation")
-    @Operation(summary = "获得人力资源列表")
+    @Operation(summary = "查询人力资源列表")
     @Parameter(name = "workstationId", description = "工作站编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:query')")
     public CommonResult<List<MesMdWorkstationWorkerRespVO>> getWorkstationWorkerList(
@@ -72,7 +72,7 @@ public class MesMdWorkstationWorkerController {
         return success(buildWorkstationWorkerRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesMdWorkstationWorkerRespVO> buildWorkstationWorkerRespVOList(List<MesMdWorkstationWorkerDO> list) {
         if (CollUtil.isEmpty(list)) {

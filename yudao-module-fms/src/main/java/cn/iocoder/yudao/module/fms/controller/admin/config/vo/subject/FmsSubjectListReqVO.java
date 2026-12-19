@@ -19,7 +19,7 @@ public class FmsSubjectListReqVO {
     @NotNull(message = "账套编号不能为空")
     private Long accountSetId;
 
-    @Schema(description = "科目类型", example = "1")
+    @Schema(description = "科目类型，参见 FmsSubjectTypeEnum 枚举", example = "1")
     @InEnum(FmsSubjectTypeEnum.class)
     private Integer type;
 

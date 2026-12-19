@@ -20,11 +20,11 @@ public class IotDevicePageReqVO extends PageParam {
     @Schema(description = "产品编号", example = "26202")
     private Long productId;
 
-    @Schema(description = "设备类型", example = "1")
+    @Schema(description = "设备类型，参见 IotProductDeviceTypeEnum 枚举", example = "1")
     @InEnum(IotProductDeviceTypeEnum.class)
     private Integer deviceType;
 
-    @Schema(description = "设备状态", example = "1")
+    @Schema(description = "设备状态，参见 IotDeviceStateEnum 枚举", example = "1")
     @InEnum(IotDeviceStateEnum.class)
     private Integer status;
 

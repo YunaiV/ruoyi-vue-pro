@@ -32,7 +32,7 @@ public interface TradeOrderHandler {
     default void afterOrderCreate(TradeOrderDO order, List<TradeOrderItemDO> orderItems) {}
 
     /**
-     * 支付订单后
+     * 订单支付后
      *
      * @param order 订单
      * @param orderItems 订单项

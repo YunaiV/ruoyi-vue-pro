@@ -39,7 +39,7 @@ public class IotDevicePropertyTDengineDAO implements IotDevicePropertyDAO {
     /**
      * 物模型的数据类型，与 TDengine 数据类型的映射关系
      *
-     * @see <a href="https://docs.taosdata.com/reference/taos-sql/data-type/">TDEngine 数据类型</a>
+     * @see <a href="https://docs.taosdata.com/reference/taos-sql/data-type/">TDengine 数据类型</a>
      */
     private static final Map<String, String> TYPE_MAPPING = MapUtil.<String, String>builder()
             .put(IotDataSpecsDataTypeEnum.INT.getDataType(), TDengineTableField.TYPE_INT)
@@ -89,6 +89,12 @@ public class IotDevicePropertyTDengineDAO implements IotDevicePropertyDAO {
         devicePropertyMapper.alterProductPropertySTable(productId, oldFields, newFields);
     }
 
+    /**
+     * 构建产品属性超级表的字段：按物模型的数据类型映射为 TDengine 数据类型；TEXT 使用物模型定义的长度，STRUCT、ARRAY 使用 JSON 长度上限
+     *
+     * @param thingModels 属性类物模型列表
+     * @return 字段列表
+     */
     private List<TDengineTableField> buildTableFieldList(List<IotThingModelDO> thingModels) {
         return convertList(thingModels, thingModel -> {
             TDengineTableField field = new TDengineTableField(
@@ -130,6 +136,9 @@ public class IotDevicePropertyTDengineDAO implements IotDevicePropertyDAO {
         }
     }
 
+    /**
+     * 判断异常是否为“表不存在”：按 TDengine 返回的错误消息识别
+     */
     private static boolean isTableNotExists(Exception exception) {
         return StrUtil.contains(exception.getMessage(), "Table does not exist");
     }

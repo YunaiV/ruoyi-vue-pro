@@ -16,17 +16,17 @@ public class BrokerageRecordPageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "25973")
     private Long userId;
 
-    @Schema(description = "业务类型", example = "1")
+    @Schema(description = "业务类型，参见 BrokerageRecordBizTypeEnum 枚举", example = "1")
     private Integer bizType;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 BrokerageRecordStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
-    @Schema(description = "用户类型", example = "1")
+    @Schema(description = "来源用户等级", example = "1")
     private Integer sourceUserLevel;
 
 }

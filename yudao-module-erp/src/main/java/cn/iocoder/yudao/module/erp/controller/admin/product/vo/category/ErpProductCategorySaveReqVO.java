@@ -29,7 +29,7 @@ public class ErpProductCategorySaveReqVO {
     @NotNull(message = "分类排序不能为空")
     private Integer sort;
 
-    @Schema(description = "开启状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "开启状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "开启状态不能为空")
     private Integer status;
 

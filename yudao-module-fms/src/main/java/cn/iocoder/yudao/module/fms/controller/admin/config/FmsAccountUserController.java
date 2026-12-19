@@ -47,7 +47,7 @@ public class FmsAccountUserController {
     private DeptApi deptApi;
 
     @GetMapping("/list")
-    @Operation(summary = "获得账套用户列表")
+    @Operation(summary = "查询账套用户列表")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:account-set:authorize')")
     public CommonResult<List<FmsAccountUserRespVO>> getAccountUserList(
@@ -74,7 +74,7 @@ public class FmsAccountUserController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<FmsAccountUserRespVO> buildAccountUserRespVOList(List<FmsAccountUserDO> accountUsers) {
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(

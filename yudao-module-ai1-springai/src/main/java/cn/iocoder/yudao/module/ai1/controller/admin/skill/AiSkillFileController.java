@@ -38,7 +38,7 @@ public class AiSkillFileController {
     private SecurityFrameworkService securityFrameworkService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得技能文件列表", description = "平铺返回技能下的全部节点（包含文件内容）")
+    @Operation(summary = "查询技能文件列表", description = "平铺返回技能下的全部节点（包含文件内容）")
     @Parameter(name = "skillId", description = "技能编号", required = true, example = "1")
     public CommonResult<List<AiSkillFileRespVO>> getSkillFileList(@RequestParam("skillId") Long skillId) {
         validateSkillReadable(skillId);
@@ -47,7 +47,7 @@ public class AiSkillFileController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得技能文件", description = "包含文件内容")
+    @Operation(summary = "查询技能文件", description = "包含文件内容")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiSkillFileRespVO> getSkillFile(@RequestParam("id") Long id) {
         AiSkillFileDO skillFile = skillFileService.getSkillFile(id);
@@ -59,7 +59,7 @@ public class AiSkillFileController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建技能目录或文件")
+    @Operation(summary = "新增技能目录或文件")
     @PreAuthorize("@ss.hasPermission('ai1:skill:update')")
     public CommonResult<Long> createSkillFile(@Valid @RequestBody AiSkillFileCreateReqVO createReqVO) {
         validateSkillEditable(createReqVO.getSkillId());
@@ -85,7 +85,7 @@ public class AiSkillFileController {
     }
 
     @PutMapping("/update-content")
-    @Operation(summary = "保存技能文件内容", description = "保存 SKILL.md 时校验头信息；头信息的 description 不回写技能简介")
+    @Operation(summary = "更新技能文件内容", description = "保存 SKILL.md 时校验头信息；头信息的 description 不回写技能简介")
     @PreAuthorize("@ss.hasPermission('ai1:skill:update')")
     public CommonResult<Boolean> updateSkillFileContent(@Valid @RequestBody AiSkillFileContentReqVO contentReqVO) {
         validateSkillFileEditable(contentReqVO.getId());

@@ -37,7 +37,7 @@ public class MesQcIndicatorController {
     private MesQcIndicatorService indicatorService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建质检指标")
+    @Operation(summary = "新增质检指标")
     @PreAuthorize("@ss.hasPermission('mes:qc-indicator:create')")
     public CommonResult<Long> createIndicator(@Valid @RequestBody MesQcIndicatorSaveReqVO createReqVO) {
         return success(indicatorService.createIndicator(createReqVO));
@@ -61,7 +61,7 @@ public class MesQcIndicatorController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得质检指标")
+    @Operation(summary = "查询质检指标")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:qc-indicator:query')")
     public CommonResult<MesQcIndicatorRespVO> getIndicator(@RequestParam("id") Long id) {
@@ -70,7 +70,7 @@ public class MesQcIndicatorController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得质检指标分页")
+    @Operation(summary = "查询质检指标分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-indicator:query')")
     public CommonResult<PageResult<MesQcIndicatorRespVO>> getIndicatorPage(@Valid MesQcIndicatorPageReqVO pageReqVO) {
         PageResult<MesQcIndicatorDO> pageResult = indicatorService.getIndicatorPage(pageReqVO);

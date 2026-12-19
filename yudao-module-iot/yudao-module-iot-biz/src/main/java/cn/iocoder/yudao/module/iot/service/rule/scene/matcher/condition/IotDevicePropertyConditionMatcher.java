@@ -31,8 +31,8 @@ public class IotDevicePropertyConditionMatcher implements IotSceneRuleConditionM
         }
 
         // 1.2 修复条件匹配中忽略了产品和设备的一致性验证，2025.05.25 by panda
-        if (IotSceneRuleMatcherHelper.productAndDeviceNotMatched(message, condition.getProductId(),condition.getDeviceId())){
-            IotSceneRuleMatcherHelper.logConditionMatchFailure(message,condition,"条件匹配器中产品或设备不匹配");
+        if (IotSceneRuleMatcherHelper.isProductAndDeviceNotMatched(message, condition.getProductId(), condition.getDeviceId())) {
+            IotSceneRuleMatcherHelper.logConditionMatchFailure(message, condition, "条件匹配器中产品或设备不匹配");
             return false;
         }
 

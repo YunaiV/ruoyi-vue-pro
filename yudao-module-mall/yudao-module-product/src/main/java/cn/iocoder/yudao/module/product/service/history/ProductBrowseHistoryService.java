@@ -15,7 +15,7 @@ import java.util.Collection;
 public interface ProductBrowseHistoryService {
 
     /**
-     * 创建商品浏览记录
+     * 新增商品浏览记录
      *
      * @param userId 用户编号
      * @param spuId  SPU 编号
@@ -24,15 +24,15 @@ public interface ProductBrowseHistoryService {
     void createBrowseHistory(Long userId, Long spuId);
 
     /**
-     * 隐藏用户商品浏览记录
+     * 隐藏用户的商品浏览记录，即把 userDeleted 标记为 true
      *
      * @param userId 用户编号
-     * @param spuId  SPU 编号
+     * @param spuIds SPU 编号数组，为空时隐藏该用户的全部浏览记录
      */
-    void hideUserBrowseHistory(Long userId, Collection<Long> spuId);
+    void updateBrowseHistoryListUserDeleted(Long userId, Collection<Long> spuIds);
 
     /**
-     * 获得商品浏览记录分页
+     * 查询商品浏览记录分页
      *
      * @param pageReqVO 分页查询
      * @return 商品浏览记录分页

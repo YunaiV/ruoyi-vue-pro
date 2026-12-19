@@ -59,7 +59,7 @@ public class CrmReceivablePlanDO extends BaseDO {
      */
     private LocalDateTime returnTime;
     /**
-     * 计划回款类型
+     * 计划回款方式
      *
      * 枚举 {@link CrmReceivableReturnTypeEnum}
      */

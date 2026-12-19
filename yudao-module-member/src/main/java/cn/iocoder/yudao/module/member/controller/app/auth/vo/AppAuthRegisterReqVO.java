@@ -7,11 +7,11 @@ import javax.validation.constraints.Pattern;
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;
 
-@Schema(description = "用户 APP - 手机号注册 Request VO")
+@Schema(description = "用户 App - 手机号注册 Request VO")
 @Data
 public class AppAuthRegisterReqVO {
 
-    @Schema(description = "手机号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "手机号", requiredMode = Schema.RequiredMode.REQUIRED, example = "15601691300")
     @NotBlank(message = "手机号不能为空")
     @Mobile
     private String mobile;
@@ -22,11 +22,11 @@ public class AppAuthRegisterReqVO {
     @Pattern(regexp = "^[0-9]+$", message = "手机验证码必须都是数字")
     private String code;
 
-    @Schema(description = "昵称")
+    @Schema(description = "昵称", example = "芋艿")
     @Length(max = 30, message = "昵称长度不能超过 30 个字符")
     private String nickname;
 
-    @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED, example = "buzhidao")
     @NotBlank(message = "密码不能为空")
     @Length(min = 4, max = 16, message = "密码长度为 4-16 位")
     private String password;

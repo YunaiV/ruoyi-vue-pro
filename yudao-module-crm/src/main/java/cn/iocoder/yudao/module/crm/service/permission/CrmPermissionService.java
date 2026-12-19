@@ -13,32 +13,32 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * crm 数据权限 Service 接口
+ * CRM 数据权限 Service 接口
  *
  * @author HUIHUI
  */
 public interface CrmPermissionService {
 
     /**
-     * 创建数据权限
+     * 新增数据权限，可同时新增至该客户下的联系人、商机、合同
      *
-     * @param reqVO  创建信息
-     * @param userId 用户编号
+     * @param reqVO  新增信息
+     * @param userId 操作人的用户编号
      */
     void createPermission(CrmPermissionSaveReqVO reqVO, Long userId);
 
     /**
-     * 创建数据权限
+     * 新增数据权限
      *
-     * @param createReqBO 创建信息
+     * @param createReqBO 新增信息
      * @return 编号
      */
     Long createPermission(@Valid CrmPermissionCreateReqBO createReqBO);
 
     /**
-     * 批量创建数据权限
+     * 批量新增数据权限
      *
-     * @param createReqBOs 创建信息
+     * @param createReqBOs 新增信息数组
      */
     void createPermissionList(@Valid List<CrmPermissionCreateReqBO> createReqBOs);
 
@@ -50,14 +50,14 @@ public interface CrmPermissionService {
     void updatePermission(CrmPermissionUpdateReqVO updateReqVO);
 
     /**
-     * 数据权限转移
+     * 转移数据权限的负责人
      *
-     * @param transferReqBO 数据权限转移请求
+     * @param transferReqBO 转移信息
      */
     void transferPermission(@Valid CrmPermissionTransferReqBO transferReqBO);
 
     /**
-     * 删除数据权限，通过 数据类型 x 某个数据 x 权限级别
+     * 删除指定数据、指定权限级别的数据权限
      *
      * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
      * @param bizId   数据编号，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
@@ -66,7 +66,7 @@ public interface CrmPermissionService {
     void deletePermissionByBizAndLevel(Integer bizType, Long bizId, Integer level);
 
     /**
-     * 删除数据权限，通过 数据类型 x 某个数据
+     * 删除指定数据的数据权限
      *
      * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
      * @param bizId   数据编号，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
@@ -76,54 +76,56 @@ public interface CrmPermissionService {
     /**
      * 批量删除数据权限
      *
-     * @param ids    权限编号
-     * @param userId 用户编号
+     * @param ids    数据权限编号数组
+     * @param userId 操作人的用户编号
      */
     void deletePermissionList(Collection<Long> ids, Long userId);
 
     /**
-     * 删除指定用户数据权限
+     * 删除自己的数据权限
      *
-     * @param id     权限编号
-     * @param userId 用户编号
+     * @param id     数据权限编号
+     * @param userId 用户编号，即数据权限所属的用户
      */
     void deleteSelfPermission(Long id, Long userId);
 
     /**
-     * 获取数据权限列表，通过 数据类型 x 某个数据
+     * 查询指定数据的数据权限列表
      *
      * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
      * @param bizId   数据编号，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
-     * @return Crm 数据权限列表
+     * @return 数据权限列表
      */
     List<CrmPermissionDO> getPermissionListByBiz(Integer bizType, Long bizId);
 
     /**
-     * 获取数据权限列表，通过 数据类型 x 某个数据
+     * 查询指定数据编号数组的数据权限列表
      *
      * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
-     * @param bizIds  数据编号，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
-     * @return Crm 数据权限列表
+     * @param bizIds  数据编号数组，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
+     * @return 数据权限列表
      */
     List<CrmPermissionDO> getPermissionListByBiz(Integer bizType, Collection<Long> bizIds);
 
     /**
-     * 获取用户参与的模块数据列表
+     * 查询指定用户在指定数据类型下的数据权限列表
      *
-     * @param bizType 模块类型
+     * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
      * @param userId  用户编号
-     * @return 模块数据列表
+     * @return 数据权限列表
      */
     List<CrmPermissionDO> getPermissionListByBizTypeAndUserId(Integer bizType, Long userId);
 
     /**
-     * 校验是否有指定数据的操作权限
+     * 判断用户在指定数据上是否拥有指定级别的数据权限
+     *
+     * 级别按相等匹配，不会向下兼容，例如负责人不等于读写权限
      *
      * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
      * @param bizId   数据编号，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
      * @param userId  用户编号
      * @param level   权限级别
-     * @return 是否有权限
+     * @return 是否拥有
      */
     boolean hasPermission(Integer bizType, Long bizId, Long userId, CrmPermissionLevelEnum level);
 

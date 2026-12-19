@@ -19,7 +19,7 @@ import java.util.List;
 public interface AiImageService {
 
     /**
-     * 获取【我的】绘图分页
+     * 查询【我的】绘图分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页条件
@@ -28,7 +28,7 @@ public interface AiImageService {
     PageResult<AiImageDO> getImagePageMy(Long userId, PageParam pageReqVO);
 
     /**
-     * 获取公开的绘图分页：只有公开且已完成的绘图
+     * 查询公开的绘图分页：只有公开且已完成的绘图
      *
      * @param pageReqVO 分页条件
      * @return 绘图分页
@@ -36,7 +36,7 @@ public interface AiImageService {
     PageResult<AiImageDO> getImagePagePublic(AiImagePublicPageReqVO pageReqVO);
 
     /**
-     * 获得绘图记录
+     * 查询绘图记录
      *
      * @param id 绘画编号
      * @return 绘画记录
@@ -44,7 +44,7 @@ public interface AiImageService {
     AiImageDO getImage(Long id);
 
     /**
-     * 获得公开的绘图记录：不存在、未公开、未完成时，抛出“作品不存在”
+     * 查询公开的绘图记录：不存在、未公开、未完成时，抛出“作品不存在”
      *
      * @param id 绘画编号
      * @return 绘画记录
@@ -52,7 +52,7 @@ public interface AiImageService {
     AiImageDO getImagePublic(Long id);
 
     /**
-     * 获得绘图列表
+     * 按编号查询绘图列表
      *
      * @param ids 绘图编号数组
      * @return 绘图列表
@@ -60,7 +60,7 @@ public interface AiImageService {
     List<AiImageDO> getImageList(List<Long> ids);
 
     /**
-     * 获得派生的绘图列表：按钮动作、局部重绘生成的子任务
+     * 查询派生的绘图列表：按钮动作、局部重绘生成的子任务
      *
      * @param parentId 来源绘图编号
      * @return 绘图列表
@@ -94,7 +94,7 @@ public interface AiImageService {
     String optimizePrompt(Long userId, AiImageOptimizePromptReqVO reqVO);
 
     /**
-     * 获得绘画分页
+     * 查询绘画分页
      *
      * @param pageReqVO 分页查询
      * @return 绘画分页

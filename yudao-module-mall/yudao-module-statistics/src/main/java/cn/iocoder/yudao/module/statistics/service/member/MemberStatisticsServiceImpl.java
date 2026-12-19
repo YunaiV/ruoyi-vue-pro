@@ -94,6 +94,13 @@ public class MemberStatisticsServiceImpl implements MemberStatisticsService {
         return new DataComparisonRespVO<>(vo, reference);
     }
 
+    /**
+     * 查询指定时间范围的会员分析数据：注册、活跃、充值的会员数量
+     *
+     * @param beginTime 起始时间
+     * @param endTime   截止时间
+     * @return 会员分析数据
+     */
     private MemberAnalyseDataRespVO getMemberAnalyseData(LocalDateTime beginTime, LocalDateTime endTime) {
         Integer rechargeUserCount = Optional.ofNullable(payWalletStatisticsService.getUserRechargeSummary(beginTime, endTime))
                 .map(RechargeSummaryRespBO::getRechargeUserCount).orElse(0);
@@ -131,6 +138,13 @@ public class MemberStatisticsServiceImpl implements MemberStatisticsService {
                 .setReference(getUserCount(beginOfYesterday, endOfYesterday));
     }
 
+    /**
+     * 查询指定时间范围的会员数量：注册会员数量、访问 IP 数量
+     *
+     * @param beginTime 起始时间
+     * @param endTime   截止时间
+     * @return 会员数量
+     */
     private MemberCountRespVO getUserCount(LocalDateTime beginTime, LocalDateTime endTime) {
         return new MemberCountRespVO()
                 .setRegisterUserCount(memberStatisticsMapper.selectUserCount(beginTime, endTime))

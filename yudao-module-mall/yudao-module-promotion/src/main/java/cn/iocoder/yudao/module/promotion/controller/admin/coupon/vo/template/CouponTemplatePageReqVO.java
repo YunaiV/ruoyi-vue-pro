@@ -13,28 +13,28 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-@Schema(description = "管理后台 - 优惠劵模板分页 Request VO")
+@Schema(description = "管理后台 - 优惠券模板分页 Request VO")
 @Data
 public class CouponTemplatePageReqVO extends PageParam {
 
-    @Schema(description = "优惠劵名", example = "你好")
+    @Schema(description = "优惠券名", example = "春节送送送")
     private String name;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
-    @Schema(description = "优惠类型", example = "1")
+    @Schema(description = "优惠类型，参见 PromotionDiscountTypeEnum 枚举", example = "1")
     private Integer discountType;
 
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
-    @Schema(description = "可以领取的类型", example = "[1, 2, 3]")
+    @Schema(description = "可以领取的类型，参见 CouponTakeTypeEnum 枚举", example = "[1, 2, 3]")
     @InEnum(value = CouponTakeTypeEnum.class, message = "可以领取的类型，必须是 {value}")
     private List<Integer> canTakeTypes;
 
-    @Schema(description = "商品范围", example = "1")
+    @Schema(description = "商品范围，参见 PromotionProductScopeEnum 枚举", example = "1")
     @InEnum(value = PromotionProductScopeEnum.class, message = "商品范围，必须是 {value}")
     private Integer productScope;
 

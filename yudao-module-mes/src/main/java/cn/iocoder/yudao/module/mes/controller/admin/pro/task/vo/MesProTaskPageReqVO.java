@@ -32,7 +32,7 @@ public class MesProTaskPageReqVO extends PageParam {
     @Schema(description = "工作站编号", example = "1")
     private Long workstationId;
 
-    @Schema(description = "任务状态", example = "0")
+    @Schema(description = "任务状态，参见 MesProTaskStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "任务状态列表（IN 查询）", example = "[0, 1, 2]")

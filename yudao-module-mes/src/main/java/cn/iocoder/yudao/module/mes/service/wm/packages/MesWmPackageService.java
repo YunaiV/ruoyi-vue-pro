@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesWmPackageService {
 
     /**
-     * 创建装箱单
+     * 新增装箱单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -24,7 +24,7 @@ public interface MesWmPackageService {
     Long createPackage(@Valid MesWmPackageSaveReqVO createReqVO);
 
     /**
-     * 修改装箱单
+     * 更新装箱单
      *
      * @param updateReqVO 修改信息
      */
@@ -38,7 +38,7 @@ public interface MesWmPackageService {
     void deletePackage(Long id);
 
     /**
-     * 获得装箱单
+     * 查询装箱单
      *
      * @param id 编号
      * @return 装箱单
@@ -46,10 +46,10 @@ public interface MesWmPackageService {
     MesWmPackageDO getPackage(Long id);
 
     /**
-     * 获得装箱单分页
+     * 查询装箱单分页
      *
      * @param pageReqVO 分页查询
-     * @return 分页结果
+     * @return 装箱单分页
      */
     PageResult<MesWmPackageDO> getPackagePage(MesWmPackagePageReqVO pageReqVO);
 
@@ -84,10 +84,10 @@ public interface MesWmPackageService {
 
 
     /**
-     * 获取指定装箱单及其所有子孙箱的 ID 列表
+     * 查询指定装箱单及其所有子孙箱的编号列表
      *
      * @param packageId 装箱单 ID
-     * @return 装箱单及其所有子孙箱的 ID 集合
+     * @return 装箱单及其所有子孙箱的编号列表
      */
     List<Long> getPackageAndDescendantIds(Long packageId);
 

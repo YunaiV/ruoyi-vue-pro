@@ -269,7 +269,7 @@ public class ImGroupServiceImpl implements ImGroupService {
             throw exception(GROUP_DISSOLVED);
         }
         // 1.2 群主不可退群
-        if (ObjUtil.equal(group.getOwnerUserId(), userId)) {
+        if (ObjUtil.equals(group.getOwnerUserId(), userId)) {
             throw exception(GROUP_OWNER_CANNOT_QUIT);
         }
         // 1.3 校验当前用户是有效群成员；防止非成员触发广播 + 后续 remove 失败时无法回滚已推送的事件
@@ -413,7 +413,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         // 1.1 仅老群主可执行
         validateGroupOwnerForUpdate(groupId, userId);
         // 1.2 不能转让给自己
-        if (ObjUtil.equal(userId, newOwnerUserId)) {
+        if (ObjUtil.equals(userId, newOwnerUserId)) {
             throw exception(GROUP_TRANSFER_OWNER_TO_SELF);
         }
         // 1.3 新群主必须是群的有效成员
@@ -698,7 +698,7 @@ public class ImGroupServiceImpl implements ImGroupService {
     @Transactional(rollbackFor = Exception.class)
     public void muteMember(Long userId, ImGroupMuteMemberReqVO reqVO) {
         // 1.1 不能禁言自己
-        if (ObjUtil.equal(userId, reqVO.getUserId())) {
+        if (ObjUtil.equals(userId, reqVO.getUserId())) {
             throw exception(GROUP_MUTE_MEMBER_SELF);
         }
         // 1.2 校验群存在且未封禁

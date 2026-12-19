@@ -134,7 +134,6 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiDramaScriptService scriptService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiMusicService musicService;
@@ -148,7 +147,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     // ========== 角色 ==========
 
     @Override
-    public List<AiDramaCharacterDO> getCharacterList(Long projectId) {
+    public List<AiDramaCharacterDO> getCharacterListByProjectId(Long projectId) {
         return characterMapper.selectListByProjectId(projectId);
     }
 
@@ -391,7 +390,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     // ========== 场景 ==========
 
     @Override
-    public List<AiDramaLocationDO> getLocationList(Long projectId) {
+    public List<AiDramaLocationDO> getLocationListByProjectId(Long projectId) {
         return locationMapper.selectListByProjectId(projectId);
     }
 
@@ -550,7 +549,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     // ========== 视觉资产 ==========
 
     @Override
-    public List<AiDramaVisualAssetDO> getVisualAssetList(Long projectId) {
+    public List<AiDramaVisualAssetDO> getVisualAssetListByProjectId(Long projectId) {
         return visualAssetMapper.selectListByProjectId(projectId);
     }
 
@@ -568,19 +567,19 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     }
 
     @Override
-    public List<AiDramaVisualAssetDO> getPropList(Long projectId) {
+    public List<AiDramaVisualAssetDO> getPropListByProjectId(Long projectId) {
         return visualAssetMapper.selectListByProjectIdAndKindAndParentIdIsNull(projectId,
                 AiDramaVisualAssetKindEnum.PROP.getType());
     }
 
     @Override
-    public AiDramaVisualAssetDO getStoryboardFrame(Long storyboardId) {
+    public AiDramaVisualAssetDO getStoryboardFrameByStoryboardId(Long storyboardId) {
         return visualAssetMapper.selectByStoryboardIdAndKindAndParentIdIsNull(storyboardId,
                 AiDramaVisualAssetKindEnum.SHOT_FRAME.getType());
     }
 
     @Override
-    public List<AiDramaVisualAssetDO> getStoryboardFrameList(Collection<Long> storyboardIds) {
+    public List<AiDramaVisualAssetDO> getStoryboardFrameListByStoryboardIds(Collection<Long> storyboardIds) {
         if (CollUtil.isEmpty(storyboardIds)) {
             return Collections.emptyList();
         }
@@ -794,7 +793,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
             }
         }
         // 2.3 道具：没有图片；关键帧在分镜中生成
-        for (AiDramaVisualAssetDO visualAsset : getPropList(project.getId())) {
+        for (AiDramaVisualAssetDO visualAsset : getPropListByProjectId(project.getId())) {
             if (!AiDramaStatusEnum.isRunning(visualAsset.getStatus()) && StrUtil.isEmpty(visualAsset.getImageUrl())) {
                 submitVisualAssetImage(visualAsset, client);
                 count++;
@@ -970,7 +969,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         ImageClient client = buildImageClient(modelId);
         // 1.2 当前关键帧：没有时新建；有时校验不在出图中，并归档已有的图片；镜头未填标题时，按序号命名
         String title = StrUtil.blankToDefault(storyboard.getTitle(), "镜头 " + storyboard.getSceneNo());
-        AiDramaVisualAssetDO frame = getStoryboardFrame(storyboard.getId());
+        AiDramaVisualAssetDO frame = getStoryboardFrameByStoryboardId(storyboard.getId());
         if (frame == null) {
             frame = new AiDramaVisualAssetDO().setProjectId(storyboard.getProjectId()).setStoryboardId(storyboard.getId())
                     .setKind(AiDramaVisualAssetKindEnum.SHOT_FRAME.getType()).setTitle(title);
@@ -1105,7 +1104,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     }
 
     /**
-     * 获得技能用于出图、视频的说明：取入口文件 SKILL.md 中的“媒体提示词”段；没有该段时，正文不超过上限取正文，否则取技能描述
+     * 构建技能用于出图、视频的说明：取入口文件 SKILL.md 中的“媒体提示词”段；没有该段时，正文不超过上限取正文，否则取技能描述
      *
      * 完整正文用于剧本、分镜等对话阶段；媒体请求只带精简的执行说明，避免长篇手册挤占提示词
      */
@@ -1222,7 +1221,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     // ========== 音频 ==========
 
     @Override
-    public List<AiDramaAudioDO> getAudioList(Long projectId) {
+    public List<AiDramaAudioDO> getAudioListByProjectId(Long projectId) {
         return audioMapper.selectListByProjectId(projectId);
     }
 
@@ -1264,7 +1263,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     }
 
     @Override
-    public List<AiDramaAudioDO> getReferenceAudioList(Long projectId) {
+    public List<AiDramaAudioDO> getReferenceAudioListByProjectId(Long projectId) {
         return audioMapper.selectListByProjectIdAndType(projectId, AiDramaAudioTypeEnum.REFERENCE.getType());
     }
 
@@ -1401,7 +1400,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     // ========== 动作参考 ==========
 
     @Override
-    public List<AiDramaMotionReferenceDO> getMotionReferenceList(Long projectId) {
+    public List<AiDramaMotionReferenceDO> getMotionReferenceListByProjectId(Long projectId) {
         return motionReferenceMapper.selectListByProjectId(projectId);
     }
 

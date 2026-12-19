@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesMdWorkstationService {
 
     /**
-     * 创建工作站
+     * 新增工作站
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -58,7 +58,7 @@ public interface MesMdWorkstationService {
     MesMdWorkstationDO validateWorkstationExistsAndEnable(Long id);
 
     /**
-     * 获得工作站
+     * 查询工作站
      *
      * @param id 编号
      * @return 工作站
@@ -66,7 +66,7 @@ public interface MesMdWorkstationService {
     MesMdWorkstationDO getWorkstation(Long id);
 
     /**
-     * 获得工作站分页
+     * 查询工作站分页
      *
      * @param pageReqVO 分页查询
      * @return 工作站分页
@@ -74,7 +74,7 @@ public interface MesMdWorkstationService {
     PageResult<MesMdWorkstationDO> getWorkstationPage(MesMdWorkstationPageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的工作站列表
+     * 查询指定状态的工作站列表
      *
      * @param status 状态
      * @return 工作站列表
@@ -82,7 +82,7 @@ public interface MesMdWorkstationService {
     List<MesMdWorkstationDO> getWorkstationListByStatus(Integer status);
 
     /**
-     * 获得指定仓库下的工作站数量
+     * 查询指定仓库下的工作站数量
      *
      * @param warehouseId 仓库编号
      * @return 工作站数量
@@ -90,7 +90,7 @@ public interface MesMdWorkstationService {
     Long getWorkstationCountByWarehouseId(Long warehouseId);
 
     /**
-     * 获得指定库区下的工作站数量
+     * 查询指定库区下的工作站数量
      *
      * @param locationId 库区编号
      * @return 工作站数量
@@ -98,7 +98,7 @@ public interface MesMdWorkstationService {
     Long getWorkstationCountByLocationId(Long locationId);
 
     /**
-     * 获得指定库位下的工作站数量
+     * 查询指定库位下的工作站数量
      *
      * @param areaId 库位编号
      * @return 工作站数量
@@ -106,7 +106,7 @@ public interface MesMdWorkstationService {
     Long getWorkstationCountByAreaId(Long areaId);
 
     /**
-     * 获得指定车间下的工作站数量
+     * 查询指定车间下的工作站数量
      *
      * @param workshopId 车间编号
      * @return 工作站数量
@@ -114,7 +114,7 @@ public interface MesMdWorkstationService {
     Long getWorkstationCountByWorkshopId(Long workshopId);
 
     /**
-     * 获得工作站列表
+     * 按编号查询工作站列表
      *
      * @param ids 编号数组
      * @return 工作站列表
@@ -122,7 +122,7 @@ public interface MesMdWorkstationService {
     List<MesMdWorkstationDO> getWorkstationList(Collection<Long> ids);
 
     /**
-     * 获得工作站 Map
+     * 查询指定编号的工作站 Map
      *
      * @param ids 编号数组
      * @return 工作站 Map

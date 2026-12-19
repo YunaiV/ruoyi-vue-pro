@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class MesHomeWorkOrderStatusRespVO {
 
-    @Schema(description = "状态值", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态值，参见 MesProWorkOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "状态名", requiredMode = Schema.RequiredMode.REQUIRED, example = "草稿")

@@ -289,7 +289,7 @@ public class AiMcpServiceImpl implements AiMcpService {
 
     @Override
     public List<AiMcpDO> getUsableMcpList(AiAgentDO agent, Long userId) {
-        // 1. 获取 Agent 绑定的 MCP
+        // 1. 查询 Agent 绑定的 MCP
         if (agent == null || CollUtil.isEmpty(agent.getMcpIds())) {
             return Collections.emptyList();
         }

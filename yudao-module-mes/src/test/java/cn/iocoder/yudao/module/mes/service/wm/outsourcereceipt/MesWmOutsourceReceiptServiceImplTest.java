@@ -65,8 +65,7 @@ public class MesWmOutsourceReceiptServiceImplTest extends BaseDbUnitTest {
         Long iqcId = randomLongId();
         BigDecimal qualifiedQuantity = BigDecimal.valueOf(80);
         BigDecimal unqualifiedQuantity = BigDecimal.valueOf(20);
-
-        // mock 行查询
+        // mock 方法（行查询）
         MesWmOutsourceReceiptLineDO line = randomPojo(MesWmOutsourceReceiptLineDO.class, o -> {
             o.setId(lineId);
             o.setReceiptId(receiptId);
@@ -77,7 +76,6 @@ public class MesWmOutsourceReceiptServiceImplTest extends BaseDbUnitTest {
         // 调用
         outsourceReceiptService.updateOutsourceReceiptWhenIqcFinish(
                 receiptId, lineId, iqcId, qualifiedQuantity, unqualifiedQuantity);
-
         // 断言：合格品行更新
         verify(outsourceReceiptLineService).updateOutsourceReceiptLineDO(argThat(updateLine ->
                 lineId.equals(updateLine.getId())
@@ -108,8 +106,7 @@ public class MesWmOutsourceReceiptServiceImplTest extends BaseDbUnitTest {
         Long iqcId = randomLongId();
         BigDecimal qualifiedQuantity = BigDecimal.valueOf(100);
         BigDecimal unqualifiedQuantity = BigDecimal.ZERO; // 没有不合格品
-
-        // mock 行查询
+        // mock 方法（行查询）
         MesWmOutsourceReceiptLineDO line = randomPojo(MesWmOutsourceReceiptLineDO.class, o -> {
             o.setId(lineId);
             o.setReceiptId(receiptId);
@@ -119,7 +116,6 @@ public class MesWmOutsourceReceiptServiceImplTest extends BaseDbUnitTest {
         // 调用
         outsourceReceiptService.updateOutsourceReceiptWhenIqcFinish(
                 receiptId, lineId, iqcId, qualifiedQuantity, unqualifiedQuantity);
-
         // 断言：合格品行更新
         verify(outsourceReceiptLineService).updateOutsourceReceiptLineDO(argThat(updateLine ->
                 lineId.equals(updateLine.getId())));
@@ -180,8 +176,7 @@ public class MesWmOutsourceReceiptServiceImplTest extends BaseDbUnitTest {
         Long iqcId = randomLongId();
         BigDecimal qualifiedQuantity = BigDecimal.valueOf(100);
         BigDecimal unqualifiedQuantity = BigDecimal.ZERO;
-
-        // mock 行查询返回 null
+        // mock 方法（行查询返回 null）
         when(outsourceReceiptLineService.getOutsourceReceiptLine(eq(lineId))).thenReturn(null);
 
         // 调用，并断言异常

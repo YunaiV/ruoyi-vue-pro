@@ -239,7 +239,7 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Override
     public void resetUserPassword(AppMemberUserResetPasswordReqVO reqVO) {
-        // 检验用户是否存在
+        // 校验用户是否存在
         MemberUserDO user = validateUserExists(reqVO.getMobile());
 
         // 使用验证码
@@ -346,7 +346,7 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Override
     public void updateUserLevel(Long id, Long levelId, Integer experience) {
-        // 0 代表无等级：防止UpdateById时，会被过滤掉的问题
+        // 0 代表无等级：防止 updateById 时，会被过滤掉的问题
         levelId = ObjectUtil.defaultIfNull(levelId, 0L);
         memberUserMapper.updateById(new MemberUserDO()
                 .setId(id)

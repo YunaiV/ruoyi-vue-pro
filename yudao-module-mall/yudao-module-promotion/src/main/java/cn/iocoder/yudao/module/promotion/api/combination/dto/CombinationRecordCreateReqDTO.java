@@ -18,12 +18,12 @@ public class CombinationRecordCreateReqDTO {
     @NotNull(message = "拼团活动编号不能为空")
     private Long activityId;
     /**
-     * spu 编号
+     * SPU 编号
      */
     @NotNull(message = "spu 编号不能为空")
     private Long spuId;
     /**
-     * sku 编号
+     * SKU 编号
      */
     @NotNull(message = "sku 编号不能为空")
     private Long skuId;
@@ -47,7 +47,7 @@ public class CombinationRecordCreateReqDTO {
      */
     private Long headId;
     /**
-     * 拼团商品单价
+     * 拼团商品单价，单位：分
      */
     @NotNull(message = "拼团商品单价不能为空")
     private Integer combinationPrice;

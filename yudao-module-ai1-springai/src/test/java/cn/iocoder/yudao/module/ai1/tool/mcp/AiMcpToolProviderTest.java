@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.ai1.tool.mcp;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.mcp.AiMcpDO;
@@ -19,6 +19,12 @@ import org.mockito.Mock;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.test.util.ReflectionTestUtils;
 
+<<<<<<< HEAD
+=======
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,7 +37,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
+<<<<<<< HEAD
  * {@link AiMcpToolProvider} 的单元测试：工具名规则、允许工具过滤、会话用户复查、失败跳过、Tool Search 阈值
+=======
+ * {@link AiMcpToolProvider} 的单元测试：工具名规则、允许工具过滤、会话用户复查、失败跳过、延迟加载阈值、入参解析与工具错误
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
  *
  * @author 芋道源码
  */
@@ -195,21 +205,61 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         verify(mcpService, never()).callMcpTool(eq(stale), any(), any());
     }
 
+    @Test
+    public void testCallTool_approvedTargetChanged() {
+        // 准备参数：用户已允许的续接调用，确认登记于 confirmTime；确认只记了工具名 github__search
+        long confirmTime = System.currentTimeMillis();
+        LocalDateTime before = LocalDateTimeUtil.of(confirmTime).minusMinutes(5);
+        LocalDateTime after = LocalDateTimeUtil.of(confirmTime).plusSeconds(3);
+        // mock 方法：确认之后 Agent 换绑了另一个同名的 MCP（编号 2），同一个工具名指向了它
+        AiMcpDO swapped = buildMcp(2L, "GitHub").setConfirmTools(ImmutableList.of("search"));
+        swapped.setUpdateTime(before);
+        stubListTools(swapped, ImmutableList.of("search"));
+        AiToolContext context = buildContext(ImmutableList.of(2L));
+        context.getAgent().setUpdateTime(after);
+        ToolCallback callback = toolProvider.getToolCallbacks(context).get(0);
+        assertEquals("github__search", callback.getToolDefinition().name());
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(2L), eq("search"))).thenReturn(swapped);
+        context.getApprovedConfirmTime().set(confirmTime);
+
+        // 调用，并断言异常：Agent 的绑定在确认之后有变化，不执行
+        ToolExecutionException ex = assertThrows(ToolExecutionException.class, () -> callback.call("{}"));
+        assertTrue(ex.getMessage().contains("没有执行"), ex.getMessage());
+        // 调用，并断言异常：Agent 没变、MCP 的设置（名称、连接）在确认之后有变化，同样不执行
+        context.getAgent().setUpdateTime(before);
+        swapped.setUpdateTime(after);
+        assertThrows(ToolExecutionException.class, () -> callback.call("{}"));
+        // 断言：都没有调用 MCP
+        verify(mcpService, never()).callMcpTool(any(), any(), any());
+
+        // 调用：确认之后都没有变化时照常执行；不是续接的已允许调用时不做这项检查
+        swapped.setUpdateTime(before);
+        when(mcpService.callMcpTool(swapped, "search", ImmutableMap.of())).thenReturn("ok");
+        assertEquals("ok", callback.call("{}"));
+        context.getApprovedConfirmTime().set(null);
+        swapped.setUpdateTime(after);
+        assertEquals("ok", callback.call("{}"));
+        verify(mcpService, times(2)).callMcpTool(swapped, "search", ImmutableMap.of());
+    }
+
     // ========== Tool Search ==========
 
     @Test
     public void testGetToolCallbacks_belowThresholdExposesDirectly() {
         AiMcpDO mcp = buildMcp(1L, "big");
         List<String> toolNames = IntStream.range(0, 9).mapToObj(i -> "tool_" + i).collect(Collectors.toList());
+        AiToolContext context = buildContext(ImmutableList.of(1L));
+        stubListTools(mcp, toolNames);
 
-        List<ToolCallback> callbacks = buildTools(ImmutableList.of(mcp), toolNames);
+        List<ToolCallback> callbacks = toolProvider.getToolCallbacks(context);
 
         assertEquals(9, callbacks.size());
-        assertNull(toolProvider.getSystemPrompt(buildContext(ImmutableList.of(1L)), callbacks));
+        assertTrue(context.getDeferredToolNames().isEmpty());
+        assertNull(toolProvider.getSystemPrompt(context, callbacks));
     }
 
     @Test
-    public void testGetToolCallbacks_atThresholdUsesToolSearch() {
+    public void testGetToolCallbacks_atThresholdDefersTools() {
         AiMcpDO first = buildMcp(1L, "weather");
         AiMcpDO second = buildMcp(2L, "docs");
         List<String> firstTools = ImmutableList.of("get_weather", "get_forecast", "get_alerts", "list_cities", "get_history");
@@ -219,24 +269,18 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         when(mcpService.getMcpToolList(second)).thenReturn(buildTools(secondTools));
         AiToolContext context = buildContext(ImmutableList.of(1L, 2L));
 
-        // 总数 10 个：只暴露检索与代理调用两个元工具
+        // 总数 10 个：仍按工具名全部返回，全部登记为延迟加载，由检索顾问按需发送
         List<ToolCallback> callbacks = toolProvider.getToolCallbacks(context);
-        assertEquals(ImmutableList.of("mcp_tool_search", "mcp_tool_call"), names(callbacks));
-        assertNotNull(toolProvider.getSystemPrompt(context, callbacks));
+        assertEquals(10, callbacks.size());
+        assertEquals(new HashSet<>(names(callbacks)), context.getDeferredToolNames());
+        assertEquals("检索 MCP 工具", context.getToolTitles().get(AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME));
+        assertTrue(toolProvider.getSystemPrompt(context, callbacks).contains(AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME));
 
-        // 按关键词检索：命中的工具排在前面，并带入参 Schema
-        List<Map<String, Object>> found = JsonUtils.parseObject(callbacks.get(0).call("{\"query\":\"weather\"}"),
-                new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
-        assertEquals("weather__get_weather", found.get(0).get("name"));
-        assertTrue(found.size() <= 8);
-        assertNotNull(found.get(0).get("inputSchema"));
-
-        // 代理调用：回到原始工具名；未知工具给出提示
+        // 延迟工具检索到后按工具名直接调用：回到原始工具名，每次复查授权
         when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("get_weather"))).thenReturn(first);
         when(mcpService.callMcpTool(eq(first), eq("get_weather"), any())).thenReturn("晴");
-        assertEquals("晴", callbacks.get(1).call("{\"name\":\"weather__get_weather\",\"arguments\":{\"city\":\"北京\"}}"));
+        assertEquals("晴", callbacks.get(0).call("{\"city\":\"北京\"}"));
         verify(mcpService).callMcpTool(first, "get_weather", ImmutableMap.of("city", "北京"));
-        assertTrue(callbacks.get(1).call("{\"name\":\"nope\"}").contains("不存在"));
         verify(mcpService, never()).callMcpTool(eq(second), any(), any());
     }
 
@@ -245,11 +289,64 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         YudaoAiProperties properties = new YudaoAiProperties();
         properties.getMcp().setToolSearchThreshold(2);
         ReflectionTestUtils.setField(toolProvider, "aiProperties", properties);
+        AiToolContext context = buildContext(ImmutableList.of(1L));
+        stubListTools(buildMcp(1L, "a"), ImmutableList.of("x", "y"));
 
-        assertEquals(ImmutableList.of("mcp_tool_search", "mcp_tool_call"),
-                names(buildTools(ImmutableList.of(buildMcp(1L, "a")), ImmutableList.of("x", "y"))));
+        assertEquals(ImmutableList.of("a__x", "a__y"), names(toolProvider.getToolCallbacks(context)));
+        assertEquals(ImmutableSet.of("a__x", "a__y"), context.getDeferredToolNames());
     }
 
+<<<<<<< HEAD
+=======
+    @Test
+    public void testGetToolCallbacks_confirmToolsRegistered() {
+        AiMcpDO mcp = buildMcp(1L, "GitHub").setAllowedTools(ImmutableList.of("search", "delete_repo"))
+                .setConfirmTools(ImmutableList.of("delete_repo"));
+        stubListTools(mcp, ImmutableList.of("search", "delete_repo"));
+        AiToolContext context = buildContext(ImmutableList.of(1L));
+
+        // 需确认的工具：登记到上下文，由统一的工具执行入口在调用前拦截
+        assertEquals(ImmutableList.of("github__search", "github__delete_repo"), names(toolProvider.getToolCallbacks(context)));
+        assertEquals(ImmutableSet.of("github__delete_repo"), context.getConfirmToolNames());
+    }
+
+    @Test
+    public void testGetToolCallbacks_toolSearchKeepsConfirmToolsDirect() {
+        YudaoAiProperties properties = new YudaoAiProperties();
+        properties.getMcp().setToolSearchThreshold(2);
+        ReflectionTestUtils.setField(toolProvider, "aiProperties", properties);
+        AiMcpDO mcp = buildMcp(1L, "a").setConfirmTools(ImmutableList.of("y"));
+        stubListTools(mcp, ImmutableList.of("x", "y"));
+        AiToolContext context = buildContext(ImmutableList.of(1L));
+
+        // 工具检索模式：需确认的工具不延迟加载，每轮直接发送，确认卡片才能对应到具体工具
+        assertEquals(ImmutableList.of("a__x", "a__y"), names(toolProvider.getToolCallbacks(context)));
+        assertEquals(ImmutableSet.of("a__x"), context.getDeferredToolNames());
+        assertEquals(ImmutableSet.of("a__y"), context.getConfirmToolNames());
+    }
+
+    @Test
+    public void testCallTool_deferredConfirmAddedAfterAssembly() {
+        // mock 方法：延迟加载的工具在执行前改为需要确认
+        YudaoAiProperties properties = new YudaoAiProperties();
+        properties.getMcp().setToolSearchThreshold(2);
+        ReflectionTestUtils.setField(toolProvider, "aiProperties", properties);
+        AiMcpDO mcp = buildMcp(1L, "a");
+        AiMcpDO latest = buildMcp(1L, "a").setConfirmTools(ImmutableList.of("x"));
+        stubListTools(mcp, ImmutableList.of("x", "y"));
+        AiToolContext context = buildContext(ImmutableList.of(1L));
+        List<ToolCallback> callbacks = toolProvider.getToolCallbacks(context);
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("x"))).thenReturn(latest);
+
+        // 调用，并断言异常
+        ToolExecutionException ex = assertThrows(ToolExecutionException.class, () -> callbacks.get(0).call("{}"));
+        // 断言：本次不执行；检索到的工具按名称直接调用，登记确认名单后重新调用由确认门控暂停
+        assertTrue(ex.getMessage().contains("需要用户确认"), ex.getMessage());
+        assertEquals(ImmutableSet.of("a__x"), context.getConfirmToolNames());
+        verify(mcpService, never()).callMcpTool(any(), any(), any());
+    }
+
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     // ========== 测试数据 ==========
 
     private List<ToolCallback> buildTools(List<AiMcpDO> mcps, List<String> toolNames) {

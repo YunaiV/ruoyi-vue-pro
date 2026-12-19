@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface PmsWorkItemLabelService {
 
     /**
-     * 创建工作项标签
+     * 新增工作项标签
      *
      * @param saveReqVO 保存信息
      * @return 标签编号
@@ -39,7 +39,7 @@ public interface PmsWorkItemLabelService {
     void deleteWorkItemLabel(Long id);
 
     /**
-     * 获得匹配名称的工作项标签列表
+     * 查询匹配名称的工作项标签列表
      *
      * @param name 标签名称，模糊匹配
      * @return 标签列表
@@ -47,7 +47,7 @@ public interface PmsWorkItemLabelService {
     List<PmsWorkItemLabelDO> getWorkItemLabelList(String name);
 
     /**
-     * 获得工作项标签列表
+     * 按编号查询工作项标签列表
      *
      * @param ids 标签编号集合
      * @return 标签列表
@@ -55,7 +55,7 @@ public interface PmsWorkItemLabelService {
     List<PmsWorkItemLabelDO> getWorkItemLabelList(Collection<Long> ids);
 
     /**
-     * 获得工作项标签 Map
+     * 查询指定编号的工作项标签 Map
      *
      * @param ids 标签编号集合
      * @return 工作项标签 Map

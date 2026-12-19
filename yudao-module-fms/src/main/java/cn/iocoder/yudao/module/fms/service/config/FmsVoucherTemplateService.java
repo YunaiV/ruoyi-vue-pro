@@ -19,7 +19,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface FmsVoucherTemplateService {
 
     /**
-     * 创建凭证模板分类
+     * 新增凭证模板分类
      *
      * @param createReqVO 创建信息
      * @param userId 用户编号
@@ -45,7 +45,7 @@ public interface FmsVoucherTemplateService {
     void deleteTemplateCategory(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得凭证模板分类列表
+     * 查询凭证模板分类列表
      *
      * @param accountSetId 账套编号
      * @return 凭证模板分类列表
@@ -53,7 +53,7 @@ public interface FmsVoucherTemplateService {
     List<FmsVoucherTemplateCategoryDO> getTemplateCategoryList(Long accountSetId);
 
     /**
-     * 获得凭证模板分类 Map
+     * 查询凭证模板分类 Map
      *
      * @param accountSetId 账套编号
      * @return 凭证模板分类 Map
@@ -63,7 +63,7 @@ public interface FmsVoucherTemplateService {
     }
 
     /**
-     * 创建凭证模板
+     * 新增凭证模板
      *
      * @param createReqVO 创建信息
      * @param userId 用户编号
@@ -89,7 +89,7 @@ public interface FmsVoucherTemplateService {
     void deleteVoucherTemplate(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得凭证模板列表
+     * 查询凭证模板列表
      *
      * @param accountSetId 账套编号
      * @return 凭证模板列表
@@ -97,7 +97,7 @@ public interface FmsVoucherTemplateService {
     List<FmsVoucherTemplateDO> getVoucherTemplateList(Long accountSetId);
 
     /**
-     * 获得使用指定科目的凭证模板数量
+     * 查询使用指定科目的凭证模板数量
      *
      * @param accountSetId 账套编号
      * @param subjectIds 科目编号数组
@@ -106,7 +106,7 @@ public interface FmsVoucherTemplateService {
     Long getVoucherTemplateCountBySubjectIds(Long accountSetId, Collection<Long> subjectIds);
 
     /**
-     * 获得使用指定辅助核算项目的凭证模板数量
+     * 查询使用指定辅助核算项目的凭证模板数量
      *
      * @param accountSetId 账套编号
      * @param auxiliaryItemIds 辅助核算项目编号数组
@@ -116,7 +116,7 @@ public interface FmsVoucherTemplateService {
             Long accountSetId, Collection<Long> auxiliaryItemIds);
 
     /**
-     * 获得使用指定辅助核算类别的凭证模板数量
+     * 查询使用指定辅助核算类别的凭证模板数量
      *
      * @param accountSetId 账套编号
      * @param auxiliaryTypeId 辅助核算类别编号

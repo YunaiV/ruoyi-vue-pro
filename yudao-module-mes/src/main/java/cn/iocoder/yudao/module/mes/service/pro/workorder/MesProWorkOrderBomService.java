@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesProWorkOrderBomService {
 
     /**
-     * 创建工单 BOM
+     * 新增工单 BOM
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface MesProWorkOrderBomService {
     void deleteWorkOrderBom(Long id);
 
     /**
-     * 获得工单 BOM
+     * 查询工单 BOM
      *
      * @param id 编号
      * @return 工单 BOM
@@ -47,7 +47,7 @@ public interface MesProWorkOrderBomService {
     MesProWorkOrderBomDO getWorkOrderBom(Long id);
 
     /**
-     * 获得工单 BOM 分页
+     * 查询工单 BOM 分页
      *
      * @param pageReqVO 分页查询
      * @return 工单 BOM 分页
@@ -55,7 +55,7 @@ public interface MesProWorkOrderBomService {
     PageResult<MesProWorkOrderBomDO> getWorkOrderBomPage(MesProWorkOrderBomPageReqVO pageReqVO);
 
     /**
-     * 根据工单编号获得 BOM 列表
+     * 按工单编号查询工单 BOM 列表
      *
      * @param workOrderId 工单编号
      * @return BOM 列表
@@ -63,14 +63,14 @@ public interface MesProWorkOrderBomService {
     List<MesProWorkOrderBomDO> getWorkOrderBomListByWorkOrderId(Long workOrderId);
 
     /**
-     * 根据工单编号删除 BOM
+     * 按工单编号删除工单 BOM
      *
      * @param workOrderId 工单编号
      */
     void deleteWorkOrderBomByWorkOrderId(Long workOrderId);
 
     /**
-     * 根据产品 BOM 自动生成工单 BOM 行
+     * 按产品 BOM 自动生成工单 BOM 行
      * <p>
      * 如果 updated 为 true，会先清理旧的 BOM 数据再重新生成
      *

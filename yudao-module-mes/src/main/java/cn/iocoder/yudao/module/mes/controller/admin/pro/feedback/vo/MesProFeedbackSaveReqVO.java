@@ -18,7 +18,7 @@ public class MesProFeedbackSaveReqVO {
     @NotNull(message = "报工单编号不能为空")
     private String code;
 
-    @Schema(description = "报工类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "报工类型，参见 MesProFeedbackTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "报工类型不能为空")
     private Integer type;
 

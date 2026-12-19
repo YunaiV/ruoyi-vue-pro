@@ -28,16 +28,16 @@ public class MemberLevelController {
     private MemberLevelService levelService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建会员等级")
+    @Operation(summary = "新增会员等级")
     @PreAuthorize("@ss.hasPermission('member:level:create')")
-    public CommonResult<Long> createLevel(@Valid @RequestBody MemberLevelCreateReqVO createReqVO) {
+    public CommonResult<Long> createLevel(@Valid @RequestBody MemberLevelSaveReqVO createReqVO) {
         return success(levelService.createLevel(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新会员等级")
     @PreAuthorize("@ss.hasPermission('member:level:update')")
-    public CommonResult<Boolean> updateLevel(@Valid @RequestBody MemberLevelUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateLevel(@Valid @RequestBody MemberLevelSaveReqVO updateReqVO) {
         levelService.updateLevel(updateReqVO);
         return success(true);
     }
@@ -52,7 +52,7 @@ public class MemberLevelController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得会员等级")
+    @Operation(summary = "查询会员等级")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('member:level:query')")
     public CommonResult<MemberLevelRespVO> getLevel(@RequestParam("id") Long id) {
@@ -61,7 +61,7 @@ public class MemberLevelController {
     }
 
     @GetMapping("/list-all-simple")
-    @Operation(summary = "获取会员等级精简信息列表", description = "只包含被开启的会员等级，主要用于前端的下拉选项")
+    @Operation(summary = "查询会员等级精简列表", description = "只包含被开启的会员等级，主要用于前端的下拉选项")
     public CommonResult<List<MemberLevelSimpleRespVO>> getSimpleLevelList() {
         // 获得会员等级列表，只要开启状态的
         List<MemberLevelDO> list = levelService.getEnableLevelList();
@@ -70,7 +70,7 @@ public class MemberLevelController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得会员等级列表")
+    @Operation(summary = "查询会员等级列表")
     @PreAuthorize("@ss.hasPermission('member:level:query')")
     public CommonResult<List<MemberLevelRespVO>> getLevelList(@Valid MemberLevelListReqVO listReqVO) {
         List<MemberLevelDO> result = levelService.getLevelList(listReqVO);

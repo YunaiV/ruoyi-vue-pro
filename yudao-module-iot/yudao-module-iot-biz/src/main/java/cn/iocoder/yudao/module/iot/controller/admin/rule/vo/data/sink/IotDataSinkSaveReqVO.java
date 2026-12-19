@@ -25,12 +25,12 @@ public class IotDataSinkSaveReqVO {
     @Schema(description = "数据目的描述", example = "随便")
     private String description;
 
-    @Schema(description = "数据目的状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "数据目的状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "数据目的状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
-    @Schema(description = "数据目的类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "数据目的类型，参见 IotDataSinkTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "数据目的类型不能为空")
     @InEnum(IotDataSinkTypeEnum.class)
     private Integer type;

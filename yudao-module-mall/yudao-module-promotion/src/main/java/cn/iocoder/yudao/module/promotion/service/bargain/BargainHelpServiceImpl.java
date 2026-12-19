@@ -94,6 +94,13 @@ public class BargainHelpServiceImpl implements BargainHelpService {
     }
 
     // TODO 芋艿：优化点：实现一个更随机的逻辑，可以按照你自己的业务；
+    /**
+     * 计算本次助力减少的价格
+     *
+     * @param activity 砍价活动
+     * @param record   砍价记录
+     * @return 减少的价格，单位：分
+     */
     private Integer calculateReducePrice(BargainActivityDO activity, BargainRecordDO record) {
         // 1. 随机金额
         Integer reducePrice = MathUtil.randomInt(activity.getBargainMinPrice(),

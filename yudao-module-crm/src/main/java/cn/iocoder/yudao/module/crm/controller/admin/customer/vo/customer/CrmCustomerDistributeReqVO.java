@@ -15,7 +15,7 @@ public class CrmCustomerDistributeReqVO {
     @NotEmpty(message = "客户编号不能为空")
     private List<Long> ids;
 
-    @Schema(description = "负责人", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "负责人编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "负责人不能为空")
     private Long ownerUserId;
 

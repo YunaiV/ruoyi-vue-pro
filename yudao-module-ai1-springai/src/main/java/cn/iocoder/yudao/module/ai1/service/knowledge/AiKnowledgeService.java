@@ -18,7 +18,7 @@ import java.util.List;
 public interface AiKnowledgeService {
 
     /**
-     * 创建【我的】知识库
+     * 新增【我的】知识库
      *
      * @param createReqVO 创建信息
      * @param userId      用户编号
@@ -35,7 +35,7 @@ public interface AiKnowledgeService {
     void updateKnowledgeMy(AiKnowledgeSaveReqVO updateReqVO, Long userId);
 
     /**
-     * 保存召回测试的参数为库配置：searchConfig 与库配置逐字段合并，rerankModelId 为空表示关闭重排
+     * 更新【我的】知识库检索配置：召回测试的参数保存为库配置，searchConfig 与库配置逐字段合并，rerankModelId 为空表示关闭重排
      *
      * @param reqVO  保存请求
      * @param userId 用户编号
@@ -59,7 +59,7 @@ public interface AiKnowledgeService {
     void rebuildKnowledgeIndexMy(Long id, Long userId);
 
     /**
-     * 获得知识库
+     * 查询知识库
      *
      * @param id 编号
      * @return 知识库
@@ -70,11 +70,12 @@ public interface AiKnowledgeService {
      * 校验知识库是否存在
      *
      * @param id 记录编号
+     * @return 知识库
      */
     AiKnowledgeDO validateKnowledgeExists(Long id);
 
     /**
-     * 获得知识库分页
+     * 查询知识库分页
      *
      * @param pageReqVO 分页查询
      * @return 知识库分页
@@ -82,7 +83,7 @@ public interface AiKnowledgeService {
     PageResult<AiKnowledgeDO> getKnowledgePage(AiKnowledgePageReqVO pageReqVO);
 
     /**
-     * 获得知识库列表
+     * 按编号查询知识库列表
      *
      * @param ids 编号集合
      * @return 知识库列表
@@ -119,7 +120,7 @@ public interface AiKnowledgeService {
     void updateKnowledgePublicStatus(Long id, Boolean publicStatus);
 
     /**
-     * 获得指定用户可用的知识库列表：启用，且已公开或属于该用户
+     * 查询指定用户可用的知识库列表：启用，且已公开或属于该用户
      *
      * @param userId 用户编号；为空表示管理后台，只返回已公开的
      * @return 知识库列表
@@ -142,7 +143,7 @@ public interface AiKnowledgeService {
     void validateKnowledgeListPublic(Collection<Long> ids);
 
     /**
-     * 获得 Agent 当前可用的知识库：Agent 绑定、启用、仍可被 Agent 创建者使用
+     * 查询 Agent 当前可用的知识库列表：Agent 绑定、启用、仍可被 Agent 创建者使用
      *
      * @param agent Agent
      * @return 知识库列表
@@ -159,7 +160,7 @@ public interface AiKnowledgeService {
     List<AiKnowledgeDO> getUsableKnowledgeList(Collection<Long> ids, Long userId);
 
     /**
-     * 获得引用指定模型的知识库数量：嵌入模型、重排模型、文字识别模型任一命中
+     * 查询引用指定模型的知识库数量：嵌入模型、重排模型、文字识别模型任一命中
      *
      * @param modelId 模型编号
      * @return 知识库数量

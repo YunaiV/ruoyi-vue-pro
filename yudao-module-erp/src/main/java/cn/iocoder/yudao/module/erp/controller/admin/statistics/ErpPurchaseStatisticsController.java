@@ -34,7 +34,7 @@ public class ErpPurchaseStatisticsController {
     private ErpPurchaseStatisticsService purchaseStatisticsService;
 
     @GetMapping("/summary")
-    @Operation(summary = "获得采购统计")
+    @Operation(summary = "查询采购统计")
     @PreAuthorize("@ss.hasPermission('erp:statistics:query')")
     public CommonResult<ErpPurchaseSummaryRespVO> getPurchaseSummary() {
         LocalDateTime today = LocalDateTimeUtils.getToday();
@@ -50,7 +50,7 @@ public class ErpPurchaseStatisticsController {
     }
 
     @GetMapping("/time-summary")
-    @Operation(summary = "获得采购时间段统计")
+    @Operation(summary = "查询采购时间段统计")
     @Parameter(name = "count", description = "时间段数量", example = "6")
     @PreAuthorize("@ss.hasPermission('erp:statistics:query')")
     public CommonResult<List<ErpPurchaseTimeSummaryRespVO>> getPurchaseTimeSummary(

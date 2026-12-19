@@ -2,8 +2,7 @@ package cn.iocoder.yudao.module.member.service.signin;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigCreateReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.signin.MemberSignInConfigDO;
 import cn.iocoder.yudao.module.member.dal.mysql.signin.MemberSignInConfigMapper;
 import javax.annotation.Resource;
@@ -19,6 +18,7 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.SIGN_IN_CONFIG_EXISTS;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.SIGN_IN_CONFIG_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -38,15 +38,16 @@ public class MemberSignInConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateSignInConfig_success() {
-        // 准备参数
-        MemberSignInConfigCreateReqVO reqVO = new MemberSignInConfigCreateReqVO();
+        // 准备参数（带上编号，创建时不使用）
+        MemberSignInConfigSaveReqVO reqVO = new MemberSignInConfigSaveReqVO().setId(1024L);
         reqVO.setDay(3).setPoint(30).setExperience(3).setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         Long id = signInConfigService.createSignInConfig(reqVO);
         // 断言
         assertNotNull(id);
-        assertPojoEquals(reqVO, signInConfigMapper.selectById(id));
+        assertNotEquals(reqVO.getId(), id);
+        assertPojoEquals(reqVO, signInConfigMapper.selectById(id), "id");
     }
 
     @Test
@@ -54,7 +55,7 @@ public class MemberSignInConfigServiceImplTest extends BaseDbUnitTest {
         // mock 数据（第 3 天已经有规则）
         insertConfig(3, CommonStatusEnum.ENABLE.getStatus());
         // 准备参数
-        MemberSignInConfigCreateReqVO reqVO = new MemberSignInConfigCreateReqVO();
+        MemberSignInConfigSaveReqVO reqVO = new MemberSignInConfigSaveReqVO();
         reqVO.setDay(3).setPoint(50).setExperience(5).setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用，并断言异常
@@ -68,7 +69,7 @@ public class MemberSignInConfigServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         MemberSignInConfigDO dbConfig = insertConfig(3, CommonStatusEnum.ENABLE.getStatus());
         // 准备参数（天数不变，改奖励和状态）
-        MemberSignInConfigUpdateReqVO reqVO = new MemberSignInConfigUpdateReqVO().setId(dbConfig.getId());
+        MemberSignInConfigSaveReqVO reqVO = new MemberSignInConfigSaveReqVO().setId(dbConfig.getId());
         reqVO.setDay(3).setPoint(50).setExperience(5).setStatus(CommonStatusEnum.DISABLE.getStatus());
 
         // 调用
@@ -83,7 +84,7 @@ public class MemberSignInConfigServiceImplTest extends BaseDbUnitTest {
         MemberSignInConfigDO dbConfig = insertConfig(2, CommonStatusEnum.ENABLE.getStatus());
         insertConfig(3, CommonStatusEnum.ENABLE.getStatus());
         // 准备参数（把第 2 天的规则改成第 3 天）
-        MemberSignInConfigUpdateReqVO reqVO = new MemberSignInConfigUpdateReqVO().setId(dbConfig.getId());
+        MemberSignInConfigSaveReqVO reqVO = new MemberSignInConfigSaveReqVO().setId(dbConfig.getId());
         reqVO.setDay(3).setPoint(50).setExperience(5).setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用，并断言异常
@@ -97,7 +98,7 @@ public class MemberSignInConfigServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateSignInConfig_notExists() {
         // 准备参数
-        MemberSignInConfigUpdateReqVO reqVO = new MemberSignInConfigUpdateReqVO().setId(1024L);
+        MemberSignInConfigSaveReqVO reqVO = new MemberSignInConfigSaveReqVO().setId(1024L);
         reqVO.setDay(3).setPoint(50).setExperience(5).setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用，并断言异常

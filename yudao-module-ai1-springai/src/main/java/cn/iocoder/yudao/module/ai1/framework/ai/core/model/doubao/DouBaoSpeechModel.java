@@ -245,6 +245,9 @@ public class DouBaoSpeechModel extends AbstractAiSpeechModel {
             }
         }
 
+        /**
+         * 逐字节累积当前帧：跳过字符串内的花括号，对象闭合时交给 {@link #handleFrame(byte[])}
+         */
         private void feed(byte b) {
             // 情况一：对象之外，只允许空白与下一个对象的开始
             if (depth == 0) {
@@ -290,6 +293,9 @@ public class DouBaoSpeechModel extends AbstractAiSpeechModel {
             }
         }
 
+        /**
+         * 处理一个完整的帧：音频帧、结束帧追加音频，其它 code 视为合成失败
+         */
         private void handleFrame(byte[] bytes) {
             JsonNode node = AiSpeechUtils.parseJson(bytes);
             if (node == null || !node.isObject() || !node.path("code").isIntegralNumber()) {
@@ -309,6 +315,9 @@ public class DouBaoSpeechModel extends AbstractAiSpeechModel {
                     code, AiSpeechUtils.sanitize(node.path("message").asText(""), apiKey)));
         }
 
+        /**
+         * 解码帧里的 base64 音频并追加，累计大小超过上限时报错
+         */
         private void appendAudio(JsonNode data) {
             // 句子、时间戳等帧没有音频
             if (data == null || data.isNull()) {

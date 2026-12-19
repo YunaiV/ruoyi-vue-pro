@@ -136,7 +136,7 @@ public class IotEmqxConfig {
     // ========== HTTP Hook 配置（网关提供给 EMQX 调用） ==========
 
     /**
-     * HTTP Hook 服务配置（用于 /mqtt/auth、/mqtt/event）
+     * HTTP Hook 服务配置（用于 /mqtt/auth、/mqtt/acl、/mqtt/event）
      */
     @Valid
     private Http http = new Http();

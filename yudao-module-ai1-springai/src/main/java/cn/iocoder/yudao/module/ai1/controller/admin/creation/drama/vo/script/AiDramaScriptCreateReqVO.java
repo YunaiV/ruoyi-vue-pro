@@ -27,7 +27,7 @@ public class AiDramaScriptCreateReqVO {
     @Size(max = 5000, message = "故事想法不能超过 5000 个字符")
     private String idea;
 
-    @Schema(description = "画风", example = "2")
+    @Schema(description = "画风，参见 AiDramaStyleEnum 枚举", example = "2")
     @InEnum(AiDramaStyleEnum.class)
     private Integer style;
 
@@ -40,7 +40,7 @@ public class AiDramaScriptCreateReqVO {
     @Schema(description = "分镜技能编号：拆分分镜时按顺序追加", example = "[3, 4]")
     private List<Long> storyboardSkillIds;
 
-    @Schema(description = "画幅", example = "9:16")
+    @Schema(description = "画幅，参见 AiDramaAspectRatioEnum 枚举", example = "9:16")
     @InEnum(AiDramaAspectRatioEnum.class)
     private String composeAspectRatio;
 

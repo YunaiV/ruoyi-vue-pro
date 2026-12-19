@@ -149,7 +149,7 @@ public class CrmBusinessStatusServiceImpl implements CrmBusinessStatusService {
         // 2.1 删除类型
         businessStatusTypeMapper.deleteById(id);
         // 2.2 删除状态
-        businessStatusMapper.deleteByTypeId(id);
+        businessStatusMapper.deleteListByTypeId(id);
     }
 
     @Override

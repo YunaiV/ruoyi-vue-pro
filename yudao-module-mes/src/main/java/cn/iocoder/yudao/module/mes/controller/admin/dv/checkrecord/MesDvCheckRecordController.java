@@ -55,7 +55,7 @@ public class MesDvCheckRecordController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备点检记录")
+    @Operation(summary = "新增设备点检记录")
     @PreAuthorize("@ss.hasPermission('mes:dv-check-record:create')")
     public CommonResult<Long> createCheckRecord(@Valid @RequestBody MesDvCheckRecordSaveReqVO createReqVO) {
         return success(checkRecordService.createCheckRecord(createReqVO));
@@ -88,7 +88,7 @@ public class MesDvCheckRecordController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备点检记录")
+    @Operation(summary = "查询设备点检记录")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:dv-check-record:query')")
     public CommonResult<MesDvCheckRecordRespVO> getCheckRecord(@RequestParam("id") Long id) {
@@ -100,7 +100,7 @@ public class MesDvCheckRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备点检记录分页")
+    @Operation(summary = "查询设备点检记录分页")
     @PreAuthorize("@ss.hasPermission('mes:dv-check-record:query')")
     public CommonResult<PageResult<MesDvCheckRecordRespVO>> getCheckRecordPage(@Valid MesDvCheckRecordPageReqVO pageReqVO) {
         PageResult<MesDvCheckRecordDO> pageResult = checkRecordService.getCheckRecordPage(pageReqVO);
@@ -119,7 +119,7 @@ public class MesDvCheckRecordController {
                 buildCheckRecordRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     @SuppressWarnings("DuplicatedCode")
     private List<MesDvCheckRecordRespVO> buildCheckRecordRespVOList(List<MesDvCheckRecordDO> list) {

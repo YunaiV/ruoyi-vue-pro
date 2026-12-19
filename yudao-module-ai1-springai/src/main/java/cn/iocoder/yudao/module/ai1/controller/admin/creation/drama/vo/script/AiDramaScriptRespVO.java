@@ -27,10 +27,10 @@ public class AiDramaScriptRespVO {
     @Schema(description = "剧本正文", example = "……")
     private String content;
 
-    @Schema(description = "来源", example = "2")
+    @Schema(description = "来源，参见 AiDramaScriptSourceEnum 枚举", example = "2")
     private Integer source;
 
-    @Schema(description = "创作模式", example = "1")
+    @Schema(description = "创作模式，参见 AiDramaScriptCreationModeEnum 枚举", example = "1")
     private Integer creationMode;
 
     @Schema(description = "创作资料", example = "……")

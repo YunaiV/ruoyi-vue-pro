@@ -22,7 +22,7 @@ import java.util.Map;
 public interface ProductSpuService {
 
     /**
-     * 创建商品 SPU
+     * 新增商品 SPU
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -44,7 +44,7 @@ public interface ProductSpuService {
     void deleteSpu(Long id);
 
     /**
-     * 获得商品 SPU
+     * 查询商品 SPU
      *
      * @param id 编号
      * @return 商品 SPU
@@ -52,7 +52,7 @@ public interface ProductSpuService {
     ProductSpuDO getSpu(Long id);
 
     /**
-     * 获得商品 SPU
+     * 查询商品 SPU
      *
      * @param id 编号
      * @param includeDeleted 是否包含已删除的
@@ -61,7 +61,7 @@ public interface ProductSpuService {
     ProductSpuDO getSpu(Long id, boolean includeDeleted);
 
     /**
-     * 获得商品 SPU 列表
+     * 按编号查询商品 SPU 列表
      *
      * @param ids 编号数组
      * @return 商品 SPU 列表
@@ -69,7 +69,7 @@ public interface ProductSpuService {
     List<ProductSpuDO> getSpuList(Collection<Long> ids);
 
     /**
-     * 获得商品 SPU Map
+     * 查询指定编号的商品 SPU Map
      *
      * @param ids 编号数组
      * @return 商品 SPU Map
@@ -80,7 +80,7 @@ public interface ProductSpuService {
     }
 
     /**
-     * 获得指定状态的商品 SPU 列表
+     * 查询指定状态的商品 SPU 列表
      *
      * @param status 状态
      * @return 商品 SPU 列表
@@ -88,15 +88,15 @@ public interface ProductSpuService {
     List<ProductSpuDO> getSpuListByStatus(Integer status);
 
     /**
-     * 获得商品 SPU 分页，提供给挂你兰后台使用
+     * 查询商品 SPU 分页，提供给管理后台使用
      *
      * @param pageReqVO 分页查询
-     * @return 商品spu分页
+     * @return 商品 SPU 分页
      */
     PageResult<ProductSpuDO> getSpuPage(ProductSpuPageReqVO pageReqVO);
 
     /**
-     * 获得商品 SPU 分页，提供给用户 App 使用
+     * 查询商品 SPU 分页，提供给用户 App 使用
      *
      * @param pageReqVO 分页查询
      * @return 商品 SPU 分页
@@ -111,25 +111,25 @@ public interface ProductSpuService {
     void updateSpuStock(Map<Long, Integer> stockIncrCounts);
 
     /**
-     * 更新 SPU 状态
+     * 更新商品 SPU 状态
      *
      * @param updateReqVO 更新请求
      */
     void updateSpuStatus(ProductSpuUpdateStatusReqVO updateReqVO);
 
     /**
-     * 获取 SPU 列表标签对应的 Count 数量（支持按 name/categoryId/createTime 筛选）
+     * 查询商品 SPU 各 Tab 数量（支持按 name/categoryId/createTime 筛选）
      *
      * @param reqVO 筛选条件
-     * @return Count 数量
+     * @return Tab 类型与数量的映射
      */
     Map<Integer, Long> getTabsCount(ProductSpuPageReqVO reqVO);
 
     /**
-     * 通过分类 categoryId 查询 SPU 个数
+     * 查询指定分类的商品 SPU 数量
      *
-     * @param categoryId 分类 categoryId
-     * @return SPU 数量
+     * @param categoryId 商品分类编号
+     * @return 商品 SPU 数量
      */
     Long getSpuCountByCategoryId(Long categoryId);
 

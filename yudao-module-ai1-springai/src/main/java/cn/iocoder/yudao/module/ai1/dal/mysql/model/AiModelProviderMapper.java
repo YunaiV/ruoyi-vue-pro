@@ -9,7 +9,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * AI API 密钥 Mapper
+ * AI 模型供应商 Mapper
  *
  * @author 芋道源码
  */

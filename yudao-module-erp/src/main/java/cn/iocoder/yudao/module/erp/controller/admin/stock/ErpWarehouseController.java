@@ -44,7 +44,7 @@ public class ErpWarehouseController {
     private ErpWarehouseService warehouseService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建仓库")
+    @Operation(summary = "新增仓库")
     @PreAuthorize("@ss.hasPermission('erp:warehouse:create')")
     public CommonResult<Long> createWarehouse(@Valid @RequestBody ErpWarehouseSaveReqVO createReqVO) {
         return success(warehouseService.createWarehouse(createReqVO));
@@ -80,7 +80,7 @@ public class ErpWarehouseController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得仓库")
+    @Operation(summary = "查询仓库")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:warehouse:query')")
     public CommonResult<ErpWarehouseRespVO> getWarehouse(@RequestParam("id") Long id) {
@@ -89,7 +89,7 @@ public class ErpWarehouseController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得仓库分页")
+    @Operation(summary = "查询仓库分页")
     @PreAuthorize("@ss.hasPermission('erp:warehouse:query')")
     public CommonResult<PageResult<ErpWarehouseRespVO>> getWarehousePage(@Valid ErpWarehousePageReqVO pageReqVO) {
         PageResult<ErpWarehouseDO> pageResult = warehouseService.getWarehousePage(pageReqVO);
@@ -97,7 +97,7 @@ public class ErpWarehouseController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得仓库精简列表", description = "只包含被开启的仓库，主要用于前端的下拉选项")
+    @Operation(summary = "查询仓库精简列表", description = "只包含被开启的仓库，主要用于前端的下拉选项")
     public CommonResult<List<ErpWarehouseRespVO>> getWarehouseSimpleList() {
         List<ErpWarehouseDO> list = warehouseService.getWarehouseListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, warehouse -> new ErpWarehouseRespVO().setId(warehouse.getId())
@@ -118,7 +118,7 @@ public class ErpWarehouseController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得仓库导入模板")
+    @Operation(summary = "下载仓库导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导入 demo；是否默认同一时间只允许一个仓库为 true
         List<ErpWarehouseImportExcelVO> list = Arrays.asList(

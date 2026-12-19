@@ -28,16 +28,16 @@ public interface ImFriendRequestMapper extends BaseMapperX<ImFriendRequestDO> {
     }
 
     /**
-     * 拉取「我相关」的好友申请列表
+     * 查询用户作为申请人或接收人的好友申请列表（按 update_time + id 倒序游标翻页）
      *
      * @param userId               当前用户编号
-     * @param maxRequestUpdateTime 起始更新时间；首次拉取传 null
-     * @param maxId                起始记录编号；首次拉取传 null
+     * @param maxRequestUpdateTime 游标记录的更新时间，只返回更早的记录；首页传 null
+     * @param maxId                游标记录编号；首页传 null
      * @param limit                拉取数量
-     * @return 好友申请列表
+     * @return 好友申请列表，按更新时间、编号倒序
      */
-    default List<ImFriendRequestDO> selectMyList(Long userId, LocalDateTime maxRequestUpdateTime,
-                                                 Long maxId, int limit) {
+    default List<ImFriendRequestDO> selectListByUserId(Long userId, LocalDateTime maxRequestUpdateTime,
+                                                       Long maxId, int limit) {
         LambdaQueryWrapperX<ImFriendRequestDO> wrapper = new LambdaQueryWrapperX<>();
         wrapper.and(w -> w.eq(ImFriendRequestDO::getFromUserId, userId)
                         .or().eq(ImFriendRequestDO::getToUserId, userId));

@@ -56,7 +56,7 @@ public class MesWmStockTakingTaskLineController {
     private MesWmWarehouseAreaService areaService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得盘点任务行")
+    @Operation(summary = "查询盘点任务行")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:query')")
     public CommonResult<MesWmStockTakingTaskLineRespVO> getStockTakingTaskLine(@RequestParam("id") Long id) {
@@ -68,7 +68,7 @@ public class MesWmStockTakingTaskLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得盘点任务行分页")
+    @Operation(summary = "查询盘点任务行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:query')")
     public CommonResult<PageResult<MesWmStockTakingTaskLineRespVO>> getStockTakingTaskLinePage(
             @Valid MesWmStockTakingTaskLinePageReqVO pageReqVO) {
@@ -77,7 +77,7 @@ public class MesWmStockTakingTaskLineController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建盘点任务行")
+    @Operation(summary = "新增盘点任务行")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:update')")
     public CommonResult<Long> createStockTakingTaskLine(@Valid @RequestBody MesWmStockTakingTaskLineSaveReqVO createReqVO) {
         return success(stockTakingTaskLineService.createStockTakingTaskLine(createReqVO));
@@ -101,7 +101,7 @@ public class MesWmStockTakingTaskLineController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得盘点任务行精简列表", description = "根据任务编号查询，主要用于前端的下拉选项")
+    @Operation(summary = "查询盘点任务行精简列表", description = "根据任务编号查询，主要用于前端的下拉选项")
     @PreAuthorize("@ss.hasPermission('mes:wm-stock-taking-task:query')")
     public CommonResult<List<MesWmStockTakingTaskLineRespVO>> getStockTakingTaskLineSimpleList(
             @RequestParam("taskId") Long taskId) {
@@ -109,7 +109,7 @@ public class MesWmStockTakingTaskLineController {
         return success(buildStockTakingTaskLineRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmStockTakingTaskLineRespVO> buildStockTakingTaskLineRespVOList(List<MesWmStockTakingTaskLineDO> list) {
         if (CollUtil.isEmpty(list)) {

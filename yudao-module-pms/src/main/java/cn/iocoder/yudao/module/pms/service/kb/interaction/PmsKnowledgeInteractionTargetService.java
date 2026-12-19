@@ -23,7 +23,7 @@ public interface PmsKnowledgeInteractionTargetService {
     Long validateTargetReadable(Integer type, Long entityId, Long userId);
 
     /**
-     * 批量获得当前用户可读的互动对象
+     * 批量查询当前用户可读的互动对象
      *
      * @param targets 互动对象集合
      * @param userId 用户编号

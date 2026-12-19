@@ -1,8 +1,7 @@
 package cn.iocoder.yudao.module.member.service.address;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressCreateReqVO;
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.address.MemberAddressDO;
 import cn.iocoder.yudao.module.member.dal.mysql.address.MemberAddressMapper;
 import org.junit.jupiter.api.Test;
@@ -17,6 +16,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.ADDRESS_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,15 +37,16 @@ public class MemberAddressServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateAddress_success() {
-        // 准备参数
-        AppAddressCreateReqVO reqVO = randomPojo(AppAddressCreateReqVO.class);
+        // 准备参数（带上编号，创建时不使用）
+        AppAddressSaveReqVO reqVO = randomPojo(AppAddressSaveReqVO.class, o -> o.setId(Long.MAX_VALUE));
 
         // 调用
         Long addressId = addressService.createAddress(randomLongId(), reqVO);
         // 断言
         assertNotNull(addressId);
+        assertNotEquals(reqVO.getId(), addressId);
         MemberAddressDO address = addressMapper.selectById(addressId);
-        assertPojoEquals(reqVO, address);
+        assertPojoEquals(reqVO, address, "id");
     }
 
     @Test
@@ -54,7 +55,7 @@ public class MemberAddressServiceImplTest extends BaseDbUnitTest {
         MemberAddressDO dbAddress = randomPojo(MemberAddressDO.class);
         addressMapper.insert(dbAddress);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        AppAddressUpdateReqVO reqVO = randomPojo(AppAddressUpdateReqVO.class, o -> {
+        AppAddressSaveReqVO reqVO = randomPojo(AppAddressSaveReqVO.class, o -> {
             o.setId(dbAddress.getId()); // 设置更新的 ID
         });
 
@@ -68,7 +69,7 @@ public class MemberAddressServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateAddress_notExists() {
         // 准备参数
-        AppAddressUpdateReqVO reqVO = randomPojo(AppAddressUpdateReqVO.class);
+        AppAddressSaveReqVO reqVO = randomPojo(AppAddressSaveReqVO.class);
 
         // 调用，并断言异常
         assertServiceException(() -> addressService.updateAddress(randomLongId(), reqVO), ADDRESS_NOT_EXISTS);
@@ -105,7 +106,7 @@ public class MemberAddressServiceImplTest extends BaseDbUnitTest {
         MemberAddressDO normalAddress = insertAddress(userId, false);
         MemberAddressDO otherUserAddress = insertAddress(userId + 1, true);
         // 准备参数
-        AppAddressCreateReqVO reqVO = randomPojo(AppAddressCreateReqVO.class, o -> o.setDefaultStatus(true));
+        AppAddressSaveReqVO reqVO = randomPojo(AppAddressSaveReqVO.class, o -> o.setDefaultStatus(true));
 
         // 调用
         Long addressId = addressService.createAddress(userId, reqVO);
@@ -126,7 +127,7 @@ public class MemberAddressServiceImplTest extends BaseDbUnitTest {
         MemberAddressDO normalAddress = insertAddress(userId, false);
         MemberAddressDO otherUserAddress = insertAddress(userId + 1, true);
         // 准备参数（把非默认地址改成默认）
-        AppAddressUpdateReqVO reqVO = randomPojo(AppAddressUpdateReqVO.class, o -> {
+        AppAddressSaveReqVO reqVO = randomPojo(AppAddressSaveReqVO.class, o -> {
             o.setId(normalAddress.getId());
             o.setDefaultStatus(true);
         });
@@ -146,7 +147,7 @@ public class MemberAddressServiceImplTest extends BaseDbUnitTest {
         MemberAddressDO dbAddress = insertAddress(randomLongId(), false);
         // 准备参数（另一个用户，拿着别人的地址编号）
         Long otherUserId = dbAddress.getUserId() + 1;
-        AppAddressUpdateReqVO reqVO = randomPojo(AppAddressUpdateReqVO.class, o -> o.setId(dbAddress.getId()));
+        AppAddressSaveReqVO reqVO = randomPojo(AppAddressSaveReqVO.class, o -> o.setId(dbAddress.getId()));
 
         // 调用，并断言异常
         assertServiceException(() -> addressService.updateAddress(otherUserId, reqVO), ADDRESS_NOT_EXISTS);

@@ -37,14 +37,14 @@ public class AjDataSetController {
     private AjDataSetService dataSetService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 AJ 数据集", description = "含 JS/Groovy 脚本时另需 report:aj:data-set:script")
+    @Operation(summary = "新增 AJ 数据集", description = "含 JS/Groovy 脚本时另需 report:aj:data-set:script")
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:create')")
     public CommonResult<Long> createDataSet(@Valid @RequestBody AjDataSetSaveReqVO createReqVO) {
         return success(dataSetService.createDataSet(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改 AJ 数据集", description = "脚本有变化时另需 report:aj:data-set:script")
+    @Operation(summary = "更新 AJ 数据集", description = "脚本有变化时另需 report:aj:data-set:script")
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:update')")
     public CommonResult<Boolean> updateDataSet(@Valid @RequestBody AjDataSetSaveReqVO updateReqVO) {
         dataSetService.updateDataSet(updateReqVO);
@@ -70,7 +70,7 @@ public class AjDataSetController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 AJ 数据集", description = "连同查询参数、数据转换一起返回")
+    @Operation(summary = "查询 AJ 数据集详情", description = "连同查询参数、数据转换一起返回")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
     public CommonResult<AjDataSetRespVO> getDataSet(@RequestParam("id") Long id) {
@@ -78,7 +78,7 @@ public class AjDataSetController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 AJ 数据集分页")
+    @Operation(summary = "查询 AJ 数据集分页")
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
     public CommonResult<PageResult<AjDataSetRespVO>> getDataSetPage(@Validated AjDataSetPageReqVO pageReqVO) {
         PageResult<AjDataSetDO> pageResult = dataSetService.getDataSetPage(pageReqVO);
@@ -124,7 +124,7 @@ public class AjDataSetController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得开启的 AJ 数据集精简列表", description = "登录即可")
+    @Operation(summary = "查询 AJ 数据集精简列表", description = "只包含开启的数据集；登录即可")
     public CommonResult<List<AjDataSetRespVO>> getSimpleDataSetList() {
         List<AjDataSetDO> list = dataSetService.getDataSetListByStatus(CommonStatusEnum.ENABLE.getStatus());
         // 只返回编号、编码、名称、描述、类型：登录即可访问，不能带出查询内容、结果样例等字段
@@ -134,7 +134,7 @@ public class AjDataSetController {
     }
 
     @GetMapping("/get-by-code")
-    @Operation(summary = "按编码获得 AJ 数据集（最少披露）", description = "大屏、Excel、Word、PDF、打印模板设计器绑定数据集使用；"
+    @Operation(summary = "按编码查询 AJ 数据集（最少披露）", description = "大屏、Excel、Word、PDF、打印模板设计器绑定数据集使用；"
             + "数据集查询、大屏设计、数据报表（Excel、Word、PDF）设计、打印模板设计权限任一即可；不返回 query、sourceCode、脚本、sampleResult")
     @Parameter(name = "setCode", description = "数据集编码", required = true, example = "order_list")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:data-set:query', 'report:aj:dashboard:design', 'report:aj:document:design', 'report:aj:print:design')")

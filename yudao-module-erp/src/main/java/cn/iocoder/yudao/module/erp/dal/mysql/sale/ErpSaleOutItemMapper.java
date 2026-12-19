@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.math.BigDecimal;
@@ -30,8 +31,16 @@ public interface ErpSaleOutItemMapper extends BaseMapperX<ErpSaleOutItemDO> {
         return selectList(ErpSaleOutItemDO::getOutId, outIds);
     }
 
-    default int deleteByOutId(Long outId) {
+    default int deleteListByOutId(Long outId) {
         return delete(ErpSaleOutItemDO::getOutId, outId);
+    }
+
+    default int updateForSave(ErpSaleOutItemDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<ErpSaleOutItemDO>()
+                .set(updateObj.getTaxPercent() == null, ErpSaleOutItemDO::getTaxPercent, null)
+                .set(updateObj.getTaxPrice() == null, ErpSaleOutItemDO::getTaxPrice, null)
+                .set(updateObj.getRemark() == null, ErpSaleOutItemDO::getRemark, null)
+                .eq(ErpSaleOutItemDO::getId, updateObj.getId()));
     }
 
     /**

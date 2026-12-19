@@ -190,15 +190,21 @@ public class ErpStockInServiceImpl implements ErpStockInService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         stockIns.forEach(stockIn -> {
             // 2.1 删除入库单
             stockInMapper.deleteById(stockIn.getId());
             // 2.2 删除入库单项
-            stockInItemMapper.deleteByInId(stockIn.getId());
+            stockInItemMapper.deleteListByInId(stockIn.getId());
         });
     }
 
+    /**
+     * 校验其它入库单存在
+     *
+     * @param id 编号
+     * @return 其它入库单
+     */
     private ErpStockInDO validateStockInExists(Long id) {
         ErpStockInDO stockIn = stockInMapper.selectById(id);
         if (stockIn == null) {
@@ -216,8 +222,6 @@ public class ErpStockInServiceImpl implements ErpStockInService {
     public PageResult<ErpStockInDO> getStockInPage(ErpStockInPageReqVO pageReqVO) {
         return stockInMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 入库项 ====================
 
     @Override
     public List<ErpStockInItemDO> getStockInItemListByInId(Long inId) {

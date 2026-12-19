@@ -1,93 +1,32 @@
+<!-- 学生导入表单 -->
 <script lang="ts" setup>
-import { useVbenModal } from '@vben/common-ui';
-import { downloadFileFromBlobPart } from '@vben/utils';
+import type { InfraStudentImportRespVO } from '#/api/infra/demo';
 
-import { ElButton, ElMessage, ElUpload } from 'element-plus';
-
-import { useVbenForm } from '#/adapter/form';
 import { importStudent, importStudentTemplate } from '#/api/infra/demo';
-import { $t } from '#/locales';
-
-import { useImportFormSchema } from '../data';
+import { ExcelImportForm } from '#/components/excel-import-form';
 
 const emit = defineEmits<{ success: [] }>();
 
-const [Form, formApi] = useVbenForm({
-  commonConfig: {
-    formItemClass: 'col-span-2',
-    labelWidth: 120,
-  },
-  layout: 'horizontal',
-  schema: useImportFormSchema(),
-  showDefaultActions: false,
-});
-
-const [Modal, modalApi] = useVbenModal({
-  async onConfirm() {
-    // 校验表单
-    const { valid } = await formApi.validate();
-    if (!valid) return;
-    modalApi.lock();
-    try {
-      // 提交请求
-      const data = await formApi.getValues();
-      await importStudent(data.file);
-      await modalApi.close();
-      // 发送操作成功的事件
-      emit('success');
-      ElMessage.success($t('ui.actionMessage.operationSuccess'));
-    } finally {
-      modalApi.unlock();
-    }
-  },
-});
-
-/** 文件改变时 */
-function handleChange(file: any) {
-  if (file.raw) {
-    formApi.setFieldValue('file', file.raw);
-  }
-}
-
-/** 移除文件 */
-function handleRemove() {
-  formApi.setFieldValue('file', undefined);
-}
-
-/** 超出文件数量 */
-function handleExceed() {
-  ElMessage.warning('只能选择一个文件，请先移除已选文件');
-}
-
-/** 下载模板 */
-async function handleDownload() {
-  const data = await importStudentTemplate();
-  downloadFileFromBlobPart({ fileName: '学生导入模板.xls', source: data });
+/** 拼接学生导入结果：成功、失败的数量和失败行 */
+function formatResult(result: InfraStudentImportRespVO) {
+  const failures = Object.entries(result.failureRows)
+    .map(([rowNo, reason]) => `第 ${rowNo} 行：${reason}`)
+    .join('；');
+  return [
+    `导入成功数量：${result.successCount}`,
+    `导入失败数量：${result.failureCount}；${failures}`,
+  ].join('\n');
 }
 </script>
 
 <template>
-  <Modal title="导入学生" class="w-1/3">
-    <Form class="mx-4">
-      <template #file>
-        <div class="w-full">
-          <ElUpload
-            :limit="1"
-            accept=".xls,.xlsx"
-            :on-change="handleChange"
-            :on-remove="handleRemove"
-            :on-exceed="handleExceed"
-            :auto-upload="false"
-          >
-            <ElButton type="primary"> 选择 Excel 文件 </ElButton>
-          </ElUpload>
-        </div>
-      </template>
-    </Form>
-    <template #prepend-footer>
-      <div class="flex flex-auto items-center">
-        <ElButton @click="handleDownload"> 下载导入模板 </ElButton>
-      </div>
-    </template>
-  </Modal>
+  <ExcelImportForm
+    title="导入学生"
+    file-label="学生数据"
+    :import-api="importStudent"
+    :template-api="importStudentTemplate"
+    template-file-name="学生导入模板.xls"
+    :format-result="formatResult"
+    @success="emit('success')"
+  />
 </template>

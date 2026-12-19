@@ -55,6 +55,9 @@ public class IotStorageInitRunner implements ApplicationRunner {
         log.info("[initialize][IoT 时序存储({}) 初始化完成]", storageProperties.getType());
     }
 
+    /**
+     * 校验选中的存储后端已配置对应的 dynamic-datasource 数据源
+     */
     private void validateDataSourceExists() {
         String dataSourceName = storageProperties.getType().getDataSourceName();
         if (!(dataSource instanceof DynamicRoutingDataSource)) {

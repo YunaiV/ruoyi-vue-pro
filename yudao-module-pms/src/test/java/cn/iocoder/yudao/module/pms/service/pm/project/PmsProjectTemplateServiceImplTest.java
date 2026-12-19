@@ -42,7 +42,6 @@ public class PmsProjectTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long templateId = projectTemplateService.createProjectTemplate(reqVO);
-
         // 断言
         PmsProjectTemplateDO template = projectTemplateMapper.selectById(templateId);
         assertNotNull(template);
@@ -88,7 +87,6 @@ public class PmsProjectTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         projectTemplateService.updateProjectTemplate(reqVO);
-
         // 断言
         PmsProjectTemplateDO template = projectTemplateMapper.selectById(templateId);
         assertNotNull(template);
@@ -104,7 +102,6 @@ public class PmsProjectTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         projectTemplateService.deleteProjectTemplate(templateId);
-
         // 断言
         assertNull(projectTemplateMapper.selectById(templateId));
     }

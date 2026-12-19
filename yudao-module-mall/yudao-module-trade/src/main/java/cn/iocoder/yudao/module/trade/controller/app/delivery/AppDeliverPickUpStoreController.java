@@ -32,10 +32,10 @@ public class AppDeliverPickUpStoreController {
     private DeliveryPickUpStoreService deliveryPickUpStoreService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得自提门店列表")
+    @Operation(summary = "查询自提门店列表")
     @Parameters({
-            @Parameter(name = "latitude", description = "精度", example = "110"),
-            @Parameter(name = "longitude", description = "纬度", example = "120")
+            @Parameter(name = "latitude", description = "纬度", example = "31.23"),
+            @Parameter(name = "longitude", description = "经度", example = "121.47")
     })
     @PermitAll
     public CommonResult<List<AppDeliveryPickUpStoreRespVO>> getDeliveryPickUpStoreList(
@@ -47,7 +47,7 @@ public class AppDeliverPickUpStoreController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得自提门店")
+    @Operation(summary = "查询自提门店")
     @Parameter(name = "id", description = "门店编号")
     @PermitAll
     public CommonResult<AppDeliveryPickUpStoreRespVO> getOrder(@RequestParam("id") Long id) {

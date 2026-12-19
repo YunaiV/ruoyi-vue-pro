@@ -32,7 +32,7 @@ public class IotDeviceOpcUaPointSaveReqVO {
     @Size(max = IotOpcUaUtils.NODE_ID_MAX_LENGTH, message = "NodeId 长度不能超过 512 个字符")
     private String nodeId;
 
-    @Schema(description = "采集方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "采集方式，参见 IotOpcUaCollectModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "采集方式不能为空")
     @InEnum(IotOpcUaCollectModeEnum.class)
     private Integer collectMode;
@@ -46,7 +46,7 @@ public class IotDeviceOpcUaPointSaveReqVO {
     @Schema(description = "是否可写（默认 false；物模型属性需要为读写）", example = "false")
     private Boolean writable;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

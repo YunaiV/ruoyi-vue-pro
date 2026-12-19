@@ -55,14 +55,14 @@ public class CrmPermissionController {
     private PostApi postApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建数据权限")
+    @Operation(summary = "新增数据权限")
     public CommonResult<Boolean> create(@Valid @RequestBody CrmPermissionSaveReqVO reqVO) {
         permissionService.createPermission(reqVO, getLoginUserId());
         return success(true);
     }
 
     @PutMapping("/update")
-    @Operation(summary = "编辑数据权限")
+    @Operation(summary = "更新数据权限")
     @CrmPermission(bizTypeValue = "#updateReqVO.bizType", bizId = "#updateReqVO.bizId"
             , level = CrmPermissionLevelEnum.OWNER)
     public CommonResult<Boolean> updatePermission(@Valid @RequestBody CrmPermissionUpdateReqVO updateReqVO) {
@@ -71,8 +71,8 @@ public class CrmPermissionController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除数据权限")
-    @Parameter(name = "ids", description = "数据权限编号", required = true, example = "1024")
+    @Operation(summary = "批量删除数据权限")
+    @Parameter(name = "ids", description = "数据权限编号数组", required = true, example = "1024,2048")
     public CommonResult<Boolean> deletePermission(@RequestParam("ids") Collection<Long> ids) {
         permissionService.deletePermissionList(ids, getLoginUserId());
         return success(true);
@@ -87,9 +87,9 @@ public class CrmPermissionController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得数据权限列表")
+    @Operation(summary = "查询数据权限列表")
     @Parameters({
-            @Parameter(name = "bizType", description = "CRM 类型", required = true, example = "2"),
+            @Parameter(name = "bizType", description = "CRM 类型，参见 CrmBizTypeEnum 枚举", required = true, example = "2"),
             @Parameter(name = "bizId", description = "CRM 类型数据编号", required = true, example = "1024")
     })
     public CommonResult<List<CrmPermissionRespVO>> getPermissionList(@RequestParam("bizType") Integer bizType,

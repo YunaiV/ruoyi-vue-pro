@@ -57,7 +57,6 @@ public class PmsKnowledgeDocumentCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long replyId = commentService.createDocumentComment(reqVO, randomLongId());
-
         // 断言
         PmsKnowledgeDocumentCommentDO reply = commentMapper.selectById(replyId);
         assertEquals(mainId, reply.getMainId());
@@ -96,7 +95,6 @@ public class PmsKnowledgeDocumentCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         commentService.deleteDocumentComment(mainId, userId);
-
         // 断言
         assertTrue(CollUtil.isEmpty(commentMapper.selectListByDocumentId(documentId)));
     }
@@ -113,7 +111,6 @@ public class PmsKnowledgeDocumentCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<PmsKnowledgeDocumentCommentDO> comments = commentService.getDocumentCommentList(documentId, randomLongId());
-
         // 断言
         assertEquals(2, comments.size());
     }

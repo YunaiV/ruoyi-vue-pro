@@ -15,26 +15,26 @@ import java.util.List;
 public interface MesQcIqcLineService {
 
     /**
-     * 校验来料检验行存在
+     * 校验来料检验单行存在
      *
      * @param id 编号
-     * @return 来料检验行
+     * @return 来料检验单行
      */
     MesQcIqcLineDO validateIqcLineExists(Long id);
 
     /**
-     * 获得来料检验行
+     * 查询来料检验单行
      *
      * @param id 编号
-     * @return 来料检验行
+     * @return 来料检验单行
      */
     MesQcIqcLineDO getIqcLine(Long id);
 
     /**
-     * 获得来料检验行分页
+     * 查询来料检验单行分页
      *
      * @param pageReqVO 分页查询
-     * @return 来料检验行分页
+     * @return 来料检验单行分页
      */
     PageResult<MesQcIqcLineDO> getIqcLinePage(MesQcIqcLinePageReqVO pageReqVO);
 
@@ -55,22 +55,22 @@ public interface MesQcIqcLineService {
     void recalculateLineDefectStats(Long iqcId, List<MesQcDefectRecordDO> records);
 
     /**
-     * 根据来料检验单 ID 获取所有行
+     * 按来料检验单编号查询来料检验单行列表
      *
      * @param iqcId 来料检验单 ID
-     * @return 行列表
+     * @return 来料检验单行列表
      */
     List<MesQcIqcLineDO> getIqcLineListByIqcId(Long iqcId);
 
     /**
-     * 根据来料检验单 ID 级联删除所有行
+     * 按来料检验单编号级联删除所有来料检验单行
      *
      * @param iqcId 来料检验单 ID
      */
     void deleteIqcLineByIqcId(Long iqcId);
 
     /**
-     * 统计使用指定计量单位的来料检验行数量
+     * 查询使用指定计量单位的来料检验单行数量
      *
      * @param unitMeasureId 计量单位编号
      * @return 引用数量

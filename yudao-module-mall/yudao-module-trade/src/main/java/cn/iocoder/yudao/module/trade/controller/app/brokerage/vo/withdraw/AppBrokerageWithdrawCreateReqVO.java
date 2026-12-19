@@ -18,7 +18,7 @@ import javax.validation.constraints.PositiveOrZero;
 @Data
 public class AppBrokerageWithdrawCreateReqVO {
 
-    @Schema(description = "提现方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "提现方式，参见 BrokerageWithdrawTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @InEnum(value = BrokerageWithdrawTypeEnum.class, message = "提现方式必须是 {value}")
     private Integer type;
 
@@ -46,7 +46,7 @@ public class AppBrokerageWithdrawCreateReqVO {
     @Schema(description = "开户地址", example = "海淀支行")
     private String bankAddress;
 
-    @Schema(description = "转账渠道", example = "wx_lite")
+    @Schema(description = "转账渠道，参见 PayChannelEnum 枚举", example = "wx_lite")
     @NotNull(message = "转账渠道不能为空", groups = {WechatApi.class})
     @InEnum(PayChannelEnum.class)
     private String transferChannelCode;

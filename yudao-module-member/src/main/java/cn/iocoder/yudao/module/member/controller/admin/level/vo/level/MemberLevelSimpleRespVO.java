@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.ToString;
 
-@Schema(description = "管理后台 - 会员等级 Response VO")
+@Schema(description = "管理后台 - 会员等级精简 Response VO")
 @Data
 @ToString(callSuper = true)
 public class MemberLevelSimpleRespVO {

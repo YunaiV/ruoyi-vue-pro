@@ -57,7 +57,7 @@ public class ErpFinanceReceiptController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建收款单")
+    @Operation(summary = "新增收款单")
     @PreAuthorize("@ss.hasPermission('erp:finance-receipt:create')")
     public CommonResult<Long> createFinanceReceipt(@Valid @RequestBody ErpFinanceReceiptSaveReqVO createReqVO) {
         return success(financeReceiptService.createFinanceReceipt(createReqVO));
@@ -90,7 +90,7 @@ public class ErpFinanceReceiptController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得收款单")
+    @Operation(summary = "查询收款单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:finance-receipt:query')")
     public CommonResult<ErpFinanceReceiptRespVO> getFinanceReceipt(@RequestParam("id") Long id) {
@@ -104,7 +104,7 @@ public class ErpFinanceReceiptController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得收款单分页")
+    @Operation(summary = "查询收款单分页")
     @PreAuthorize("@ss.hasPermission('erp:finance-receipt:query')")
     public CommonResult<PageResult<ErpFinanceReceiptRespVO>> getFinanceReceiptPage(@Valid ErpFinanceReceiptPageReqVO pageReqVO) {
         PageResult<ErpFinanceReceiptDO> pageResult = financeReceiptService.getFinanceReceiptPage(pageReqVO);

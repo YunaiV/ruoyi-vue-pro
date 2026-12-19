@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesCalTeamService {
 
     /**
-     * 创建班组
+     * 新增班组
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesCalTeamService {
     void deleteTeam(Long id);
 
     /**
-     * 获得班组
+     * 查询班组
      *
      * @param id 编号
      * @return 班组
@@ -50,7 +50,7 @@ public interface MesCalTeamService {
     MesCalTeamDO getTeam(Long id);
 
     /**
-     * 获得班组分页
+     * 查询班组分页
      *
      * @param pageReqVO 分页查询
      * @return 班组分页
@@ -58,14 +58,14 @@ public interface MesCalTeamService {
     PageResult<MesCalTeamDO> getTeamPage(MesCalTeamPageReqVO pageReqVO);
 
     /**
-     * 获得班组列表（全量，用于下拉选择）
+     * 查询全部班组列表（用于下拉选择）
      *
      * @return 班组列表
      */
     List<MesCalTeamDO> getTeamList();
 
     /**
-     * 获得班组列表
+     * 按编号查询班组列表
      *
      * @param ids 班组编号集合
      * @return 班组列表
@@ -73,7 +73,7 @@ public interface MesCalTeamService {
     List<MesCalTeamDO> getTeamList(Collection<Long> ids);
 
     /**
-     * 获得班组 Map
+     * 查询指定编号的班组 Map
      *
      * @param ids 班组编号集合
      * @return 班组 Map，key 为编号

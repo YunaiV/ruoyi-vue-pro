@@ -7,7 +7,7 @@ import lombok.ToString;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 
-@Schema(description = "管理后台 - 用户修改等级 Request VO")
+@Schema(description = "管理后台 - 会员用户更新等级 Request VO")
 @Data
 @ToString(callSuper = true)
 public class MemberUserUpdateLevelReqVO {
@@ -16,10 +16,7 @@ public class MemberUserUpdateLevelReqVO {
     @NotNull(message = "用户编号不能为空")
     private Long id;
 
-    /**
-     * 取消用户等级时，值为空
-     */
-    @Schema(description = "用户等级编号", example = "1")
+    @Schema(description = "用户等级编号，取消用户等级时为空", example = "1")
     private Long levelId;
 
     @Schema(description = "修改原因", requiredMode = Schema.RequiredMode.REQUIRED, example = "推广需要")

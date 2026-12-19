@@ -70,7 +70,7 @@ public class ErpStockOutController {
     private ErpProductItemImportService itemImportService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建其它出库单")
+    @Operation(summary = "新增其它出库单")
     @PreAuthorize("@ss.hasPermission('erp:stock-out:create')")
     public CommonResult<Long> createStockOut(@Valid @RequestBody ErpStockOutSaveReqVO createReqVO) {
         return success(stockOutService.createStockOut(createReqVO));
@@ -103,7 +103,7 @@ public class ErpStockOutController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得其它出库单")
+    @Operation(summary = "查询其它出库单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:stock-out:query')")
     public CommonResult<ErpStockOutRespVO> getStockOut(@RequestParam("id") Long id) {
@@ -124,7 +124,7 @@ public class ErpStockOutController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得其它出库单分页")
+    @Operation(summary = "查询其它出库单分页")
     @PreAuthorize("@ss.hasPermission('erp:stock-out:query')")
     public CommonResult<PageResult<ErpStockOutRespVO>> getStockOutPage(@Valid ErpStockOutPageReqVO pageReqVO) {
         PageResult<ErpStockOutDO> pageResult = stockOutService.getStockOutPage(pageReqVO);
@@ -144,9 +144,9 @@ public class ErpStockOutController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得其它出库单明细导入模板")
+    @Operation(summary = "下载其它出库单明细导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
-        // 手动创建导出 demo
+        // 手动创建导入 demo
         List<ErpStockOutItemImportExcelVO> list = Collections.singletonList(
                 ErpStockOutItemImportExcelVO.builder()
                         .productBarCode("示例产品条码").warehouseName("示例仓库")

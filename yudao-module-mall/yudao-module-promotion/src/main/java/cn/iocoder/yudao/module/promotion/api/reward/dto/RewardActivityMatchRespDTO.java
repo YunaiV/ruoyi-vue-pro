@@ -96,9 +96,9 @@ public class RewardActivityMatchRespDTO {
          */
         private Integer point;
         /**
-         * 赠送的优惠劵
+         * 赠送的优惠券
          *
-         * key: 优惠劵模版编号
+         * key: 优惠券模板编号
          * value：对应的优惠券数量
          *
          * 目的：用于订单支付后赠送优惠券

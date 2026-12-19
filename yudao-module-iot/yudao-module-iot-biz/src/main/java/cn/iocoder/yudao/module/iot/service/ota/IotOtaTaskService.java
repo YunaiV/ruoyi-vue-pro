@@ -15,7 +15,7 @@ import javax.validation.Valid;
 public interface IotOtaTaskService {
 
     /**
-     * 创建 OTA 升级任务
+     * 新增 OTA 升级任务
      *
      * @param createReqVO 创建请求对象
      * @return 升级任务编号
@@ -30,7 +30,7 @@ public interface IotOtaTaskService {
     void cancelOtaTask(Long id);
 
     /**
-     * 获取 OTA 升级任务
+     * 查询 OTA 升级任务
      *
      * @param id 升级任务编号
      * @return 升级任务
@@ -38,7 +38,7 @@ public interface IotOtaTaskService {
     IotOtaTaskDO getOtaTask(Long id);
 
     /**
-     * 分页查询 OTA 升级任务
+     * 查询 OTA 升级任务分页
      *
      * @param pageReqVO 分页查询请求
      * @return 升级任务分页结果

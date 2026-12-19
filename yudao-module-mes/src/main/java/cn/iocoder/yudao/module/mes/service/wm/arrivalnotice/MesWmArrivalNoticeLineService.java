@@ -15,7 +15,7 @@ import java.util.List;
 public interface MesWmArrivalNoticeLineService {
 
     /**
-     * 创建到货通知单行
+     * 新增到货通知单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -23,7 +23,7 @@ public interface MesWmArrivalNoticeLineService {
     Long createArrivalNoticeLine(@Valid MesWmArrivalNoticeLineSaveReqVO createReqVO);
 
     /**
-     * 修改到货通知单行
+     * 更新到货通知单行
      *
      * @param updateReqVO 修改信息
      */
@@ -37,7 +37,7 @@ public interface MesWmArrivalNoticeLineService {
     void deleteArrivalNoticeLine(Long id);
 
     /**
-     * 获得到货通知单行
+     * 查询到货通知单行
      *
      * @param id 编号
      * @return 到货通知单行
@@ -45,7 +45,7 @@ public interface MesWmArrivalNoticeLineService {
     MesWmArrivalNoticeLineDO getArrivalNoticeLine(Long id);
 
     /**
-     * 获得到货通知单行分页
+     * 查询到货通知单行分页
      *
      * @param pageReqVO 分页参数
      * @return 到货通知单行分页
@@ -53,15 +53,15 @@ public interface MesWmArrivalNoticeLineService {
     PageResult<MesWmArrivalNoticeLineDO> getArrivalNoticeLinePage(MesWmArrivalNoticeLinePageReqVO pageReqVO);
 
     /**
-     * 按通知单编号获得行列表
+     * 按通知单编号查询到货通知单行列表
      *
      * @param noticeId 通知单编号
-     * @return 行列表
+     * @return 到货通知单行列表
      */
     List<MesWmArrivalNoticeLineDO> getArrivalNoticeLineListByNoticeId(Long noticeId);
 
     /**
-     * 按通知单编号批量删除行
+     * 按通知单编号删除到货通知单行
      *
      * @param noticeId 通知单编号
      */

@@ -41,7 +41,7 @@ public class ImPrivateMessageManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得私聊消息分页")
+    @Operation(summary = "查询私聊消息分页")
     @PreAuthorize("@ss.hasPermission('im:manager:message:query')")
     public CommonResult<PageResult<ImPrivateMessageManagerRespVO>> getPrivateMessagePage(
             @Valid ImPrivateMessageManagerPageReqVO pageReqVO) {
@@ -61,7 +61,7 @@ public class ImPrivateMessageManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得私聊消息详情")
+    @Operation(summary = "查询私聊消息")
     @Parameter(name = "id", description = "消息编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:message:query')")
     public CommonResult<ImPrivateMessageManagerRespVO> getPrivateMessage(@RequestParam("id") Long id) {

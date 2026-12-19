@@ -38,7 +38,7 @@ public class MesMdWorkstationMachineController {
     private MesDvMachineryService machineryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备资源")
+    @Operation(summary = "新增设备资源")
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:update')")
     public CommonResult<Long> createWorkstationMachine(@Valid @RequestBody MesMdWorkstationMachineSaveReqVO createReqVO) {
         return success(workstationMachineService.createWorkstationMachine(createReqVO));
@@ -54,7 +54,7 @@ public class MesMdWorkstationMachineController {
     }
 
     @GetMapping("/list-by-workstation")
-    @Operation(summary = "获得设备资源列表")
+    @Operation(summary = "查询设备资源列表")
     @Parameter(name = "workstationId", description = "工作站编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:md-workstation:query')")
     public CommonResult<List<MesMdWorkstationMachineRespVO>> getWorkstationMachineList(
@@ -63,7 +63,7 @@ public class MesMdWorkstationMachineController {
         return success(buildWorkstationMachineRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesMdWorkstationMachineRespVO> buildWorkstationMachineRespVOList(List<MesMdWorkstationMachineDO> list) {
         if (CollUtil.isEmpty(list)) {

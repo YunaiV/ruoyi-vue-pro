@@ -56,7 +56,7 @@ public class MesQcIndicatorResultController {
     private MesQcIndicatorService indicatorService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建检验结果")
+    @Operation(summary = "新增检验结果")
     @PreAuthorize("@ss.hasPermission('mes:qc-iqc:create')")
     public CommonResult<Long> createIndicatorResult(@Valid @RequestBody MesQcIndicatorResultSaveReqVO createReqVO) {
         return success(resultService.createIndicatorResult(createReqVO));
@@ -80,7 +80,7 @@ public class MesQcIndicatorResultController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得检验结果明细（含检测项模板）")
+    @Operation(summary = "查询检验结果详情（含检测项模板）")
     @Parameters({
             @Parameter(name = "id", description = "检验结果编号（编辑时传入；新增时不传）", example = "1024"),
             @Parameter(name = "qcId", description = "质检单ID", required = true, example = "1"),
@@ -108,7 +108,7 @@ public class MesQcIndicatorResultController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得检验结果分页")
+    @Operation(summary = "查询检验结果分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-iqc:query')")
     public CommonResult<PageResult<MesQcIndicatorResultRespVO>> getIndicatorResultPage(@Valid MesQcIndicatorResultPageReqVO pageReqVO) {
         PageResult<MesQcIndicatorResultDO> pageResult = resultService.getIndicatorResultPage(pageReqVO);
@@ -117,7 +117,7 @@ public class MesQcIndicatorResultController {
         return success(voPageResult);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 构建明细 Item 列表

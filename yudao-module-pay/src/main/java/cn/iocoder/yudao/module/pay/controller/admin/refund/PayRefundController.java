@@ -61,7 +61,7 @@ public class PayRefundController {
     @GetMapping("/page")
     @Operation(summary = "查询退款订单分页")
     @PreAuthorize("@ss.hasPermission('pay:refund:query')")
-    public CommonResult<PageResult<PayRefundPageItemRespVO>> getRefundPage(@Valid PayRefundPageReqVO pageReqVO) {
+    public CommonResult<PageResult<PayRefundRespVO>> getRefundPage(@Valid PayRefundPageReqVO pageReqVO) {
         PageResult<PayRefundDO> pageResult = refundService.getRefundPage(pageReqVO);
         if (CollectionUtil.isEmpty(pageResult.getList())) {
             return success(new PageResult<>(pageResult.getTotal()));

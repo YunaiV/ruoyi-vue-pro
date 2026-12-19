@@ -86,6 +86,11 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
         productCategoryMapper.deleteById(id);
     }
 
+    /**
+     * 校验父分类：根分类直接通过，否则必须存在且是一级分类
+     *
+     * @param id 父分类编号
+     */
     private void validateParentProductCategory(Long id) {
         // 如果是根分类，无需验证
         if (Objects.equals(id, PARENT_ID_NULL)) {
@@ -102,6 +107,11 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
         }
     }
 
+    /**
+     * 校验商品分类是否存在
+     *
+     * @param id 分类编号
+     */
     private void validateProductCategoryExists(Long id) {
         ProductCategoryDO category = productCategoryMapper.selectById(id);
         if (category == null) {

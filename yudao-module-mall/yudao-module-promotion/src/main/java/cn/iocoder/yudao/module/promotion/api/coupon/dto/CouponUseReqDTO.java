@@ -5,7 +5,7 @@ import lombok.Data;
 import javax.validation.constraints.NotNull;
 
 /**
- * 优惠劵使用 Request DTO
+ * 优惠券使用 Request DTO
  *
  * @author 芋道源码
  */
@@ -13,7 +13,7 @@ import javax.validation.constraints.NotNull;
 public class CouponUseReqDTO {
 
     /**
-     * 优惠劵编号
+     * 优惠券编号
      */
     @NotNull(message = "优惠劵编号不能为空")
     private Long id;

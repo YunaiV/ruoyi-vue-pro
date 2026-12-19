@@ -33,14 +33,24 @@ public class CrmOwnerRecordDO extends BaseDO {
     private Integer bizType;
     /**
      * CRM 业务编号
+     *
+     * 关联 {@link CrmBizTypeEnum} 对应模块 DO 的 id 字段
      */
     private Long bizId;
     /**
-     * 变更前负责人
+     * 变更前负责人的用户编号
+     *
+     * 为空表示变更前没有负责人，例如从公海领取
+     *
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long preOwnerUserId;
     /**
-     * 变更后负责人
+     * 变更后负责人的用户编号
+     *
+     * 为空表示变更后没有负责人，例如放入公海
+     *
+     * 关联 AdminUserDO 的 id 字段
      */
     private Long postOwnerUserId;
 

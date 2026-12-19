@@ -76,8 +76,6 @@ public class AjDataSourceQuery {
      * @param maxRows 单次查询的最大行数，yudao.report.ajreport.sql.max-rows；不大于 0 时不限制
      * @return 分页参数
      */
-    // TODO @AI：链式调用；DONE：项目 lombok.config 开了 lombok.accessors.chain，PageParam 的 setter 可链式，同 AiDramaTaskServiceImpl
-    // TODO @AI：方法内注释；DONE：已按「判断是否分页、解析、校验上限、构建」补充
     public PageParam buildPageParam(int maxRows) {
         // 1. pageNo、pageSize 没有同时传时不分页，按 max-rows 返回全部
         if (!containsPage()) {

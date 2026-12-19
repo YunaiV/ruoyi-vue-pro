@@ -15,7 +15,7 @@ import java.util.List;
 public interface MesWmReturnIssueLineService {
 
     /**
-     * 创建生产退料单行
+     * 新增生产退料单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -37,7 +37,7 @@ public interface MesWmReturnIssueLineService {
     void deleteReturnIssueLine(Long id);
 
     /**
-     * 获得生产退料单行
+     * 查询生产退料单行
      *
      * @param id 编号
      * @return 生产退料单行
@@ -45,7 +45,7 @@ public interface MesWmReturnIssueLineService {
     MesWmReturnIssueLineDO getReturnIssueLine(Long id);
 
     /**
-     * 获得生产退料单行分页
+     * 查询生产退料单行分页
      *
      * @param pageReqVO 分页查询
      * @return 生产退料单行分页
@@ -53,7 +53,7 @@ public interface MesWmReturnIssueLineService {
     PageResult<MesWmReturnIssueLineDO> getReturnIssueLinePage(MesWmReturnIssueLinePageReqVO pageReqVO);
 
     /**
-     * 根据退料单 ID 获取行列表
+     * 按退料单编号查询行列表
      *
      * @param issueId 退料单 ID
      * @return 行列表
@@ -61,7 +61,7 @@ public interface MesWmReturnIssueLineService {
     List<MesWmReturnIssueLineDO> getReturnIssueLineListByIssueId(Long issueId);
 
     /**
-     * 根据退料单 ID 删除行
+     * 按退料单编号删除行
      *
      * @param issueId 退料单 ID
      */

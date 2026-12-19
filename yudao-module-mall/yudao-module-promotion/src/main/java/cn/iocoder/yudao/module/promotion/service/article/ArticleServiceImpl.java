@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.article;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticlePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleSaveReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.article.vo.article.AppArticlePageReqVO;
 import cn.iocoder.yudao.module.promotion.convert.article.ArticleConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleCategoryDO;
@@ -17,6 +16,7 @@ import javax.annotation.Resource;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.ARTICLE_CATEGORY_NOT_EXISTS;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.ARTICLE_NOT_EXISTS;
 
@@ -36,12 +36,12 @@ public class ArticleServiceImpl implements ArticleService {
     private ArticleCategoryService articleCategoryService;
 
     @Override
-    public Long createArticle(ArticleCreateReqVO createReqVO) {
+    public Long createArticle(ArticleSaveReqVO createReqVO) {
         // 校验分类存在
         validateArticleCategoryExists(createReqVO.getCategoryId());
 
         // 插入
-        ArticleDO article = ArticleConvert.INSTANCE.convert(createReqVO);
+        ArticleDO article = ArticleConvert.INSTANCE.convert(createReqVO).setId(null); // 创建时不接受指定编号
         article.setBrowseCount(0); // 初始浏览量
         articleMapper.insert(article);
         // 返回
@@ -49,8 +49,11 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public void updateArticle(ArticleUpdateReqVO updateReqVO) {
+    public void updateArticle(ArticleSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("文章编号不能为空");
+        }
         validateArticleExists(updateReqVO.getId());
         // 校验分类存在
         validateArticleCategoryExists(updateReqVO.getCategoryId());
@@ -68,12 +71,22 @@ public class ArticleServiceImpl implements ArticleService {
         articleMapper.deleteById(id);
     }
 
+    /**
+     * 校验文章是否存在
+     *
+     * @param id 文章编号
+     */
     private void validateArticleExists(Long id) {
         if (articleMapper.selectById(id) == null) {
             throw exception(ARTICLE_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验文章分类是否存在
+     *
+     * @param categoryId 文章分类编号
+     */
     private void validateArticleCategoryExists(Long categoryId) {
         ArticleCategoryDO articleCategory = articleCategoryService.getArticleCategory(categoryId);
         if (articleCategory == null) {
@@ -99,7 +112,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public List<ArticleDO> getArticleListByRecommend(Boolean recommendHot, Boolean recommendBanner) {
-        return articleMapper.selectList(recommendHot, recommendBanner);
+        return articleMapper.selectListByRecommendHotAndRecommendBanner(recommendHot, recommendBanner);
     }
 
     @Override

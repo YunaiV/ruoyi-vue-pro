@@ -20,7 +20,7 @@ public interface FmsFinanceParameterService {
     void initializeFinanceParameter(Long accountSetId, FmsAccountSetInitializeReqVO initializeReqVO);
 
     /**
-     * 获得财务参数
+     * 查询财务参数
      *
      * @param accountSetId 账套编号
      * @param userId 用户编号
@@ -29,7 +29,7 @@ public interface FmsFinanceParameterService {
     FmsFinanceParameterDO getFinanceParameter(Long accountSetId, Long userId);
 
     /**
-     * 获得财务参数
+     * 查询财务参数
      *
      * @param accountSetId 账套编号
      * @return 财务参数

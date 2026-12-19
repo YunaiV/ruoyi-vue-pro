@@ -62,7 +62,7 @@ public class PmsKnowledgeFolderController {
     private PmsKnowledgeViewRecordService viewRecordService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建文件夹")
+    @Operation(summary = "新增文件夹")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Long> createFolder(@Valid @RequestBody PmsKnowledgeFolderSaveReqVO saveReqVO) {
         return success(folderService.createFolder(saveReqVO, getLoginUserId()));
@@ -94,7 +94,7 @@ public class PmsKnowledgeFolderController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得文件夹详情")
+    @Operation(summary = "查询文件夹详情")
     @Parameter(name = "id", description = "文件夹编号", required = true, example = "1024")
     @Parameter(name = "view", description = "是否记录本次浏览", example = "true")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
@@ -111,7 +111,7 @@ public class PmsKnowledgeFolderController {
     }
 
     @GetMapping("/tree")
-    @Operation(summary = "获得知识库目录树")
+    @Operation(summary = "查询知识库目录树")
     @Parameter(name = "libraryId", description = "知识库编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeTreeRespVO> getFolderTree(@RequestParam("libraryId") Long libraryId) {
@@ -123,7 +123,7 @@ public class PmsKnowledgeFolderController {
                 libraryMemberService.isLibraryAdmin(libraryId, userId), folders, documents));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private PmsKnowledgeFolderRespVO buildFolderRespVO(PmsKnowledgeFolderDO folder, Long userId) {
         List<PmsKnowledgeFolderDO> folders = folderService.getFolderList(folder.getLibraryId(), userId);

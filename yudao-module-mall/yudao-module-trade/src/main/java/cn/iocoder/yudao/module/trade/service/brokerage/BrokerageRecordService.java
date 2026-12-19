@@ -27,7 +27,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface BrokerageRecordService {
 
     /**
-     * 获得佣金记录
+     * 查询佣金记录
      *
      * @param id 编号
      * @return 佣金记录
@@ -35,7 +35,7 @@ public interface BrokerageRecordService {
     BrokerageRecordDO getBrokerageRecord(Long id);
 
     /**
-     * 获得佣金记录分页
+     * 查询佣金记录分页
      *
      * @param pageReqVO 分页查询
      * @return 佣金记录分页
@@ -78,7 +78,7 @@ public interface BrokerageRecordService {
     }
 
     /**
-     * 取消佣金：将佣金记录，状态修改为已失效
+     * 取消佣金：将佣金记录，状态修改为已取消
      *
      * @param bizType 业务类型
      * @param bizId   业务编号
@@ -118,7 +118,7 @@ public interface BrokerageRecordService {
     }
 
     /**
-     * 获得用户佣金合计
+     * 查询用户佣金合计
      *
      * @param userId    用户编号
      * @param bizType   业务类型
@@ -131,16 +131,16 @@ public interface BrokerageRecordService {
                                     LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获得用户佣金排行分页列表（基于佣金总数）
+     * 查询分销用户排行分页（基于佣金）
      *
      * @param pageReqVO 分页查询
      * @return 排行榜分页
      */
-    PageResult<AppBrokerageUserRankByPriceRespVO> getBrokerageUserChildSummaryPageByPrice(
+    PageResult<AppBrokerageUserRankByPriceRespVO> getBrokerageUserRankPageByPrice(
             AppBrokerageUserRankPageReqVO pageReqVO);
 
     /**
-     * 获取用户的排名（基于佣金总数）
+     * 查询用户的排名（基于佣金总数）
      *
      * @param userId 用户编号
      * @param times  时间范围

@@ -16,7 +16,7 @@ import java.math.BigDecimal;
 public interface MesProFeedbackService {
 
     /**
-     * 创建生产报工（草稿）
+     * 新增生产报工（草稿）
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -24,7 +24,7 @@ public interface MesProFeedbackService {
     Long createFeedback(@Valid MesProFeedbackSaveReqVO createReqVO);
 
     /**
-     * 修改生产报工
+     * 更新生产报工
      *
      * @param updateReqVO 更新信息
      */
@@ -38,7 +38,7 @@ public interface MesProFeedbackService {
     void deleteFeedback(Long id);
 
     /**
-     * 获得生产报工
+     * 查询生产报工
      *
      * @param id 编号
      * @return 生产报工
@@ -54,7 +54,7 @@ public interface MesProFeedbackService {
     MesProFeedbackDO validateFeedbackExists(Long id);
 
     /**
-     * 获得生产报工分页
+     * 查询生产报工分页
      *
      * @param pageReqVO 分页查询
      * @return 生产报工分页

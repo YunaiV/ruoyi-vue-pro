@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesWmReturnSalesLineService {
 
     /**
-     * 创建销售退货单行
+     * 新增销售退货单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface MesWmReturnSalesLineService {
     void deleteReturnSalesLine(Long id);
 
     /**
-     * 获得销售退货单行
+     * 查询销售退货单行
      *
      * @param id 编号
      * @return 销售退货单行
@@ -47,7 +47,7 @@ public interface MesWmReturnSalesLineService {
     MesWmReturnSalesLineDO getReturnSalesLine(Long id);
 
     /**
-     * 获得销售退货单行分页
+     * 查询销售退货单行分页
      *
      * @param pageReqVO 分页查询
      * @return 销售退货单行分页
@@ -55,7 +55,7 @@ public interface MesWmReturnSalesLineService {
     PageResult<MesWmReturnSalesLineDO> getReturnSalesLinePage(MesWmReturnSalesLinePageReqVO pageReqVO);
 
     /**
-     * 根据退货单ID获取行列表
+     * 按退货单编号查询行列表
      *
      * @param returnId 退货单ID
      * @return 行列表
@@ -63,7 +63,7 @@ public interface MesWmReturnSalesLineService {
     List<MesWmReturnSalesLineDO> getReturnSalesLineListByReturnId(Long returnId);
 
     /**
-     * 根据退货单ID删除行
+     * 按退货单编号删除行
      *
      * @param returnId 退货单ID
      */

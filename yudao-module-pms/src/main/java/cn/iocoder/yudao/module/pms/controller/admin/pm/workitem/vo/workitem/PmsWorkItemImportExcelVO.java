@@ -45,7 +45,7 @@ public class PmsWorkItemImportExcelVO {
     private Long assigneeUserId;
 
     @ExcelProperty("状态")
-    @Schema(description = "项目状态名称；为空时使用项目默认状态", example = "待处理")
+    @Schema(description = "看板状态名称；为空时使用初始状态", example = "待处理")
     private String statusName;
 
     @ExcelProperty(value = "优先级", converter = DictConvert.class)

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import javax.annotation.Resource;
 
 /**
- * 回款审批的结果的监听器实现类
+ * 回款审批结果的监听器实现类
  *
  * @author HUIHUI
  */
@@ -25,7 +25,7 @@ public class CrmReceivableStatusListener extends BpmProcessInstanceStatusEventLi
     }
 
     @Override
-    public void onEvent(BpmProcessInstanceStatusEvent event) {
+    protected void onEvent(BpmProcessInstanceStatusEvent event) {
         receivableService.updateReceivableAuditStatus(Long.parseLong(event.getBusinessKey()), event.getStatus());
     }
 

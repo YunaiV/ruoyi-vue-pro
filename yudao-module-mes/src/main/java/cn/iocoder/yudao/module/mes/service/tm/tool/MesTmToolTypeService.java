@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesTmToolTypeService {
 
     /**
-     * 创建工具类型
+     * 新增工具类型
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesTmToolTypeService {
     void deleteToolType(Long id);
 
     /**
-     * 获得工具类型
+     * 查询工具类型
      *
      * @param id 编号
      * @return 工具类型
@@ -50,7 +50,7 @@ public interface MesTmToolTypeService {
     MesTmToolTypeDO getToolType(Long id);
 
     /**
-     * 获得工具类型分页
+     * 查询工具类型分页
      *
      * @param pageReqVO 分页查询
      * @return 工具类型分页
@@ -58,7 +58,7 @@ public interface MesTmToolTypeService {
     PageResult<MesTmToolTypeDO> getToolTypePage(MesTmToolTypePageReqVO pageReqVO);
 
     /**
-     * 获得工具类型列表
+     * 查询全部工具类型列表
      *
      * @return 工具类型列表
      */
@@ -72,7 +72,7 @@ public interface MesTmToolTypeService {
     void validateToolTypeExists(Long id);
 
     /**
-     * 获得工具类型列表
+     * 按编号查询工具类型列表
      *
      * @param ids 编号数组
      * @return 工具类型列表
@@ -80,7 +80,7 @@ public interface MesTmToolTypeService {
     List<MesTmToolTypeDO> getToolTypeList(Collection<Long> ids);
 
     /**
-     * 获得工具类型 Map
+     * 查询指定编号的工具类型 Map
      *
      * @param ids 编号数组
      * @return 工具类型 Map

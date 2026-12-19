@@ -49,12 +49,12 @@ public class IotSceneRuleTimeHelper {
     }
 
     /**
-     * 判断是否为时间操作符（包括日期时间操作符和当日时间操作符）
+     * 判断是否不是时间操作符（既不是日期时间操作符，也不是当日时间操作符）
      *
      * @param operatorEnum 操作符枚举
-     * @return 是否为时间操作符
+     * @return 是否不是时间操作符
      */
-    public static boolean isTimeOperator(IotSceneRuleConditionOperatorEnum operatorEnum) {
+    public static boolean isNotTimeOperator(IotSceneRuleConditionOperatorEnum operatorEnum) {
         return operatorEnum != IotSceneRuleConditionOperatorEnum.TIME_GREATER_THAN
                 && operatorEnum != IotSceneRuleConditionOperatorEnum.TIME_LESS_THAN
                 && operatorEnum != IotSceneRuleConditionOperatorEnum.TIME_BETWEEN

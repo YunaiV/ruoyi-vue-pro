@@ -30,7 +30,7 @@ public class CrmBusinessRespVO {
     @ExcelProperty("客户名称")
     private String customerName;
 
-    @Schema(description = "跟进状态", requiredMode = Schema.RequiredMode.REQUIRED, example ="true")
+    @Schema(description = "跟进状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @ExcelProperty("跟进状态")
     private Boolean followUpStatus;
 
@@ -45,7 +45,7 @@ public class CrmBusinessRespVO {
     @Schema(description = "负责人的用户编号", example = "25682")
     @ExcelProperty("负责人的用户编号")
     private Long ownerUserId;
-    @Schema(description = "负责人名字", example = "25682")
+    @Schema(description = "负责人名字", example = "芋道源码")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
     @Schema(description = "负责人部门")
@@ -54,7 +54,7 @@ public class CrmBusinessRespVO {
 
     @Schema(description = "商机状态组编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "25714")
     private Long statusTypeId;
-    @Schema(description = "商机状组名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "进行中")
+    @Schema(description = "商机状态组名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "进行中")
     @ExcelProperty("商机状态组")
     private String statusTypeName;
 
@@ -64,10 +64,11 @@ public class CrmBusinessRespVO {
     @ExcelProperty("商机状态")
     private String statusName;
 
-    @Schema
+    @Schema(description = "结束状态，参见 CrmBusinessEndStatusEnum 枚举", example = "1")
     @ExcelProperty("结束状态")
     private Integer endStatus;
 
+    @Schema(description = "结束时的备注", example = "客户已成交")
     @ExcelProperty("结束时的备注")
     private String endRemark;
 
@@ -124,7 +125,7 @@ public class CrmBusinessRespVO {
         private String productName;
         @Schema(description = "产品条码", requiredMode = Schema.RequiredMode.REQUIRED, example = "20529")
         private String productNo;
-        @Schema(description = "产品单位", requiredMode = Schema.RequiredMode.REQUIRED, example = "李四")
+        @Schema(description = "产品单位，参见 crm_product_unit 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private int productUnit;
 
         @Schema(description = "产品单价", requiredMode = Schema.RequiredMode.REQUIRED, example = "123.00")

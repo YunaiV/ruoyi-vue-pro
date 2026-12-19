@@ -29,18 +29,18 @@ public class MpMessageController {
     private MpMessageService mpMessageService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得公众号消息分页")
+    @Operation(summary = "查询公众号消息分页")
     @PreAuthorize("@ss.hasPermission('mp:message:query')")
-    public CommonResult<PageResult<MpMessageRespVO>> getMessagePage(@Valid MpMessagePageReqVO pageVO) {
-        PageResult<MpMessageDO> pageResult = mpMessageService.getMessagePage(pageVO);
+    public CommonResult<PageResult<MpMessageRespVO>> getMessagePage(@Valid MpMessagePageReqVO pageReqVO) {
+        PageResult<MpMessageDO> pageResult = mpMessageService.getMessagePage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, MpMessageRespVO.class));
     }
 
     @PostMapping("/send")
     @Operation(summary = "给粉丝发送消息")
     @PreAuthorize("@ss.hasPermission('mp:message:send')")
-    public CommonResult<MpMessageRespVO> sendMessage(@Valid @RequestBody MpMessageSendReqVO reqVO) {
-        MpMessageDO message = mpMessageService.sendKefuMessage(reqVO);
+    public CommonResult<MpMessageRespVO> sendMessage(@Valid @RequestBody MpMessageSendReqVO sendReqVO) {
+        MpMessageDO message = mpMessageService.sendKefuMessage(sendReqVO);
         return success(BeanUtils.toBean(message, MpMessageRespVO.class));
     }
 

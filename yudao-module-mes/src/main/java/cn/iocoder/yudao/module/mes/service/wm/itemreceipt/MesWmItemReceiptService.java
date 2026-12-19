@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesWmItemReceiptService {
 
     /**
-     * 创建采购入库单
+     * 新增采购入库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -26,7 +26,7 @@ public interface MesWmItemReceiptService {
     Long createItemReceipt(@Valid MesWmItemReceiptSaveReqVO createReqVO);
 
     /**
-     * 修改采购入库单
+     * 更新采购入库单
      *
      * @param updateReqVO 修改信息
      */
@@ -40,7 +40,7 @@ public interface MesWmItemReceiptService {
     void deleteItemReceipt(Long id);
 
     /**
-     * 获得采购入库单
+     * 查询采购入库单
      *
      * @param id 编号
      * @return 采购入库单
@@ -48,7 +48,7 @@ public interface MesWmItemReceiptService {
     MesWmItemReceiptDO getItemReceipt(Long id);
 
     /**
-     * 获得采购入库单分页
+     * 查询采购入库单分页
      *
      * @param pageReqVO 分页参数
      * @return 采购入库单分页
@@ -63,14 +63,14 @@ public interface MesWmItemReceiptService {
     void submitItemReceipt(Long id);
 
     /**
-     * 执行上架（待上架 → 待入库）
+     * 执行上架（待上架 → 待执行入库）
      *
      * @param id 编号
      */
     void stockItemReceipt(Long id);
 
     /**
-     * 执行入库（待入库 → 已完成），更新库存台账
+     * 执行入库（待执行入库 → 已完成），更新库存台账
      *
      * @param id 编号
      */
@@ -108,7 +108,7 @@ public interface MesWmItemReceiptService {
     List<MesWmItemReceiptDO> getItemReceiptListByVendorId(Long vendorId);
 
     /**
-     * 批量获得采购入库单列表
+     * 按编号查询采购入库单列表
      *
      * @param ids 编号数组
      * @return 入库单列表
@@ -116,7 +116,7 @@ public interface MesWmItemReceiptService {
     List<MesWmItemReceiptDO> getItemReceiptList(Collection<Long> ids);
 
     /**
-     * 批量获得采购入库单 Map
+     * 查询指定编号的采购入库单 Map
      *
      * @param ids 编号数组
      * @return 入库单 Map

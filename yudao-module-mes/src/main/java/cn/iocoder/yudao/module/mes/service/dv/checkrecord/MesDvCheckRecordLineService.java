@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesDvCheckRecordLineService {
 
     /**
-     * 创建点检记录明细
+     * 新增设备点检记录明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -24,42 +24,42 @@ public interface MesDvCheckRecordLineService {
     Long createCheckRecordLine(@Valid MesDvCheckRecordLineSaveReqVO createReqVO);
 
     /**
-     * 更新点检记录明细
+     * 更新设备点检记录明细
      *
      * @param updateReqVO 更新信息
      */
     void updateCheckRecordLine(@Valid MesDvCheckRecordLineSaveReqVO updateReqVO);
 
     /**
-     * 删除点检记录明细
+     * 删除设备点检记录明细
      *
      * @param id 编号
      */
     void deleteCheckRecordLine(Long id);
 
     /**
-     * 根据点检记录编号删除所有明细
+     * 按点检记录编号删除所有明细
      *
      * @param recordId 点检记录编号
      */
     void deleteCheckRecordLineByRecordId(Long recordId);
 
     /**
-     * 批量创建点检记录明细
+     * 批量新增设备点检记录明细
      *
      * @param lines 明细列表
      */
     void createCheckRecordLineList(List<MesDvCheckRecordLineDO> lines);
 
     /**
-     * 校验点检记录明细存在
+     * 校验设备点检记录明细存在
      *
      * @param id 编号
      */
     void validateCheckRecordLineExists(Long id);
 
     /**
-     * 获得点检记录明细
+     * 查询设备点检记录明细
      *
      * @param id 编号
      * @return 点检记录明细
@@ -67,7 +67,7 @@ public interface MesDvCheckRecordLineService {
     MesDvCheckRecordLineDO getCheckRecordLine(Long id);
 
     /**
-     * 获得点检记录明细分页
+     * 查询设备点检记录明细分页
      *
      * @param pageReqVO 分页查询
      * @return 点检记录明细分页
@@ -75,7 +75,7 @@ public interface MesDvCheckRecordLineService {
     PageResult<MesDvCheckRecordLineDO> getCheckRecordLinePage(MesDvCheckRecordLinePageReqVO pageReqVO);
 
     /**
-     * 获得指定点检记录的所有明细
+     * 查询指定点检记录的明细列表
      *
      * @param recordId 点检记录编号
      * @return 明细列表

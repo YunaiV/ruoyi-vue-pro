@@ -13,7 +13,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class AiDramaChatStreamReqVO extends AiDramaChatReqVO {
 
-    @Schema(description = "生成类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "生成类型，参见 AiDramaChatTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "生成类型不能为空")
     @InEnum(AiDramaChatTypeEnum.class)
     private Integer type;

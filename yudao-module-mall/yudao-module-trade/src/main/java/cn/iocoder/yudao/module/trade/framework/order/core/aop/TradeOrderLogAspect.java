@@ -112,7 +112,7 @@ public class TradeOrderLogAspect {
      *
      * 如果没有，则约定为 {@link TradeOrderLogDO#getUserId()} 系统
      *
-     * @return 用户类型
+     * @return 用户编号
      */
     private static Long getUserId() {
         if (USER_ID.get() != null) {

@@ -21,6 +21,7 @@ import javax.annotation.Resource;
 import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.trade.convert.delivery.DeliveryExpressTemplateConvert.INSTANCE;
 import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.EXPRESS_TEMPLATE_NAME_DUPLICATE;
@@ -44,12 +45,12 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createDeliveryExpressTemplate(DeliveryExpressTemplateCreateReqVO createReqVO) {
+    public Long createDeliveryExpressTemplate(DeliveryExpressTemplateSaveReqVO createReqVO) {
         // 校验模板名是否唯一
         validateTemplateNameUnique(createReqVO.getName(), null);
 
-        // 插入
-        DeliveryExpressTemplateDO template = INSTANCE.convert(createReqVO);
+        // 插入：新增不接受指定编号
+        DeliveryExpressTemplateDO template = INSTANCE.convert(createReqVO).setId(null);
         expressTemplateMapper.insert(template);
         // 插入运费模板计费表
         if (CollUtil.isNotEmpty(createReqVO.getCharges())) {
@@ -68,8 +69,11 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateDeliveryExpressTemplate(DeliveryExpressTemplateUpdateReqVO updateReqVO) {
+    public void updateDeliveryExpressTemplate(DeliveryExpressTemplateSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("编号不能为空");
+        }
         validateDeliveryExpressTemplateExists(updateReqVO.getId());
         // 校验模板名是否唯一
         validateTemplateNameUnique(updateReqVO.getName(), updateReqVO.getId());
@@ -89,7 +93,7 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
      * @param templateId 运费模板编号
      * @param frees      包邮配置列表
      */
-    private void updateExpressTemplateFreeList(Long templateId, List<DeliveryExpressTemplateFreeBaseVO> frees) {
+    private void updateExpressTemplateFreeList(Long templateId, List<DeliveryExpressTemplateFreeSaveReqVO> frees) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<DeliveryExpressTemplateFreeDO> oldList = expressTemplateFreeMapper.selectListByTemplateId(templateId);
         List<DeliveryExpressTemplateFreeDO> newList = INSTANCE.convertTemplateFreeList(templateId, frees);
@@ -108,7 +112,14 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         }
     }
 
-    private void updateExpressTemplateChargeList(Long templateId, Integer chargeMode, List<DeliveryExpressTemplateChargeBaseVO> charges) {
+    /**
+     * 按运费模板，整组更新运费配置：按编号比对，新增、修改、删除
+     *
+     * @param templateId 运费模板编号
+     * @param chargeMode 配送计费方式
+     * @param charges    运费配置列表
+     */
+    private void updateExpressTemplateChargeList(Long templateId, Integer chargeMode, List<DeliveryExpressTemplateChargeSaveReqVO> charges) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<DeliveryExpressTemplateChargeDO> oldList = expressTemplateChargeMapper.selectListByTemplateId(templateId);
         List<DeliveryExpressTemplateChargeDO> newList = INSTANCE.convertTemplateChargeList(templateId, chargeMode, charges);
@@ -166,6 +177,11 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         }
     }
 
+    /**
+     * 校验快递运费模板是否存在
+     *
+     * @param id 运费模板编号
+     */
     private void validateDeliveryExpressTemplateExists(Long id) {
         if (expressTemplateMapper.selectById(id) == null) {
             throw exception(EXPRESS_TEMPLATE_NOT_EXISTS);

@@ -44,7 +44,7 @@ public class CrmClueRespVO {
 
     @Schema(description = "负责人编号")
     private Long ownerUserId;
-    @Schema(description = "负责人名字", example = "25682")
+    @Schema(description = "负责人名字", example = "芋道")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
     @Schema(description = "负责人部门")
@@ -70,15 +70,15 @@ public class CrmClueRespVO {
     @ExcelProperty("电话")
     private String telephone;
 
-    @Schema(description = "QQ", example = "25682")
+    @Schema(description = "QQ", example = "123456789")
     @ExcelProperty("QQ")
     private String qq;
 
-    @Schema(description = "wechat", example = "25682")
+    @Schema(description = "微信", example = "123456789")
     @ExcelProperty("wechat")
     private String wechat;
 
-    @Schema(description = "email", example = "25682")
+    @Schema(description = "邮箱", example = "123456789@qq.com")
     @ExcelProperty("email")
     private String email;
 
@@ -92,17 +92,17 @@ public class CrmClueRespVO {
     @ExcelProperty("详细地址")
     private String detailAddress;
 
-    @Schema(description = "所属行业", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "所属行业，参见 crm_customer_industry 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
     @ExcelProperty(value = "所属行业", converter = DictConvert.class)
     @DictFormat(cn.iocoder.yudao.module.crm.enums.DictTypeConstants.CRM_CUSTOMER_INDUSTRY)
     private Integer industryId;
 
-    @Schema(description = "客户等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "客户等级，参见 CrmCustomerLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "客户等级", converter = DictConvert.class)
     @DictFormat(cn.iocoder.yudao.module.crm.enums.DictTypeConstants.CRM_CUSTOMER_LEVEL)
     private Integer level;
 
-    @Schema(description = "客户来源", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "客户来源，参见 crm_customer_source 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "客户来源", converter = DictConvert.class)
     @DictFormat(cn.iocoder.yudao.module.crm.enums.DictTypeConstants.CRM_CUSTOMER_SOURCE)
     private Integer source;

@@ -82,7 +82,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long iterationId = iterationService.createIteration(reqVO, userId);
-
         // 断言
         PmsIterationDO iteration = iterationMapper.selectById(iterationId);
         assertNotNull(iteration);
@@ -109,7 +108,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         iterationService.updateIteration(reqVO, userId);
-
         // 断言
         PmsIterationDO updatedIteration = iterationMapper.selectById(iteration.getId());
         assertEquals(reqVO.getName(), updatedIteration.getName());
@@ -133,7 +131,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         iterationService.startIteration(reqVO, userId);
-
         // 断言
         PmsIterationDO startedIteration = iterationMapper.selectById(iteration.getId());
         assertEquals(PmsIterationStatusEnum.ACTIVE.getStatus(), startedIteration.getStatus());
@@ -171,7 +168,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         iterationService.completeIteration(iteration.getId(), userId);
-
         // 断言
         PmsIterationDO completedIteration = iterationMapper.selectById(iteration.getId());
         assertEquals(PmsIterationStatusEnum.COMPLETED.getStatus(), completedIteration.getStatus());
@@ -190,7 +186,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         iterationService.deleteIteration(iteration.getId(), userId);
-
         // 断言
         assertNull(iterationMapper.selectById(iteration.getId()));
         verify(workItemService).updateWorkItemListIterationIdToNullByIterationId(iteration.getId());
@@ -212,7 +207,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<PmsIterationDO> pageResult = iterationService.getIterationPage(reqVO, userId);
-
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(plannedIteration.getId(), CollUtil.getFirst(pageResult.getList()).getId());
@@ -232,7 +226,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, Map<Integer, Long>> countMap = iterationService.getProjectIterationStatusCountMap(
                 Arrays.asList(firstProjectId, secondProjectId));
-
         // 断言
         assertEquals(2L, countMap.get(firstProjectId).get(PmsIterationStatusEnum.PLANNED.getStatus()));
         assertEquals(1L, countMap.get(firstProjectId).get(PmsIterationStatusEnum.COMPLETED.getStatus()));
@@ -267,7 +260,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsIterationOverviewRespVO overview = iterationService.getIterationOverview(iteration.getId(), userId);
-
         // 断言
         assertEquals(2, overview.getTotalCount());
         assertEquals(1, overview.getPendingCount());

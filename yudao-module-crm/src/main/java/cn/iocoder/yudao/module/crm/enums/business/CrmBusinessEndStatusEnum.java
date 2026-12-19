@@ -22,11 +22,11 @@ public enum CrmBusinessEndStatusEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(CrmBusinessEndStatusEnum::getStatus).toArray(Integer[]::new);
 
     /**
-     * 场景类型
+     * 结束状态
      */
     private final Integer status;
     /**
-     * 场景名称
+     * 结束状态名称
      */
     private final String name;
 

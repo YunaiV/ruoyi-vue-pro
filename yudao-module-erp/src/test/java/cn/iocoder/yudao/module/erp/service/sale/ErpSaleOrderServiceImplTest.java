@@ -27,6 +27,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -108,6 +109,41 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(1L, items.get(1).getOrderId());
         assertEquals(8L, items.get(1).getProductUnitId());
         assertEquals(new BigDecimal("10.00"), items.get(1).getTotalPrice());
+    }
+
+    @Test
+    public void testUpdateSaleOrder_clearPrice() {
+        // 准备参数（编辑已有订单项，清空单价和税率）
+        ErpSaleOrderSaveReqVO reqVO = new ErpSaleOrderSaveReqVO().setId(1L).setCustomerId(50L)
+                .setItems(Collections.singletonList(new ErpSaleOrderSaveReqVO.Item().setId(10L).setProductId(1000L)
+                        .setCount(new BigDecimal("3"))));
+        // mock 方法（未审核的订单、产品、原订单项）
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(Collections.singletonList(
+                new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(Collections.singletonList(
+                new ErpSaleOrderItemDO().setId(10L).setOrderId(1L).setProductPrice(new BigDecimal("10.00"))
+                        .setTotalPrice(new BigDecimal("30.00")).setTaxPercent(new BigDecimal("10"))
+                        .setTaxPrice(new BigDecimal("3.00"))));
+
+        // 调用
+        saleOrderService.updateSaleOrder(reqVO);
+        // 断言：订单金额按 0 汇总
+        ArgumentCaptor<ErpSaleOrderDO> saleOrderCaptor = ArgumentCaptor.forClass(ErpSaleOrderDO.class);
+        verify(saleOrderMapper).updateById(saleOrderCaptor.capture());
+        assertEquals(0, BigDecimal.ZERO.compareTo(saleOrderCaptor.getValue().getTotalPrice()));
+        // 断言：订单项按保存更新，单价、金额、税率、税额都为空，交给 updateForSave 写成 null
+        ArgumentCaptor<ErpSaleOrderItemDO> itemCaptor = ArgumentCaptor.forClass(ErpSaleOrderItemDO.class);
+        verify(saleOrderItemMapper).updateForSave(itemCaptor.capture());
+        ErpSaleOrderItemDO item = itemCaptor.getValue();
+        assertEquals(10L, item.getId());
+        assertEquals(7L, item.getProductUnitId());
+        assertNull(item.getProductPrice());
+        assertNull(item.getTotalPrice());
+        assertNull(item.getTaxPercent());
+        assertNull(item.getTaxPrice());
+        verify(saleOrderItemMapper, never()).updateBatch(anyCollection());
     }
 
     @Test
@@ -271,7 +307,7 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
         saleOrderService.deleteSaleOrderList(Collections.singletonList(1L));
         // 断言：删除订单和订单项
         verify(saleOrderMapper).deleteById(1L);
-        verify(saleOrderItemMapper).deleteByOrderId(1L);
+        verify(saleOrderItemMapper).deleteListByOrderId(1L);
     }
 
     @Test

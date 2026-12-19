@@ -18,7 +18,7 @@ import java.util.List;
 public interface AjReportService {
 
     /**
-     * 创建报表
+     * 新增报表
      *
      * @param createReqVO 创建信息
      * @param types 允许的报表类型
@@ -27,7 +27,7 @@ public interface AjReportService {
     Long createReport(@Valid AjReportSaveReqVO createReqVO, Collection<String> types);
 
     /**
-     * 修改报表的基本信息、可见范围
+     * 更新报表的基本信息、可见范围
      *
      * @param updateReqVO 更新信息
      * @param types 允许的报表类型
@@ -60,7 +60,7 @@ public interface AjReportService {
     Long copyReport(@Valid AjReportCopyReqVO copyReqVO, Collection<String> types);
 
     /**
-     * 获得报表的元数据（不含设计内容）
+     * 查询报表的元数据（不含设计内容）
      *
      * @param id 编号
      * @param types 允许的报表类型
@@ -69,7 +69,7 @@ public interface AjReportService {
     AjReportDO getReport(Long id, Collection<String> types);
 
     /**
-     * 按编码获得报表的元数据（不含设计内容），不限类型
+     * 按编码查询报表的元数据（不含设计内容），不限类型
      *
      * @param reportCode 报表编码
      * @return 报表
@@ -77,7 +77,7 @@ public interface AjReportService {
     AjReportDO getReportByCode(String reportCode);
 
     /**
-     * 获得报表，含设计内容
+     * 查询报表，含设计内容
      *
      * @param id 编号
      * @param type 报表类型
@@ -86,7 +86,7 @@ public interface AjReportService {
     AjReportDO getReportWithContent(Long id, String type);
 
     /**
-     * 按编码和类型获得报表，含设计内容：一次查询，类型不符时取不到，不会读其它类型报表的内容
+     * 按编码和类型查询报表，含设计内容：一次查询，类型不符时取不到，不会读其它类型报表的内容
      *
      * @param reportCode 报表编码
      * @param type 报表类型
@@ -95,7 +95,7 @@ public interface AjReportService {
     AjReportDO getReportWithContentByCode(String reportCode, String type);
 
     /**
-     * 获得报表分页
+     * 查询报表分页
      *
      * @param pageReqVO 分页查询
      * @param types 允许的报表类型

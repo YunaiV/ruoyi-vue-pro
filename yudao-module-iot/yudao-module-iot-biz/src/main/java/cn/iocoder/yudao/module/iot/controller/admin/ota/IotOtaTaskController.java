@@ -30,7 +30,7 @@ public class IotOtaTaskController {
     private IotOtaTaskService otaTaskService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 OTA 升级任务")
+    @Operation(summary = "新增 OTA 升级任务")
     @PreAuthorize(value = "@ss.hasPermission('iot:ota-task:create')")
     public CommonResult<Long> createOtaTask(@Valid @RequestBody IotOtaTaskCreateReqVO createReqVO) {
         return success(otaTaskService.createOtaTask(createReqVO));
@@ -46,7 +46,7 @@ public class IotOtaTaskController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 OTA 升级任务分页")
+    @Operation(summary = "查询 OTA 升级任务分页")
     @PreAuthorize(value = "@ss.hasPermission('iot:ota-task:query')")
     public CommonResult<PageResult<IotOtaTaskRespVO>> getOtaTaskPage(@Valid IotOtaTaskPageReqVO pageReqVO) {
         PageResult<IotOtaTaskDO> pageResult = otaTaskService.getOtaTaskPage(pageReqVO);
@@ -54,7 +54,7 @@ public class IotOtaTaskController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 OTA 升级任务")
+    @Operation(summary = "查询 OTA 升级任务")
     @Parameter(name = "id", description = "升级任务编号", required = true, example = "1024")
     @PreAuthorize(value = "@ss.hasPermission('iot:ota-task:query')")
     public CommonResult<IotOtaTaskRespVO> getOtaTask(@RequestParam("id") Long id) {

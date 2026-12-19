@@ -23,6 +23,7 @@ public class PmsKnowledgeDocumentLikeServiceImpl implements PmsKnowledgeDocument
 
     @Resource
     private PmsKnowledgeDocumentLikeMapper documentLikeMapper;
+
     @Resource
     private PmsKnowledgeInteractionTargetService interactionTargetService;
 

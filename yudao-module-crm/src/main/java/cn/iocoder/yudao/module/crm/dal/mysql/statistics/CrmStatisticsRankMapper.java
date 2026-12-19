@@ -55,12 +55,12 @@ public interface CrmStatisticsRankMapper {
     List<CrmStatisticsRankRespVO> selectCustomerCountRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 查询联系人数量排行榜
+     * 查询新增联系人数排行榜
      *
      * @param rankReqVO 参数
-     * @return 联系人数量排行榜
+     * @return 新增联系人数排行榜
      */
-    List<CrmStatisticsRankRespVO> selectContactsCountRank(CrmStatisticsRankReqVO rankReqVO);
+    List<CrmStatisticsRankRespVO> selectContactCountRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
      * 查询跟进次数排行榜

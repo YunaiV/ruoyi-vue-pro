@@ -13,14 +13,14 @@ import javax.validation.Valid;
 public interface CrmContractConfigService {
 
     /**
-     * 获得合同配置
+     * 查询合同配置
      *
-     * @return 合同配置
+     * @return 合同配置；还没有配置时返回 null
      */
     CrmContractConfigDO getContractConfig();
 
     /**
-     * 保存合同配置
+     * 更新合同配置，还没有配置时新增
      *
      * @param saveReqVO 更新信息
      */

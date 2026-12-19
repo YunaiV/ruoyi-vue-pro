@@ -23,11 +23,11 @@ public interface MpMaterialMapper extends BaseMapperX<MpMaterialDO> {
                 MpMaterialDO::getMediaId, mediaId);
     }
 
-    default PageResult<MpMaterialDO> selectPage(MpMaterialPageReqVO pageReqVO) {
-        return selectPage(pageReqVO, new LambdaQueryWrapperX<MpMaterialDO>()
-                .eq(MpMaterialDO::getAccountId, pageReqVO.getAccountId())
-                .eqIfPresent(MpMaterialDO::getPermanent, pageReqVO.getPermanent())
-                .eqIfPresent(MpMaterialDO::getType, pageReqVO.getType())
+    default PageResult<MpMaterialDO> selectPage(MpMaterialPageReqVO reqVO) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<MpMaterialDO>()
+                .eq(MpMaterialDO::getAccountId, reqVO.getAccountId())
+                .eqIfPresent(MpMaterialDO::getPermanent, reqVO.getPermanent())
+                .eqIfPresent(MpMaterialDO::getType, reqVO.getType())
                 .orderByDesc(MpMaterialDO::getId));
     }
 

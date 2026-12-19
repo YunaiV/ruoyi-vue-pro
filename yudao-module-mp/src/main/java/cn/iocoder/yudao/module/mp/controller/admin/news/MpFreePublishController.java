@@ -45,44 +45,23 @@ public class MpFreePublishController {
     private MpMaterialService mpMaterialService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得已发布的图文分页")
+    @Operation(summary = "查询已发布的图文分页")
     @PreAuthorize("@ss.hasPermission('mp:free-publish:query')")
-    public CommonResult<PageResult<WxMpFreePublishItem>> getFreePublishPage(MpFreePublishPageReqVO reqVO) {
+    public CommonResult<PageResult<WxMpFreePublishItem>> getFreePublishPage(MpFreePublishPageReqVO pageReqVO) {
         // 从公众号查询已发布的图文列表
-        WxMpService mpService = mpServiceFactory.getRequiredMpService(reqVO.getAccountId());
+        WxMpService mpService = mpServiceFactory.getRequiredMpService(pageReqVO.getAccountId());
         WxMpFreePublishList publicationRecords;
         try {
             publicationRecords = mpService.getFreePublishService().getPublicationRecords(
-                    PageUtils.getStart(reqVO), reqVO.getPageSize());
+                    PageUtils.getStart(pageReqVO), pageReqVO.getPageSize());
         } catch (WxErrorException e) {
             throw exception(FREE_PUBLISH_LIST_FAIL, e.getError().getErrorMsg());
         }
         // 查询对应的图片地址。目的：解决公众号的图片链接无法在我们后台展示
-        setFreePublishThumbUrl(publicationRecords.getItems());
+        fillFreePublishThumbUrl(publicationRecords.getItems());
 
         // 返回分页
         return success(new PageResult<>(publicationRecords.getItems(), publicationRecords.getTotalCount().longValue()));
-    }
-
-    /**
-     * 给已发布的每篇图文设置封面图地址，取本系统文件服务里的素材 URL
-     *
-     * @param items 已发布的图文列表
-     */
-    private void setFreePublishThumbUrl(List<WxMpFreePublishItem> items) {
-        // 1.1 获得 mediaId 数组
-        Set<String> mediaIds = new HashSet<>();
-        items.forEach(item -> item.getContent().getNewsItem().forEach(newsItem -> mediaIds.add(newsItem.getThumbMediaId())));
-        if (CollUtil.isEmpty(mediaIds)) {
-            return;
-        }
-        // 1.2 批量查询对应的 Media 素材
-        List<MpMaterialDO> materialList = mpMaterialService.getMaterialListByMediaIds(mediaIds);
-        Map<String, MpMaterialDO> materials = CollectionUtils.convertMap(materialList, MpMaterialDO::getMediaId);
-
-        // 2. 设置回 WxMpFreePublishItem 记录
-        items.forEach(item -> item.getContent().getNewsItem().forEach(newsItem ->
-                findAndThen(materials, newsItem.getThumbMediaId(), material -> newsItem.setThumbUrl(material.getUrl()))));
     }
 
     @PostMapping("/submit")
@@ -119,6 +98,29 @@ public class MpFreePublishController {
         } catch (WxErrorException e) {
             throw exception(FREE_PUBLISH_DELETE_FAIL, e.getError().getErrorMsg());
         }
+    }
+
+    // ========== VO 拼装 ==========
+
+    /**
+     * 给已发布的每篇图文设置封面图地址，取本系统文件服务里的素材 URL
+     *
+     * @param items 已发布的图文列表
+     */
+    private void fillFreePublishThumbUrl(List<WxMpFreePublishItem> items) {
+        // 1.1 获得 mediaId 数组
+        Set<String> mediaIds = new HashSet<>();
+        items.forEach(item -> item.getContent().getNewsItem().forEach(newsItem -> mediaIds.add(newsItem.getThumbMediaId())));
+        if (CollUtil.isEmpty(mediaIds)) {
+            return;
+        }
+        // 1.2 批量查询对应的 Media 素材
+        List<MpMaterialDO> materialList = mpMaterialService.getMaterialListByMediaIds(mediaIds);
+        Map<String, MpMaterialDO> materials = CollectionUtils.convertMap(materialList, MpMaterialDO::getMediaId);
+
+        // 2. 设置回 WxMpFreePublishItem 记录
+        items.forEach(item -> item.getContent().getNewsItem().forEach(newsItem ->
+                findAndThen(materials, newsItem.getThumbMediaId(), material -> newsItem.setThumbUrl(material.getUrl()))));
     }
 
 }

@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesWmSalesNoticeLineService {
 
     /**
-     * 创建发货通知单行
+     * 新增发货通知单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmSalesNoticeLineService {
     Long createSalesNoticeLine(@Valid MesWmSalesNoticeLineSaveReqVO createReqVO);
 
     /**
-     * 修改发货通知单行
+     * 更新发货通知单行
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmSalesNoticeLineService {
     void deleteSalesNoticeLine(Long id);
 
     /**
-     * 获得发货通知单行
+     * 查询发货通知单行
      *
      * @param id 编号
      * @return 发货通知单行
@@ -44,7 +44,7 @@ public interface MesWmSalesNoticeLineService {
     MesWmSalesNoticeLineDO getSalesNoticeLine(Long id);
 
     /**
-     * 获得发货通知单行分页
+     * 查询发货通知单行分页
      *
      * @param pageReqVO 分页参数
      * @return 发货通知单行分页
@@ -52,15 +52,15 @@ public interface MesWmSalesNoticeLineService {
     PageResult<MesWmSalesNoticeLineDO> getSalesNoticeLinePage(MesWmSalesNoticeLinePageReqVO pageReqVO);
 
     /**
-     * 按通知单编号获得行列表
+     * 按通知单编号查询发货通知单行列表
      *
      * @param noticeId 通知单编号
-     * @return 行列表
+     * @return 发货通知单行列表
      */
     List<MesWmSalesNoticeLineDO> getSalesNoticeLineListByNoticeId(Long noticeId);
 
     /**
-     * 按通知单编号批量删除行
+     * 按通知单编号删除发货通知单行
      *
      * @param noticeId 通知单编号
      */

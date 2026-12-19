@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesWmOutsourceIssueLineService {
 
     /**
-     * 创建外协发料单行
+     * 新增外协发料单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -24,7 +24,7 @@ public interface MesWmOutsourceIssueLineService {
     Long createOutsourceIssueLine(@Valid MesWmOutsourceIssueLineSaveReqVO createReqVO);
 
     /**
-     * 修改外协发料单行
+     * 更新外协发料单行
      *
      * @param updateReqVO 修改信息
      */
@@ -38,7 +38,7 @@ public interface MesWmOutsourceIssueLineService {
     void deleteOutsourceIssueLine(Long id);
 
     /**
-     * 获得外协发料单行
+     * 查询外协发料单行
      *
      * @param id 编号
      * @return 外协发料单行
@@ -46,7 +46,7 @@ public interface MesWmOutsourceIssueLineService {
     MesWmOutsourceIssueLineDO getOutsourceIssueLine(Long id);
 
     /**
-     * 获得外协发料单行分页
+     * 查询外协发料单行分页
      *
      * @param pageReqVO 分页参数
      * @return 外协发料单行分页
@@ -54,7 +54,7 @@ public interface MesWmOutsourceIssueLineService {
     PageResult<MesWmOutsourceIssueLineDO> getOutsourceIssueLinePage(MesWmOutsourceIssueLinePageReqVO pageReqVO);
 
     /**
-     * 获得外协发料单行列表
+     * 按发料单编号查询外协发料单行列表
      *
      * @param issueId 发料单ID
      * @return 外协发料单行列表
@@ -62,7 +62,7 @@ public interface MesWmOutsourceIssueLineService {
     List<MesWmOutsourceIssueLineDO> getOutsourceIssueLineListByIssueId(Long issueId);
 
     /**
-     * 删除外协发料单行
+     * 按发料单编号删除外协发料单行
      *
      * @param issueId 发料单ID
      */

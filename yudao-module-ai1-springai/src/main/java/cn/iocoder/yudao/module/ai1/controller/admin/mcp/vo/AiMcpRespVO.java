@@ -19,7 +19,7 @@ public class AiMcpRespVO {
     @Schema(description = "名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "天气查询")
     private String name;
 
-    @Schema(description = "传输方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "http")
+    @Schema(description = "传输方式，参见 AiMcpTransportEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "http")
     private String transport;
 
     @Schema(description = "服务地址", example = "http://127.0.0.1:8081/mcp")
@@ -31,7 +31,7 @@ public class AiMcpRespVO {
     @Schema(description = "完整 MCP 配置，JSON 对象", example = "{\"transport\":\"http\",\"url\":\"http://127.0.0.1:8081/mcp\"}")
     private String config;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "描述", example = "查询城市天气")
@@ -49,7 +49,7 @@ public class AiMcpRespVO {
     @Schema(description = "创建用户编号", example = "1")
     private Long userId;
 
-    @Schema(description = "是否公开到广场", example = "false")
+    @Schema(description = "是否公开到市场", example = "false")
     private Boolean publicStatus;
 
     @Schema(description = "引用的 Agent 名称列表")

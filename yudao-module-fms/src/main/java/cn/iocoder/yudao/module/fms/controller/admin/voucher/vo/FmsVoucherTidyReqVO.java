@@ -30,7 +30,7 @@ public class FmsVoucherTidyReqVO {
     @Min(value = 1, message = "起始编号必须大于 0")
     private Integer startNumber;
 
-    @Schema(description = "整理方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "整理方式，参见 FmsVoucherTidyTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "整理方式不能为空")
     @InEnum(FmsVoucherTidyTypeEnum.class)
     private Integer type;

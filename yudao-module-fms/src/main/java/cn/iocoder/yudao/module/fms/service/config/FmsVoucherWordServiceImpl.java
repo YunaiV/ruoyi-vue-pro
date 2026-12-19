@@ -50,10 +50,10 @@ public class FmsVoucherWordServiceImpl implements FmsVoucherWordService {
     @Resource
     private FmsAccountSetService accountSetService;
     @Resource
-    @Lazy // 懒加载，避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsVoucherService voucherService;
     @Resource
-    @Lazy // 懒加载，避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsClosingSchemeService closingSchemeService;
 
     @Override

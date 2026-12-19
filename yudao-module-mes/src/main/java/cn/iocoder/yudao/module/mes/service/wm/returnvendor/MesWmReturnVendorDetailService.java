@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmReturnVendorDetailService {
 
     /**
-     * 创建供应商退货明细
+     * 新增供应商退货明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -34,7 +34,7 @@ public interface MesWmReturnVendorDetailService {
     void deleteReturnVendorDetail(Long id);
 
     /**
-     * 获得供应商退货明细
+     * 查询供应商退货明细
      *
      * @param id 编号
      * @return 供应商退货明细
@@ -42,7 +42,7 @@ public interface MesWmReturnVendorDetailService {
     MesWmReturnVendorDetailDO getReturnVendorDetail(Long id);
 
     /**
-     * 根据行ID获取明细列表
+     * 按行编号查询明细列表
      *
      * @param lineId 行ID
      * @return 明细列表
@@ -50,7 +50,7 @@ public interface MesWmReturnVendorDetailService {
     List<MesWmReturnVendorDetailDO> getReturnVendorDetailListByLineId(Long lineId);
 
     /**
-     * 根据退货单ID获取明细列表
+     * 按退货单编号查询明细列表
      *
      * @param returnId 退货单ID
      * @return 明细列表
@@ -58,14 +58,14 @@ public interface MesWmReturnVendorDetailService {
     List<MesWmReturnVendorDetailDO> getReturnVendorDetailListByReturnId(Long returnId);
 
     /**
-     * 根据退货单ID删除明细
+     * 按退货单编号删除明细
      *
      * @param returnId 退货单ID
      */
     void deleteReturnVendorDetailByReturnId(Long returnId);
 
     /**
-     * 根据行ID删除明细
+     * 按行编号删除明细
      *
      * @param lineId 行ID
      */

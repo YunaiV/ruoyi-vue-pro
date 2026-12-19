@@ -18,11 +18,17 @@ import javax.validation.constraints.Pattern;
 @JsonIgnoreProperties({"dataType"}) // 忽略子类中的 dataType 字段，从而避免重复
 public class ThingModelBoolOrEnumDataSpecs extends ThingModelDataSpecs {
 
+    /**
+     * 枚举项的名称
+     */
     @NotEmpty(message = "枚举项的名称不能为空")
     @Pattern(regexp = "^[\\u4e00-\\u9fa5a-zA-Z0-9][\\u4e00-\\u9fa5a-zA-Z0-9_-]{0,19}$",
             message = "枚举项的名称只能包含中文、大小写英文字母、数字、下划线和短划线，必须以中文、英文字母或数字开头，长度不超过 20 个字符")
     private String name;
 
+    /**
+     * 枚举值
+     */
     @NotNull(message = "枚举值不能为空")
     private Integer value;
 

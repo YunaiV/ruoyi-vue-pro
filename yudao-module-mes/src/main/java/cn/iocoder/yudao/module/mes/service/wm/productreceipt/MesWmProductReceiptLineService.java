@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesWmProductReceiptLineService {
 
     /**
-     * 创建产品收货单行
+     * 新增产品收货单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmProductReceiptLineService {
     Long createProductReceiptLine(@Valid MesWmProductReceiptLineSaveReqVO createReqVO);
 
     /**
-     * 修改产品收货单行
+     * 更新产品收货单行
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmProductReceiptLineService {
     void deleteProductReceiptLine(Long id);
 
     /**
-     * 获得产品收货单行
+     * 查询产品收货单行
      *
      * @param id 编号
      * @return 产品收货单行
@@ -44,7 +44,7 @@ public interface MesWmProductReceiptLineService {
     MesWmProductReceiptLineDO getProductReceiptLine(Long id);
 
     /**
-     * 获得产品收货单行分页
+     * 查询产品收货单行分页
      *
      * @param pageReqVO 分页参数
      * @return 产品收货单行分页
@@ -52,15 +52,15 @@ public interface MesWmProductReceiptLineService {
     PageResult<MesWmProductReceiptLineDO> getProductReceiptLinePage(MesWmProductReceiptLinePageReqVO pageReqVO);
 
     /**
-     * 按收货单编号获得行列表
+     * 按收货单编号查询产品收货单行列表
      *
      * @param receiptId 收货单编号
-     * @return 行列表
+     * @return 产品收货单行列表
      */
     List<MesWmProductReceiptLineDO> getProductReceiptLineListByReceiptId(Long receiptId);
 
     /**
-     * 按收货单编号批量删除行
+     * 按收货单编号删除产品收货单行
      *
      * @param receiptId 收货单编号
      */

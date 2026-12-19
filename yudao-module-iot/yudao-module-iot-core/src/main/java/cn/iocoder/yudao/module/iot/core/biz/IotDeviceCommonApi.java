@@ -25,7 +25,7 @@ public interface IotDeviceCommonApi {
     CommonResult<Boolean> authDevice(IotDeviceAuthReqDTO authReqDTO);
 
     /**
-     * 获取设备信息
+     * 查询设备信息
      *
      * @param infoReqDTO 设备信息请求
      * @return 设备信息
@@ -49,7 +49,7 @@ public interface IotDeviceCommonApi {
     CommonResult<List<IotSubDeviceRegisterRespDTO>> registerSubDevices(IotSubDeviceRegisterFullReqDTO reqDTO);
 
     /**
-     * 获取 Modbus 设备配置列表
+     * 查询 Modbus 设备配置列表
      *
      * @param listReqDTO 查询参数
      * @return Modbus 设备配置列表
@@ -57,7 +57,7 @@ public interface IotDeviceCommonApi {
     CommonResult<List<IotModbusDeviceConfigRespDTO>> getModbusDeviceConfigList(IotModbusDeviceConfigListReqDTO listReqDTO);
 
     /**
-     * 获取 OPC UA 设备配置列表（口令不入库，网关按凭据别名读取本地配置）
+     * 查询 OPC UA 设备配置列表（口令不入库，网关按凭据别名读取本地配置）
      *
      * @param listReqDTO 查询参数
      * @return OPC UA 设备配置列表
@@ -65,7 +65,7 @@ public interface IotDeviceCommonApi {
     CommonResult<List<IotOpcUaDeviceConfigRespDTO>> getOpcUaDeviceConfigList(IotOpcUaDeviceConfigListReqDTO listReqDTO);
 
     /**
-     * 获取 OPC UA Server 配置列表（启用的配置及其启用的节点；口令不入库，网关按凭据别名读取本地配置）
+     * 查询 OPC UA Server 配置列表（启用的配置及其启用的节点；口令不入库，网关按凭据别名读取本地配置）
      *
      * @return OPC UA Server 配置列表
      */

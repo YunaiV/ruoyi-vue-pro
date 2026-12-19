@@ -10,7 +10,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.EXPRESS_CLIENT_NOT_PROVIDE;
 
 /**
- * 未实现的快递客户端，用来提醒用户需要接入快递服务商，
+ * 未实现的快递客户端，用来提醒用户需要接入快递服务商。
  *
  * @author jason
  */

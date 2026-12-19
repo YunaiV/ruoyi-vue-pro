@@ -18,13 +18,13 @@ public class PmsKnowledgeContentPermissionRespVO {
     @Schema(description = "是否公开", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean openStatus;
 
-    @Schema(description = "公开协作等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "公开协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer openLevel;
 
     @Schema(description = "创建人用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long creatorUserId;
 
-    @Schema(description = "当前用户协作等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "当前用户协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer currentUserLevel;
 
     @Schema(description = "协作者列表", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -49,7 +49,7 @@ public class PmsKnowledgeContentPermissionRespVO {
         @Schema(description = "部门名称", example = "研发部")
         private String deptName;
 
-        @Schema(description = "协作等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         private Integer level;
 
     }

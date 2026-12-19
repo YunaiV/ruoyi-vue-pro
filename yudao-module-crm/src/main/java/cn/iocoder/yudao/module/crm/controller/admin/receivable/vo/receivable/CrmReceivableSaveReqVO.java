@@ -36,7 +36,7 @@ public class CrmReceivableSaveReqVO {
     @DiffLogField(name = "合同", function = CrmReceivablePlanParseFunction.NAME)
     private Long planId;
 
-    @Schema(description = "回款方式", example = "2")
+    @Schema(description = "回款方式，参见 CrmReceivableReturnTypeEnum 枚举", example = "2")
     @DiffLogField(name = "回款方式", function = CrmReceivableReturnTypeParseFunction.NAME)
     @InEnum(CrmReceivableReturnTypeEnum.class)
     private Integer returnType;
@@ -46,7 +46,7 @@ public class CrmReceivableSaveReqVO {
     @NotNull(message = "回款金额不能为空")
     private BigDecimal price;
 
-    @Schema(description = "回款日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2024-02-02")
+    @Schema(description = "回款日期", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "回款日期不能为空")
     @DiffLogField(name = "回款日期")
     private LocalDateTime returnTime;

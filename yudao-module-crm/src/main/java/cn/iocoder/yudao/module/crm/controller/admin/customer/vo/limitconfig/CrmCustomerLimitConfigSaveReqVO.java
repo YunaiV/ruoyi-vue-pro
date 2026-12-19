@@ -16,7 +16,7 @@ public class CrmCustomerLimitConfigSaveReqVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "27930")
     private Long id;
 
-    @Schema(description = "规则类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "规则类型，参见 CrmCustomerLimitConfigTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "规则类型不能为空")
     @DiffLogField(name = "规则类型")
     private Integer type;

@@ -19,7 +19,7 @@ import java.util.Map;
 public interface MesQcIqcService {
 
     /**
-     * 创建来料检验单
+     * 新增来料检验单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -56,7 +56,7 @@ public interface MesQcIqcService {
     MesQcIqcDO validateIqcExists(Long id);
 
     /**
-     * 获得来料检验单
+     * 查询来料检验单
      *
      * @param id 编号
      * @return 来料检验单
@@ -64,7 +64,7 @@ public interface MesQcIqcService {
     MesQcIqcDO getIqc(Long id);
 
     /**
-     * 获得来料检验单分页
+     * 查询来料检验单分页
      *
      * @param pageReqVO 分页查询
      * @return 来料检验单分页
@@ -80,7 +80,7 @@ public interface MesQcIqcService {
     void recalculateDefectStats(Long iqcId, List<MesQcDefectRecordDO> records);
 
     /**
-     * 批量获取来料检验单 Map
+     * 查询指定编号的来料检验单 Map
      *
      * @param ids 编号集合
      * @return 来料检验单 Map
@@ -88,7 +88,7 @@ public interface MesQcIqcService {
     Map<Long, MesQcIqcDO> getIqcMap(Collection<Long> ids);
 
     /**
-     * 根据供应商 ID 统计来料检验单数量
+     * 按供应商编号查询来料检验单数量
      *
      * @param vendorId 供应商 ID
      * @return 数量

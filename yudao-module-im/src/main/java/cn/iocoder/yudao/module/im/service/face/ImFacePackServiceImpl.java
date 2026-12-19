@@ -88,7 +88,7 @@ public class ImFacePackServiceImpl implements ImFacePackService {
         // 1.1 校验存在
         validateFacePackExists(id);
         // 1.2 校验表情包下没有表情；防止误删表情包导致历史 face 消息无法回查归属
-        if (facePackItemService.getFacePackItemCount(id) > 0) {
+        if (facePackItemService.getFacePackItemCountByPackId(id) > 0) {
             throw exception(FACE_PACK_HAS_ITEMS);
         }
 
@@ -102,7 +102,7 @@ public class ImFacePackServiceImpl implements ImFacePackService {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
-        if (facePackItemService.getFacePackItemCount(ids) > 0) {
+        if (facePackItemService.getFacePackItemCountByPackIds(ids) > 0) {
             throw exception(FACE_PACK_HAS_ITEMS);
         }
 

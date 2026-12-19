@@ -8,7 +8,7 @@ import lombok.Data;
 import javax.validation.constraints.NotNull;
 
 /**
- * crm 数据权限 Create Req BO
+ * CRM 数据权限 Create Req BO
  *
  * @author HUIHUI
  */
@@ -16,25 +16,31 @@ import javax.validation.constraints.NotNull;
 public class CrmPermissionCreateReqBO {
 
     /**
-     * 当前登录用户编号
+     * 被授权的用户编号
      */
     @NotNull(message = "用户编号不能为空")
     private Long userId;
 
     /**
-     * Crm 类型
+     * CRM 类型
+     *
+     * 枚举 {@link CrmBizTypeEnum}
      */
     @NotNull(message = "Crm 类型不能为空")
     @InEnum(CrmBizTypeEnum.class)
     private Integer bizType;
     /**
      * 数据编号
+     *
+     * 关联 {@link CrmBizTypeEnum} 对应模块 DO 的 id 字段
      */
     @NotNull(message = "Crm 数据编号不能为空")
     private Long bizId;
 
     /**
      * 权限级别
+     *
+     * 枚举 {@link CrmPermissionLevelEnum}
      */
     @NotNull(message = "权限级别不能为空")
     @InEnum(CrmPermissionLevelEnum.class)

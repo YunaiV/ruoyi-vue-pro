@@ -243,7 +243,8 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             purchaseReturnItemMapper.insertBatch(diffList.get(0));
         }
         if (CollUtil.isNotEmpty(diffList.get(1))) {
-            purchaseReturnItemMapper.updateBatch(diffList.get(1));
+            // 税率、备注可不填，清空后要把税率、税额、备注一起写成 null，避免明细保留旧值
+            diffList.get(1).forEach(purchaseReturnItemMapper::updateForSave);
         }
         if (CollUtil.isNotEmpty(diffList.get(2))) {
             purchaseReturnItemMapper.deleteByIds(convertList(diffList.get(2), ErpPurchaseReturnItemDO::getId));
@@ -264,18 +265,24 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         purchaseReturns.forEach(purchaseReturn -> {
-            // 2.1 删除订单
+            // 2.1 删除采购退货
             purchaseReturnMapper.deleteById(purchaseReturn.getId());
-            // 2.2 删除订单项
-            purchaseReturnItemMapper.deleteByReturnId(purchaseReturn.getId());
+            // 2.2 删除采购退货项
+            purchaseReturnItemMapper.deleteListByReturnId(purchaseReturn.getId());
 
             // 2.3 更新采购订单的退货数量
             updatePurchaseOrderReturnCount(purchaseReturn.getOrderId());
         });
     }
 
+    /**
+     * 校验采购退货存在
+     *
+     * @param id 编号
+     * @return 采购退货
+     */
     private ErpPurchaseReturnDO validatePurchaseReturnExists(Long id) {
         ErpPurchaseReturnDO purchaseReturn = purchaseReturnMapper.selectById(id);
         if (purchaseReturn == null) {
@@ -302,8 +309,6 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
     public PageResult<ErpPurchaseReturnDO> getPurchaseReturnPage(ErpPurchaseReturnPageReqVO pageReqVO) {
         return purchaseReturnMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 采购退货项 ====================
 
     @Override
     public List<ErpPurchaseReturnItemDO> getPurchaseReturnItemListByReturnId(Long returnId) {

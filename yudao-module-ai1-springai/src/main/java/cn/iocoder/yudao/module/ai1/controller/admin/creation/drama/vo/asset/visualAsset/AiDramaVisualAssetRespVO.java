@@ -22,7 +22,7 @@ public class AiDramaVisualAssetRespVO {
     @Schema(description = "当前资产编号：不为空表示历史版本", example = "1")
     private Long parentId;
 
-    @Schema(description = "类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "类型，参见 AiDramaVisualAssetKindEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer kind;
 
     @Schema(description = "资产名称", example = "旧怀表")
@@ -43,7 +43,7 @@ public class AiDramaVisualAssetRespVO {
     @Schema(description = "绘画模型标识", example = "doubao-seedream-4-0-250828")
     private String model;
 
-    @Schema(description = "最近一次生成的状态", example = "40")
+    @Schema(description = "最近一次生成的状态，参见 AiDramaStatusEnum 枚举", example = "40")
     private Integer status;
 
     @Schema(description = "失败原因", example = "生成失败")

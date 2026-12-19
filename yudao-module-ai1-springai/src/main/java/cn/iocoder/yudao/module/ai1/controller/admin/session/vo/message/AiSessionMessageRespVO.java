@@ -20,13 +20,17 @@ public class AiSessionMessageRespVO {
     @Schema(description = "会话编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long sessionId;
 
+<<<<<<< HEAD
     @Schema(description = "角色", requiredMode = Schema.RequiredMode.REQUIRED, example = "assistant")
+=======
+    @Schema(description = "角色，参见 AiSessionMessageRoleEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "assistant")
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
     private String role;
 
     @Schema(description = "内容分块：正文（text）、思考（reasoning）、工具调用（tool）", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<AiSessionMessageDO.Part> parts;
 
-    @Schema(description = "生成状态：0 生成中、1 完成、2 失败、3 已停止", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "生成状态，参见 AiSessionMessageStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "实际使用的模型编号", example = "1")

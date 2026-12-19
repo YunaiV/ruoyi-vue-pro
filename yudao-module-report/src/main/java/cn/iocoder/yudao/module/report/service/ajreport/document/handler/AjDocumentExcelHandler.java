@@ -260,7 +260,6 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
      * @param expanded 工作簿展开结果
      * @param share 是否匿名分享：是则不带编号、版本号、审计字段
      */
-    // TODO DONE @AI：已按预览步骤补充方法内注释
     private AjDocumentDesignRespVO buildPreviewRespVO(Expanded expanded, boolean share) {
         // 1. 按展开后的数据重算公式，并把多行单元格转成富文本、撑高行
         AjXlsExportUtil.recalculateFormulas(expanded.getSheets());

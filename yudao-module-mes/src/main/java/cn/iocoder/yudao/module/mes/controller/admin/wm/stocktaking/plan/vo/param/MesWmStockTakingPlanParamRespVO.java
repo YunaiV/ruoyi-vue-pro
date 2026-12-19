@@ -13,7 +13,7 @@ public class MesWmStockTakingPlanParamRespVO {
     @Schema(description = "方案 ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long planId;
 
-    @Schema(description = "参数类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
+    @Schema(description = "参数类型，参见 MesWmStockTakingPlanParamTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
     private Integer type;
 
     @Schema(description = "参数值 ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

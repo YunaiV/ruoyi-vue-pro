@@ -15,7 +15,7 @@ import javax.validation.Valid;
 public interface MesWmMiscReceiptService {
 
     /**
-     * 创建杂项入库单
+     * 新增杂项入库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -23,7 +23,7 @@ public interface MesWmMiscReceiptService {
     Long createMiscReceipt(@Valid MesWmMiscReceiptSaveReqVO createReqVO);
 
     /**
-     * 修改杂项入库单
+     * 更新杂项入库单
      *
      * @param updateReqVO 修改信息
      */
@@ -37,7 +37,7 @@ public interface MesWmMiscReceiptService {
     void deleteMiscReceipt(Long id);
 
     /**
-     * 获得杂项入库单
+     * 查询杂项入库单
      *
      * @param id 编号
      * @return 杂项入库单
@@ -45,7 +45,7 @@ public interface MesWmMiscReceiptService {
     MesWmMiscReceiptDO getMiscReceipt(Long id);
 
     /**
-     * 获得杂项入库单分页
+     * 查询杂项入库单分页
      *
      * @param pageReqVO 分页参数
      * @return 杂项入库单分页

@@ -440,7 +440,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
 
     @Override
     public Long getVoucherEntryQuantityCountBySubjectIds(Long accountSetId, Collection<Long> subjectIds) {
-        return voucherEntryMapper.selectQuantityCountByAccountSetIdAndSubjectIds(accountSetId, subjectIds);
+        return voucherEntryMapper.selectCountByAccountSetIdAndSubjectIdsAndQuantityNotZero(accountSetId, subjectIds);
     }
 
     @Override

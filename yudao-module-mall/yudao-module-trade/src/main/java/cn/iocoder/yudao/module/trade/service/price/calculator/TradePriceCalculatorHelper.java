@@ -29,9 +29,17 @@ import static java.util.Collections.singletonList;
  */
 public class TradePriceCalculatorHelper {
 
+    /**
+     * 构建价格计算结果，按商品 SKU、SPU 初始化订单项和总价
+     *
+     * @param param   价格计算请求
+     * @param spuList 商品 SPU 列表
+     * @param skuList 商品 SKU 列表
+     * @return 价格计算结果
+     */
     public static TradePriceCalculateRespBO buildCalculateResp(TradePriceCalculateReqBO param,
                                                                List<ProductSpuRespDTO> spuList, List<ProductSkuRespDTO> skuList) {
-        // 创建 PriceCalculateRespDTO 对象
+        // 创建 TradePriceCalculateRespBO 对象
         TradePriceCalculateRespBO result = new TradePriceCalculateRespBO();
         result.setType(getOrderType(param)).setPromotions(new ArrayList<>()).setGiveCouponTemplateCounts(new LinkedHashMap<>());
 
@@ -246,7 +254,7 @@ public class TradePriceCalculatorHelper {
      * 和 {@link #dividePrice(List, Integer)} 逻辑一致，只是传入的是 TradeOrderItemDO 对象
      *
      * @param items 订单项
-     * @param price 订单支付金额
+     * @param price 调价金额
      * @return 分摊金额数组，和传入的 orderItems 一一对应
      */
     public static List<Integer> dividePrice2(List<TradeOrderItemDO> items, Integer price) {
@@ -339,6 +347,12 @@ public class TradePriceCalculatorHelper {
         result.getPromotions().add(promotion);
     }
 
+    /**
+     * 格式化金额，分转元并保留两位小数
+     *
+     * @param price 金额，单位：分
+     * @return 格式化后的金额，单位：元
+     */
     public static String formatPrice(Integer price) {
         return String.format("%.2f", price / 100d);
     }

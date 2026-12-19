@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.trade.controller.admin.config.vo.TradeConfigSaveR
 import cn.iocoder.yudao.module.trade.controller.app.config.vo.AppTradeConfigRespVO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.config.TradeConfigDO;
 import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
 
 /**
@@ -12,7 +13,7 @@ import org.mapstruct.factory.Mappers;
  *
  * @author owen
  */
-@Mapper
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface TradeConfigConvert {
 
     TradeConfigConvert INSTANCE = Mappers.getMapper(TradeConfigConvert.class);

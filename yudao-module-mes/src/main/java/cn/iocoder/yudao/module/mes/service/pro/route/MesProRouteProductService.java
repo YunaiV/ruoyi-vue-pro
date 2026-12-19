@@ -14,27 +14,37 @@ import java.util.List;
 public interface MesProRouteProductService {
 
     /**
-     * 创建工艺路线产品
+     * 新增工艺路线产品
+     *
+     * @param createReqVO 创建信息
+     * @return 编号
      */
     Long createRouteProduct(@Valid MesProRouteProductSaveReqVO createReqVO);
 
     /**
      * 更新工艺路线产品
+     *
+     * @param updateReqVO 更新信息
      */
     void updateRouteProduct(@Valid MesProRouteProductSaveReqVO updateReqVO);
 
     /**
      * 删除工艺路线产品
+     *
+     * @param id 编号
      */
     void deleteRouteProduct(Long id);
 
     /**
-     * 获得工艺路线产品
+     * 查询工艺路线产品
+     *
+     * @param id 编号
+     * @return 工艺路线产品
      */
     MesProRouteProductDO getRouteProduct(Long id);
 
     /**
-     * 按产品（物料）获得工艺路线产品
+     * 按产品（物料）查询工艺路线产品
      *
      * @param itemId 产品编号
      * @return 工艺路线产品，如果未配置则返回 null
@@ -42,7 +52,10 @@ public interface MesProRouteProductService {
     MesProRouteProductDO getRouteProductByItemId(Long itemId);
 
     /**
-     * 按工艺路线获得产品列表
+     * 按工艺路线查询产品列表
+     *
+     * @param routeId 工艺路线编号
+     * @return 工艺路线产品列表
      */
     List<MesProRouteProductDO> getRouteProductListByRouteId(Long routeId);
 

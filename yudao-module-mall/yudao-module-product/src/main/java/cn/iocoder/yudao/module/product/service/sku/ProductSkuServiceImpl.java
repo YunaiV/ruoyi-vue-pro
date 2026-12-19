@@ -57,6 +57,11 @@ public class ProductSkuServiceImpl implements ProductSkuService {
         productSkuMapper.deleteById(id);
     }
 
+    /**
+     * 校验商品 SKU 是否存在
+     *
+     * @param id SKU 编号
+     */
     private void validateSkuExists(Long id) {
         if (productSkuMapper.selectById(id) == null) {
             throw exception(SKU_NOT_EXISTS);
@@ -155,11 +160,11 @@ public class ProductSkuServiceImpl implements ProductSkuService {
     }
 
     @Override
-    public List<ProductSkuDO> getSkuListBySpuId(Collection<Long> spuIds) {
+    public List<ProductSkuDO> getSkuListBySpuIds(Collection<Long> spuIds) {
         if (CollUtil.isEmpty(spuIds)) {
             return Collections.emptyList();
         }
-        return productSkuMapper.selectListBySpuId(spuIds);
+        return productSkuMapper.selectListBySpuIds(spuIds);
     }
 
     @Override
@@ -168,7 +173,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
     }
 
     @Override
-    public int updateSkuProperty(Long propertyId, String propertyName) {
+    public int updateSkuListPropertyNameByPropertyId(Long propertyId, String propertyName) {
         // 获取所有的 sku
         List<ProductSkuDO> skuDOList = productSkuMapper.selectList();
         // 处理后需要更新的 sku
@@ -192,7 +197,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
     }
 
     @Override
-    public int updateSkuPropertyValue(Long propertyValueId, String propertyValueName) {
+    public int updateSkuListValueNameByValueId(Long valueId, String valueName) {
         // 获取所有的 sku
         List<ProductSkuDO> skuDOList = productSkuMapper.selectList();
         // 处理后需要更新的 sku
@@ -203,8 +208,8 @@ public class ProductSkuServiceImpl implements ProductSkuService {
         skuDOList.stream()
                 .filter(sku -> sku.getProperties() != null)
                 .forEach(sku -> sku.getProperties().forEach(property -> {
-                    if (property.getValueId().equals(propertyValueId)) {
-                        property.setValueName(propertyValueName);
+                    if (property.getValueId().equals(valueId)) {
+                        property.setValueName(valueName);
                         updateSkus.add(sku);
                     }
                 }));
@@ -261,8 +266,8 @@ public class ProductSkuServiceImpl implements ProductSkuService {
             if (item.getIncrCount() > 0) {
                 productSkuMapper.updateStockIncr(item.getId(), item.getIncrCount());
             } else if (item.getIncrCount() < 0) {
-                int updateStockIncr = productSkuMapper.updateStockDecr(item.getId(), item.getIncrCount());
-                if (updateStockIncr == 0) {
+                int updateCount = productSkuMapper.updateStockDecr(item.getId(), item.getIncrCount());
+                if (updateCount == 0) {
                     throw exception(SKU_STOCK_NOT_ENOUGH);
                 }
             }

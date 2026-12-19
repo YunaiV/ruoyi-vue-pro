@@ -18,16 +18,21 @@ import java.util.List;
 public interface ImRtcCallService {
 
     /**
-     * 创建新通话；同好友对 / 同群已有进行中通话直接抛错（群场景应改走 {@link #inviteCall} 追加邀请，或 {@link #joinCall} 加入旁观）
+     * 发起通话
+     * <p>
+     * 按 conversationType 区分私聊、群聊；同好友对 / 同群已有进行中通话直接抛错（群场景应改走 {@link #inviteCall} 追加邀请，或 {@link #joinCall} 加入）；
+     * 发起人或对方忙线时，仍会落一条通话记录并立即以 BUSY 结束
      *
      * @param userId 发起人编号；通常是当前登录用户
-     * @param reqVO  请求参数（scene / mediaType / peerUserId 或 groupId + inviteeIds）
-     * @return 通话主表
+     * @param reqVO  请求参数（conversationType / mediaType / inviteeIds，群聊另需 groupId）
+     * @return 通话主表；忙线时 status 为 ENDED
      */
     ImRtcCallDO createCall(Long userId, ImRtcCallCreateReqVO reqVO);
 
     /**
-     * 通话中追加邀请：仅群通话场景可用；本人必须是房内 JOINED 参与者；给新邀请人推 RTC_CALL(INVITE)
+     * 追加邀请通话成员（仅群通话）
+     * <p>
+     * 本人必须是房内 JOINED 参与者；给新邀请人推 RTC_CALL(INVITE)
      *
      * @param userId 操作人编号；必须是当前会话参与者
      * @param reqVO  room + 新邀请的用户编号集合
@@ -35,16 +40,20 @@ public interface ImRtcCallService {
     void inviteCall(Long userId, ImRtcCallInviteReqVO reqVO);
 
     /**
-     * 加入已有群通话：用于群胶囊条「加入」按钮；旁观者作为 JOINER 加入，邀请池内成员转 JOINED
+     * 加入群通话
+     * <p>
+     * 未被邀请的群成员作为 JOINER 加入，邀请池内成员转 JOINED
      *
      * @param userId 加入者用户编号
-     * @param room   业务通话编号；从胶囊条 activeCall 拿
+     * @param room   业务通话编号；取自 {@link #getActiveCall} 返回的通话
      * @return 通话主表
      */
     ImRtcCallDO joinCall(Long userId, String room);
 
     /**
-     * 接听通话：参与者 INVITING → JOINED；主表 CREATED → RUNNING（首次有非发起人接通时）
+     * 接听通话
+     * <p>
+     * 参与者 INVITING → JOINED；主表 CREATED → RUNNING（首次有非发起人接通时）
      *
      * @param userId 接听者用户编号
      * @param room   业务通话编号
@@ -53,7 +62,9 @@ public interface ImRtcCallService {
     ImRtcCallDO acceptCall(Long userId, String room);
 
     /**
-     * 拒绝通话；仅 INVITING 状态可拒；群通话拒绝等同于不参与，房间仍存在
+     * 拒绝通话
+     * <p>
+     * 仅 INVITING 状态可拒；群通话拒绝等同于不参与，房间仍存在
      *
      * @param userId 拒接者用户编号
      * @param room   业务通话编号
@@ -61,7 +72,9 @@ public interface ImRtcCallService {
     void rejectCall(Long userId, String room);
 
     /**
-     * 取消邀请；主叫在 INVITING 状态主动取消
+     * 取消通话
+     * <p>
+     * 仅主叫可取消，且通话仍是 CREATED（无人接通）
      *
      * @param userId 取消者用户编号（必须是主叫）
      * @param room   业务通话编号
@@ -69,7 +82,9 @@ public interface ImRtcCallService {
     void cancelCall(Long userId, String room);
 
     /**
-     * 离开通话；RUNNING 状态下离开；私聊任一方离开 = 通话结束；群通话最后一人离开才结束
+     * 离开通话
+     * <p>
+     * 私聊任一方离开 = 通话结束；群通话在「无人在房」或「只剩一人且无人响铃」时结束
      *
      * @param userId 离开者用户编号
      * @param room   业务通话编号
@@ -77,8 +92,9 @@ public interface ImRtcCallService {
     void leaveCall(Long userId, String room);
 
     /**
-     * 查询当前正在进行的通话；目前仅群聊场景（胶囊条），私聊未来扩展再补 peerUserId 参数
+     * 查询群进行中的通话
      * <p>
+     * 目前仅群聊场景，私聊未来扩展再补 peerUserId 参数；
      * 鉴权：仅群活跃成员可查；防止任意用户探测群通话状态 / 拿到 inviter / inviteeIds 等敏感信息
      *
      * @param userId  操作人编号；通常是当前登录用户
@@ -88,7 +104,7 @@ public interface ImRtcCallService {
     ImRtcCallDO getActiveCall(Long userId, Long groupId);
 
     /**
-     * 查询某通话的全部参与者明细；交给 Controller 拼装 inviteeIds / joinedUserIds
+     * 按业务通话编号查询通话参与者列表；交给 Controller 拼装 inviteeIds / joinedUserIds
      *
      * @param room 业务通话编号
      * @return 参与者明细列表
@@ -132,9 +148,11 @@ public interface ImRtcCallService {
     int timeoutInvitingParticipants(int thresholdMinutes);
 
     /**
-     * 前端 RUNNING 端 timer 兜底；立即扫描指定 room 内超时的 INVITING 参与者，等同 Job 但限定单 room；
+     * 检查通话振铃超时
+     * <p>
+     * 供前端在响铃超时的时刻主动触发：立即扫描指定 room 内超时的 INVITING 参与者，等同 Job 但限定单 room；
      * 实际超时阈值由后端 {@link cn.iocoder.yudao.module.im.framework.config.ImProperties.Rtc#getInviteTimeoutMinutes()} 决定，
-     * 避免前后端配置不一致；接口静默，所有边界（room 不存在 / 鉴权失败 / 无超时候选）都返回 false 不抛异常
+     * 避免前后端配置不一致；静默处理，所有边界（room 不存在 / 鉴权失败 / 无超时候选）都直接返回，不抛异常
      *
      * @param userId 调用者用户编号；必须是该 room 的参与者
      * @param room   业务通话编号
@@ -144,7 +162,7 @@ public interface ImRtcCallService {
     // ==================== 管理后台 ====================
 
     /**
-     * 【管理后台】获得通话记录分页
+     * 【管理后台】查询通话记录分页
      *
      * @param reqVO 分页查询条件
      * @return 通话记录分页
@@ -152,7 +170,7 @@ public interface ImRtcCallService {
     PageResult<ImRtcCallDO> getCallPage(ImRtcCallManagerPageReqVO reqVO);
 
     /**
-     * 【管理后台】获得通话记录
+     * 【管理后台】查询通话记录
      *
      * @param id 通话编号
      * @return 通话记录
@@ -160,7 +178,7 @@ public interface ImRtcCallService {
     ImRtcCallDO getCall(Long id);
 
     /**
-     * 【管理后台】按通话编号查询参与者明细
+     * 【管理后台】按通话编号查询通话参与者列表
      *
      * @param id 通话编号
      * @return 参与者明细列表；通话不存在时返回空集合

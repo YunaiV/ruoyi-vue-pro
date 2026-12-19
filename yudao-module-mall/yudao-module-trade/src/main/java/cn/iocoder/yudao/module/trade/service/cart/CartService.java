@@ -16,7 +16,7 @@ import java.util.Set;
 public interface CartService {
 
     /**
-     * 添加商品到购物车
+     * 添加购物车商品
      *
      * @param userId 用户编号
      * @param addReqVO 添加信息
@@ -33,7 +33,7 @@ public interface CartService {
     void updateCartCount(Long userId, AppCartUpdateCountReqVO updateCountReqVO);
 
     /**
-     * 更新购物车选中状态
+     * 更新购物车商品选中
      *
      * @param userId 用户编号
      * @param updateSelectedReqVO 更新信息
@@ -46,9 +46,9 @@ public interface CartService {
      * 使用场景：在一个购物车项对应的商品失效（例如说 SPU 被下架），可以重新选择对应的 SKU
      *
      * @param userId 用户编号
-     * @param updateReqVO 重置信息
+     * @param resetReqVO 重置信息
      */
-    void resetCart(Long userId, AppCartResetReqVO updateReqVO);
+    void resetCart(Long userId, AppCartResetReqVO resetReqVO);
 
     /**
      * 删除购物车商品
@@ -75,11 +75,11 @@ public interface CartService {
     AppCartListRespVO getCartList(Long userId);
 
     /**
-     * 查询用户的购物车列表
+     * 按编号查询用户的购物项列表
      *
      * @param userId 用户编号
-     * @param ids 购物项的编号
-     * @return 购物车列表
+     * @param ids 购物项的编号数组
+     * @return 购物项列表
      */
     List<CartDO> getCartList(Long userId, Set<Long> ids);
 

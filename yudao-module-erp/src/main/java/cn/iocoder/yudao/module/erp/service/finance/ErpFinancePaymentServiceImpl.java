@@ -67,7 +67,7 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createFinancePayment(ErpFinancePaymentSaveReqVO createReqVO) {
-        // 1.1 校验订单项的有效性
+        // 1.1 校验付款单项的有效性
         List<ErpFinancePaymentItemDO> paymentItems = validateFinancePaymentItems(
                 createReqVO.getSupplierId(), createReqVO.getItems());
         // 1.2 校验供应商
@@ -238,7 +238,7 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         payments.forEach(payment -> {
             // 2.1 删除付款单
             financePaymentMapper.deleteById(payment.getId());
@@ -251,6 +251,12 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         });
     }
 
+    /**
+     * 校验付款单存在
+     *
+     * @param id 编号
+     * @return 付款单
+     */
     private ErpFinancePaymentDO validateFinancePaymentExists(Long id) {
         ErpFinancePaymentDO payment = financePaymentMapper.selectById(id);
         if (payment == null) {
@@ -268,8 +274,6 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
     public PageResult<ErpFinancePaymentDO> getFinancePaymentPage(ErpFinancePaymentPageReqVO pageReqVO) {
         return financePaymentMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 付款单项 ====================
 
     @Override
     public List<ErpFinancePaymentItemDO> getFinancePaymentItemListByPaymentId(Long paymentId) {

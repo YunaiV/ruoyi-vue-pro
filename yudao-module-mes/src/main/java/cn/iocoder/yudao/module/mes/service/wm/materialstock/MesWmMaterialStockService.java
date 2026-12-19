@@ -18,7 +18,7 @@ import java.util.List;
 public interface MesWmMaterialStockService {
 
     /**
-     * 获得库存记录
+     * 查询库存台账
      *
      * @param id 编号
      * @return 库存记录
@@ -34,7 +34,7 @@ public interface MesWmMaterialStockService {
     List<MesWmMaterialStockDO> getMaterialStockListByAreaId(Long areaId);
 
     /**
-     * 获得库存台账分页
+     * 查询库存台账分页
      *
      * @param pageReqVO 分页参数
      * @return 库存台账分页
@@ -57,7 +57,7 @@ public interface MesWmMaterialStockService {
     void updateMaterialStockListFrozen(Collection<Long> ids, boolean frozen);
 
     /**
-     * 获得仓库下库存记录数量
+     * 查询仓库下库存记录数量
      *
      * @param warehouseId 仓库编号
      * @return 记录数量
@@ -65,7 +65,7 @@ public interface MesWmMaterialStockService {
     Long getMaterialStockCountByWarehouseId(Long warehouseId);
 
     /**
-     * 获得库区下库存记录数量
+     * 查询库区下库存记录数量
      *
      * @param locationId 库区编号
      * @return 记录数量
@@ -73,7 +73,7 @@ public interface MesWmMaterialStockService {
     Long getMaterialStockCountByLocationId(Long locationId);
 
     /**
-     * 获得库位下库存记录数量
+     * 查询库位下库存记录数量
      *
      * @param areaId 库位编号
      * @return 记录数量
@@ -81,7 +81,7 @@ public interface MesWmMaterialStockService {
     Long getMaterialStockCountByAreaId(Long areaId);
 
     /**
-     * 按编号集合获得库存记录列表
+     * 按编号查询库存记录列表
      *
      * @param ids 编号集合
      * @return 库存记录列表
@@ -89,7 +89,7 @@ public interface MesWmMaterialStockService {
     List<MesWmMaterialStockDO> getMaterialStockList(Collection<Long> ids);
 
     /**
-     * 获得物料库存列表（用于盘点等场景）
+     * 查询符合条件的库存记录列表（用于盘点等场景）
      *
      * @param reqVO 查询条件
      * @return 物料库存列表
@@ -122,7 +122,7 @@ public interface MesWmMaterialStockService {
     void updateMaterialStockQuantityIncr(Long id, BigDecimal quantity, boolean checkFlag);
 
     /**
-     * 库位混放规则校验
+     * 校验库位混放规则
      *
      * 根据库位配置的物料和批次混放规则，检查是否允许在该库位存放指定物料/批次
      *

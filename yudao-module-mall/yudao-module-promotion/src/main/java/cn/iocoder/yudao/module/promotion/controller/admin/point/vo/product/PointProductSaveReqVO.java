@@ -12,7 +12,7 @@ public class PointProductSaveReqVO {
     @Schema(description = "积分商城商品编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31718")
     private Long id;
 
-    @Schema(description = "积分商城活动 id", requiredMode = Schema.RequiredMode.REQUIRED, example = "29388")
+    @Schema(description = "积分商城活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "29388")
     @NotNull(message = "积分商城活动 id不能为空")
     private Long activityId;
 
@@ -40,7 +40,7 @@ public class PointProductSaveReqVO {
     @NotNull(message = "积分商城商品不能为空")
     private Integer stock;
 
-    @Schema(description = "积分商城商品状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "积分商城商品状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "积分商城商品状态不能为空")
     private Integer activityStatus;
 

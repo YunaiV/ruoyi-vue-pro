@@ -61,7 +61,7 @@ public class MesProAndonRecordController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建安灯呼叫记录")
+    @Operation(summary = "新增安灯呼叫记录")
     @PreAuthorize("@ss.hasPermission('mes:pro-andon-record:create')")
     public CommonResult<Long> createAndonRecord(@Valid @RequestBody MesProAndonRecordCreateReqVO createReqVO) {
         return success(andonRecordService.createAndonRecord(createReqVO));
@@ -85,7 +85,7 @@ public class MesProAndonRecordController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得安灯呼叫记录")
+    @Operation(summary = "查询安灯呼叫记录")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-andon-record:query')")
     public CommonResult<MesProAndonRecordRespVO> getAndonRecord(@RequestParam("id") Long id) {
@@ -97,7 +97,7 @@ public class MesProAndonRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得安灯呼叫记录分页")
+    @Operation(summary = "查询安灯呼叫记录分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-andon-record:query')")
     public CommonResult<PageResult<MesProAndonRecordRespVO>> getAndonRecordPage(@Valid MesProAndonRecordPageReqVO pageReqVO) {
         PageResult<MesProAndonRecordDO> pageResult = andonRecordService.getAndonRecordPage(pageReqVO);
@@ -116,7 +116,7 @@ public class MesProAndonRecordController {
         ExcelUtils.write(response, "安灯呼叫记录.xls", "数据", MesProAndonRecordRespVO.class, voList);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProAndonRecordRespVO> buildRecordRespVOList(List<MesProAndonRecordDO> list) {
         if (CollUtil.isEmpty(list)) {

@@ -41,8 +41,8 @@
   "contentPath" : "vue/index",
   "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/index.vue"
 }, {
-  "contentPath" : "vue/CategoryForm",
-  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/CategoryForm.vue"
+  "contentPath" : "vue/form",
+  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/modules/form.vue"
 }, {
   "contentPath" : "ts/index",
   "filePath" : "yudao-ui-admin-vue3/src/api/infra/demo/index.ts"

@@ -31,8 +31,8 @@ public class MpMenuController {
     @PostMapping("/save")
     @Operation(summary = "保存公众号菜单")
     @PreAuthorize("@ss.hasPermission('mp:menu:save')")
-    public CommonResult<Boolean> saveMenu(@Valid @RequestBody MpMenuSaveReqVO createReqVO) {
-        mpMenuService.saveMenu(createReqVO);
+    public CommonResult<Boolean> saveMenu(@Valid @RequestBody MpMenuSaveReqVO saveReqVO) {
+        mpMenuService.saveMenu(saveReqVO);
         return success(true);
     }
 
@@ -46,7 +46,7 @@ public class MpMenuController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得公众号菜单列表")
+    @Operation(summary = "查询公众号菜单列表")
     @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "10")
     @PreAuthorize("@ss.hasPermission('mp:menu:query')")
     public CommonResult<List<MpMenuRespVO>> getMenuList(@RequestParam("accountId") Long accountId) {

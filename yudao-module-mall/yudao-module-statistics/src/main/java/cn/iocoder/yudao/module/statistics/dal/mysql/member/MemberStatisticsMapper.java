@@ -30,7 +30,7 @@ public interface MemberStatisticsMapper extends BaseMapperX {
                             @Param("endTime") LocalDateTime endTime);
 
     /**
-     * 获得用户的每天注册数量列表
+     * 查询会员每天的注册数量列表
      *
      * @param beginTime 开始时间
      * @param endTime 结束时间

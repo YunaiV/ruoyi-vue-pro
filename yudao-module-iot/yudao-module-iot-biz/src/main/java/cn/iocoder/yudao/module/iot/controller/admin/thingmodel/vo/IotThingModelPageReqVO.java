@@ -22,7 +22,7 @@ public class IotThingModelPageReqVO extends PageParam {
     @Schema(description = "功能名称", example = "温度")
     private String name;
 
-    @Schema(description = "功能类型", example = "1")
+    @Schema(description = "功能类型，参见 IotThingModelTypeEnum 枚举", example = "1")
     @InEnum(IotThingModelTypeEnum.class)
     private Integer type;
 

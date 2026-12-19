@@ -64,6 +64,105 @@ public class AiToolContext {
      */
     @Builder.Default
     private final Map<String, String> toolTitles = new ConcurrentHashMap<>();
+<<<<<<< HEAD
+=======
+    /**
+     * 调用前需要用户确认的工具名，由各工具提供者登记；未登记的工具直接执行
+     */
+    @Builder.Default
+    private final Set<String> confirmToolNames = ConcurrentHashMap.newKeySet();
+    /**
+     * 延迟加载的工具名：工具较多时由提供者登记，不直接随请求发送，模型经检索工具按需取用，见 AiMcpToolSearchAdvisor
+     */
+    @Builder.Default
+    private final Set<String> deferredToolNames = ConcurrentHashMap.newKeySet();
+
+    /**
+     * 当前这批工具调用：模型响应中的原始调用（编号、名称、入参），在执行这批工具之前由
+     * {@link AiToolCallCaptureManager} 记录。工具回调拿不到调用编号，ask_question 据此取得原始调用、判断是否单独调用
+     */
+    @Builder.Default
+    private final AtomicReference<List<AssistantMessage.ToolCall>> currentToolCalls = new AtomicReference<>(Collections.emptyList());
+    /**
+     * 当前这批工具调用所在的模型输出分块：只在 OpenAI Responses 路由由 {@link AiToolCallCaptureManager} 记录、执行结束后清除，其它平台为空。
+     * 是 SDK 聚合后的完整分块，OpenAI Responses 时含 reasoning 加密内容；ask_question 据此保存续接时需要回放的输出项
+     */
+    @Builder.Default
+    private final AtomicReference<List<MessagePart>> currentOutputParts = new AtomicReference<>(Collections.emptyList());
+    /**
+     * 本次生成中已执行完的工具批次：按原顺序记录模型输出项（reasoning、正文、工具调用）与工具结果，
+     * 由 {@link AiToolCallCaptureManager} 在每批普通工具执行后追加。ask_question 据此连同之前的工具批次一起保存，
+     * 回答后续接时按原顺序回放，不丢之前的工具结果；只在 OpenAI Responses 路由记录
+     */
+    @Builder.Default
+    private final AtomicReference<List<AiSessionMessageDO.ResponsesItem>> completedResponsesItems =
+            new AtomicReference<>(Collections.emptyList());
+    /**
+     * 工具交给记录器的结构化数据（提问、任务清单）：工具在执行线程内写入，
+     * {@link AiToolCallbackRecorder} 登记成功时随分块一起保存，执行结束后清除
+     */
+    @Builder.Default
+    private final ThreadLocal<AiSessionMessageDO.ToolCall> toolCallData = new ThreadLocal<>();
+    /**
+     * 本轮是否已登记待回答的提问、待确认的工具调用：InterruptAdvisor 据此在下一次模型请求之前结束本轮
+     */
+    @Builder.Default
+    private final AtomicBoolean askPending = new AtomicBoolean();
+    /**
+     * 续接时用户已允许的工具名：续接任务执行这次调用之前写入，{@link AiToolConfirmGate} 取出后不再确认，只生效一次
+     */
+    @Builder.Default
+    private final AtomicReference<String> approvedToolName = new AtomicReference<>();
+    /**
+     * 续接时用户已允许的这次调用登记「待确认」的时间，毫秒时间戳：与 {@link #approvedToolName} 一起写入，执行结束后清除。
+     * 工具的执行目标在这之后有变化时（例如 Agent 换绑同名 MCP、MCP 改了连接），用户允许的已不是同一个目标，不执行
+     */
+    @Builder.Default
+    private final AtomicReference<Long> approvedConfirmTime = new AtomicReference<>();
+    /**
+     * 当前执行中的 tool 分块编号：由 {@link AiToolCallbackRecorder} 在执行线程内写入，执行结束后清除
+     */
+    @Builder.Default
+    private final ThreadLocal<String> currentPartId = new ThreadLocal<>();
+    /**
+     * 已被 call_agent 认领的原始调用编号：同一批多次调用时，按名称、入参依次认领，不重复使用
+     */
+    @Builder.Default
+    private final Set<String> claimedToolCallIds = ConcurrentHashMap.newKeySet();
+
+    /**
+     * 当前这批工具是否已超出最大迭代轮数：超出后工具不再执行，由模型基于已有结果收尾
+     *
+     * @return 是否超出
+     */
+    public boolean isIterationExceeded() {
+        return maxIterations > 0 && iteration.get() > maxIterations;
+    }
+
+    /**
+     * 下一次模型请求生效的工具选择策略：一般是 Agent 的配置；
+     * 配置为「必须使用 / 指定工具」且已达最大迭代轮数时改为「不使用」，让模型基于已有结果收尾，避免无法结束
+     *
+     * @return 工具选择策略，可为空（按自动）
+     */
+    public Integer getToolChoiceStrategy() {
+        Integer strategy = agent != null ? agent.getToolChoiceStrategy() : null;
+        boolean forced = AiToolChoiceStrategyEnum.isRequired(strategy) || AiToolChoiceStrategyEnum.isSpecific(strategy);
+        if (forced && maxIterations > 0 && iteration.get() >= maxIterations) {
+            return AiToolChoiceStrategyEnum.NONE.getStrategy();
+        }
+        return strategy;
+    }
+
+    /**
+     * 工具选择策略为「指定工具」时的工具名称
+     *
+     * @return 工具名称，可为空
+     */
+    public String getToolChoiceName() {
+        return agent != null ? agent.getToolChoiceName() : null;
+    }
+>>>>>>> 824c9af374a2ea6042378fb0ef7af9c51d275937
 
     /**
      * 递增并返回指定工具在本条回复中的调用次数

@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.member.controller.app.social.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-@Schema(description = "用户 APP - 社交用户 Response VO")
+@Schema(description = "用户 App - 社交用户 Response VO")
 @Data
 public class AppSocialUserRespVO {
 

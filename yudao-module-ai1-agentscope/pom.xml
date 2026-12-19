@@ -112,6 +112,17 @@
             <artifactId>agentscope-core</artifactId>
         </dependency>
         <dependency>
+            <!-- 会话与工作流 Agent 节点的内核 HarnessAgent：状态只用内存存储，不需要 SQLite 驱动 -->
+            <groupId>cn.iocoder.agentscope</groupId>
+            <artifactId>agentscope-harness</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.xerial</groupId>
+                    <artifactId>sqlite-jdbc</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <!-- OpenAI 及其兼容协议的平台 -->
             <groupId>cn.iocoder.agentscope</groupId>
             <artifactId>agentscope-extensions-model-openai</artifactId>

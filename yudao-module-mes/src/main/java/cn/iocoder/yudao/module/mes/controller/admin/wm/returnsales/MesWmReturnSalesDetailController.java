@@ -54,14 +54,14 @@ public class MesWmReturnSalesDetailController {
     private MesWmWarehouseAreaService areaService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建销售退货明细")
+    @Operation(summary = "新增销售退货明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:create')")
     public CommonResult<Long> createReturnSalesDetail(@Valid @RequestBody MesWmReturnSalesDetailSaveReqVO createReqVO) {
         return success(returnSalesDetailService.createReturnSalesDetail(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改销售退货明细")
+    @Operation(summary = "更新销售退货明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:update')")
     public CommonResult<Boolean> updateReturnSalesDetail(@Valid @RequestBody MesWmReturnSalesDetailSaveReqVO updateReqVO) {
         returnSalesDetailService.updateReturnSalesDetail(updateReqVO);
@@ -78,7 +78,7 @@ public class MesWmReturnSalesDetailController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得销售退货明细")
+    @Operation(summary = "查询销售退货明细")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:query')")
     public CommonResult<MesWmReturnSalesDetailRespVO> getReturnSalesDetail(@RequestParam("id") Long id) {
@@ -90,7 +90,7 @@ public class MesWmReturnSalesDetailController {
     }
 
     @GetMapping("/list-by-line")
-    @Operation(summary = "获得销售退货明细列表（按行编号）")
+    @Operation(summary = "查询销售退货明细列表（按行编号）")
     @Parameter(name = "lineId", description = "行编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:query')")
     public CommonResult<List<MesWmReturnSalesDetailRespVO>> getReturnSalesDetailListByLineId(
@@ -99,7 +99,7 @@ public class MesWmReturnSalesDetailController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmReturnSalesDetailRespVO> buildRespVOList(List<MesWmReturnSalesDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

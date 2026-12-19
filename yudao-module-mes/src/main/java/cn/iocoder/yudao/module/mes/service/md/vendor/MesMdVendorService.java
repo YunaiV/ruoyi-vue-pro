@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesMdVendorService {
 
     /**
-     * 创建供应商
+     * 新增供应商
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -44,7 +44,7 @@ public interface MesMdVendorService {
     void deleteVendor(Long id);
 
     /**
-     * 获得供应商
+     * 查询供应商
      *
      * @param id 编号
      * @return 供应商
@@ -54,7 +54,7 @@ public interface MesMdVendorService {
     /**
      * 校验供应商存在
      *
-     * @param id 供应商 ID
+     * @param id 供应商编号
      * @return 供应商
      */
     MesMdVendorDO validateVendorExists(Long id);
@@ -62,13 +62,13 @@ public interface MesMdVendorService {
     /**
      * 校验供应商存在且启用
      *
-     * @param id 供应商 ID
+     * @param id 供应商编号
      * @return 供应商
      */
     MesMdVendorDO validateVendorExistsAndEnable(Long id);
 
     /**
-     * 获得供应商分页
+     * 查询供应商分页
      *
      * @param pageReqVO 分页查询
      * @return 供应商分页
@@ -76,7 +76,7 @@ public interface MesMdVendorService {
     PageResult<MesMdVendorDO> getVendorPage(MesMdVendorPageReqVO pageReqVO);
 
     /**
-     * 获得供应商列表
+     * 按编号查询供应商列表
      *
      * @param ids 编号列表
      * @return 供应商列表
@@ -84,7 +84,7 @@ public interface MesMdVendorService {
     List<MesMdVendorDO> getVendorList(Collection<Long> ids);
 
     /**
-     * 获得供应商 Map
+     * 查询指定编号的供应商 Map
      *
      * @param ids 编号列表
      * @return 供应商 Map

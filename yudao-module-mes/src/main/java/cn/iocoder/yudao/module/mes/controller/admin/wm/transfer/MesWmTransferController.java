@@ -36,14 +36,14 @@ public class MesWmTransferController {
     private MesWmTransferService transferService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建转移单")
+    @Operation(summary = "新增转移单")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:create')")
     public CommonResult<Long> createTransfer(@Valid @RequestBody MesWmTransferSaveReqVO createReqVO) {
         return success(transferService.createTransfer(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改转移单")
+    @Operation(summary = "更新转移单")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:update')")
     public CommonResult<Boolean> updateTransfer(@Valid @RequestBody MesWmTransferSaveReqVO updateReqVO) {
         transferService.updateTransfer(updateReqVO);
@@ -60,7 +60,7 @@ public class MesWmTransferController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得转移单")
+    @Operation(summary = "查询转移单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:query')")
     public CommonResult<MesWmTransferRespVO> getTransfer(@RequestParam("id") Long id) {
@@ -69,7 +69,7 @@ public class MesWmTransferController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得转移单分页")
+    @Operation(summary = "查询转移单分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-transfer:query')")
     public CommonResult<PageResult<MesWmTransferRespVO>> getTransferPage(
             @Valid MesWmTransferPageReqVO pageReqVO) {

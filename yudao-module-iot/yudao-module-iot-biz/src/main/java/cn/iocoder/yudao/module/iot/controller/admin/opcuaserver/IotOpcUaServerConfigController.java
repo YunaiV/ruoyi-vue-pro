@@ -29,7 +29,7 @@ public class IotOpcUaServerConfigController {
     private IotOpcUaServerConfigService opcUaServerConfigService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 OPC UA Server 配置")
+    @Operation(summary = "新增 OPC UA Server 配置")
     @PreAuthorize("@ss.hasPermission('iot:opc-ua-server:create')")
     public CommonResult<Long> createOpcUaServerConfig(@Valid @RequestBody IotOpcUaServerConfigSaveReqVO createReqVO) {
         return success(opcUaServerConfigService.createOpcUaServerConfig(createReqVO));
@@ -53,7 +53,7 @@ public class IotOpcUaServerConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 OPC UA Server 配置")
+    @Operation(summary = "查询 OPC UA Server 配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:opc-ua-server:query')")
     public CommonResult<IotOpcUaServerConfigRespVO> getOpcUaServerConfig(@RequestParam("id") Long id) {
@@ -62,7 +62,7 @@ public class IotOpcUaServerConfigController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 OPC UA Server 配置分页")
+    @Operation(summary = "查询 OPC UA Server 配置分页")
     @PreAuthorize("@ss.hasPermission('iot:opc-ua-server:query')")
     public CommonResult<PageResult<IotOpcUaServerConfigRespVO>> getOpcUaServerConfigPage(
             @Valid IotOpcUaServerConfigPageReqVO pageReqVO) {

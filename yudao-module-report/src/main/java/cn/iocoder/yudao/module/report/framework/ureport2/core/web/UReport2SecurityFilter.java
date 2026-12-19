@@ -54,17 +54,15 @@ import static cn.iocoder.yudao.module.report.enums.PermissionConstants.UREPORT2_
 @RequiredArgsConstructor
 public class UReport2SecurityFilter extends OncePerRequestFilter {
 
-    // DONE @AI：permissionconstants？新建一个类，把这个搞 过去；这样好维护点；项目里，或者 cms 模块里有例子的；已迁移到 PermissionConstants.UREPORT2_DESIGN，参照 IotPermissionConstants 的风格
-
     /**
      * UReport2 静态资源的 URL 前缀
      */
     public static final String STATIC_RESOURCE_PREFIX = UReportServlet.URL + "/res/ureport-asserts/";
 
-    //  DONE @AI：全局有这个 header，可以使用的；tenant-id Header 已改为通过 WebFrameworkUtils#getTenantId 读取（即全局的 HEADER_TENANT_ID）。
-    //  tenantId 是另一个字段：前端 iframe 地址上的 URL 参数，由 UReport2 自动附加到后续请求，项目中没有对应的全局参数常量，所以保留在这里；不能改成 tenant-id，否则会破坏已确认的 URL 协议
     /**
      * UReport2 透传的租户编号 URL 参数，与前端 report/ureport/index.vue 的 iframe 地址一致
+     *
+     * 由 UReport2 自动附加到后续请求，不是 tenant-id Header；项目中没有对应的全局参数常量，不能改名，否则会破坏 URL 协议
      */
     private static final String PARAMETER_TENANT_ID = "tenantId";
     /**
@@ -148,7 +146,6 @@ public class UReport2SecurityFilter extends OncePerRequestFilter {
             }
 
             // 4. 继续过滤：为 UReport2 提供稳定的 Session 编号，原因见 UReport2SessionRequestWrapper 说明
-            // DONE @AI：最好有个 identity 生成的方法？已抽取为 UReport2SessionRequestWrapper#buildIdentity
             chain.doFilter(new UReport2SessionRequestWrapper(request, loginUser), response);
         } finally {
             // 清理本次请求的模板缓存状态，包括模板不存在、解析失败等异常情况

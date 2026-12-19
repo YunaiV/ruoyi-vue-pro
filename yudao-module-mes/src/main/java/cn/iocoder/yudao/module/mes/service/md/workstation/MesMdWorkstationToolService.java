@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesMdWorkstationToolService {
 
     /**
-     * 创建工装夹具资源
+     * 新增工装夹具资源
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface MesMdWorkstationToolService {
     void deleteWorkstationTool(Long id);
 
     /**
-     * 获得工装夹具资源列表
+     * 按工作站编号查询工装夹具资源列表
      *
      * @param workstationId 工作站编号
      * @return 工装夹具资源列表
@@ -51,7 +51,7 @@ public interface MesMdWorkstationToolService {
     void deleteWorkstationToolByWorkstationId(Long workstationId);
 
     /**
-     * 获得指定工具类型的工装夹具资源数量
+     * 查询指定工具类型的工装夹具资源数量
      *
      * @param toolTypeId 工具类型编号
      * @return 数量

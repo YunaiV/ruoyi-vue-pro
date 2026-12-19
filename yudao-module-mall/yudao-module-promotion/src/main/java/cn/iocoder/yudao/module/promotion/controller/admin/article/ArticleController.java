@@ -2,10 +2,9 @@ package cn.iocoder.yudao.module.promotion.controller.admin.article;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticlePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleRespVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.article.ArticleConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleDO;
 import cn.iocoder.yudao.module.promotion.service.article.ArticleService;
@@ -31,22 +30,22 @@ public class ArticleController {
     private ArticleService articleService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建文章管理")
+    @Operation(summary = "新增文章")
     @PreAuthorize("@ss.hasPermission('promotion:article:create')")
-    public CommonResult<Long> createArticle(@Valid @RequestBody ArticleCreateReqVO createReqVO) {
+    public CommonResult<Long> createArticle(@Valid @RequestBody ArticleSaveReqVO createReqVO) {
         return success(articleService.createArticle(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "更新文章管理")
+    @Operation(summary = "更新文章")
     @PreAuthorize("@ss.hasPermission('promotion:article:update')")
-    public CommonResult<Boolean> updateArticle(@Valid @RequestBody ArticleUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateArticle(@Valid @RequestBody ArticleSaveReqVO updateReqVO) {
         articleService.updateArticle(updateReqVO);
         return success(true);
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除文章管理")
+    @Operation(summary = "删除文章")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('promotion:article:delete')")
     public CommonResult<Boolean> deleteArticle(@RequestParam("id") Long id) {
@@ -55,7 +54,7 @@ public class ArticleController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得文章管理")
+    @Operation(summary = "查询文章")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:article:query')")
     public CommonResult<ArticleRespVO> getArticle(@RequestParam("id") Long id) {
@@ -64,10 +63,10 @@ public class ArticleController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得文章管理分页")
+    @Operation(summary = "查询文章分页")
     @PreAuthorize("@ss.hasPermission('promotion:article:query')")
-    public CommonResult<PageResult<ArticleRespVO>> getArticlePage(@Valid ArticlePageReqVO pageVO) {
-        PageResult<ArticleDO> pageResult = articleService.getArticlePage(pageVO);
+    public CommonResult<PageResult<ArticleRespVO>> getArticlePage(@Valid ArticlePageReqVO pageReqVO) {
+        PageResult<ArticleDO> pageResult = articleService.getArticlePage(pageReqVO);
         return success(ArticleConvert.INSTANCE.convertPage(pageResult));
     }
 

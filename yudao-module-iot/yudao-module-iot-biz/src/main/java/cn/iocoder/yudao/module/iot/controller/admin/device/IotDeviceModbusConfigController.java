@@ -36,7 +36,7 @@ public class IotDeviceModbusConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备 Modbus 连接配置")
+    @Operation(summary = "查询设备 Modbus 连接配置")
     @Parameter(name = "id", description = "编号", example = "1024")
     @Parameter(name = "deviceId", description = "设备编号", example = "2048")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")

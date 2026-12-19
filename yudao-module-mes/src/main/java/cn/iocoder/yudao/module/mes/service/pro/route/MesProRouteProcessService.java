@@ -15,40 +15,53 @@ import java.util.List;
 public interface MesProRouteProcessService {
 
     /**
-     * 创建工艺路线工序
+     * 新增工艺路线工序
+     *
+     * @param createReqVO 创建信息
+     * @return 编号
      */
     Long createRouteProcess(@Valid MesProRouteProcessSaveReqVO createReqVO);
 
     /**
      * 更新工艺路线工序
+     *
+     * @param updateReqVO 更新信息
      */
     void updateRouteProcess(@Valid MesProRouteProcessSaveReqVO updateReqVO);
 
     /**
      * 删除工艺路线工序
+     *
+     * @param id 编号
      */
     void deleteRouteProcess(Long id);
 
     /**
-     * 获得工艺路线工序
+     * 查询工艺路线工序
+     *
+     * @param id 编号
+     * @return 工艺路线工序
      */
     MesProRouteProcessDO getRouteProcess(Long id);
 
     /**
-     * 按工艺路线获得工序列表
+     * 按工艺路线查询工序列表
+     *
+     * @param routeId 工艺路线编号
+     * @return 工艺路线工序列表
      */
     List<MesProRouteProcessDO> getRouteProcessListByRouteId(Long routeId);
 
     /**
-     * 按多个工艺路线获得工序列表
+     * 按多个工艺路线查询工序列表
      *
      * @param routeIds 工艺路线编号数组
-     * @return 工序列表
+     * @return 工艺路线工序列表
      */
     List<MesProRouteProcessDO> getRouteProcessListByRouteIds(Collection<Long> routeIds);
 
     /**
-     * 按工艺路线和工序获得工艺路线工序
+     * 按工艺路线和工序查询工艺路线工序
      *
      * @param routeId   工艺路线编号
      * @param processId 工序编号
@@ -57,17 +70,17 @@ public interface MesProRouteProcessService {
     MesProRouteProcessDO getRouteProcessByRouteIdAndProcessId(Long routeId, Long processId);
 
     /**
-     * 按产品获得工序列表
+     * 按产品查询工序列表
      *
      * 根据产品查找关联的工艺路线，返回该路线的工序列表
      *
      * @param productId 产品编号
-     * @return 工序列表
+     * @return 工艺路线工序列表
      */
     List<MesProRouteProcessDO> getRouteProcessListByProductId(Long productId);
 
     /**
-     * 按工序获得工艺路线工序列表
+     * 按工序查询工艺路线工序列表
      *
      * @param processId 工序编号
      * @return 工艺路线工序列表

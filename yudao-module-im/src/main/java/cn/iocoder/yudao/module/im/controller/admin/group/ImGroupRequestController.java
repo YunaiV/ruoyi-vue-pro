@@ -66,7 +66,7 @@ public class ImGroupRequestController {
     }
 
     @PutMapping("/agree")
-    @Operation(summary = "同意加群申请（群主或管理员）")
+    @Operation(summary = "同意加群申请（仅群主 / 管理员）")
     @Parameter(name = "id", description = "申请编号", required = true, example = "1024")
     public CommonResult<Boolean> agreeGroupRequest(
             @RequestParam("id") @NotNull(message = "申请编号不能为空") Long id) {
@@ -75,7 +75,7 @@ public class ImGroupRequestController {
     }
 
     @PutMapping("/refuse")
-    @Operation(summary = "拒绝加群申请（群主或管理员）")
+    @Operation(summary = "拒绝加群申请（仅群主 / 管理员）")
     public CommonResult<Boolean> refuseGroupRequest(
             @RequestParam("id") @NotNull(message = "申请编号不能为空") Long id,
             @RequestParam(value = "handleContent", required = false)
@@ -85,10 +85,10 @@ public class ImGroupRequestController {
     }
 
     @GetMapping("/unhandled-list")
-    @Operation(summary = "查询「我管理的所有群」下的未处理加群申请列表（不分页）；前端 store 据此派生横幅红点 + Drawer 列表")
+    @Operation(summary = "查询我管理的群下未处理的加群申请列表")
     public CommonResult<List<ImGroupRequestRespVO>> getUnhandledRequestList() {
         List<ImGroupRequestDO> list = groupRequestService.getUnhandledRequestListByOwnerOrAdmin(getLoginUserId());
-        return success(buildVOList(list));
+        return success(buildGroupRequestRespVOList(list));
     }
 
     @GetMapping("/pull")
@@ -104,20 +104,20 @@ public class ImGroupRequestController {
             @RequestParam("limit") @Min(1) @Max(200) Integer limit) {
         List<ImGroupRequestDO> list = groupRequestService.pullGroupRequestList(
                 getLoginUserId(), lastUpdateTime, lastId, limit);
-        return success(buildVOList(list));
+        return success(buildGroupRequestRespVOList(list));
     }
 
     @GetMapping("/list-by-group")
-    @Operation(summary = "查询指定群下的全部加群申请（含已处理）；仅群主 / 管理员可查")
+    @Operation(summary = "查询指定群的加群申请列表（含已处理，仅群主 / 管理员）")
     @Parameter(name = "groupId", description = "群编号", required = true, example = "1024")
     public CommonResult<List<ImGroupRequestRespVO>> getGroupRequestListByGroupId(
             @RequestParam("groupId") @NotNull(message = "群编号不能为空") Long groupId) {
         List<ImGroupRequestDO> list = groupRequestService.getGroupRequestListByGroupId(getLoginUserId(), groupId);
-        return success(buildVOList(list));
+        return success(buildGroupRequestRespVOList(list));
     }
 
     @GetMapping("/get")
-    @Operation(summary = "按 id 单查申请记录（带越权过滤；WebSocket 通知到达后用）")
+    @Operation(summary = "查询加群申请（仅申请人、邀请人、群主 / 管理员可见）")
     @Parameter(name = "id", description = "申请记录编号", required = true)
     public CommonResult<ImGroupRequestRespVO> getGroupRequest(@RequestParam("id") Long id) {
         ImGroupRequestDO request = groupRequestService.getGroupRequest(id);
@@ -126,15 +126,15 @@ public class ImGroupRequestController {
         }
         // 越权过滤：申请人 / 邀请人 / 群主 / 管理员之外，当不存在返回 null
         Long currentUserId = getLoginUserId();
-        boolean canSee = ObjUtil.equal(request.getUserId(), currentUserId)
-                || ObjUtil.equal(request.getInviterUserId(), currentUserId)
+        boolean canSee = ObjUtil.equals(request.getUserId(), currentUserId)
+                || ObjUtil.equals(request.getInviterUserId(), currentUserId)
                 || isGroupOwnerOrAdmin(request.getGroupId(), currentUserId);
         if (!canSee) {
             return success(null);
         }
 
         // 转换并返回
-        return success(CollUtil.getFirst(buildVOList(Collections.singletonList(request))));
+        return success(CollUtil.getFirst(buildGroupRequestRespVOList(Collections.singletonList(request))));
     }
 
     /**
@@ -147,8 +147,10 @@ public class ImGroupRequestController {
                 && ImGroupMemberRoleEnum.isOwnerOrAdmin(member.getRole());
     }
 
+    // ========== VO 拼装 ==========
+
     /** 申请记录列表批量转 VO + 关联回填用户 / 群信息 */
-    private List<ImGroupRequestRespVO> buildVOList(List<ImGroupRequestDO> list) {
+    private List<ImGroupRequestRespVO> buildGroupRequestRespVOList(List<ImGroupRequestDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }

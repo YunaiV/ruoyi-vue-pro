@@ -7,7 +7,7 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 
 /**
- * 砍价活动 Api 接口实现类
+ * 砍价活动 API 实现类
  *
  * @author HUIHUI
  */

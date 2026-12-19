@@ -104,7 +104,7 @@ import type {
   ${subSimpleClassName},
 #end
 #end
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
 #if ($table.templateType == 10 || $table.templateType == 12)
@@ -123,11 +123,11 @@ import {
 #end
 #end
   update${simpleClassName},
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 #elseif ($table.templateType == 2)
-import { create${simpleClassName}, get${simpleClassName}, get${simpleClassName}List, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { create${simpleClassName}, get${simpleClassName}, get${simpleClassName}List, update${simpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #else
-import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #end
 #if ($hasGetDictOptions == 1 || $hasGetIntDictOptions == 1 || $hasGetStrDictOptions == 1 || $hasGetBoolDictOptions == 1)
 #set ($dictImportNames = "")
@@ -138,7 +138,7 @@ import { create${simpleClassName}, get${simpleClassName}, update${simpleClassNam
 #set ($dictImportNames = "${dictImportNames}getIntDictOptions, ")
 #end
 #if ($hasGetStrDictOptions == 1)
-#set ($dictImportNames = "${dictImportNames}getStrDictOptions, ")
+#set ($dictImportNames = "${dictImportNames}getStringDictOptions, ")
 #end
 #if ($hasGetBoolDictOptions == 1)
 #set ($dictImportNames = "${dictImportNames}getBoolDictOptions, ")
@@ -364,7 +364,7 @@ function validateSubTables() {
 #end
 /** 返回上一页 */
 function handleBack() {
-  navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
+  navigateBackPlus('/pages-${frontModuleName}/${frontBusinessName}/index')
 }
 
 #if ($table.templateType == 2)
@@ -382,7 +382,7 @@ async function getTree() {
 #end
 /** 加载${table.classComment}详情 */
 async function getDetail() {
-  if (props.id === undefined) return
+  if (props.id == null) return
 #if ($primaryTsType == "number")
   const id = parseId(props.id)
 #else
@@ -467,7 +467,7 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id !== undefined && !formData.value.${primaryColumn.javaField}) return
+  if (props.id != null && !formData.value.${primaryColumn.javaField}) return
   // 校验表单
   const { valid } = await formRef.value.validate()
   if (!valid) return
@@ -497,7 +497,7 @@ async function handleSubmit() {
       toast.success('新增成功')
     }
     // 通知列表刷新并返回
-    uni.$emit('${table.moduleName}:${table.businessName}:reload')
+    uni.$emit('${frontModuleName}:${frontBusinessName}:reload')
     delay(handleBack)
   } finally {
     formLoading.value = false
@@ -536,11 +536,11 @@ onMounted(getDetail)
 #set ($comment = $column.columnComment)
 #set ($dictMethod = "getDictOptions")
 #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-#set ($dictMethod = "getStrDictOptions")
+#set ($dictMethod = "getStringDictOptions")
 #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
 #set ($dictMethod = "getIntDictOptions")
 #elseif ($javaType == "String")
-#set ($dictMethod = "getStrDictOptions")
+#set ($dictMethod = "getStringDictOptions")
 #elseif ($javaType == "Boolean")
 #set ($dictMethod = "getBoolDictOptions")
 #end
@@ -631,18 +631,18 @@ onMounted(getDetail)
             prop="${javaField}"
             is-link
 #if ($pickerType == "datetime")
-            :value="formData.${javaField} ? formatDateTime(formData.${javaField}) : ''"
+            :value="formatDateTime(formData.${javaField})"
 #else
-            :value="formData.${javaField} ? formatDate(formData.${javaField}) : ''"
+            :value="formatDate(formData.${javaField})"
 #end
             placeholder="请选择${comment}"
             @click="${javaField}Visible = true"
           />
           <wd-datetime-picker
             v-model:visible="${javaField}Visible"
-            :model-value="formData.${javaField} || Date.now()"
+            :model-value="formData.${javaField} ?? ''"
             type="${pickerType}"
-            @update:model-value="value => formData.${javaField} = value"
+            @update:model-value="formData.${javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
           />
 ## 文本域
 #elseif ($column.htmlType == "textarea" || $column.htmlType == "editor")
@@ -662,12 +662,12 @@ onMounted(getDetail)
 ## 图片上传 → yd-upload-img（包 wd-form-item 才能注册到 wd-form 做校验/错误展示）
 #elseif ($column.htmlType == "imageUpload")
           <wd-form-item title="${comment}" title-width="180rpx" prop="${javaField}">
-            <yd-upload-img v-model="formData.${javaField}" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-img v-model="formData.${javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 ## 文件上传 → yd-upload-file
 #elseif ($column.htmlType == "fileUpload")
           <wd-form-item title="${comment}" title-width="180rpx" prop="${javaField}">
-            <yd-upload-file v-model="formData.${javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-file v-model="formData.${javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 ## 默认：文本输入
 #else
@@ -729,11 +729,11 @@ onMounted(getDetail)
 #set ($javaType = $column.javaType.toLowerCase())
 #set ($dictMethod = "getDictOptions")
 #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-#set ($dictMethod = "getStrDictOptions")
+#set ($dictMethod = "getStringDictOptions")
 #elseif ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short")
 #set ($dictMethod = "getIntDictOptions")
 #elseif ($column.javaType == "String")
-#set ($dictMethod = "getStrDictOptions")
+#set ($dictMethod = "getStringDictOptions")
 #elseif ($column.javaType == "Boolean")
 #set ($dictMethod = "getBoolDictOptions")
 #end
@@ -807,18 +807,18 @@ onMounted(getDetail)
             title-width="180rpx"
             is-link
 #if ($javaType == "localdatetime")
-            :value="item.${column.javaField} ? formatDateTime(item.${column.javaField}) : ''"
+            :value="formatDateTime(item.${column.javaField})"
 #else
-            :value="item.${column.javaField} ? formatDate(item.${column.javaField}) : ''"
+            :value="formatDate(item.${column.javaField})"
 #end
             placeholder="请选择${column.columnComment}"
             @click="subDateVisible[`${subClassNameVar}s.#[[${]]#index#[[}]]#.${column.javaField}`] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible[`${subClassNameVar}s.#[[${]]#index#[[}]]#.${column.javaField}`]"
-            :model-value="item.${column.javaField} || Date.now()"
+            :model-value="item.${column.javaField} ?? ''"
             type="${subPickerType}"
-            @update:model-value="value => item.${column.javaField} = value"
+            @update:model-value="item.${column.javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
           />
 #elseif ($column.htmlType == "textarea" || $column.htmlType == "editor")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
@@ -835,11 +835,11 @@ onMounted(getDetail)
           </wd-form-item>
 #elseif ($column.htmlType == "imageUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-img v-model="item.${column.javaField}" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-img v-model="item.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #elseif ($column.htmlType == "fileUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-file v-model="item.${column.javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-file v-model="item.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #else
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
@@ -859,11 +859,11 @@ onMounted(getDetail)
 #set ($javaType = $column.javaType.toLowerCase())
 #set ($dictMethod = "getDictOptions")
 #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-#set ($dictMethod = "getStrDictOptions")
+#set ($dictMethod = "getStringDictOptions")
 #elseif ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short")
 #set ($dictMethod = "getIntDictOptions")
 #elseif ($column.javaType == "String")
-#set ($dictMethod = "getStrDictOptions")
+#set ($dictMethod = "getStringDictOptions")
 #elseif ($column.javaType == "Boolean")
 #set ($dictMethod = "getBoolDictOptions")
 #end
@@ -937,18 +937,18 @@ onMounted(getDetail)
             title-width="180rpx"
             is-link
 #if ($javaType == "localdatetime")
-            :value="${subClassNameVar}.${column.javaField} ? formatDateTime(${subClassNameVar}.${column.javaField}) : ''"
+            :value="formatDateTime(${subClassNameVar}.${column.javaField})"
 #else
-            :value="${subClassNameVar}.${column.javaField} ? formatDate(${subClassNameVar}.${column.javaField}) : ''"
+            :value="formatDate(${subClassNameVar}.${column.javaField})"
 #end
             placeholder="请选择${column.columnComment}"
             @click="subDateVisible['${subClassNameVar}.${column.javaField}'] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible['${subClassNameVar}.${column.javaField}']"
-            :model-value="${subClassNameVar}.${column.javaField} || Date.now()"
+            :model-value="${subClassNameVar}.${column.javaField} ?? ''"
             type="${subPickerType}"
-            @update:model-value="value => ${subClassNameVar}.${column.javaField} = value"
+            @update:model-value="${subClassNameVar}.${column.javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
           />
 #elseif ($column.htmlType == "textarea" || $column.htmlType == "editor")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
@@ -965,11 +965,11 @@ onMounted(getDetail)
           </wd-form-item>
 #elseif ($column.htmlType == "imageUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-img v-model="${subClassNameVar}.${column.javaField}" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-img v-model="${subClassNameVar}.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #elseif ($column.htmlType == "fileUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-file v-model="${subClassNameVar}.${column.javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-file v-model="${subClassNameVar}.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #else
           <wd-form-item title="${column.columnComment}" title-width="180rpx">

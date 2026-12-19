@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.member.controller.app.address;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressRespVO;
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressSaveReqVO;
 import cn.iocoder.yudao.module.member.convert.address.AddressConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.address.MemberAddressDO;
 import cn.iocoder.yudao.module.member.service.address.AddressService;
@@ -20,7 +19,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
-@Tag(name = "用户 APP - 用户收件地址")
+@Tag(name = "用户 App - 用户收件地址")
 @RestController
 @RequestMapping("/member/address")
 @Validated
@@ -30,14 +29,14 @@ public class AppAddressController {
     private AddressService addressService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建用户收件地址")
-    public CommonResult<Long> createAddress(@Valid @RequestBody AppAddressCreateReqVO createReqVO) {
+    @Operation(summary = "新增用户收件地址")
+    public CommonResult<Long> createAddress(@Valid @RequestBody AppAddressSaveReqVO createReqVO) {
         return success(addressService.createAddress(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新用户收件地址")
-    public CommonResult<Boolean> updateAddress(@Valid @RequestBody AppAddressUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateAddress(@Valid @RequestBody AppAddressSaveReqVO updateReqVO) {
         addressService.updateAddress(getLoginUserId(), updateReqVO);
         return success(true);
     }
@@ -51,7 +50,7 @@ public class AppAddressController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得用户收件地址")
+    @Operation(summary = "查询用户收件地址")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AppAddressRespVO> getAddress(@RequestParam("id") Long id) {
         MemberAddressDO address = addressService.getAddress(getLoginUserId(), id);
@@ -59,14 +58,14 @@ public class AppAddressController {
     }
 
     @GetMapping("/get-default")
-    @Operation(summary = "获得默认的用户收件地址")
+    @Operation(summary = "查询默认的用户收件地址")
     public CommonResult<AppAddressRespVO> getDefaultUserAddress() {
         MemberAddressDO address = addressService.getDefaultUserAddress(getLoginUserId());
         return success(AddressConvert.INSTANCE.convert(address));
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得用户收件地址列表")
+    @Operation(summary = "查询用户收件地址列表")
     public CommonResult<List<AppAddressRespVO>> getAddressList() {
         List<MemberAddressDO> list = addressService.getAddressList(getLoginUserId());
         return success(AddressConvert.INSTANCE.convertList(list));

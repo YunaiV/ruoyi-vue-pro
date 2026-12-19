@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.seckillactivity;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillactivity.SeckillActivityMapper;
 import cn.iocoder.yudao.module.promotion.service.seckill.SeckillActivityServiceImpl;
@@ -41,7 +40,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateSeckillActivity_success() {
         // 准备参数
-        SeckillActivityCreateReqVO reqVO = randomPojo(SeckillActivityCreateReqVO.class);
+        SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class);
 
         // 调用
         Long seckillActivityId = seckillActivityService.createSeckillActivity(reqVO);
@@ -49,7 +48,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
         assertNotNull(seckillActivityId);
         // 校验记录的属性是否正确
         SeckillActivityDO seckillActivity = seckillActivityMapper.selectById(seckillActivityId);
-        assertPojoEquals(reqVO, seckillActivity);
+        assertPojoEquals(reqVO, seckillActivity, "id");
     }
 
     @Test
@@ -58,7 +57,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
         SeckillActivityDO dbSeckillActivity = randomPojo(SeckillActivityDO.class);
         seckillActivityMapper.insert(dbSeckillActivity);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        SeckillActivityUpdateReqVO reqVO = randomPojo(SeckillActivityUpdateReqVO.class, o -> {
+        SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class, o -> {
             o.setId(dbSeckillActivity.getId()); // 设置更新的 ID
         });
 
@@ -72,7 +71,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateSeckillActivity_notExists() {
         // 准备参数
-        SeckillActivityUpdateReqVO reqVO = randomPojo(SeckillActivityUpdateReqVO.class);
+        SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class);
 
         // 调用, 并断言异常
         assertServiceException(() -> seckillActivityService.updateSeckillActivity(reqVO), SECKILL_ACTIVITY_NOT_EXISTS);

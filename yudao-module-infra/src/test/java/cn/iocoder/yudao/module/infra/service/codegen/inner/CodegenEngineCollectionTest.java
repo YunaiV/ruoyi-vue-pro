@@ -430,12 +430,16 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 assertTrue(api.contains(": string[] // 标签"));
                 assertTrue(api.contains(": number[] // 等级"));
                 assertTrue(api.contains(": (number | string)[] // 关联编号"));
-                String form = findFile(result, "/StudentForm.vue");
+                String form = findFile(result, "/demo/modules/form.vue");
                 // 注意：tags 是最后一个必填规则，末尾逗号会被 prettyCode 去除
                 assertTrue(form.contains("tags: [{ required: true, type: 'array', message: '标签不能为空', trigger: 'change' }]"));
                 assertTrue(form.contains("formData.value.tags = formData.value.tags ?? []"));
                 assertTrue(form.contains("formData.value.refIds = (formData.value.refIds ?? []).map(String)"));
-                assertTrue(form.contains("getStrDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertTrue(form.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(form.contains("getStrDictOptions"));
+                String index = findFile(result, "/demo/index.vue");
+                assertTrue(index.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(index.contains("getStrDictOptions"));
                 break;
             }
             case VUE3_VBEN5_ANTD_SCHEMA:
@@ -444,7 +448,17 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 String data = findFile(result, "/data.ts");
                 assertTrue(data.contains("defaultValue: [],"));
                 assertTrue(data.contains("getDictLabel(DICT_TYPE.SYSTEM_USER_SEX, value)"));
-                assertTrue(data.contains("getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'string')"));
+                // 固定类型的字典选项使用具名入口，未使用的入口不导入
+                assertTrue(data.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(data.contains("getDictOptions("));
+                assertTrue(data.contains("from '@vben/hooks';"));
+                data.lines().filter(line -> line.contains("from '@vben/hooks'")).forEach(line -> {
+                    for (String dictMethod : new String[]{"getBoolDictOptions", "getIntDictOptions", "getStringDictOptions"}) {
+                        if (line.contains(dictMethod)) {
+                            assertTrue(StrUtil.count(data, dictMethod) > 1, "未使用的导入：" + dictMethod);
+                        }
+                    }
+                });
                 String form = findFile(result, "/modules/form.vue");
                 assertTrue(form.contains("tags ??= []"));
                 assertTrue(form.contains("formData.value.refIds = (formData.value.refIds ?? []).map(String);"));
@@ -491,10 +505,12 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 break;
             }
             case VUE3_ELEMENT_PLUS: {
-                String contactForm = findFile(result, "/components/StudentContactForm.vue");
+                String contactForm = findFile(result, "/modules/student-contact-form.vue");
                 assertTrue(contactForm.contains("row.tags = row.tags ?? []"));
                 assertTrue(contactForm.contains("row.refIds = (row.refIds ?? []).map(String)"));
-                String teacherForm = findFile(result, "/components/StudentTeacherForm.vue");
+                assertTrue(contactForm.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(contactForm.contains("getStrDictOptions"));
+                String teacherForm = findFile(result, "/modules/student-teacher-form.vue");
                 assertTrue(teacherForm.contains("formData.value.levels = formData.value.levels ?? []"));
                 break;
             }
@@ -537,6 +553,10 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             String contactForm = findFile(erpResult, "/student-contact/form/index.vue");
             assertTrue(contactForm.contains("<wd-checkbox-group v-model=\"formData.tags\">"));
             assertTrue(contactForm.contains("formData.value.tags ??= []"));
+        } else if (frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS) {
+            String contactForm = findFile(erpResult, "/modules/student-contact-form.vue");
+            assertTrue(contactForm.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+            assertFalse(contactForm.contains("getStrDictOptions"));
         } else if (frontType.name().startsWith("VUE3_VBEN5")) {
             String contactForm = findFile(erpResult, "/student-contact-form.vue");
             assertTrue(contactForm.contains("tags ??= []"));
@@ -672,6 +692,54 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         List<String> actual = new ArrayList<>(results);
         Collections.sort(actual);
         assertEquals(expected, actual, () -> String.join("\n", results));
+    }
+
+    /**
+     * 导入、导出开关的四种组合下，生成的 Controller、Service、VO、DO 均能编译：
+     * 关闭的一侧不残留未使用或缺失的 import，共用的 HttpServletResponse、IOException、ExcelUtils 只在实际引用时保留
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "ONE, VO, false, false", "ONE, VO, true, false", "ONE, VO, false, true", "ONE, VO, true, true",
+            "ONE, DO, false, false", "ONE, DO, true, false", "ONE, DO, false, true", "ONE, DO, true, true",
+            "TREE, VO, false, false", "TREE, VO, true, false", "TREE, VO, false, true", "TREE, VO, true, true",
+            "TREE, DO, false, false", "TREE, DO, true, false", "TREE, DO, false, true", "TREE, DO, true, true"})
+    public void testExecute_compile_excelEnable(CodegenTemplateTypeEnum templateType, CodegenVOTypeEnum voType,
+                                                boolean importEnable, boolean exportEnable) throws Exception {
+        // 准备参数：status 带字典，覆盖导出的字典转换 import
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        codegenProperties.setVoType(voType.getType()).setImportEnable(importEnable).setExportEnable(exportEnable);
+        codegenEngine.initGlobalBindingMap();
+        CodegenTableDO table = new CodegenTableDO().setId(1L).setScene(CodegenSceneEnum.ADMIN.getScene())
+                .setTableName("codegen_sample").setTableComment("代码生成单测示例表")
+                .setModuleName("codegen").setBusinessName("sample")
+                .setClassName("CodegenSample").setClassComment("单测示例").setAuthor("芋道源码")
+                .setFrontType(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_GENERAL.getType())
+                .setTemplateType(templateType.getType());
+        if (tree) {
+            table.setTreeParentColumnId(3L).setTreeNameColumnId(2L);
+        }
+        List<CodegenColumnDO> columns = buildServiceTestColumns(tree);
+        columns.stream().filter(column -> "status".equals(column.getJavaField()))
+                .forEach(column -> column.setDictType("common_status"));
+
+        // 调用：生成代码，并编译 DO、Mapper、VO、Service、ServiceImplTest、Controller
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        Map<String, String> sources = filterServiceTestSources(result);
+        result.forEach((path, content) -> {
+            if (path.contains(JAVA_SOURCE_ROOT) && path.endsWith("Controller.java")) {
+                sources.put(path, content);
+            }
+        });
+        compile(sources);
+
+        // 断言：Controller 按开关生成导入、导出接口
+        String controller = findFile(result, "/CodegenSampleController.java");
+        assertEquals(importEnable, controller.contains("@PostMapping(\"/import\")"));
+        assertEquals(exportEnable, controller.contains("@GetMapping(\"/export-excel\")"));
+        String excelSource = findFile(result, voType == CodegenVOTypeEnum.DO ? "/CodegenSampleDO.java" : "/CodegenSampleRespVO.java");
+        assertEquals(exportEnable, excelSource.contains("@ExcelProperty("));
+        assertEquals(exportEnable, excelSource.contains("@DictFormat(\"common_status\")"));
     }
 
     /**

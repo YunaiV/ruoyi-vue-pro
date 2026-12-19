@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 
 
 /**
- * Crm 订单序号的 Redis DAO
+ * CRM 合同、回款序号的 Redis DAO
  *
  * @author HUIHUI
  */
@@ -27,7 +27,7 @@ public class CrmNoRedisDAO {
     /**
      * 回款 {@link cn.iocoder.yudao.module.crm.dal.dataobject.receivable.CrmReceivableDO}
      */
-    public static final String RECEIVABLE_PREFIX = "HK";
+    public static final String RECEIVABLE_NO_PREFIX = "HK";
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;

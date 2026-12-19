@@ -42,7 +42,7 @@ public class AjReportController {
     private SecurityFrameworkService securityFrameworkService;
 
     @GetMapping("/get-by-code")
-    @Operation(summary = "按编码获得 AJ 报表的基本信息", description = "看表页用：需要报表所属功能域的查看或设计权限，并在报表的可见范围内；只返回编号、编码、名称、类型、状态，其余字段为空。打印模板走自己的接口")
+    @Operation(summary = "按编码查询 AJ 报表的基本信息", description = "看表页用：需要报表所属功能域的查看或设计权限，并在报表的可见范围内；只返回编号、编码、名称、类型、状态，其余字段为空。打印模板走自己的接口")
     @Parameter(name = "code", description = "报表编码", required = true, example = "sales_screen")
     public CommonResult<AjReportRespVO> getReportByCode(@RequestParam("code") String code) {
         // 1.1 报表不存在、是打印模板、没有所属功能域的权限、已关闭且没有设计权限：统一按不存在处理，不区分原因
