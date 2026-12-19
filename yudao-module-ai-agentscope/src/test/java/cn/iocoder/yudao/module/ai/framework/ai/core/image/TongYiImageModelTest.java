@@ -13,7 +13,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * {@link TongYiImageModel} 的单元测试类：提交异步任务、轮询、解析结果与失败处理
+ * {@link TongYiImageModel} 的单元测试类：提交异步任务、轮询、解析结果与失败处理，以及万相 2.7 的同步调用
  *
  * 使用本地桩服务 {@link ImageStubServer}，不会请求真实的通义万相接口
  *
@@ -23,6 +23,13 @@ public class TongYiImageModelTest {
 
     private static final String SUBMIT_PATH = "/api/v1/services/aigc/text2image/image-synthesis";
     private static final String SUBMIT_OK = "{\"request_id\":\"r1\",\"output\":{\"task_id\":\"task-1\",\"task_status\":\"PENDING\"}}";
+    private static final String WAN27_PATH = "/api/v1/services/aigc/multimodal-generation/generation";
+    /**
+     * 万相 2.7 同步调用的成功响应：结构取自官方文档
+     */
+    private static final String WAN27_OK = "{\"output\":{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\","
+            + "\"content\":[{\"image\":\"https://example.com/wan27.png\",\"type\":\"image\"}]}}],\"finished\":true},"
+            + "\"usage\":{\"image_count\":1,\"size\":\"1024*1024\"},\"request_id\":\"r1\"}";
 
     private ImageStubServer server;
     private TongYiImageModel imageModel;
@@ -165,6 +172,82 @@ public class TongYiImageModelTest {
                 () -> model.call(new AiImageRequest().setModel("wanx2.1-t2i-turbo").setPrompt("一只猫")));
         assertEquals("绘图任务等待超时，任务编号(task-1)", ex.getMessage());
         assertEquals(2, server.getRequests().size());
+    }
+
+    @Test
+    public void testCall_wan27Sync() {
+        // mock 方法：同步调用，直接返回图片
+        server.respond(200, WAN27_OK);
+        // 准备参数
+        AiImageRequest request = new AiImageRequest().setModel("wan2.7-image").setPrompt("一只猫")
+                .setNegativePrompt("模糊").setSeed(42L).setWidth(1024).setHeight(1024);
+
+        // 调用
+        AiImageResponse response = imageModel.call(request);
+        // 断言：只请求一次同步接口，不带异步请求头
+        List<ImageStubServer.StubRequest> requests = server.getRequests();
+        assertEquals(1, requests.size());
+        ImageStubServer.StubRequest submit = requests.get(0);
+        assertEquals("POST", submit.getMethod());
+        assertEquals(WAN27_PATH, submit.getPath());
+        assertEquals("Bearer sk-tongyi", submit.getAuthorization());
+        assertNull(submit.getAsync());
+        // 断言：请求体为 input.messages，parameters 只有 size、n
+        JsonNode body = JsonUtils.parseTree(submit.getBody());
+        assertEquals("wan2.7-image", body.path("model").asText());
+        assertFalse(body.path("input").has("prompt"));
+        JsonNode message = body.path("input").path("messages").path(0);
+        assertEquals(1, body.path("input").path("messages").size());
+        assertEquals("user", message.path("role").asText());
+        assertEquals(1, message.path("content").size());
+        assertEquals("一只猫", message.path("content").path(0).path("text").asText());
+        assertEquals("1024*1024", body.path("parameters").path("size").asText());
+        assertEquals(1, body.path("parameters").path("n").asInt());
+        assertEquals(2, body.path("parameters").size());
+        // 断言：解析 output.choices[].message.content[].image
+        assertEquals("https://example.com/wan27.png", response.getUrl());
+        assertNull(response.getB64Json());
+    }
+
+    @Test
+    public void testCall_wan27ProSyncWithoutSize() {
+        // mock 方法：同步调用，直接返回图片
+        server.respond(200, WAN27_OK);
+
+        // 调用
+        AiImageResponse response = imageModel.call(new AiImageRequest().setModel("wan2.7-image-pro").setPrompt("一只猫"));
+        // 断言：同步接口；未传宽高时不提交 size，由平台使用默认档位
+        ImageStubServer.StubRequest submit = server.getRequests().get(0);
+        assertEquals(WAN27_PATH, submit.getPath());
+        assertNull(submit.getAsync());
+        JsonNode body = JsonUtils.parseTree(submit.getBody());
+        assertEquals("wan2.7-image-pro", body.path("model").asText());
+        assertFalse(body.path("parameters").has("size"));
+        assertEquals("https://example.com/wan27.png", response.getUrl());
+    }
+
+    @Test
+    public void testCall_wan27HttpError() {
+        // mock 方法：同步调用返回 400
+        server.respond(400, "{\"request_id\":\"r1\",\"code\":\"InvalidParameter\",\"message\":\"size 超出范围\"}");
+
+        // 调用，并断言：带上 HTTP 状态码与平台的错误说明，不查询任务
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> imageModel.call(new AiImageRequest().setModel("wan2.7-image").setPrompt("一只猫")));
+        assertEquals("绘图服务返回 HTTP 400：size 超出范围", ex.getMessage());
+        assertEquals(1, server.getRequests().size());
+    }
+
+    @Test
+    public void testCall_wan27WithoutImage() {
+        // mock 方法：同步调用成功，但没有图片
+        server.respond(200, "{\"output\":{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\","
+                + "\"content\":[]}}],\"finished\":true},\"request_id\":\"r1\"}");
+
+        // 调用，并断言
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> imageModel.call(new AiImageRequest().setModel("wan2.7-image").setPrompt("一只猫")));
+        assertEquals("绘图服务没有返回图片", ex.getMessage());
     }
 
     @Test
