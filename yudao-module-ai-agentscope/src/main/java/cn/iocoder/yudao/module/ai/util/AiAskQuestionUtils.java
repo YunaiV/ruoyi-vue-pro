@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessagePartTypeEnum;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.ContentBlock;
@@ -235,8 +236,293 @@ public class AiAskQuestionUtils {
         }
     }
 
-    // TODO @yunai：【AgentScope / OpenAI Responses】没有 Responses 输出项（加密 reasoning、原 call_id）的保存与回放，回答后一律按
-    //  Chat Completions 的 tool call 续接；原因：AgentScope OpenAI 扩展只走 Chat Completions；后续验证方向：扩展支持 Responses 后补回放
+    // ========== OpenAI Responses 的输出项 ==========
+
+    /**
+     * 输出项类型：正文、工具调用、工具结果
+     */
+    public static final String RESPONSES_ITEM_TEXT = "text";
+    public static final String RESPONSES_ITEM_TOOL_CALL = "tool_call";
+    public static final String RESPONSES_ITEM_TOOL_RESULT = "tool_result";
+    /**
+     * 输出项类型：这批工具结果之后读到的后台子 Agent 通知，只记位置，内容在消息的通知分块里
+     */
+    public static final String RESPONSES_ITEM_NOTICE = "notice";
+    /**
+     * 正文分块之间的分隔，与 AiSessionUtils#getText 一致
+     */
+    private static final String TEXT_SEPARATOR = "\n\n";
+
+    /**
+     * 本次回复中已执行完的工具批次转换为输出项：按 ReActAgent 上下文的原顺序，助手消息为正文、工具调用，工具消息为工具结果，
+     * 通知按读取时的位置插入；HarnessAgent 注入的其它消息不回放
+     *
+     * @param messages      本次回复新增的上下文消息（不含预置的历史与本次输入）
+     * @param noticeIndexes 各条通知在 messages 中的位置，按读取顺序
+     * @return 输出项；没有时为空列表
+     */
+    public static List<AiSessionMessageDO.ResponsesItem> buildResponsesBatchItems(List<Msg> messages, List<Integer> noticeIndexes) {
+        List<AiSessionMessageDO.ResponsesItem> items = new ArrayList<>();
+        for (int i = 0; i <= messages.size(); i++) {
+            for (Integer noticeIndex : noticeIndexes) {
+                if (noticeIndex == i) {
+                    items.add(new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_NOTICE));
+                }
+            }
+            if (i == messages.size()) {
+                break;
+            }
+            Msg message = messages.get(i);
+            if (message.getRole() == MsgRole.ASSISTANT) {
+                String text = AiChatUtils.getText(message);
+                if (StrUtil.isNotEmpty(text)) {
+                    items.add(new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_TEXT).setText(text));
+                }
+                for (ToolUseBlock toolCall : message.getContentBlocks(ToolUseBlock.class)) {
+                    items.add(buildToolCallItem(toolCall));
+                }
+            }
+            for (ToolResultBlock toolResult : message.getContentBlocks(ToolResultBlock.class)) {
+                items.add(new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_TOOL_RESULT)
+                        .setToolCallId(toolResult.getId()).setToolName(toolResult.getName())
+                        .setResult(getText(toolResult.getOutput())));
+            }
+        }
+        return items;
+    }
+
+    /**
+     * 汇总发起提问时需要保存的输出项：本次回复中之前已执行完的工具批次，加上发起提问的原始调用，按原顺序
+     *
+     * 1. 只在 OpenAI Responses 路由记录（见 AiSessionAgentMiddleware），其它平台传入为空
+     * 2. 之前有执行完的工具批次才保存：没有时，按原始调用回放已经足够，不保存
+     * 3. 发起提问那次模型响应的正文不保存：续接时取消息的正文分块，见 {@link #buildResponsesToolCallMessages}
+     *
+     * @param completedItems 之前已执行完的工具批次，见 {@link #buildResponsesBatchItems}
+     * @param toolCall       发起提问的原始调用
+     * @return 输出项；不需要保存时返回 null
+     */
+    public static List<AiSessionMessageDO.ResponsesItem> buildResponsesItems(List<AiSessionMessageDO.ResponsesItem> completedItems,
+                                                                             ToolUseBlock toolCall) {
+        if (CollUtil.isEmpty(completedItems)
+                || completedItems.stream().noneMatch(item -> RESPONSES_ITEM_TOOL_RESULT.equals(item.getType()))) {
+            return null;
+        }
+        List<AiSessionMessageDO.ResponsesItem> items = new ArrayList<>(completedItems);
+        items.add(buildToolCallItem(toolCall));
+        return items;
+    }
+
+    /**
+     * 原始调用转换为输出项：入参优先取模型给出的原始 JSON 字符串，与 ask_question 保存的入参一致
+     */
+    private static AiSessionMessageDO.ResponsesItem buildToolCallItem(ToolUseBlock toolCall) {
+        String arguments = StrUtil.isNotBlank(toolCall.getContent()) ? toolCall.getContent()
+                : JsonUtils.toJsonString(toolCall.getInput() != null ? toolCall.getInput() : Collections.emptyMap());
+        return new AiSessionMessageDO.ResponsesItem().setType(RESPONSES_ITEM_TOOL_CALL).setToolCallId(toolCall.getId())
+                .setToolName(toolCall.getName()).setArguments(arguments);
+    }
+
+    /**
+     * 已回答的提问是否可按 OpenAI Responses 的输出项回放
+     * 1. 工具调用与结果一致，见 {@link #isResponsesItemsMatched}
+     * 2. 输出项的正文依次拼接后是消息正文分块拼接的前缀：其后的正文属于发起提问的那次模型响应，见 {@link #getResponsesFinalText}；
+     *    不一致时按原 tool call 回放，不丢正文
+     *
+     * @param parts 消息的内容分块
+     * @param ask   提问
+     * @return 是否可回放
+     */
+    public static boolean isResponsesReplayable(List<AiSessionMessageDO.Part> parts, AiSessionMessageDO.Ask ask) {
+        return isReplayable(ask) && isResponsesItemsMatched(ask.getResponsesItems(), ask)
+                && getResponsesFinalText(parts, ask) != null;
+    }
+
+    /**
+     * 输出项中记录的通知位置数，见 {@link #RESPONSES_ITEM_NOTICE}
+     */
+    public static int getResponsesNoticeCount(AiSessionMessageDO.Ask ask) {
+        return (int) CollUtil.emptyIfNull(ask.getResponsesItems()).stream()
+                .filter(item -> RESPONSES_ITEM_NOTICE.equals(item.getType())).count();
+    }
+
+    /**
+     * 已回答的提问按 OpenAI Responses 的输出项回放：之前已执行完的每批工具（带原 call_id 的助手消息 + 工具结果，及其后读到的通知），
+     * 最后是发起提问的助手消息 + 同一编号的回答。之前各批的正文取自输出项，发起提问的正文取自其后的正文分块
+     *
+     * 只在续接、且仍走 OpenAI Responses 的同一模型时使用，见 AiSessionCompactor#buildHistoryMessages
+     *
+     * @param parts          消息的内容分块
+     * @param ask            已回答的提问，需满足 {@link #isResponsesReplayable}
+     * @param noticeMessages 按顺序对应输出项中各通知位置的通知消息；缺少时跳过该位置
+     * @return 消息列表
+     */
+    public static List<Msg> buildResponsesToolCallMessages(List<AiSessionMessageDO.Part> parts, AiSessionMessageDO.Ask ask,
+                                                           List<Msg> noticeMessages) {
+        List<Msg> messages = new ArrayList<>();
+        List<ContentBlock> blocks = new ArrayList<>();
+        List<Msg> toolResults = new ArrayList<>();
+        int noticeIndex = 0;
+        // 最后一项是发起提问的原始调用：与回答一起按原 tool call 回放
+        List<AiSessionMessageDO.ResponsesItem> items = ask.getResponsesItems();
+        for (AiSessionMessageDO.ResponsesItem item : items.subList(0, items.size() - 1)) {
+            if (RESPONSES_ITEM_TOOL_RESULT.equals(item.getType())) {
+                toolResults.add(buildToolResultMessage(item.getToolCallId(), item.getToolName(),
+                        StrUtil.nullToEmpty(item.getResult())));
+                continue;
+            }
+            // 工具结果之后的通知或模型输出：先收尾上一批的助手消息与工具结果
+            if (!toolResults.isEmpty()) {
+                messages.add(buildAssistantMessage(blocks));
+                messages.addAll(toolResults);
+                blocks = new ArrayList<>();
+                toolResults = new ArrayList<>();
+            }
+            if (RESPONSES_ITEM_NOTICE.equals(item.getType())) {
+                Msg noticeMessage = CollUtil.get(noticeMessages, noticeIndex++);
+                if (noticeMessage != null) {
+                    messages.add(noticeMessage);
+                }
+            } else if (RESPONSES_ITEM_TEXT.equals(item.getType())) {
+                blocks.add(TextBlock.builder().text(item.getText()).build());
+            } else if (RESPONSES_ITEM_TOOL_CALL.equals(item.getType())) {
+                String arguments = StrUtil.blankToDefault(item.getArguments(), "{}");
+                blocks.add(ToolUseBlock.builder().id(item.getToolCallId()).name(item.getToolName())
+                        .input(parseArguments(arguments)).content(arguments).build());
+            }
+        }
+        if (!toolResults.isEmpty()) {
+            messages.add(buildAssistantMessage(blocks));
+            messages.addAll(toolResults);
+        }
+        messages.addAll(buildToolCallMessages(getResponsesFinalText(parts, ask), ask));
+        return messages;
+    }
+
+    /**
+     * 按输出项回放时，消息正文与提问文本之外另外发给模型的字符数：之前各批的工具调用入参、工具结果；
+     * 发起提问的入参已按原始调用另计
+     *
+     * @param ask 提问
+     * @return 字符数；没有输出项时为 0
+     */
+    public static long getResponsesReplayChars(AiSessionMessageDO.Ask ask) {
+        long chars = 0;
+        for (AiSessionMessageDO.ResponsesItem item : CollUtil.emptyIfNull(ask != null ? ask.getResponsesItems() : null)) {
+            if (RESPONSES_ITEM_TOOL_RESULT.equals(item.getType())) {
+                chars += StrUtil.length(item.getResult());
+            } else if (RESPONSES_ITEM_TOOL_CALL.equals(item.getType())
+                    && !StrUtil.equals(item.getToolCallId(), ask.getToolCallId())) {
+                chars += StrUtil.length(item.getArguments());
+            }
+        }
+        return chars;
+    }
+
+    /**
+     * 发起提问那次模型响应的正文：输出项的正文依次拼接后，是正文分块依次拼接的前缀时，取其后的正文
+     *
+     * 按字符对齐，不按分块一一对应：分块按增量类型切分，与模型响应的边界不同。同一次响应的正文被思考隔开时分为多块（输出项是一段）；
+     * 前后两次响应之间没有分块（例如被拒绝执行的未登记工具不写工具分块）时，两段正文合为一块（输出项是两段）
+     *
+     * @return 正文，可为空串，跨分块时按分块分隔；对不上时返回 null
+     */
+    private static String getResponsesFinalText(List<AiSessionMessageDO.Part> parts, AiSessionMessageDO.Ask ask) {
+        List<String> texts = new ArrayList<>();
+        for (AiSessionMessageDO.Part part : CollUtil.emptyIfNull(parts)) {
+            if (part != null && AiSessionMessagePartTypeEnum.isText(part.getType()) && StrUtil.isNotEmpty(part.getText())) {
+                texts.add(part.getText());
+            }
+        }
+        StringBuilder itemText = new StringBuilder();
+        for (AiSessionMessageDO.ResponsesItem item : ask.getResponsesItems()) {
+            if (RESPONSES_ITEM_TEXT.equals(item.getType())) {
+                itemText.append(StrUtil.nullToEmpty(item.getText()));
+            }
+        }
+        if (!String.join("", texts).startsWith(itemText.toString())) {
+            return null;
+        }
+        // 跳过输出项已覆盖的字符：落在某个分块中间时，取该分块的剩余部分
+        List<String> finalTexts = new ArrayList<>();
+        int skip = itemText.length();
+        for (String text : texts) {
+            if (skip >= text.length()) {
+                skip -= text.length();
+                continue;
+            }
+            finalTexts.add(text.substring(skip));
+            skip = 0;
+        }
+        return String.join(TEXT_SEPARATOR, finalTexts);
+    }
+
+    /**
+     * 输出项是否可回放：以工具调用与结果为准
+     * 1. 之前的每批工具：每个调用都有同一编号的结果，结果都对应本批的调用；通知只能在工具结果之后
+     * 2. 最后一项是发起提问的原始调用，编号、工具名与提问一致，且紧跟在工具结果或通知之后
+     */
+    private static boolean isResponsesItemsMatched(List<AiSessionMessageDO.ResponsesItem> items, AiSessionMessageDO.Ask ask) {
+        if (CollUtil.size(items) < 2) {
+            return false;
+        }
+        AiSessionMessageDO.ResponsesItem last = items.get(items.size() - 1);
+        if (!RESPONSES_ITEM_TOOL_CALL.equals(last.getType()) || !StrUtil.equals(last.getToolCallId(), ask.getToolCallId())
+                || !StrUtil.equals(last.getToolName(), ask.getToolName())) {
+            return false;
+        }
+        Set<String> pendingCallIds = new HashSet<>();
+        boolean resulted = false;
+        for (AiSessionMessageDO.ResponsesItem item : items.subList(0, items.size() - 1)) {
+            if (RESPONSES_ITEM_TOOL_RESULT.equals(item.getType())) {
+                if (!pendingCallIds.remove(item.getToolCallId())) {
+                    return false;
+                }
+                resulted = true;
+                continue;
+            }
+            if (RESPONSES_ITEM_NOTICE.equals(item.getType())) {
+                if (!resulted) {
+                    return false;
+                }
+                continue;
+            }
+            // 新的一批：上一批的调用须全部有结果
+            if (resulted) {
+                if (!pendingCallIds.isEmpty()) {
+                    return false;
+                }
+                resulted = false;
+            }
+            if (RESPONSES_ITEM_TOOL_CALL.equals(item.getType())
+                    && (StrUtil.isEmpty(item.getToolCallId()) || !pendingCallIds.add(item.getToolCallId()))) {
+                return false;
+            }
+        }
+        return resulted && pendingCallIds.isEmpty();
+    }
+
+    private static Msg buildAssistantMessage(List<ContentBlock> blocks) {
+        return Msg.builder().role(MsgRole.ASSISTANT).name("assistant").content(blocks).build();
+    }
+
+    private static Msg buildToolResultMessage(String toolCallId, String toolName, String result) {
+        return Msg.builder().role(MsgRole.TOOL).name(toolName)
+                .content(ToolResultBlock.of(toolCallId, toolName, TextBlock.builder().text(result).build())).build();
+    }
+
+    /**
+     * 工具结果的文本：只取文本分块，按顺序拼接
+     */
+    private static String getText(List<ContentBlock> blocks) {
+        StringBuilder text = new StringBuilder();
+        for (ContentBlock block : CollUtil.emptyIfNull(blocks)) {
+            if (block instanceof TextBlock && ((TextBlock) block).getText() != null) {
+                text.append(((TextBlock) block).getText());
+            }
+        }
+        return text.toString();
+    }
 
     /**
      * 去掉提问中仅服务端使用的数据：OpenAI Responses 输出项（含加密 reasoning）；工具确认的原始入参（展示用已脱敏的入参）、

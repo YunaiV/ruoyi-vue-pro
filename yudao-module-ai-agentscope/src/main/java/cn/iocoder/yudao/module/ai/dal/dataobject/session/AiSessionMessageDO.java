@@ -429,12 +429,13 @@ public class AiSessionMessageDO extends TenantBaseDO {
 
         // TODO @yunai：看看后续还有什么好的办法。
         /**
-         * 本次生成中 OpenAI Responses 的输出项：按原顺序保存提问之前已执行完的工具批次（reasoning、正文、工具调用及其结果），
-         * 以及发起提问的那次模型响应（reasoning、正文、工具调用）
+         * 本次生成中 OpenAI Responses 的输出项：按原顺序保存提问之前已执行完的工具批次（正文、工具调用及其结果、之后读到的通知位置），
+         * 最后是发起提问的原始调用；发起提问那次模型响应的正文取消息的正文分块，不重复保存
          *
-         * 1. 只在 OpenAI 官方端点（Responses API，store=false）、且之前有执行完的工具批次或带加密 reasoning 时保存；其它平台为空
-         * 2. 回答后续接时，同一模型仍走 Responses 才按原输出项回放，保持推理连续、不丢之前的工具结果；其它情况按原始调用回放
-         * 3. 仅服务端使用：下发前端、结果流前去掉，见 AiAskQuestionUtils#removeResponsesItems；不参与 toString，不写日志
+         * 1. 只在 Responses 路由（OpenAI 官方端点、Azure v1 接口地址，store=false）、且之前有执行完的工具批次时保存；其它平台为空
+         * 2. 回答后续接时，同一模型仍走 Responses 才按原输出项回放，不丢之前的工具结果；其它情况按原始调用回放
+         * 3. 不保存 reasoning：AgentScope 扩展暂不能完整取得加密 reasoning，见 OpenAiResponsesDelegateChatModel 的 TODO
+         * 4. 仅服务端使用：下发前端、结果流前去掉，见 AiAskQuestionUtils#removeResponsesItems；不参与 toString，不写日志
          */
         @ToString.Exclude
         private List<ResponsesItem> responsesItems;
@@ -442,7 +443,7 @@ public class AiSessionMessageDO extends TenantBaseDO {
     }
 
     /**
-     * OpenAI Responses 的单个输出项：回放时还原为 Spring AI 的消息分块，由 SDK 转换为 Responses 的 input item
+     * OpenAI Responses 的单个输出项：回放时还原为 AgentScope 的消息分块，由扩展转换为 Responses 的 input item
      */
     @Data
     @NoArgsConstructor
@@ -451,7 +452,7 @@ public class AiSessionMessageDO extends TenantBaseDO {
     public static class ResponsesItem {
 
         /**
-         * 类型：reasoning、text、tool_call、tool_result，见 AiAskQuestionUtils 的 RESPONSES_ITEM_* 常量
+         * 类型：text、tool_call、tool_result、notice，见 AiAskQuestionUtils 的 RESPONSES_ITEM_* 常量；reasoning 暂不保存
          */
         private String type;
         /**

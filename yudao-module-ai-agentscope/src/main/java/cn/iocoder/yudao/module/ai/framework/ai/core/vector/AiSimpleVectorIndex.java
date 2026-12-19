@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author 芋道源码
  */
 @Slf4j
-public class AiSimpleVectorIndex {
+public class AiSimpleVectorIndex implements AiVectorIndex {
 
     /**
      * 定时持久化的间隔
@@ -69,17 +69,13 @@ public class AiSimpleVectorIndex {
         RuntimeUtil.addShutdownHook(this::save);
     }
 
-    /**
-     * 写入索引项：编号已存在时覆盖
-     */
+    @Override
     public void put(Collection<Entry> items) {
         items.forEach(item -> entries.put(item.getId(), item));
         dirty = true;
     }
 
-    /**
-     * 按编号删除；不存在的编号忽略
-     */
+    @Override
     public void remove(Collection<String> ids) {
         ids.forEach(entries::remove);
         dirty = true;
@@ -89,15 +85,7 @@ public class AiSimpleVectorIndex {
         return entries.size();
     }
 
-    /**
-     * 相似度检索
-     *
-     * @param query     查询向量
-     * @param topK      返回的最大条数
-     * @param threshold 余弦相似度的阈值，小于阈值的不返回
-     * @param filter    元数据的等值过滤条件，可空
-     * @return 命中项，按余弦相似度降序
-     */
+    @Override
     public List<Hit> search(float[] query, int topK, double threshold, Map<String, Object> filter) {
         List<Hit> hits = new ArrayList<>();
         for (Entry entry : entries.values()) {

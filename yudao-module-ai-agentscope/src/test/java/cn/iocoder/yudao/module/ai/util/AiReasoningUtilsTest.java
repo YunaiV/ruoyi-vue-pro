@@ -142,6 +142,36 @@ public class AiReasoningUtilsTest {
     }
 
     @Test
+    public void testValidateReasoningConfig_openAiResponsesRules() {
+        // 准备参数：Responses 合法的 prompt_cache_key、service_tier（Chat Completions 规则禁止），reasoning 对象
+        AiModelDO.ReasoningLevel ok = emptyLevel("high");
+        ok.getOptions().put("reasoning_effort", "high");
+        ok.getOptions().put("reasoning", new HashMap<>(ImmutableMap.of("summary", "detailed")));
+        ok.getOptions().put("prompt_cache_key", "k1");
+        ok.getOptions().put("service_tier", "flex");
+        // 准备参数：Responses 发不出的键
+        AiModelDO.ReasoningLevel unsupported = emptyLevel("high");
+        unsupported.getOptions().put("verbosity", "low");
+
+        // 断言：走 Responses 时按 Responses 能发送的键校验
+        assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningConfig(AiPlatformEnum.OPENAI, AiPlatformEnum.OPENAI,
+                CHAT, config("high", ok), true));
+        // 断言：走 Chat Completions（中转）时规则不变，仍禁止与已有字段同名
+        assertConfigInvalid(AiPlatformEnum.OPENAI, config("high", ok));
+        // 调用，并断言异常：提示具体的档位与参数
+        ServiceException e = assertThrows(ServiceException.class, () -> AiReasoningUtils.validateReasoningConfig(
+                AiPlatformEnum.AZURE, AiPlatformEnum.AZURE, CHAT, config("high", unsupported), true));
+        assertEquals(MODEL_REASONING_CONFIG_INVALID.getCode(), e.getCode());
+        assertTrue(e.getMessage().contains("档位(high)") && e.getMessage().contains("verbosity"), e.getMessage());
+        // 调用，并断言异常：会话调用前的校验，不带档位
+        ServiceException callError = assertThrows(ServiceException.class, () -> AiReasoningUtils
+                .validateResponsesReasoningOptions(null, ImmutableMap.<String, Object>of("store", true)));
+        assertEquals(MODEL_REASONING_CONFIG_INVALID.getCode(), callError.getCode());
+        assertTrue(callError.getMessage().contains("store"), callError.getMessage());
+        assertDoesNotThrow(() -> AiReasoningUtils.validateResponsesReasoningOptions(null, null));
+    }
+
+    @Test
     public void testValidateReasoningConfig_tongYiRules() {
         // 合法
         AiModelDO.ReasoningLevel off = level("off", new HashMap<>(ImmutableMap.of("enable_thinking", false)));

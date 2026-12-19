@@ -32,6 +32,7 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionStreamEventEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.framework.ai.core.a2a.AiA2aClient;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.memory.AiMemoryTool;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
@@ -111,6 +112,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_REASONING_CONFIG_INVALID;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED;
 
 /**
@@ -1150,7 +1152,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 生成失败时下发的错误提示：上下文过长、平台不支持图片链接时给出明确原因，其它失败统一为 {@link #FAILED_NOTICE}，不透出原始异常
+     * 生成失败时下发的错误提示：上下文过长、平台不支持图片链接、思考参数无法发送时给出明确原因，其它失败统一为 {@link #FAILED_NOTICE}，不透出原始异常
      *
      * @param failure 生成失败的异常
      * @return 错误提示
@@ -1162,6 +1164,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 续接时恢复的原提问带图片、平台不支持图片链接（见 validateImageInputSupported）：文案只含平台名，不含附件地址
         if (failure instanceof ServiceException
                 && SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED.getCode().equals(((ServiceException) failure).getCode())) {
+            return failure.getMessage();
+        }
+        // 走 OpenAI Responses 时思考参数有发不出的键（见 AiReasoningUtils#validateResponsesReasoningOptions）：文案只含参数名，提示调整模型配置
+        if (failure instanceof ServiceException
+                && MODEL_REASONING_CONFIG_INVALID.getCode().equals(((ServiceException) failure).getCode())) {
             return failure.getMessage();
         }
         return FAILED_NOTICE;
@@ -1523,6 +1530,18 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                                 toolContext.getDeferredToolNames(), nativeTools) + noticeChars));
             }
         }
+        // 4.4 续接走 OpenAI Responses（官方端点、Azure v1）时，本轮同一模型连续暂停保存的输出项（之前已执行完的工具批次）按原顺序回放，
+        // 并计入视图的估算；本次回复也按 Responses 记录已执行完的工具批次，见 AiSessionAgentMiddleware。其它路由按原 tool call 回放
+        Model chatModel = modelService.getChatModel(model.getId(), sessionId);
+        boolean responsesRoute = chatModel instanceof OpenAiResponsesDelegateChatModel;
+        toolContext.getResponsesRoute().set(responsesRoute);
+        view.setResponsesReplayModelId(continuation && responsesRoute ? model.getId() : null);
+        // 思考参数：走 Responses 时，已保存的配置（例如供应商改为官方端点之前保存的）可能有 Responses 发不出的键，
+        // 在调用摘要、对话模型之前以具体参数提示结束，不静默丢弃，见 buildFailedNotice
+        Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
+        if (responsesRoute) {
+            AiReasoningUtils.validateResponsesReasoningOptions(null, reasoningOptions);
+        }
         // 本轮的固定占用已经超过模型的输入上限：没有历史也发不出去，不调用摘要与对话模型，直接以“上下文过长”结束
         if (sessionCompactor.isPromptTooLong(view)) {
             throw new ContextTooLongException(null);
@@ -1541,21 +1560,17 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
         // 5. 模型参数：思考参数随本次请求的 GenerateOptions 发送；供应商请求 Header 的 {session} 占位符替换为会话编号。
         // 工具由 HarnessAgent 的 Toolkit 带给模型，工具所需的上下文在装配时已绑定到各工具实例
-        Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
-        Model chatModel = modelService.getChatModel(model.getId(), sessionId);
         GenerateOptions chatOptions = AiChatUtils.buildGenerateOptions(platform,
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
                 maxTokens, reasoningOptions, model.getTopP(), model.getTopK());
-        // 本制品的对话请求都走 Chat Completions，没有 OpenAI 官方 Responses 的密文回放
-        Long responsesReplayModelId = null;
 
         // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次。
         // 本次输入只有新内容（通知、当前提问、附件），之前的消息作为历史预置进 HarnessAgent 的内存状态
         int inputCount = getInputMessageCount(noticeMessage, userMessage, attachmentMessage, continuation);
         try {
             streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                    systemMessage, buildMessages(view, noticeMessage, userMessage, attachmentMessage, continuation,
-                            responsesReplayModelId), inputCount, toolCallbacks, nativeTools, chatOptions);
+                    systemMessage, buildMessages(view, noticeMessage, userMessage, attachmentMessage, continuation),
+                    inputCount, toolCallbacks, nativeTools, chatOptions);
         } catch (RuntimeException e) {
             // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
             if (context.isStopped() || !AiChatUtils.isContextLengthExceeded(platform, e)) {
@@ -1577,7 +1592,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             try {
                 streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
                         systemMessage, buildMessages(compactedView, noticeMessage, userMessage, attachmentMessage,
-                                continuation, responsesReplayModelId), inputCount, toolCallbacks, nativeTools, chatOptions);
+                                continuation), inputCount, toolCallbacks, nativeTools, chatOptions);
             } catch (RuntimeException retryException) {
                 if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
                     throw new ContextTooLongException(retryException);
@@ -1683,9 +1698,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 通知排在历史之后：续接时在原 tool call 与工具结果之后，先接上原工具结果；新一轮时在当前提问之前；续轮时只有通知
      */
     private List<Msg> buildMessages(AiSessionCompactor.View view, Msg noticeMessage,
-                                    Msg userMessage, Msg attachmentMessage, boolean continuation,
-                                    Long responsesReplayModelId) {
-        List<Msg> messages = new ArrayList<>(sessionCompactor.buildHistoryMessages(view, responsesReplayModelId));
+                                    Msg userMessage, Msg attachmentMessage, boolean continuation) {
+        List<Msg> messages = new ArrayList<>(sessionCompactor.buildHistoryMessages(view));
         // 1. 续接：在原位置替换原提问，附件紧随其后；通知追加在最后
         if (continuation) {
             int index = getLastUserMessageIndex(messages);

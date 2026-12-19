@@ -138,9 +138,19 @@ public class AiToolContext {
      */
     @Builder.Default
     private final AtomicReference<List<ToolUseBlock>> currentToolCalls = new AtomicReference<>(Collections.emptyList());
-    // TODO @yunai：【AgentScope / OpenAI Responses】未记录模型输出项（reasoning 加密内容）与已执行的工具批次，ask_question 回答后
-    //  只按 Chat Completions 的 tool call 续接；原因：AgentScope OpenAI 扩展走 Chat Completions，没有 Responses 输出项；
-    //  后续验证方向：AgentScope 提供 Responses 路由后，补 currentOutputParts、completedResponsesItems 并回放
+    /**
+     * 本次回复是否走 OpenAI Responses 路由（官方端点、Azure v1）：会话运行时按本次的模型写入
+     */
+    @Builder.Default
+    private final AtomicBoolean responsesRoute = new AtomicBoolean();
+    /**
+     * 本次回复中已执行完的工具批次（正文、工具调用、工具结果与通知位置），按原顺序：只在 {@link #responsesRoute} 时由
+     * {@link cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionAgentMiddleware} 在每次模型请求之前更新；
+     * ask_question、工具调用确认连同它们一起保存，续接时按原顺序回放，见 AiAskQuestionUtils#buildResponsesItems
+     */
+    @Builder.Default
+    private final AtomicReference<List<AiSessionMessageDO.ResponsesItem>> completedResponsesItems =
+            new AtomicReference<>(Collections.emptyList());
     /**
      * 工具执行中出现的、需要让整条回复失败的异常：由 {@link AiToolCallbackRecorder} 记录，
      * {@link cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionAgentMiddleware} 据此在这批工具之后结束 Agent，运行时再抛出，与工具异常直接终止回复的既有行为一致

@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageToolConfirmStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import cn.iocoder.yudao.module.ai.hook.AiAgentHook;
 import cn.iocoder.yudao.module.ai.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai.hook.AiHookContext;
@@ -427,6 +428,37 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 断言：调用过模型；其它失败仍是通用提示，不透出原始异常
         verify(modelService).getChatModel(eq(2L), eq(SESSION_ID));
         assertEquals(JsonUtils.toJsonString(AiSessionStreamRuntime.FAILED_NOTICE), captureResultData("error"));
+    }
+
+    @Test
+    public void testHandleTask_responsesReasoningOptionsNotSupported() {
+        // mock 方法：没有工具；模型走 OpenAI Responses，已保存的思考参数带 Responses 发不出的 store（供应商改为官方端点之前保存的）
+        ReflectionTestUtils.setField(runtime, "toolProviders", Collections.<AiToolProvider>emptyList());
+        when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(newAgent().setId(AGENT_ID)
+                .setName("客服").setProviderId(1L).setModelId(2L));
+        AiModelDO model = new AiModelDO().setId(2L).setProviderId(1L).setModel("gpt-5").setName("gpt-5")
+                .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setType(AiModelTypeEnum.CHAT.getType())
+                .setReasoningConfig(new AiModelDO.ReasoningConfig(ImmutableList.of(new AiModelDO.ReasoningLevel("high",
+                        new LinkedHashMap<>(ImmutableMap.<String, Object>of("reasoning_effort", "high", "store", true)))), "high"));
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(model);
+        when(modelService.validateReasoningPlatform(model)).thenReturn(AiPlatformEnum.OPENAI);
+        // 本机不可达的地址：校验在调用模型之前，不会发出请求
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(OpenAiResponsesDelegateChatModel.build(
+                "http://127.0.0.1:1/v1", "sk-test", null, "gpt-5", false));
+
+        // 调用：普通提问
+        Map<String, String> fields = buildContinuationFields();
+        fields.put("content", "你好");
+        fields.remove("continuation");
+        runtime.handleTask(RECORD_ID, fields);
+        // 断言：按失败收尾，error 提示具体的参数，不是通用提示
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), captor.getValue().getStatus());
+        String error = JsonUtils.parseObject(captureResultData("error"), String.class);
+        assertNotNull(error);
+        assertTrue(error.startsWith("思考配置不正确") && error.contains("store"), error);
     }
 
     // ========== 停止 ==========

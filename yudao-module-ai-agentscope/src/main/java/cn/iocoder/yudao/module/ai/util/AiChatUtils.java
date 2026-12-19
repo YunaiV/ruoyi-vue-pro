@@ -9,6 +9,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.openai.errors.OpenAIServiceException;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
@@ -420,7 +421,8 @@ public class AiChatUtils {
 
     // ========== 输入上下文超窗的识别 ==========
     // 只认各平台结构化返回的精确错误码：
-    // 1. 取码入口：AgentScope OpenAI 扩展的 OpenAIException（错误码、响应体）；DashScope 扩展的 DashScopeHttpException（流内错误帧）、
+    // 1. 取码入口：AgentScope OpenAI 扩展的 OpenAIException（错误码、响应体）；openai-java 的 OpenAIServiceException（Responses 路由）；
+    //  DashScope 扩展的 DashScopeHttpException（流内错误帧）、
     //  传输层的 HttpTransportException（HTTP 非 2xx 的响应体）
     // 2. 按「平台 + 精确错误码」匹配：不根据 HTTP 状态码、错误文案或 finish_reason 推断，没有返回该字段时一律不算
     // 3. 没有列出的平台不识别：未证实不等于不支持，拿到实证后再加
@@ -469,7 +471,11 @@ public class AiChatUtils {
 
     /**
      * 从异常链中取 OpenAI 扩展的错误码：优先用解析好的 errorCode，没有时取响应体的 /error/code
+     *
+     * OpenAI 官方端点、Azure v1 的 Responses 路由（openai-java）：HTTP 非 2xx 时取 SDK 解析好的 error.code
      */
+    // TODO @AI：【等官方库】OpenAIResponsesChatModel 把流内的 response.failed、error 事件转成只带文案的 OpenAIOfficialModelException，
+    //  错误码只拼在文案里，这里不按文案识别；扩展在异常上提供结构化错误码后，在此补上流内超窗的识别
     private static String getOpenAiErrorCode(Throwable e) {
         int depth = 0;
         for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
@@ -477,6 +483,9 @@ public class AiChatUtils {
                 OpenAIException exception = (OpenAIException) cause;
                 return StrUtil.isNotBlank(exception.getErrorCode()) ? exception.getErrorCode()
                         : getBodyErrorCode(exception.getResponseBody(), "/error/code");
+            }
+            if (cause instanceof OpenAIServiceException) {
+                return ((OpenAIServiceException) cause).code().orElse(null);
             }
         }
         return null;

@@ -30,8 +30,8 @@ import org.springframework.context.annotation.Configuration;
 public class AiAutoConfiguration {
 
     @Bean
-    public AiModelFactory aiModelFactory() {
-        return new AiModelFactoryImpl();
+    public AiModelFactory aiModelFactory(YudaoAiProperties yudaoAiProperties) {
+        return new AiModelFactoryImpl(yudaoAiProperties.getKnowledge().getVectorStore());
     }
 
     // ========== 各种 AI Client 创建 ==========

@@ -120,6 +120,19 @@ public class OpenAiDelegateChatModel extends DelegatingChatModel {
     }
 
     /**
+     * 判断 OpenAI 官方型号在未指定推理强度时是否会推理：全档不接受 temperature 的型号，及默认推理强度不为 none 的型号
+     *
+     * @param model 型号标识，可带日期快照后缀
+     * @return 是否默认推理
+     */
+    public static boolean isDefaultReasoningModel(String model) {
+        String baseModel = model == null ? null
+                : SNAPSHOT_SUFFIX.matcher(model.trim().toLowerCase(Locale.ROOT)).replaceFirst("");
+        return baseModel != null && (TEMPERATURE_UNSUPPORTED_MODELS.contains(baseModel)
+                || DEFAULT_REASONING_MODELS.contains(baseModel));
+    }
+
+    /**
      * 判断 baseUrl 是否为 OpenAI 官方端点：主机为 api.openai.com 或其数据驻留子域名；为空时使用官方地址
      *
      * @param baseUrl 接口地址

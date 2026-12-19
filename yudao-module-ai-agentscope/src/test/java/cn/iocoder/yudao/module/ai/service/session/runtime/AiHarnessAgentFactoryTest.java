@@ -2,6 +2,9 @@ package cn.iocoder.yudao.module.ai.service.session.runtime;
 
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesSseFixture;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesStubServer;
 import cn.iocoder.yudao.module.ai.tool.AiHarnessNativeTool;
 import cn.iocoder.yudao.module.ai.tool.AiHarnessToolInterceptor;
 import cn.iocoder.yudao.module.ai.tool.AiToolCallbackRecorder;
@@ -9,6 +12,7 @@ import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai.tool.mcp.AiMcpToolSearchNativeTool;
 import cn.iocoder.yudao.module.ai.tool.todo.AiTodoWriteNativeTool;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
@@ -56,7 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * {@link AiHarnessAgentFactory} 的真实 SDK 离线测试：用脚本化假模型驱动真实的 HarnessAgent，
  * 验证历史预置、系统指令原样送达、原生默认能力关闭（含工作区目录下的框架技能）、宿主不落盘，
- * 以及原生工具（todo_write、tool_search）逐次经平台闸门
+ * 以及原生工具（todo_write、tool_search）逐次经平台闸门；OpenAI Responses 另用本机桩（openai-java 真实编解码）验证工具续答
  *
  * @author 芋道源码
  */
@@ -90,6 +94,87 @@ public class AiHarnessAgentFactoryTest {
         assertEquals("本次提问", AiChatUtils.getText(messages.get(3)));
         // 断言：原生默认能力全部关闭，只有平台工具
         assertEquals(Collections.singletonList("echo"), model.toolNames.get(0));
+    }
+
+    @Test
+    public void testResponsesRoute_completedBatchesRecorded() {
+        // 准备：OpenAI Responses 路由，预置历史；模型先说明并调用 echo，再调用一次 echo，最后回答
+        ScriptedModel model = new ScriptedModel(
+                Arrays.<ContentBlock>asList(TextBlock.builder().text("先查").build(),
+                        toolUse("call_1", "echo", new HashMap<String, Object>())),
+                Collections.<ContentBlock>singletonList(toolUse("call_2", "echo", new HashMap<String, Object>())));
+        AiSessionMessagePartBuffer buffer = new AiSessionMessagePartBuffer(null);
+        AiToolContext context = buildContext();
+        context.getResponsesRoute().set(true);
+        AiHarnessAgentFactory.Spec spec = buildSpec(model, buffer, context, Collections.<AiHarnessNativeTool>emptyList(), 10)
+                .setHistory(Arrays.asList(AiChatUtils.buildUserMsg("历史提问"), buildAssistantMsg("历史回答")));
+
+        // 调用
+        call(spec, "本次提问");
+
+        // 断言：最后一次模型请求之前，记下本次回复已执行完的两批工具，按原顺序；预置的历史（续接时含之前暂停回放的批次）与本次提问不计入
+        List<AiSessionMessageDO.ResponsesItem> items = context.getCompletedResponsesItems().get();
+        List<String> types = new ArrayList<>();
+        items.forEach(item -> types.add(item.getType()));
+        assertEquals(Arrays.asList("text", "tool_call", "tool_result", "tool_call", "tool_result"), types);
+        assertEquals("先查", items.get(0).getText());
+        assertEquals("call_1", items.get(1).getToolCallId());
+        assertEquals("call_1", items.get(2).getToolCallId());
+        assertEquals(model.toolResults.get(0), items.get(2).getResult());
+        assertEquals("call_2", items.get(3).getToolCallId());
+        assertEquals(model.toolResults.get(1), items.get(4).getResult());
+    }
+
+    @Test
+    public void testResponsesRoute_localServerToolContinuation() throws Exception {
+        // 准备：本机 Responses 桩，第一次返回推理摘要（没有加密内容）、正文与 echo 调用，第二次返回最终回答
+        try (OpenAiResponsesStubServer server = OpenAiResponsesStubServer.start(
+                OpenAiResponsesSseFixture.response("resp_1", "gpt-5").reasoning("rs_1", null, "需要回显")
+                        .text("msg_1", "先查").functionCall("fc_1", "call_1", "echo", "{}").completed(30, 0, 10, 4),
+                OpenAiResponsesSseFixture.response("resp_2", "gpt-5").text("msg_2", "完成").completed(60, 20, 5, 0))) {
+            Model model = OpenAiResponsesDelegateChatModel.build(server.url("/v1"), "sk-test", null, "gpt-5", false);
+            AiSessionMessagePartBuffer buffer = new AiSessionMessagePartBuffer(null);
+            AiToolContext context = buildContext();
+            context.getResponsesRoute().set(true);
+            AiHarnessAgentFactory.Spec spec = buildSpec(model, buffer, context, Collections.<AiHarnessNativeTool>emptyList(), 10)
+                    .setHistory(Arrays.asList(AiChatUtils.buildUserMsg("历史提问"), buildAssistantMsg("历史回答")));
+
+            // 调用
+            Msg reply = call(spec, "请回显");
+
+            // 断言：执行工具后续答，得到最终回答；只请求两次，不连公网
+            assertEquals("完成", AiChatUtils.getText(reply));
+            assertEquals(2, server.getRequests().size());
+            // 断言：第一次请求无状态，请求推理摘要，带平台工具
+            JsonNode first = server.getRequests().get(0).body();
+            assertEquals("/v1/responses", server.getRequests().get(0).path());
+            assertFalse(first.path("store").asBoolean(true));
+            assertEquals("auto", first.path("reasoning").path("summary").asText());
+            assertEquals("echo", first.path("tools").path(0).path("name").asText());
+            // 断言：续答请求在本次提问之后，按原顺序回放正文、原 call_id 的调用与工具结果；没有加密内容的推理摘要不回放
+            List<String> labels = new ArrayList<>();
+            for (JsonNode item : server.getRequests().get(1).body().path("input")) {
+                labels.add(item.hasNonNull("role") ? item.path("role").asText() : item.path("type").asText());
+                if ("function_call".equals(item.path("type").asText())) {
+                    assertEquals("call_1", item.path("call_id").asText());
+                    assertEquals("echo", item.path("name").asText());
+                } else if ("function_call_output".equals(item.path("type").asText())) {
+                    assertEquals("call_1", item.path("call_id").asText());
+                    assertTrue(item.path("output").toString().contains("echo:1"), item.toString());
+                }
+            }
+            assertEquals(Arrays.asList("user", "assistant", "function_call", "function_call_output"),
+                    labels.subList(labels.size() - 4, labels.size()));
+            assertFalse(labels.contains("reasoning"), String.valueOf(labels));
+            // 断言：中间件记下本次回复已执行完的一批工具，预置历史不计入
+            List<AiSessionMessageDO.ResponsesItem> items = context.getCompletedResponsesItems().get();
+            List<String> types = new ArrayList<>();
+            items.forEach(item -> types.add(item.getType()));
+            assertEquals(Arrays.asList("text", "tool_call", "tool_result"), types);
+            assertEquals("先查", items.get(0).getText());
+            assertEquals("call_1", items.get(1).getToolCallId());
+            assertTrue(items.get(2).getResult().contains("echo:1"), items.get(2).getResult());
+        }
     }
 
     @Test

@@ -23,6 +23,8 @@ import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.TextBlock;
+import io.agentscope.core.message.ToolResultBlock;
+import io.agentscope.core.message.ToolUseBlock;
 import io.agentscope.core.model.ChatResponse;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
@@ -112,7 +114,88 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
                 AiAskQuestionUtils.buildSummaryText(confirm.setApproved(null)));
     }
 
+    @Test
+    public void testBuildHistoryMessages_responsesReplay() {
+        // 准备参数：本轮同一模型连续两次暂停：先工具调用确认，续接后再提问；每条只保存自己这次生成中执行完的工具批次
+        AiSessionMessageDO.Ask confirm = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
+                .setToolCallId("call_confirm").setToolName("send_notice").setArguments("{}")
+                .setExecuteTime(1L).setResult("已发送")
+                .setResponsesItems(buildResponsesItems("先查订单", "call_1", "已发货", "call_confirm", "send_notice"));
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("call_ask").setToolName("ask_question")
+                .setArguments("{}").setQuestions(ImmutableList.of(new AiSessionMessageDO.AskQuestion().setQuestion("发往哪里？")))
+                .setAnswers(ImmutableList.of(new AiSessionMessageDO.AskAnswer().setText("杭州")))
+                .setResponsesItems(buildResponsesItems("再查物流", "call_2", "运输中", "call_ask", "ask_question"));
+        AiSessionMessageDO first = buildResponsesAskMessage(2L, "先查订单", "需要确认", confirm);
+        AiSessionMessageDO second = buildResponsesAskMessage(3L, "再查物流", "请回答", ask);
+        List<AiSessionMessageDO> messages = ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "查订单并通知"),
+                first, second);
+        AiSessionCompactor.View view = new AiSessionCompactor.View().setMessages(messages).setResponsesReplayModelId(2L);
+
+        // 调用
+        List<Msg> replay = compactor.buildHistoryMessages(view);
+        // 断言：两次暂停各自的工具批次按原顺序回放，每个调用只出现一次，不重复回放
+        assertEquals(9, replay.size());
+        assertEquals(ImmutableList.of("call_1", "call_confirm", "call_2", "call_ask"), getToolCallIds(replay, ToolUseBlock.class));
+        assertEquals(ImmutableList.of("call_1", "call_confirm", "call_2", "call_ask"), getToolCallIds(replay, ToolResultBlock.class));
+        assertEquals("先查订单", AiChatUtils.getText(replay.get(1)));
+        assertEquals("需要确认", AiChatUtils.getText(replay.get(3)));
+        assertEquals("已发送", ((TextBlock) replay.get(4).getFirstContentBlock(ToolResultBlock.class).getOutput().get(0)).getText());
+        // 断言：之前批次的入参与结果计入视图的估算
+        long tokens = view.getTokens();
+        assertTrue(tokens > view.setResponsesReplayModelId(null).getTokens());
+
+        // 调用：不走 Responses（中转等），按原 tool call 回放
+        List<Msg> fallback = compactor.buildHistoryMessages(view);
+        // 断言：之前的工具批次不回放，正文合并
+        assertEquals(5, fallback.size());
+        assertEquals(ImmutableList.of("call_confirm", "call_ask"), getToolCallIds(fallback, ToolUseBlock.class));
+        assertEquals("先查订单\n\n需要确认", AiChatUtils.getText(fallback.get(1)));
+
+        // 调用：最后一次暂停换了模型，只回放末尾同一模型的暂停，更早的按原 tool call 回放
+        second.setModelId(3L);
+        List<Msg> switched = compactor.buildHistoryMessages(view.setResponsesReplayModelId(3L));
+        // 断言
+        assertEquals(ImmutableList.of("call_confirm", "call_2", "call_ask"), getToolCallIds(switched, ToolUseBlock.class));
+    }
+
     // ========== 测试数据 ==========
+
+    private static List<AiSessionMessageDO.ResponsesItem> buildResponsesItems(String text, String toolCallId, String result,
+                                                                              String askToolCallId, String askToolName) {
+        return ImmutableList.of(
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TEXT).setText(text),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TOOL_CALL)
+                        .setToolCallId(toolCallId).setToolName("query").setArguments("{\"id\":1}"),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TOOL_RESULT)
+                        .setToolCallId(toolCallId).setToolName("query").setResult(result),
+                new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TOOL_CALL)
+                        .setToolCallId(askToolCallId).setToolName(askToolName).setArguments("{}"));
+    }
+
+    /**
+     * 暂停的助手消息：之前一批工具的正文与工具分块，发起提问的正文与提问分块；由模型 2 生成
+     */
+    private static AiSessionMessageDO buildResponsesAskMessage(Long id, String batchText, String askText,
+                                                               AiSessionMessageDO.Ask ask) {
+        AiSessionMessageDO message = buildMessage(id, AiSessionMessageRoleEnum.ASSISTANT, batchText).setModelId(2L);
+        List<AiSessionMessageDO.Part> parts = new ArrayList<>(message.getParts());
+        parts.add(new AiSessionMessageDO.Part().setType(AiSessionMessagePartTypeEnum.TOOL.getType())
+                .setToolCall(new AiSessionMessageDO.ToolCall().setName("query")));
+        parts.addAll(AiSessionUtils.buildTextParts(askText));
+        parts.add(new AiSessionMessageDO.Part().setType(AiSessionMessagePartTypeEnum.TOOL.getType())
+                .setToolCall(new AiSessionMessageDO.ToolCall().setName(ask.getToolName()).setAsk(ask)));
+        return message.setParts(parts);
+    }
+
+    private static List<String> getToolCallIds(List<Msg> messages, Class<? extends ContentBlock> blockClass) {
+        List<String> ids = new ArrayList<>();
+        for (Msg message : messages) {
+            for (ContentBlock block : message.getContentBlocks(blockClass)) {
+                ids.add(block instanceof ToolUseBlock ? ((ToolUseBlock) block).getId() : ((ToolResultBlock) block).getId());
+            }
+        }
+        return ids;
+    }
 
     private void mockCompact(Model chatModel) {
         when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(chatModel);

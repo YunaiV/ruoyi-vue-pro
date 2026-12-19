@@ -10,18 +10,18 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
- * 简单的向量库：向量模型 + 内存向量索引 {@link AiSimpleVectorIndex}
+ * 简单的向量库：向量模型 + 向量索引 {@link AiVectorIndex}
  *
- * 注意：仅适合本地测试、小数据量使用，生产建议使用 Qdrant、Milvus 等向量库
+ * 索引默认为本地内存索引 {@link AiSimpleVectorIndex}（仅适合本地测试、小数据量），也可以是 Redis Stack、Qdrant、Milvus 等外部向量库
  *
  * @author 芋道源码
  */
 public class AiSimpleVectorStore implements AiVectorStore {
 
     private final AiEmbeddingModel embeddingModel;
-    private final AiSimpleVectorIndex index;
+    private final AiVectorIndex index;
 
-    public AiSimpleVectorStore(AiEmbeddingModel embeddingModel, AiSimpleVectorIndex index) {
+    public AiSimpleVectorStore(AiEmbeddingModel embeddingModel, AiVectorIndex index) {
         this.embeddingModel = embeddingModel;
         this.index = index;
     }

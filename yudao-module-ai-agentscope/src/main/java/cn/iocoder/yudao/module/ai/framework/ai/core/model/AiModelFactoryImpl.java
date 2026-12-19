@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.minimax.MiniMaxChatMod
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.moonshot.MoonshotChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiCompatibleChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiDelegateChatModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowChatModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowImageModel;
@@ -29,9 +30,19 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.image.AiImageModel;
 import java.io.File;
 import cn.hutool.core.io.FileUtil;
+import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties.Knowledge.VectorStoreType;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiMilvusVectorIndex;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiQdrantVectorIndex;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiRedisVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorIndex;
+import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorIndex;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
 import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiSimpleVectorStore;
+import io.milvus.v2.client.ConnectConfig;
+import io.milvus.v2.client.MilvusClientV2;
+import io.qdrant.client.QdrantClient;
+import io.qdrant.client.QdrantGrpcClient;
+import redis.clients.jedis.JedisPooled;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.AzureOpenAiEmbeddingModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.OllamaEmbeddingModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.embedding.OpenAiCompatibleEmbeddingModel;
@@ -63,9 +74,11 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Singleton;
 import cn.hutool.core.lang.func.Func0;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.midjourney.api.MidjourneyApi;
@@ -94,14 +107,17 @@ import reactor.core.publisher.Flux;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.API_CONFIG_PLACEHOLDER_NOT_RESOLVED;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_PROVIDER_HEADERS_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.OCR_MODEL_PLATFORM_NOT_SUPPORTED;
 
@@ -128,6 +144,14 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 只用于型号必须由用户指定的 Azure（部署名）、Ollama（本机已拉取的型号）：没有可用的默认型号，不假造
      */
     private static final String MODEL_PLACEHOLDER = "default";
+    /**
+     * Azure OpenAI v1 接口地址的路径后缀
+     */
+    private static final String AZURE_V1_PATH = "/openai/v1";
+    /**
+     * 鉴权请求 Header：Azure 供应商自定义时不走 Responses，见 {@link #isResponsesRoute}
+     */
+    private static final String AUTHORIZATION_HEADER = "Authorization";
 
     /**
      * 各平台的默认型号：请求没有型号时（供应商连通测试）使用，与 Spring AI 制品各客户端的默认型号一致
@@ -177,6 +201,19 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private final Cache<String, Model> sessionChatModelCache = CacheBuilder.newBuilder()
             .maximumSize(500).expireAfterAccess(Duration.ofMinutes(30)).build();
+
+    /**
+     * 知识库的向量存储配置
+     */
+    private final YudaoAiProperties.Knowledge.VectorStore vectorStoreProperties;
+
+    public AiModelFactoryImpl() {
+        this(new YudaoAiProperties.Knowledge.VectorStore());
+    }
+
+    public AiModelFactoryImpl(YudaoAiProperties.Knowledge.VectorStore vectorStoreProperties) {
+        this.vectorStoreProperties = vectorStoreProperties;
+    }
 
     @Override
     public Model getOrCreateChatModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
@@ -394,9 +431,19 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     @Override
     public AiVectorStore getOrCreateVectorStore(Long modelId, AiPlatformEnum platform, String apiKey, String url,
-                                                Map<String, String> headers, String model) {
+                                                Map<String, String> headers, String model,
+                                                Map<String, Class<?>> metadataFields) {
         AiEmbeddingModel embeddingModel = getOrCreateEmbeddingModel(platform, apiKey, url, headers, model);
-        // 注意：内存向量索引仅适合本地测试使用，生产建议换成 Qdrant、Milvus 等向量库
+        // 情况一：外部向量库，每个向量模型一个集合，按模型编号、平台、型号命名，不含密钥等配置
+        VectorStoreType type = vectorStoreProperties.getType();
+        if (type != VectorStoreType.SIMPLE) {
+            String name = buildVectorStoreName(vectorStoreProperties.getCollectionPrefix(), modelId, platform, model);
+            Set<String> filterFields = metadataFields != null ? new LinkedHashSet<>(metadataFields.keySet())
+                    : Collections.<String>emptySet();
+            return new AiSimpleVectorStore(embeddingModel, getOrCreateExternalVectorIndex(type, name, filterFields));
+        }
+
+        // 情况二：本地文件。注意：内存向量索引仅适合本地测试使用，生产建议使用外部向量库
         // 1. 本地文件按模型编号、平台、型号命名，不含密钥等配置：不同模型互不覆盖，更换密钥、地址后仍读写同一份数据
         String directory = FileUtil.getUserHomePath() + "/vector_store";
         String modelName = StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_");
@@ -405,6 +452,71 @@ public class AiModelFactoryImpl implements AiModelFactory {
         AiSimpleVectorIndex index = Singleton.get(buildClientCacheKey(AiSimpleVectorIndex.class, file.getAbsolutePath()),
                 (Func0<AiSimpleVectorIndex>) () -> new AiSimpleVectorIndex(file));
         return new AiSimpleVectorStore(embeddingModel, index);
+    }
+
+    /**
+     * 构建外部向量库的集合名：{前缀}_{模型编号}_{平台}_{型号}，非字母数字替换为下划线并转小写，兼容 Qdrant、Milvus、Redis 的命名限制
+     */
+    static String buildVectorStoreName(String prefix, Long modelId, AiPlatformEnum platform, String model) {
+        return StrUtil.format("{}_{}_{}_{}", prefix, modelId, platform.getPlatform(), StrUtil.nullToEmpty(model))
+                .replaceAll("[^A-Za-z0-9_]", "_").toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 获得外部向量库的索引
+     *
+     * 先获得按连接配置复用的客户端，再获得按客户端、集合名、可过滤字段复用的索引；两次缓存调用不嵌套，
+     * 避免 Hutool {@link Singleton} 在同一个 ConcurrentHashMap 里递归 computeIfAbsent（Recursive update）
+     */
+    @SuppressWarnings("EnhancedSwitchMigration")
+    private AiVectorIndex getOrCreateExternalVectorIndex(VectorStoreType type, String name, Set<String> filterFields) {
+        // 可过滤字段排序后参与缓存键：Redis 按它创建 TAG 字段
+        String indexKeySuffix = name + "_" + StrUtil.join(",", new TreeSet<>(filterFields));
+        switch (type) {
+            case REDIS: {
+                YudaoAiProperties.Knowledge.VectorStore.Redis config = vectorStoreProperties.getRedis();
+                String clientKey = buildClientCacheKey(JedisPooled.class, config.getHost(), config.getPort(),
+                        buildCredentialFingerprint(config.getUsername(), config.getPassword()));
+                JedisPooled jedis = Singleton.get(clientKey, (Func0<JedisPooled>) () -> new JedisPooled(
+                        config.getHost(), config.getPort(), StrUtil.emptyToNull(config.getUsername()),
+                        StrUtil.emptyToNull(config.getPassword())));
+                return Singleton.get(buildClientCacheKey(AiVectorIndex.class, clientKey, indexKeySuffix),
+                        (Func0<AiVectorIndex>) () -> new AiRedisVectorIndex(jedis, name, filterFields));
+            }
+            case QDRANT: {
+                YudaoAiProperties.Knowledge.VectorStore.Qdrant config = vectorStoreProperties.getQdrant();
+                String clientKey = buildClientCacheKey(QdrantClient.class, config.getHost(), config.getPort(),
+                        config.getUseTls(), buildCredentialFingerprint(config.getApiKey()));
+                QdrantClient client = Singleton.get(clientKey, (Func0<QdrantClient>) () -> {
+                    // 不做创建时的版本兼容检查：避免启动时访问网络，连接问题在首次读写时报错
+                    QdrantGrpcClient.Builder builder = QdrantGrpcClient.newBuilder(config.getHost(), config.getPort(),
+                            Boolean.TRUE.equals(config.getUseTls()), false);
+                    if (StrUtil.isNotEmpty(config.getApiKey())) {
+                        builder.withApiKey(config.getApiKey());
+                    }
+                    return new QdrantClient(builder.build());
+                });
+                return Singleton.get(buildClientCacheKey(AiVectorIndex.class, clientKey, indexKeySuffix),
+                        (Func0<AiVectorIndex>) () -> new AiQdrantVectorIndex(client, name));
+            }
+            case MILVUS: {
+                YudaoAiProperties.Knowledge.VectorStore.Milvus config = vectorStoreProperties.getMilvus();
+                String clientKey = buildClientCacheKey(MilvusClientV2.class, config.getHost(), config.getPort(),
+                        config.getDatabaseName(), buildCredentialFingerprint(config.getUsername(), config.getPassword()));
+                MilvusClientV2 client = Singleton.get(clientKey, (Func0<MilvusClientV2>) () -> {
+                    // 开启鉴权时，token 为 username:password
+                    String token = StrUtil.isNotEmpty(config.getUsername())
+                            ? config.getUsername() + ":" + StrUtil.nullToEmpty(config.getPassword()) : null;
+                    return new MilvusClientV2(ConnectConfig.builder()
+                            .uri(StrUtil.format("http://{}:{}", config.getHost(), config.getPort()))
+                            .token(token).dbName(config.getDatabaseName()).build());
+                });
+                return Singleton.get(buildClientCacheKey(AiVectorIndex.class, clientKey, indexKeySuffix),
+                        (Func0<AiVectorIndex>) () -> new AiMilvusVectorIndex(client, name));
+            }
+            default:
+                throw new IllegalArgumentException(StrUtil.format("未知向量存储类型({})", type));
+        }
     }
 
     @Override
@@ -490,11 +602,15 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 创建 OpenAI 的对话模型：请求没有型号时使用默认型号
      *
-     * 官方端点（默认地址、api.openai.com 及其数据驻留子域名）按官方型号的规则调整参数，见 {@link OpenAiDelegateChatModel}；
-     * 厂商中转等其它地址原样发送
+     * 1. 官方端点（默认地址、api.openai.com 及其数据驻留子域名）且配置了密钥：走 Responses API，见 {@link OpenAiResponsesDelegateChatModel}
+     * 2. 官方端点没有密钥：Chat Completions，按官方型号的规则调整参数，见 {@link OpenAiDelegateChatModel}
+     * 3. 厂商中转等其它地址：Chat Completions，原样发送
      */
     private static Model buildOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
         String baseUrl = buildOpenAiBaseUrl(url);
+        if (isResponsesRoute(AiPlatformEnum.OPENAI, apiKey, url, headers)) {
+            return OpenAiResponsesDelegateChatModel.build(baseUrl, apiKey, headers, OPENAI_MODEL_DEFAULT, false);
+        }
         // 密钥为空时不发送 Authorization：本地部署的兼容服务通常不鉴权
         Model chatModel = OpenAiCompatibleChatModel.buildChatModel(StrUtil.blankToDefault(apiKey, null), baseUrl,
                 null, null, OPENAI_MODEL_DEFAULT, headers);
@@ -502,16 +618,92 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
+     * 是否走 OpenAI Responses API（{@link OpenAiResponsesDelegateChatModel}）；保存模型的思考配置、会话调用前按同一规则校验思考参数
+     *
+     * 1. OpenAI：官方端点（默认地址、api.openai.com 及其数据驻留子域名），且配置了密钥
+     * 2. Azure OpenAI：v1 接口地址，配置了密钥，且供应商的 Header 没有自定义 Authorization：
+     *    openai-java 对 Azure 地址每次请求都按密钥改写 Authorization（Bearer 密钥，见 HttpRequestBuilderExtensionsKt#replaceBearerTokenForAzure），
+     *    会覆盖自定义的鉴权，这种配置仍走 Chat Completions，Header 原样发送
+     * 3. 其它（厂商中转、Azure 根地址、没有密钥）：Chat Completions
+     *
+     * @param platform 平台
+     * @param apiKey   API 密钥，已解析占位符；供应商保存的原值用 {@link #isProviderResponsesRoute}
+     * @param url      地址，已解析占位符
+     * @param headers  请求 Header，可为空
+     * @return 是否走 Responses
+     */
+    public static boolean isResponsesRoute(AiPlatformEnum platform, String apiKey, String url, Map<String, String> headers) {
+        if (StrUtil.isBlank(apiKey)) {
+            return false;
+        }
+        if (platform == AiPlatformEnum.OPENAI) {
+            return OpenAiDelegateChatModel.isOfficialEndpoint(buildOpenAiBaseUrl(url));
+        }
+        if (platform != AiPlatformEnum.AZURE || StrUtil.isBlank(url)
+                || (headers != null && CollUtil.contains(headers.keySet(), AUTHORIZATION_HEADER::equalsIgnoreCase))) {
+            return false;
+        }
+        try {
+            return AzureOpenAiUtils.isV1Endpoint(AzureOpenAiUtils.buildEndpoint(url));
+        } catch (IllegalArgumentException ex) {
+            // endpoint 不合法：创建模型时报错，这里按不走 Responses
+            return false;
+        }
+    }
+
+    /**
+     * 供应商保存的配置是否走 OpenAI Responses：与 {@link #getOrCreateChatModel} 一致，先解析密钥、地址中的环境变量占位符，
+     * 再按 {@link #isResponsesRoute} 判断；保存模型、修改供应商时据此复核思考参数
+     *
+     * 只有 OpenAI、Azure 会走 Responses，其它平台不解析。Header 只看名称（是否自定义 Authorization），不解析值；
+     * 带 {session} 占位符的 Header 按会话中实际发出处理。
+     * 环境变量未注入时按不走 Responses（通用校验）处理，允许修正旧配置、预置部署配置；调用时仍严格解析报错
+     *
+     * @param platform   平台
+     * @param rawApiKey  供应商保存的密钥，可含占位符
+     * @param rawUrl     供应商保存的地址，可含占位符
+     * @param rawHeaders 供应商保存的请求 Header，可为空
+     * @return 是否走 Responses
+     */
+    public static boolean isProviderResponsesRoute(AiPlatformEnum platform, String rawApiKey, String rawUrl,
+                                                   Map<String, String> rawHeaders) {
+        if ((platform != AiPlatformEnum.OPENAI && platform != AiPlatformEnum.AZURE) || StrUtil.isBlank(rawApiKey)) {
+            return false;
+        }
+        String apiKey;
+        String url;
+        try {
+            apiKey = AiCommonUtils.resolveSpringPlaceholders(rawApiKey);
+            url = AiCommonUtils.resolveSpringPlaceholders(rawUrl);
+        } catch (ServiceException ex) {
+            if (ObjUtil.equals(ex.getCode(), API_CONFIG_PLACEHOLDER_NOT_RESOLVED.getCode())) {
+                return false;
+            }
+            throw ex;
+        }
+        return isResponsesRoute(platform, apiKey, url, rawHeaders);
+    }
+
+    /**
      * 创建微软 Azure OpenAI 的对话模型，url 为 Azure 的 endpoint
      *
-     * 1. v1 接口地址（路径以 /openai/v1 结尾）：按 OpenAI 兼容协议调用 /openai/v1/chat/completions
-     * 2. 根地址等其它地址：/openai/deployments/{部署名}/chat/completions?api-version=...，部署名取每次请求的型号
+     * 1. v1 接口地址（路径以 /openai/v1 结尾）、配置了密钥，且供应商的 Header 没有自定义 Authorization：
+     *    走 Responses API（/openai/v1/responses），见 {@link OpenAiResponsesDelegateChatModel}、{@link #isResponsesRoute}
+     * 2. v1 接口地址的其它情况（没有密钥、由供应商的 Header 鉴权）：按 OpenAI 兼容协议调用 /openai/v1/chat/completions
+     * 3. 根地址等其它地址：/openai/deployments/{部署名}/chat/completions?api-version=...，部署名取每次请求的型号
      *
-     * 两种地址都用 api-key 请求 Header 鉴权（AgentScope 的 OpenAI 扩展没有 Azure 模式，用 api-key Header 加自定义接口路径适配）。
+     * 都用 api-key 请求 Header 鉴权（AgentScope 的 OpenAI 扩展没有 Azure 模式，用 api-key Header 加自定义接口路径适配；
+     * Responses 由 openai-java 另带 Authorization: Bearer，Azure v1 接口同样接受）。
      * endpoint、部署名的校验与 api-key 的规则与向量模型共用，见 {@link AzureOpenAiUtils}
      */
     private static Model buildAzureOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
         String endpoint = AzureOpenAiUtils.buildEndpoint(url);
+        if (isResponsesRoute(AiPlatformEnum.AZURE, apiKey, url, headers)) {
+            // openai-java 只把小写的 /openai/v1 识别为 Azure v1 地址，其它大小写会按旧版地址追加 api-version
+            String baseUrl = endpoint.substring(0, endpoint.length() - AZURE_V1_PATH.length()) + AZURE_V1_PATH;
+            return OpenAiResponsesDelegateChatModel.build(baseUrl, apiKey, AzureOpenAiUtils.buildHeaders(apiKey, headers),
+                    MODEL_PLACEHOLDER, true);
+        }
         GenerateOptions.Builder options = GenerateOptions.builder()
                 .additionalHeaders(AzureOpenAiUtils.buildHeaders(apiKey, headers));
         if (AzureOpenAiUtils.isV1Endpoint(endpoint)) {
@@ -671,6 +863,17 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 .forEach(entry -> canonical.append(entry.getKey().toLowerCase(Locale.ROOT)).append(':')
                         .append(entry.getValue()).append('\n'));
         return "headers-" + DigestUtil.sha256Hex(canonical.toString());
+    }
+
+    /**
+     * 凭据的缓存指纹：取 SHA-256，缓存键里不出现用户名、密码、密钥原文；凭据变化后重新创建客户端
+     */
+    private static String buildCredentialFingerprint(String... credentials) {
+        StringBuilder canonical = new StringBuilder();
+        for (String credential : credentials) {
+            canonical.append(StrUtil.nullToEmpty(credential)).append('\n');
+        }
+        return "credential-" + DigestUtil.sha256Hex(canonical.toString());
     }
 
     // ========== 传输层包装 ==========
