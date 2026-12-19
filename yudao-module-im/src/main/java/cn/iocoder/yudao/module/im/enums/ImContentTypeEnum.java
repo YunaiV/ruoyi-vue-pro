@@ -387,13 +387,23 @@ public enum ImContentTypeEnum implements ArrayValuable<Integer> {
     }
 
     /**
+     * 按消息类型编号查找对应枚举（未注册时返回 null，供校验逻辑安全判断）
+     *
+     * @param type 消息类型
+     * @return 枚举实例，未注册时返回 null
+     */
+    public static ImContentTypeEnum valueOf(Integer type) {
+        return ArrayUtil.firstMatch(item -> item.type.equals(type), values());
+    }
+
+    /**
      * 校验 type 已注册，并返回对应枚举；未注册立刻抛异常，避免新增 type 时漏配 persistent / normal 属性
      *
      * @param type 消息类型
      * @return 枚举实例
      */
     public static ImContentTypeEnum validate(Integer type) {
-        ImContentTypeEnum result = ArrayUtil.firstMatch(item -> item.type.equals(type), values());
+        ImContentTypeEnum result = valueOf(type);
         Assert.notNull(result, "未注册的消息类型 type={}", type);
         return result;
     }
