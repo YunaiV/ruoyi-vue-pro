@@ -331,7 +331,8 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         Long id = channelService.createChannelMy(reqVO, USER_ID);
         Long mailId = channelService.createChannelMy(mailReqVO, USER_ID);
         // 断言：按渠道类型只保存本类型的字段；库里是扁平 JSON，不带类型字段
-        assertEquals("{\"webhookUrl\":\"" + webhookUrl() + "\",\"secret\":\"SEC0123456789abcdef\"}", selectRawConfig(id));
+        assertEquals(JsonUtils.parseTree("{\"webhookUrl\":\"" + webhookUrl() + "\",\"secret\":\"SEC0123456789abcdef\"}"),
+                JsonUtils.parseTree(selectRawConfig(id)));
         String mailJson = selectRawConfig(mailId);
         assertFalse(mailJson.contains("webhookUrl"));
         assertFalse(mailJson.contains("@class"));
@@ -361,7 +362,8 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：忽略类型信息，按渠道类型保存
         Long id = channelService.createChannelMy(reqVO, USER_ID);
-        assertEquals("{\"webhookUrl\":\"" + webhookUrl() + "\",\"secret\":\"SEC0123456789abcdef\"}", selectRawConfig(id));
+        assertEquals(JsonUtils.parseTree("{\"webhookUrl\":\"" + webhookUrl() + "\",\"secret\":\"SEC0123456789abcdef\"}"),
+                JsonUtils.parseTree(selectRawConfig(id)));
         getWebhookConfig(channelMapper.selectById(id));
         // 调用，并断言异常：仍按邮件校验
         assertServiceException(() -> channelService.createChannelMy(mailReqVO, USER_ID),

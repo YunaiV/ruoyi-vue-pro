@@ -190,6 +190,12 @@
             <type>pom</type>
         </dependency>
         <dependency>
+            <!-- Tika 4 识别压缩包类型需要 commons-compress 1.28+；agentscope-core 传递的 1.27.1 路径更近，不显式声明会被选中 -->
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>1.28.0</version>
+        </dependency>
+        <dependency>
             <!-- PDFBox：AI PPT 导出 PDF；POI（导出 PPTX）由 yudao-spring-boot-starter-excel 引入 -->
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>

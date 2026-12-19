@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.service.ajreport.dataset;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
@@ -52,7 +53,12 @@ public class AjDataSetDefinitionUtils {
         if (content == null || StrUtil.isBlank(new String(content, StandardCharsets.UTF_8))) {
             return Collections.emptyList();
         }
-        return DATA_SET_JSON_READER.readValue(content);
+        try {
+            return DATA_SET_JSON_READER.readValue(content);
+        } catch (JacksonException ex) {
+            // Jackson 3 的解析异常不再是 IOException，这里转回 IOException，保持调用方的错误码映射
+            throw new IOException(ex.getMessage(), ex);
+        }
     }
 
 }

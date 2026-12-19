@@ -11,7 +11,6 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchRequest;
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchResponse;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import tools.jackson.databind.JsonNode;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +24,8 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.Exceptions;
 import reactor.core.publisher.Flux;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
 import java.time.Duration;
@@ -178,7 +179,7 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
                     .build();
             JsonNode initializeResult = getResult(name, send(name, sessionId, buildMessage(1, "initialize", initializeParams)));
             // 1.2 校验服务端同意的协议版本、声明了 tools 能力；否则不发送搜索词、网页地址
-            if (!PROTOCOL_VERSION.equals(initializeResult.path("protocolVersion").textValue())) {
+            if (!PROTOCOL_VERSION.equals(initializeResult.path("protocolVersion").stringValue(null))) {
                 throw buildException(name, "unsupported protocol version");
             }
             if (!initializeResult.path("capabilities").path("tools").isObject()) {
@@ -231,7 +232,7 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
                         // 响应可能是 JSON，也可能是 SSE：SSE 中可能有其它消息，只取 id 对应的响应
                         return readMessages(response).<McpResponse>handle((text, sink) -> {
                             JsonNode node = JsonUtils.parseTreeQuietly(text);
-                            if (node != null && id.equals(node.path("id").asText())) {
+                            if (node != null && id.equals(node.path("id").asString(""))) {
                                 sink.next(new McpResponse(status, node));
                             }
                         });
@@ -311,7 +312,7 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
         if (error != null) {
             // 只返回整数错误码：其它类型的 code 可能带有响应内容
             JsonNode code = error.get("code");
-            throw buildException(tool, code != null && code.isIntegralNumber() ? "code = " + code.asText() : "rpc error");
+            throw buildException(tool, code != null && code.isIntegralNumber() ? "code = " + code.asString() : "rpc error");
         }
         JsonNode result = response.getMessage().get("result");
         if (result == null || !result.isObject()) {
@@ -343,13 +344,13 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
         if (structuredContent != null && structuredContent.isObject()) {
             try {
                 return JsonUtils.convertObject(structuredContent, ToolResult.class);
-            } catch (IllegalArgumentException ex) {
+            } catch (JacksonException ex) {
                 return null;
             }
         }
         for (JsonNode content : result.path("content")) {
-            if ("text".equals(content.path("type").asText())) {
-                return JsonUtils.parseObjectQuietly(content.path("text").asText(), ToolResult.class);
+            if ("text".equals(content.path("type").asString(""))) {
+                return JsonUtils.parseObjectQuietly(content.path("text").asString(null), ToolResult.class);
             }
         }
         return null;
