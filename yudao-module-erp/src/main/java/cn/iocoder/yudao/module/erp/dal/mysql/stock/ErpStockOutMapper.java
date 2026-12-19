@@ -40,6 +40,12 @@ public interface ErpStockOutMapper extends BaseMapperX<ErpStockOutDO> {
                 .eq(ErpStockOutDO::getId, id).eq(ErpStockOutDO::getStatus, status));
     }
 
+    default int updateForSave(ErpStockOutDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<ErpStockOutDO>()
+                .set(updateObj.getCustomerId() == null, ErpStockOutDO::getCustomerId, null)
+                .eq(ErpStockOutDO::getId, updateObj.getId()));
+    }
+
     default ErpStockOutDO selectByNo(String no) {
         return selectOne(ErpStockOutDO::getNo, no);
     }

@@ -64,7 +64,9 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
         // 1.1 校验出库项的有效性
         List<ErpStockOutItemDO> stockOutItems = validateStockOutItems(createReqVO.getItems());
         // 1.2 校验客户
-        customerService.validateCustomer(createReqVO.getCustomerId());
+        if (createReqVO.getCustomerId() != null) {
+            customerService.validateCustomer(createReqVO.getCustomerId());
+        }
         // 1.3 生成出库单号，并校验唯一性
         String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_OUT_NO_PREFIX);
         if (stockOutMapper.selectByNo(no) != null) {
@@ -92,7 +94,9 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
             throw exception(STOCK_OUT_UPDATE_FAIL_APPROVE, stockOut.getNo());
         }
         // 1.2 校验客户
-        customerService.validateCustomer(updateReqVO.getCustomerId());
+        if (updateReqVO.getCustomerId() != null) {
+            customerService.validateCustomer(updateReqVO.getCustomerId());
+        }
         // 1.3 校验出库项的有效性
         List<ErpStockOutItemDO> stockOutItems = validateStockOutItems(updateReqVO.getItems());
 
@@ -100,7 +104,7 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
         ErpStockOutDO updateObj = BeanUtils.toBean(updateReqVO, ErpStockOutDO.class, in -> in
                 .setTotalCount(getSumValue(stockOutItems, ErpStockOutItemDO::getCount, BigDecimal::add))
                 .setTotalPrice(getSumValue(stockOutItems, ErpStockOutItemDO::getTotalPrice, BigDecimal::add)));
-        stockOutMapper.updateById(updateObj);
+        stockOutMapper.updateForSave(updateObj);
         // 2.2 更新出库单项
         updateStockOutItemList(updateReqVO.getId(), stockOutItems);
     }

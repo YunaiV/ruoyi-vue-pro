@@ -40,6 +40,12 @@ public interface ErpStockInMapper extends BaseMapperX<ErpStockInDO> {
                 .eq(ErpStockInDO::getId, id).eq(ErpStockInDO::getStatus, status));
     }
 
+    default int updateForSave(ErpStockInDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<ErpStockInDO>()
+                .set(updateObj.getSupplierId() == null, ErpStockInDO::getSupplierId, null)
+                .eq(ErpStockInDO::getId, updateObj.getId()));
+    }
+
     default ErpStockInDO selectByNo(String no) {
         return selectOne(ErpStockInDO::getNo, no);
     }
