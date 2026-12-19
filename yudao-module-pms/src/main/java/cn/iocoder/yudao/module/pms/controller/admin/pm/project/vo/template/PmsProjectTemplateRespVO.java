@@ -19,16 +19,16 @@ public class PmsProjectTemplateRespVO {
     @Schema(description = "模板描述", example = "适用于标准敏捷研发项目")
     private String description;
 
-    @Schema(description = "项目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "项目类型，参见 PmsProjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer projectType;
 
-    @Schema(description = "模板状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "模板状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer sort;
 
-    @Schema(description = "启用的工作项类型列表", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "启用的工作项类型列表，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Integer> itemTypes;
 
     @Schema(description = "工作项状态模板列表", requiredMode = Schema.RequiredMode.REQUIRED)

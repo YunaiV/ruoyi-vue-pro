@@ -37,7 +37,7 @@ public class MesQcTemplateController {
     private MesQcTemplateService templateService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建质检方案")
+    @Operation(summary = "新增质检方案")
     @PreAuthorize("@ss.hasPermission('mes:qc-template:create')")
     public CommonResult<Long> createTemplate(@Valid @RequestBody MesQcTemplateSaveReqVO createReqVO) {
         return success(templateService.createTemplate(createReqVO));
@@ -61,7 +61,7 @@ public class MesQcTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得质检方案")
+    @Operation(summary = "查询质检方案")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:qc-template:query')")
     public CommonResult<MesQcTemplateRespVO> getTemplate(@RequestParam("id") Long id) {
@@ -70,7 +70,7 @@ public class MesQcTemplateController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得质检方案分页")
+    @Operation(summary = "查询质检方案分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-template:query')")
     public CommonResult<PageResult<MesQcTemplateRespVO>> getTemplatePage(@Valid MesQcTemplatePageReqVO pageReqVO) {
         PageResult<MesQcTemplateDO> pageResult = templateService.getTemplatePage(pageReqVO);

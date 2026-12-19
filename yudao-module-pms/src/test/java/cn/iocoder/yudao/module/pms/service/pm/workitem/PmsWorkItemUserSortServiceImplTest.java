@@ -109,7 +109,6 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         // 调用：连续调整个人排序，并移除不再位于待规划区域的工作项
         workItemUserSortService.updateWorkItemUserSortList(project.getId(), Arrays.asList(51L, 50L), 238L);
         workItemUserSortService.updateWorkItemUserSortList(project.getId(), Collections.singletonList(50L), 238L);
-
         // 断言：仅保留当前顺序，不影响其他用户的个人排序
         List<PmsWorkItemUserSortDO> userSorts = workItemUserSortMapper
                 .selectListByProjectIdAndUserId(project.getId(), 238L);
@@ -134,7 +133,6 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         workItemUserSortService.updateWorkItemUserSortList(projectId, Arrays.asList(firstId, secondId), userId);
         workItemUserSortService.updateWorkItemUserSortList(projectId, Arrays.asList(secondId, firstId), userId);
         workItemUserSortService.updateWorkItemUserSortList(projectId, Arrays.asList(firstId, secondId), userId);
-
         // 断言
         List<PmsWorkItemUserSortDO> userSorts = workItemUserSortMapper.selectListByProjectIdAndUserId(projectId, userId);
         assertEquals(Arrays.asList(firstId, secondId), convertList(userSorts, PmsWorkItemUserSortDO::getWorkItemId));
@@ -157,7 +155,6 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workItemUserSortService.updateWorkItemUserSortList(projectId, Collections.singletonList(workItemId), userId);
-
         // 断言：历史记录被清理，其他用户和项目的排序不受影响
         assertEquals(1, workItemUserSortMapper.selectListByProjectIdAndUserId(projectId, userId).size());
         assertPojoEquals(otherUser, workItemUserSortMapper.selectById(otherUser.getId()), "createTime", "updateTime");
@@ -178,7 +175,6 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workItemUserSortService.updateWorkItemUserSortList(projectId, Collections.emptyList(), userId);
-
         // 断言
         assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pms_work_item_user_sort", Integer.class));
     }
@@ -256,7 +252,6 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
             executor.shutdownNow();
             executor.awaitTermination(10, TimeUnit.SECONDS);
         }
-
         // 断言：没有重复的有效记录，顺序与最后一次保存一致
         List<PmsWorkItemUserSortDO> userSorts = workItemUserSortMapper
                 .selectListByProjectIdAndUserId(project.getId(), 238L);
@@ -276,7 +271,6 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workItemUserSortService.deleteWorkItemUserSortListByWorkItemId(workItemId);
-
         // 断言
         assertPojoEquals(other, workItemUserSortMapper.selectById(other.getId()), "createTime", "updateTime");
         assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pms_work_item_user_sort", Integer.class));
@@ -294,7 +288,6 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workItemUserSortService.deleteWorkItemUserSortListByProjectId(projectId);
-
         // 断言
         assertPojoEquals(other, workItemUserSortMapper.selectById(other.getId()), "createTime", "updateTime");
         assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pms_work_item_user_sort", Integer.class));

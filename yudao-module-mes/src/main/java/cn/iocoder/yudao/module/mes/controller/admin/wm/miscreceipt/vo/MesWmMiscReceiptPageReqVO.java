@@ -28,7 +28,7 @@ public class MesWmMiscReceiptPageReqVO extends PageParam {
     @Schema(description = "来源单据类型", example = "WORK_ORDER")
     private String sourceDocType;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesWmMiscReceiptStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "入库日期")

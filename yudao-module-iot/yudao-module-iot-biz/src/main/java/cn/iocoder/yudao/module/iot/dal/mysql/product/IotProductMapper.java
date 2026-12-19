@@ -33,6 +33,12 @@ public interface IotProductMapper extends BaseMapperX<IotProductDO> {
                 .orderByDesc(IotProductDO::getId));
     }
 
+    /**
+     * 按产品标识查询产品：比较时不区分大小写
+     *
+     * @param productKey 产品标识
+     * @return 产品
+     */
     default IotProductDO selectByProductKey(String productKey) {
         return selectOne(new LambdaQueryWrapper<IotProductDO>()
                 .apply("LOWER(product_key) = {0}", productKey.toLowerCase()));

@@ -46,7 +46,7 @@ public class IotAlertConfigDO extends BaseDO {
      */
     private String description;
     /**
-     * 配置状态
+     * 告警级别
      *
      * 字典 {@link DictTypeConstants#ALERT_LEVEL}
      */

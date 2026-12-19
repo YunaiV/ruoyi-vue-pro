@@ -56,6 +56,7 @@ public class FmsLedgerQuantityGeneralRespVO {
     @ExcelIgnore
     private BigDecimal openingCreditAmount;
 
+    @Schema(description = "期初金额")
     @ExcelProperty({"期初余额", "金额"})
     private BigDecimal openingAmount;
 
@@ -111,6 +112,7 @@ public class FmsLedgerQuantityGeneralRespVO {
     @ExcelIgnore
     private BigDecimal endingCreditAmount;
 
+    @Schema(description = "期末金额")
     @ExcelProperty({"期末余额", "金额"})
     private BigDecimal endingAmount;
 

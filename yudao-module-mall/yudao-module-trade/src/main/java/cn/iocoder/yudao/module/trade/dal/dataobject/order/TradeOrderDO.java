@@ -247,7 +247,7 @@ public class TradeOrderDO extends BaseDO {
 
     // ========== 售后基本信息 ==========
     /**
-     * 售后状态
+     * 退款状态
      *
      * 枚举 {@link TradeOrderRefundStatusEnum}
      */
@@ -262,11 +262,11 @@ public class TradeOrderDO extends BaseDO {
 
     // ========== 营销基本信息 ==========
     /**
-     * 优惠劵编号
+     * 优惠券编号
      */
     private Long couponId;
     /**
-     * 优惠劵减免金额，单位：分
+     * 优惠券减免金额，单位：分
      *
      * 对应 taobao 的 trade.coupon_fee 字段
      */
@@ -295,9 +295,9 @@ public class TradeOrderDO extends BaseDO {
     private Integer vipPrice;
 
     /**
-     * 赠送的优惠劵
+     * 赠送的优惠券
      *
-     * key: 优惠劵模版编号
+     * key: 优惠券模板编号
      * value：对应的优惠券数量
      *
      * 目的：用于订单支付后赠送优惠券
@@ -305,7 +305,7 @@ public class TradeOrderDO extends BaseDO {
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private Map<Long, Integer> giveCouponTemplateCounts;
     /**
-     * 赠送的优惠劵编号
+     * 赠送的优惠券编号
      *
      * 目的：用于后续取消或者售后订单时，需要扣减赠送
      */

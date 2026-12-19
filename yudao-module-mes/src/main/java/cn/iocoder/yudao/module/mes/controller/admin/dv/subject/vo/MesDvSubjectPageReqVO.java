@@ -17,7 +17,7 @@ public class MesDvSubjectPageReqVO extends PageParam {
     @Schema(description = "项目类型", example = "1")
     private Integer type;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

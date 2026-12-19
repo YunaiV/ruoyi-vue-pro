@@ -15,11 +15,11 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * FMS 科目保存 Request VO
+ * FMS 科目新增/修改 Request VO
  *
  * @author 芋道源码
  */
-@Schema(description = "管理后台 - FMS 科目保存 Request VO")
+@Schema(description = "管理后台 - FMS 科目新增/修改 Request VO")
 @Data
 public class FmsSubjectSaveReqVO {
 
@@ -44,16 +44,16 @@ public class FmsSubjectSaveReqVO {
     @NotNull(message = "上级科目编号不能为空")
     private Long parentId;
 
-    @Schema(description = "科目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "科目类型，参见 FmsSubjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "科目类型不能为空")
     @InEnum(FmsSubjectTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "科目类别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "科目类别，参见 FmsSubjectCategoryEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "科目类别不能为空")
     private Integer category;
 
-    @Schema(description = "余额方向", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "余额方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "余额方向不能为空")
     @InEnum(FmsDebitCreditDirectionEnum.class)
     private Integer balanceDirection;

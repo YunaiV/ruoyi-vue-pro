@@ -39,7 +39,7 @@ public class MemberExperienceRecordServiceImpl implements MemberExperienceRecord
 
     @Override
     public PageResult<MemberExperienceRecordDO> getExperienceRecordPage(Long userId, PageParam pageParam) {
-         return experienceLogMapper.selectPage(userId, pageParam);
+        return experienceLogMapper.selectPage(userId, pageParam);
     }
 
     @Override

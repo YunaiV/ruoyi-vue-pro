@@ -53,31 +53,31 @@ public class FmsAccountSetServiceImpl implements FmsAccountSetService {
     private FmsAccountSetMapper accountSetMapper;
 
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsAccountUserService accountUserService;
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsCurrencyService currencyService;
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsFinanceParameterService financeParameterService;
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
+    @Lazy // 延迟，避免循环依赖报错
     private FmsVoucherWordService voucherWordService;
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsAuxiliaryTypeService auxiliaryTypeService;
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsSubjectService subjectService;
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsClosingSchemeService closingSchemeService;
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsFinanceIndicatorService financeIndicatorService;
     @Resource
-    @Lazy // 延迟加载，避免循环引用报错
+    @Lazy // 延迟，避免循环依赖报错
     private FmsClosingTemplateService closingTemplateService;
 
     @Override

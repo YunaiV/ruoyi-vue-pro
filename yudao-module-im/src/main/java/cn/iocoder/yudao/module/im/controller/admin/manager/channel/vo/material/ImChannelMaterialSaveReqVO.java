@@ -17,9 +17,9 @@ public class ImChannelMaterialSaveReqVO {
     @NotNull(message = "频道编号不能为空")
     private Long channelId;
 
-    @Schema(description = "内容类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "内容类型，参见 ImChannelMaterialTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "内容类型不能为空")
-    private Integer type; // 参见 ImChannelMaterialTypeEnum 枚举类
+    private Integer type;
 
     @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "双十一活动来啦")
     @NotBlank(message = "标题不能为空")

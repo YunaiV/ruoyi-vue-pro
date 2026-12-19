@@ -22,7 +22,7 @@ public class FmsLedgerSubjectBalanceRespVO {
     @Schema(description = "节点唯一键", example = "S:1024")
     private String nodeKey;
 
-    @Schema(description = "节点类型", example = "1")
+    @Schema(description = "节点类型：1 科目，2 辅助核算组合", example = "1")
     private Integer nodeType;
 
     @Schema(description = "科目编号", example = "1024")

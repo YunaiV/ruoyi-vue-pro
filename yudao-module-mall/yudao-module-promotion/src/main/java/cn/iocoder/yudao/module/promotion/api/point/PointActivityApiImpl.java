@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * 积分商城活动 Api 接口实现类
+ * 积分商城活动 API 实现类
  *
  * @author HUIHUI
  */

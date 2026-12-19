@@ -37,7 +37,7 @@ public class FmsClosingTemplateController {
     private FmsClosingTemplateService closingTemplateService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得结账模板列表")
+    @Operation(summary = "查询结账模板列表")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:closing:query')")
     public CommonResult<List<FmsClosingTemplateRespVO>> getClosingTemplateList(
@@ -46,7 +46,7 @@ public class FmsClosingTemplateController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建结账模板")
+    @Operation(summary = "新增结账模板")
     @PreAuthorize("@ss.hasPermission('fms:closing:update')")
     public CommonResult<Long> createClosingTemplate(
             @Valid @RequestBody FmsClosingTemplateSaveReqVO createReqVO) {

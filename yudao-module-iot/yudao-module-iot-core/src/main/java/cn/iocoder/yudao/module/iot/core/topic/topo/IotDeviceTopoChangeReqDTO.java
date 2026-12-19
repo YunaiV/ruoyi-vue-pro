@@ -21,11 +21,19 @@ import java.util.List;
 @AllArgsConstructor
 public class IotDeviceTopoChangeReqDTO {
 
+    /**
+     * 拓扑关系状态：创建
+     */
     public static final Integer STATUS_CREATE = 0;
+    /**
+     * 拓扑关系状态：删除
+     */
     public static final Integer STATUS_DELETE = 1;
 
     /**
      * 拓扑关系状态
+     *
+     * 取值：{@link #STATUS_CREATE}、{@link #STATUS_DELETE}
      */
     private Integer status;
 

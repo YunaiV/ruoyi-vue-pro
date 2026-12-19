@@ -129,6 +129,12 @@ public class KeFuMessageServiceImpl implements KeFuMessageService {
                 new KeFuMessageRespVO().setConversationId(keFuMessage.getConversationId()));
     }
 
+    /**
+     * 校验接收人是否存在
+     *
+     * @param receiverId   接收人编号
+     * @param receiverType 接收人类型
+     */
     private void validateReceiverExist(Long receiverId, Integer receiverType) {
         if (UserTypeEnum.ADMIN.getValue().equals(receiverType)) {
             adminUserApi.validateUser(receiverId);
@@ -138,19 +144,32 @@ public class KeFuMessageServiceImpl implements KeFuMessageService {
         }
     }
 
+    /**
+     * 异步推送 WebSocket 消息给会员
+     *
+     * @param userId      会员编号
+     * @param messageType 消息类型
+     * @param content     消息内容
+     */
     @Async
     public void sendAsyncMessageToMember(Long userId, String messageType, Object content) {
         webSocketSenderApi.sendObject(UserTypeEnum.MEMBER.getValue(), userId, messageType, content);
     }
 
+    /**
+     * 异步推送 WebSocket 消息给所有管理员
+     *
+     * @param messageType 消息类型
+     * @param content     消息内容
+     */
     @Async
     public void sendAsyncMessageToAdmin(String messageType, Object content) {
         webSocketSenderApi.sendObject(UserTypeEnum.ADMIN.getValue(), messageType, content);
     }
 
     @Override
-    public List<KeFuMessageDO> getKeFuMessageList(KeFuMessageListReqVO pageReqVO) {
-        return keFuMessageMapper.selectList(pageReqVO);
+    public List<KeFuMessageDO> getKeFuMessageList(KeFuMessageListReqVO listReqVO) {
+        return keFuMessageMapper.selectList(listReqVO);
     }
 
     @Override
@@ -165,6 +184,11 @@ public class KeFuMessageServiceImpl implements KeFuMessageService {
         return keFuMessageMapper.selectList(BeanUtils.toBean(pageReqVO, KeFuMessageListReqVO.class));
     }
 
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
     private KeFuMessageServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

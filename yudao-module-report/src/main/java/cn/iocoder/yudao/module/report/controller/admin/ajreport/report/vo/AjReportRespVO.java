@@ -52,7 +52,7 @@ public class AjReportRespVO {
     @Schema(description = "更新时间")
     private LocalDateTime updateTime;
 
-    @Schema(description = "可见范围：0 全部、1 指定；只在详情返回，列表、按编码获取时为空", example = "0")
+    @Schema(description = "可见范围，参见 AjReportViewScopeEnum 枚举；只在详情返回，列表、按编码获取时为空", example = "0")
     private Integer viewScope;
 
     @Schema(description = "指定可见的用户编号；只在详情返回", example = "[1, 100]")

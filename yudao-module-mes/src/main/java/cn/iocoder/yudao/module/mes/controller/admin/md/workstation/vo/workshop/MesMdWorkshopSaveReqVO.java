@@ -28,11 +28,11 @@ public class MesMdWorkshopSaveReqVO {
     @Schema(description = "负责人用户编号", example = "1")
     private Long chargeUserId;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")
     private String remark;
 
-    }
+}

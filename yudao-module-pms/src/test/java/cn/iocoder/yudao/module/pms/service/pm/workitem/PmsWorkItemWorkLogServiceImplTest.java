@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.pm.workitem;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.workitem.vo.worklog.PmsProjectWorkLogReportReqVO;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.workitem.vo.worklog.PmsProjectWorkLogReportRespVO;
@@ -71,7 +72,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = workLogService.createWorkItemWorkLog(reqVO, userId);
-
         // 断言
         PmsWorkItemWorkLogDO workLog = workLogMapper.selectById(id);
         assertEquals(workItem.getProjectId(), workLog.getProjectId());
@@ -98,7 +98,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workLogService.updateWorkItemWorkLog(reqVO, userId);
-
         // 断言
         PmsWorkItemWorkLogDO updatedWorkLog = workLogMapper.selectById(workLog.getId());
         assertEquals(5, updatedWorkLog.getActualHours());
@@ -137,7 +136,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsWorkItemWorkLogSummaryRespVO summary = workLogService.getWorkItemWorkLogSummary(workItem.getId(), userId);
-
         // 断言
         assertEquals(10, summary.getEstimatedHours());
         assertEquals(7, summary.getActualHours());
@@ -158,10 +156,10 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
         workLogMapper.insert(new PmsWorkItemWorkLogDO().setProjectId(projectId)
                 .setWorkItemId(workItem.getId()).setActualHours(4));
         // mock 方法
-        when(workItemService.getWorkItemList(Collections.singleton(workItem.getId())))
-                .thenReturn(Collections.singletonList(workItem));
-        when(iterationService.getIterationList(Collections.singleton(iterationId)))
-                .thenReturn(Collections.singletonList(new PmsIterationDO().setId(iterationId).setName("第一迭代")));
+        when(workItemService.getWorkItemMap(Collections.singleton(workItem.getId())))
+                .thenReturn(MapUtil.of(workItem.getId(), workItem)); // 按迭代名称筛选会移除条目，需要可变 Map
+        when(iterationService.getIterationMap(Collections.singleton(iterationId)))
+                .thenReturn(Collections.singletonMap(iterationId, new PmsIterationDO().setId(iterationId).setName("第一迭代")));
 
         // 调用
         LocalDate today = LocalDate.now();
@@ -170,7 +168,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
                 .setIterationName("第一");
         PmsProjectWorkLogReportRespVO report = workLogService.getProjectWorkItemWorkLogReport(
                 reqVO, userId);
-
         // 断言
         assertEquals(2, report.getDates().size());
         assertEquals(today.minusDays(1).toString(), CollUtil.getFirst(report.getDates()));

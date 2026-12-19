@@ -13,7 +13,7 @@ public class PmsKnowledgeLibraryTemplatePageReqVO extends PageParam {
     @Schema(description = "模板名称，模糊匹配", example = "产品研发")
     private String name;
 
-    @Schema(description = "模板状态", example = "0")
+    @Schema(description = "模板状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

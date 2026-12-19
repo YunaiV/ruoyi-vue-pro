@@ -16,7 +16,7 @@ import java.util.Map;
 public interface PmsProjectMemberService {
 
     /**
-     * 获得用户参与的进行中项目编号
+     * 查询用户参与的进行中项目编号列表
      *
      * @param userId 后台用户编号
      * @return 项目编号列表
@@ -62,7 +62,7 @@ public interface PmsProjectMemberService {
     void createProjectMemberList(Long projectId, Long creatorId, Collection<Long> memberUserIds);
 
     /**
-     * 保存项目成员及其权限级别
+     * 更新项目成员列表：按请求新增成员或覆盖其权限级别，请求中未出现的成员保持不变
      *
      * @param saveReqVO 保存信息
      * @param operatorUserId 操作人编号
@@ -70,7 +70,7 @@ public interface PmsProjectMemberService {
     void updateProjectMemberList(PmsProjectMemberSaveReqVO saveReqVO, Long operatorUserId);
 
     /**
-     * 移除项目成员
+     * 删除项目成员
      *
      * @param projectId 项目编号
      * @param userId 成员编号
@@ -79,7 +79,7 @@ public interface PmsProjectMemberService {
     void deleteProjectMember(Long projectId, Long userId, Long operatorUserId);
 
     /**
-     * 主动退出项目
+     * 退出项目
      *
      * @param projectId 项目编号
      * @param userId 当前用户编号
@@ -94,7 +94,7 @@ public interface PmsProjectMemberService {
     void deleteProjectMemberListByProjectId(Long projectId);
 
     /**
-     * 获得项目成员列表
+     * 查询项目成员列表
      *
      * @param projectId 项目编号
      * @param userId 当前用户编号
@@ -103,7 +103,7 @@ public interface PmsProjectMemberService {
     List<PmsProjectMemberRespVO> getProjectMemberList(Long projectId, Long userId);
 
     /**
-     * 获得用户参与的项目编号列表
+     * 查询用户参与的项目编号列表
      *
      * @param userId 后台用户编号
      * @return 项目编号列表
@@ -111,7 +111,7 @@ public interface PmsProjectMemberService {
     List<Long> getProjectIdListByUserId(Long userId);
 
     /**
-     * 获得用户拥有的项目编号列表
+     * 查询用户拥有的项目编号列表
      *
      * @param userId 后台用户编号
      * @return 项目编号列表
@@ -119,7 +119,7 @@ public interface PmsProjectMemberService {
     List<Long> getOwnerProjectIdListByUserId(Long userId);
 
     /**
-     * 获得用户管理的项目编号列表
+     * 查询用户管理的项目编号列表
      *
      * @param userId 后台用户编号
      * @return 项目编号列表
@@ -127,7 +127,7 @@ public interface PmsProjectMemberService {
     List<Long> getManagedProjectIdListByUserId(Long userId);
 
     /**
-     * 获得用户可编辑的项目编号列表
+     * 查询用户可编辑的项目编号列表
      *
      * @param userId 后台用户编号
      * @return 项目编号列表
@@ -135,7 +135,7 @@ public interface PmsProjectMemberService {
     List<Long> getWritableProjectIdListByUserId(Long userId);
 
     /**
-     * 获得项目拥有者和管理员用户编号 Map
+     * 查询项目拥有者和管理员用户编号 Map
      *
      * @param projectIds 项目编号集合
      * @return 项目管理员用户编号 Map
@@ -143,7 +143,7 @@ public interface PmsProjectMemberService {
     Map<Long, List<Long>> getProjectManagerUserIdListMap(Collection<Long> projectIds);
 
     /**
-     * 获得项目成员数量 Map
+     * 查询项目成员数量 Map
      *
      * @param projectIds 项目编号集合
      * @return 项目成员数量 Map

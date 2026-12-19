@@ -1,11 +1,11 @@
 package cn.iocoder.yudao.module.member.convert.signin;
 
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigRespVO;
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigSaveReqVO;
 import cn.iocoder.yudao.module.member.controller.app.signin.vo.config.AppMemberSignInConfigRespVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.signin.MemberSignInConfigDO;
 import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
 
 import java.util.List;
@@ -15,14 +15,12 @@ import java.util.List;
  *
  * @author QingX
  */
-@Mapper
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface MemberSignInConfigConvert {
 
     MemberSignInConfigConvert INSTANCE = Mappers.getMapper(MemberSignInConfigConvert.class);
 
-    MemberSignInConfigDO convert(MemberSignInConfigCreateReqVO bean);
-
-    MemberSignInConfigDO convert(MemberSignInConfigUpdateReqVO bean);
+    MemberSignInConfigDO convert(MemberSignInConfigSaveReqVO bean);
 
     MemberSignInConfigRespVO convert(MemberSignInConfigDO bean);
 

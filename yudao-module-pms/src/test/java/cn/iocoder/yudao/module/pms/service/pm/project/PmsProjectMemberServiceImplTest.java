@@ -69,7 +69,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         projectMemberService.createProjectMemberList(projectId, creatorId, asList(creatorId, memberId));
-
         // 断言
         List<PmsProjectMemberDO> members = projectMemberMapper.selectListByProjectId(projectId);
         assertEquals(2, members.size());
@@ -101,7 +100,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         projectMemberService.updateProjectMemberList(reqVO, operatorUserId);
-
         // 断言
         PmsProjectMemberDO member = projectMemberMapper.selectByProjectIdAndUserId(projectId, memberUserId);
         assertEquals(PmsProjectMemberLevelEnum.WRITE.getLevel(), member.getLevel());
@@ -159,7 +157,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         projectMemberService.exitProject(projectId, memberId);
-
         // 断言
         assertNull(projectMemberMapper.selectByProjectIdAndUserId(projectId, memberId));
     }
@@ -197,7 +194,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<PmsProjectMemberRespVO> members = projectMemberService.getProjectMemberList(projectId, creatorId);
-
         // 断言
         assertEquals(2, members.size());
         PmsProjectMemberRespVO member = CollUtil.findOne(members, item -> memberId.equals(item.getUserId()));
@@ -218,7 +214,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<Long> projectIds = projectMemberService.getActiveProjectIdListByUserId(userId);
-
         // 断言
         assertEquals(singletonList(activeProject.getId()), projectIds);
     }
@@ -227,7 +222,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
     public void testGetActiveProjectIdList_empty() {
         // 调用
         List<Long> projectIds = projectMemberService.getActiveProjectIdListByUserId(randomLongId());
-
         // 断言
         assertTrue(CollUtil.isEmpty(projectIds));
     }
@@ -244,7 +238,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsProjectDO memberProject = projectMemberService.validateProjectMember(project.getId(), userId);
-
         // 断言
         assertEquals(project.getId(), memberProject.getId());
     }
@@ -278,7 +271,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsProjectDO readableProject = projectMemberService.validateProjectReadable(project.getId(), randomLongId());
-
         // 断言
         assertEquals(project.getId(), readableProject.getId());
     }
@@ -308,7 +300,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsProjectDO readableProject = projectMemberService.validateProjectReadable(project.getId(), userId);
-
         // 断言
         assertEquals(project.getId(), readableProject.getId());
     }
@@ -326,7 +317,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsProjectDO writableProject = projectMemberService.validateProjectWritable(project.getId(), userId);
-
         // 断言
         assertEquals(project.getId(), writableProject.getId());
     }

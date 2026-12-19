@@ -11,7 +11,7 @@ import lombok.*;
 import java.math.BigDecimal;
 
 /**
- * MES 产品收货（入库）单行 DO
+ * MES 产品收货单行 DO
  */
 @TableName("mes_wm_product_receipt_line")
 @KeySequence("mes_wm_product_receipt_line_seq")

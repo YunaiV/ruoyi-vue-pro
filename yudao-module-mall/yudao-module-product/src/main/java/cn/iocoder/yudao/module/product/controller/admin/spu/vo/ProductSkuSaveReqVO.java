@@ -21,11 +21,11 @@ public class ProductSkuSaveReqVO {
     @Min(value = 0, message = "销售价格，单位：分不能小于 0")
     private Integer price;
 
-    @Schema(description = "市场价", example = "2999")
+    @Schema(description = "市场价，单位：分", example = "2999")
     @Min(value = 0, message = "市场价不能小于 0")
     private Integer marketPrice;
 
-    @Schema(description = "成本价", example = "19")
+    @Schema(description = "成本价，单位：分", example = "19")
     @Min(value = 0, message = "成本价不能小于 0")
     private Integer costPrice;
 
@@ -40,10 +40,10 @@ public class ProductSkuSaveReqVO {
     @NotNull(message = "库存不能为空")
     private Integer stock;
 
-    @Schema(description = "商品重量,单位：kg 千克", example = "1.2")
+    @Schema(description = "商品重量，单位：kg 千克", example = "1.2")
     private Double weight;
 
-    @Schema(description = "商品体积,单位：m^3 平米", example = "2.5")
+    @Schema(description = "商品体积，单位：m^3 立方米", example = "2.5")
     private Double volume;
 
     @Schema(description = "一级分销的佣金，单位：分", example = "199")

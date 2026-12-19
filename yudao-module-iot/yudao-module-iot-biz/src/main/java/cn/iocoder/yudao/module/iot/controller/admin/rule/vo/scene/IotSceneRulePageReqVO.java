@@ -21,7 +21,7 @@ public class IotSceneRulePageReqVO extends PageParam {
     @Schema(description = "场景描述", example = "你猜")
     private String description;
 
-    @Schema(description = "场景状态", example = "1")
+    @Schema(description = "场景状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

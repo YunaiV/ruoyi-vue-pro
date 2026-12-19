@@ -29,11 +29,11 @@ public class AppMemberSignInConfigController {
     private MemberSignInConfigService signInConfigService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得签到规则列表")
+    @Operation(summary = "查询签到规则列表")
     @PermitAll
     public CommonResult<List<AppMemberSignInConfigRespVO>> getSignInConfigList() {
-        List<MemberSignInConfigDO> pageResult = signInConfigService.getSignInConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(MemberSignInConfigConvert.INSTANCE.convertList02(pageResult));
+        List<MemberSignInConfigDO> list = signInConfigService.getSignInConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        return success(MemberSignInConfigConvert.INSTANCE.convertList02(list));
     }
 
 }

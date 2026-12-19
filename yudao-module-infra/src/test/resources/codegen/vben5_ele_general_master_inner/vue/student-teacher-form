@@ -5,7 +5,7 @@ import type { StudentTeacher } from '#/api/infra/demo';
 import { reactive, ref } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 
 import {
   ElForm,
@@ -36,7 +36,6 @@ const formData = ref<Partial<StudentTeacher>>({
                     memo: undefined,
 });
 const rules = reactive<FormRules>({
-                studentId: [{ required: true, message: '学生编号不能为空', trigger: 'blur' }],
                 name: [{ required: true, message: '名字不能为空', trigger: 'blur' }],
                 description: [{ required: true, message: '简介不能为空', trigger: 'blur' }],
                 birthday: [{ required: true, message: '出生日期不能为空', trigger: 'blur' }],
@@ -52,9 +51,9 @@ async function load(studentId: number) {
   formData.value = data;
 }
 
-/** 校验学生班主任 */
-async function validate() {
-  return await formRef.value?.validate();
+/** 校验学生班主任，字段校验失败返回 false */
+function validate(): Promise<boolean> {
+  return formRef.value!.validate(() => undefined);
 }
 
 defineExpose({ getValues: () => formData.value, load, validate });
@@ -85,7 +84,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                 <ElFormItem label="性别" prop="sex">
                   <ElSelect v-model="formData.sex" placeholder="请选择性别">
                         <ElOption
-                            v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                            v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                             :key="dict.value"
                             :value="dict.value"
                             :label="dict.label"
@@ -95,7 +94,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                 <ElFormItem label="是否有效" prop="enabled">
                   <ElRadioGroup v-model="formData.enabled">
                         <ElRadio
-                            v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                            v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                             :key="String(dict.value)"
                             :value="dict.value"
                         >

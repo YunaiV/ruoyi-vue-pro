@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmReturnIssueDetailService {
 
     /**
-     * 创建生产退料明细
+     * 新增生产退料明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -34,7 +34,7 @@ public interface MesWmReturnIssueDetailService {
     void deleteReturnIssueDetail(Long id);
 
     /**
-     * 获得生产退料明细
+     * 查询生产退料明细
      *
      * @param id 编号
      * @return 生产退料明细
@@ -42,7 +42,7 @@ public interface MesWmReturnIssueDetailService {
     MesWmReturnIssueDetailDO getReturnIssueDetail(Long id);
 
     /**
-     * 根据行 ID 获取明细列表
+     * 按行编号查询明细列表
      *
      * @param lineId 行 ID
      * @return 明细列表
@@ -50,7 +50,7 @@ public interface MesWmReturnIssueDetailService {
     List<MesWmReturnIssueDetailDO> getReturnIssueDetailListByLineId(Long lineId);
 
     /**
-     * 根据退料单 ID 获取明细列表
+     * 按退料单编号查询明细列表
      *
      * @param issueId 退料单 ID
      * @return 明细列表
@@ -58,14 +58,14 @@ public interface MesWmReturnIssueDetailService {
     List<MesWmReturnIssueDetailDO> getReturnIssueDetailListByIssueId(Long issueId);
 
     /**
-     * 根据退料单 ID 删除明细
+     * 按退料单编号删除明细
      *
      * @param issueId 退料单 ID
      */
     void deleteReturnIssueDetailByIssueId(Long issueId);
 
     /**
-     * 根据行 ID 删除明细
+     * 按行编号删除明细
      *
      * @param lineId 行 ID
      */

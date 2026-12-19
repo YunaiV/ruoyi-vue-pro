@@ -1,35 +1,37 @@
 #set ($subTable = $subTables.get($subIndex))##当前表
 #set ($subColumns = $subColumnsList.get($subIndex))##当前字段数组
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subClassNameVar = $subClassNameVars.get($subIndex))
+#set ($subFormColumns = $codegenHelper.excludeColumn($subColumns, $subJoinColumn))## 不渲染 join 字段：由弹窗参数带入，后端保存时写入
 <script lang="ts" setup>
   import type { FormRules } from 'element-plus';
 
-  import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+  import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
   import { computed, ref, reactive } from 'vue';
 
   import { useVbenModal } from '@vben/common-ui';
-#if ($codegenHelper.hasFormDict($subColumns))
+#if ($codegenHelper.hasFormDict($subFormColumns))
   import { DICT_TYPE } from '@vben/constants';
-  import { getDictOptions } from '@vben/hooks';
+  import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 #end
-#if ($codegenHelper.hasFormHtmlType($subColumns, "editor"))
+#if ($codegenHelper.hasFormHtmlType($subFormColumns, "editor"))
   import { Tinymce as RichTextarea } from '#/components/tinymce';
 #end
-#if ($codegenHelper.hasFormHtmlType($subColumns, "imageUpload") && $codegenHelper.hasFormHtmlType($subColumns, "fileUpload"))
+#if ($codegenHelper.hasFormHtmlType($subFormColumns, "imageUpload") && $codegenHelper.hasFormHtmlType($subFormColumns, "fileUpload"))
   import { ImageUpload, FileUpload } from "#/components/upload";
-#elseif ($codegenHelper.hasFormHtmlType($subColumns, "imageUpload"))
+#elseif ($codegenHelper.hasFormHtmlType($subFormColumns, "imageUpload"))
   import { ImageUpload } from "#/components/upload";
-#elseif ($codegenHelper.hasFormHtmlType($subColumns, "fileUpload"))
+#elseif ($codegenHelper.hasFormHtmlType($subFormColumns, "fileUpload"))
   import { FileUpload } from "#/components/upload";
 #end
-  import { ElMessage, ElForm, ElFormItem#if ($codegenHelper.hasFormHtmlType($subColumns, "input") || $codegenHelper.hasFormHtmlType($subColumns, "textarea")), ElInput#end#if ($codegenHelper.hasFormHtmlType($subColumns, "select")), ElSelect, ElOption#end#if ($codegenHelper.hasFormHtmlType($subColumns, "radio")), ElRadioGroup, ElRadio#end#if ($codegenHelper.hasFormHtmlType($subColumns, "checkbox")), ElCheckboxGroup, ElCheckbox#end#if ($codegenHelper.hasFormHtmlType($subColumns, "datetime")), ElDatePicker#end } from 'element-plus';
+  import { ElMessage, ElForm, ElFormItem#if ($codegenHelper.hasFormHtmlType($subFormColumns, "input") || $codegenHelper.hasFormHtmlType($subFormColumns, "textarea")), ElInput#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "select")), ElSelect, ElOption#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "radio")), ElRadioGroup, ElRadio#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "checkbox")), ElCheckboxGroup, ElCheckbox#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "datetime")), ElDatePicker#end } from 'element-plus';
 
   import { $t } from '#/locales';
 
-  import { get${subSimpleClassName}, create${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+  import { get${subSimpleClassName}, create${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
   const emit = defineEmits<{ success: [] }>();
 
@@ -47,7 +49,7 @@
     #end
   });
   const rules = reactive<FormRules>({
-    #foreach ($column in $subColumns)
+    #foreach ($column in $subFormColumns)
       #if (($column.createOperation || $column.updateOperation) && !$column.nullable && !${column.primaryKey})## 创建或者更新操作 && 要求非空 && 非主键
         #set($comment=$column.columnComment)
           #if ($codegenHelper.isCollection($column))## 集合字段：使用 array 类型校验，避免空数组通过必填校验
@@ -59,10 +61,11 @@
     #end
   });
 
-  const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}: number }>({
+  const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}: ${subJoinTsType} }>({
     async onConfirm() {
       // 校验表单
-      await formRef.value?.validate();
+      const valid = await formRef.value!.validate(() => undefined);
+      if (!valid) return;
       modalApi.lock();
       try {
         // 提交请求
@@ -133,20 +136,20 @@
       label-width="120px"
       label-position="right"
     >
-      #foreach($column in $subColumns)
+      #foreach($column in $subFormColumns)
         #if ($column.createOperation || $column.updateOperation)
           #set ($dictType = $column.dictType)
           #set ($javaField = $column.javaField)
           #set ($javaType = $column.javaType)
           #set ($comment = $column.columnComment)
           #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "string")
+            #set ($dictMethod = "getStringDictOptions")
           #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-            #set ($dictMethod = "number")
+            #set ($dictMethod = "getIntDictOptions")
           #elseif ($javaType == "String")
-            #set ($dictMethod = "string")
+            #set ($dictMethod = "getStringDictOptions")
           #elseif ($javaType == "Boolean")
-            #set ($dictMethod = "boolean")
+            #set ($dictMethod = "getBoolDictOptions")
           #end
           #if ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
             <ElFormItem label="${comment}" prop="${javaField}">
@@ -169,7 +172,7 @@
               <ElSelect v-model="formData.${javaField}" placeholder="请选择${comment}">
                 #if ("" != $dictType)## 有数据字典
                   <ElOption
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                           :label="dict.label"
@@ -184,7 +187,7 @@
               <ElCheckboxGroup v-model="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
                   <ElCheckbox
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                   >
@@ -200,7 +203,7 @@
               <ElRadioGroup v-model="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
                   <ElRadio
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                   >

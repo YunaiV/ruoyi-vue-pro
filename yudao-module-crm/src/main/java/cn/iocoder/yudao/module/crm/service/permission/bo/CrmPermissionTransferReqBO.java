@@ -27,12 +27,16 @@ public class CrmPermissionTransferReqBO {
 
     /**
      * CRM 类型
+     *
+     * 枚举 {@link CrmBizTypeEnum}
      */
     @NotNull(message = "Crm 类型不能为空")
     @InEnum(CrmBizTypeEnum.class)
     private Integer bizType;
     /**
      * 数据编号
+     *
+     * 关联 {@link CrmBizTypeEnum} 对应模块 DO 的 id 字段
      */
     @NotNull(message = "CRM 数据编号不能为空")
     private Long bizId;
@@ -46,7 +50,7 @@ public class CrmPermissionTransferReqBO {
     /**
      * 老负责人加入团队后的权限级别。如果 null 说明移除
      *
-     * 关联 {@link CrmPermissionLevelEnum}
+     * 枚举 {@link CrmPermissionLevelEnum}，只能是只读或读写
      */
     private Integer oldOwnerPermissionLevel;
 

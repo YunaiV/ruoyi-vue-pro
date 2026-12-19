@@ -25,8 +25,13 @@ public enum IotDeviceShadowErrorCodeEnum {
     VERSION_CONFLICT(409, "影子版本冲突"),
     SERVER_ERROR(500, "服务端异常");
 
+    /**
+     * 错误码
+     */
     private final Integer code;
-
+    /**
+     * 错误提示
+     */
     private final String message;
 
 }

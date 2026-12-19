@@ -56,14 +56,14 @@ public class MesWmMiscReceiptLineController {
     private MesWmWarehouseAreaService warehouseAreaService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建杂项入库单行")
+    @Operation(summary = "新增杂项入库单行")
     @PreAuthorize("@ss.hasPermission('mes:wm:misc-receipt:create')")
     public CommonResult<Long> createMiscReceiptLine(@Valid @RequestBody MesWmMiscReceiptLineSaveReqVO createReqVO) {
         return success(miscReceiptLineService.createMiscReceiptLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改杂项入库单行")
+    @Operation(summary = "更新杂项入库单行")
     @PreAuthorize("@ss.hasPermission('mes:wm:misc-receipt:update')")
     public CommonResult<Boolean> updateMiscReceiptLine(@Valid @RequestBody MesWmMiscReceiptLineSaveReqVO updateReqVO) {
         miscReceiptLineService.updateMiscReceiptLine(updateReqVO);
@@ -80,7 +80,7 @@ public class MesWmMiscReceiptLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得杂项入库单行")
+    @Operation(summary = "查询杂项入库单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm:misc-receipt:query')")
     public CommonResult<MesWmMiscReceiptLineRespVO> getMiscReceiptLine(@RequestParam("id") Long id) {
@@ -92,7 +92,7 @@ public class MesWmMiscReceiptLineController {
     }
 
     @GetMapping("/list-by-receipt-id")
-    @Operation(summary = "获得杂项入库单行列表")
+    @Operation(summary = "查询杂项入库单行列表")
     @Parameter(name = "receiptId", description = "入库单编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm:misc-receipt:query')")
     public CommonResult<List<MesWmMiscReceiptLineRespVO>> getMiscReceiptLineListByReceiptId(@RequestParam("receiptId") Long receiptId) {
@@ -101,14 +101,14 @@ public class MesWmMiscReceiptLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得杂项入库单行分页")
+    @Operation(summary = "查询杂项入库单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm:misc-receipt:query')")
     public CommonResult<PageResult<MesWmMiscReceiptLineRespVO>> getMiscReceiptLinePage(@Valid MesWmMiscReceiptLinePageReqVO pageReqVO) {
         PageResult<MesWmMiscReceiptLineDO> pageResult = miscReceiptLineService.getMiscReceiptLinePage(pageReqVO);
         return success(new PageResult<>(buildRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmMiscReceiptLineRespVO> buildRespVOList(List<MesWmMiscReceiptLineDO> list) {
         if (CollUtil.isEmpty(list)) {

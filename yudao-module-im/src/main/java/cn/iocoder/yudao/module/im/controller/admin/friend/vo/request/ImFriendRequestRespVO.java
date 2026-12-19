@@ -23,8 +23,8 @@ public class ImFriendRequestRespVO {
     @Schema(description = "接收方用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "200")
     private Long toUserId;
 
-    @Schema(description = "处理结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    private Integer handleResult; // 参见 ImFriendRequestHandleResultEnum 枚举
+    @Schema(description = "处理结果，参见 ImFriendRequestHandleResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer handleResult;
 
     @Schema(description = "申请理由", example = "我是芋艿（一种食材）")
     private String applyContent;
@@ -32,8 +32,8 @@ public class ImFriendRequestRespVO {
     @Schema(description = "处理理由（接收方拒绝时可选填）", example = "暂不通过")
     private String handleContent;
 
-    @Schema(description = "添加来源", example = "1")
-    private Integer addSource; // 参见 ImFriendAddSourceEnum 枚举
+    @Schema(description = "添加来源，参见 ImFriendAddSourceEnum 枚举", example = "1")
+    private Integer addSource;
 
     @Schema(description = "处理时间")
     private LocalDateTime handleTime;
@@ -49,13 +49,13 @@ public class ImFriendRequestRespVO {
     @Schema(description = "发起方昵称（实时聚合自 AdminUser）", example = "芋道")
     private String fromNickname;
 
-    @Schema(description = "发起方头像（实时聚合自 AdminUser）")
+    @Schema(description = "发起方头像（实时聚合自 AdminUser）", example = "https://www.iocoder.cn/avatar.png")
     private String fromAvatar;
 
     @Schema(description = "接收方昵称（实时聚合自 AdminUser）", example = "老张")
     private String toNickname;
 
-    @Schema(description = "接收方头像（实时聚合自 AdminUser）")
+    @Schema(description = "接收方头像（实时聚合自 AdminUser）", example = "https://www.iocoder.cn/avatar.png")
     private String toAvatar;
 
 }

@@ -43,7 +43,7 @@ public class ThingModelEvent {
     /**
      * 事件的输出参数
      *
-     * 输出参数定义事件调用后返回的结果或反馈信息，用于确认操作结果或提供额外的信息。
+     * 输出参数定义事件上报时携带的信息
      */
     @Valid
     private List<ThingModelParam> outputParams;

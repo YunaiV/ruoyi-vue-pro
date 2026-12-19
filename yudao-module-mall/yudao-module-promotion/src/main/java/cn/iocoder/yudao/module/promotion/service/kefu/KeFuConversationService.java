@@ -14,7 +14,7 @@ import java.util.List;
 public interface KeFuConversationService {
 
     /**
-     * 获得客服会话
+     * 查询客服会话
      *
      * @param id 编号
      * @return 客服会话
@@ -29,7 +29,7 @@ public interface KeFuConversationService {
     void deleteKefuConversation(Long id);
 
     /**
-     * 【管理员】客服会话置顶
+     * 【管理员】置顶/取消置顶客服会话
      *
      * @param updateReqVO 请求
      */
@@ -58,7 +58,7 @@ public interface KeFuConversationService {
     void updateConversationAdminDeleted(Long id, Boolean adminDeleted);
 
     /**
-     * 【管理员】获得客服会话列表
+     * 【管理员】查询客服会话列表
      *
      * @return 会话列表
      */
@@ -83,7 +83,7 @@ public interface KeFuConversationService {
     KeFuConversationDO validateKefuConversationExists(Long id);
 
     /**
-     * 【会员】获得客服会话
+     * 【会员】查询指定用户的客服会话
      *
      * @param userId 用户编号
      * @return 客服会话

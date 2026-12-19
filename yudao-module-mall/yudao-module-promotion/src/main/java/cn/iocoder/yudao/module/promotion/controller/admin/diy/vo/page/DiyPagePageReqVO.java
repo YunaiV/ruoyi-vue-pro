@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class DiyPagePageReqVO extends PageParam {
 
-    @Schema(description = "页面名称", example = "王五")
+    @Schema(description = "页面名称", example = "首页")
     private String name;
 
     @Schema(description = "创建时间")

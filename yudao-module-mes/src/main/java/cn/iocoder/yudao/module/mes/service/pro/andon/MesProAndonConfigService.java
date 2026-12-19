@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesProAndonConfigService {
 
     /**
-     * 创建安灯呼叫配置
+     * 新增安灯呼叫配置
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -46,7 +46,7 @@ public interface MesProAndonConfigService {
     MesProAndonConfigDO validateAndonConfigExists(Long id);
 
     /**
-     * 获得安灯呼叫配置
+     * 查询安灯呼叫配置
      *
      * @param id 编号
      * @return 安灯呼叫配置
@@ -54,7 +54,7 @@ public interface MesProAndonConfigService {
     MesProAndonConfigDO getAndonConfig(Long id);
 
     /**
-     * 获得安灯呼叫配置分页
+     * 查询安灯呼叫配置分页
      *
      * @param pageReqVO 分页查询
      * @return 安灯呼叫配置分页
@@ -62,7 +62,7 @@ public interface MesProAndonConfigService {
     PageResult<MesProAndonConfigDO> getAndonConfigPage(MesProAndonConfigPageReqVO pageReqVO);
 
     /**
-     * 获得安灯呼叫配置列表
+     * 查询全部安灯呼叫配置列表
      *
      * @return 安灯呼叫配置列表
      */

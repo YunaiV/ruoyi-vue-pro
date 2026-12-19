@@ -40,7 +40,7 @@ public class IotRocketMQMessageBus implements IotMessageBus {
     private final RocketMQTemplate rocketMQTemplate;
 
     /**
-     * 主题对应的消费者映射
+     * 已启动的消费者列表：每个订阅者一个，销毁时逐个关闭
      */
     private final List<DefaultMQPushConsumer> topicConsumers = new ArrayList<>();
 

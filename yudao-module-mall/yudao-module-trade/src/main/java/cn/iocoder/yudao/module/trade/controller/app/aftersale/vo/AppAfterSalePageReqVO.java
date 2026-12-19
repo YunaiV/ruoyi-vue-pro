@@ -10,7 +10,7 @@ import java.util.Set;
 @Data
 public class AppAfterSalePageReqVO extends PageParam {
 
-    @Schema(description = "售后状态", example = "10, 20")
+    @Schema(description = "售后状态，参见 AfterSaleStatusEnum 枚举", example = "10, 20")
     private Set<Integer> statuses;
 
 }

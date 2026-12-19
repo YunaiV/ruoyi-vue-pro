@@ -33,7 +33,7 @@ public class IotProductCategoryController {
     private IotProductCategoryService productCategoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建产品分类")
+    @Operation(summary = "新增产品分类")
     @PreAuthorize("@ss.hasPermission('iot:product-category:create')")
     public CommonResult<Long> createProductCategory(@Valid @RequestBody IotProductCategorySaveReqVO createReqVO) {
         return success(productCategoryService.createProductCategory(createReqVO));
@@ -57,7 +57,7 @@ public class IotProductCategoryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品分类")
+    @Operation(summary = "查询产品分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:product-category:query')")
     public CommonResult<IotProductCategoryRespVO> getProductCategory(@RequestParam("id") Long id) {
@@ -66,7 +66,7 @@ public class IotProductCategoryController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品分类分页")
+    @Operation(summary = "查询产品分类分页")
     @PreAuthorize("@ss.hasPermission('iot:product-category:query')")
     public CommonResult<PageResult<IotProductCategoryRespVO>> getProductCategoryPage(@Valid IotProductCategoryPageReqVO pageReqVO) {
         PageResult<IotProductCategoryDO> pageResult = productCategoryService.getProductCategoryPage(pageReqVO);
@@ -74,7 +74,7 @@ public class IotProductCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得所有产品分类列表")
+    @Operation(summary = "查询产品分类精简列表")
     @PreAuthorize("@ss.hasPermission('iot:product-category:query')")
     public CommonResult<List<IotProductCategoryRespVO>> getSimpleProductCategoryList() {
         List<IotProductCategoryDO> list = productCategoryService.getProductCategoryListByStatus(

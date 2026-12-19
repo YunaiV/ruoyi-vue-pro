@@ -39,7 +39,7 @@ public class MesWmBarcodeConfigServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         MesWmBarcodeConfigDO dbConfig = randomPojo(MesWmBarcodeConfigDO.class, o -> o.setBizType(102));
         barcodeConfigMapper.insert(dbConfig);
-        // 测试 bizType 不匹配
+        // mock 数据（bizType 不匹配）
         barcodeConfigMapper.insert(randomPojo(MesWmBarcodeConfigDO.class, o -> o.setBizType(104)));
 
         // 调用

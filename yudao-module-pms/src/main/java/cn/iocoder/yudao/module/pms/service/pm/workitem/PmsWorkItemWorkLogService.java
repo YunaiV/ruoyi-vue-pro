@@ -17,7 +17,7 @@ import java.util.List;
 public interface PmsWorkItemWorkLogService {
 
     /**
-     * 创建工时记录
+     * 新增工作项工时记录
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -26,7 +26,7 @@ public interface PmsWorkItemWorkLogService {
     Long createWorkItemWorkLog(PmsWorkItemWorkLogSaveReqVO saveReqVO, Long userId);
 
     /**
-     * 更新工时记录
+     * 更新工作项工时记录
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -34,7 +34,7 @@ public interface PmsWorkItemWorkLogService {
     void updateWorkItemWorkLog(PmsWorkItemWorkLogSaveReqVO saveReqVO, Long userId);
 
     /**
-     * 获得工时记录
+     * 查询工作项工时记录
      *
      * @param id 工时记录编号
      * @param userId 用户编号
@@ -43,7 +43,7 @@ public interface PmsWorkItemWorkLogService {
     PmsWorkItemWorkLogDO getWorkItemWorkLog(Long id, Long userId);
 
     /**
-     * 获得工作项工时汇总
+     * 查询工作项工时汇总
      *
      * @param workItemId 工作项编号
      * @param userId 用户编号
@@ -52,7 +52,7 @@ public interface PmsWorkItemWorkLogService {
     PmsWorkItemWorkLogSummaryRespVO getWorkItemWorkLogSummary(Long workItemId, Long userId);
 
     /**
-     * 获得多个工作项的工时记录，供迭代燃尽统计使用
+     * 查询多个工作项的工时记录，供迭代燃尽统计使用
      *
      * @param workItemIds 工作项编号集合
      * @return 工时记录
@@ -60,7 +60,7 @@ public interface PmsWorkItemWorkLogService {
     List<PmsWorkItemWorkLogDO> getWorkItemWorkLogListByWorkItemIds(Collection<Long> workItemIds);
 
     /**
-     * 获得项目工时报表，按迭代和工作项汇总日期范围内的每日工时
+     * 查询项目工时报表，按迭代和工作项汇总日期范围内的每日工时
      *
      * @param reqVO 报表查询条件
      * @param userId 用户编号

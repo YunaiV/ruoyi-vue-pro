@@ -152,8 +152,9 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
         verify(purchaseOrderItemMapper).insertBatch(itemsCaptor.capture());
         assertEquals(1, itemsCaptor.getValue().size());
         assertEquals(1L, itemsCaptor.getValue().get(0).getOrderId());
-        verify(purchaseOrderItemMapper).updateBatch(itemsCaptor.capture());
-        assertEquals(Collections.singletonList(100L), convertList(itemsCaptor.getValue(), ErpPurchaseOrderItemDO::getId));
+        ArgumentCaptor<ErpPurchaseOrderItemDO> updateItemCaptor = ArgumentCaptor.forClass(ErpPurchaseOrderItemDO.class);
+        verify(purchaseOrderItemMapper).updateForSave(updateItemCaptor.capture());
+        assertEquals(100L, updateItemCaptor.getValue().getId());
         verify(purchaseOrderItemMapper).deleteByIds(idsCaptor.capture());
         assertEquals(Collections.singletonList(101L), idsCaptor.getValue());
     }
@@ -329,7 +330,7 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
         purchaseOrderService.deletePurchaseOrderList(Collections.singletonList(1L));
         // 断言：删除订单和订单项
         verify(purchaseOrderMapper).deleteById(1L);
-        verify(purchaseOrderItemMapper).deleteByOrderId(1L);
+        verify(purchaseOrderItemMapper).deleteListByOrderId(1L);
     }
 
     @Test

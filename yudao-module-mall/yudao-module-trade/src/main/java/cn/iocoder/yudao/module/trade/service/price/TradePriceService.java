@@ -17,10 +17,10 @@ public interface TradePriceService {
     /**
      * 【订单】价格计算
      *
-     * @param calculateReqDTO 计算信息
+     * @param calculateReqBO 计算信息
      * @return 计算结果
      */
-    TradePriceCalculateRespBO calculateOrderPrice(@Valid TradePriceCalculateReqBO calculateReqDTO);
+    TradePriceCalculateRespBO calculateOrderPrice(@Valid TradePriceCalculateReqBO calculateReqBO);
 
     /**
      * 【商品】价格计算，用于商品列表、商品详情

@@ -27,7 +27,7 @@ public class PmsKnowledgeViewRecordController {
     private PmsKnowledgeViewRecordService viewRecordService;
 
     @GetMapping("/recent-list")
-    @Operation(summary = "获得最近浏览列表")
+    @Operation(summary = "查询最近浏览列表")
     @Parameter(name = "libraryId", description = "知识库编号；不传时查询全部可读知识库", example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeRecentListRespVO> getRecentViewRecordList(

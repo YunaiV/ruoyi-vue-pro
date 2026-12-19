@@ -57,6 +57,8 @@ public class PmsKnowledgeContentPermissionServiceImpl implements PmsKnowledgeCon
     private PmsKnowledgeContentPermissionMapper permissionMapper;
     @Resource
     private PmsKnowledgeContentPermissionMemberMapper permissionMemberMapper;
+    @Resource
+    private PmsKnowledgeLibraryMemberMapper libraryMemberMapper;
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -64,8 +66,6 @@ public class PmsKnowledgeContentPermissionServiceImpl implements PmsKnowledgeCon
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private PmsKnowledgeDocumentService documentService;
-    @Resource
-    private PmsKnowledgeLibraryMemberMapper libraryMemberMapper;
     @Resource
     private PmsKnowledgeLibraryMemberService libraryMemberService;
 
@@ -285,7 +285,7 @@ public class PmsKnowledgeContentPermissionServiceImpl implements PmsKnowledgeCon
             }
         }
 
-        // 3. 库管理员、本人和部门的显式权限优先于公开权限
+        // 3. 库管理员、本人或部门的协作权限、公开权限，满足任一即可读
         Set<Long> readablePermissionIds = new LinkedHashSet<>();
         for (PmsKnowledgeContentPermissionDO permission : permissions) {
             if (adminLibraryIds.contains(permission.getLibraryId())

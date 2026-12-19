@@ -26,7 +26,7 @@ public class AppProductSpuBaseRespVO {
     @Schema(description = "商品库存", requiredMode = Schema.RequiredMode.REQUIRED, example = "10000")
     private Integer stock;
 
-    @Schema(description = "商品状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "商品状态，参见 ProductSpuStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
 }

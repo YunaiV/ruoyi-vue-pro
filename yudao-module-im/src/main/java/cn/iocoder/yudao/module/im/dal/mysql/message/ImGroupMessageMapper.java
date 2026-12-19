@@ -26,7 +26,7 @@ public interface ImGroupMessageMapper extends BaseMapperX<ImGroupMessageDO> {
      * 根据 minId + 时间窗口增量拉取群聊消息
      *
      * @param userId      当前用户编号
-     * @param groupIds    候选群编号集合（当前在群 ∪ 窗口内退群），不能为空
+     * @param groupIds    候选群编号集合（用户曾经加入的群，含已退群），不能为空
      * @param minId       最小消息 id（不含）
      * @param minSendTime 最早发送时间（不含），限制离线消息时间窗口
      * @param size        拉取数量
@@ -46,10 +46,10 @@ public interface ImGroupMessageMapper extends BaseMapperX<ImGroupMessageDO> {
     /**
      * 查询群聊历史消息（游标拉取）
      *
-     * @param userId 当前用户编号
+     * @param userId  当前用户编号
      * @param groupId 群编号
-     * @param maxId  起始消息 id（不含），为空则从最新开始
-     * @param limit  拉取数量
+     * @param maxId   起始消息 id（不含），为空则从最新开始
+     * @param limit   拉取数量
      * @return 消息列表（按 id 倒序）
      */
     default List<ImGroupMessageDO> selectHistoryListByUser(Long userId, Long groupId, Long maxId, Integer limit) {

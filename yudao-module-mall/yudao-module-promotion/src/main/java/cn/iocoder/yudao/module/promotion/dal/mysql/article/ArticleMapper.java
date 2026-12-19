@@ -32,7 +32,7 @@ public interface ArticleMapper extends BaseMapperX<ArticleDO> {
                 .orderByDesc(ArticleDO::getId));
     }
 
-    default List<ArticleDO> selectList(Boolean recommendHot, Boolean recommendBanner) {
+    default List<ArticleDO> selectListByRecommendHotAndRecommendBanner(Boolean recommendHot, Boolean recommendBanner) {
         return selectList(new LambdaQueryWrapperX<ArticleDO>()
                 .eqIfPresent(ArticleDO::getRecommendHot, recommendHot)
                 .eqIfPresent(ArticleDO::getRecommendBanner, recommendBanner));

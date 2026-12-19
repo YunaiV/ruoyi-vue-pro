@@ -55,7 +55,7 @@ public interface BrokerageRecordMapper extends BaseMapperX<BrokerageRecordDO> {
                 BrokerageRecordDO::getBizId, bizId);
     }
 
-    default List<UserBrokerageSummaryRespBO> selectCountAndSumPriceByUserIdInAndBizTypeAndStatus(Collection<Long> userIds,
+    default List<UserBrokerageSummaryRespBO> selectCountAndSumPriceByUserIdsAndBizTypeAndStatus(Collection<Long> userIds,
                                                                                                  Integer bizType,
                                                                                                  Integer status) {
         List<Map<String, Object>> list = selectMaps(MPJWrappers.lambdaJoin(BrokerageRecordDO.class)

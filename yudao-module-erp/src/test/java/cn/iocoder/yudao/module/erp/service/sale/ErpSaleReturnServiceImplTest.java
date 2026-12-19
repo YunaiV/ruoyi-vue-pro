@@ -258,7 +258,7 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
         saleReturnService.deleteSaleReturnList(Collections.singletonList(1L));
         // 断言：删除退货单、退货项，并按剩下的退货单重新汇总销售订单的退货数量
         verify(saleReturnMapper).deleteById(1L);
-        verify(saleReturnItemMapper).deleteByReturnId(1L);
+        verify(saleReturnItemMapper).deleteListByReturnId(1L);
         verify(saleOrderService).updateSaleOrderReturnCount(10L, returnCountMap);
     }
 

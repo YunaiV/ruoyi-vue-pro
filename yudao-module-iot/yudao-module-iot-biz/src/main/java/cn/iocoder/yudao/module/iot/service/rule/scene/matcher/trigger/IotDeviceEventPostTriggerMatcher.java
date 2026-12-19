@@ -44,8 +44,8 @@ public class IotDeviceEventPostTriggerMatcher implements IotSceneRuleTriggerMatc
         }
 
         // 1.3 修复触发器中忽略了产品和设备的一致性验证，2025.05.25 by panda
-        if (IotSceneRuleMatcherHelper.productAndDeviceNotMatched(message, trigger.getProductId(),trigger.getDeviceId())){
-            IotSceneRuleMatcherHelper.logTriggerMatchFailure(message,trigger,"触发器中产品或设备不匹配");
+        if (IotSceneRuleMatcherHelper.isProductAndDeviceNotMatched(message, trigger.getProductId(), trigger.getDeviceId())) {
+            IotSceneRuleMatcherHelper.logTriggerMatchFailure(message, trigger, "触发器中产品或设备不匹配");
             return false;
         }
 
@@ -83,6 +83,13 @@ public class IotDeviceEventPostTriggerMatcher implements IotSceneRuleTriggerMatc
         return true;
     }
 
+    /**
+     * 匹配结构体、数组类型的事件值：比较值按 JSON 解析后整体比较，只支持等于、不等于
+     *
+     * @param eventValue 事件值
+     * @param trigger    触发器配置
+     * @return 是否匹配
+     */
     private boolean matchStructuredEventValue(Object eventValue, IotSceneRuleDO.Trigger trigger) {
         // 比较值非合法 JSON 时返回 null，结构体场景下视为不匹配
         Object expected = JsonUtils.parseObjectQuietly(trigger.getValue(), Object.class);

@@ -983,9 +983,9 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_jdbc_passesTypedConfig() {
+    public void testTestDataSourceConnection_jdbc_passesTypedConfig() {
         // 调用：用请求中的配置测试连接
-        service.testConnection(testReq("mysql", jdbcConfig("  " + MYSQL_URL + " ", "root", "typed-pass")));
+        service.testDataSourceConnection(testReq("mysql", jdbcConfig("  " + MYSQL_URL + " ", "root", "typed-pass")));
         // 断言：传给连接管理器的配置字段正确，且不触达 HTTP 执行器
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -999,13 +999,13 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_jdbc_editing_blankPasswordNotReused() {
+    public void testTestDataSourceConnection_jdbc_editing_blankPasswordNotReused() {
         // 编辑已有数据源时测试：请求只有类型、配置，按提交的空口令测试
         // mock 数据
         createMysql("tc1", "stored-pass");
 
         // 调用
-        service.testConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "")));
+        service.testDataSourceConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "")));
         // 断言
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -1013,12 +1013,12 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_jdbc_editing_typedPasswordWins() {
+    public void testTestDataSourceConnection_jdbc_editing_typedPasswordWins() {
         // mock 数据：库里已有口令为 stored-pass 的数据源
         createMysql("tc2", "stored-pass");
 
         // 调用：提交另一个地址、用户名和口令
-        service.testConnection(testReq("mysql", jdbcConfig("jdbc:mysql://10.0.0.1:3306/db", "other", "typed")));
+        service.testDataSourceConnection(testReq("mysql", jdbcConfig("jdbc:mysql://10.0.0.1:3306/db", "other", "typed")));
         // 断言：使用提交的口令
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -1026,13 +1026,13 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_otherTypeThanSaved_testsSubmittedConfig() {
+    public void testTestDataSourceConnection_otherTypeThanSaved_testsSubmittedConfig() {
         // 同源：测试连接只看提交的类型、配置，与已保存的数据源无关（原先带编号时要求类型一致）；修改时类型不可变仍由 updateDataSource 校验
         // mock 数据
         createMysql("tc4", "p");
 
         // 调用
-        service.testConnection(testReq("postgresql", jdbcConfigFor("org.postgresql.Driver", "jdbc:postgresql://127.0.0.1:3306/x")));
+        service.testDataSourceConnection(testReq("postgresql", jdbcConfigFor("org.postgresql.Driver", "jdbc:postgresql://127.0.0.1:3306/x")));
         // 断言
         ArgumentCaptor<AjJdbcConnectionConfig> captor = ArgumentCaptor.forClass(AjJdbcConnectionConfig.class);
         verify(jdbcManager).testConnection(captor.capture());
@@ -1041,33 +1041,33 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_invalidInputs() {
+    public void testTestDataSourceConnection_invalidInputs() {
         // 调用，并断言异常：类型不支持、配置非 JSON、缺必填键
-        assertServiceExceptionCode(() -> service.testConnection(testReq("nope", "{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
-        assertThrows(JSONException.class, () -> service.testConnection(testReq("mysql", "not json")));
-        assertServiceExceptionCode(() -> service.testConnection(testReq("mysql", "{}")), AJ_PARAM_REQUIRED);
+        assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("nope", "{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
+        assertThrows(JSONException.class, () -> service.testDataSourceConnection(testReq("mysql", "not json")));
+        assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("mysql", "{}")), AJ_PARAM_REQUIRED);
         // 调用，并断言异常
         // 基础配置校验失败时不触发任何连接
-        assertServiceExceptionCode(() -> service.testConnection(testReq("http", httpConfig("http://api.example.com/", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
-        assertHeaderParseError(() -> service.testConnection(testReq("http", httpConfig("http://api.example.com/", "GET", "[1]", ""))));
+        assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        assertHeaderParseError(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/", "GET", "[1]", ""))));
         // 断言：没有触发任何连接
         verifyNoConnection();
     }
 
     @Test
-    public void testTestConnection_jdbcFailurePropagates() {
+    public void testTestDataSourceConnection_jdbcFailurePropagates() {
         // mock 方法：JDBC 测试连接抛出连接失败异常
         doThrow(cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "refused"))
                 .when(jdbcManager).testConnection(any());
 
         // 调用，并断言异常：异常原样向上抛出
-        assertServiceExceptionCode(() -> service.testConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "p"))), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "p"))), AJ_DATA_SOURCE_CONNECTION_FAILED);
     }
 
     @Test
-    public void testTestConnection_http() {
+    public void testTestDataSourceConnection_http() {
         // 调用：请求方式为小写，请求头含数字值
-        service.testConnection(testReq("http", httpConfig("http://api.example.com/ping", "post",
+        service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/ping", "post",
                 "{\"X-A\":\"1\",\"X-B\":2}", "{\"q\":1}")));
         // 断言：HTTP 执行器收到的地址、方式、请求头、请求体，且不触达 JDBC 管理器
         @SuppressWarnings("unchecked")
@@ -1081,9 +1081,9 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_http_acceptText_readsStringLikeDataSet() {
+    public void testTestDataSourceConnection_http_acceptText_readsStringLikeDataSet() {
         // 调用：HTTP 数据源的请求头 Accept 允许文本（同 AjHttpExecutor#acceptsText，数据集取数用同一判断）
-        service.testConnection(testReq("http", httpConfig("http://api.example.com/text", "GET",
+        service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/text", "GET",
                 "{\"accept\":\"text/html\"}", "")));
         // 断言：按 String 接收响应体，不按 Object 接收
         verify(httpExecutor).execute(eq("http://api.example.com/text"), eq("GET"),
@@ -1092,13 +1092,13 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_acceptNotTextOrElasticsearch_keepsObjectResponse() {
+    public void testTestDataSourceConnection_acceptNotTextOrElasticsearch_keepsObjectResponse() {
         // 调用：Accept 为 q=0 的 text、application/json 的 HTTP 数据源；Accept 为 text 的 Elasticsearch SQL 数据源
-        service.testConnection(testReq("http", httpConfig("http://api.example.com/a", "GET",
+        service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/a", "GET",
                 "{\"Accept\":\"text/html;q=0, application/json\"}", "")));
-        service.testConnection(testReq("http", httpConfig("http://api.example.com/b", "GET",
+        service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/b", "GET",
                 "{\"Accept\":\"application/json\"}", "")));
-        service.testConnection(testReq("elasticsearch_sql", httpConfig("http://api.example.com/_sql", "POST",
+        service.testDataSourceConnection(testReq("elasticsearch_sql", httpConfig("http://api.example.com/_sql", "POST",
                 "{\"Accept\":\"text/plain\"}", "{\"query\":\"select 1\"}")));
         // 断言：都同源按 Object 接收
         verify(httpExecutor).execute(eq("http://api.example.com/a"), eq("GET"), any(), eq(""));
@@ -1116,25 +1116,25 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_http_emptyHeader_savedHeaderNotReused() {
+    public void testTestDataSourceConnection_http_emptyHeader_savedHeaderNotReused() {
         // mock 数据：已保存带请求头的 HTTP 数据源
         createHttp("tc5", "{\"Authorization\":\"x\"}");
 
         // 已保存的请求头不沿用：按提交的空请求头测试
-        service.testConnection(testReq("http", httpConfig("http://api.example.com/ping", "GET", "", "")));
+        service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/ping", "GET", "", "")));
 
         // 断言
         verify(httpExecutor).execute(eq("http://api.example.com/ping"), eq("GET"), eq(new LinkedHashMap<>()), eq(""));
     }
 
     @Test
-    public void testTestConnection_http_failurePropagates() {
+    public void testTestDataSourceConnection_http_failurePropagates() {
         // mock 方法：HTTP 执行器抛出连接失败异常
         when(httpExecutor.execute(any(), any(), any(), any())).thenThrow(
                 cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "HTTP 500"));
 
         // 调用，并断言异常：异常原样向上抛出
-        assertServiceExceptionCode(() -> service.testConnection(testReq("http", httpConfig("http://api.example.com/p", "GET", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/p", "GET", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
     }
 
     // ========== 取数 ==========
@@ -1297,9 +1297,9 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_mongodb() {
+    public void testTestDataSourceConnection_mongodb() {
         // 调用：连接地址不带账号，账号、口令单独填写
-        service.testConnection(testReq("mongodb", mongoConfig(" mongodb://127.0.0.1:27017/?authSource=admin ", "report", "reader", "p")));
+        service.testDataSourceConnection(testReq("mongodb", mongoConfig(" mongodb://127.0.0.1:27017/?authSource=admin ", "report", "reader", "p")));
         // 断言：传给 MongoDB 执行器的配置；toString 不输出连接地址、口令
         ArgumentCaptor<AjMongoConnectionConfig> captor = ArgumentCaptor.forClass(AjMongoConnectionConfig.class);
         verify(mongoExecutor).testConnection(captor.capture());
@@ -1321,7 +1321,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         executors.remove(AjDataSourceTypeEnum.Family.MONGODB);
         try {
             // 调用，并断言异常：选择 MongoDB 时测试连接、保存都提示未安装驱动
-            ServiceException ex = assertServiceExceptionCode(() -> service.testConnection(testReq("mongodb",
+            ServiceException ex = assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("mongodb",
                     mongoConfig("mongodb://127.0.0.1:27017", "report", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
             assertTrue(ex.getMessage().contains("未安装 MongoDB 驱动"));
             assertServiceExceptionCode(() -> service.createDataSource(saveReq("m1", "mongodb",
@@ -1338,7 +1338,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
             assertServiceExceptionCode(() -> query(stored), AJ_DATA_SOURCE_TYPE_DISABLED);
 
             // 调用
-            service.testConnection(testReq("redis", redisConfig("10.0.0.2", "6379", "", "")));
+            service.testDataSourceConnection(testReq("redis", redisConfig("10.0.0.2", "6379", "", "")));
             // 断言：其他类型不受影响
             verify(redisExecutor).testConnection(any());
             verifyNoInteractions(mongoExecutor);
@@ -1348,9 +1348,9 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_redis() {
+    public void testTestDataSourceConnection_redis() {
         // 调用：库编号为空时为 0，ssl 为空时为 false
-        service.testConnection(testReq("redis", redisConfig(" 10.0.0.2 ", "6380", "", "")));
+        service.testDataSourceConnection(testReq("redis", redisConfig(" 10.0.0.2 ", "6380", "", "")));
         // 断言：传给 Redis 执行器的配置；toString 不输出口令
         ArgumentCaptor<AjRedisConnectionConfig> captor = ArgumentCaptor.forClass(AjRedisConnectionConfig.class);
         verify(redisExecutor).testConnection(captor.capture());
@@ -1492,7 +1492,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertThrows(IllegalStateException.class, () -> service.getDataSourceTypeList());
         assertThrows(IllegalStateException.class,
                 () -> service.createDataSource(saveReq("dictErr2", "mysql", jdbcConfig(MYSQL_URL, "root", "p"))));
-        assertThrows(IllegalStateException.class, () -> service.testConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "p"))));
+        assertThrows(IllegalStateException.class, () -> service.testDataSourceConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "p"))));
         assertThrows(IllegalStateException.class, () -> query(mapper.selectById(id)));
         // 断言：没有新增数据源，也没有建立连接（准备数据时的新增只经过配置校验）
         assertEquals(1, mapper.selectCount());
@@ -1592,7 +1592,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testTestConnection_typeDisabledInDict_driverNotCalled() {
+    public void testTestDataSourceConnection_typeDisabledInDict_driverNotCalled() {
         // mock 方法：mysql 停用，http 启用
         mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.DISABLE), dictData("http", "HTTP", CommonStatusEnum.ENABLE));
         // 准备参数：JDBC 测试连接请求
@@ -1601,7 +1601,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         jdbcReq.setConfig(jdbcConfig(MYSQL_URL, "root", "p"));
 
         // 调用，并断言异常：类型停用时不调用驱动
-        assertServiceExceptionCode(() -> service.testConnection(jdbcReq), AJ_DATA_SOURCE_TYPE_DISABLED);
+        assertServiceExceptionCode(() -> service.testDataSourceConnection(jdbcReq), AJ_DATA_SOURCE_TYPE_DISABLED);
         // 断言
         verify(jdbcManager, never()).testConnection(any());
 
@@ -1611,7 +1611,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         httpReq.setConfig(httpConfig("http://api.example.com/data", "POST", "{}", "{}"));
 
         // 调用
-        service.testConnection(httpReq);
+        service.testDataSourceConnection(httpReq);
         // 断言
         verify(httpExecutor).execute(eq("http://api.example.com/data"), eq("POST"), any(), eq("{}"));
     }

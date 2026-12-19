@@ -14,13 +14,13 @@ import java.util.List;
 @Data
 public class AppTradeOrderSettlementRespVO {
 
-    @Schema(description = "交易类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1") // 对应 TradeOrderTypeEnum 枚举
+    @Schema(description = "交易类型，参见 TradeOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "购物项数组", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Item> items;
 
-    @Schema(description = "优惠劵数组", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "优惠券数组", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Coupon> coupons; // 可用 + 不可用
 
     @Schema(description = "费用", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -92,7 +92,7 @@ public class AppTradeOrderSettlementRespVO {
         @Schema(description = "运费金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
         private Integer deliveryPrice;
 
-        @Schema(description = "优惠劵减免金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
+        @Schema(description = "优惠券减免金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
         private Integer couponPrice;
 
         @Schema(description = "积分抵扣的金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
@@ -132,14 +132,14 @@ public class AppTradeOrderSettlementRespVO {
 
     }
 
-    @Schema(description = "优惠劵信息")
+    @Schema(description = "优惠券信息")
     @Data
     public static class Coupon {
 
-        @Schema(description = "优惠劵编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "优惠券编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Long id;
 
-        @Schema(description = "优惠劵名", requiredMode = Schema.RequiredMode.REQUIRED, example = "春节送送送")
+        @Schema(description = "优惠券名", requiredMode = Schema.RequiredMode.REQUIRED, example = "春节送送送")
         private String name;
 
         @Schema(description = "是否设置满多少金额可用", requiredMode = Schema.RequiredMode.REQUIRED, example = "100") // 单位：分；0 - 不限制
@@ -151,7 +151,7 @@ public class AppTradeOrderSettlementRespVO {
         @Schema(description = "固定日期 - 生效结束时间")
         private LocalDateTime validEndTime;
 
-        @Schema(description = "优惠类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "优惠类型，参见 PromotionDiscountTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer discountType;
 
         @Schema(description = "折扣百分比", example = "80") //  例如说，80% 为 80
@@ -166,7 +166,7 @@ public class AppTradeOrderSettlementRespVO {
         @Schema(description = "是否可用", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
         private Boolean match;
 
-        @Schema(description = "不可用原因", example = "优惠劵已过期")
+        @Schema(description = "不可用原因", example = "优惠券已过期")
         private String mismatchReason;
 
     }

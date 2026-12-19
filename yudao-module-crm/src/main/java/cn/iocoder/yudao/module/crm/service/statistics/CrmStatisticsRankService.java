@@ -14,7 +14,7 @@ import java.util.List;
 public interface CrmStatisticsRankService {
 
     /**
-     * 获得合同金额排行榜
+     * 查询合同金额排行榜
      *
      * @param rankReqVO 排行参数
      * @return 合同金额排行榜
@@ -22,7 +22,7 @@ public interface CrmStatisticsRankService {
     List<CrmStatisticsRankRespVO> getContractPriceRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 获得回款金额排行榜
+     * 查询回款金额排行榜
      *
      * @param rankReqVO 排行参数
      * @return 回款金额排行榜
@@ -30,7 +30,7 @@ public interface CrmStatisticsRankService {
     List<CrmStatisticsRankRespVO> getReceivablePriceRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 获得签约合同数量排行榜
+     * 查询签约合同数量排行榜
      *
      * @param rankReqVO 排行参数
      * @return 签约合同数量排行榜
@@ -38,7 +38,7 @@ public interface CrmStatisticsRankService {
     List<CrmStatisticsRankRespVO> getContractCountRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 获得产品销量排行榜
+     * 查询产品销量排行榜
      *
      * @param rankReqVO 排行参数
      * @return 产品销量排行榜
@@ -46,7 +46,7 @@ public interface CrmStatisticsRankService {
     List<CrmStatisticsRankRespVO> getProductSalesRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 获得新增客户数排行榜
+     * 查询新增客户数排行榜
      *
      * @param rankReqVO 排行参数
      * @return 新增客户数排行榜
@@ -54,15 +54,15 @@ public interface CrmStatisticsRankService {
     List<CrmStatisticsRankRespVO> getCustomerCountRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 获得联系人数量排行榜
+     * 查询新增联系人数排行榜
      *
      * @param rankReqVO 排行参数
-     * @return 联系人数量排行榜
+     * @return 新增联系人数排行榜
      */
-    List<CrmStatisticsRankRespVO> getContactsCountRank(CrmStatisticsRankReqVO rankReqVO);
+    List<CrmStatisticsRankRespVO> getContactCountRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 获得跟进次数排行榜
+     * 查询跟进次数排行榜
      *
      * @param rankReqVO 排行参数
      * @return 跟进次数排行榜
@@ -70,7 +70,7 @@ public interface CrmStatisticsRankService {
     List<CrmStatisticsRankRespVO> getFollowCountRank(CrmStatisticsRankReqVO rankReqVO);
 
     /**
-     * 获得跟进客户数排行榜
+     * 查询跟进客户数排行榜
      *
      * @param rankReqVO 排行参数
      * @return 跟进客户数排行榜

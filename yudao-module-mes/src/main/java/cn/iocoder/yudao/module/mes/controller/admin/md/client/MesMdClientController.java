@@ -44,7 +44,7 @@ public class MesMdClientController {
     private MesMdClientService clientService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建客户")
+    @Operation(summary = "新增客户")
     @PreAuthorize("@ss.hasPermission('mes:md-client:create')")
     public CommonResult<Long> createClient(@Valid @RequestBody MesMdClientSaveReqVO createReqVO) {
         return success(clientService.createClient(createReqVO));
@@ -68,7 +68,7 @@ public class MesMdClientController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得客户")
+    @Operation(summary = "查询客户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:md-client:query')")
     public CommonResult<MesMdClientRespVO> getClient(@RequestParam("id") Long id) {
@@ -77,7 +77,7 @@ public class MesMdClientController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得客户分页")
+    @Operation(summary = "查询客户分页")
     @PreAuthorize("@ss.hasPermission('mes:md-client:query')")
     public CommonResult<PageResult<MesMdClientRespVO>> getClientPage(@Valid MesMdClientPageReqVO pageReqVO) {
         PageResult<MesMdClientDO> pageResult = clientService.getClientPage(pageReqVO);
@@ -98,7 +98,7 @@ public class MesMdClientController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得客户导入模板")
+    @Operation(summary = "下载客户导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导出 demo
         List<MesMdClientImportExcelVO> list = Collections.singletonList(

@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.pms.dal.dataobject.pm.project.PmsProjectTemplateD
 public interface PmsProjectTemplateService {
 
     /**
-     * 创建项目模板
+     * 新增项目模板
      *
      * @param createReqVO 创建信息
      * @return 模板编号
@@ -35,7 +35,7 @@ public interface PmsProjectTemplateService {
     void deleteProjectTemplate(Long id);
 
     /**
-     * 获得项目模板
+     * 查询项目模板
      *
      * @param id 模板编号
      * @return 项目模板
@@ -43,7 +43,7 @@ public interface PmsProjectTemplateService {
     PmsProjectTemplateDO getProjectTemplate(Long id);
 
     /**
-     * 获得项目模板分页
+     * 查询项目模板分页
      *
      * @param pageReqVO 分页查询
      * @return 项目模板分页

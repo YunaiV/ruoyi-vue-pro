@@ -40,7 +40,7 @@ public class FmsCurrencyController {
     private FmsCurrencyService currencyService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建币别")
+    @Operation(summary = "新增币别")
     @PreAuthorize("@ss.hasPermission('fms:config:currency:create')")
     public CommonResult<Long> createCurrency(@Valid @RequestBody FmsCurrencySaveReqVO createReqVO) {
         return success(currencyService.createCurrency(createReqVO, getLoginUserId()));
@@ -69,7 +69,7 @@ public class FmsCurrencyController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得币别列表")
+    @Operation(summary = "查询币别列表")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:currency:query')")
     public CommonResult<List<FmsCurrencyRespVO>> getCurrencyList(
@@ -79,7 +79,7 @@ public class FmsCurrencyController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得币别精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询币别精简列表", description = "主要用于前端的下拉选项")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     public CommonResult<List<FmsCurrencyRespVO>> getCurrencySimpleList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {

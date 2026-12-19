@@ -31,13 +31,13 @@ public class SeckillProductDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 秒杀活动 id
+     * 秒杀活动编号
      *
      * 关联 {@link SeckillActivityDO#getId()}
      */
     private Long activityId;
     /**
-     * 秒杀时段 id
+     * 秒杀时段编号数组
      *
      * 关联 {@link SeckillConfigDO#getId()}
      */
@@ -63,7 +63,7 @@ public class SeckillProductDO extends BaseDO {
     /**
      * 秒杀商品状态
      *
-     * 枚举 {@link CommonStatusEnum 对应的类}
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer activityStatus;
     /**

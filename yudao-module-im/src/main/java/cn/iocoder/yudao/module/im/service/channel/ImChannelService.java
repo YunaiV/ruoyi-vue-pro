@@ -30,7 +30,7 @@ public interface ImChannelService {
     List<ImChannelDO> getChannelListByStatus(Integer status);
 
     /**
-     * 按编号批量查询频道
+     * 按编号查询频道列表
      *
      * @param ids 频道编号列表
      * @return 频道列表
@@ -38,7 +38,7 @@ public interface ImChannelService {
     List<ImChannelDO> getChannelList(Collection<Long> ids);
 
     /**
-     * 按编号批量查询频道 Map
+     * 查询指定编号的频道 Map
      *
      * @param ids 频道编号列表
      * @return id -> 频道 Map
@@ -59,7 +59,7 @@ public interface ImChannelService {
     // ==================== 管理后台 ====================
 
     /**
-     * 分页查询频道
+     * 查询频道分页
      *
      * @param reqVO 分页查询条件
      * @return 频道分页
@@ -67,10 +67,10 @@ public interface ImChannelService {
     PageResult<ImChannelDO> getChannelPage(ImChannelPageReqVO reqVO);
 
     /**
-     * 获取频道详情
+     * 查询频道
      *
      * @param id 频道编号
-     * @return 频道 DO
+     * @return 频道
      */
     ImChannelDO getChannel(Long id);
 
@@ -78,19 +78,19 @@ public interface ImChannelService {
      * 新增频道
      *
      * @param reqVO 新增请求
-     * @return 新增频道编号
+     * @return 频道编号
      */
     Long createChannel(@Valid ImChannelSaveReqVO reqVO);
 
     /**
-     * 修改频道
+     * 更新频道
      *
-     * @param reqVO 修改请求
+     * @param reqVO 更新请求
      */
     void updateChannel(@Valid ImChannelSaveReqVO reqVO);
 
     /**
-     * 删除频道；频道下有素材或消息时拒绝
+     * 删除频道；频道下有素材时拒绝
      *
      * @param id 频道编号
      */

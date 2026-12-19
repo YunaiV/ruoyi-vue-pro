@@ -5,8 +5,10 @@
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($subIndex))
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
+## ERP 子表分页只按主表编号查询（后端为 PageParam + 关联字段），所以不生成搜索栏
 <script lang="ts" setup>
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 #if ($table.templateType == 11)## erp
 import { reactive, ref, h, nextTick, watch, onMounted } from 'vue';
@@ -21,7 +23,7 @@ import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { formatDateTime } from '@vben/utils';
 
 #if ($table.templateType == 11)## erp
-import { useVbenModal } from '@vben/common-ui';
+import { confirm, useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue';
 import { message, Button, Card, Pagination } from 'ant-design-vue';
@@ -32,85 +34,21 @@ import { Card } from 'ant-design-vue';
 #end
 
 #if ($table.templateType == 11)## erp
-import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${table.moduleName}/${table.businessName}';
+import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${frontModuleName}/${frontBusinessName}';
 #if ($deleteBatchEnable)
 import { isEmpty } from '@vben/utils';
 #end
 #else
 #if ($subTable.subJoinMany)## 一对多
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #end
 
 const props = defineProps<{
-  ${subJoinColumn.javaField}?: number // ${subJoinColumn.columnComment}（主表的关联字段）
+  ${subJoinColumn.javaField}?: ${subJoinTsType} // ${subJoinColumn.columnComment}（主表的关联字段）
 }>()
-
-#if ($table.templateType == 11)## erp
-const [FormModal, formModalApi] = useVbenModal({
-  connectedComponent: ${subSimpleClassName}Form,
-  destroyOnClose: true,
-});
-
-/** 新增或编辑${subTable.classComment} */
-function handleForm(id?: number) {
-  if (!props.${subJoinColumn.javaField}){
-    message.warning("请先选择一个${table.classComment}!")
-    return
-  }
-  formModalApi.setData({ id, ${subJoinColumn.javaField}: props.${subJoinColumn.javaField} }).open();
-}
-
-/** 删除${subTable.classComment} */
-async function handleDelete(row: ${subSimpleClassName}) {
-  const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deleting', [row.id]),
-    duration: 0,
-  });
-  try {
-    // 发起删除
-    await delete${subSimpleClassName}(row.id!);
-    message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
-    // 刷新子表
-    await handleRefresh();
-  } finally {
-    hideLoading();
-  }
-}
-
-#if ($deleteBatchEnable)
-/** 批量删除${subTable.classComment} */
-async function handleDeleteBatch() {
-  const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deleting'),
-    duration: 0,
-  });
-  try {
-    // 发起批量删除
-    await delete${subSimpleClassName}List(checkedIds.value);
-    checkedIds.value = [];
-    message.success($t('ui.actionMessage.deleteSuccess'));
-    // 刷新子表
-    await handleRefresh();
-  } finally {
-    hideLoading();
-  }
-}
-
-const checkedIds = ref<number[]>([]); // 勾选的${subTable.classComment}编号
-
-/** 记录勾选的${subTable.classComment}编号 */
-function handleRowCheckboxChange({
-  records,
-}: {
-  records: ${subSimpleClassName}[];
-}) {
-  checkedIds.value = records.map((item) => item.id!);
-}
-#end
-#end
 
 const loading = ref(true) // 列表的加载中
 const list = ref<${subSimpleClassName}[]>([]) // 列表的数据
@@ -156,12 +94,81 @@ async function handleRefresh() {
   }
 }
 
+#if ($table.templateType == 11)## erp
+const [FormModal, formModalApi] = useVbenModal({
+  connectedComponent: ${subSimpleClassName}Form,
+  destroyOnClose: true,
+});
+
+/** 新增或编辑${subTable.classComment} */
+function handleForm(id?: number) {
+  if (!props.${subJoinColumn.javaField}){
+    message.warning("请先选择一个${table.classComment}!")
+    return
+  }
+  formModalApi.setData({ id, ${subJoinColumn.javaField}: props.${subJoinColumn.javaField} }).open();
+}
+
+/** 删除${subTable.classComment} */
+async function handleDelete(row: ${subSimpleClassName}) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
+  const hideLoading = message.loading({
+    content: $t('ui.actionMessage.deleting', [row.id]),
+    duration: 0,
+  });
+  try {
+    // 发起删除
+    await delete${subSimpleClassName}(row.id!);
+    message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
+    // 刷新子表
+    await handleRefresh();
+  } finally {
+    hideLoading();
+  }
+}
+
+#if ($deleteBatchEnable)
+/** 批量删除${subTable.classComment} */
+async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
+  const hideLoading = message.loading({
+    content: $t('ui.actionMessage.deleting'),
+    duration: 0,
+  });
+  try {
+    // 发起批量删除
+    await delete${subSimpleClassName}List(checkedIds.value);
+    checkedIds.value = [];
+    message.success($t('ui.actionMessage.deleteSuccess'));
+    // 刷新子表
+    await handleRefresh();
+  } finally {
+    hideLoading();
+  }
+}
+
+const checkedIds = ref<number[]>([]); // 勾选的${subTable.classComment}编号
+
+/** 记录勾选的${subTable.classComment}编号 */
+function handleRowCheckboxChange({
+  records,
+}: {
+  records: ${subSimpleClassName}[];
+}) {
+  checkedIds.value = records.map((item) => item.id!);
+}
+#end
+#end
+
 /** 随主表的关联字段加载${subTable.classComment}，主表为空时清空旧数据 */
 watch(
   () => props.${subJoinColumn.javaField},
   async () => {
 #if ($table.templateType == 11 && $deleteBatchEnable)## erp
     checkedIds.value = [];
+#end
+#if ($table.templateType == 11)## erp
+    queryParams.pageNo = 1;
 #end
     await nextTick();
     await handleRefresh()
@@ -173,7 +180,7 @@ watch(
 
 #if ($table.templateType == 11)## erp
 /** 初始化 */
-const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
+const { tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
 }
@@ -193,7 +200,7 @@ onMounted(handleRefresh);
           <template #extra>
             <VbenVxeTableToolbar
                 :ref="setTableToolbarRef"
-                v-model:hidden-search="hiddenSearchBar"
+                :search="false"
             >
               <Button
                   class="ml-2"

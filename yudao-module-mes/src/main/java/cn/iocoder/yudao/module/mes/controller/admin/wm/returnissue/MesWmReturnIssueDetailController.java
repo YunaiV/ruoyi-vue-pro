@@ -54,14 +54,14 @@ public class MesWmReturnIssueDetailController {
     private MesWmWarehouseAreaService areaService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产退料明细")
+    @Operation(summary = "新增生产退料明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:create')")
     public CommonResult<Long> createReturnIssueDetail(@Valid @RequestBody MesWmReturnIssueDetailSaveReqVO createReqVO) {
         return success(issueDetailService.createReturnIssueDetail(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改生产退料明细")
+    @Operation(summary = "更新生产退料明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:update')")
     public CommonResult<Boolean> updateReturnIssueDetail(@Valid @RequestBody MesWmReturnIssueDetailSaveReqVO updateReqVO) {
         issueDetailService.updateReturnIssueDetail(updateReqVO);
@@ -78,7 +78,7 @@ public class MesWmReturnIssueDetailController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产退料明细")
+    @Operation(summary = "查询生产退料明细")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:query')")
     public CommonResult<MesWmReturnIssueDetailRespVO> getReturnIssueDetail(@RequestParam("id") Long id) {
@@ -90,7 +90,7 @@ public class MesWmReturnIssueDetailController {
     }
 
     @GetMapping("/list-by-line")
-    @Operation(summary = "获得生产退料明细列表（按行编号）")
+    @Operation(summary = "查询生产退料明细列表（按行编号）")
     @Parameter(name = "lineId", description = "行编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-issue:query')")
     public CommonResult<List<MesWmReturnIssueDetailRespVO>> getReturnIssueDetailListByLineId(
@@ -99,7 +99,7 @@ public class MesWmReturnIssueDetailController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmReturnIssueDetailRespVO> buildRespVOList(List<MesWmReturnIssueDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

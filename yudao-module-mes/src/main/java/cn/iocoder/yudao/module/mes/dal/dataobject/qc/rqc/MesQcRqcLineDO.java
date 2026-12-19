@@ -11,7 +11,7 @@ import lombok.*;
 import java.math.BigDecimal;
 
 /**
- * MES 退货检验行 DO
+ * MES 退货检验单行 DO
  *
  * @author 芋道源码
  */

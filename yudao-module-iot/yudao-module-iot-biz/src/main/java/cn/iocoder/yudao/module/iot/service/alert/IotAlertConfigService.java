@@ -16,7 +16,7 @@ import java.util.List;
 public interface IotAlertConfigService {
 
     /**
-     * 创建告警配置
+     * 新增告警配置
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface IotAlertConfigService {
     void deleteAlertConfig(Long id);
 
     /**
-     * 获得告警配置
+     * 查询告警配置
      *
      * @param id 编号
      * @return 告警配置
@@ -46,7 +46,7 @@ public interface IotAlertConfigService {
     IotAlertConfigDO getAlertConfig(Long id);
 
     /**
-     * 获得告警配置分页
+     * 查询告警配置分页
      *
      * @param pageReqVO 分页查询
      * @return 告警配置分页
@@ -54,7 +54,7 @@ public interface IotAlertConfigService {
     PageResult<IotAlertConfigDO> getAlertConfigPage(IotAlertConfigPageReqVO pageReqVO);
 
     /**
-     * 获得告警配置列表
+     * 查询指定状态的告警配置列表
      *
      * @param status 状态
      * @return 告警配置列表
@@ -62,9 +62,10 @@ public interface IotAlertConfigService {
     List<IotAlertConfigDO> getAlertConfigListByStatus(Integer status);
 
     /**
-     * 获得告警配置列表
+     * 查询指定场景联动规则、指定状态的告警配置列表
      *
-     * @param sceneRuleId 场景流动规则编号
+     * @param sceneRuleId 场景联动规则编号
+     * @param status 状态
      * @return 告警配置列表
      */
     List<IotAlertConfigDO> getAlertConfigListBySceneRuleIdAndStatus(Long sceneRuleId, Integer status);

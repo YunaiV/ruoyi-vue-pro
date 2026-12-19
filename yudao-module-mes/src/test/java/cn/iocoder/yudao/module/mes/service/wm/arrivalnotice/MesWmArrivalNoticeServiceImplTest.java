@@ -54,8 +54,7 @@ public class MesWmArrivalNoticeServiceImplTest extends BaseDbUnitTest {
         Long lineId = randomLongId();
         Long iqcId = randomLongId();
         BigDecimal qualifiedQuantity = BigDecimal.valueOf(100);
-
-        // mock 行服务方法：所有需检行都已完成（iqcId 不为空）
+        // mock 方法（行服务：所有需检行都已完成，iqcId 不为空）
         MesWmArrivalNoticeLineDO line1 = randomPojo(MesWmArrivalNoticeLineDO.class, o -> {
             o.setNoticeId(noticeId);
             o.setIqcCheckFlag(true);
@@ -71,7 +70,6 @@ public class MesWmArrivalNoticeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         arrivalNoticeService.updateArrivalNoticeWhenIqcFinish(noticeId, lineId, iqcId, qualifiedQuantity);
-
         // 断言：行回写被调用
         verify(arrivalNoticeLineService).updateArrivalNoticeLineWhenIqcFinish(eq(lineId), eq(iqcId), eq(qualifiedQuantity));
         // 断言：主表状态更新为待入库
@@ -91,8 +89,7 @@ public class MesWmArrivalNoticeServiceImplTest extends BaseDbUnitTest {
         Long lineId = randomLongId();
         Long iqcId = randomLongId();
         BigDecimal qualifiedQuantity = BigDecimal.valueOf(50);
-
-        // mock 行服务方法：还有未完成的需检行
+        // mock 方法（行服务：还有未完成的需检行）
         MesWmArrivalNoticeLineDO line1 = randomPojo(MesWmArrivalNoticeLineDO.class, o -> {
             o.setNoticeId(noticeId);
             o.setIqcCheckFlag(true);
@@ -108,7 +105,6 @@ public class MesWmArrivalNoticeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         arrivalNoticeService.updateArrivalNoticeWhenIqcFinish(noticeId, lineId, iqcId, qualifiedQuantity);
-
         // 断言：行回写被调用
         verify(arrivalNoticeLineService).updateArrivalNoticeLineWhenIqcFinish(eq(lineId), eq(iqcId), eq(qualifiedQuantity));
         // 断言：主表状态不变，仍然是待质检

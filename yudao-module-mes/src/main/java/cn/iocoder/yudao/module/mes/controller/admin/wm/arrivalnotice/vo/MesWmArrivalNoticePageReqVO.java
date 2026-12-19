@@ -29,7 +29,7 @@ public class MesWmArrivalNoticePageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] arrivalDate;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesWmArrivalNoticeStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

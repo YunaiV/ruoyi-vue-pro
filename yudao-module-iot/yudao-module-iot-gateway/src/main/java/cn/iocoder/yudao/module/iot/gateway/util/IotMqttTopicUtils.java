@@ -179,6 +179,9 @@ public final class IotMqttTopicUtils {
         return buildTopicByMethod(IotDeviceMessageMethodEnum.RAW_PUSH.getMethod(), productKey, deviceName, false);
     }
 
+    /**
+     * 是否为指定透传方法的主题：按主题中的 productKey、deviceName 重新构建后比对
+     */
     private static boolean isRawTopic(String topic, IotDeviceMessageMethodEnum method) {
         if (StrUtil.isBlank(topic)) {
             return false;

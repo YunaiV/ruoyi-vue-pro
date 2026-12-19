@@ -31,16 +31,16 @@ public class ProductBrandController {
     private ProductBrandService brandService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建品牌")
+    @Operation(summary = "新增品牌")
     @PreAuthorize("@ss.hasPermission('product:brand:create')")
-    public CommonResult<Long> createBrand(@Valid @RequestBody ProductBrandCreateReqVO createReqVO) {
+    public CommonResult<Long> createBrand(@Valid @RequestBody ProductBrandSaveReqVO createReqVO) {
         return success(brandService.createBrand(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新品牌")
     @PreAuthorize("@ss.hasPermission('product:brand:update')")
-    public CommonResult<Boolean> updateBrand(@Valid @RequestBody ProductBrandUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateBrand(@Valid @RequestBody ProductBrandSaveReqVO updateReqVO) {
         brandService.updateBrand(updateReqVO);
         return success(true);
     }
@@ -55,7 +55,7 @@ public class ProductBrandController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得品牌")
+    @Operation(summary = "查询品牌")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('product:brand:query')")
     public CommonResult<ProductBrandRespVO> getBrand(@RequestParam("id") Long id) {
@@ -64,27 +64,26 @@ public class ProductBrandController {
     }
 
     @GetMapping("/list-all-simple")
-    @Operation(summary = "获取品牌精简信息列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询品牌精简列表", description = "主要用于前端的下拉选项")
     public CommonResult<List<ProductBrandSimpleRespVO>> getSimpleBrandList() {
-        // 获取品牌列表，只要开启状态的
+        // 查询品牌列表，只要开启状态的
         List<ProductBrandDO> list = brandService.getBrandListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        // 排序后，返回给前端
         return success(ProductBrandConvert.INSTANCE.convertList1(list));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得品牌分页")
+    @Operation(summary = "查询品牌分页")
     @PreAuthorize("@ss.hasPermission('product:brand:query')")
-    public CommonResult<PageResult<ProductBrandRespVO>> getBrandPage(@Valid ProductBrandPageReqVO pageVO) {
-        PageResult<ProductBrandDO> pageResult = brandService.getBrandPage(pageVO);
+    public CommonResult<PageResult<ProductBrandRespVO>> getBrandPage(@Valid ProductBrandPageReqVO pageReqVO) {
+        PageResult<ProductBrandDO> pageResult = brandService.getBrandPage(pageReqVO);
         return success(ProductBrandConvert.INSTANCE.convertPage(pageResult));
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得品牌列表")
+    @Operation(summary = "查询品牌列表")
     @PreAuthorize("@ss.hasPermission('product:brand:query')")
-    public CommonResult<List<ProductBrandRespVO>> getBrandList(@Valid ProductBrandListReqVO listVO) {
-        List<ProductBrandDO> list = brandService.getBrandList(listVO);
+    public CommonResult<List<ProductBrandRespVO>> getBrandList(@Valid ProductBrandListReqVO listReqVO) {
+        List<ProductBrandDO> list = brandService.getBrandList(listReqVO);
         list.sort(Comparator.comparing(ProductBrandDO::getSort));
         return success(ProductBrandConvert.INSTANCE.convertList(list));
     }

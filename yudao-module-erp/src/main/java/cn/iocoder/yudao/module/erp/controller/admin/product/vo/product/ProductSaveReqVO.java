@@ -30,7 +30,7 @@ public class ProductSaveReqVO {
     @NotNull(message = "单位编号不能为空")
     private Long unitId;
 
-    @Schema(description = "产品状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "产品状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "产品状态不能为空")
     private Integer status;
 

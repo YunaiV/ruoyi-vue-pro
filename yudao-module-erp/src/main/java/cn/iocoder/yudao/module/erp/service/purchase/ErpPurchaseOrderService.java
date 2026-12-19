@@ -20,7 +20,7 @@ import java.util.Map;
 public interface ErpPurchaseOrderService {
 
     /**
-     * 创建采购订单
+     * 新增采购订单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -66,7 +66,7 @@ public interface ErpPurchaseOrderService {
     void deletePurchaseOrderList(List<Long> ids);
 
     /**
-     * 获得采购订单
+     * 查询采购订单
      *
      * @param id 编号
      * @return 采购订单
@@ -82,17 +82,15 @@ public interface ErpPurchaseOrderService {
     ErpPurchaseOrderDO validatePurchaseOrder(Long id);
 
     /**
-     * 获得采购订单分页
+     * 查询采购订单分页
      *
      * @param pageReqVO 分页查询
      * @return 采购订单分页
      */
     PageResult<ErpPurchaseOrderDO> getPurchaseOrderPage(ErpPurchaseOrderPageReqVO pageReqVO);
 
-    // ==================== 采购订单项 ====================
-
     /**
-     * 获得采购订单项列表
+     * 查询指定采购订单的采购订单项列表
      *
      * @param orderId 采购订单编号
      * @return 采购订单项列表
@@ -100,15 +98,15 @@ public interface ErpPurchaseOrderService {
     List<ErpPurchaseOrderItemDO> getPurchaseOrderItemListByOrderId(Long orderId);
 
     /**
-     * 获得采购订单项 List
+     * 批量查询指定采购订单的采购订单项列表
      *
      * @param orderIds 采购订单编号数组
-     * @return 采购订单项 List
+     * @return 采购订单项列表
      */
     List<ErpPurchaseOrderItemDO> getPurchaseOrderItemListByOrderIds(Collection<Long> orderIds);
 
     /**
-     * 获得引用指定产品的采购订单项数量
+     * 查询引用指定产品的采购订单项数量
      *
      * @param productId 产品编号
      * @return 数量

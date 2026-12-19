@@ -12,7 +12,7 @@ import cn.iocoder.yudao.module.member.dal.dataobject.level.MemberLevelRecordDO;
 public interface MemberLevelRecordService {
 
     /**
-     * 获得会员等级记录
+     * 查询会员等级记录
      *
      * @param id 编号
      * @return 会员等级记录
@@ -20,7 +20,7 @@ public interface MemberLevelRecordService {
     MemberLevelRecordDO getLevelRecord(Long id);
 
     /**
-     * 获得会员等级记录分页
+     * 查询会员等级记录分页
      *
      * @param pageReqVO 分页查询
      * @return 会员等级记录分页

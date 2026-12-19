@@ -36,7 +36,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 public class ErpProductCategoryServiceImpl implements ErpProductCategoryService {
 
     @Resource
-    private ErpProductCategoryMapper productCategoryMapper;
+    private ErpProductCategoryMapper erpProductCategoryMapper;
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -51,7 +51,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
 
         // 插入
         ErpProductCategoryDO category = BeanUtils.toBean(createReqVO, ErpProductCategoryDO.class);
-        productCategoryMapper.insert(category);
+        erpProductCategoryMapper.insert(category);
         // 返回
         return category.getId();
     }
@@ -67,7 +67,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
 
         // 更新
         ErpProductCategoryDO updateObj = BeanUtils.toBean(updateReqVO, ErpProductCategoryDO.class);
-        productCategoryMapper.updateById(updateObj);
+        erpProductCategoryMapper.updateById(updateObj);
     }
 
     @Override
@@ -75,7 +75,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
         // 1.1 校验存在
         validateProductCategoryExists(id);
         // 1.2 校验是否有子产品分类
-        if (productCategoryMapper.selectCountByParentId(id) > 0) {
+        if (erpProductCategoryMapper.selectCountByParentId(id) > 0) {
             throw exception(PRODUCT_CATEGORY_EXITS_CHILDREN);
         }
         // 1.3 校验是否有产品
@@ -83,11 +83,16 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
             throw exception(PRODUCT_CATEGORY_EXITS_PRODUCT);
         }
         // 2. 删除
-        productCategoryMapper.deleteById(id);
+        erpProductCategoryMapper.deleteById(id);
     }
 
+    /**
+     * 校验产品分类存在
+     *
+     * @param id 编号
+     */
     private void validateProductCategoryExists(Long id) {
-        if (productCategoryMapper.selectById(id) == null) {
+        if (erpProductCategoryMapper.selectById(id) == null) {
             throw exception(PRODUCT_CATEGORY_NOT_EXISTS);
         }
     }
@@ -107,7 +112,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
             throw exception(PRODUCT_CATEGORY_PARENT_ERROR);
         }
         // 2. 父产品分类不存在
-        ErpProductCategoryDO parentCategory = productCategoryMapper.selectById(parentId);
+        ErpProductCategoryDO parentCategory = erpProductCategoryMapper.selectById(parentId);
         if (parentCategory == null) {
             throw exception(PRODUCT_CATEGORY_PARENT_NOT_EXITS);
         }
@@ -125,7 +130,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
             if (parentId == null || ErpProductCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
                 break;
             }
-            parentCategory = productCategoryMapper.selectById(parentId);
+            parentCategory = erpProductCategoryMapper.selectById(parentId);
             if (parentCategory == null) {
                 break;
             }
@@ -140,7 +145,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
      * @param name 分类名称
      */
     private void validateProductCategoryNameUnique(Long id, Long parentId, String name) {
-        ErpProductCategoryDO productCategory = productCategoryMapper.selectByParentIdAndName(parentId, name);
+        ErpProductCategoryDO productCategory = erpProductCategoryMapper.selectByParentIdAndName(parentId, name);
         if (productCategory == null) {
             return;
         }
@@ -155,27 +160,27 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
 
     @Override
     public ErpProductCategoryDO getProductCategory(Long id) {
-        return productCategoryMapper.selectById(id);
+        return erpProductCategoryMapper.selectById(id);
     }
 
     @Override
     public List<ErpProductCategoryDO> getProductCategoryList(ErpProductCategoryListReqVO listReqVO) {
-        return productCategoryMapper.selectList(listReqVO);
+        return erpProductCategoryMapper.selectList(listReqVO);
     }
 
     @Override
     public List<ErpProductCategoryDO> getProductCategoryList(Collection<Long> ids) {
-        return productCategoryMapper.selectByIds(ids);
+        return erpProductCategoryMapper.selectByIds(ids);
     }
 
     @Override
     public ErpProductCategoryDO getProductCategoryByCode(String code) {
-        return productCategoryMapper.selectByCode(code);
+        return erpProductCategoryMapper.selectByCode(code);
     }
 
     @Override
     public List<ErpProductCategoryDO> getProductCategoryListByName(String name) {
-        return productCategoryMapper.selectListByName(name);
+        return erpProductCategoryMapper.selectListByName(name);
     }
 
     @Override
@@ -209,7 +214,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
                 }
                 Long parentId = ErpProductCategoryDO.PARENT_ID_ROOT;
                 if (StrUtil.isNotBlank(parentCode)) {
-                    ErpProductCategoryDO parentCategory = productCategoryMapper.selectByCode(parentCode);
+                    ErpProductCategoryDO parentCategory = erpProductCategoryMapper.selectByCode(parentCode);
                     if (parentCategory == null) {
                         respVO.getFailureNames().put(key, "父分类编码[" + parentCode + "]不存在");
                         continue;
@@ -225,8 +230,8 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
                 saveReqVO.setCode(code);
                 saveReqVO.setParentId(parentId);
                 // 3.3 按分类编码判断创建 or 更新，并校验同一父分类下名称唯一
-                ErpProductCategoryDO existCategory = productCategoryMapper.selectByCode(code);
-                ErpProductCategoryDO sameNameCategory = productCategoryMapper.selectByParentIdAndName(parentId, name);
+                ErpProductCategoryDO existCategory = erpProductCategoryMapper.selectByCode(code);
+                ErpProductCategoryDO sameNameCategory = erpProductCategoryMapper.selectByParentIdAndName(parentId, name);
                 if (sameNameCategory != null
                         && (existCategory == null || ObjUtil.notEqual(sameNameCategory.getId(), existCategory.getId()))) {
                     respVO.getFailureNames().put(key, "分类名称[" + name + "]已存在");

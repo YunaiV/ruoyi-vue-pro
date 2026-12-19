@@ -96,17 +96,16 @@
         <bouncycastle.version>1.87</bouncycastle.version>
         <alipay-sdk-java.version>4.40.1067.ALL</alipay-sdk-java.version>
         <!-- AI 相关 -->
-        <spring-ai.version>2.1.1-jdk25-preview-20261206</spring-ai.version>
-        <spring-ai-alibaba.version>1.1.2.2-jdk25-20261119</spring-ai-alibaba.version>
-        <yudao-spring-ai-agent-utils.version>0.14.0-20261123</yudao-spring-ai-agent-utils.version>
-        <langgraph4j.version>1.9.10-jdk17-20261128</langgraph4j.version>
-        <langchain4j.version>1.25.0-preview-20261202</langchain4j.version>
-        <langchain4j-official.version>1.25.0</langchain4j-official.version>
+        <spring-ai.version>2.1.2-jdk25-preview-20261218</spring-ai.version>
+        <spring-ai-alibaba.version>2.1.0.2-jdk25-preview-20261218</spring-ai-alibaba.version>
+        <spring-ai-agent-utils.version>0.14.0-20261123</spring-ai-agent-utils.version>
+        <langgraph4j.version>1.9.14-jdk17-20261218</langgraph4j.version>
+        <langchain4j.version>1.26.0-preview-20261219</langchain4j.version>
+        <agentscope.version>2.1.0-preview-20261218</agentscope.version>
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
         <a2a-java-sdk.version>1.5.1.Final</a2a-java-sdk.version>
         <jgit.version>7.6.0.202603022253-r</jgit.version>
         <nacos-client.version>3.3.0</nacos-client.version>
-        <agentscope.version>2.1.0-preview-20261202</agentscope.version>
         <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.221</volc-sdk.version>
@@ -886,7 +885,7 @@
             <dependency>
                 <groupId>cn.iocoder.spring-ai</groupId>
                 <artifactId>yudao-spring-ai-agent-utils-bom</artifactId>
-                <version>${yudao-spring-ai-agent-utils.version}</version>
+                <version>${spring-ai-agent-utils.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -916,21 +915,6 @@
                 <version>${langchain4j.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>dev.langchain4j</groupId>
-                <artifactId>langchain4j-anthropic</artifactId> <!-- LangChain4j 官方 Anthropic 模块，使用时排除官方 core -->
-                <version>${langchain4j-official.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>dev.langchain4j</groupId>
-                <artifactId>langchain4j-google-ai-gemini</artifactId> <!-- LangChain4j 官方 Gemini 模块，使用时排除官方 core -->
-                <version>${langchain4j-official.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>dev.langchain4j</groupId>
-                <artifactId>langchain4j-ollama</artifactId> <!-- LangChain4j 官方 Ollama 模块，使用时排除官方 core -->
-                <version>${langchain4j-official.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.modelcontextprotocol.sdk</groupId>

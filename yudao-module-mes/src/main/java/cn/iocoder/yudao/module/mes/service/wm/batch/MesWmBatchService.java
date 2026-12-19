@@ -8,14 +8,14 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.batch.MesWmBatchDO;
 import java.util.List;
 
 /**
- * 批次管理 Service 接口
+ * MES 批次管理 Service 接口
  *
  * @author 芋道源码
  */
 public interface MesWmBatchService {
 
     /**
-     * 获得批次分页
+     * 查询批次分页
      *
      * @param pageReqVO 分页查询
      * @return 批次分页
@@ -23,7 +23,7 @@ public interface MesWmBatchService {
     PageResult<MesWmBatchDO> getBatchPage(MesWmBatchPageReqVO pageReqVO);
 
     /**
-     * 获得批次
+     * 查询批次
      *
      * @param id 批次编号
      * @return 批次记录
@@ -31,7 +31,7 @@ public interface MesWmBatchService {
     MesWmBatchDO getBatch(Long id);
 
     /**
-     * 根据批次号获得批次
+     * 按批次号查询批次
      *
      * @param code 批次号
      * @return 批次记录
@@ -89,7 +89,7 @@ public interface MesWmBatchService {
     MesWmBatchDO validateBatchExists(Long batchId, Long itemId, Long clientId, Long vendorId);
 
     /**
-     * 获取指定工具的批次数量
+     * 查询指定工具的批次数量
      *
      * @param toolId 工具编号
      * @return 批次数量

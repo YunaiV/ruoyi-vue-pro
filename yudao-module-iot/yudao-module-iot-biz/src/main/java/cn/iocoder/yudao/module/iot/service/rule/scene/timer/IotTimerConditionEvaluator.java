@@ -172,7 +172,7 @@ public class IotTimerConditionEvaluator {
             log.debug("[evaluateCurrentTimeCondition][无效的操作符: {}]", condition.getOperator());
             return false;
         }
-        if (IotSceneRuleTimeHelper.isTimeOperator(operatorEnum)) {
+        if (IotSceneRuleTimeHelper.isNotTimeOperator(operatorEnum)) {
             log.debug("[evaluateCurrentTimeCondition][不支持的时间操作符: {}]", condition.getOperator());
             return false;
         }

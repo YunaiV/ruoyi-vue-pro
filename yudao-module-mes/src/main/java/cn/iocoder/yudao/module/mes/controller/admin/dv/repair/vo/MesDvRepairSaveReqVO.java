@@ -36,7 +36,7 @@ public class MesDvRepairSaveReqVO {
     @Schema(description = "验收日期")
     private LocalDateTime confirmDate;
 
-    @Schema(description = "维修结果", example = "1")
+    @Schema(description = "维修结果，参见 MesDvRepairResultEnum 枚举", example = "1")
     private Integer result;
 
     @Schema(description = "维修人用户编号", example = "1")

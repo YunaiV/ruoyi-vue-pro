@@ -20,7 +20,7 @@ public class MesWmReturnIssuePageReqVO extends PageParam {
     @Schema(description = "生产工单 ID", example = "1")
     private Long workOrderId;
 
-    @Schema(description = "退料类型", example = "1")
+    @Schema(description = "退料类型，参见 MesWmReturnIssueTypeEnum 枚举", example = "1")
     private Integer type;
 
 }

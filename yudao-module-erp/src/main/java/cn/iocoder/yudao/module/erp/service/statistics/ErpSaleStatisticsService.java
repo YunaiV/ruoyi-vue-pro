@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 public interface ErpSaleStatisticsService {
 
     /**
-     * 获得销售金额
+     * 查询销售金额
      *
      * 计算逻辑：销售出库的金额 - 销售退货的金额
      *

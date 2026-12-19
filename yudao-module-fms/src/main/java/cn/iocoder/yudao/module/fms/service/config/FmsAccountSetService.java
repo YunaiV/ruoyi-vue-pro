@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface FmsAccountSetService {
 
     /**
-     * 创建账套
+     * 新增账套
      *
      * @param createReqVO 创建信息
      * @param userId 当前用户编号
@@ -52,7 +52,7 @@ public interface FmsAccountSetService {
     void initializeAccountSet(FmsAccountSetInitializeReqVO initializeReqVO, Long userId);
 
     /**
-     * 获得账套
+     * 查询账套
      *
      * @param id 账套编号
      * @return 账套
@@ -102,7 +102,7 @@ public interface FmsAccountSetService {
     void lockAccountSet(Long accountSetId);
 
     /**
-     * 获得指定账套列表
+     * 按编号查询账套列表
      *
      * @param ids 账套编号数组
      * @return 账套列表
@@ -110,7 +110,7 @@ public interface FmsAccountSetService {
     List<FmsAccountSetDO> getAccountSetList(Collection<Long> ids);
 
     /**
-     * 获得指定账套 Map
+     * 按编号查询账套 Map
      *
      * @param ids 账套编号数组
      * @return 账套 Map

@@ -5,7 +5,7 @@ import type { StudentContact } from '#/api/infra/demo';
 import { ref } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { Plus } from '@vben/icons';
 
 import {
@@ -153,7 +153,7 @@ defineExpose({ getData, load, validate });
                   <template #default="{row}">
                     <ElSelect v-model="row.sex" placeholder="请选择性别">
                           <ElOption
-                              v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                              v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                               :key="dict.value"
                               :value="dict.value"
                               :label="dict.label"
@@ -165,7 +165,7 @@ defineExpose({ getData, load, validate });
                   <template #default="{row}">
                     <ElRadioGroup v-model="row.enabled">
                           <ElRadio
-                              v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                              v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                               :key="String(dict.value)"
                               :value="dict.value"
                           >

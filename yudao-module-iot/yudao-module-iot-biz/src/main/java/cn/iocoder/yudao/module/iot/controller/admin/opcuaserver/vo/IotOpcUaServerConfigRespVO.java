@@ -27,7 +27,7 @@ public class IotOpcUaServerConfigRespVO {
     @Schema(description = "每个会话的最大 MonitoredItem 数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1000")
     private Integer maxMonitoredItemsPerSession;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class AppCombinationRecordPageReqVO extends PageParam {
 
-    @Schema(description = "拼团状态", example = "1")
+    @Schema(description = "拼团状态，参见 CombinationRecordStatusEnum 枚举", example = "1")
     @InEnum(value = CombinationRecordStatusEnum.class, message = "拼团状态必须是 {value}")
     private Integer status;
 

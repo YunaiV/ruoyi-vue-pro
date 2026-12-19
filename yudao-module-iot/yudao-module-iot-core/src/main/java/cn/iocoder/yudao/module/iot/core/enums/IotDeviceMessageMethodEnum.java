@@ -91,10 +91,17 @@ public enum IotDeviceMessageMethodEnum implements ArrayValuable<String> {
             RAW_POST.getMethod() // 透传原始消息（未解析为业务消息）只记日志
     );
 
+    /**
+     * 方法
+     */
     private final String method;
-
+    /**
+     * 名称
+     */
     private final String name;
-
+    /**
+     * 是否上行：true 为设备上报给平台，false 为平台下发给设备
+     */
     private final Boolean upstream;
 
     @Override

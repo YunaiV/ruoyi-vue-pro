@@ -63,7 +63,7 @@ public class FmsAuxiliaryItemController {
     private FmsAuxiliaryTypeService auxiliaryTypeService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建辅助核算项目")
+    @Operation(summary = "新增辅助核算项目")
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:create')")
     public CommonResult<Long> createAuxiliaryItem(@Valid @RequestBody FmsAuxiliaryItemSaveReqVO createReqVO) {
         return success(auxiliaryItemService.createAuxiliaryItem(createReqVO, getLoginUserId()));
@@ -79,7 +79,7 @@ public class FmsAuxiliaryItemController {
     }
 
     @DeleteMapping("/delete-list")
-    @Operation(summary = "删除辅助核算项目")
+    @Operation(summary = "批量删除辅助核算项目")
     @Parameters({
             @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024"),
             @Parameter(name = "ids", description = "辅助核算项目编号数组", required = true, example = "[1024]")
@@ -103,7 +103,7 @@ public class FmsAuxiliaryItemController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得辅助核算项目")
+    @Operation(summary = "查询辅助核算项目")
     @Parameters({
             @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024"),
             @Parameter(name = "id", description = "辅助核算项目编号", required = true, example = "1024")
@@ -116,7 +116,7 @@ public class FmsAuxiliaryItemController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得辅助核算项目分页")
+    @Operation(summary = "查询辅助核算项目分页")
     @PreAuthorize("@ss.hasAnyPermissions('fms:config:auxiliary:query', 'fms:voucher:create', "
             + "'fms:voucher:update')")
     public CommonResult<PageResult<FmsAuxiliaryItemRespVO>> getAuxiliaryItemPage(
@@ -127,7 +127,7 @@ public class FmsAuxiliaryItemController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得辅助核算项目精简列表", description = "只包含启用的项目，主要用于前端下拉选项")
+    @Operation(summary = "查询辅助核算项目精简列表", description = "只包含启用的项目，主要用于前端下拉选项")
     @Parameters({
             @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024"),
             @Parameter(name = "auxiliaryTypeId", description = "辅助核算类别编号", required = true,
@@ -144,7 +144,7 @@ public class FmsAuxiliaryItemController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出辅助核算项目")
+    @Operation(summary = "导出辅助核算项目 Excel")
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
     public void exportAuxiliaryItemExcel(
@@ -160,7 +160,7 @@ public class FmsAuxiliaryItemController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得辅助核算项目导入模板")
+    @Operation(summary = "下载辅助核算项目导入模板")
     @Parameter(name = "type", description = "辅助核算类别类型", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)

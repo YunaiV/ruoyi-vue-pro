@@ -15,11 +15,12 @@ public class ImSensitiveWordRespVO {
     @Schema(description = "敏感词", requiredMode = Schema.RequiredMode.REQUIRED, example = "敏感词内容")
     private String word;
 
-    @Schema(description = "状态，参见 CommonStatusEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
-    @Schema(description = "创建人")
+    @Schema(description = "创建人", example = "1")
     private String creator;
+
     @Schema(description = "创建人昵称", example = "张三")
     private String creatorName;
 

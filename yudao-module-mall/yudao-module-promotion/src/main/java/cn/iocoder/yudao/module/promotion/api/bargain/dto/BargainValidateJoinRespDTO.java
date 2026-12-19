@@ -18,7 +18,7 @@ public class BargainValidateJoinRespDTO {
     private String name;
 
     /**
-     * 砍价金额
+     * 砍价金额，单位：分
      */
     private Integer bargainPrice;
 

@@ -22,7 +22,7 @@ public interface PmsKnowledgeViewRecordService {
     void createViewRecord(Long libraryId, Integer type, Long entityId, Long userId);
 
     /**
-     * 获得最近浏览列表
+     * 查询最近浏览列表
      *
      * @param libraryId 知识库编号，为空时查询全部可读知识库
      * @param userId 用户编号

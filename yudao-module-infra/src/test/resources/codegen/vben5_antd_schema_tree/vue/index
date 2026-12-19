@@ -6,7 +6,7 @@ import type { InfraCategoryRespVO } from '#/api/infra/demo';
 import { ref } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
-import { downloadFileFromBlobPart } from '@vben/utils';
+import { download } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
@@ -57,7 +57,7 @@ async function handleDelete(row: InfraCategoryRespVO) {
 /** 导出分类 */
 async function handleExport() {
   const data = await exportCategory(await gridApi.formApi.getValues());
-  downloadFileFromBlobPart({ fileName: '分类.xls', source: data });
+  download.excel(data, '分类.xls');
 }
 
 /** 展开或折叠全部分类 */

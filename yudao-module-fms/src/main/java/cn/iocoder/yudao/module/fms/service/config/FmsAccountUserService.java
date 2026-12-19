@@ -13,7 +13,7 @@ import java.util.List;
 public interface FmsAccountUserService {
 
     /**
-     * 创建账套主管关系
+     * 新增账套主管关系
      *
      * @param accountSetId 账套编号
      * @param userId 用户编号
@@ -21,7 +21,7 @@ public interface FmsAccountUserService {
     void createAccountOwner(Long accountSetId, Long userId);
 
     /**
-     * 获得当前用户的账套关系列表
+     * 查询用户的账套关系列表
      *
      * @param userId 用户编号
      * @return 账套关系列表
@@ -29,7 +29,7 @@ public interface FmsAccountUserService {
     List<FmsAccountUserDO> getAccountUserListByUserId(Long userId);
 
     /**
-     * 获得账套用户关系
+     * 查询账套用户关系
      *
      * @param accountSetId 账套编号
      * @param userId 用户编号
@@ -38,7 +38,7 @@ public interface FmsAccountUserService {
     FmsAccountUserDO getAccountUser(Long accountSetId, Long userId);
 
     /**
-     * 设置当前用户的默认账套
+     * 更新当前用户的默认账套
      *
      * @param accountSetId 账套编号
      * @param userId 用户编号
@@ -46,7 +46,7 @@ public interface FmsAccountUserService {
     void updateAccountSetDefaultStatus(Long accountSetId, Long userId);
 
     /**
-     * 获得账套成员列表
+     * 查询账套成员列表
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号

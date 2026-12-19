@@ -23,7 +23,7 @@ public class ErpPurchaseReturnRespVO {
     @ExcelProperty("退货单编号")
     private String no;
 
-    @Schema(description = "退货状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "退货状态，参见 ErpAuditStatus 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty("退货状态")
     private Integer status;
 

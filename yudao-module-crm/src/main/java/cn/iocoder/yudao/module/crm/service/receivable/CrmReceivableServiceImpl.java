@@ -87,7 +87,7 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         // 1.2 校验关联数据存在
         validateRelationDataExists(createReqVO);
         // 1.3 生成回款编号
-        String no = noRedisDAO.generate(CrmNoRedisDAO.RECEIVABLE_PREFIX);
+        String no = noRedisDAO.generate(CrmNoRedisDAO.RECEIVABLE_NO_PREFIX);
         if (receivableMapper.selectByNo(no) != null) {
             throw exception(RECEIVABLE_NO_EXISTS);
         }
@@ -118,10 +118,10 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
      *
      * 剩余可回款金额 = 合同总金额 - 该合同下审批中、审批通过的回款金额（不包括 reqVO 自身）
      *
-     * @param reqVO 新增/修改请求 VO
+     * @param reqVO 新增/更新请求 VO
      */
     private void validateReceivablePriceExceedsLimit(CrmReceivableSaveReqVO reqVO) {
-        // 1. 计算剩余可退款金额，不包括 reqVO 自身
+        // 1. 计算剩余可回款金额，不包括 reqVO 自身
         CrmContractDO contract = contractService.validateContract(reqVO.getContractId());
         List<CrmReceivableDO> receivables = receivableMapper.selectListByContractIdAndAuditStatuses(reqVO.getContractId(),
                 Arrays.asList(CrmAuditStatusEnum.APPROVE.getStatus(), CrmAuditStatusEnum.PROCESS.getStatus()));
@@ -139,7 +139,7 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
     /**
      * 校验关联的数据都存在，并用合同的客户编号覆盖请求里的客户编号
      *
-     * @param reqVO 新增/修改请求 VO
+     * @param reqVO 新增/更新请求 VO
      */
     private void validateRelationDataExists(CrmReceivableSaveReqVO reqVO) {
         if (reqVO.getOwnerUserId() != null) {

@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 优惠劵模板 Mapper
+ * 优惠券模板 Mapper
  *
  * @author 芋道源码
  */
@@ -42,9 +42,9 @@ public interface CouponTemplateMapper extends BaseMapperX<CouponTemplateDO> {
     }
 
     /**
-     * 原子增减优惠劵模板的领取数量
+     * 原子增减优惠券模板的领取数量
      *
-     * @param id        优惠劵模板编号
+     * @param id        优惠券模板编号
      * @param incrCount 增加的数量；为负数时表示减少
      * @return 影响的行数
      */

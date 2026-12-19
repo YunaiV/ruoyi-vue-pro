@@ -21,13 +21,13 @@ public class IotDeviceOpcUaConfigRespVO {
     @Schema(description = "端点地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "opc.tcp://192.168.1.10:4840")
     private String endpointUrl;
 
-    @Schema(description = "安全策略", requiredMode = Schema.RequiredMode.REQUIRED, example = "Basic256Sha256")
+    @Schema(description = "安全策略，参见 IotOpcUaSecurityPolicyEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "Basic256Sha256")
     private String securityPolicy;
 
-    @Schema(description = "安全模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "SignAndEncrypt")
+    @Schema(description = "安全模式，参见 IotOpcUaSecurityModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "SignAndEncrypt")
     private String securityMode;
 
-    @Schema(description = "认证方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "认证方式，参见 IotOpcUaAuthTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer authType;
 
     @Schema(description = "凭据别名", example = "kep-reader")
@@ -39,7 +39,7 @@ public class IotDeviceOpcUaConfigRespVO {
     @Schema(description = "重试间隔（毫秒）", requiredMode = Schema.RequiredMode.REQUIRED, example = "5000")
     private Integer retryInterval;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

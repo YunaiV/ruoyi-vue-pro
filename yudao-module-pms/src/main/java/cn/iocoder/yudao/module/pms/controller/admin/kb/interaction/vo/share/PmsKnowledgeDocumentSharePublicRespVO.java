@@ -5,7 +5,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "PMS 知识库文档公开分享 Response VO")
+@Schema(description = "管理后台 - PMS 知识库文档公开分享 Response VO")
 @Data
 public class PmsKnowledgeDocumentSharePublicRespVO {
 
@@ -21,7 +21,7 @@ public class PmsKnowledgeDocumentSharePublicRespVO {
     @Schema(description = "文件临时预览地址")
     private String previewUrl;
 
-    @Schema(description = "文档类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "文档类型，参见 PmsKnowledgeDocumentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer type;
 
     @Schema(description = "文件类型", example = "pdf")

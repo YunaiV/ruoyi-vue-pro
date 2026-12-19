@@ -19,7 +19,7 @@ import jakarta.validation.constraints.NotNull;
 public interface BrokerageUserService {
 
     /**
-     * 获得分销用户
+     * 查询分销用户
      *
      * @param id 编号
      * @return 分销用户
@@ -27,7 +27,7 @@ public interface BrokerageUserService {
     BrokerageUserDO getBrokerageUser(Long id);
 
     /**
-     * 获得分销用户分页
+     * 查询分销用户分页
      *
      * @param pageReqVO 分页查询
      * @return 分销用户分页
@@ -35,15 +35,15 @@ public interface BrokerageUserService {
     PageResult<BrokerageUserDO> getBrokerageUserPage(BrokerageUserPageReqVO pageReqVO);
 
     /**
-     * 修改推广员编号
+     * 更新推广员编号
      *
      * @param id         用户编号
      * @param bindUserId 推广员编号
      */
-    void updateBrokerageUserId(Long id, Long bindUserId);
+    void updateBrokerageUserBindUserId(Long id, Long bindUserId);
 
     /**
-     * 修改推广资格
+     * 更新推广资格
      *
      * @param id      用户编号
      * @param enabled 推广资格
@@ -51,7 +51,7 @@ public interface BrokerageUserService {
     void updateBrokerageUserEnabled(Long id, Boolean enabled);
 
     /**
-     * 获得用户的推广人
+     * 查询用户的推广人
      *
      * @param id 用户编号
      * @return 用户的推广人
@@ -103,7 +103,7 @@ public interface BrokerageUserService {
     void updateFrozenPriceDecrAndPriceIncr(Long id, Integer frozenPrice);
 
     /**
-     * 获得推广用户数量
+     * 查询推广用户数量
      *
      * @param bindUserId 绑定的推广员编号
      * @param level      推广用户等级
@@ -121,7 +121,7 @@ public interface BrokerageUserService {
     boolean bindBrokerageUser(@NotNull Long userId, @NotNull Long bindUserId);
 
     /**
-     * 【管理员】创建分销用户
+     * 【管理员】新增分销用户
      *
      * @param createReqVO 请求
      * @return 编号
@@ -129,7 +129,7 @@ public interface BrokerageUserService {
     Long createBrokerageUser(@Valid BrokerageUserCreateReqVO createReqVO);
 
     /**
-     * 获取用户是否有分销资格
+     * 查询用户是否有分销资格
      *
      * @param userId 用户编号
      * @return 是否有分销资格
@@ -137,7 +137,7 @@ public interface BrokerageUserService {
     Boolean getUserBrokerageEnabled(Long userId);
 
     /**
-     * 获得推广人排行
+     * 查询分销用户排行分页（基于用户量）
      *
      * @param pageReqVO 分页查询
      * @return 推广人排行
@@ -145,7 +145,7 @@ public interface BrokerageUserService {
     PageResult<AppBrokerageUserRankByUserCountRespVO> getBrokerageUserRankPageByUserCount(AppBrokerageUserRankPageReqVO pageReqVO);
 
     /**
-     * 获得下级分销统计分页
+     * 查询下级分销统计分页
      *
      * @param pageReqVO 分页查询
      * @param userId    用户编号

@@ -21,7 +21,7 @@ public class IotDeviceShadowPropertyRespVO {
     @Schema(description = "属性名称", example = "温度")
     private String name;
 
-    @Schema(description = "数据类型", example = "int")
+    @Schema(description = "数据类型，参见 IotDataSpecsDataTypeEnum 枚举", example = "int")
     private String dataType;
 
     @Schema(description = "数据定义")

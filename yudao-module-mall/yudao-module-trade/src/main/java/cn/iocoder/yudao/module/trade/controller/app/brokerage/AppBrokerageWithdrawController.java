@@ -44,7 +44,7 @@ public class AppBrokerageWithdrawController {
     private PayTransferApi payTransferApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得分销提现分页")
+    @Operation(summary = "查询分销提现分页")
     public CommonResult<PageResult<AppBrokerageWithdrawRespVO>> getBrokerageWithdrawPage(AppBrokerageWithdrawPageReqVO pageReqVO) {
         PageResult<BrokerageWithdrawDO> pageResult = brokerageWithdrawService.getBrokerageWithdrawPage(
                 BeanUtils.toBean(pageReqVO, BrokerageWithdrawPageReqVO.class).setUserId(getLoginUserId()));
@@ -54,7 +54,7 @@ public class AppBrokerageWithdrawController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得佣金提现")
+    @Operation(summary = "查询佣金提现")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AppBrokerageWithdrawRespVO> getBrokerageWithdraw(@RequestParam("id") Long id) {
         BrokerageWithdrawDO withdraw = brokerageWithdrawService.getBrokerageWithdraw(id);
@@ -76,7 +76,7 @@ public class AppBrokerageWithdrawController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建分销提现")
+    @Operation(summary = "新增分销提现")
     public CommonResult<Long> createBrokerageWithdraw(@RequestBody @Valid AppBrokerageWithdrawCreateReqVO createReqVO) {
         return success(brokerageWithdrawService.createBrokerageWithdraw(getLoginUserId(), createReqVO));
     }

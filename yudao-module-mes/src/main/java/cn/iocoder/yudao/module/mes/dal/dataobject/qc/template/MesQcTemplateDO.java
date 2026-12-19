@@ -41,6 +41,7 @@ public class MesQcTemplateDO extends BaseDO {
      * 检测种类
      *
      * 字典 {@link DictTypeConstants#MES_QC_TYPE}
+     * 枚举 {@link cn.iocoder.yudao.module.mes.enums.qc.MesQcTypeEnum}
      */
     @TableField(typeHandler = IntegerListTypeHandler.class)
     private List<Integer> types;

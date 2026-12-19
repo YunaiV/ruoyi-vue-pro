@@ -26,11 +26,11 @@ public interface MesWmProductProduceService {
     void finishProductProduce(Long id);
 
     /**
-     * 根据报工记录，自动生成产品产出单（头 + 行 + 明细）
+     * 按报工记录自动生成生产入库单（头 + 行 + 明细）
      *
      * @param feedback  报工记录
      * @param checkFlag 是否需要检验（true=待检验，false=按合格/不合格拆分行）
-     * @return 生成的产品产出单
+     * @return 生成的生产入库单
      */
     MesWmProductProduceDO generateProductProduce(MesProFeedbackDO feedback, boolean checkFlag);
 

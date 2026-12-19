@@ -23,7 +23,7 @@ public class ErpSaleOrderRespVO {
     @ExcelProperty("销售单编号")
     private String no;
 
-    @Schema(description = "销售状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "销售状态，参见 ErpAuditStatus 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty("销售状态")
     private Integer status;
 
@@ -95,7 +95,7 @@ public class ErpSaleOrderRespVO {
     @Schema(description = "销售出库数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
     private BigDecimal outCount;
 
-    // ========== 销售退货（出库）） ==========
+    // ========== 销售退货（入库） ==========
 
     @Schema(description = "销售退货数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
     private BigDecimal returnCount;
@@ -133,7 +133,7 @@ public class ErpSaleOrderRespVO {
         @Schema(description = "销售出库数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
         private BigDecimal outCount;
 
-        // ========== 销售退货（入库）） ==========
+        // ========== 销售退货（入库） ==========
 
         @Schema(description = "销售退货数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
         private BigDecimal returnCount;

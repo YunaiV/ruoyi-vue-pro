@@ -6,7 +6,7 @@ import lombok.ToString;
 
 import jakarta.validation.constraints.NotNull;
 
-@Schema(description = "管理后台 - 商品评价可见修改 Request VO")
+@Schema(description = "管理后台 - 商品评价可见性更新 Request VO")
 @Data
 @ToString(callSuper = true)
 public class ProductCommentUpdateVisibleReqVO {

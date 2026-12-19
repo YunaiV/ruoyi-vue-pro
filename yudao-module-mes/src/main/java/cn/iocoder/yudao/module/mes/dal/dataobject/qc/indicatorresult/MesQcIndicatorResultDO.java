@@ -14,7 +14,7 @@ import lombok.*;
 import cn.iocoder.yudao.module.mes.enums.DictTypeConstants;
 
 /**
- * MES 检验结果记录 DO
+ * MES 检验结果 DO
  *
  * @author 芋道源码
  */

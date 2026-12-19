@@ -24,6 +24,14 @@ public interface CrmCustomerLimitConfigMapper extends BaseMapperX<CrmCustomerLim
                 .orderByDesc(CrmCustomerLimitConfigDO::getId));
     }
 
+    /**
+     * 查询指定规则类型下，适用人群包含该用户、或适用部门包含该部门的配置列表
+     *
+     * @param type   规则类型
+     * @param userId 用户编号
+     * @param deptId 部门编号，为 null 时只按用户匹配
+     * @return 配置列表
+     */
     default List<CrmCustomerLimitConfigDO> selectListByTypeAndUserIdAndDeptId(
             Integer type, Long userId, Long deptId) {
         LambdaQueryWrapperX<CrmCustomerLimitConfigDO> query = new LambdaQueryWrapperX<CrmCustomerLimitConfigDO>()

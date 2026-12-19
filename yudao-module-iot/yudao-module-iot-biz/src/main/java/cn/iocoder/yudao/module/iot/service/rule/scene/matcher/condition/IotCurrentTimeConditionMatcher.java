@@ -32,8 +32,8 @@ public class IotCurrentTimeConditionMatcher implements IotSceneRuleConditionMatc
         }
 
         // 1.2 修复条件匹配中忽略了产品和设备的一致性验证，2025.05.25 by panda
-        if (IotSceneRuleMatcherHelper.productAndDeviceNotMatched(message, condition.getProductId(),condition.getDeviceId())){
-            IotSceneRuleMatcherHelper.logConditionMatchFailure(message,condition,"条件匹配器中产品或设备不匹配");
+        if (IotSceneRuleMatcherHelper.isProductAndDeviceNotMatched(message, condition.getProductId(), condition.getDeviceId())) {
+            IotSceneRuleMatcherHelper.logConditionMatchFailure(message, condition, "条件匹配器中产品或设备不匹配");
             return false;
         }
 
@@ -52,7 +52,7 @@ public class IotCurrentTimeConditionMatcher implements IotSceneRuleConditionMatc
         }
 
         // 1.5 验证操作符是否为时间相关的操作符
-        if (IotSceneRuleTimeHelper.isTimeOperator(operatorEnum)) {
+        if (IotSceneRuleTimeHelper.isNotTimeOperator(operatorEnum)) {
             IotSceneRuleMatcherHelper.logConditionMatchFailure(message, condition, "不支持的时间操作符: " + operator);
             return false;
         }

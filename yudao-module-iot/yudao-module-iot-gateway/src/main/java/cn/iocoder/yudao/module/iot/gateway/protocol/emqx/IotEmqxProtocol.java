@@ -125,7 +125,7 @@ public class IotEmqxProtocol implements IotProtocol {
             return;
         }
 
-        // 1.1 创建 Vertx 实例 和 下行消息订阅者
+        // 1.1 创建 Vertx 实例
         this.vertx = Vertx.vertx();
 
         try {
@@ -165,6 +165,9 @@ public class IotEmqxProtocol implements IotProtocol {
         stop0();
     }
 
+    /**
+     * 停止协议服务：{@link #stop()} 和启动失败的回滚共用，日志前缀统一写 [stop]
+     */
     private void stop0() {
         // 1. 停止下行消息订阅者
         if (downstreamSubscriber != null) {
@@ -248,6 +251,9 @@ public class IotEmqxProtocol implements IotProtocol {
         }
     }
 
+    /**
+     * 停止 HTTP Hook 服务：最多等待 5 秒
+     */
     private void stopHttpServer() {
         if (httpServer == null) {
             return;
@@ -268,6 +274,9 @@ public class IotEmqxProtocol implements IotProtocol {
 
     // ======================================= MQTT Client ======================================
 
+    /**
+     * 启动 MQTT Client：同步连接 Broker 并订阅主题，失败时抛出异常；成功后启动定时重连检查
+     */
     private void startMqttClient() {
         // 1.1 创建 MQTT Client
         MqttClient client = createMqttClient();
@@ -286,6 +295,9 @@ public class IotEmqxProtocol implements IotProtocol {
         startMqttClientReconnectChecker();
     }
 
+    /**
+     * 停止 MQTT Client：已连接时先取消订阅，再断开连接，每步最多等待 5 秒
+     */
     private void stopMqttClient() {
         MqttClient client = this.mqttClient;
         this.mqttClient = null;  // 先清理引用

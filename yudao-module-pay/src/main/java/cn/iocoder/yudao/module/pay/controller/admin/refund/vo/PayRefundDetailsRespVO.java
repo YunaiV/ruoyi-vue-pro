@@ -7,19 +7,10 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 退款订单详情 Response VO")
 @Data
-public class PayRefundDetailsRespVO extends PayRefundBaseVO {
-
-    @Schema(description = "支付退款编号", requiredMode = Schema.RequiredMode.REQUIRED)
-    private Long id;
-
-    @Schema(description = "应用名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "我是芋艿")
-    private String appName;
+public class PayRefundDetailsRespVO extends PayRefundRespVO {
 
     @Schema(description = "支付订单", requiredMode = Schema.RequiredMode.REQUIRED)
     private Order order;
-
-    @Schema(description = "创建时间")
-    private LocalDateTime createTime;
 
     @Schema(description = "更新时间")
     private LocalDateTime updateTime;

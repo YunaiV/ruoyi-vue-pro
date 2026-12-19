@@ -44,8 +44,8 @@ public interface IotOtaTaskRecordMapper extends BaseMapperX<IotOtaTaskRecordDO> 
 
     default List<IotOtaTaskRecordDO> selectListByTaskIdAndStatuses(Long taskId, Collection<Integer> statuses) {
         return selectList(new LambdaQueryWrapperX<IotOtaTaskRecordDO>()
-               .eq(IotOtaTaskRecordDO::getTaskId, taskId)
-               .in(IotOtaTaskRecordDO::getStatus, statuses));
+                .eq(IotOtaTaskRecordDO::getTaskId, taskId)
+                .in(IotOtaTaskRecordDO::getStatus, statuses));
     }
 
     default Long selectCountByTaskIdAndStatuses(Long taskId, Collection<Integer> statuses) {

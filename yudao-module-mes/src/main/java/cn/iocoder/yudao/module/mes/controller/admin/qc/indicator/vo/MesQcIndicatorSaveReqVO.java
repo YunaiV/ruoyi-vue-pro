@@ -27,7 +27,7 @@ public class MesQcIndicatorSaveReqVO {
     @Schema(description = "检测工具", example = "卡尺")
     private String tool;
 
-    @Schema(description = "结果值类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "结果值类型，参见 MesQcResultValueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "结果值类型不能为空")
     private Integer resultType;
 

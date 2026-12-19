@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.mp.controller.admin.message.vo.message;
 import cn.iocoder.yudao.module.mp.dal.dataobject.message.MpMessageDO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import me.chanjar.weixin.common.api.WxConsts;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -28,9 +27,9 @@ public class MpMessageRespVO {
     @Schema(description = "公众号粉丝标志", requiredMode = Schema.RequiredMode.REQUIRED, example = "o6_bmjrPTlm6_2sgVt7hMZOPfL2M")
     private String openid;
 
-    @Schema(description = "消息类型 参见 WxConsts.XmlMsgType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "text")
+    @Schema(description = "消息类型，参见 WxConsts.XmlMsgType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "text")
     private String type;
-    @Schema(description = "消息来源 参见 MpMessageSendFromEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "消息来源，参见 MpMessageSendFromEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sendFrom;
 
     // ========= 普通消息内容 https://developers.weixin.qq.com/doc/offiaccount/Message_Management/Receiving_standard_messages.html
@@ -74,11 +73,7 @@ public class MpMessageRespVO {
     @Schema(description = "详细地址 消息类型为 location 时，才有值", example = "杨浦区黄兴路 221-4 号临")
     private String label;
 
-    /**
-     * 图文消息数组
-     *
-     * 消息类型为 {@link WxConsts.XmlMsgType} 的 NEWS
-     */
+    @Schema(description = "图文消息数组 消息类型为 news 时，才有值")
     private List<MpMessageDO.Article> articles;
 
     @Schema(description = "音乐链接 消息类型为 music 时，才有值", example = "https://www.iocoder.cn/xxx.mp3")
@@ -88,7 +83,7 @@ public class MpMessageRespVO {
 
     // ========= 事件推送 https://developers.weixin.qq.com/doc/offiaccount/Message_Management/Receiving_event_pushes.html
 
-    @Schema(description = "事件类型 参见 WxConsts.EventType 枚举", example = "subscribe")
+    @Schema(description = "事件类型，参见 WxConsts.EventType 枚举", example = "subscribe")
     private String event;
     @Schema(description = "事件 Key 参见 WxConsts.EventType 枚举", example = "qrscene_123456")
     private String eventKey;

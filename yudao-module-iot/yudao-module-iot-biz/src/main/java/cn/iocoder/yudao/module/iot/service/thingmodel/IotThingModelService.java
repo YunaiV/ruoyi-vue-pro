@@ -19,7 +19,7 @@ import java.util.Set;
 public interface IotThingModelService {
 
     /**
-     * 创建产品物模型
+     * 新增产品物模型
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -41,7 +41,7 @@ public interface IotThingModelService {
     void deleteThingModel(Long id);
 
     /**
-     * 获得产品物模型
+     * 查询产品物模型
      *
      * @param id 编号
      * @return 产品物模型
@@ -49,7 +49,7 @@ public interface IotThingModelService {
     IotThingModelDO getThingModel(Long id);
 
     /**
-     * 获得产品物模型列表
+     * 查询指定产品的物模型列表
      *
      * @param productId 产品编号
      * @return 产品物模型列表
@@ -57,7 +57,7 @@ public interface IotThingModelService {
     List<IotThingModelDO> getThingModelListByProductId(Long productId);
 
     /**
-     * 获得产品物模型列表
+     * 查询指定产品、指定功能标识的物模型列表
      *
      * @param productId 产品编号
      * @param identifiers 功能标识列表
@@ -66,16 +66,16 @@ public interface IotThingModelService {
     List<IotThingModelDO> getThingModelListByProductIdAndIdentifiers(Long productId, Collection<String> identifiers);
 
     /**
-     * 获得产品物模型列表
+     * 查询指定产品、指定类型的物模型列表
      *
      * @param productId 产品编号
-     * @param type 物模型类型
+     * @param type 物模型类型，参见 IotThingModelTypeEnum 枚举
      * @return 产品物模型列表
      */
     List<IotThingModelDO> getThingModelListByProductIdAndType(Long productId, Integer type);
 
     /**
-     * 【缓存】获得产品物模型列表
+     * 【缓存】查询指定产品的物模型列表
      *
      * 注意：该方法会忽略租户信息，所以调用时，需要确认会不会有跨租户访问的风险！！！
      *
@@ -85,7 +85,7 @@ public interface IotThingModelService {
     List<IotThingModelDO> getThingModelListByProductIdFromCache(Long productId);
 
     /**
-     * 获得产品物模型分页
+     * 查询产品物模型分页
      *
      * @param pageReqVO 分页查询
      * @return 产品物模型分页
@@ -93,7 +93,7 @@ public interface IotThingModelService {
     PageResult<IotThingModelDO> getThingModelPage(IotThingModelPageReqVO pageReqVO);
 
     /**
-     * 获得产品物模型列表
+     * 查询符合条件的产品物模型列表
      *
      * @param reqVO 列表查询
      * @return 产品物模型列表

@@ -10,7 +10,7 @@ import org.hibernate.validator.constraints.Length;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
 
-@Schema(description = "用户 APP - 修改密码 Request VO")
+@Schema(description = "用户 App - 更新密码 Request VO")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -20,12 +20,17 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesProRouteService {
 
     /**
-     * 创建工艺路线
+     * 新增工艺路线
+     *
+     * @param createReqVO 创建信息
+     * @return 编号
      */
     Long createRoute(@Valid MesProRouteSaveReqVO createReqVO);
 
     /**
      * 更新工艺路线
+     *
+     * @param updateReqVO 更新信息
      */
     void updateRoute(@Valid MesProRouteSaveReqVO updateReqVO);
 
@@ -39,21 +44,32 @@ public interface MesProRouteService {
 
     /**
      * 删除工艺路线
+     *
+     * @param id 编号
      */
     void deleteRoute(Long id);
 
     /**
-     * 获得工艺路线
+     * 查询工艺路线
+     *
+     * @param id 编号
+     * @return 工艺路线
      */
     MesProRouteDO getRoute(Long id);
 
     /**
-     * 获得工艺路线分页
+     * 查询工艺路线分页
+     *
+     * @param pageReqVO 分页查询
+     * @return 工艺路线分页
      */
     PageResult<MesProRouteDO> getRoutePage(MesProRoutePageReqVO pageReqVO);
 
     /**
-     * 获得启用状态的工艺路线列表
+     * 查询指定状态的工艺路线列表
+     *
+     * @param status 状态
+     * @return 工艺路线列表
      */
     List<MesProRouteDO> getRouteListByStatus(Integer status);
 
@@ -73,7 +89,7 @@ public interface MesProRouteService {
     MesProRouteDO validateRouteExists(Long id);
 
     /**
-     * 获得工艺路线列表
+     * 按编号查询工艺路线列表
      *
      * @param ids 编号数组
      * @return 工艺路线列表
@@ -81,7 +97,7 @@ public interface MesProRouteService {
     List<MesProRouteDO> getRouteList(Collection<Long> ids);
 
     /**
-     * 获得工艺路线 Map
+     * 查询指定编号的工艺路线 Map
      *
      * @param ids 编号数组
      * @return 工艺路线 Map

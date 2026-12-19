@@ -53,7 +53,7 @@ public class MesWmItemReceiptRespVO {
     @ExcelProperty("入库日期")
     private LocalDateTime receiptDate;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmItemReceiptStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

@@ -22,7 +22,7 @@ import java.util.List;
 public interface AjDataSourceService {
 
     /**
-     * 创建数据源
+     * 新增数据源
      *
      * @param createReqVO 数据源信息
      * @return 编号
@@ -51,7 +51,7 @@ public interface AjDataSourceService {
     void deleteDataSourceList(List<Long> ids);
 
     /**
-     * 获得数据源
+     * 查询数据源
      *
      * @param id 编号
      * @return 数据源
@@ -59,7 +59,7 @@ public interface AjDataSourceService {
     AjDataSourceDO getDataSource(Long id);
 
     /**
-     * 获得数据源分页
+     * 查询数据源分页
      *
      * @param pageReqVO 分页条件
      * @return 分页
@@ -67,7 +67,7 @@ public interface AjDataSourceService {
     PageResult<AjDataSourceDO> getDataSourcePage(AjDataSourcePageReqVO pageReqVO);
 
     /**
-     * 获得指定状态、且类型在指定范围内的数据源列表
+     * 查询指定状态、且类型在指定范围内的数据源列表
      *
      * @param status 状态，参见 CommonStatusEnum 枚举
      * @param types 类型编码，一般为 {@link #getDataSourceTypeList()} 里可用的类型；为空时返回空列表
@@ -76,14 +76,14 @@ public interface AjDataSourceService {
     List<AjDataSourceDO> getDataSourceList(Integer status, Collection<String> types);
 
     /**
-     * 测试连接；失败抛出业务异常
+     * 测试数据源连接；失败抛出业务异常
      *
      * @param reqVO 类型与连接配置；同源，只按提交的值测试，不读已保存的数据源和口令
      */
-    void testConnection(@Valid AjDataSourceTestReqVO reqVO);
+    void testDataSourceConnection(@Valid AjDataSourceTestReqVO reqVO);
 
     /**
-     * 获得可用的数据源类型，按字典顺序排列
+     * 查询可用的数据源类型列表，按字典顺序排列
      *
      * 取宿主字典 report_aj_data_source_type 的启用项，名称、顺序取字典；字典值不是 {@link AjDataSourceTypeEnum} 合法值的忽略。
      * 字典为空或读取失败时返回空列表
@@ -93,7 +93,7 @@ public interface AjDataSourceService {
     List<KeyValue<AjDataSourceTypeEnum, String>> getDataSourceTypeList();
 
     /**
-     * 按编码获得数据源，不存在则抛出业务异常
+     * 按编码查询数据源，不存在则抛出业务异常
      *
      * @param code 数据源编码
      * @return 数据源

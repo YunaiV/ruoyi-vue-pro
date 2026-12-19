@@ -42,7 +42,7 @@
   "filePath" : "yudao-ui-admin-uniapp/src/api/infra/demo/index.ts"
 }, {
   "contentPath" : "vue/search-form",
-  "filePath" : "yudao-ui-admin-uniapp/src/pages-infra/demo/components/search-form.vue"
+  "filePath" : "yudao-ui-admin-uniapp/src/pages-infra/demo/modules/search-form.vue"
 }, {
   "contentPath" : "vue/form/index",
   "filePath" : "yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue"
@@ -54,5 +54,5 @@
   "filePath" : "yudao-ui-admin-uniapp/src/pages-infra/demo/index.vue"
 }, {
   "contentPath" : "vue/breadcrumb",
-  "filePath" : "yudao-ui-admin-uniapp/src/pages-infra/demo/components/breadcrumb.vue"
+  "filePath" : "yudao-ui-admin-uniapp/src/pages-infra/demo/modules/breadcrumb.vue"
 } ]

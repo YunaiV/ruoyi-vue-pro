@@ -10,6 +10,8 @@ import java.util.Arrays;
 /**
  * FMS 凭证状态枚举
  *
+ * 当前只会写入待审核、已审核两种状态，其余为预留状态
+ *
  * @author 芋道源码
  */
 @Getter

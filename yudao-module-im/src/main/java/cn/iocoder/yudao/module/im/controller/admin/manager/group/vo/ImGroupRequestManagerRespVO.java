@@ -33,11 +33,11 @@ public class ImGroupRequestManagerRespVO {
     @Schema(description = "申请理由", example = "我想加入这个群")
     private String applyContent;
 
-    @Schema(description = "加入来源", example = "1")
-    private Integer addSource; // 参见 ImGroupAddSourceEnum 枚举类
+    @Schema(description = "加入来源，参见 ImGroupAddSourceEnum 枚举", example = "1")
+    private Integer addSource;
 
-    @Schema(description = "处理结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    private Integer handleResult; // 参见 ImGroupRequestHandleResultEnum 枚举类
+    @Schema(description = "处理结果，参见 ImGroupRequestHandleResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer handleResult;
 
     @Schema(description = "处理人用户编号", example = "31460")
     private Long handleUserId;

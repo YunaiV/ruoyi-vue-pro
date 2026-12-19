@@ -22,39 +22,40 @@ public interface ProductSkuService {
     void deleteSku(Long id);
 
     /**
-     * 获得商品 SKU 信息
+     * 查询商品 SKU
      *
      * @param id 编号
-     * @return 商品 SKU 信息
+     * @return 商品 SKU
      */
     ProductSkuDO getSku(Long id);
 
     /**
-     * 获得商品 SKU 信息
+     * 查询商品 SKU
      *
      * @param id 编号
      * @param includeDeleted 是否包含已删除的
-     * @return 商品 SKU 信息
+     * @return 商品 SKU
      */
     ProductSkuDO getSku(Long id, boolean includeDeleted);
 
     /**
-     * 获得商品 SKU 列表
+     * 按编号查询商品 SKU 列表
      *
-     * @param ids 编号
-     * @return 商品sku列表
+     * @param ids 编号数组
+     * @return 商品 SKU 列表
      */
     List<ProductSkuDO> getSkuList(Collection<Long> ids);
 
     /**
-     * 对 sku 的组合的属性等进行合法性校验
+     * 校验 SKU 列表的属性组合是否合法；单规格时会给 SKU 填充默认属性
      *
-     * @param list sku组合的集合
+     * @param list     SKU 列表
+     * @param specType 规格类型：false 单规格，true 多规格
      */
     void validateSkuList(List<ProductSkuSaveReqVO> list, Boolean specType);
 
     /**
-     * 批量创建 SKU
+     * 批量新增商品 SKU
      *
      * @param spuId 商品 SPU 编号
      * @param list  SKU 对象集合
@@ -64,7 +65,7 @@ public interface ProductSkuService {
     /**
      * 根据 SPU 编号，批量更新它的 SKU 信息
      *
-     * @param spuId SPU 编码
+     * @param spuId SPU 编号
      * @param skus  SKU 的集合
      */
     void updateSkuList(Long spuId, List<ProductSkuSaveReqVO> skus);
@@ -74,49 +75,49 @@ public interface ProductSkuService {
      * <p>
      * 如果更新的库存不足，会抛出异常
      *
-     * @param updateStockReqDTO 更行请求
+     * @param updateStockReqDTO 更新请求
      */
     void updateSkuStock(ProductSkuUpdateStockReqDTO updateStockReqDTO);
 
     /**
-     * 获得商品 SKU 集合
+     * 查询指定商品 SPU 的商品 SKU 列表
      *
-     * @param spuId spu 编号
-     * @return 商品sku 集合
+     * @param spuId SPU 编号
+     * @return 商品 SKU 列表
      */
     List<ProductSkuDO> getSkuListBySpuId(Long spuId);
 
     /**
-     * 获得 spu 对应的 SKU 集合
+     * 查询指定商品 SPU 的商品 SKU 列表
      *
-     * @param spuIds spu 编码集合
-     * @return 商品 sku 集合
+     * @param spuIds SPU 编号数组
+     * @return 商品 SKU 列表
      */
-    List<ProductSkuDO> getSkuListBySpuId(Collection<Long> spuIds);
+    List<ProductSkuDO> getSkuListBySpuIds(Collection<Long> spuIds);
 
     /**
-     * 通过 spuId 删除 sku 信息
+     * 删除指定商品 SPU 的商品 SKU 列表
      *
-     * @param spuId spu 编码
+     * @param spuId SPU 编号
      */
     void deleteSkuListBySpuId(Long spuId);
 
     /**
-     * 更新 sku 属性
+     * 更新引用指定属性项的商品 SKU 列表中冗余的属性名
      *
-     * @param propertyId   属性 id
-     * @param propertyName 属性名
-     * @return int 影响的行数
+     * @param propertyId   属性项编号
+     * @param propertyName 属性项名称
+     * @return 更新的 SKU 数量
      */
-    int updateSkuProperty(Long propertyId, String propertyName);
+    int updateSkuListPropertyNameByPropertyId(Long propertyId, String propertyName);
 
     /**
-     * 更新 sku 属性值
+     * 更新引用指定属性值的商品 SKU 列表中冗余的属性值名
      *
-     * @param propertyValueId   属性值 id
-     * @param propertyValueName 属性值名字
-     * @return int 影响的行数
+     * @param valueId   属性值编号
+     * @param valueName 属性值名称
+     * @return 更新的 SKU 数量
      */
-    int updateSkuPropertyValue(Long propertyValueId, String propertyValueName);
+    int updateSkuListValueNameByValueId(Long valueId, String valueName);
 
 }

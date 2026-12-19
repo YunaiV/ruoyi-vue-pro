@@ -41,20 +41,27 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
                 .eq(CrmCustomerDO::getOwnerUserId, ownerUserId));
     }
 
+    /**
+     * 更新客户的负责人，允许把负责人置为 null（updateById 会跳过空值，所以显式写列）
+     *
+     * @param id          客户编号
+     * @param ownerUserId 负责人编号，null 表示清空
+     * @return 影响行数
+     */
     default int updateOwnerUserIdById(Long id, Long ownerUserId) {
         return update(new LambdaUpdateWrapper<CrmCustomerDO>()
                 .eq(CrmCustomerDO::getId, id)
                 .set(CrmCustomerDO::getOwnerUserId, ownerUserId));
     }
 
-    default PageResult<CrmCustomerDO> selectPage(CrmCustomerPageReqVO pageReqVO, Long ownerUserId) {
+    default PageResult<CrmCustomerDO> selectPage(CrmCustomerPageReqVO pageReqVO, Long userId) {
         MPJLambdaWrapperX<CrmCustomerDO> query = new MPJLambdaWrapperX<>();
         // 拼接数据权限的查询条件
         if (Boolean.TRUE.equals(pageReqVO.getPool())) {
             query.isNull(CrmCustomerDO::getOwnerUserId);
         } else {
             CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
-                    CrmCustomerDO::getId, ownerUserId, pageReqVO.getSceneType());
+                    CrmCustomerDO::getId, userId, pageReqVO.getSceneType());
         }
         // 拼接自身的查询条件
         query.selectAll(CrmCustomerDO.class)
@@ -87,16 +94,16 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
         return selectOne(CrmCustomerDO::getName, name);
     }
 
-    default PageResult<CrmCustomerDO> selectPutPoolRemindCustomerPage(CrmCustomerPageReqVO pageReqVO,
-                                                                      CrmCustomerPoolConfigDO poolConfig,
-                                                                      Long ownerUserId) {
-        final MPJLambdaWrapperX<CrmCustomerDO> query = buildPutPoolRemindCustomerQuery(pageReqVO, poolConfig, ownerUserId);
+    default PageResult<CrmCustomerDO> selectPutPoolRemindPage(CrmCustomerPageReqVO pageReqVO,
+                                                              CrmCustomerPoolConfigDO poolConfig,
+                                                              Long userId) {
+        final MPJLambdaWrapperX<CrmCustomerDO> query = buildPutPoolRemindCustomerQuery(pageReqVO, poolConfig, userId);
         return selectJoinPage(pageReqVO, CrmCustomerDO.class, query.selectAll(CrmCustomerDO.class));
     }
 
-    default Long selectPutPoolRemindCustomerCount(CrmCustomerPageReqVO pageReqVO,
-                                                  CrmCustomerPoolConfigDO poolConfig,
-                                                  Long userId) {
+    default Long selectCountByPutPoolRemind(CrmCustomerPageReqVO pageReqVO,
+                                            CrmCustomerPoolConfigDO poolConfig,
+                                            Long userId) {
         final MPJLambdaWrapperX<CrmCustomerDO> query = buildPutPoolRemindCustomerQuery(pageReqVO, poolConfig, userId);
         return selectCount(query);
     }
@@ -108,16 +115,16 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
      *
      * @param pageReqVO   分页查询，使用其中的场景类型
      * @param poolConfig  公海配置
-     * @param ownerUserId 用户编号
+     * @param userId      用户编号
      * @return 查询条件
      */
     static MPJLambdaWrapperX<CrmCustomerDO> buildPutPoolRemindCustomerQuery(CrmCustomerPageReqVO pageReqVO,
                                                                             CrmCustomerPoolConfigDO poolConfig,
-                                                                            Long ownerUserId) {
+                                                                            Long userId) {
         MPJLambdaWrapperX<CrmCustomerDO> query = new MPJLambdaWrapperX<>();
         // 拼接数据权限的查询条件
         CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
-                CrmCustomerDO::getId, ownerUserId, pageReqVO.getSceneType());
+                CrmCustomerDO::getId, userId, pageReqVO.getSceneType());
 
         // 未锁定 + 未成交
         query.eq(CrmCustomerDO::getLockStatus, false).eq(CrmCustomerDO::getDealStatus, false);
@@ -144,7 +151,7 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
     }
 
     /**
-     * 获得需要过期到公海的客户列表
+     * 查询需要过期到公海的客户列表
      *
      * 条件：有负责人、未锁定、未成交，且成交超时或跟进超时
      *
@@ -170,11 +177,11 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
         return selectList(query);
     }
 
-    default Long selectCountByTodayContact(Long ownerUserId) {
+    default Long selectCountByTodayContact(Long userId) {
         MPJLambdaWrapperX<CrmCustomerDO> query = new MPJLambdaWrapperX<>();
         // 我负责的 + 非公海
         CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
-                CrmCustomerDO::getId, ownerUserId, CrmSceneTypeEnum.OWNER.getType());
+                CrmCustomerDO::getId, userId, CrmSceneTypeEnum.OWNER.getType());
         // 今天需联系
         LocalDateTime beginOfToday = LocalDateTimeUtil.beginOfDay(LocalDateTime.now());
         LocalDateTime endOfToday = LocalDateTimeUtil.endOfDay(LocalDateTime.now());
@@ -182,11 +189,11 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
         return selectCount(query);
     }
 
-    default Long selectCountByFollow(Long ownerUserId) {
+    default Long selectCountByFollow(Long userId) {
         MPJLambdaWrapperX<CrmCustomerDO> query = new MPJLambdaWrapperX<>();
         // 我负责的 + 非公海
         CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
-                CrmCustomerDO::getId, ownerUserId, CrmSceneTypeEnum.OWNER.getType());
+                CrmCustomerDO::getId, userId, CrmSceneTypeEnum.OWNER.getType());
         // 未跟进
         query.eq(CrmCustomerDO::getFollowUpStatus, false);
         return selectCount(query);

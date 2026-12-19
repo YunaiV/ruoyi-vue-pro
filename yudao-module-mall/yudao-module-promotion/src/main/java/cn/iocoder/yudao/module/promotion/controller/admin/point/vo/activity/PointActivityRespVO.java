@@ -22,7 +22,7 @@ public class PointActivityRespVO {
     @ExcelProperty("积分商城活动商品")
     private Long spuId;
 
-    @Schema(description = "活动状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @ExcelProperty("活动状态")
     private Integer status;
 

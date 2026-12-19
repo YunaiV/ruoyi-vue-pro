@@ -105,7 +105,7 @@ public class CrmContactDO extends BaseDO {
     /**
      * 直属上级
      *
-     * 关联 {@link CrmContactDO#id}
+     * 关联 {@link CrmContactDO#getId()}
      */
     private Long parentId;
     /**

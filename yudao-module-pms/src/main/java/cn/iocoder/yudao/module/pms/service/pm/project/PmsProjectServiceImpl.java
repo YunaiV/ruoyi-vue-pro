@@ -90,7 +90,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
                 .setStatus(PmsProjectStatusEnum.ACTIVE.getStatus()).setSort(0).setAccessTime(LocalDateTime.now());
         projectMapper.insert(project);
 
-        // 2.1 创建人作为项目管理员，并初始化其他项目成员
+        // 2.1 创建人作为项目拥有者，并初始化其他项目成员
         projectMemberService.createProjectMemberList(project.getId(), userId, saveReqVO.getMemberUserIds());
         // 2.2 初始化项目支持的工作项看板状态
         workItemStatusService.initProjectWorkItemStatuses(project.getId(), project.getType());
@@ -186,7 +186,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
     public PmsProjectOverviewRespVO getProjectOverview(Long id, Long userId) {
         // 1.1 校验项目可访问
         projectMemberService.validateProjectReadable(id, userId);
-        // 1.2 查询项目的全部工作项
+        // 1.2 查询项目内生命周期正常的工作项
         List<PmsWorkItemDO> workItems = workItemService.getActiveWorkItemListByProjectId(id);
 
         // 2. 统计工作项状态和类型
@@ -324,7 +324,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
         // 1.3 校验当前用户拥有项目所有者权限
         validateProjectOwnerPermission(id, userId);
 
-        // 2. 删除项目工时、工作项、迭代、成员、个人分组关系和项目
+        // 2. 删除项目工时、工作项、迭代、个人分组关系、成员、星标、公告和项目
         workItemWorkLogService.deleteWorkItemWorkLogListByProjectId(id);
         workItemService.deleteWorkItemListByProjectId(id);
         iterationService.deleteIterationListByProjectId(id);

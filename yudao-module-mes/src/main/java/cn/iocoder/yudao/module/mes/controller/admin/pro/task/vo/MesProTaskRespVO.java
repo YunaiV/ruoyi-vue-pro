@@ -103,7 +103,7 @@ public class MesProTaskRespVO {
     @Schema(description = "取消日期")
     private LocalDateTime cancelDate;
 
-    @Schema(description = "任务状态", example = "0")
+    @Schema(description = "任务状态，参见 MesProTaskStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "是否质检（派生自工艺路线工序 checkFlag）", example = "true")

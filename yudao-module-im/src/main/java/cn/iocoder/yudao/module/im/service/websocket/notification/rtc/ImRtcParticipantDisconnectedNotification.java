@@ -6,7 +6,7 @@ import lombok.Data;
 /**
  * RTC_PARTICIPANT_DISCONNECTED 通话参与者离开通知
  * <p>
- * 不入库；LiveKit webhook participant_left 触发；推送范围同 {@link ImRtcParticipantConnectedNotification}
+ * 不入库；LiveKit webhook participant_left 或群通话已入会成员调离开接口时触发；推送范围同 {@link ImRtcParticipantConnectedNotification}
  * <p>
  * 前端 callStore 把 userId 从 joinedUserIds 移除；胶囊条人数 -1
  *

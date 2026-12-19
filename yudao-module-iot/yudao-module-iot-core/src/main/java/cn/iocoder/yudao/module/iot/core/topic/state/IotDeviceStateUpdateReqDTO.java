@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.iot.core.topic.state;
 
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
+import cn.iocoder.yudao.module.iot.core.enums.device.IotDeviceStateEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -19,6 +20,8 @@ public class IotDeviceStateUpdateReqDTO {
 
     /**
      * 设备状态
+     *
+     * 枚举 {@link IotDeviceStateEnum}
      */
     private Integer state;
 

@@ -142,7 +142,7 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
                     IotDeviceMessageMethodEnum.OTA_UPGRADE.getMethod(), params);
             deviceMessageService.sendDeviceMessage(message, device);
 
-            // 2. 更新 OTA 升级记录状态为进行中
+            // 2. 更新 OTA 升级记录状态为已推送
             int updateCount = otaTaskRecordMapper.updateByIdAndStatus(
                     record.getId(), IotOtaTaskRecordStatusEnum.PENDING.getStatus(),
                     IotOtaTaskRecordDO.builder().status(IotOtaTaskRecordStatusEnum.PUSHED.getStatus())
@@ -222,8 +222,9 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
     }
 
     /**
-     * 检查并更新任务状态
-     * 如果任务下没有进行中的记录，则将任务状态更新为已结束
+     * 检查并更新任务状态：任务下没有进行中的记录时，把任务更新为已结束
+     *
+     * @param taskId 升级任务编号
      */
     private void checkAndUpdateOtaTaskStatus(Long taskId) {
         // 如果还有进行中的记录，直接返回

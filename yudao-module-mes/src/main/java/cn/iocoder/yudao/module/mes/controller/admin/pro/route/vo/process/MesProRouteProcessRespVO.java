@@ -33,7 +33,7 @@ public class MesProRouteProcessRespVO {
     @Schema(description = "下一道工序名称")
     private String nextProcessName;
 
-    @Schema(description = "与下一道工序关系", example = "0")
+    @Schema(description = "与下一道工序关系，参见 MesProLinkTypeEnum 枚举", example = "0")
     private Integer linkType;
 
     @Schema(description = "准备时间（分钟）", example = "10")

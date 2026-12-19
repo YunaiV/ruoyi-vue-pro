@@ -18,7 +18,7 @@ public class MesWmMiscIssueRespVO {
     @Schema(description = "出库单名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "库存调整出库")
     private String name;
 
-    @Schema(description = "杂项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "杂项类型，参见 MesWmMiscIssueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "来源单据类型", example = "PURCHASE_ORDER")
@@ -32,7 +32,7 @@ public class MesWmMiscIssueRespVO {
     @Schema(description = "出库日期", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime issueDate;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmMiscIssueStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

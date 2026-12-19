@@ -31,16 +31,16 @@ public class ArticleCategoryController {
     private ArticleCategoryService articleCategoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建文章分类")
+    @Operation(summary = "新增文章分类")
     @PreAuthorize("@ss.hasPermission('promotion:article-category:create')")
-    public CommonResult<Long> createArticleCategory(@Valid @RequestBody ArticleCategoryCreateReqVO createReqVO) {
+    public CommonResult<Long> createArticleCategory(@Valid @RequestBody ArticleCategorySaveReqVO createReqVO) {
         return success(articleCategoryService.createArticleCategory(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新文章分类")
     @PreAuthorize("@ss.hasPermission('promotion:article-category:update')")
-    public CommonResult<Boolean> updateArticleCategory(@Valid @RequestBody ArticleCategoryUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateArticleCategory(@Valid @RequestBody ArticleCategorySaveReqVO updateReqVO) {
         articleCategoryService.updateArticleCategory(updateReqVO);
         return success(true);
     }
@@ -55,7 +55,7 @@ public class ArticleCategoryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得文章分类")
+    @Operation(summary = "查询文章分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:article-category:query')")
     public CommonResult<ArticleCategoryRespVO> getArticleCategory(@RequestParam("id") Long id) {
@@ -64,7 +64,7 @@ public class ArticleCategoryController {
     }
 
     @GetMapping("/list-all-simple")
-    @Operation(summary = "获取文章分类精简信息列表", description = "只包含被开启的文章分类，主要用于前端的下拉选项")
+    @Operation(summary = "查询文章分类精简列表", description = "只包含被开启的文章分类，主要用于前端的下拉选项")
     public CommonResult<List<ArticleCategorySimpleRespVO>> getSimpleDeptList() {
         // 获得分类列表，只要开启状态的
         List<ArticleCategoryDO> list = articleCategoryService.getArticleCategoryListByStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -74,10 +74,10 @@ public class ArticleCategoryController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得文章分类分页")
+    @Operation(summary = "查询文章分类分页")
     @PreAuthorize("@ss.hasPermission('promotion:article-category:query')")
-    public CommonResult<PageResult<ArticleCategoryRespVO>> getArticleCategoryPage(@Valid ArticleCategoryPageReqVO pageVO) {
-        PageResult<ArticleCategoryDO> pageResult = articleCategoryService.getArticleCategoryPage(pageVO);
+    public CommonResult<PageResult<ArticleCategoryRespVO>> getArticleCategoryPage(@Valid ArticleCategoryPageReqVO pageReqVO) {
+        PageResult<ArticleCategoryDO> pageResult = articleCategoryService.getArticleCategoryPage(pageReqVO);
         return success(ArticleCategoryConvert.INSTANCE.convertPage(pageResult));
     }
 

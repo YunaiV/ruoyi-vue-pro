@@ -15,7 +15,7 @@ public class GoViewProjectRespVO {
     @Schema(description = "项目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "王五")
     private String name;
 
-    @Schema(description = "发布状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "发布状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "报表内容") // JSON 格式

@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesMdAutoCodePartService {
 
     /**
-     * 创建规则组成
+     * 新增规则组成
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface MesMdAutoCodePartService {
     void deleteAutoCodePart(Long id);
 
     /**
-     * 获得规则组成
+     * 查询规则组成
      *
      * @param id 编号
      * @return 规则组成
@@ -44,9 +44,9 @@ public interface MesMdAutoCodePartService {
     MesMdAutoCodePartDO getAutoCodePart(Long id);
 
     /**
-     * 获得规则组成列表（根据规则 ID）
+     * 按规则编号查询规则组成列表
      *
-     * @param ruleId 规则 ID
+     * @param ruleId 规则编号
      * @return 规则组成列表
      */
     List<MesMdAutoCodePartDO> getAutoCodePartListByRuleId(Long ruleId);

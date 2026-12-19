@@ -66,7 +66,7 @@ public class ErpStockMoveController {
     private ErpProductItemImportService itemImportService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建库存调拨单")
+    @Operation(summary = "新增库存调拨单")
     @PreAuthorize("@ss.hasPermission('erp:stock-move:create')")
     public CommonResult<Long> createStockMove(@Valid @RequestBody ErpStockMoveSaveReqVO createReqVO) {
         return success(stockMoveService.createStockMove(createReqVO));
@@ -99,7 +99,7 @@ public class ErpStockMoveController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得库存调拨单")
+    @Operation(summary = "查询库存调拨单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:stock-move:query')")
     public CommonResult<ErpStockMoveRespVO> getStockMove(@RequestParam("id") Long id) {
@@ -120,7 +120,7 @@ public class ErpStockMoveController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得库存调拨单分页")
+    @Operation(summary = "查询库存调拨单分页")
     @PreAuthorize("@ss.hasPermission('erp:stock-move:query')")
     public CommonResult<PageResult<ErpStockMoveRespVO>> getStockMovePage(@Valid ErpStockMovePageReqVO pageReqVO) {
         PageResult<ErpStockMoveDO> pageResult = stockMoveService.getStockMovePage(pageReqVO);
@@ -140,9 +140,9 @@ public class ErpStockMoveController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得库存调拨单明细导入模板")
+    @Operation(summary = "下载库存调拨单明细导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
-        // 手动创建导出 demo
+        // 手动创建导入 demo
         List<ErpStockMoveItemImportExcelVO> list = Collections.singletonList(
                 ErpStockMoveItemImportExcelVO.builder()
                         .productBarCode("示例产品条码").fromWarehouseName("示例调出仓库")

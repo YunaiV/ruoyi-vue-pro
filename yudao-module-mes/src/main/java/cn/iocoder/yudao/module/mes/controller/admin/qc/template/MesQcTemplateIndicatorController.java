@@ -44,7 +44,7 @@ public class MesQcTemplateIndicatorController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建质检方案-检测指标项")
+    @Operation(summary = "新增质检方案-检测指标项")
     @PreAuthorize("@ss.hasPermission('mes:qc-template:create')")
     public CommonResult<Long> createTemplateIndicator(@Valid @RequestBody MesQcTemplateIndicatorSaveReqVO createReqVO) {
         return success(templateIndicatorService.createTemplateIndicator(createReqVO));
@@ -68,7 +68,7 @@ public class MesQcTemplateIndicatorController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得质检方案-检测指标项")
+    @Operation(summary = "查询质检方案-检测指标项")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:qc-template:query')")
     public CommonResult<MesQcTemplateIndicatorRespVO> getTemplateIndicator(@RequestParam("id") Long id) {
@@ -77,7 +77,7 @@ public class MesQcTemplateIndicatorController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得质检方案-检测指标项分页")
+    @Operation(summary = "查询质检方案-检测指标项分页")
     @PreAuthorize("@ss.hasPermission('mes:qc-template:query')")
     public CommonResult<PageResult<MesQcTemplateIndicatorRespVO>> getTemplateIndicatorPage(
             @Valid MesQcTemplateIndicatorPageReqVO pageReqVO) {
@@ -85,7 +85,7 @@ public class MesQcTemplateIndicatorController {
         return success(new PageResult<>(buildIndicatorRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesQcTemplateIndicatorRespVO> buildIndicatorRespVOList(List<MesQcTemplateIndicatorDO> list) {
         if (CollUtil.isEmpty(list)) {

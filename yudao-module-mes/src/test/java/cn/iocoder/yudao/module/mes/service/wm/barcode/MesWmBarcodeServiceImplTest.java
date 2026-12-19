@@ -37,6 +37,7 @@ public class MesWmBarcodeServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateBarcode_sameBizObject() {
         // 准备参数：保持业务对象和条码内容不变
         MesWmBarcodeSaveReqVO reqVO = createReqVO().setId(1L);
+        // mock 方法（条码记录即自身）
         MesWmBarcodeDO barcode = new MesWmBarcodeDO().setId(1L);
         when(barcodeMapper.selectById(1L)).thenReturn(barcode);
         mockConfig();
@@ -54,12 +55,14 @@ public class MesWmBarcodeServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateBarcode_bizObjectDuplicate() {
         // 准备参数：业务对象已被另一条条码占用
         MesWmBarcodeSaveReqVO reqVO = createReqVO().setId(1L);
+        // mock 方法
         when(barcodeMapper.selectById(1L)).thenReturn(new MesWmBarcodeDO().setId(1L));
         mockConfig();
         when(barcodeMapper.selectByBizTypeAndBizId(102, 10L)).thenReturn(new MesWmBarcodeDO().setId(2L));
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> barcodeService.updateBarcode(reqVO), WM_BARCODE_ALREADY_EXISTS);
+        // 断言：未更新
         verify(barcodeMapper, never()).updateById(any(MesWmBarcodeDO.class));
     }
 
@@ -67,11 +70,13 @@ public class MesWmBarcodeServiceImplTest extends BaseMockitoUnitTest {
     public void testCreateBarcode_bizObjectDuplicate() {
         // 准备参数：新增时业务对象已有条码
         MesWmBarcodeSaveReqVO reqVO = createReqVO();
+        // mock 方法
         mockConfig();
         when(barcodeMapper.selectByBizTypeAndBizId(102, 10L)).thenReturn(new MesWmBarcodeDO().setId(2L));
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> barcodeService.createBarcode(reqVO), WM_BARCODE_ALREADY_EXISTS);
+        // 断言：未新增
         verify(barcodeMapper, never()).insert(any(MesWmBarcodeDO.class));
     }
 
@@ -79,14 +84,16 @@ public class MesWmBarcodeServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateBarcode_contentDuplicate() {
         // 准备参数：业务对象未改变，条码内容已被另一条记录占用
         MesWmBarcodeSaveReqVO reqVO = createReqVO().setId(1L);
+        // mock 方法
         MesWmBarcodeDO barcode = new MesWmBarcodeDO().setId(1L);
         when(barcodeMapper.selectById(1L)).thenReturn(barcode);
         mockConfig();
         when(barcodeMapper.selectByBizTypeAndBizId(102, 10L)).thenReturn(barcode);
         when(barcodeMapper.selectByContent("WH001")).thenReturn(new MesWmBarcodeDO().setId(2L));
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> barcodeService.updateBarcode(reqVO), WM_BARCODE_CONTENT_DUPLICATE);
+        // 断言：未更新
         verify(barcodeMapper, never()).updateById(any(MesWmBarcodeDO.class));
     }
 

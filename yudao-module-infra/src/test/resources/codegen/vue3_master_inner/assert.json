@@ -53,20 +53,20 @@
   "contentPath" : "vue/index",
   "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/index.vue"
 }, {
-  "contentPath" : "vue/StudentForm",
-  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/StudentForm.vue"
+  "contentPath" : "vue/form",
+  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/modules/form.vue"
 }, {
-  "contentPath" : "vue/StudentContactForm",
-  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/components/StudentContactForm.vue"
+  "contentPath" : "vue/student-contact-form",
+  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/modules/student-contact-form.vue"
 }, {
-  "contentPath" : "vue/StudentTeacherForm",
-  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/components/StudentTeacherForm.vue"
+  "contentPath" : "vue/student-teacher-form",
+  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/modules/student-teacher-form.vue"
 }, {
-  "contentPath" : "vue/StudentContactList",
-  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/components/StudentContactList.vue"
+  "contentPath" : "vue/student-contact-list",
+  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/modules/student-contact-list.vue"
 }, {
-  "contentPath" : "vue/StudentTeacherList",
-  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/components/StudentTeacherList.vue"
+  "contentPath" : "vue/student-teacher-list",
+  "filePath" : "yudao-ui-admin-vue3/src/views/infra/demo/modules/student-teacher-list.vue"
 }, {
   "contentPath" : "ts/index",
   "filePath" : "yudao-ui-admin-vue3/src/api/infra/demo/index.ts"

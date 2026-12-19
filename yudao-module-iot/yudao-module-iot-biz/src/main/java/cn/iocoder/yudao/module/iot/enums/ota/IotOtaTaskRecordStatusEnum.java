@@ -30,11 +30,17 @@ public enum IotOtaTaskRecordStatusEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(IotOtaTaskRecordStatusEnum::getStatus).toArray(Integer[]::new);
 
+    /**
+     * 进行中的状态：待推送、已推送、升级中
+     */
     public static final Set<Integer> IN_PROCESS_STATUSES = SetUtils.asSet(
             PENDING.getStatus(),
             PUSHED.getStatus(),
             UPGRADING.getStatus());
 
+    /**
+     * 按设备统计升级状态时的优先级，从高到低：每台设备只计一次，有成功记录的算成功，其次是进行中，最后是失败和取消
+     */
     public static final List<Integer> PRIORITY_STATUSES = Arrays.asList(
             SUCCESS.getStatus(),
             PENDING.getStatus(), PUSHED.getStatus(), UPGRADING.getStatus(),

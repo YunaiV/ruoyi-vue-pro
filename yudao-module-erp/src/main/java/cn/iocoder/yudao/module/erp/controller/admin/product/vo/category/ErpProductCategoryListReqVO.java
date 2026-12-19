@@ -10,7 +10,7 @@ public class ErpProductCategoryListReqVO {
     @Schema(description = "分类名称", example = "芋艿")
     private String name;
 
-    @Schema(description = "开启状态", example = "1")
+    @Schema(description = "开启状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

@@ -190,15 +190,21 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         stockMoves.forEach(stockMove -> {
             // 2.1 删除调拨单
             stockMoveMapper.deleteById(stockMove.getId());
             // 2.2 删除调拨单项
-            stockMoveItemMapper.deleteByMoveId(stockMove.getId());
+            stockMoveItemMapper.deleteListByMoveId(stockMove.getId());
         });
     }
 
+    /**
+     * 校验库存调拨单存在
+     *
+     * @param id 编号
+     * @return 库存调拨单
+     */
     private ErpStockMoveDO validateStockMoveExists(Long id) {
         ErpStockMoveDO stockMove = stockMoveMapper.selectById(id);
         if (stockMove == null) {
@@ -216,8 +222,6 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
     public PageResult<ErpStockMoveDO> getStockMovePage(ErpStockMovePageReqVO pageReqVO) {
         return stockMoveMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 调拨项 ====================
 
     @Override
     public List<ErpStockMoveItemDO> getStockMoveItemListByMoveId(Long moveId) {

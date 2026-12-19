@@ -1400,7 +1400,6 @@ public class AjExcelSheetExpanderTest {
         return color == null ? null : color.getARGBHex();
     }
 
-    // TODO @AI：AjExcelSheetExpander 所爱 的 Test 噢。DONE：（原 AjExcelSheetExpanderLayoutTest，并入为本类的 @Nested LayoutTest；用例测的都是 AjExcelSheetExpander 的展开）
     /**
      * {@link AjExcelSheetExpander} 的主从、横向扩展、分组与交叉表、条件隐藏行（类注释的差异 11，上游跟进 UP-F05）的单元测试；
      * 模板按上游 issue 的场景手写：I5YB0O 主从、IC1MSV 横向排列、IDP517 交叉表、IIB434 按条件隐藏行

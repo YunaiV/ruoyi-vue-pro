@@ -184,6 +184,9 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
         return new ArrayList<>(configs.values());
     }
 
+    /**
+     * 创建配置的文件夹和只读变量：先登记所属配置再加入地址空间，变量的初始值取本配置租户下的最近一次上报
+     */
     private void addConfigNodes(IotOpcUaServerConfigRespDTO config) {
         // 1. 配置的文件夹：挂在 Objects 下；先登记所属配置再加入地址空间，节点可见前已有租户归属
         NodeId folderId = buildFolderNodeId(config.getId());
@@ -218,6 +221,9 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
         }
     }
 
+    /**
+     * 删除配置登记的所有节点（文件夹和变量），并移除所属配置的登记
+     */
     private void removeConfigNodes(Long configId) {
         List<NodeId> owned = new ArrayList<>();
         nodeOwners.forEach((nodeId, owner) -> {
@@ -234,10 +240,16 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
         }
     }
 
+    /**
+     * 配置文件夹的 NodeId：s=cfg-配置编号
+     */
     NodeId buildFolderNodeId(Long configId) {
         return newNodeId("cfg-" + configId);
     }
 
+    /**
+     * 变量的 NodeId：s=cfg-配置编号/浏览名称
+     */
     NodeId buildVariableNodeId(Long configId, String browseName) {
         return newNodeId("cfg-" + configId + "/" + browseName);
     }
@@ -290,11 +302,17 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
         }
     }
 
+    /**
+     * 上报时间是否早于已记录的 SourceTimestamp（相同时间不算更早）
+     */
     private static boolean isOlder(DateTime reportTime, ReportedValue previous) {
         return previous != null && previous.sourceTime != null
                 && reportTime.getUtcTime() < previous.sourceTime.getUtcTime();
     }
 
+    /**
+     * 最近一次上报转为变量的值：没有上报时为 Bad_WaitingForInitialData，类型不能转换时为 Bad_TypeMismatch
+     */
     private static DataValue toDataValue(ReportedValue reported, String dataType) {
         if (reported == null) {
             return new DataValue(new StatusCode(StatusCodes.Bad_WaitingForInitialData));
@@ -307,6 +325,9 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
         return new DataValue(variant, StatusCode.GOOD, reported.sourceTime, reported.serverTime);
     }
 
+    /**
+     * 最近值的 key：tenantId|deviceId|identifier
+     */
     private static String buildValueKey(Long tenantId, Long deviceId, String identifier) {
         return tenantId + "|" + deviceId + "|" + identifier;
     }
@@ -337,6 +358,9 @@ public class IotOpcUaServerNamespace extends ManagedNamespaceWithLifecycle {
         return config != null && owner.equals(config.getId());
     }
 
+    /**
+     * 过滤引用：只保留目标节点对当前会话可见的引用
+     */
     private List<Reference> filterReferences(AccessContext context, List<Reference> references) {
         List<Reference> result = new ArrayList<>(references.size());
         for (Reference reference : references) {

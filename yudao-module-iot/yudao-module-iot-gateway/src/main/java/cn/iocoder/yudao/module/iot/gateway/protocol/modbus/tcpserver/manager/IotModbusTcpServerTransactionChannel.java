@@ -232,7 +232,7 @@ public class IotModbusTcpServerTransactionChannel {
     private void pump() {
         while (!closed && !queue.isEmpty() && (isTcpFormat() || sent.isEmpty())) {
             IotModbusTx tx = queue.poll();
-            // 1. 排队超过截止时间：不再发送
+            // 1.1 排队超过截止时间：不再发送
             if (tx.isExpired()) {
                 tx.fail(MODBUS_TIMEOUT);
                 continue;

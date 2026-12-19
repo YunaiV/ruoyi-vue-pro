@@ -34,9 +34,9 @@ public class IotAlertRecordDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 告警名称
+     * 告警配置编号
      *
-     * 冗余 {@link IotAlertConfigDO#getId()}
+     * 关联 {@link IotAlertConfigDO#getId()}
      */
     private Long configId;
     /**

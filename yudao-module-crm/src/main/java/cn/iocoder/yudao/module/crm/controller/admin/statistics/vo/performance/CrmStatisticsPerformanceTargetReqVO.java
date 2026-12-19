@@ -26,7 +26,7 @@ public class CrmStatisticsPerformanceTargetReqVO {
     @NotNull(message = "年份不能为空")
     private Integer year;
 
-    @Schema(description = "目标类型",
+    @Schema(description = "目标类型，参见 CrmPerformanceConfigBizTypeEnum 枚举",
             requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
     @NotNull(message = "目标类型不能为空")
     @InEnum(value = CrmPerformanceConfigBizTypeEnum.class, message = "目标类型，必须是 {value}")

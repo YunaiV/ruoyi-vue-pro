@@ -24,7 +24,7 @@ public class IotDeviceModbusPointSaveReqVO {
     @NotNull(message = "物模型属性编号不能为空")
     private Long thingModelId;
 
-    @Schema(description = "Modbus 功能码", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "Modbus 功能码，参见 IotModbusFunctionCodeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     @NotNull(message = "Modbus 功能码不能为空")
     private Integer functionCode;
 
@@ -40,11 +40,11 @@ public class IotDeviceModbusPointSaveReqVO {
     @Max(value = 15, message = "位索引不能大于 15")
     private Integer bitIndex;
 
-    @Schema(description = "字节序", requiredMode = Schema.RequiredMode.REQUIRED, example = "AB")
+    @Schema(description = "字节序，参见 IotModbusByteOrderEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "AB")
     @NotEmpty(message = "字节序不能为空")
     private String byteOrder;
 
-    @Schema(description = "原始数据类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "INT16")
+    @Schema(description = "原始数据类型，参见 IotModbusRawDataTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "INT16")
     @NotEmpty(message = "原始数据类型不能为空")
     private String rawDataType;
 
@@ -55,7 +55,7 @@ public class IotDeviceModbusPointSaveReqVO {
     @Min(value = 100, message = "轮询间隔不能小于 100 毫秒")
     private Integer pollInterval;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

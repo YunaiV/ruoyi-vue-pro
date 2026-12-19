@@ -16,7 +16,9 @@ import java.util.List;
 public interface CrmStatisticsProductMapper {
 
     /**
-     * 获取产品销售情况统计
+     * 查询产品销售情况统计
+     *
+     * 只统计审批通过的合同
      *
      * @param reqVO 请求参数
      * @return 产品销售情况
@@ -24,7 +26,9 @@ public interface CrmStatisticsProductMapper {
     List<CrmStatisticsProductSalesRespVO> selectProductSalesList(CrmStatisticsProductReqVO reqVO);
 
     /**
-     * 获取产品分类销售分析
+     * 查询产品分类销售分析
+     *
+     * 只统计审批通过的合同
      *
      * @param reqVO 请求参数
      * @return 产品分类销售分析

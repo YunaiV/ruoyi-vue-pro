@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-@Schema(description = "管理后台 - FMS 凭证模板分类保存 Request VO")
+@Schema(description = "管理后台 - FMS 凭证模板分类新增/修改 Request VO")
 @Data
 public class FmsVoucherTemplateCategorySaveReqVO {
 

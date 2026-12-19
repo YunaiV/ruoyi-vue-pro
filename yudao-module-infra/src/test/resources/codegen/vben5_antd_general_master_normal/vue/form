@@ -7,7 +7,7 @@ import { computed, nextTick, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { Tinymce as RichTextarea } from '#/components/tinymce';
 import { ImageUpload, FileUpload } from "#/components/upload";
 import { message, Tabs, Form, Input, Textarea, Select, RadioGroup, Radio, DatePicker } from 'ant-design-vue';
@@ -67,14 +67,18 @@ function resetForm() {
 const [Modal, modalApi] = useVbenModal<{ id?: number }>({
   async onConfirm() {
     // 校验表单
-    await formRef.value?.validate();
-    if (!studentContactFormRef.value?.validate()) {
+    await formRef.value!.validate();
+    if (!studentContactFormRef.value!.validate()) {
       subTabsName.value = 'studentContact';
       return;
     }
     try {
-      await studentTeacherFormRef.value?.validate();
-    } catch {
+      await studentTeacherFormRef.value!.validate();
+    } catch (error) {
+      // 非字段校验失败的异常原样抛出
+      if (!(error as undefined | { errorFields?: unknown })?.errorFields) {
+        throw error;
+      }
       subTabsName.value = 'studentTeacher';
       return;
     }
@@ -147,7 +151,7 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
             <Form.Item label="性别" name="sex">
               <Select v-model:value="formData.sex" placeholder="请选择性别">
                   <Select.Option
-                          v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                          v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                           :key="dict.value"
                           :value="dict.value"
                   >
@@ -158,7 +162,7 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
             <Form.Item label="是否有效" name="enabled">
               <RadioGroup v-model:value="formData.enabled">
                   <Radio
-                          v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                          v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                           :key="String(dict.value)"
                           :value="dict.value"
                   >

@@ -28,7 +28,7 @@ public class IotOtaTaskCreateReqVO {
     @NotNull(message = "固件编号不能为空")
     private Long firmwareId;
 
-    @Schema(description = "升级范围", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "升级范围，参见 IotOtaTaskDeviceScopeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "升级范围不能为空")
     @InEnum(value = IotOtaTaskDeviceScopeEnum.class)
     private Integer deviceScope;

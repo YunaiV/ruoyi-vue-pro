@@ -14,7 +14,7 @@ import java.math.BigDecimal;
 public interface ErpStockService {
 
     /**
-     * 获得产品库存
+     * 查询产品库存
      *
      * @param id 编号
      * @return 库存
@@ -22,7 +22,7 @@ public interface ErpStockService {
     ErpStockDO getStock(Long id);
 
     /**
-     * 基于产品 + 仓库，获得产品库存
+     * 查询指定产品和仓库的产品库存
      *
      * @param productId 产品编号
      * @param warehouseId 仓库编号
@@ -31,7 +31,7 @@ public interface ErpStockService {
     ErpStockDO getStock(Long productId, Long warehouseId);
 
     /**
-     * 获得产品库存数量
+     * 查询产品库存数量
      *
      * 如果不存在库存记录，则返回 0
      *
@@ -41,7 +41,7 @@ public interface ErpStockService {
     BigDecimal getStockCount(Long productId);
 
     /**
-     * 获得产品库存分页
+     * 查询产品库存分页
      *
      * @param pageReqVO 分页查询
      * @return 库存分页

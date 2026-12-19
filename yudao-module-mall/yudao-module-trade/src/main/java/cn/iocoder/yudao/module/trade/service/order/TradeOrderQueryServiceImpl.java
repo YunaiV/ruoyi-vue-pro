@@ -88,15 +88,15 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
     }
 
     @Override
-    public PageResult<TradeOrderDO> getOrderPage(TradeOrderPageReqVO reqVO) {
+    public PageResult<TradeOrderDO> getOrderPage(TradeOrderPageReqVO pageReqVO) {
         // 根据用户查询条件构建用户编号列表
-        Set<Long> userIds = buildQueryConditionUserIds(reqVO);
+        Set<Long> userIds = buildQueryConditionUserIds(pageReqVO);
         if (userIds == null) { // 没查询到用户，说明肯定也没他的订单
             return PageResult.empty();
         }
 
         // 分页查询
-        return tradeOrderMapper.selectPage(reqVO, userIds);
+        return tradeOrderMapper.selectPage(pageReqVO, userIds);
     }
 
     /**
@@ -132,7 +132,7 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
         if (userIds == null) { // 没查询到用户，说明肯定也没他的订单
             return new TradeOrderSummaryRespVO();
         }
-        // 查询每个售后状态对应的数量、金额
+        // 查询每个退款状态对应的数量、金额
         List<Map<String, Object>> list = tradeOrderMapper.selectOrderSummaryGroupByRefundStatus(reqVO, userIds);
 
         TradeOrderSummaryRespVO vo = new TradeOrderSummaryRespVO().setAfterSaleCount(0L).setAfterSalePrice(0L);
@@ -150,8 +150,8 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
     }
 
     @Override
-    public PageResult<TradeOrderDO> getOrderPage(Long userId, AppTradeOrderPageReqVO reqVO) {
-        return tradeOrderMapper.selectPage(reqVO, userId);
+    public PageResult<TradeOrderDO> getOrderPage(Long userId, AppTradeOrderPageReqVO pageReqVO) {
+        return tradeOrderMapper.selectPage(pageReqVO, userId);
     }
 
     @Override
@@ -194,10 +194,10 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
     }
 
     /**
-     * 获得订单的物流轨迹
+     * 查询交易订单的物流轨迹列表
      *
-     * @param order 订单
-     * @return 物流轨迹
+     * @param order 交易订单
+     * @return 物流轨迹列表
      */
     private List<ExpressTrackRespDTO> getExpressTrackList(TradeOrderDO order) {
         if (order.getLogisticsId() == null) {

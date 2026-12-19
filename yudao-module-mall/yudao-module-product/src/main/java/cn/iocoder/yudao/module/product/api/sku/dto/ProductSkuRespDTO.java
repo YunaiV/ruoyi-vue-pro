@@ -56,7 +56,7 @@ public class ProductSkuRespDTO {
      */
     private Double weight;
     /**
-     * 商品体积，单位：m^3 平米
+     * 商品体积，单位：m^3 立方米
      */
     private Double volume;
     /**

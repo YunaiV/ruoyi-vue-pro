@@ -9,7 +9,7 @@ import { formatDateTime } from '@vben/utils';
   import { DictTag } from '#/components/dict-tag';
   import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 
-    import { ContentWrap, useVbenModal } from '@vben/common-ui';
+    import { confirm, ContentWrap, useVbenModal } from '@vben/common-ui';
     import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
     import StudentTeacherForm from './student-teacher-form.vue'
     import { ElMessage, ElLoading, ElButton, ElPagination } from 'element-plus';
@@ -22,6 +22,34 @@ import { formatDateTime } from '@vben/utils';
 const props = defineProps<{
       studentId?: number // 学生编号（主表的关联字段）
 }>()
+
+  const loading = ref(true) // 列表的加载中
+  const list = ref<StudentTeacher[]>([]) // 列表的数据
+  const total = ref(0) // 列表的总页数
+  const queryParams = reactive({
+      pageNo: 1,
+      pageSize: 10,
+  })
+/** 刷新子表 */
+async function handleRefresh() {
+  loading.value = true
+  try {
+    if (!props.studentId) {
+      // 主表为空时，清空旧数据
+      list.value = [];
+      total.value = 0;
+      return;
+    }
+              const data = await getStudentTeacherPage({
+          ...queryParams,
+          studentId: props.studentId,
+        })
+        list.value = data.list
+        total.value = data.total
+  } finally {
+    loading.value = false
+  }
+}
 
   const [FormModal, formModalApi] = useVbenModal({
     connectedComponent: StudentTeacherForm,
@@ -40,6 +68,7 @@ function handleForm(id?: number) {
 
 /** 删除学生班主任 */
 async function handleDelete(row: StudentTeacher) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
@@ -56,6 +85,7 @@ async function handleDelete(row: StudentTeacher) {
 
 /** 批量删除学生班主任 */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting'),
   });
@@ -80,46 +110,19 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id!);
 }
 
-  const loading = ref(true) // 列表的加载中
-  const list = ref<StudentTeacher[]>([]) // 列表的数据
-  const total = ref(0) // 列表的总页数
-  const queryParams = reactive({
-      pageNo: 1,
-      pageSize: 10,
-})
-/** 刷新子表 */
-async function handleRefresh() {
-  loading.value = true
-  try {
-    if (!props.studentId) {
-      // 主表为空时，清空旧数据
-      list.value = [];
-      total.value = 0;
-      return;
-    }
-              const data = await getStudentTeacherPage({
-          ...queryParams,
-          studentId: props.studentId,
-        })
-        list.value = data.list
-        total.value = data.total
-  } finally {
-    loading.value = false
-  }
-}
-
 /** 随主表的关联字段加载学生班主任，主表为空时清空旧数据 */
 watch(
     () => props.studentId,
     async () => {
       checkedIds.value = [];
+      queryParams.pageNo = 1;
       await nextTick();
       await handleRefresh()
     },
 );
 
 /** 初始化 */
-const { hiddenSearchBar, tableToolbarRef, tableRef } = useTableToolbar();
+const { tableToolbarRef, tableRef } = useTableToolbar();
 function setTableToolbarRef(el: any) {
   tableToolbarRef.value = el;
 }
@@ -137,7 +140,7 @@ onMounted(handleRefresh);
           <template #extra>
             <VbenVxeTableToolbar
                 :ref="setTableToolbarRef"
-                v-model:hidden-search="hiddenSearchBar"
+                :search="false"
             >
               <ElButton
                   class="ml-2"

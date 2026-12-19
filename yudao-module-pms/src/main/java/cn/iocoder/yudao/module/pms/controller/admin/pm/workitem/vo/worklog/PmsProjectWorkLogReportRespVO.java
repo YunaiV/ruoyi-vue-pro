@@ -19,6 +19,7 @@ public class PmsProjectWorkLogReportRespVO {
     @Schema(description = "迭代分组")
     private List<Group> groups;
 
+    @Schema(description = "管理后台 - PMS 项目工时报表迭代分组")
     @Data
     public static class Group {
 
@@ -49,7 +50,7 @@ public class PmsProjectWorkLogReportRespVO {
         @Schema(description = "工作项标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "完成登录接口")
         private String name;
 
-        @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         private Integer type;
 
         @Schema(description = "工作项总工时", requiredMode = Schema.RequiredMode.REQUIRED, example = "8")

@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface MesWmOutsourceIssueService {
 
     /**
-     * 创建外协发料单
+     * 新增外协发料单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmOutsourceIssueService {
     Long createOutsourceIssue(@Valid MesWmOutsourceIssueSaveReqVO createReqVO);
 
     /**
-     * 修改外协发料单
+     * 更新外协发料单
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmOutsourceIssueService {
     void deleteOutsourceIssue(Long id);
 
     /**
-     * 获得外协发料单
+     * 查询外协发料单
      *
      * @param id 编号
      * @return 外协发料单
@@ -44,7 +44,7 @@ public interface MesWmOutsourceIssueService {
     MesWmOutsourceIssueDO getOutsourceIssue(Long id);
 
     /**
-     * 获得外协发料单分页
+     * 查询外协发料单分页
      *
      * @param pageReqVO 分页参数
      * @return 外协发料单分页
@@ -88,7 +88,7 @@ public interface MesWmOutsourceIssueService {
     Boolean checkOutsourceIssueQuantity(Long id);
 
     /**
-     * 根据供应商 ID 统计外协发料单数量
+     * 查询指定供应商的外协发料单数量
      *
      * @param vendorId 供应商 ID
      * @return 数量

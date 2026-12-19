@@ -33,7 +33,7 @@ public class IotDataSinkController {
     private IotDataSinkService dataSinkService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建数据目的")
+    @Operation(summary = "新增数据目的")
     @PreAuthorize("@ss.hasPermission('iot:data-sink:create')")
     public CommonResult<Long> createDataSink(@Valid @RequestBody IotDataSinkSaveReqVO createReqVO) {
         return success(dataSinkService.createDataSink(createReqVO));
@@ -57,7 +57,7 @@ public class IotDataSinkController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得数据目的")
+    @Operation(summary = "查询数据目的")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:data-sink:query')")
     public CommonResult<IotDataSinkRespVO> getDataSink(@RequestParam("id") Long id) {
@@ -66,7 +66,7 @@ public class IotDataSinkController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得数据目的分页")
+    @Operation(summary = "查询数据目的分页")
     @PreAuthorize("@ss.hasPermission('iot:data-sink:query')")
     public CommonResult<PageResult<IotDataSinkRespVO>> getDataSinkPage(@Valid IotDataSinkPageReqVO pageReqVO) {
         PageResult<IotDataSinkDO> pageResult = dataSinkService.getDataSinkPage(pageReqVO);
@@ -74,7 +74,7 @@ public class IotDataSinkController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获取数据目的的精简信息列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询数据目的精简列表", description = "主要用于前端的下拉选项")
     public CommonResult<List<IotDataSinkRespVO>> getDataSinkSimpleList() {
         List<IotDataSinkDO> list = dataSinkService.getDataSinkListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, sink -> // 只返回 id、name 字段

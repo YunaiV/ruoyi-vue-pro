@@ -55,7 +55,7 @@ public class AppKeFuMessageController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得客服消息列表")
+    @Operation(summary = "查询客服消息列表")
     public CommonResult<List<KeFuMessageRespVO>> getKefuMessageList(@Valid AppKeFuMessagePageReqVO pageReqVO) {
         List<KeFuMessageDO> list = kefuMessageService.getKeFuMessageList(pageReqVO, getLoginUserId());
 

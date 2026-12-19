@@ -29,7 +29,7 @@ public class CrmReceivableRespVO {
     @ExcelProperty("回款计划编号")
     private Long planId;
 
-    @Schema(description = "回款方式", example = "2")
+    @Schema(description = "回款方式，参见 CrmReceivableReturnTypeEnum 枚举", example = "2")
     @ExcelProperty(value = "回款方式", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.CRM_RECEIVABLE_RETURN_TYPE)
     private Integer returnType;
@@ -38,7 +38,7 @@ public class CrmReceivableRespVO {
     @ExcelProperty("回款金额")
     private BigDecimal price;
 
-    @Schema(description = "计划回款日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2024-02-02")
+    @Schema(description = "回款日期", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("计划回款日期")
     private LocalDateTime returnTime;
 
@@ -56,7 +56,7 @@ public class CrmReceivableRespVO {
 
     @Schema(description = "负责人的用户编号", example = "25682")
     private Long ownerUserId;
-    @Schema(description = "负责人名字", example = "25682")
+    @Schema(description = "负责人名字", example = "芋道")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
     @Schema(description = "负责人部门")
@@ -67,12 +67,12 @@ public class CrmReceivableRespVO {
     @ExcelProperty("工作流编号")
     private String processInstanceId;
 
-    @Schema(description = "审批状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "审批状态，参见 CrmAuditStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "审批状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.CRM_AUDIT_STATUS)
     private Integer auditStatus;
 
-    @Schema(description = "工作流编号", example = "备注")
+    @Schema(description = "备注", example = "备注")
     @ExcelProperty("工作流编号")
     private String remark;
 

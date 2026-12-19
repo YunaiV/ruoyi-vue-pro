@@ -17,10 +17,10 @@ public class AppTradeOrderPageItemRespVO {
     @Schema(description = "订单流水号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1146347329394184195")
     private String no;
 
-    @Schema(description = "订单类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "订单类型，参见 TradeOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer type;
 
-    @Schema(description = "订单状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "订单状态，参见 TradeOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "购买的商品数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
@@ -42,7 +42,7 @@ public class AppTradeOrderPageItemRespVO {
 
     // ========== 收件 + 物流基本信息 ==========
 
-    @Schema(description = "配送方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "配送方式，参见 DeliveryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer deliveryType;
 
     /**

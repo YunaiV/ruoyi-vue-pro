@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.diy.DiyPageMapper;
 import org.junit.jupiter.api.Test;
@@ -41,15 +40,16 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateDiyPage_success() {
         // 准备参数
-        DiyPageCreateReqVO reqVO = randomPojo(DiyPageCreateReqVO.class);
+        DiyPageSaveReqVO reqVO = randomPojo(DiyPageSaveReqVO.class, o -> o.setId(Long.MAX_VALUE)); // 创建时传入的编号应被忽略
 
         // 调用
         Long diyPageId = diyPageService.createDiyPage(reqVO);
         // 断言
         assertNotNull(diyPageId);
+        assertNotEquals(reqVO.getId(), diyPageId);
         // 校验记录的属性是否正确
         DiyPageDO diyPage = diyPageMapper.selectById(diyPageId);
-        assertPojoEquals(reqVO, diyPage);
+        assertPojoEquals(reqVO, diyPage, "id");
         assertEquals("{}", diyPage.getProperty());
     }
 
@@ -58,12 +58,12 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
         // mock 数据（独立页面）
         diyPageMapper.insert(randomPojo(DiyPageDO.class, o -> o.setTemplateId(null).setName("芋道首页")));
         // 准备参数
-        DiyPageCreateReqVO reqVO = randomPojo(DiyPageCreateReqVO.class, o -> {
+        DiyPageSaveReqVO reqVO = randomPojo(DiyPageSaveReqVO.class, o -> {
             o.setTemplateId(null);
             o.setName("芋道首页");
         });
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyPageService.createDiyPage(reqVO), DIY_PAGE_NAME_USED, "芋道首页");
     }
 
@@ -73,7 +73,7 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
         DiyPageDO dbDiyPage = randomPojo(DiyPageDO.class);
         diyPageMapper.insert(dbDiyPage);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        DiyPageUpdateReqVO reqVO = randomPojo(DiyPageUpdateReqVO.class, o -> {
+        DiyPageSaveReqVO reqVO = randomPojo(DiyPageSaveReqVO.class, o -> {
             o.setId(dbDiyPage.getId()); // 设置更新的 ID
         });
 
@@ -87,9 +87,9 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateDiyPage_notExists() {
         // 准备参数
-        DiyPageUpdateReqVO reqVO = randomPojo(DiyPageUpdateReqVO.class);
+        DiyPageSaveReqVO reqVO = randomPojo(DiyPageSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyPageService.updateDiyPage(reqVO), DIY_PAGE_NOT_EXISTS);
     }
 
@@ -112,7 +112,7 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyPageService.deleteDiyPage(id), DIY_PAGE_NOT_EXISTS);
     }
 

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.hrm.controller.admin.portal.attendance.vo.clock;
 
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.TimeRange;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.attendance.config.HrmAttendanceGroupDO;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -10,6 +11,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY;
 
 @Schema(description = "管理后台 - HRM 员工端打卡详情 Response VO")
 @Data
@@ -24,7 +27,8 @@ public class HrmPortalAttendanceClockDetailRespVO {
     @Schema(description = "是否启用 WiFi 打卡")
     private Boolean openWifiCard;
 
-    @Schema(description = "班次所属考勤日")
+    @Schema(description = "班次所属考勤日", example = "2026-09-07")
+    @JsonFormat(pattern = FORMAT_YEAR_MONTH_DAY)
     private LocalDate attendanceDate;
 
     @Schema(description = "班次标题，例如 09:00-18:00")

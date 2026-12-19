@@ -26,7 +26,7 @@ public interface FmsSubjectService {
     void initializeDefaultSubjects(Long accountSetId);
 
     /**
-     * 创建会计科目
+     * 新增会计科目
      *
      * @param createReqVO 创建信息
      * @param userId 当前用户编号
@@ -43,7 +43,7 @@ public interface FmsSubjectService {
     void updateSubject(FmsSubjectSaveReqVO updateReqVO, Long userId);
 
     /**
-     * 删除会计科目
+     * 批量删除会计科目
      *
      * @param deleteReqVO 删除信息
      * @param userId 当前用户编号
@@ -59,7 +59,7 @@ public interface FmsSubjectService {
     void updateSubjectListStatus(FmsSubjectStatusReqVO statusReqVO, Long userId);
 
     /**
-     * 获得会计科目
+     * 查询会计科目
      *
      * @param accountSetId 账套编号
      * @param id 科目编号
@@ -69,7 +69,7 @@ public interface FmsSubjectService {
     FmsSubjectDO getSubject(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得会计科目使用情况
+     * 查询会计科目使用情况
      *
      * @param accountSetId 账套编号
      * @param id 科目编号
@@ -79,7 +79,7 @@ public interface FmsSubjectService {
     FmsSubjectUsageRespVO getSubjectUsage(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得账套下的会计科目列表
+     * 查询账套下的会计科目列表
      *
      * @param accountSetId 账套编号
      * @param type 科目类型
@@ -89,7 +89,7 @@ public interface FmsSubjectService {
     List<FmsSubjectDO> getSubjectList(Long accountSetId, Integer type, Long userId);
 
     /**
-     * 获得账套下的会计科目列表
+     * 查询账套下的会计科目列表
      *
      * @param listReqVO 列表查询条件
      * @param userId 当前用户编号
@@ -98,7 +98,7 @@ public interface FmsSubjectService {
     List<FmsSubjectDO> getSubjectList(FmsSubjectListReqVO listReqVO, Long userId);
 
     /**
-     * 获得科目及其所有下级科目编号
+     * 查询科目及其所有下级科目编号
      *
      * @param accountSetId 账套编号
      * @param id 科目编号
@@ -107,7 +107,7 @@ public interface FmsSubjectService {
     List<Long> getSubjectIdListWithChildren(Long accountSetId, Long id);
 
     /**
-     * 获得使用辅助核算类别的会计科目数量
+     * 查询使用辅助核算类别的会计科目数量
      *
      * @param accountSetId 账套编号
      * @param auxiliaryTypeId 辅助核算类别编号
@@ -116,7 +116,7 @@ public interface FmsSubjectService {
     Long getSubjectCountByAuxiliaryTypeId(Long accountSetId, Long auxiliaryTypeId);
 
     /**
-     * 获得使用币别的会计科目数量
+     * 查询使用币别的会计科目数量
      *
      * @param accountSetId 账套编号
      * @param currencyId 币别编号

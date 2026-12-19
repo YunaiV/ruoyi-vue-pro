@@ -65,6 +65,11 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
         customerMapper.deleteById(id);
     }
 
+    /**
+     * 校验客户存在
+     *
+     * @param id 编号
+     */
     private void validateCustomerExists(Long id) {
         if (customerMapper.selectById(id) == null) {
             throw exception(CUSTOMER_NOT_EXISTS);

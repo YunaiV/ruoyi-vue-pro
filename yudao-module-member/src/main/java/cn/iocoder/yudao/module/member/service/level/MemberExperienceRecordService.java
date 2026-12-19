@@ -14,7 +14,7 @@ import cn.iocoder.yudao.module.member.enums.MemberExperienceBizTypeEnum;
 public interface MemberExperienceRecordService {
 
     /**
-     * 获得会员经验记录
+     * 查询会员经验记录
      *
      * @param id 编号
      * @return 会员经验记录
@@ -22,7 +22,7 @@ public interface MemberExperienceRecordService {
     MemberExperienceRecordDO getExperienceRecord(Long id);
 
     /**
-     * 【管理员】获得会员经验记录分页
+     * 【管理员】查询会员经验记录分页
      *
      * @param pageReqVO 分页查询
      * @return 会员经验记录分页
@@ -30,7 +30,7 @@ public interface MemberExperienceRecordService {
     PageResult<MemberExperienceRecordDO> getExperienceRecordPage(MemberExperienceRecordPageReqVO pageReqVO);
 
     /**
-     * 【会员】获得会员经验记录分页
+     * 【会员】查询会员经验记录分页
      *
      * @param userId 用户编号
      * @param pageParam 分页查询
@@ -39,13 +39,13 @@ public interface MemberExperienceRecordService {
     PageResult<MemberExperienceRecordDO> getExperienceRecordPage(Long userId, PageParam pageParam);
 
     /**
-     * 根据业务类型, 创建 经验变动记录
+     * 根据业务类型，创建经验变动记录
      *
      * @param userId          会员编号
      * @param experience      变动经验值
      * @param totalExperience 会员当前的经验
      * @param bizType         业务类型
-     * @param bizId           业务ID
+     * @param bizId           业务编号
      */
     void createExperienceRecord(Long userId, Integer experience, Integer totalExperience,
                                 MemberExperienceBizTypeEnum bizType, String bizId);

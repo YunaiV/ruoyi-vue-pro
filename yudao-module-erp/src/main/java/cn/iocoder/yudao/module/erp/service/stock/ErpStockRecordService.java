@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface ErpStockRecordService {
 
     /**
-     * 获得产品库存明细
+     * 查询产品库存明细
      *
      * @param id 编号
      * @return 产品库存明细
@@ -22,7 +22,7 @@ public interface ErpStockRecordService {
     ErpStockRecordDO getStockRecord(Long id);
 
     /**
-     * 获得产品库存明细分页
+     * 查询产品库存明细分页
      *
      * @param pageReqVO 分页查询
      * @return 产品库存明细分页
@@ -30,7 +30,7 @@ public interface ErpStockRecordService {
     PageResult<ErpStockRecordDO> getStockRecordPage(ErpStockRecordPageReqVO pageReqVO);
 
     /**
-     * 创建库存明细
+     * 新增产品库存明细
      *
      * @param createReqBO 创建库存明细 BO
      */

@@ -15,7 +15,8 @@ public class IotTcpFrameCodecFactory {
      * 根据配置创建编解码器
      *
      * @param config 拆包配置
-     * @return 编解码器实例，如果配置为空则返回 null
+     * @return 编解码器实例
+     * @throws IllegalArgumentException 配置为空或 CodecType 不支持时抛出
      */
     public static IotTcpFrameCodec create(IotTcpConfig.CodecConfig config) {
         Assert.notNull(config, "CodecConfig 不能为空");

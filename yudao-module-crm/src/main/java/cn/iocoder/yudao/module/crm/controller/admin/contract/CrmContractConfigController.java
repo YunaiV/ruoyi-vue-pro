@@ -26,7 +26,7 @@ public class CrmContractConfigController {
     private CrmContractConfigService contractConfigService;
 
     @GetMapping("/get")
-    @Operation(summary = "获取合同配置")
+    @Operation(summary = "查询合同配置")
     @PreAuthorize("@ss.hasPermission('crm:contract-config:query')")
     public CommonResult<CrmContractConfigRespVO> getCustomerPoolConfig() {
         CrmContractConfigDO config = contractConfigService.getContractConfig();

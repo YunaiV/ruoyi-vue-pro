@@ -48,10 +48,10 @@
 <!-- ${subTable.classComment}新增和编辑表单 -->
 <script lang="ts" setup>
 import type { FormInstance } from '@wot-ui/ui/components/wd-form/types'
-import type { ${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
-import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { delay, navigateBackPlus } from '@/utils'
 #if ($hasBoolDict == 1 || $hasIntCollectionDict == 1 || $hasStrCollectionDict == 1)
 #set ($dictImportNames = "")
@@ -62,7 +62,7 @@ import { delay, navigateBackPlus } from '@/utils'
 #set ($dictImportNames = "${dictImportNames}getIntDictOptions, ")
 #end
 #if ($hasStrCollectionDict == 1)
-#set ($dictImportNames = "${dictImportNames}getStrDictOptions, ")
+#set ($dictImportNames = "${dictImportNames}getStringDictOptions, ")
 #end
 #set ($dictImportNames = $dictImportNames.trim())
 #set ($dictImportNames = $dictImportNames.substring(0, $dictImportNames.length() - 1))
@@ -147,7 +147,7 @@ function handleBack() {
 
 /** 加载${subTable.classComment}详情 */
 async function getDetail() {
-  if (props.id === undefined) {
+  if (props.id == null) {
     if (!formData.value.${subJoinColumn.javaField}) handleBack()
     return
   }
@@ -180,7 +180,7 @@ async function getDetail() {
 
 /** 提交表单 */
 async function handleSubmit() {
-  if (props.id !== undefined && !formData.value.${subPrimaryColumn.javaField}) return
+  if (props.id != null && !formData.value.${subPrimaryColumn.javaField}) return
   // 校验表单
   const { valid } = await formRef.value.validate()
   if (!valid) return
@@ -239,7 +239,7 @@ onMounted(getDetail)
 #if ("$!column.dictType" != "")
 #set ($collectionDictMethod = "getIntDictOptions")
 #if ($column.javaType == "String" || $column.javaType == "Long")## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-#set ($collectionDictMethod = "getStrDictOptions")
+#set ($collectionDictMethod = "getStringDictOptions")
 #end
             <wd-checkbox
               v-for="dict in ${collectionDictMethod}(DICT_TYPE.${column.dictType.toUpperCase()})"
@@ -262,18 +262,18 @@ onMounted(getDetail)
           prop="${column.javaField}"
           is-link
 #if ($javaType == "localdatetime")
-          :value="formData.${column.javaField} ? formatDateTime(formData.${column.javaField}) : ''"
+          :value="formatDateTime(formData.${column.javaField})"
 #else
-          :value="formData.${column.javaField} ? formatDate(formData.${column.javaField}) : ''"
+          :value="formatDate(formData.${column.javaField})"
 #end
           placeholder="请选择${column.columnComment}"
           @click="${column.javaField}Visible = true"
         />
         <wd-datetime-picker
           v-model:visible="${column.javaField}Visible"
-          :model-value="formData.${column.javaField} || Date.now()"
+          :model-value="formData.${column.javaField} ?? ''"
           type="${pickerType}"
-          @update:model-value="value => formData.${column.javaField} = value"
+          @update:model-value="formData.${column.javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
         />
 #else
         <wd-form-item title="${column.columnComment}" title-width="180rpx" prop="${column.javaField}">
@@ -303,9 +303,9 @@ onMounted(getDetail)
 #end
           />
 #elseif ($column.htmlType == "imageUpload")
-          <yd-upload-img v-model="formData.${column.javaField}" directory="${table.moduleName}/${table.businessName}" />
+          <yd-upload-img v-model="formData.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
 #elseif ($column.htmlType == "fileUpload")
-          <yd-upload-file v-model="formData.${column.javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+          <yd-upload-file v-model="formData.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
 #else
           <wd-input v-model="formData.${column.javaField}" clearable placeholder="请输入${column.columnComment}" />
 #end

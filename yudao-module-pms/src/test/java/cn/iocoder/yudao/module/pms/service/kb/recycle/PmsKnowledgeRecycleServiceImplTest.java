@@ -125,7 +125,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         recycleService.restoreContentRecycle(parentRecord.getId(), userId);
-
         // 断言
         assertEquals(1, documentMapper.selectById(parent.getId()).getStatus());
         assertEquals(-1, documentMapper.selectById(child.getId()).getStatus());
@@ -157,7 +156,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         recycleService.restoreContentRecycle(libraryRecord.getId(), userId);
-
         // 断言
         assertEquals(1, libraryMapper.selectById(library.getId()).getStatus());
         assertEquals(-1, folderMapper.selectById(deletedFolder.getId()).getStatus());
@@ -186,7 +184,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         recycleService.deleteContentRecycle(record.getId(), userId);
-
         // 断言
         assertNull(documentMapper.selectById(parent.getId()));
         assertNull(documentMapper.selectById(child.getId()));
@@ -218,7 +215,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeRecycleRecordDO secondRecord = recycleRecordMapper.selectByTypeAndEntityId(
                 PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), document.getId());
         recycleService.restoreContentRecycle(secondRecord.getId(), userId);
-
         // 断言
         assertEquals(1, documentMapper.selectById(document.getId()).getStatus());
         assertNull(recycleRecordMapper.selectByTypeAndEntityId(
@@ -253,7 +249,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<PmsKnowledgeRecycleRecordDO> records = recycleService.getContentRecycleList(library.getId(), userId);
-
         // 断言
         assertEquals(1, records.size());
         assertEquals(editableDocument.getId(), CollUtil.getFirst(records).getEntityId());
@@ -292,7 +287,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<PmsKnowledgeRecycleRecordDO> records = recycleService.getContentRecycleList(library.getId(), userId);
-
         // 断言：文件夹权限为可删除，文档权限为仅预览，不能因同号 ID 串用权限
         assertEquals(1, records.size());
         assertEquals(PmsKnowledgeObjectTypeEnum.FOLDER.getType(), CollUtil.getFirst(records).getType());
@@ -344,7 +338,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         int cleanCount = recycleService.deleteExpiredRecycleRecordList(LocalDateTime.now().minusDays(30));
-
         // 断言
         assertEquals(1, cleanCount);
         assertNull(documentMapper.selectById(expiredDocument.getId()));
@@ -355,7 +348,6 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
     public void testDeleteExpiredRecycleRecordList_empty() {
         // 调用
         int cleanCount = recycleService.deleteExpiredRecycleRecordList(LocalDateTime.now().minusDays(30));
-
         // 断言
         assertEquals(0, cleanCount);
     }

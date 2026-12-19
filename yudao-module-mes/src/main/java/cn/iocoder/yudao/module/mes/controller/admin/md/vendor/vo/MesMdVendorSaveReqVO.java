@@ -94,7 +94,7 @@ public class MesMdVendorSaveReqVO {
     @Size(max = 64, message = "统一社会信用代码长度不能超过 64 个字符")
     private String creditCode;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

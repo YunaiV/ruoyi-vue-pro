@@ -18,6 +18,6 @@ public class IotDeviceImportRespVO {
     @Schema(description = "更新成功的设备名称数组", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<String> updateDeviceNames;
 
-    @Schema(description = "导入失败的设备集合,key为设备名称,value为失败原因", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "导入失败的设备集合，key 为设备名称，value 为失败原因", requiredMode = Schema.RequiredMode.REQUIRED)
     private Map<String, String> failureDeviceNames;
 } 

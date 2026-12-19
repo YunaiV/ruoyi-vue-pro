@@ -69,11 +69,12 @@ public interface BargainActivityMapper extends BaseMapperX<BargainActivityDO> {
     }
 
     /**
-     * 查询处在 now 日期时间且是 status 状态的活动分页
+     * 查询处在 now 日期时间且是 status 状态的活动列表
      *
+     * @param count  数量
      * @param status 状态
      * @param now    当前日期时间
-     * @return 活动分页
+     * @return 活动列表
      */
     default List<BargainActivityDO> selectList(Integer count, Integer status, LocalDateTime now) {
         return selectListLimitN(new LambdaQueryWrapperX<BargainActivityDO>()

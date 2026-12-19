@@ -70,7 +70,7 @@ public interface PmsKnowledgeLibraryMemberService {
     boolean isLibraryAdmin(Long libraryId, Long userId);
 
     /**
-     * 获得已加入的有效知识库编号列表
+     * 查询已加入的有效知识库编号列表
      *
      * @param userId 用户编号
      * @return 知识库编号列表
@@ -78,7 +78,7 @@ public interface PmsKnowledgeLibraryMemberService {
     List<Long> getJoinedLibraryIdList(Long userId);
 
     /**
-     * 获得可读知识库编号列表
+     * 查询可读知识库编号列表
      *
      * @param userId 用户编号
      * @return 知识库编号列表
@@ -86,7 +86,7 @@ public interface PmsKnowledgeLibraryMemberService {
     List<Long> getReadableLibraryIdList(Long userId);
 
     /**
-     * 创建知识库的创建人和初始成员
+     * 新增知识库的创建人和初始成员
      *
      * @param libraryId 知识库编号
      * @param creatorUserId 创建人用户编号
@@ -97,7 +97,7 @@ public interface PmsKnowledgeLibraryMemberService {
                                  Collection<Long> adminUserIds, Collection<Long> memberUserIds);
 
     /**
-     * 获得知识库成员列表
+     * 查询知识库成员列表
      *
      * @param libraryId 知识库编号
      * @param userId 当前用户编号
@@ -129,7 +129,7 @@ public interface PmsKnowledgeLibraryMemberService {
     void deleteLibraryMemberListByLibraryId(Long libraryId);
 
     /**
-     * 获得知识库成员列表 Map
+     * 按知识库编号查询成员列表 Map
      *
      * @param libraryIds 知识库编号集合
      * @return 知识库编号到成员列表的映射
@@ -137,7 +137,7 @@ public interface PmsKnowledgeLibraryMemberService {
     Map<Long, List<PmsKnowledgeLibraryMemberDO>> getLibraryMemberListMap(Collection<Long> libraryIds);
 
     /**
-     * 获得用户在知识库中的直接成员关系
+     * 查询用户在知识库中的直接成员关系
      *
      * @param libraryId 知识库编号
      * @param userId 用户编号
@@ -146,7 +146,7 @@ public interface PmsKnowledgeLibraryMemberService {
     PmsKnowledgeLibraryMemberDO getMemberByLibraryIdAndUserId(Long libraryId, Long userId);
 
     /**
-     * 获得部门在知识库中的成员关系
+     * 查询部门在知识库中的成员关系
      *
      * @param libraryId 知识库编号
      * @param deptId 部门编号
@@ -155,7 +155,7 @@ public interface PmsKnowledgeLibraryMemberService {
     PmsKnowledgeLibraryMemberDO getMemberByLibraryIdAndDeptId(Long libraryId, Long deptId);
 
     /**
-     * 获得用户或部门加入的知识库编号列表
+     * 查询用户或部门加入的知识库编号列表
      *
      * @param userId 用户编号
      * @param deptId 部门编号

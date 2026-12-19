@@ -41,7 +41,7 @@ public class MesWmItemConsumeLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @GetMapping("/page")
-    @Operation(summary = "根据报工编号分页获取消耗行列表")
+    @Operation(summary = "按报工编号查询物料消耗记录行分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-feedback:query')")
     public CommonResult<PageResult<MesWmItemConsumeLineRespVO>> getItemConsumeLinePage(
             @Valid MesWmItemConsumeLinePageReqVO pageReqVO) {

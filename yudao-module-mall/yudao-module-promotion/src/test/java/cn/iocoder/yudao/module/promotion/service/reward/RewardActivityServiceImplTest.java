@@ -5,9 +5,8 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.product.api.category.ProductCategoryApi;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.reward.RewardActivityMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionConditionTypeEnum;
@@ -50,7 +49,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testCreateRewardActivity_success() {
         // 准备参数
-        RewardActivityCreateReqVO reqVO = randomPojo(RewardActivityCreateReqVO.class, o -> {
+        RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
             o.setConditionType(randomEle(PromotionConditionTypeEnum.values()).getType());
             o.setProductScope(randomEle(PromotionProductScopeEnum.values()).getScope());
             // 用于触发进行中的状态
@@ -63,7 +62,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         assertNotNull(rewardActivityId);
         // 校验记录的属性是否正确
         RewardActivityDO rewardActivity = rewardActivityMapper.selectById(rewardActivityId);
-        assertPojoEquals(reqVO, rewardActivity, "rules");
+        assertPojoEquals(reqVO, rewardActivity, "id", "rules");
         assertEquals(rewardActivity.getStatus(), CommonStatusEnum.DISABLE.getStatus());
         for (int i = 0; i < reqVO.getRules().size(); i++) {
             assertPojoEquals(reqVO.getRules().get(i), rewardActivity.getRules().get(i));
@@ -76,7 +75,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
         rewardActivityMapper.insert(dbRewardActivity);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        RewardActivityUpdateReqVO reqVO = randomPojo(RewardActivityUpdateReqVO.class, o -> {
+        RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
             o.setId(dbRewardActivity.getId()); // 设置更新的 ID
             o.setConditionType(randomEle(PromotionConditionTypeEnum.values()).getType());
             o.setProductScope(randomEle(PromotionProductScopeEnum.values()).getScope());
@@ -113,7 +112,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateRewardActivity_notExists() {
         // 准备参数
-        RewardActivityUpdateReqVO reqVO = randomPojo(RewardActivityUpdateReqVO.class);
+        RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class);
 
         // 调用, 并断言异常
         assertServiceException(() -> rewardActivityServiceImpl.updateRewardActivity(reqVO), REWARD_ACTIVITY_NOT_EXISTS);

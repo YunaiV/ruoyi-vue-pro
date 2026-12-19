@@ -51,7 +51,7 @@ public class IotThingModelDO extends BaseDO {
     private String description;
 
     /**
-     * 产品标识
+     * 产品编号
      * <p>
      * 关联 {@link IotProductDO#getId()}
      */

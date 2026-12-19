@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesDvSubjectService {
 
     /**
-     * 创建点检保养项目
+     * 新增点检保养项目
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesDvSubjectService {
     void deleteSubject(Long id);
 
     /**
-     * 获得点检保养项目
+     * 查询点检保养项目
      *
      * @param id 编号
      * @return 点检保养项目
@@ -50,7 +50,7 @@ public interface MesDvSubjectService {
     MesDvSubjectDO getSubject(Long id);
 
     /**
-     * 获得点检保养项目分页
+     * 查询点检保养项目分页
      *
      * @param pageReqVO 分页查询
      * @return 点检保养项目分页
@@ -72,14 +72,14 @@ public interface MesDvSubjectService {
     void validateSubjectExistsAndEnable(Long id);
 
     /**
-     * 获得点检保养项目列表
+     * 查询全部点检保养项目列表
      *
      * @return 项目列表
      */
     List<MesDvSubjectDO> getSubjectList();
 
     /**
-     * 获得点检保养项目列表
+     * 按编号查询点检保养项目列表
      *
      * @param ids 编号数组
      * @return 点检保养项目列表
@@ -87,7 +87,7 @@ public interface MesDvSubjectService {
     List<MesDvSubjectDO> getSubjectList(Collection<Long> ids);
 
     /**
-     * 获得点检保养项目 Map
+     * 查询指定编号的点检保养项目 Map
      *
      * @param ids 编号数组
      * @return 点检保养项目 Map

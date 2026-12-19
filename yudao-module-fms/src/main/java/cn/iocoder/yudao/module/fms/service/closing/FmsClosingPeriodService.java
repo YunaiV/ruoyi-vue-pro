@@ -32,7 +32,7 @@ public interface FmsClosingPeriodService {
     boolean isPeriodClosed(Long accountSetId, LocalDateTime businessTime);
 
     /**
-     * 获得当前会计期间
+     * 查询当前会计期间
      *
      * @param accountSetId 账套编号
      * @param startTime 账套启用时间
@@ -41,7 +41,7 @@ public interface FmsClosingPeriodService {
     YearMonth getCurrentMonth(Long accountSetId, LocalDateTime startTime);
 
     /**
-     * 获得当前会计期间
+     * 查询当前会计期间
      *
      * @param accountSetId 账套编号
      * @param userId 用户编号
@@ -50,7 +50,7 @@ public interface FmsClosingPeriodService {
     String getCurrentMonth(Long accountSetId, Long userId);
 
     /**
-     * 获得结账概况
+     * 查询结账概况
      *
      * @param queryReqVO 查询参数
      * @param userId 用户编号
@@ -59,7 +59,7 @@ public interface FmsClosingPeriodService {
     FmsClosingOverviewRespVO getClosingOverview(FmsClosingQueryReqVO queryReqVO, Long userId);
 
     /**
-     * 获得指定会计期间的损益结转余额（末级损益科目本期借贷差额绝对值之和）
+     * 查询指定会计期间的损益结转余额（末级损益科目本期借贷差额绝对值之和）
      *
      * @param accountSetId 账套编号
      * @param month 会计期间

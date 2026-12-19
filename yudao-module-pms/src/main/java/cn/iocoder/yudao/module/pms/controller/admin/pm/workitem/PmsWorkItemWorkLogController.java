@@ -55,7 +55,7 @@ public class PmsWorkItemWorkLogController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建工作项工时记录")
+    @Operation(summary = "新增工作项工时记录")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Long> createWorkItemWorkLog(@Valid @RequestBody PmsWorkItemWorkLogSaveReqVO saveReqVO) {
         return success(workLogService.createWorkItemWorkLog(saveReqVO, getLoginUserId()));
@@ -70,7 +70,7 @@ public class PmsWorkItemWorkLogController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得工作项工时记录")
+    @Operation(summary = "查询工作项工时记录")
     @Parameter(name = "id", description = "工时记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<PmsWorkItemWorkLogRespVO> getWorkItemWorkLog(@RequestParam("id") Long id) {
@@ -82,7 +82,7 @@ public class PmsWorkItemWorkLogController {
     }
 
     @GetMapping("/summary")
-    @Operation(summary = "获得工作项工时汇总")
+    @Operation(summary = "查询工作项工时汇总")
     @Parameter(name = "workItemId", description = "工作项编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<PmsWorkItemWorkLogSummaryRespVO> getWorkItemWorkLogSummary(
@@ -93,7 +93,7 @@ public class PmsWorkItemWorkLogController {
     }
 
     @GetMapping("/project-report")
-    @Operation(summary = "获得项目工时报表")
+    @Operation(summary = "查询项目工时报表")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<PmsProjectWorkLogReportRespVO> getProjectWorkItemWorkLogReport(
             @Valid PmsProjectWorkLogReportReqVO reqVO) {
@@ -102,7 +102,7 @@ public class PmsWorkItemWorkLogController {
         return success(report);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<PmsWorkItemWorkLogRespVO> fillWorkItemWorkLogRespVOList(List<PmsWorkItemWorkLogRespVO> workLogs) {
         if (CollUtil.isEmpty(workLogs)) {

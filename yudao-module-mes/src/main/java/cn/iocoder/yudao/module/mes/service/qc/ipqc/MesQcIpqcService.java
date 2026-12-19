@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesQcIpqcService {
 
     /**
-     * 创建过程检验单
+     * 新增过程检验单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -46,7 +46,7 @@ public interface MesQcIpqcService {
     void deleteIpqc(Long id);
 
     /**
-     * 获得过程检验单
+     * 查询过程检验单
      *
      * @param id 编号
      * @return 过程检验单
@@ -54,7 +54,7 @@ public interface MesQcIpqcService {
     MesQcIpqcDO getIpqc(Long id);
 
     /**
-     * 获得过程检验单分页
+     * 查询过程检验单分页
      *
      * @param pageReqVO 分页查询
      * @return 过程检验单分页

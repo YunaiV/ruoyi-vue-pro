@@ -34,12 +34,12 @@ public class MpMenuRespVO {
     @Schema(description = "小程序的页面路径", example = "pages/index/index")
     private String miniProgramPagePath;
 
-    @Schema(description ="跳转图文的媒体编号", example = "jCQk93AIIgp8ixClWcW_NXXqBKInNWNmq2XnPeDZl7IMVqWiNeL4FfELtggRXd83")
+    @Schema(description = "跳转图文的媒体编号", example = "jCQk93AIIgp8ixClWcW_NXXqBKInNWNmq2XnPeDZl7IMVqWiNeL4FfELtggRXd83")
     private String articleId;
 
     // ========== 消息内容 ==========
 
-    @Schema(description = "回复的消息类型 枚举 TEXT、IMAGE、VOICE、VIDEO、NEWS、MUSIC", example = "text")
+    @Schema(description = "回复的消息类型，参见 WxConsts.XmlMsgType 枚举", example = "text")
     private String replyMessageType;
 
     @Schema(description = "回复的消息内容", example = "欢迎关注")
@@ -52,7 +52,7 @@ public class MpMenuRespVO {
 
     @Schema(description = "缩略图的媒体 id", example = "123456")
     private String replyThumbMediaId;
-    @Schema(description = "缩略图的媒体 URL",example = "https://www.iocoder.cn/xxx.jpg")
+    @Schema(description = "缩略图的媒体 URL", example = "https://www.iocoder.cn/xxx.jpg")
     private String replyThumbMediaUrl;
 
     @Schema(description = "回复的标题", example = "视频标题")

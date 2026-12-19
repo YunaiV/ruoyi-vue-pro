@@ -20,14 +20,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - MES 工艺路线工序")
@@ -42,7 +40,7 @@ public class MesProRouteProcessController {
     private MesProProcessService processService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建工艺路线工序")
+    @Operation(summary = "新增工艺路线工序")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:update')")
     public CommonResult<Long> createRouteProcess(@Valid @RequestBody MesProRouteProcessSaveReqVO createReqVO) {
         return success(routeProcessService.createRouteProcess(createReqVO));
@@ -66,7 +64,7 @@ public class MesProRouteProcessController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得工艺路线工序")
+    @Operation(summary = "查询工艺路线工序")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:query')")
     public CommonResult<MesProRouteProcessRespVO> getRouteProcess(@RequestParam("id") Long id) {
@@ -76,7 +74,7 @@ public class MesProRouteProcessController {
 
     // TODO @芋艿：到底叫 list-by-item 还是 list-by-product？
     @GetMapping("/list-by-product")
-    @Operation(summary = "按产品获得工序列表", description = "根据产品查找关联的工艺路线，返回该路线的工序列表")
+    @Operation(summary = "按产品查询工序列表", description = "根据产品查找关联的工艺路线，返回该路线的工序列表")
     @Parameter(name = "productId", description = "产品编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:query')")
     public CommonResult<List<MesProRouteProcessRespVO>> getRouteProcessListByProduct(@RequestParam("productId") Long productId) {
@@ -85,7 +83,7 @@ public class MesProRouteProcessController {
     }
 
     @GetMapping("/list-by-route")
-    @Operation(summary = "按工艺路线获得工序列表")
+    @Operation(summary = "按工艺路线查询工序列表")
     @Parameter(name = "routeId", description = "工艺路线编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:query')")
     public CommonResult<List<MesProRouteProcessRespVO>> getRouteProcessListByRoute(@RequestParam("routeId") Long routeId) {
@@ -94,7 +92,7 @@ public class MesProRouteProcessController {
     }
 
     @GetMapping("/get-by-route-and-process")
-    @Operation(summary = "按工艺路线+工序获得工序配置")
+    @Operation(summary = "按工艺路线和工序查询工序配置")
     @Parameter(name = "routeId", description = "工艺路线编号", required = true, example = "1")
     @Parameter(name = "processId", description = "工序编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('mes:pro-route:query')")
@@ -105,7 +103,7 @@ public class MesProRouteProcessController {
         return success(buildRouteProcessRespVO(routeProcess));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProRouteProcessRespVO> buildRouteProcessRespVOList(List<MesProRouteProcessDO> list) {
         if (CollUtil.isEmpty(list)) {
@@ -114,8 +112,7 @@ public class MesProRouteProcessController {
         // 1. 批量获取关联数据
         Set<Long> processIds = convertSet(list, MesProRouteProcessDO::getProcessId);
         list.forEach(item -> { if (item.getNextProcessId() != null) processIds.add(item.getNextProcessId()); });
-        Map<Long, MesProProcessDO> processMap = convertMap(
-                processService.getProcessList(new ArrayList<>(processIds)), MesProProcessDO::getId);
+        Map<Long, MesProProcessDO> processMap = processService.getProcessMap(processIds);
         // 2. 拼接 VO
         return BeanUtils.toBean(list, MesProRouteProcessRespVO.class, vo -> {
             MapUtils.findAndThen(processMap, vo.getProcessId(),

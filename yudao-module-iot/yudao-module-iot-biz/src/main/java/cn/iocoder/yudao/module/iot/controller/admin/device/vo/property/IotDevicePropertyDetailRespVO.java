@@ -13,7 +13,7 @@ public class IotDevicePropertyDetailRespVO extends IotDevicePropertyRespVO {
     @Schema(description = "属性名称", requiredMode = Schema.RequiredMode.REQUIRED)
     private String name;
 
-    @Schema(description = "数据类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "int")
+    @Schema(description = "数据类型，参见 IotDataSpecsDataTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "int")
     private String dataType;
 
     @Schema(description = "数据定义")

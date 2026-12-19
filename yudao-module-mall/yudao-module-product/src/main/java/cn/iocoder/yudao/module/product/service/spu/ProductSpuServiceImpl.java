@@ -82,7 +82,7 @@ public class ProductSpuServiceImpl implements ProductSpuService {
         // 校验分类、品牌
         validateCategory(updateReqVO.getCategoryId());
         brandService.validateProductBrand(updateReqVO.getBrandId());
-        // 校验SKU
+        // 校验 SKU
         List<ProductSkuSaveReqVO> skuSaveReqList = updateReqVO.getSkus();
         productSkuService.validateSkuList(skuSaveReqList, updateReqVO.getSpecType());
 
@@ -176,6 +176,12 @@ public class ProductSpuServiceImpl implements ProductSpuService {
         productSkuService.deleteSkuListBySpuId(id);
     }
 
+    /**
+     * 校验商品 SPU 是否存在
+     *
+     * @param id SPU 编号
+     * @return 商品 SPU
+     */
     private ProductSpuDO validateSpuExists(Long id) {
         ProductSpuDO spuDO = productSpuMapper.selectById(id);
         if (spuDO == null) {

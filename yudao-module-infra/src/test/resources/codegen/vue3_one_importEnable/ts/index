@@ -14,7 +14,7 @@ export interface InfraStudentSaveReqVO {
   id?: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: string | number // 出生日期
+  birthday: Date // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
@@ -27,18 +27,25 @@ export interface InfraStudentRespVO {
   id: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: string | number // 出生日期
+  birthday: Date // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
   video: string // 附件
   memo: string // 备注
-  createTime?: string | number // 创建时间
+  createTime?: Date // 创建时间
+}
+
+/** 学生导入 Response VO */
+export interface InfraStudentImportRespVO {
+  successCount: number // 导入成功的数量
+  failureCount: number // 导入失败的数量
+  failureRows: Record<number, string> // 导入失败的数据集合，key 为行号，value 为失败原因
 }
 
 /** 查询学生分页 */
 export const getStudentPage = async (params: InfraStudentPageReqVO) => {
-  return await request.get<PageResult<InfraStudentRespVO[]>>({ url: `/infra/student/page`, params })
+  return await request.get<PageResult<InfraStudentRespVO>>({ url: `/infra/student/page`, params })
 }
 
 /** 查询学生 */
@@ -77,6 +84,10 @@ export const importStudentTemplate = async () => {
 }
 
 /** 导入学生 */
-export const importStudent = async (data: FormData) => {
-  return await request.upload({ url: `/infra/student/import`, data })
+export const importStudent = async (file: File) => {
+  return await request.post<InfraStudentImportRespVO>({
+    url: `/infra/student/import`,
+    data: { file },
+    headersType: 'multipart/form-data'
+  })
 }

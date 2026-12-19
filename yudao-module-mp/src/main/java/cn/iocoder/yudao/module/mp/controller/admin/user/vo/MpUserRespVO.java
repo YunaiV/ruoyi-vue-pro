@@ -8,7 +8,7 @@ import java.util.List;
 
 @Schema(description = "管理后台 - 公众号粉丝 Response VO")
 @Data
-public class MpUserRespVO  {
+public class MpUserRespVO {
 
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
@@ -19,7 +19,7 @@ public class MpUserRespVO  {
     @Schema(description = "微信生态唯一标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "o6_bmjrPTlm6_2sgVt7hMZOPfL2M")
     private String unionId;
 
-    @Schema(description = "关注状态 参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "关注状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer subscribeStatus;
     @Schema(description = "关注时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime subscribeTime;

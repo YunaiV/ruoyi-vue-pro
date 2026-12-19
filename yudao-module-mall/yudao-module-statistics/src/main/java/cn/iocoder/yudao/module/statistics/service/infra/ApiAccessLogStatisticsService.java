@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 public interface ApiAccessLogStatisticsService {
 
     /**
-     * 获取活跃用户数量
+     * 查询活跃用户数量
      *
      * @param userType  用户类型
      * @param beginTime 起始时间
@@ -20,12 +20,12 @@ public interface ApiAccessLogStatisticsService {
     Integer getUserCount(Integer userType, LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取访问用户数量
+     * 查询访问 IP 数量
      *
      * @param userType  用户类型
      * @param beginTime 起始时间
      * @param endTime   截止时间
-     * @return 访问用户数量
+     * @return 访问 IP 数量
      */
     Integer getIpCount(Integer userType, LocalDateTime beginTime, LocalDateTime endTime);
 

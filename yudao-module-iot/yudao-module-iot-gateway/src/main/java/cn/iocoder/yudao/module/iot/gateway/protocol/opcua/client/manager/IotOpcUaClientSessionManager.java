@@ -122,6 +122,9 @@ public class IotOpcUaClientSessionManager {
         }
     }
 
+    /**
+     * 把校验通过的设备绑定到会话：点位变化时更新轮询和订阅，上下线与会话状态保持一致，并确保会话的客户端已创建
+     */
     private void bindDevice(IotOpcUaDeviceConfigRespDTO device) {
         Long deviceId = device.getDeviceId();
         String key = IotOpcUaClientSecurityFactory.buildSessionKey(device);
@@ -182,6 +185,11 @@ public class IotOpcUaClientSessionManager {
         }
     }
 
+    /**
+     * 把设备从所在会话解绑并停止轮询（不发送离线消息）；会话没有设备时关闭会话
+     *
+     * @return 原来的设备绑定；设备未绑定时返回 null
+     */
     private DeviceBinding unbindDevice(Long deviceId) {
         String key = deviceSessionKeys.remove(deviceId);
         pollScheduler.removeDevice(deviceId);
@@ -200,6 +208,9 @@ public class IotOpcUaClientSessionManager {
 
     // ========== 客户端 ==========
 
+    /**
+     * 确保会话的客户端已创建：在 serviceQueue 上发现端点、创建客户端，失败时按 retryInterval 重试，成功后注册会话监听并连接
+     */
     private void ensureClient(IotOpcUaClientSession session) {
         if (session.isClosed() || session.getClient() != null || session.isCreating() || session.getRetryTimerId() != null) {
             return;
@@ -256,6 +267,9 @@ public class IotOpcUaClientSessionManager {
         });
     }
 
+    /**
+     * 发起 connectAsync：失败只告警（同一代一次），之后由 Milo 继续重连
+     */
     private void connect(IotOpcUaClientSession session) {
         OpcUaClient client = session.getClient();
         session.setConnecting(true);
@@ -356,6 +370,9 @@ public class IotOpcUaClientSessionManager {
         session.getDevices().values().forEach(binding -> stateTracker.offline(binding.getConfig()));
     }
 
+    /**
+     * 按会话当前的命名空间表重新解析设备所有点位的 NodeId；无法解析的点位跳过，同一代只告警一次
+     */
     private void resolveNodeIds(IotOpcUaClientSession session, DeviceBinding binding) {
         binding.getResolvedNodeIds().clear();
         for (IotOpcUaPointRespDTO point : CollUtil.emptyIfNull(binding.getConfig().getPoints())) {
@@ -371,6 +388,9 @@ public class IotOpcUaClientSessionManager {
         }
     }
 
+    /**
+     * 命名空间表变化后，提醒使用 ns= 索引写法的点位改为 nsu= 写法
+     */
     private static void warnNamespaceIndexBased(IotOpcUaClientSession session, DeviceBinding binding) {
         for (IotOpcUaPointRespDTO point : CollUtil.emptyIfNull(binding.getConfig().getPoints())) {
             if (IotOpcUaUtils.isNamespaceIndexNodeId(point.getNodeId())
@@ -384,6 +404,11 @@ public class IotOpcUaClientSessionManager {
 
     // ========== 关闭 ==========
 
+    /**
+     * 关闭会话：标记关闭、取消重试、关闭订阅，再关闭 Session 并断开连接
+     *
+     * @return 客户端断开连接的 Future
+     */
     private CompletableFuture<?> closeSession(IotOpcUaClientSession session) {
         session.setClosed(true);
         session.setActive(false);

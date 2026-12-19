@@ -432,6 +432,9 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         return startNanos + gatewayProperties.getScript().getDeadline().toNanos();
     }
 
+    /**
+     * 获取设备：不存在时抛出 DEVICE_NOT_EXISTS
+     */
     private IotDeviceRespDTO getDevice(String productKey, String deviceName) {
         IotDeviceRespDTO device = deviceService.getDeviceFromCache(productKey, deviceName);
         if (device == null) {
@@ -452,6 +455,9 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         }
     }
 
+    /**
+     * 把脚本执行失败的状态转换为业务异常：detail 截断到 200 个字符
+     */
     private static ServiceException scriptException(IotScriptResult.Status status, String detail) {
         detail = StrUtil.maxLength(StrUtil.nullToEmpty(detail), 200);
         switch (status) {

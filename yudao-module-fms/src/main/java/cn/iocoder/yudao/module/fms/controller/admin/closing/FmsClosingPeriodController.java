@@ -32,13 +32,13 @@ public class FmsClosingPeriodController {
     private FmsClosingPeriodService closingPeriodService;
 
     @GetMapping("/current-month")
-    @Operation(summary = "获得当前会计期间")
+    @Operation(summary = "查询当前会计期间")
     public CommonResult<String> getCurrentMonth(@RequestParam("accountSetId") @NotNull Long accountSetId) {
         return success(closingPeriodService.getCurrentMonth(accountSetId, getLoginUserId()));
     }
 
     @GetMapping("/overview")
-    @Operation(summary = "获得结账概况")
+    @Operation(summary = "查询结账概况")
     @PreAuthorize("@ss.hasPermission('fms:closing:query')")
     public CommonResult<FmsClosingOverviewRespVO> getClosingOverview(@Valid FmsClosingQueryReqVO queryReqVO) {
         return success(closingPeriodService.getClosingOverview(queryReqVO, getLoginUserId()));

@@ -191,7 +191,8 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             purchaseOrderItemMapper.insertBatch(diffList.get(0));
         }
         if (CollUtil.isNotEmpty(diffList.get(1))) {
-            purchaseOrderItemMapper.updateBatch(diffList.get(1));
+            // 税率、备注可不填，清空后要把税率、税额、备注一起写成 null，避免明细保留旧值
+            diffList.get(1).forEach(purchaseOrderItemMapper::updateForSave);
         }
         if (CollUtil.isNotEmpty(diffList.get(2))) {
             purchaseOrderItemMapper.deleteByIds(convertList(diffList.get(2), ErpPurchaseOrderItemDO::getId));
@@ -252,15 +253,21 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         purchaseOrders.forEach(purchaseOrder -> {
             // 2.1 删除订单
             purchaseOrderMapper.deleteById(purchaseOrder.getId());
             // 2.2 删除订单项
-            purchaseOrderItemMapper.deleteByOrderId(purchaseOrder.getId());
+            purchaseOrderItemMapper.deleteListByOrderId(purchaseOrder.getId());
         });
     }
 
+    /**
+     * 校验采购订单存在
+     *
+     * @param id 编号
+     * @return 采购订单
+     */
     private ErpPurchaseOrderDO validatePurchaseOrderExists(Long id) {
         ErpPurchaseOrderDO purchaseOrder = purchaseOrderMapper.selectById(id);
         if (purchaseOrder == null) {
@@ -287,8 +294,6 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     public PageResult<ErpPurchaseOrderDO> getPurchaseOrderPage(ErpPurchaseOrderPageReqVO pageReqVO) {
         return purchaseOrderMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 订单项 ====================
 
     @Override
     public List<ErpPurchaseOrderItemDO> getPurchaseOrderItemListByOrderId(Long orderId) {

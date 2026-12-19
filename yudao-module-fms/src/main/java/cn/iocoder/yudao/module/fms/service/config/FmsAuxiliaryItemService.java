@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface FmsAuxiliaryItemService {
 
     /**
-     * 创建辅助核算项目
+     * 新增辅助核算项目
      *
      * @param createReqVO 创建信息
      * @param userId 当前用户编号
@@ -38,7 +38,7 @@ public interface FmsAuxiliaryItemService {
     void updateAuxiliaryItem(FmsAuxiliaryItemSaveReqVO updateReqVO, Long userId);
 
     /**
-     * 删除辅助核算项目
+     * 批量删除辅助核算项目
      *
      * @param accountSetId 账套编号
      * @param ids 编号数组
@@ -69,7 +69,7 @@ public interface FmsAuxiliaryItemService {
             List<FmsAuxiliaryItemImportExcelVO> importItems, Long userId);
 
     /**
-     * 获得辅助核算项目分页
+     * 查询辅助核算项目分页
      *
      * @param pageReqVO 分页条件
      * @param userId 当前用户编号
@@ -79,7 +79,7 @@ public interface FmsAuxiliaryItemService {
             FmsAuxiliaryItemPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得辅助核算项目
+     * 查询辅助核算项目
      *
      * @param accountSetId 账套编号
      * @param id 辅助核算项目编号
@@ -89,7 +89,7 @@ public interface FmsAuxiliaryItemService {
     FmsAuxiliaryItemDO getAuxiliaryItem(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得辅助核算项目列表
+     * 查询辅助核算类别下的辅助核算项目列表
      *
      * @param accountSetId 账套编号
      * @param auxiliaryTypeId 辅助核算类别编号
@@ -100,7 +100,7 @@ public interface FmsAuxiliaryItemService {
             Long accountSetId, Long auxiliaryTypeId, Long userId);
 
     /**
-     * 获得指定状态的辅助核算项目列表
+     * 查询指定状态的辅助核算项目列表
      *
      * @param accountSetId 账套编号
      * @param auxiliaryTypeId 辅助核算类别编号
@@ -112,7 +112,7 @@ public interface FmsAuxiliaryItemService {
             Long accountSetId, Long auxiliaryTypeId, Integer status, Long userId);
 
     /**
-     * 获得账套的全部辅助核算项目
+     * 查询账套的全部辅助核算项目
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号
@@ -121,7 +121,7 @@ public interface FmsAuxiliaryItemService {
     List<FmsAuxiliaryItemDO> getAuxiliaryItemListByAccountSetId(Long accountSetId, Long userId);
 
     /**
-     * 获得账套的辅助核算项目 Map
+     * 查询账套的辅助核算项目 Map
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号
@@ -134,7 +134,7 @@ public interface FmsAuxiliaryItemService {
     }
 
     /**
-     * 获得指定辅助核算类别的项目数量
+     * 查询指定辅助核算类别的项目数量
      *
      * @param accountSetId 账套编号
      * @param auxiliaryTypeId 辅助核算类别编号

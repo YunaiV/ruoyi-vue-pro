@@ -43,7 +43,7 @@ public class IotAlertConfigController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建告警配置")
+    @Operation(summary = "新增告警配置")
     @PreAuthorize("@ss.hasPermission('iot:alert-config:create')")
     public CommonResult<Long> createAlertConfig(@Valid @RequestBody IotAlertConfigSaveReqVO createReqVO) {
         return success(alertConfigService.createAlertConfig(createReqVO));
@@ -67,7 +67,7 @@ public class IotAlertConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得告警配置")
+    @Operation(summary = "查询告警配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:alert-config:query')")
     public CommonResult<IotAlertConfigRespVO> getAlertConfig(@RequestParam("id") Long id) {
@@ -76,7 +76,7 @@ public class IotAlertConfigController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得告警配置分页")
+    @Operation(summary = "查询告警配置分页")
     @PreAuthorize("@ss.hasPermission('iot:alert-config:query')")
     public CommonResult<PageResult<IotAlertConfigRespVO>> getAlertConfigPage(@Valid IotAlertConfigPageReqVO pageReqVO) {
         PageResult<IotAlertConfigDO> pageResult = alertConfigService.getAlertConfigPage(pageReqVO);
@@ -94,7 +94,7 @@ public class IotAlertConfigController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得告警配置简单列表", description = "只包含被开启的告警配置，主要用于前端的下拉选项")
+    @Operation(summary = "查询告警配置精简列表", description = "只包含被开启的告警配置，主要用于前端的下拉选项")
     @PreAuthorize("@ss.hasPermission('iot:alert-config:query')")
     public CommonResult<List<IotAlertConfigRespVO>> getAlertConfigSimpleList() {
         List<IotAlertConfigDO> list = alertConfigService.getAlertConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());

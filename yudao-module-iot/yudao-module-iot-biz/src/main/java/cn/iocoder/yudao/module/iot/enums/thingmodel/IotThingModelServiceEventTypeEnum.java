@@ -21,6 +21,9 @@ public enum IotThingModelServiceEventTypeEnum implements ArrayValuable<String> {
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(IotThingModelServiceEventTypeEnum::getType).toArray(String[]::new);
 
+    /**
+     * 事件类型
+     */
     private final String type;
 
     @Override

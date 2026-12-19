@@ -19,7 +19,7 @@ public class FmsLedgerQuantityDetailRespVO {
     public static final Integer ROW_TYPE_PERIOD_TOTAL = 3;
     public static final Integer ROW_TYPE_YEAR_TOTAL = 4;
 
-    @Schema(description = "行类型", example = "2")
+    @Schema(description = "行类型：1 期初余额，2 凭证分录，3 本期合计，4 本年累计", example = "2")
     private Integer rowType;
 
     @Schema(description = "分录编号", example = "1024")
@@ -85,15 +85,19 @@ public class FmsLedgerQuantityDetailRespVO {
     @ExcelProperty("分录单价")
     private BigDecimal unitPrice;
 
+    @Schema(description = "期初单价，仅期初余额行")
     @ExcelProperty("期初单价")
     private BigDecimal openingUnitPrice;
 
+    @Schema(description = "本期单价，凭证分录行和本期合计行")
     @ExcelProperty("本期单价")
     private BigDecimal periodUnitPrice;
 
+    @Schema(description = "本年累计单价，仅本年累计行")
     @ExcelProperty("累计单价")
     private BigDecimal yearUnitPrice;
 
+    @Schema(description = "期末单价")
     @ExcelProperty("期末单价")
     private BigDecimal endingUnitPrice;
 

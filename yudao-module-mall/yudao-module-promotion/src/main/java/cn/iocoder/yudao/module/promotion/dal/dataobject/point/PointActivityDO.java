@@ -23,13 +23,13 @@ public class PointActivityDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 积分商城活动商品
+     * 商品 SPU 编号
      */
     private Long spuId;
     /**
      * 活动状态
      *
-     * 枚举 {@link CommonStatusEnum 对应的类}
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**

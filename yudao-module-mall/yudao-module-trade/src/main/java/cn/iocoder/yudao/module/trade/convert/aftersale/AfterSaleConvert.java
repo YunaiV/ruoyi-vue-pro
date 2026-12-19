@@ -9,7 +9,8 @@ import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.AfterSaleResp
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.log.AfterSaleLogRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.base.member.user.MemberUserRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.base.product.property.ProductPropertyValueDetailRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderBaseVO;
+import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderItemRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderRespVO;
 import cn.iocoder.yudao.module.trade.controller.app.aftersale.vo.AppAfterSaleCreateReqVO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.aftersale.AfterSaleDO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.aftersale.AfterSaleLogDO;
@@ -19,12 +20,13 @@ import cn.iocoder.yudao.module.trade.framework.order.config.TradeOrderProperties
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Mappings;
+import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
 
 import java.util.List;
 import java.util.Map;
 
-@Mapper
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface AfterSaleConvert {
 
     AfterSaleConvert INSTANCE = Mappers.getMapper(AfterSaleConvert.class);
@@ -77,7 +79,7 @@ public interface AfterSaleConvert {
 
     List<AfterSaleLogRespVO> convertList1(List<AfterSaleLogDO> list);
     AfterSaleDetailRespVO convert02(AfterSaleDO bean);
-    AfterSaleDetailRespVO.OrderItem convert02(TradeOrderItemDO bean);
-    TradeOrderBaseVO convert(TradeOrderDO bean);
+    TradeOrderItemRespVO convert02(TradeOrderItemDO bean);
+    TradeOrderRespVO convert(TradeOrderDO bean);
 
 }

@@ -46,10 +46,14 @@ public class IotDeviceShadowDO extends TenantBaseDO {
     private Long productId;
     /**
      * 产品标识
+     * <p>
+     * 冗余 {@link IotProductDO#getProductKey()}
      */
     private String productKey;
     /**
      * 设备名称
+     * <p>
+     * 冗余 {@link IotDeviceDO#getDeviceName()}
      */
     private String deviceName;
     /**

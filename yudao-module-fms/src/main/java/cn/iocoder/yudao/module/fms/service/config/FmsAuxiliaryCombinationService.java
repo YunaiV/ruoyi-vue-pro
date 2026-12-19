@@ -33,7 +33,7 @@ public interface FmsAuxiliaryCombinationService {
                                                        List<FmsAuxiliaryCombinationDO.AuxiliaryItem> items);
 
     /**
-     * 获得指定科目的辅助核算组合数量
+     * 查询指定科目的辅助核算组合数量
      *
      * @param accountSetId 账套编号
      * @param subjectIds 科目编号数组

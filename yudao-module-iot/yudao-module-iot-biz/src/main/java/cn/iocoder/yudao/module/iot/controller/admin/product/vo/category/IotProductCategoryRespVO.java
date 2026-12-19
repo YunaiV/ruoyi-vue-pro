@@ -20,7 +20,7 @@ public class IotProductCategoryRespVO {
     @Schema(description = "分类排序")
     private Integer sort;
 
-    @Schema(description = "分类状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分类状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;
 

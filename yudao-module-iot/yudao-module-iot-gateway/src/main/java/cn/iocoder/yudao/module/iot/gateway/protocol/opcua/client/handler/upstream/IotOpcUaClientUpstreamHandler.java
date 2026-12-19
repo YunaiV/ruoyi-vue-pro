@@ -134,6 +134,9 @@ public class IotOpcUaClientUpstreamHandler {
         return result;
     }
 
+    /**
+     * 计算一个属性在 JSON 中占用的 UTF-8 字节数（"key":value，不含大括号和逗号）
+     */
     private static int calculateEntryBytes(String key, Object value) {
         // {"key":value} 去掉两侧的大括号
         return StrUtil.utf8Bytes(JsonUtils.toJsonString(MapUtil.of(key, value))).length - 2;

@@ -34,17 +34,17 @@ public class MesCalPlanSaveReqVO {
     @NotNull(message = "结束日期不能为空")
     private LocalDateTime endDate;
 
-    @Schema(description = "轮班方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "轮班方式，参见 MesCalShiftTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "轮班方式不能为空")
     private Integer shiftType;
 
-    @Schema(description = "倒班方式", example = "1")
+    @Schema(description = "倒班方式，参见 MesCalShiftMethodEnum 枚举", example = "1")
     private Integer shiftMethod;
 
     @Schema(description = "倒班天数", example = "7")
     private Integer shiftCount;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesCalPlanStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "备注")

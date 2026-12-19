@@ -38,10 +38,10 @@ public class ProductFavoriteController {
     private ProductSpuService productSpuService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得商品收藏分页")
+    @Operation(summary = "查询商品收藏分页")
     @PreAuthorize("@ss.hasPermission('product:favorite:query')")
-    public CommonResult<PageResult<ProductFavoriteRespVO>> getFavoritePage(@Valid ProductFavoritePageReqVO pageVO) {
-        PageResult<ProductFavoriteDO> pageResult = productFavoriteService.getFavoritePage(pageVO);
+    public CommonResult<PageResult<ProductFavoriteRespVO>> getFavoritePage(@Valid ProductFavoritePageReqVO pageReqVO) {
+        PageResult<ProductFavoriteDO> pageResult = productFavoriteService.getFavoritePage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty());
         }

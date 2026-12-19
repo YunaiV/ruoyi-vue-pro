@@ -11,7 +11,7 @@ import lombok.Data;
 @Data
 public class MesQcDefectRecordPageReqVO extends PageParam {
 
-    @Schema(description = "检验类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "检验类型，参见 MesQcTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "检验类型不能为空")
     @InEnum(MesQcTypeEnum.class)
     private Integer qcType;

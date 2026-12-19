@@ -18,7 +18,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.util.List;
 
-@Schema(description = "管理后台 - FMS 结账模板保存 Request VO")
+@Schema(description = "管理后台 - FMS 结账模板新增/修改 Request VO")
 @Data
 public class FmsClosingTemplateSaveReqVO {
 
@@ -34,7 +34,7 @@ public class FmsClosingTemplateSaveReqVO {
     @Size(max = 255, message = "模板名称长度不能超过 255 个字符")
     private String name;
 
-    @Schema(description = "模板分类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "模板分类，参见 FmsClosingTemplateCategoryEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "模板分类不能为空")
     @InEnum(FmsClosingTemplateCategoryEnum.class)
     private Integer category;
@@ -46,11 +46,11 @@ public class FmsClosingTemplateSaveReqVO {
     @Schema(description = "来源科目编号", example = "1024")
     private Long subjectId;
 
-    @Schema(description = "取数规则", example = "0")
+    @Schema(description = "取数规则，参见 FmsFormulaRuleEnum 枚举", example = "0")
     @InEnum(FmsFormulaRuleEnum.class)
     private Integer formulaRule;
 
-    @Schema(description = "取数时间类型", example = "1")
+    @Schema(description = "取数时间类型，参见 FmsClosingTimeTypeEnum 枚举", example = "1")
     @InEnum(FmsClosingTimeTypeEnum.class)
     private Integer timeType;
 
@@ -77,7 +77,7 @@ public class FmsClosingTemplateSaveReqVO {
         @Size(max = 500, message = "摘要长度不能超过 500 个字符")
         private String digest;
 
-        @Schema(description = "借贷方向", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "借贷方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         @NotNull(message = "借贷方向不能为空")
         @InEnum(FmsDebitCreditDirectionEnum.class)
         private Integer direction;

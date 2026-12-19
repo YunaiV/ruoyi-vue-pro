@@ -27,7 +27,7 @@ public class ImChannelMaterialController {
     private ImChannelMaterialService channelMaterialService;
 
     @GetMapping("/get")
-    @Operation(summary = "获取素材详情；用于客户端点击图文卡片渲染详情页")
+    @Operation(summary = "查询素材")
     @Parameter(name = "id", description = "素材编号", required = true, example = "1024")
     public CommonResult<ImChannelMaterialRespVO> getMaterial(@RequestParam("id") Long id) {
         ImChannelMaterialDO material = channelMaterialService.validateMaterialExists(id);

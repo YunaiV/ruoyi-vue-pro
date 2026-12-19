@@ -34,7 +34,7 @@ public enum FmsSubjectCategoryEnum {
      */
     private final Integer type;
     /**
-     * 类别
+     * 类别，在同一科目类型内编号
      */
     private final Integer category;
     /**

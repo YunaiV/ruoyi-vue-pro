@@ -29,7 +29,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface PmsWorkItemService {
 
     /**
-     * 创建工作项
+     * 新增工作项
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -70,7 +70,7 @@ public interface PmsWorkItemService {
     void updateWorkItemListStatusByStatusId(Long statusId, Integer status);
 
     /**
-     * 获得指定状态下的工作项数量
+     * 查询指定状态下的工作项数量
      *
      * @param statusId 状态编号
      * @return 工作项数量
@@ -150,14 +150,14 @@ public interface PmsWorkItemService {
     void deleteWorkItemListByProjectId(Long projectId);
 
     /**
-     * 清空工作项的所属迭代
+     * 清空迭代下全部工作项的所属迭代
      *
      * @param iterationId 迭代编号
      */
     void updateWorkItemListIterationIdToNullByIterationId(Long iterationId);
 
     /**
-     * 获得工作项
+     * 查询工作项
      *
      * @param id 工作项编号
      * @param userId 用户编号
@@ -166,7 +166,7 @@ public interface PmsWorkItemService {
     PmsWorkItemDO getWorkItem(Long id, Long userId);
 
     /**
-     * 获得可编辑的正常工作项
+     * 查询可编辑的正常工作项
      *
      * @param id 工作项编号
      * @param userId 用户编号
@@ -175,7 +175,7 @@ public interface PmsWorkItemService {
     PmsWorkItemDO getWritableWorkItem(Long id, Long userId);
 
     /**
-     * 获得工作项分页
+     * 查询工作项分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号
@@ -184,7 +184,7 @@ public interface PmsWorkItemService {
     PageResult<PmsWorkItemDO> getWorkItemPage(PmsWorkItemPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得项目工作项语义状态数量 Map
+     * 查询项目工作项语义状态数量 Map
      *
      * @param projectIds 项目编号集合
      * @return 项目编号到状态数量 Map
@@ -192,7 +192,7 @@ public interface PmsWorkItemService {
     Map<Long, Map<Integer, Long>> getProjectWorkItemStatusCountMap(Collection<Long> projectIds);
 
     /**
-     * 获得工作项列表
+     * 查询符合条件的工作项列表
      *
      * @param pageReqVO 查询条件
      * @param userId 用户编号
@@ -201,7 +201,7 @@ public interface PmsWorkItemService {
     List<PmsWorkItemDO> getWorkItemList(PmsWorkItemPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得项目的正常工作项列表
+     * 查询项目的正常工作项列表
      *
      * @param projectId 项目编号
      * @return 工作项列表
@@ -209,7 +209,7 @@ public interface PmsWorkItemService {
     List<PmsWorkItemDO> getActiveWorkItemListByProjectId(Long projectId);
 
     /**
-     * 获得迭代的正常工作项列表
+     * 查询迭代的正常工作项列表
      *
      * @param iterationId 迭代编号
      * @return 工作项列表
@@ -217,7 +217,7 @@ public interface PmsWorkItemService {
     List<PmsWorkItemDO> getActiveWorkItemListByIterationId(Long iterationId);
 
     /**
-     * 获得迭代工作项语义状态数量 Map
+     * 查询迭代工作项语义状态数量 Map
      *
      * @param iterationIds 迭代编号集合
      * @return 迭代编号到状态数量 Map
@@ -225,7 +225,7 @@ public interface PmsWorkItemService {
     Map<Long, Map<Integer, Long>> getIterationWorkItemStatusCountMap(Collection<Long> iterationIds);
 
     /**
-     * 获得分配给用户的未完成工作项分页
+     * 查询分配给用户的未完成工作项分页
      *
      * @param pageReqVO 工作台分页条件
      * @param projectIds 可访问项目编号集合
@@ -236,7 +236,7 @@ public interface PmsWorkItemService {
                                                        Collection<Long> projectIds, Long userId);
 
     /**
-     * 获得分配给用户的未完成工作项类型数量 Map
+     * 查询分配给用户的未完成工作项类型数量 Map
      *
      * @param pageReqVO 工作台查询条件
      * @param projectIds 可访问项目编号集合
@@ -259,7 +259,7 @@ public interface PmsWorkItemService {
                                                List<PmsWorkItemImportExcelVO> importRows, Long userId);
 
     /**
-     * 获得工作项看板
+     * 查询工作项看板
      *
      * @param queryReqVO 看板查询
      * @param userId 用户编号
@@ -268,7 +268,7 @@ public interface PmsWorkItemService {
     List<PmsWorkItemBoardRespVO> getWorkItemBoard(PmsWorkItemBoardReqVO queryReqVO, Long userId);
 
     /**
-     * 获得工作项参与人用户编号 Map
+     * 查询工作项参与人用户编号 Map
      *
      * @param workItemIds 工作项编号集合
      * @return 工作项参与人用户编号 Map
@@ -276,7 +276,7 @@ public interface PmsWorkItemService {
     Map<Long, List<Long>> getWorkItemMemberUserIdListMap(Collection<Long> workItemIds);
 
     /**
-     * 获得指定编号的工作项列表
+     * 按编号查询工作项列表
      *
      * @param ids 工作项编号集合
      * @return 工作项列表
@@ -284,7 +284,7 @@ public interface PmsWorkItemService {
     List<PmsWorkItemDO> getWorkItemList(Collection<Long> ids);
 
     /**
-     * 获得工作项 Map
+     * 查询指定编号的工作项 Map
      *
      * @param ids 工作项编号集合
      * @return 工作项 Map

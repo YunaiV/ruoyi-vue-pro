@@ -62,7 +62,7 @@ public class MesProCardRespVO {
     @ExcelProperty("流转数量")
     private BigDecimal transferedQuantity;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesProWorkOrderStatusEnum 枚举", example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

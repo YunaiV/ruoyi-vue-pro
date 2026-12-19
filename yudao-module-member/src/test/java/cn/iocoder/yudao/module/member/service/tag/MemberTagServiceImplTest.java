@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.member.service.tag;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagPageReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.tag.MemberTagDO;
 import cn.iocoder.yudao.module.member.dal.mysql.tag.MemberTagMapper;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
@@ -47,15 +46,16 @@ public class MemberTagServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateTag_success() {
-        // 准备参数
-        MemberTagCreateReqVO reqVO = randomPojo(MemberTagCreateReqVO.class);
+        // 准备参数（带上编号，创建时不使用）
+        MemberTagSaveReqVO reqVO = randomPojo(MemberTagSaveReqVO.class, o -> o.setId(Long.MAX_VALUE));
 
         // 调用
         Long tagId = tagService.createTag(reqVO);
         // 断言
         assertNotNull(tagId);
+        assertNotEquals(reqVO.getId(), tagId);
         MemberTagDO tag = tagMapper.selectById(tagId);
-        assertPojoEquals(reqVO, tag);
+        assertPojoEquals(reqVO, tag, "id");
     }
 
     @Test
@@ -64,7 +64,7 @@ public class MemberTagServiceImplTest extends BaseDbUnitTest {
         MemberTagDO dbTag = randomPojo(MemberTagDO.class);
         tagMapper.insert(dbTag);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        MemberTagUpdateReqVO reqVO = randomPojo(MemberTagUpdateReqVO.class, o -> {
+        MemberTagSaveReqVO reqVO = randomPojo(MemberTagSaveReqVO.class, o -> {
             o.setId(dbTag.getId()); // 设置更新的 ID
         });
 
@@ -78,7 +78,7 @@ public class MemberTagServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateTag_notExists() {
         // 准备参数
-        MemberTagUpdateReqVO reqVO = randomPojo(MemberTagUpdateReqVO.class);
+        MemberTagSaveReqVO reqVO = randomPojo(MemberTagSaveReqVO.class);
 
         // 调用，并断言异常
         assertServiceException(() -> tagService.updateTag(reqVO), TAG_NOT_EXISTS);
@@ -113,7 +113,7 @@ public class MemberTagServiceImplTest extends BaseDbUnitTest {
         MemberTagDO dbTag = randomPojo(MemberTagDO.class, o -> o.setName("高价值"));
         tagMapper.insert(dbTag);
         // 准备参数（名称已经被使用）
-        MemberTagCreateReqVO reqVO = new MemberTagCreateReqVO();
+        MemberTagSaveReqVO reqVO = new MemberTagSaveReqVO();
         reqVO.setName("高价值");
 
         // 调用，并断言异常
@@ -130,7 +130,7 @@ public class MemberTagServiceImplTest extends BaseDbUnitTest {
         MemberTagDO otherTag = randomPojo(MemberTagDO.class, o -> o.setName("新用户"));
         tagMapper.insert(otherTag);
         // 准备参数（名称属于另一个标签）
-        MemberTagUpdateReqVO reqVO = new MemberTagUpdateReqVO().setId(dbTag.getId());
+        MemberTagSaveReqVO reqVO = new MemberTagSaveReqVO().setId(dbTag.getId());
         reqVO.setName("新用户");
 
         // 调用，并断言异常
@@ -145,7 +145,7 @@ public class MemberTagServiceImplTest extends BaseDbUnitTest {
         MemberTagDO dbTag = randomPojo(MemberTagDO.class, o -> o.setName("高价值"));
         tagMapper.insert(dbTag);
         // 准备参数（名称不变）
-        MemberTagUpdateReqVO reqVO = new MemberTagUpdateReqVO().setId(dbTag.getId());
+        MemberTagSaveReqVO reqVO = new MemberTagSaveReqVO().setId(dbTag.getId());
         reqVO.setName("高价值");
 
         // 调用：名称是自己的，不算重复

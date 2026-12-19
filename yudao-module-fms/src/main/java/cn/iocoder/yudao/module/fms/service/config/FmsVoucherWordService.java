@@ -16,7 +16,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface FmsVoucherWordService {
 
     /**
-     * 创建凭证字
+     * 新增凭证字
      *
      * @param createReqVO 创建信息
      * @param userId 当前用户编号
@@ -25,9 +25,9 @@ public interface FmsVoucherWordService {
     Long createVoucherWord(FmsVoucherWordSaveReqVO createReqVO, Long userId);
 
     /**
-     * 修改凭证字
+     * 更新凭证字
      *
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      * @param userId 当前用户编号
      */
     void updateVoucherWord(FmsVoucherWordSaveReqVO updateReqVO, Long userId);
@@ -49,7 +49,7 @@ public interface FmsVoucherWordService {
     void initializeDefaultVoucherWords(Long accountSetId);
 
     /**
-     * 获得账套凭证字列表
+     * 查询账套凭证字列表
      *
      * @param accountSetId 账套编号
      * @return 凭证字列表
@@ -57,7 +57,7 @@ public interface FmsVoucherWordService {
     List<FmsVoucherWordDO> getVoucherWordList(Long accountSetId);
 
     /**
-     * 获得账套凭证字 Map
+     * 查询账套凭证字 Map
      *
      * @param accountSetId 账套编号
      * @return 凭证字 Map
@@ -67,7 +67,7 @@ public interface FmsVoucherWordService {
     }
 
     /**
-     * 获得账套凭证字 Map
+     * 查询账套凭证字 Map，按名称索引
      *
      * @param accountSetId 账套编号
      * @return 凭证字 Map，key 为凭证字名称
@@ -77,7 +77,7 @@ public interface FmsVoucherWordService {
     }
 
     /**
-     * 获得账套凭证字列表
+     * 查询账套凭证字列表
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号

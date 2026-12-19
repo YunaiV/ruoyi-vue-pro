@@ -68,7 +68,6 @@ public class MesQcRqcServiceImplTest extends BaseDbUnitTest {
         Integer checkResult = 1;
         BigDecimal qualifiedQty = new BigDecimal("80");
         BigDecimal unqualifiedQty = new BigDecimal("20");
-
         // mock 数据
         MesQcRqcDO rqc = randomPojo(MesQcRqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
@@ -85,7 +84,6 @@ public class MesQcRqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         rqcService.finishRqc(rqc.getId());
-
         // 断言：验证状态更新
         MesQcRqcDO updatedRqc = rqcMapper.selectById(rqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedRqc.getStatus());
@@ -108,7 +106,6 @@ public class MesQcRqcServiceImplTest extends BaseDbUnitTest {
         Integer checkResult = 1;
         BigDecimal qualifiedQty = new BigDecimal("90");
         BigDecimal unqualifiedQty = new BigDecimal("10");
-
         // mock 数据
         MesQcRqcDO rqc = randomPojo(MesQcRqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
@@ -125,7 +122,6 @@ public class MesQcRqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         rqcService.finishRqc(rqc.getId());
-
         // 断言：验证状态更新
         MesQcRqcDO updatedRqc = rqcMapper.selectById(rqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedRqc.getStatus());
@@ -151,7 +147,6 @@ public class MesQcRqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishRqc_statusNotDraft() {
-        // 准备参数
         // mock 数据：状态为已完成
         MesQcRqcDO rqc = randomPojo(MesQcRqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.FINISHED.getStatus());

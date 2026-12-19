@@ -28,10 +28,10 @@ public class MesQcRqcPageReqVO extends PageParam {
     @Schema(description = "批次号", example = "BATCH001")
     private String batchCode;
 
-    @Schema(description = "检测结果", example = "1")
+    @Schema(description = "检测结果，参见 MesQcCheckResultEnum 枚举", example = "1")
     private Integer checkResult;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesQcStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "检测人员用户 ID", example = "1")

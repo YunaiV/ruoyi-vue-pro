@@ -25,11 +25,13 @@ export function update${simpleClassName}(data) {
 export function delete${simpleClassName}(id: number) {
   return defHttp.delete({ url: `${baseURL}/delete?id=${id}` })
 }
+#if ($exportEnable)
 
 // 导出${table.classComment} Excel
 export function export${simpleClassName}(params) {
   return defHttp.download({ url: '${baseURL}/export-excel', params }, '${table.classComment}.xls')
 }
+#end
 #if ($importEnable)
 
 // 下载${table.classComment}导入模板

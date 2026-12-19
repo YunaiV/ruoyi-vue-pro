@@ -14,11 +14,11 @@ public class MesWmBarcodeConfigSaveReqVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "条码格式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "条码格式，参见 BarcodeFormatEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "条码格式不能为空")
     private Integer format;
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
+    @Schema(description = "业务类型，参见 BarcodeBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
     @NotNull(message = "业务类型不能为空")
     private Integer bizType;
 
@@ -38,7 +38,7 @@ public class MesWmBarcodeConfigSaveReqVO {
     @Pattern(regexp = "^[A-Za-z0-9_.-]*$", message = "默认打印模板编码只能包含字母、数字、下划线、点、短横线")
     private String defaultTemplate;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

@@ -180,6 +180,9 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         });
     }
 
+    /**
+     * 处理读取段的结果：按点位切片后逐个上报，长度不足的点位跳过
+     */
     private void handleSegmentReadResult(IotModbusDeviceConfigRespDTO config,
                                          ReadSegment segment,
                                          int[] rawValues) {
@@ -195,6 +198,9 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         }
     }
 
+    /**
+     * 按 taskKey 在最新配置生成的读取段里查找；配置已变化时返回 null
+     */
     private ReadSegment findReadSegment(IotModbusDeviceConfigRespDTO config, String taskKey) {
         return CollUtil.findOne(buildReadSegments(config), segment -> segment.getKey().equals(taskKey));
     }
@@ -234,6 +240,9 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         return segments;
     }
 
+    /**
+     * 把同一分组内已按地址排序的点位合并为读取段，追加到 segments
+     */
     private static void buildReadSegments(SegmentGroupKey groupKey,
                                           List<IotModbusPointRespDTO> points,
                                           List<ReadSegment> segments) {
@@ -290,6 +299,9 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         return Arrays.copyOfRange(rawValues, offset, end);
     }
 
+    /**
+     * 点位是否可参与批量读取：编号、功能码、地址、数量、轮询间隔都有效
+     */
     private static boolean isValidReadPoint(IotModbusPointRespDTO point) {
         return point != null
                 && point.getId() != null
@@ -301,6 +313,9 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
                 && point.getPollInterval() > 0;
     }
 
+    /**
+     * 单次读取的数量上限：线圈 / 离散输入 2000，寄存器 125；其它功能码返回 0（不合并）
+     */
     @SuppressWarnings("EnhancedSwitchMigration")
     private static int getMaxRegisterCount(Integer functionCode) {
         switch (functionCode) {

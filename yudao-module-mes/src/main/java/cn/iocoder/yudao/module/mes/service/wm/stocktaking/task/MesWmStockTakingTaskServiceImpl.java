@@ -56,7 +56,7 @@ public class MesWmStockTakingTaskServiceImpl implements MesWmStockTakingTaskServ
     public Long createStockTakingTask(MesWmStockTakingTaskSaveReqVO createReqVO) {
         // 1.1 校验 code 唯一
         validateStockTakingTaskCodeUnique(null, createReqVO.getCode());
-        // 1.2 校验方案存在
+        // 1.2 校验盘点人存在
         adminUserApi.validateUser(createReqVO.getUserId());
         // 1.3 校验方案可用（如果有 planId）
         if (createReqVO.getPlanId() != null) {
@@ -82,7 +82,7 @@ public class MesWmStockTakingTaskServiceImpl implements MesWmStockTakingTaskServ
         validateStockTakingTaskExistsAndPrepare(updateReqVO.getId());
         // 1.2 校验 code 唯一
         validateStockTakingTaskCodeUnique(updateReqVO.getId(), updateReqVO.getCode());
-        // 1.3 校验方案存在
+        // 1.3 校验盘点人存在
         adminUserApi.validateUser(updateReqVO.getUserId());
         // 1.4 校验方案可用（如果有 planId）
         if (updateReqVO.getPlanId() != null) {

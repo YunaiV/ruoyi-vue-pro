@@ -23,7 +23,7 @@ public class PmsProjectOverviewRespVO {
     @Schema(description = "已完成工作项数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "6")
     private Long completedCount;
 
-    @Schema(description = "按工作项类型统计")
+    @Schema(description = "按工作项类型统计，键为工作项类型（参见 PmsWorkItemTypeEnum 枚举）")
     private Map<Integer, Long> typeCountMap;
 
     @Schema(description = "近十四日完成趋势")
@@ -54,13 +54,13 @@ public class PmsProjectOverviewRespVO {
         @Schema(description = "项目内序号", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
         private Integer serialNumber;
 
-        @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         private Integer type;
 
         @Schema(description = "工作项标题", requiredMode = Schema.RequiredMode.REQUIRED)
         private String name;
 
-        @Schema(description = "语义状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+        @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
         private Integer status;
 
         @Schema(description = "截止时间")

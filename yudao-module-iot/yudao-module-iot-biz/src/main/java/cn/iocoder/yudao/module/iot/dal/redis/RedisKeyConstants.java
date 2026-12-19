@@ -12,7 +12,7 @@ public interface RedisKeyConstants {
     /**
      * 设备属性的数据缓存，采用 HASH 结构
      * <p>
-     * KEY 格式：device_property:{deviceId}
+     * KEY 格式：iot:device_property:{deviceId}
      * HASH KEY：identifier 属性标识
      * VALUE 数据类型：String(JSON) {@link IotDevicePropertyDO}
      */
@@ -30,7 +30,8 @@ public interface RedisKeyConstants {
     /**
      * 设备的最后上报时间，采用 ZSET 结构
      *
-     * KEY 格式：{deviceId}
+     * KEY 格式：iot:device_report_times
+     * MEMBER：{deviceId}
      * SCORE：上报时间
      */
     String DEVICE_REPORT_TIMES = "iot:device_report_times";
@@ -38,7 +39,7 @@ public interface RedisKeyConstants {
     /**
      * 设备关联的网关 serverId 缓存，采用 HASH 结构
      *
-     * KEY 格式：device_server_id
+     * KEY 格式：iot:device_server_id
      * HASH KEY：{deviceId}
      * VALUE 数据类型：String serverId
      */
@@ -47,8 +48,8 @@ public interface RedisKeyConstants {
     /**
      * 设备信息的数据缓存，使用 Spring Cache 操作（忽略租户）
      *
-     * KEY 格式 1：device_${deviceId}
-     * KEY 格式 2：device_${productKey}_${deviceName}
+     * KEY 格式 1：iot:device:{id}
+     * KEY 格式 2：iot:device:{productKey}_{deviceName}
      * VALUE 数据类型：String(JSON)
      */
     String DEVICE = "iot:device";
@@ -56,7 +57,7 @@ public interface RedisKeyConstants {
     /**
      * 产品信息的数据缓存，使用 Spring Cache 操作（忽略租户）
      *
-     * KEY 格式：product_${productId}
+     * KEY 格式：iot:product:{id}
      * VALUE 数据类型：String(JSON)
      */
     String PRODUCT = "iot:product";
@@ -64,7 +65,7 @@ public interface RedisKeyConstants {
     /**
      * 物模型的数据缓存，使用 Spring Cache 操作（忽略租户）
      *
-     * KEY 格式：thing_model_${productId}
+     * KEY 格式：iot:thing_model_list:{productId}
      * VALUE 数据类型：String 数组(JSON)，即 {@link cn.iocoder.yudao.module.iot.dal.dataobject.thingmodel.IotThingModelDO} 列表
      */
     String THING_MODEL_LIST = "iot:thing_model_list";
@@ -72,7 +73,7 @@ public interface RedisKeyConstants {
     /**
      * 数据流转规则的数据缓存，使用 Spring Cache 操作
      *
-     * KEY 格式：data_rule_list_${deviceId}_${method}_${identifier}
+     * KEY 格式：iot:data_rule_list:{deviceId}_{method}_{identifier}，identifier 为空时为空字符串
      * VALUE 数据类型：String 数组(JSON)，即 {@link cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotDataRuleDO} 列表
      */
     String DATA_RULE_LIST = "iot:data_rule_list";
@@ -80,7 +81,7 @@ public interface RedisKeyConstants {
     /**
      * 数据目的的数据缓存，使用 Spring Cache 操作
      *
-     * KEY 格式：data_sink_${id}
+     * KEY 格式：iot:data_sink:{id}
      * VALUE 数据类型：String(JSON)，即 {@link cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotDataSinkDO}
      */
     String DATA_SINK = "iot:data_sink";
@@ -88,7 +89,7 @@ public interface RedisKeyConstants {
     /**
      * 场景联动规则的数据缓存，使用 Spring Cache 操作
      * <p>
-     * KEY 格式：scene_rule_list_${productId}_${deviceId}
+     * KEY 格式：iot:scene_rule_list:{productId}_{deviceId}
      * VALUE 数据类型：String 数组(JSON)，即 {@link cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotSceneRuleDO} 列表
      */
     String SCENE_RULE_LIST = "iot:scene_rule_list";

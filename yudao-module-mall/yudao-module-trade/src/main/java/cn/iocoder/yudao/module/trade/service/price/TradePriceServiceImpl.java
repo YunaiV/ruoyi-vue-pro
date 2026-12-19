@@ -68,16 +68,22 @@ public class TradePriceServiceImpl implements TradePriceService {
         TradePriceCalculateRespBO calculateRespBO = TradePriceCalculatorHelper
                 .buildCalculateResp(calculateReqBO, spuList, skuList);
         priceCalculators.forEach(calculator -> calculator.calculate(calculateReqBO, calculateRespBO));
-        // 2.2  如果最终支付金额小于等于 0，则抛出业务异常
+        // 2.2 如果最终支付金额小于等于 0，则抛出业务异常
         if (calculateReqBO.getPointActivityId() == null // 积分订单，允许支付金额为 0
                 && calculateRespBO.getPrice().getPayPrice() <= 0) {
-            log.error("[calculatePrice][价格计算不正确，请求 calculateReqDTO({})，结果 priceCalculate({})]",
+            log.error("[calculateOrderPrice][价格计算不正确，请求 calculateReqBO({})，结果 calculateRespBO({})]",
                     calculateReqBO, calculateRespBO);
             throw exception(PRICE_CALCULATE_PAY_PRICE_ILLEGAL);
         }
         return calculateRespBO;
     }
 
+    /**
+     * 校验并获得商品 SKU 列表，校验购买数量不超过库存
+     *
+     * @param reqBO 价格计算请求
+     * @return 商品 SKU 列表
+     */
     private List<ProductSkuRespDTO> checkSkuList(TradePriceCalculateReqBO reqBO) {
         // 获得商品 SKU 数组
         Map<Long, Integer> skuIdCountMap = convertMap(reqBO.getItems(),
@@ -97,6 +103,12 @@ public class TradePriceServiceImpl implements TradePriceService {
         return skus;
     }
 
+    /**
+     * 校验并获得商品 SKU 对应的商品 SPU 列表
+     *
+     * @param skuList 商品 SKU 列表
+     * @return 商品 SPU 列表
+     */
     private List<ProductSpuRespDTO> checkSpuList(List<ProductSkuRespDTO> skuList) {
         return productSpuApi.validateSpuList(convertSet(skuList, ProductSkuRespDTO::getSpuId));
     }
@@ -113,7 +125,7 @@ public class TradePriceServiceImpl implements TradePriceService {
                 discountActivityApi.getMatchDiscountProductListBySkuIds(convertSet(allSkuList, ProductSkuRespDTO::getId)),
                 DiscountProductRespDTO::getSkuId);
         // 1.4 获得满减送活动
-       List<RewardActivityMatchRespDTO> rewardActivityMap = rewardActivityApi.getMatchRewardActivityListBySpuIds(spuIds);
+       List<RewardActivityMatchRespDTO> rewardActivityList = rewardActivityApi.getMatchRewardActivityListBySpuIds(spuIds);
 
         // 2. 价格计算
         return convertList(spuIds, spuId -> {
@@ -145,7 +157,7 @@ public class TradePriceServiceImpl implements TradePriceService {
             });
             spuVO.setSkus(skuVOList);
             // 2.2 满减送活动
-            RewardActivityMatchRespDTO rewardActivity = CollUtil.findOne(rewardActivityMap,
+            RewardActivityMatchRespDTO rewardActivity = CollUtil.findOne(rewardActivityList,
                     activity -> CollUtil.contains(activity.getSpuIds(), spuId));
             spuVO.setRewardActivity(BeanUtils.toBean(rewardActivity, AppTradeProductSettlementRespVO.RewardActivity.class));
             return spuVO;

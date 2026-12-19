@@ -56,22 +56,22 @@ public class ProductSpuRespVO {
     @ExcelProperty("排序字段")
     private Integer sort;
 
-    @Schema(description = "商品状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "商品状态，参见 ProductSpuStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "商品状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.PRODUCT_SPU_STATUS)
     private Integer status;
 
-    @Schema(description = "商品创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "2023-05-24 00:00:00")
+    @Schema(description = "商品创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;
 
     // ========== SKU 相关字段 =========
 
-    @Schema(description = "规格类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    @Schema(description = "规格类型：false 单规格，true 多规格", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @ExcelProperty("规格类型")
     private Boolean specType;
 
-    @Schema(description = "商品价格", requiredMode = Schema.RequiredMode.REQUIRED, example = "1999")
+    @Schema(description = "商品价格，单位使用：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1999")
     @ExcelProperty(value = "商品价格", converter = MoneyConvert.class)
     private Integer price;
 
@@ -92,7 +92,7 @@ public class ProductSpuRespVO {
 
     // ========== 物流相关字段 =========
 
-    @Schema(description = "配送方式数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "配送方式数组，参见 DeliveryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private List<Integer> deliveryTypes;
 
     @Schema(description = "物流配置模板编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "111")
@@ -105,7 +105,7 @@ public class ProductSpuRespVO {
     @ExcelProperty("赠送积分")
     private Integer giveIntegral;
 
-    @Schema(description = "分销类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    @Schema(description = "分销类型：false 默认，true 自行设置", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @ExcelProperty("分销类型")
     private Boolean subCommissionType;
 

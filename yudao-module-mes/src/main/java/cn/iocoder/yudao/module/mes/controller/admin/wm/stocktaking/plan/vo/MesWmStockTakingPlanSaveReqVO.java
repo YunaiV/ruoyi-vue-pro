@@ -22,7 +22,7 @@ public class MesWmStockTakingPlanSaveReqVO {
     @NotEmpty(message = "方案名称不能为空")
     private String name;
 
-    @Schema(description = "盘点类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "盘点类型，参见 MesWmStockTakingTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "盘点类型不能为空")
     private Integer type;
 

@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 // TODO DONE @AI：字段空行已对齐现有 SaveReqVO。
-@Schema(description = "管理后台 - FMS 财务指标保存 Request VO")
+@Schema(description = "管理后台 - FMS 财务指标新增/修改 Request VO")
 @Data
 public class FmsFinanceIndicatorSaveReqVO {
 
@@ -31,7 +31,7 @@ public class FmsFinanceIndicatorSaveReqVO {
     @Size(max = 64, message = "指标编码长度不能超过 64 个字符")
     private String code;
 
-    @Schema(description = "取数报表类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "取数报表类型，参见 FmsFinanceIndicatorTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "取数报表类型不能为空")
     @InEnum(FmsFinanceIndicatorTypeEnum.class)
     private Integer type;
@@ -45,7 +45,7 @@ public class FmsFinanceIndicatorSaveReqVO {
     @NotNull(message = "展示顺序不能为空")
     private Integer sort;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

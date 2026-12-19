@@ -12,14 +12,14 @@ import java.util.Collection;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-@Schema(description = "管理后台 - 优惠劵分页 Request VO")
+@Schema(description = "管理后台 - 优惠券分页 Request VO")
 @Data
 public class CouponPageReqVO extends PageParam {
 
-    @Schema(description = "优惠劵模板编号", example = "2048")
+    @Schema(description = "优惠券模板编号", example = "2048")
     private Long templateId;
 
-    @Schema(description = "优惠码状态", example = "1")
+    @Schema(description = "优惠券状态，参见 CouponStatusEnum 枚举", example = "1")
     @InEnum(value = CouponStatusEnum.class, message = "优惠劵状态，必须是 {value}")
     private Integer status;
 
@@ -30,7 +30,7 @@ public class CouponPageReqVO extends PageParam {
     @Schema(description = "用户昵称", example = "芋艿")
     private String nickname;
 
-    @Schema(description = "用户编号", example = "1")
+    @Schema(description = "用户编号数组", example = "1,2")
     private Collection<Long> userIds;
 
 }

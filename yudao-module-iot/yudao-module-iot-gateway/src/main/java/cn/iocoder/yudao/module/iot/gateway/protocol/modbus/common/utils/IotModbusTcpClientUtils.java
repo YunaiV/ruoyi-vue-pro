@@ -76,6 +76,9 @@ public class IotModbusTcpClientUtils {
         return read(connection, slaveId, functionCode, registerAddress, registerCount, null);
     }
 
+    /**
+     * 读取 Modbus 数据：在连接的有序队列里执行，identifier 只用于失败时的异常信息
+     */
     private static Future<int[]> read(IotModbusTcpClientConnectionManager.ModbusConnection connection,
                                       Integer slaveId,
                                       Integer functionCode,

@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesMdClientService {
 
     /**
-     * 创建客户
+     * 新增客户
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -44,7 +44,7 @@ public interface MesMdClientService {
     void deleteClient(Long id);
 
     /**
-     * 获得客户
+     * 查询客户
      *
      * @param id 编号
      * @return 客户
@@ -52,7 +52,7 @@ public interface MesMdClientService {
     MesMdClientDO getClient(Long id);
 
     /**
-     * 获得客户分页
+     * 查询客户分页
      *
      * @param pageReqVO 分页查询
      * @return 客户分页
@@ -60,7 +60,7 @@ public interface MesMdClientService {
     PageResult<MesMdClientDO> getClientPage(MesMdClientPageReqVO pageReqVO);
 
     /**
-     * 获得客户列表
+     * 按编号查询客户列表
      *
      * @param ids 编号列表
      * @return 客户列表
@@ -68,7 +68,7 @@ public interface MesMdClientService {
     List<MesMdClientDO> getClientList(Collection<Long> ids);
 
     /**
-     * 获得客户 Map
+     * 查询指定编号的客户 Map
      *
      * @param ids 编号列表
      * @return 客户 Map

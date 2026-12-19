@@ -36,7 +36,7 @@ public class AppBargainActivityDetailRespVO {
     @Schema(description = "砍价库存", requiredMode = Schema.RequiredMode.REQUIRED, example = "512")
     private Integer stock;
 
-    @Schema(description = "商品图片", requiredMode = Schema.RequiredMode.REQUIRED, example = "4096") // 从 SPU 的 picUrl 读取
+    @Schema(description = "商品图片", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/xx.png") // 从 SPU 的 picUrl 读取
     private String picUrl;
 
     @Schema(description = "商品市场价，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "50") // 从 SPU 的 marketPrice 读取
@@ -48,7 +48,7 @@ public class AppBargainActivityDetailRespVO {
     @Schema(description = "砍价最低金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer bargainMinPrice;
 
-    @Schema(description = "砍价成功数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
+    @Schema(description = "砍价成功的用户数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer successUserCount;
 
 }

@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesWmBarcodeConfigService {
 
     /**
-     * 创建条码配置
+     * 新增条码配置
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface MesWmBarcodeConfigService {
     void deleteBarcodeConfig(Long id);
 
     /**
-     * 获得条码配置
+     * 查询条码配置
      *
      * @param id 编号
      * @return 条码配置
@@ -47,7 +47,7 @@ public interface MesWmBarcodeConfigService {
     MesWmBarcodeConfigDO getBarcodeConfig(Long id);
 
     /**
-     * 获得条码配置分页
+     * 查询条码配置分页
      *
      * @param pageReqVO 分页参数
      * @return 条码配置分页
@@ -55,7 +55,7 @@ public interface MesWmBarcodeConfigService {
     PageResult<MesWmBarcodeConfigDO> getBarcodeConfigPage(MesWmBarcodeConfigPageReqVO pageReqVO);
 
     /**
-     * 根据业务类型获取条码配置
+     * 按业务类型查询条码配置
      *
      * @param bizType 业务类型
      * @return 条码配置
@@ -63,7 +63,7 @@ public interface MesWmBarcodeConfigService {
     MesWmBarcodeConfigDO getBarcodeConfigByBizType(Integer bizType);
 
     /**
-     * 获得条码配置列表（根据业务类型）
+     * 按业务类型查询条码配置列表
      *
      * @param bizTypes 业务类型集合
      * @return 条码配置列表
@@ -71,7 +71,7 @@ public interface MesWmBarcodeConfigService {
     List<MesWmBarcodeConfigDO> getBarcodeConfigListByBizTypes(Collection<Integer> bizTypes);
 
     /**
-     * 校验条码配置存在（根据业务类型）
+     * 校验条码配置存在（按业务类型）
      *
      * @param bizType 业务类型
      * @return 条码配置

@@ -106,6 +106,9 @@ public final class IotScriptUtils {
         return JsonUtils.toJsonString(ctx);
     }
 
+    /**
+     * 构造入参里的消息：只暴露 method、requestId、params，不暴露身份、路由等可信字段
+     */
     private static Map<String, Object> buildMessageContext(IotDeviceMessage message) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("method", message.getMethod());
@@ -114,6 +117,9 @@ public final class IotScriptUtils {
         return map;
     }
 
+    /**
+     * 字节数组转为 0~255 的无符号整数数组，便于脚本按数值处理
+     */
     private static int[] toUnsignedArray(byte[] bytes) {
         return IntStream.range(0, bytes.length).map(i -> bytes[i] & 0xFF).toArray();
     }
@@ -183,6 +189,9 @@ public final class IotScriptUtils {
         return new EncodeOutput(false, bytes);
     }
 
+    /**
+     * 解析脚本输出：必须是 JSON 对象，且只包含允许的键
+     */
     private static JsonNode parseObject(String json, Set<String> allowedKeys) throws IotScriptException {
         // 1. 解析 JSON
         JsonNode root;
@@ -199,6 +208,9 @@ public final class IotScriptUtils {
         return root;
     }
 
+    /**
+     * 校验对象只包含允许的键：不允许的键名截断到 50 个字符后写入错误信息
+     */
     private static void validateKeys(JsonNode node, Set<String> allowedKeys, String name) throws IotScriptException {
         for (String key : node.propertyNames()) {
             if (!allowedKeys.contains(key)) {
@@ -207,6 +219,9 @@ public final class IotScriptUtils {
         }
     }
 
+    /**
+     * 校验 decode 输出的消息并转换为 {@link IotDeviceMessage}：没有 code 时是请求（属性上报、事件上报），有 code 时是回执（属性设置、服务调用）
+     */
     private static IotDeviceMessage validateMessage(JsonNode node) throws IotScriptException {
         // 1.1 method 必填
         String name = "message";
@@ -265,6 +280,9 @@ public final class IotScriptUtils {
         return IotDeviceMessage.of(requestId, method, toValue(params), toValue(data), code, msg);
     }
 
+    /**
+     * 校验事务响应的回执：必须是回执，方法和 requestId 与原请求一致
+     */
     private static void validateTransactionReply(IotDeviceMessage reply, IotDeviceMessage request)
             throws IotScriptException {
         if (reply.getCode() == null || !Objects.equals(reply.getMethod(), request.getMethod())
@@ -273,6 +291,9 @@ public final class IotScriptUtils {
         }
     }
 
+    /**
+     * 读取字符串字段：不存在或为 JSON null 时返回 null，不是字符串时报输出不合法
+     */
     private static String textOrNull(JsonNode node, String field, String name) throws IotScriptException {
         JsonNode value = nullIfJsonNull(node.get(field));
         if (value == null) {
@@ -284,6 +305,9 @@ public final class IotScriptUtils {
         return value.textValue();
     }
 
+    /**
+     * 校验字段序列化后的 UTF-8 字节数不超过 {@link #MAX_FIELD_BYTES}
+     */
     private static void validateFieldSize(JsonNode value, String name) throws IotScriptException {
         if (value != null && value.toString().getBytes(StandardCharsets.UTF_8).length > MAX_FIELD_BYTES) {
             throw IotScriptException.outputInvalid(name + " 不能超过 " + MAX_FIELD_BYTES + " 字节");
@@ -312,10 +336,16 @@ public final class IotScriptUtils {
         return bytes;
     }
 
+    /**
+     * JSON null 按不存在处理，返回 null
+     */
     private static JsonNode nullIfJsonNull(JsonNode node) {
         return node == null || node.isNull() ? null : node;
     }
 
+    /**
+     * JSON 节点转为普通的 Java 对象（Map、List、基本类型），作为消息的 params、data
+     */
     private static Object toValue(JsonNode node) {
         return node == null ? null : JsonUtils.getObjectMapper().convertValue(node, Object.class);
     }

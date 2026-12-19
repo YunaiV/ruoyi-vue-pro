@@ -69,7 +69,7 @@ public class ErpPurchaseOrderController {
     private ErpProductItemImportService itemImportService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建采购订单")
+    @Operation(summary = "新增采购订单")
     @PreAuthorize("@ss.hasPermission('erp:purchase-order:create')")
     public CommonResult<Long> createPurchaseOrder(@Valid @RequestBody ErpPurchaseOrderSaveReqVO createReqVO) {
         return success(purchaseOrderService.createPurchaseOrder(createReqVO));
@@ -102,7 +102,7 @@ public class ErpPurchaseOrderController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得采购订单")
+    @Operation(summary = "查询采购订单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:purchase-order:query')")
     public CommonResult<ErpPurchaseOrderRespVO> getPurchaseOrder(@RequestParam("id") Long id) {
@@ -123,7 +123,7 @@ public class ErpPurchaseOrderController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得采购订单分页")
+    @Operation(summary = "查询采购订单分页")
     @PreAuthorize("@ss.hasPermission('erp:purchase-order:query')")
     public CommonResult<PageResult<ErpPurchaseOrderRespVO>> getPurchaseOrderPage(@Valid ErpPurchaseOrderPageReqVO pageReqVO) {
         PageResult<ErpPurchaseOrderDO> pageResult = purchaseOrderService.getPurchaseOrderPage(pageReqVO);
@@ -143,9 +143,9 @@ public class ErpPurchaseOrderController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得采购订单明细导入模板")
+    @Operation(summary = "下载采购订单明细导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
-        // 手动创建导出 demo
+        // 手动创建导入 demo
         List<ErpPurchaseOrderItemImportExcelVO> list = Collections.singletonList(
                 ErpPurchaseOrderItemImportExcelVO.builder()
                         .productBarCode("示例产品条码").productPrice(new BigDecimal("10.00"))

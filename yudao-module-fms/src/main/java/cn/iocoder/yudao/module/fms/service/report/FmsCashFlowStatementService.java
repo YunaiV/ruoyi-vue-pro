@@ -18,7 +18,7 @@ import java.util.List;
 public interface FmsCashFlowStatementService {
 
     /**
-     * 获得现金流量表
+     * 查询现金流量表
      *
      * @param listReqVO 查询条件
      * @param userId 用户编号
@@ -29,7 +29,7 @@ public interface FmsCashFlowStatementService {
     /**
      * 更新现金流量表
      *
-     * @param updateReqVO 修改信息
+     * @param updateReqVO 更新信息
      * @param userId 用户编号
      */
     void updateCashFlowStatement(FmsCashFlowStatementUpdateReqVO updateReqVO, Long userId);
@@ -46,7 +46,7 @@ public interface FmsCashFlowStatementService {
     FmsCashFlowCheckRespVO checkCashFlowStatement(FmsReportListReqVO listReqVO, Long userId);
 
     /**
-     * 获得现金流量辅助数据列表
+     * 查询现金流量辅助数据列表
      *
      * @param listReqVO 查询条件
      * @param userId 用户编号

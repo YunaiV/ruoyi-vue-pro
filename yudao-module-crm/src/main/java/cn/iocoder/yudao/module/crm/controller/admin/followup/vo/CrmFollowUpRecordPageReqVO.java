@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class CrmFollowUpRecordPageReqVO extends PageParam {
 
-    @Schema(description = "数据类型", example = "2")
+    @Schema(description = "数据类型，参见 CrmBizTypeEnum 枚举", example = "2")
     private Integer bizType;
 
     @Schema(description = "数据编号", example = "5564")

@@ -39,7 +39,7 @@ public class TradeConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得交易中心配置")
+    @Operation(summary = "查询交易中心配置")
     @PreAuthorize("@ss.hasPermission('trade:config:query')")
     public CommonResult<TradeConfigRespVO> getConfig() {
         TradeConfigDO config = tradeConfigService.getTradeConfig();

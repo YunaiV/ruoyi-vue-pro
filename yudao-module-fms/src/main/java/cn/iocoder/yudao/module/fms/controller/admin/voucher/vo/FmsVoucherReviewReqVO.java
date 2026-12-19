@@ -21,7 +21,7 @@ public class FmsVoucherReviewReqVO {
     @NotEmpty(message = "凭证编号不能为空")
     private List<Long> ids;
 
-    @Schema(description = "审核状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "审核状态，参见 FmsVoucherStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "审核状态不能为空")
     @InEnum(FmsVoucherStatusEnum.class)
     private Integer status;

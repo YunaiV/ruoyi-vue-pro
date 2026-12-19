@@ -39,6 +39,7 @@ public class PmsKnowledgeLibraryTemplateServiceImpl implements PmsKnowledgeLibra
 
     @Resource
     private PmsKnowledgeLibraryTemplateMapper libraryTemplateMapper;
+
     @Resource
     private PmsKnowledgeDocumentService documentService;
 

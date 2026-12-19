@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 支持 ws:// 和 wss:// 协议，支持 JSON 和 TEXT 数据格式
  * 基于 OkHttp WebSocket 实现，兼容 JDK 8+
  * <p>
- * 注意：该类的线程安全由调用方（IotWebSocketDataRuleAction）通过分布式锁保证
+ * 注意：该类的线程安全由调用方（IotWebSocketDataRuleAction）通过单机锁保证
  *
  * @author HUIHUI
  */
@@ -50,7 +50,7 @@ public class IotWebSocketClient {
     /**
      * 连接到 WebSocket 服务器
      * <p>
-     * 注意：调用方需要通过分布式锁保证并发安全
+     * 注意：调用方需要通过单机锁保证并发安全
      */
     public void connect() throws Exception {
         if (connected.get()) {

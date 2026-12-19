@@ -45,7 +45,7 @@ public class PmsKnowledgeLibraryTemplateController {
     private PmsKnowledgeLibraryTemplateService libraryTemplateService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建知识库模板")
+    @Operation(summary = "新增知识库模板")
     @PreAuthorize("@ss.hasPermission('pms:kb:library-template:create')")
     public CommonResult<Long> createLibraryTemplate(
             @Valid @RequestBody PmsKnowledgeLibraryTemplateSaveReqVO createReqVO) {
@@ -71,7 +71,7 @@ public class PmsKnowledgeLibraryTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得知识库模板")
+    @Operation(summary = "查询知识库模板")
     @Parameter(name = "id", description = "模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library-template:query')")
     public CommonResult<PmsKnowledgeLibraryTemplateRespVO> getLibraryTemplate(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class PmsKnowledgeLibraryTemplateController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获取知识库模板全列表", description = "只包含开启状态模板，返回模板选择所需的基本信息和文档标题")
+    @Operation(summary = "查询知识库模板精简列表", description = "只包含开启状态模板，返回模板选择所需的基本信息和文档标题")
     public CommonResult<List<PmsKnowledgeLibraryTemplateRespVO>> getSimpleLibraryTemplateList() {
         return success(convertList(libraryTemplateService.getLibraryTemplateList(CommonStatusEnum.ENABLE.getStatus()),
                 template -> new PmsKnowledgeLibraryTemplateRespVO().setId(template.getId())
@@ -90,7 +90,7 @@ public class PmsKnowledgeLibraryTemplateController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得知识库模板分页")
+    @Operation(summary = "查询知识库模板分页")
     @PreAuthorize("@ss.hasPermission('pms:kb:library-template:query')")
     public CommonResult<PageResult<PmsKnowledgeLibraryTemplateRespVO>> getLibraryTemplatePage(
             @Valid PmsKnowledgeLibraryTemplatePageReqVO pageReqVO) {

@@ -63,7 +63,7 @@ public class CrmBusinessDO extends BaseDO {
     /**
      * 商机状态组编号
      *
-     *  关联 {@link CrmBusinessStatusTypeDO#getId()}
+     * 关联 {@link CrmBusinessStatusTypeDO#getId()}
      */
     private Long statusTypeId;
     /**
@@ -90,7 +90,7 @@ public class CrmBusinessDO extends BaseDO {
     /**
      * 产品总金额，单位：元
      *
-     * productPrice = ∑({@link CrmBusinessProductDO#getTotalPrice()})
+     * totalProductPrice = ∑({@link CrmBusinessProductDO#getTotalPrice()})
      */
     private BigDecimal totalProductPrice;
     /**

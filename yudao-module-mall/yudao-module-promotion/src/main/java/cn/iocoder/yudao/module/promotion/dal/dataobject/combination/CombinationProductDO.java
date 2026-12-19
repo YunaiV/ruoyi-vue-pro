@@ -28,6 +28,8 @@ public class CombinationProductDO extends BaseDO {
     private Long id;
     /**
      * 拼团活动编号
+     *
+     * 关联 {@link CombinationActivityDO#getId()}
      */
     private Long activityId;
     /**
@@ -39,7 +41,7 @@ public class CombinationProductDO extends BaseDO {
      */
     private Long skuId;
     /**
-     * 拼团价格，单位分
+     * 拼团价格，单位：分
      */
     private Integer combinationPrice;
 

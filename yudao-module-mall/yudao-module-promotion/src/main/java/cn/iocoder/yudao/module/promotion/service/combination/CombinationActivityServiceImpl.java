@@ -10,10 +10,9 @@ import cn.iocoder.yudao.module.product.api.sku.ProductSkuApi;
 import cn.iocoder.yudao.module.product.api.sku.dto.ProductSkuRespDTO;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
 import cn.iocoder.yudao.module.product.api.spu.dto.ProductSpuRespDTO;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityUpdateReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.product.CombinationProductBaseVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivitySaveReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.product.CombinationProductSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.combination.CombinationActivityConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationProductDO;
@@ -29,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.product.enums.ErrorCodeConstants.SKU_NOT_EXISTS;
@@ -57,14 +57,14 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createCombinationActivity(CombinationActivityCreateReqVO createReqVO) {
+    public Long createCombinationActivity(CombinationActivitySaveReqVO createReqVO) {
         // 校验商品 SPU 是否存在是否参加的别的活动
         validateProductConflict(createReqVO.getSpuId(), null);
         // 校验商品是否存在
         validateProductExists(createReqVO.getSpuId(), createReqVO.getProducts());
 
         // 插入拼团活动
-        CombinationActivityDO activity = CombinationActivityConvert.INSTANCE.convert(createReqVO)
+        CombinationActivityDO activity = CombinationActivityConvert.INSTANCE.convert(createReqVO).setId(null)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus());
         combinationActivityMapper.insert(activity);
         // 插入商品
@@ -82,7 +82,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
     private void validateProductConflict(Long spuId, Long activityId) {
         // 查询所有开启的拼团活动
         List<CombinationActivityDO> activityList = combinationActivityMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        if (activityId != null) { // 时排除自己
+        if (activityId != null) { // 更新时排除自己
             activityList.removeIf(item -> ObjectUtil.equal(item.getId(), activityId));
         }
         // 查找是否有其它活动，选择了该产品
@@ -98,7 +98,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
      * @param spuId    商品 SPU 编号
      * @param products 拼团商品
      */
-    private void validateProductExists(Long spuId, List<CombinationProductBaseVO> products) {
+    private void validateProductExists(Long spuId, List<CombinationProductSaveReqVO> products) {
         // 1. 校验商品 spu 是否存在
         ProductSpuRespDTO spu = productSpuApi.getSpu(spuId);
         if (spu == null) {
@@ -117,8 +117,11 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateCombinationActivity(CombinationActivityUpdateReqVO updateReqVO) {
+    public void updateCombinationActivity(CombinationActivitySaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("活动编号不能为空");
+        }
         CombinationActivityDO activityDO = validateCombinationActivityExists(updateReqVO.getId());
         // 校验状态
         if (CommonStatusEnum.isDisable(activityDO.getStatus())) {
@@ -156,7 +159,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
      * @param activity 拼团活动
      * @param products 该活动的最新商品配置
      */
-    private void updateCombinationProductList(CombinationActivityDO activity, List<CombinationProductBaseVO> products) {
+    private void updateCombinationProductList(CombinationActivityDO activity, List<CombinationProductSaveReqVO> products) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<CombinationProductDO> newList = CombinationActivityConvert.INSTANCE.convertList(products, activity);
         List<CombinationProductDO> oldList = combinationProductMapper.selectListByActivityIds(CollUtil.newArrayList(activity.getId()));

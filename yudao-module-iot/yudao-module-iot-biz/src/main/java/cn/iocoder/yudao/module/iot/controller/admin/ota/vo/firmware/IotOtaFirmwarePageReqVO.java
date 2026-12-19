@@ -16,7 +16,7 @@ public class IotOtaFirmwarePageReqVO extends PageParam {
     @Schema(description = "固件名称", example = "智能开关固件")
     private String name;
 
-    @Schema(description = "产品标识", example = "1024")
+    @Schema(description = "产品编号", example = "1024")
     private String productId;
 
     @Schema(description = "创建时间", example = "[2022-07-01 00:00:00, 2022-07-01 23:59:59]")

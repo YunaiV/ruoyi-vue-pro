@@ -13,7 +13,7 @@ public class IotStatisticsDeviceMessageSummaryByDateRespVO {
     @Schema(description = "上行消息数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer upstreamCount;
 
-    @Schema(description = "上行消息数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
+    @Schema(description = "下行消息数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     private Integer downstreamCount;
 
 }

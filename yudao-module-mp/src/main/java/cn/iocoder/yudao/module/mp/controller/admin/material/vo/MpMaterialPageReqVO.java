@@ -17,7 +17,7 @@ public class MpMaterialPageReqVO extends PageParam {
     @Schema(description = "是否永久", example = "true")
     private Boolean permanent;
 
-    @Schema(description = "文件类型 参见 WxConsts.MediaFileType 枚举", example = "image")
+    @Schema(description = "文件类型，参见 WxConsts.MediaFileType 枚举", example = "image")
     private String type;
 
 }

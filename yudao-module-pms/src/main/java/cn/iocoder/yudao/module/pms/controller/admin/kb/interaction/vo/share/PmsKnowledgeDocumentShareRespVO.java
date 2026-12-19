@@ -22,7 +22,7 @@ public class PmsKnowledgeDocumentShareRespVO {
     @Schema(description = "外部查看令牌", requiredMode = Schema.RequiredMode.REQUIRED)
     private String token;
 
-    @Schema(description = "分享状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分享状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -14,7 +14,7 @@ export interface InfraStudentSaveReqVO {
   id?: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: string | number // 出生日期
+  birthday: Date // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
@@ -27,18 +27,18 @@ export interface InfraStudentRespVO {
   id: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: string | number // 出生日期
+  birthday: Date // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
   video: string // 附件
   memo: string // 备注
-  createTime?: string | number // 创建时间
+  createTime?: Date // 创建时间
 }
 
 /** 查询学生分页 */
 export const getStudentPage = async (params: InfraStudentPageReqVO) => {
-  return await request.get<PageResult<InfraStudentRespVO[]>>({ url: `/infra/student/page`, params })
+  return await request.get<PageResult<InfraStudentRespVO>>({ url: `/infra/student/page`, params })
 }
 
 /** 查询学生 */

@@ -8,6 +8,8 @@ import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsVoucherTemplateCateg
 import cn.iocoder.yudao.module.fms.service.config.FmsAccountSetService;
 import cn.iocoder.yudao.module.fms.service.config.FmsVoucherTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -41,7 +43,7 @@ public class FmsVoucherTemplateCategoryController {
     private FmsAccountSetService accountSetService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建凭证模板分类")
+    @Operation(summary = "新增凭证模板分类")
     @PreAuthorize("@ss.hasPermission('fms:config:voucher-template-category:create')")
     public CommonResult<Long> createTemplateCategory(
             @Valid @RequestBody FmsVoucherTemplateCategorySaveReqVO createReqVO) {
@@ -49,7 +51,7 @@ public class FmsVoucherTemplateCategoryController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改凭证模板分类")
+    @Operation(summary = "更新凭证模板分类")
     @PreAuthorize("@ss.hasPermission('fms:config:voucher-template-category:update')")
     public CommonResult<Boolean> updateTemplateCategory(
             @Valid @RequestBody FmsVoucherTemplateCategorySaveReqVO updateReqVO) {
@@ -59,6 +61,10 @@ public class FmsVoucherTemplateCategoryController {
 
     @DeleteMapping("/delete")
     @Operation(summary = "删除凭证模板分类")
+    @Parameters({
+            @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024"),
+            @Parameter(name = "id", description = "凭证模板分类编号", required = true, example = "1024")
+    })
     @PreAuthorize("@ss.hasPermission('fms:config:voucher-template-category:delete')")
     public CommonResult<Boolean> deleteTemplateCategory(@RequestParam("accountSetId") @NotNull Long accountSetId,
                                                         @RequestParam("id") @NotNull Long id) {
@@ -67,7 +73,8 @@ public class FmsVoucherTemplateCategoryController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得凭证模板分类列表")
+    @Operation(summary = "查询凭证模板分类列表")
+    @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:voucher-template-category:query')")
     public CommonResult<List<FmsVoucherTemplateCategoryRespVO>> getTemplateCategoryList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
@@ -77,7 +84,8 @@ public class FmsVoucherTemplateCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得凭证模板分类精简列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询凭证模板分类精简列表", description = "主要用于前端的下拉选项")
+    @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     public CommonResult<List<FmsVoucherTemplateCategoryRespVO>> getTemplateCategorySimpleList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
         accountSetService.validateAccountSetReadPermission(accountSetId, getLoginUserId());

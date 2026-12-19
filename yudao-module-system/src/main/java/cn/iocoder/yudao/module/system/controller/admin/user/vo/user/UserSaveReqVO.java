@@ -58,7 +58,7 @@ public class UserSaveReqVO {
     @DiffLogField(name = "手机号码")
     private String mobile;
 
-    @Schema(description = "用户性别，参见 SexEnum 枚举类", example = "1")
+    @Schema(description = "用户性别，参见 SexEnum 枚举", example = "1")
     @InEnum(value = SexEnum.class, message = "用户性别必须是 {value}")
     @DiffLogField(name = "用户性别", function = SexParseFunction.NAME)
     private Integer sex;

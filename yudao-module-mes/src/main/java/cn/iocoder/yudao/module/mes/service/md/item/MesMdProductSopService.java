@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesMdProductSopService {
 
     /**
-     * 创建产品SOP
+     * 新增产品SOP
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesMdProductSopService {
     void deleteProductSop(Long id);
 
     /**
-     * 获得产品SOP
+     * 查询产品SOP
      *
      * @param id 编号
      * @return 产品SOP
@@ -46,7 +46,7 @@ public interface MesMdProductSopService {
     MesMdProductSopDO getProductSop(Long id);
 
     /**
-     * 获得产品SOP分页
+     * 查询产品SOP分页
      *
      * @param pageReqVO 分页查询
      * @return 产品SOP分页
@@ -54,7 +54,7 @@ public interface MesMdProductSopService {
     PageResult<MesMdProductSopDO> getProductSopPage(MesMdProductSopPageReqVO pageReqVO);
 
     /**
-     * 根据物料产品编号，获得产品SOP列表
+     * 按物料产品编号查询产品SOP列表
      *
      * @param itemId 物料产品编号
      * @return 产品SOP列表
@@ -62,7 +62,7 @@ public interface MesMdProductSopService {
     List<MesMdProductSopDO> getProductSopListByItemId(Long itemId);
 
     /**
-     * 根据物料产品编号，删除产品SOP
+     * 按物料产品编号删除产品SOP
      *
      * @param itemId 物料产品编号
      */

@@ -67,7 +67,7 @@ public class ProductCommentServiceImpl implements ProductCommentService {
         // 校验 SPU
         ProductSpuDO spu = validateSpu(sku.getSpuId());
         // 校验评论
-        validateCommentExists(createReqDTO.getUserId(), createReqDTO.getOrderItemId());
+        validateOrderItemNotCommented(createReqDTO.getUserId(), createReqDTO.getOrderItemId());
         // 获取用户详细信息
         MemberUserRespDTO user = memberUserApi.getUser(createReqDTO.getUserId());
 
@@ -78,18 +78,24 @@ public class ProductCommentServiceImpl implements ProductCommentService {
     }
 
     /**
-     * 判断当前订单的当前商品用户是否评价过
+     * 校验用户是否已评价过该订单项，评价过时抛出异常
      *
      * @param userId      用户编号
      * @param orderItemId 订单项编号
      */
-    private void validateCommentExists(Long userId, Long orderItemId) {
+    private void validateOrderItemNotCommented(Long userId, Long orderItemId) {
         ProductCommentDO exist = productCommentMapper.selectByUserIdAndOrderItemId(userId, orderItemId);
         if (exist != null) {
             throw exception(COMMENT_ORDER_EXISTS);
         }
     }
 
+    /**
+     * 校验商品 SKU 是否存在，包含已删除的 SKU
+     *
+     * @param skuId SKU 编号
+     * @return 商品 SKU
+     */
     private ProductSkuDO validateSku(Long skuId) {
         ProductSkuDO sku = productSkuService.getSku(skuId, true);
         if (sku == null) {
@@ -98,6 +104,12 @@ public class ProductCommentServiceImpl implements ProductCommentService {
         return sku;
     }
 
+    /**
+     * 校验商品 SPU 是否存在，包含已删除的 SPU
+     *
+     * @param spuId SPU 编号
+     * @return 商品 SPU
+     */
     private ProductSpuDO validateSpu(Long spuId) {
         ProductSpuDO spu = productSpuService.getSpu(spuId, true);
         if (null == spu) {
@@ -117,15 +129,21 @@ public class ProductCommentServiceImpl implements ProductCommentService {
     }
 
     @Override
-    public void replyComment(ProductCommentReplyReqVO replyVO, Long userId) {
+    public void replyComment(ProductCommentReplyReqVO replyReqVO, Long userId) {
         // 校验评论是否存在
-        validateCommentExists(replyVO.getId());
+        validateCommentExists(replyReqVO.getId());
         // 回复评论
-        productCommentMapper.updateById(new ProductCommentDO().setId(replyVO.getId())
+        productCommentMapper.updateById(new ProductCommentDO().setId(replyReqVO.getId())
                 .setReplyTime(LocalDateTime.now()).setReplyUserId(userId)
-                .setReplyStatus(Boolean.TRUE).setReplyContent(replyVO.getReplyContent()));
+                .setReplyStatus(Boolean.TRUE).setReplyContent(replyReqVO.getReplyContent()));
     }
 
+    /**
+     * 校验商品评价是否存在
+     *
+     * @param id 评价编号
+     * @return 商品评价
+     */
     private ProductCommentDO validateCommentExists(Long id) {
         ProductCommentDO productComment = productCommentMapper.selectById(id);
         if (productComment == null) {
@@ -135,8 +153,8 @@ public class ProductCommentServiceImpl implements ProductCommentService {
     }
 
     @Override
-    public PageResult<ProductCommentDO> getCommentPage(AppCommentPageReqVO pageVO, Boolean visible) {
-        return productCommentMapper.selectPage(pageVO, visible);
+    public PageResult<ProductCommentDO> getCommentPage(AppCommentPageReqVO pageReqVO, Boolean visible) {
+        return productCommentMapper.selectPage(pageReqVO, visible);
     }
 
     @Override

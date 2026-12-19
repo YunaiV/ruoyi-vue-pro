@@ -18,7 +18,7 @@ public class CrmBusinessUpdateStatusReqVO {
     @Schema(description = "状态编号", example = "1")
     private Long statusId;
 
-    @Schema(description = "结束状态", example = "1")
+    @Schema(description = "结束状态，参见 CrmBusinessEndStatusEnum 枚举", example = "1")
     @InEnum(value = CrmBusinessEndStatusEnum.class)
     private Integer endStatus;
 

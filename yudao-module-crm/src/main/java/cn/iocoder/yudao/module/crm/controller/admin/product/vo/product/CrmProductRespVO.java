@@ -32,16 +32,16 @@ public class CrmProductRespVO implements VO {
     @ExcelProperty("产品编码")
     private String no;
 
-    @Schema(description = "单位", example = "2")
+    @Schema(description = "单位，参见 crm_product_unit 字典", example = "2")
     @ExcelProperty(value = "单位", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.CRM_PRODUCT_UNIT)
     private int unit;
 
-    @Schema(description = "价格, 单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "8911")
+    @Schema(description = "价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "8911")
     @ExcelProperty("价格，单位：分")
     private BigDecimal price;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "上架")
+    @Schema(description = "状态，参见 CrmProductStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "单位", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.CRM_PRODUCT_STATUS)
     private Integer status;
@@ -49,7 +49,7 @@ public class CrmProductRespVO implements VO {
     @Schema(description = "产品分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @Trans(type = TransType.SIMPLE, target = CrmProductCategoryDO.class, fields = "name", ref = "categoryName")
     private Long categoryId;
-    @Schema(description = "产品分类名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "衣服")
+    @Schema(description = "产品分类名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "衣服")
     @ExcelProperty("产品分类")
     private String categoryName;
 
@@ -69,7 +69,7 @@ public class CrmProductRespVO implements VO {
     @Trans(type = TransType.SIMPLE, targetClassName = "cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO",
             fields = "nickname", ref = "creatorName")
     private String creator;
-    @Schema(description = "创建人名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道源码")
+    @Schema(description = "创建人名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道源码")
     @ExcelProperty("创建人")
     private String creatorName;
 

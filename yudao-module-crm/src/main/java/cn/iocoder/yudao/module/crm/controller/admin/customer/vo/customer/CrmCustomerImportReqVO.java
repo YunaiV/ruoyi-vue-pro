@@ -19,7 +19,7 @@ public class CrmCustomerImportReqVO {
     @NotNull(message = "是否支持更新不能为空")
     private Boolean updateSupport;
 
-    @Schema(description = "负责人", example = "1")
-    private Long ownerUserId; // 为 null 则客户进入公海
+    @Schema(description = "负责人编号。为 null 则客户进入公海", example = "1")
+    private Long ownerUserId;
 
 }

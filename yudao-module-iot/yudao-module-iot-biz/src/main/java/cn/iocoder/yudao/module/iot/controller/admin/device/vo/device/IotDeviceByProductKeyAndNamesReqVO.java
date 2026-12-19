@@ -7,7 +7,7 @@ import lombok.Data;
 
 import java.util.List;
 
-@Schema(description = "管理后台 - 通过产品标识和设备名称列表获取设备 Request VO")
+@Schema(description = "管理后台 - IoT 按产品标识和设备名称查询设备 Request VO")
 @Data
 public class IotDeviceByProductKeyAndNamesReqVO {
 

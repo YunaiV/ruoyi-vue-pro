@@ -80,7 +80,7 @@ public class MesProFeedbackController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产报工")
+    @Operation(summary = "新增生产报工")
     @PreAuthorize("@ss.hasPermission('mes:pro-feedback:create')")
     public CommonResult<Long> createFeedback(@Valid @RequestBody MesProFeedbackSaveReqVO createReqVO) {
         return success(feedbackService.createFeedback(createReqVO));
@@ -104,7 +104,7 @@ public class MesProFeedbackController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产报工")
+    @Operation(summary = "查询生产报工")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-feedback:query')")
     public CommonResult<MesProFeedbackRespVO> getFeedback(@RequestParam("id") Long id) {
@@ -116,7 +116,7 @@ public class MesProFeedbackController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得生产报工分页")
+    @Operation(summary = "查询生产报工分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-feedback:query')")
     public CommonResult<PageResult<MesProFeedbackRespVO>> getFeedbackPage(@Valid MesProFeedbackPageReqVO pageReqVO) {
         PageResult<MesProFeedbackDO> pageResult = feedbackService.getFeedbackPage(pageReqVO);
@@ -161,7 +161,7 @@ public class MesProFeedbackController {
         return success(feedbackService.approveFeedback(id));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProFeedbackRespVO> buildFeedbackRespVOList(List<MesProFeedbackDO> list) {
         if (CollUtil.isEmpty(list)) {

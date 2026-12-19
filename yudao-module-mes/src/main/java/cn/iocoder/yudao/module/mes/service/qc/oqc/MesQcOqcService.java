@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesQcOqcService {
 
     /**
-     * 创建出货检验单
+     * 新增出货检验单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -54,7 +54,7 @@ public interface MesQcOqcService {
     MesQcOqcDO validateOqcExists(Long id);
 
     /**
-     * 获得出货检验单
+     * 查询出货检验单
      *
      * @param id 编号
      * @return 出货检验单
@@ -62,7 +62,7 @@ public interface MesQcOqcService {
     MesQcOqcDO getOqc(Long id);
 
     /**
-     * 获得出货检验单分页
+     * 查询出货检验单分页
      *
      * @param pageReqVO 分页查询
      * @return 出货检验单分页

@@ -72,7 +72,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long resultId = indicatorResultService.createIndicatorResult(reqVO);
-
         // 断言
         assertNotNull(resultId);
         MesQcIndicatorResultDO dbResult = resultMapper.selectById(resultId);
@@ -94,7 +93,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> indicatorResultService.createIndicatorResult(reqVO),
                 QC_RESULT_VALUE_FORMAT_INVALID, "检测项[检测项A]要求文件 URL，实际值=not-a-url");
-
         // 断言：未入库
         assertEquals(0, resultMapper.selectCount());
         verify(resultDetailService, never()).createDetailList(anyList());
@@ -120,7 +118,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         indicatorResultService.updateIndicatorResult(reqVO);
-
         // 断言
         MesQcIndicatorResultDO updatedResult = resultMapper.selectById(dbResult.getId());
         assertEquals(reqVO.getCode(), updatedResult.getCode());
@@ -150,7 +147,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         indicatorResultService.deleteIndicatorResult(dbResult.getId());
-
         // 断言
         assertNull(resultMapper.selectById(dbResult.getId()));
         verify(resultDetailService).deleteDetailByResultId(dbResult.getId());
@@ -171,7 +167,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         MesQcIndicatorResultDO result = indicatorResultService.getIndicatorResult(dbResult.getId());
-
         // 断言
         assertPojoEquals(dbResult, result);
     }
@@ -203,7 +198,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<MesQcIndicatorResultDO> pageResult = indicatorResultService.getIndicatorResultPage(pageReqVO);
-
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
@@ -231,7 +225,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long count = indicatorResultService.getIndicatorResultCountByQcIdAndType(1L, MesQcTypeEnum.IQC.getType());
-
         // 断言
         assertEquals(2L, count);
     }

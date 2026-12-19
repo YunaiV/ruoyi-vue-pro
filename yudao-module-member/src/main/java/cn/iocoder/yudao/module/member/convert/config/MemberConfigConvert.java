@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.member.controller.admin.config.vo.MemberConfigRes
 import cn.iocoder.yudao.module.member.controller.admin.config.vo.MemberConfigSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.config.MemberConfigDO;
 import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
 
 /**
@@ -12,7 +13,7 @@ import org.mapstruct.factory.Mappers;
  *
  * @author QingX
  */
-@Mapper
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface MemberConfigConvert {
 
     MemberConfigConvert INSTANCE = Mappers.getMapper(MemberConfigConvert.class);

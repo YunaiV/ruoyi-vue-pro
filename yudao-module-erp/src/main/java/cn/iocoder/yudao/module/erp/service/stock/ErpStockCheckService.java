@@ -18,7 +18,7 @@ import java.util.List;
 public interface ErpStockCheckService {
 
     /**
-     * 创建库存盘点单
+     * 新增库存盘点单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface ErpStockCheckService {
     void deleteStockCheckList(List<Long> ids);
 
     /**
-     * 获得库存盘点单
+     * 查询库存盘点单
      *
      * @param id 编号
      * @return 库存盘点单
@@ -56,17 +56,15 @@ public interface ErpStockCheckService {
     ErpStockCheckDO getStockCheck(Long id);
 
     /**
-     * 获得库存盘点单分页
+     * 查询库存盘点单分页
      *
      * @param pageReqVO 分页查询
      * @return 库存盘点单分页
      */
     PageResult<ErpStockCheckDO> getStockCheckPage(ErpStockCheckPageReqVO pageReqVO);
 
-    // ==================== 盘点项 ====================
-
     /**
-     * 获得库存盘点单项列表
+     * 查询指定库存盘点单的库存盘点单项列表
      *
      * @param checkId 盘点编号
      * @return 库存盘点单项列表
@@ -74,15 +72,15 @@ public interface ErpStockCheckService {
     List<ErpStockCheckItemDO> getStockCheckItemListByCheckId(Long checkId);
 
     /**
-     * 获得库存盘点单项 List
+     * 批量查询指定库存盘点单的库存盘点单项列表
      *
      * @param checkIds 盘点编号数组
-     * @return 库存盘点单项 List
+     * @return 库存盘点单项列表
      */
     List<ErpStockCheckItemDO> getStockCheckItemListByCheckIds(Collection<Long> checkIds);
 
     /**
-     * 获得引用指定产品的库存盘点项数量
+     * 查询引用指定产品的库存盘点项数量
      *
      * @param productId 产品编号
      * @return 数量

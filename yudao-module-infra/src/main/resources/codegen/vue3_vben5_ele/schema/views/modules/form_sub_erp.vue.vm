@@ -1,10 +1,11 @@
 #set ($subTable = $subTables.get($subIndex))##当前表
 #set ($subColumns = $subColumnsList.get($subIndex))##当前字段数组
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subClassNameVar = $subClassNameVars.get($subIndex))
 <script lang="ts" setup>
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { computed, ref } from 'vue';
 
@@ -13,7 +14,7 @@ import { useVbenModal } from '@vben/common-ui';
 import { ElMessage } from 'element-plus';
 
 import { useVbenForm } from '#/adapter/form';
-import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 import { $t } from '#/locales';
 
 import { use${subSimpleClassName}FormSchema } from '../data';
@@ -36,7 +37,7 @@ const [Form, formApi] = useVbenForm<${subSimpleClassName}>({
   showDefaultActions: false,
 });
 
-const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}: number }>({
+const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}: ${subJoinTsType} }>({
   async onConfirm() {
     // 校验表单
     const { valid } = await formApi.validate();

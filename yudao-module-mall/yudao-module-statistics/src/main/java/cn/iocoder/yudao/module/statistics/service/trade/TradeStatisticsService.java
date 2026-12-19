@@ -16,24 +16,26 @@ import java.util.List;
 public interface TradeStatisticsService {
 
     /**
-     * 获得交易状况统计对照
+     * 查询交易状况统计
      *
+     * @param beginTime 开始时间
+     * @param endTime   结束时间
      * @return 统计数据对照
      */
     DataComparisonRespVO<TradeTrendSummaryRespVO> getTradeStatisticsAnalyse(
             LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获得交易状况统计
+     * 查询支出金额
      *
      * @param beginTime 开始时间
      * @param endTime   结束时间
-     * @return 统计数据对照
+     * @return 支出金额
      */
     Integer getExpensePrice(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获得交易状况明细
+     * 查询交易状况明细
      *
      * @param beginTime 开始时间
      * @param endTime   结束时间
@@ -44,12 +46,13 @@ public interface TradeStatisticsService {
     /**
      * 统计指定天数的交易数据
      *
+     * @param days 要统计的天数，1 代表昨日
      * @return 统计结果
      */
     String statisticsTrade(Integer days);
 
     /**
-     * 统计指定日期的交易数据
+     * 查询指定日期的交易统计
      *
      * @param days 增加的天数
      * @return 交易数据
@@ -57,7 +60,7 @@ public interface TradeStatisticsService {
     TradeSummaryRespBO getTradeSummaryByDays(int days);
 
     /**
-     * 统计指定月份的交易数据
+     * 查询指定月份的交易统计
      *
      * @param months 增加的月数
      * @return 交易数据

@@ -19,6 +19,16 @@ import java.util.List;
 @Mapper
 public interface FmsLedgerQueryMapper extends BaseMapperX<FmsVoucherEntryDO> {
 
+    /**
+     * 查询账套在指定时间之前的全部凭证分录，关联凭证和凭证字，按凭证日期、凭证号、分录顺序升序
+     *
+     * 只返回 {@link FmsLedgerEntryVO} 上投影的分录编号、凭证编号、科目编号、凭证日期、凭证号、凭证字名称、摘要、
+     * 借贷金额、数量、单价、分录顺序、辅助核算组合编号和辅助核算项目，账簿各口径在内存里基于这份结果累加
+     *
+     * @param accountSetId 账套编号
+     * @param endTime 结束时间（不含）
+     * @return 凭证分录列表
+     */
     default List<FmsLedgerEntryVO> selectEntryListBeforeTime(Long accountSetId, LocalDateTime endTime) {
         return selectJoinList(FmsLedgerEntryVO.class,
                 new MPJLambdaWrapperX<FmsVoucherEntryDO>()

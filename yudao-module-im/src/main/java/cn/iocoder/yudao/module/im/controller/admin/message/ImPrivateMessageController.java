@@ -39,8 +39,8 @@ public class ImPrivateMessageController {
     }
 
     @GetMapping("/pull")
-    @Operation(summary = "拉取私聊消息（增量）")
-    @Parameter(name = "minId", description = "最小消息 id", required = true, example = "0")
+    @Operation(summary = "增量拉取私聊消息")
+    @Parameter(name = "minId", description = "最小消息编号", required = true, example = "0")
     @Parameter(name = "size", description = "拉取数量", required = true, example = "100")
     public CommonResult<List<ImPrivateMessageRespVO>> pullPrivateMessageList(
             @RequestParam("minId") Long minId,
@@ -60,7 +60,7 @@ public class ImPrivateMessageController {
     }
 
     @GetMapping("/max-read-message-id")
-    @Operation(summary = "查询对方已读到我发的最大消息 id",
+    @Operation(summary = "查询对方已读到我发出消息的最大编号",
             description = "用于多端 / 离线场景下的已读位置补齐：进入会话或断线重连后调用，据此把本地自发消息更新为已读")
     @Parameter(name = "peerId", description = "对方用户编号", required = true, example = "2")
     public CommonResult<Long> getMaxReadMessageId(@RequestParam("peerId") Long peerId) {
@@ -76,7 +76,7 @@ public class ImPrivateMessageController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "查询私聊历史消息")
+    @Operation(summary = "查询私聊历史消息列表")
     public CommonResult<List<ImPrivateMessageRespVO>> getPrivateMessageList(@Valid ImPrivateMessageListReqVO reqVO) {
         List<ImPrivateMessageDO> messages = privateMessageService.getPrivateMessageList(getLoginUserId(), reqVO);
         return success(BeanUtils.toBean(messages, ImPrivateMessageRespVO.class));

@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesMdWorkstationWorkerService {
 
     /**
-     * 创建人力资源
+     * 新增人力资源
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface MesMdWorkstationWorkerService {
     void deleteWorkstationWorker(Long id);
 
     /**
-     * 获得人力资源列表
+     * 按工作站编号查询人力资源列表
      *
      * @param workstationId 工作站编号
      * @return 人力资源列表

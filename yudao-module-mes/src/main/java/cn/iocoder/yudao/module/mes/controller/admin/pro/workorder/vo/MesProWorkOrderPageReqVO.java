@@ -19,7 +19,7 @@ public class MesProWorkOrderPageReqVO extends PageParam {
     @Schema(description = "工单名称", example = "生产工单-A")
     private String name;
 
-    @Schema(description = "工单类型", example = "1")
+    @Schema(description = "工单类型，参见 MesProWorkOrderTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "来源单据编号", example = "SO-001")
@@ -31,7 +31,7 @@ public class MesProWorkOrderPageReqVO extends PageParam {
     @Schema(description = "客户编号", example = "300")
     private Long clientId;
 
-    @Schema(description = "工单状态", example = "1")
+    @Schema(description = "工单状态，参见 MesProWorkOrderStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "需求日期")

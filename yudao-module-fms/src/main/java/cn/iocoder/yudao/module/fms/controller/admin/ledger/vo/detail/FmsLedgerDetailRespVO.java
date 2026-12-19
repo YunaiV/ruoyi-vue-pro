@@ -8,6 +8,7 @@ import org.apache.fesod.sheet.annotation.ExcelProperty;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 
 @Schema(description = "管理后台 - FMS 账簿明细 Response VO")
 @Data
@@ -20,7 +21,7 @@ public class FmsLedgerDetailRespVO {
     public static final Integer ROW_TYPE_YEAR_TOTAL = 4;
     public static final Integer ROW_TYPE_ENDING = 5;
 
-    @Schema(description = "行类型", example = "2")
+    @Schema(description = "行类型：1 期初余额，2 凭证分录，3 本期合计，4 本年累计，5 期末余额（仅多栏账）", example = "2")
     private Integer rowType;
 
     @Schema(description = "分录编号", example = "1024")
@@ -88,7 +89,7 @@ public class FmsLedgerDetailRespVO {
     @Schema(description = "计量单位", example = "件")
     private String quantityUnit;
 
-    @Schema(description = "多栏账科目金额")
-    private java.util.Map<Long, BigDecimal> columnAmounts;
+    @Schema(description = "多栏账科目金额，key 为科目编号")
+    private Map<Long, BigDecimal> columnAmounts;
 
 }

@@ -15,7 +15,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class CombinationRecordReqPageVO extends PageParam {
 
-    @Schema(description = "活动状态", example = "1")
+    @Schema(description = "拼团状态，参见 CombinationRecordStatusEnum 枚举", example = "1")
     @InEnum(CombinationRecordStatusEnum.class)
     private Integer status;
 

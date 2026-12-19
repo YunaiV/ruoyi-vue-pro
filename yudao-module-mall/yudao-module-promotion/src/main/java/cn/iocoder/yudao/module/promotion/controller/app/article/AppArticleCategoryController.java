@@ -29,7 +29,7 @@ public class AppArticleCategoryController {
     private ArticleCategoryService articleCategoryService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得文章分类列表")
+    @Operation(summary = "查询文章分类列表")
     public CommonResult<List<AppArticleCategoryRespVO>> getArticleCategoryList() {
         List<ArticleCategoryDO> categoryList = articleCategoryService.getArticleCategoryListByStatus(
                 CommonStatusEnum.ENABLE.getStatus());

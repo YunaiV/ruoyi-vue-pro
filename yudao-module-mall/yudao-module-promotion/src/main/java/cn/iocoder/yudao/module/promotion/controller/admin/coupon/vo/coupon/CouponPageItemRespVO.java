@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.coupon;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-@Schema(description = "管理后台 - 优惠劵分页的每一项 Response VO")
+@Schema(description = "管理后台 - 优惠券分页的每一项 Response VO")
 @Data
 public class CouponPageItemRespVO extends CouponRespVO {
 

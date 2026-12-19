@@ -469,7 +469,7 @@ public class IotEmqxAuthEventHandler {
             String replyTopic = IotMqttTopicUtils.buildTopicByMethod(method,
                     deviceInfo.getProductKey(), deviceInfo.getDeviceName(), true);
 
-            // 2. 构建响应主题，并延迟发布（等待设备连接成功并完成订阅）
+            // 2. 延迟发布（等待设备连接成功并完成订阅）
             protocol.publishDelayMessage(replyTopic, encodedData, 5000);
             log.info("[sendRegisterResultMessage][发送注册结果: topic={}]", replyTopic);
         } catch (Exception e) {

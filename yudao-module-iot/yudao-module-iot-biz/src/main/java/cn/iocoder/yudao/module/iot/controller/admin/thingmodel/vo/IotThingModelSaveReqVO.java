@@ -37,7 +37,7 @@ public class IotThingModelSaveReqVO {
     @Schema(description = "功能描述", requiredMode = Schema.RequiredMode.REQUIRED, example = "用于监测环境温度的传感器")
     private String description;
 
-    @Schema(description = "功能类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "功能类型，参见 IotThingModelTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "功能类型不能为空")
     @InEnum(IotThingModelTypeEnum.class)
     private Integer type;

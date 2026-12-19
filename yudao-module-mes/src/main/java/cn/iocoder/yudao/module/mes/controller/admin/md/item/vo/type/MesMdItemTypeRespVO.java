@@ -31,7 +31,7 @@ public class MesMdItemTypeRespVO {
     @ExcelProperty("分类名称")
     private String name;
 
-    @Schema(description = "物料/产品标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "ITEM")
+    @Schema(description = "物料/产品标识，参见 MesMdItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "ITEM")
     @ExcelProperty("物料/产品标识")
     private String itemOrProduct;
 
@@ -39,7 +39,7 @@ public class MesMdItemTypeRespVO {
     @ExcelProperty("显示排序")
     private Integer sort;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;

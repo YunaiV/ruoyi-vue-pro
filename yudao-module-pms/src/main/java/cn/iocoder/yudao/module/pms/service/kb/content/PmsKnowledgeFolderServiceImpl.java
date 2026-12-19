@@ -296,7 +296,7 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
     }
 
     /**
-     * 获得根文件夹及其全部子文件夹，使用 visited 集合避免异常环形数据导致循环
+     * 查询根文件夹及其全部子文件夹，使用 visited 集合避免异常环形数据导致循环
      */
     private List<PmsKnowledgeFolderDO> getFolderDescendantList(PmsKnowledgeFolderDO root) {
         List<PmsKnowledgeFolderDO> folders = new ArrayList<>();

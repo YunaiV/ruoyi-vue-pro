@@ -31,15 +31,15 @@ public class IotDeviceModbusConfigSaveReqVO {
     @Schema(description = "重试间隔（毫秒）", example = "1000")
     private Integer retryInterval;
 
-    @Schema(description = "工作模式", example = "1")
+    @Schema(description = "工作模式，参见 IotModbusModeEnum 枚举", example = "1")
     @InEnum(IotModbusModeEnum.class)
     private Integer mode;
 
-    @Schema(description = "数据帧格式", example = "1")
+    @Schema(description = "数据帧格式，参见 IotModbusFrameFormatEnum 枚举", example = "1")
     @InEnum(IotModbusFrameFormatEnum.class)
     private Integer frameFormat;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

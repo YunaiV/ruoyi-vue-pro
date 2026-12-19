@@ -28,12 +28,12 @@ public class MesProWorkOrderRespVO {
     @ExcelProperty("工单名称")
     private String name;
 
-    @Schema(description = "工单类型", example = "1")
+    @Schema(description = "工单类型，参见 MesProWorkOrderTypeEnum 枚举", example = "1")
     @ExcelProperty(value = "工单类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_PRO_WORK_ORDER_TYPE)
     private Integer type;
 
-    @Schema(description = "来源类型", example = "1")
+    @Schema(description = "来源类型，参见 MesProWorkOrderSourceTypeEnum 枚举", example = "1")
     @ExcelProperty(value = "来源类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_PRO_WORK_ORDER_SOURCE_TYPE)
     private Integer orderSourceType;
@@ -121,7 +121,7 @@ public class MesProWorkOrderRespVO {
     @ExcelProperty("取消时间")
     private LocalDateTime cancelDate;
 
-    @Schema(description = "工单状态", example = "0")
+    @Schema(description = "工单状态，参见 MesProWorkOrderStatusEnum 枚举", example = "0")
     @ExcelProperty(value = "工单状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_PRO_WORK_ORDER_STATUS)
     private Integer status;

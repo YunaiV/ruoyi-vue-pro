@@ -71,16 +71,18 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetForwardBatchList_nullCode() {
-        // 传入 null code，应返回空列表（不抛异常）
+        // 调用：传入 null code
         List<MesWmBatchDO> result = batchService.getForwardBatchList(null);
+        // 断言：返回空列表（不抛异常）
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
 
     @Test
     public void testGetForwardBatchList_noResults() {
-        // 传入一个不存在的批次号，XML 查询返回空（因为关联表无数据）
+        // 调用：传入一个不存在的批次号
         List<MesWmBatchDO> result = batchService.getForwardBatchList("NOT_EXIST_CODE");
+        // 断言：XML 查询返回空（因为关联表无数据）
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
@@ -89,16 +91,18 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetBackwardBatchList_nullCode() {
-        // 传入 null code，应返回空列表（不抛异常）
+        // 调用：传入 null code
         List<MesWmBatchDO> result = batchService.getBackwardBatchList(null);
+        // 断言：返回空列表（不抛异常）
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
 
     @Test
     public void testGetBackwardBatchList_noResults() {
-        // 传入一个不存在的批次号，XML 查询返回空
+        // 调用：传入一个不存在的批次号
         List<MesWmBatchDO> result = batchService.getBackwardBatchList("NOT_EXIST_CODE");
+        // 断言：XML 查询返回空
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
@@ -107,22 +111,25 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testForwardBatchList_sameCodeDoesNotRecurse() {
-        // 验证：传入相同 code 多次调用不会 StackOverflow
+        // 调用：传入相同 code 多次调用不会 StackOverflow
         // 由于数据库中没有环路数据，这里主要验证 visited set 的 null + 空数据安全
         List<MesWmBatchDO> result = batchService.getForwardBatchList("SAME_CODE");
+        // 断言
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
-        // 二次调用同一个 code，不应有任何异常
+        // 调用：二次调用同一个 code
         List<MesWmBatchDO> result2 = batchService.getForwardBatchList("SAME_CODE");
+        // 断言：不应有任何异常
         assertNotNull(result2);
         assertTrue(result2.isEmpty());
     }
 
     @Test
     public void testBackwardBatchList_sameCodeDoesNotRecurse() {
-        // 验证向后追溯的 visited set 安全
+        // 调用：验证向后追溯的 visited set 安全
         List<MesWmBatchDO> result = batchService.getBackwardBatchList("SAME_CODE");
+        // 断言
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
@@ -131,15 +138,18 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectFirst_noMatch() {
-        // 查询不存在的 itemId，应返回 null
+        // 准备参数：不存在的 itemId
         MesWmBatchDO query = MesWmBatchDO.builder().itemId(randomLongId()).build();
+
+        // 调用
         MesWmBatchDO result = batchMapper.selectFirst(query);
+        // 断言：返回 null
         assertNull(result);
     }
 
     @Test
     public void testSelectFirst_returnsSmallestId() {
-        // 准备数据：插入两条相同条件的批次
+        // mock 数据：插入两条相同条件的批次
         Long itemId = randomLongId();
         MesWmBatchDO batch1 = MesWmBatchDO.builder()
                 .itemId(itemId).code("BATCH_001").build();
@@ -147,11 +157,11 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
                 .itemId(itemId).code("BATCH_002").build();
         batchMapper.insert(batch1);
         batchMapper.insert(batch2);
-
-        // 查询
+        // 准备参数
         MesWmBatchDO query = MesWmBatchDO.builder().itemId(itemId).build();
-        MesWmBatchDO result = batchMapper.selectFirst(query);
 
+        // 调用
+        MesWmBatchDO result = batchMapper.selectFirst(query);
         // 断言：返回 ID 最小的
         assertNotNull(result);
         assertEquals(batch1.getId(), result.getId());
@@ -160,21 +170,21 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectFirst_nullFieldMatching() {
-        // 准备数据：一条有 vendorId，一条没有 vendorId
+        // mock 数据：一条有 vendorId，一条没有 vendorId
         Long itemId = randomLongId();
         Long vendorId = randomLongId();
-
         MesWmBatchDO batchWithVendor = MesWmBatchDO.builder()
                 .itemId(itemId).code("BATCH_WITH_V").vendorId(vendorId).build();
         MesWmBatchDO batchWithoutVendor = MesWmBatchDO.builder()
                 .itemId(itemId).code("BATCH_NO_V").build();
         batchMapper.insert(batchWithVendor);
         batchMapper.insert(batchWithoutVendor);
-
-        // 查询：vendorId 为 null -> 应该只匹配 vendorId IS NULL 的记录
+        // 准备参数：vendorId 为 null
         MesWmBatchDO query = MesWmBatchDO.builder().itemId(itemId).build();
-        MesWmBatchDO result = batchMapper.selectFirst(query);
 
+        // 调用
+        MesWmBatchDO result = batchMapper.selectFirst(query);
+        // 断言：只匹配 vendorId IS NULL 的记录
         assertNotNull(result);
         assertEquals("BATCH_NO_V", result.getCode());
         assertNull(result.getVendorId());
@@ -182,21 +192,21 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectFirst_withVendorId() {
-        // 准备数据
+        // mock 数据
         Long itemId = randomLongId();
         Long vendorId = randomLongId();
-
         MesWmBatchDO batchWithVendor = MesWmBatchDO.builder()
                 .itemId(itemId).code("BATCH_V1").vendorId(vendorId).build();
         MesWmBatchDO batchWithoutVendor = MesWmBatchDO.builder()
                 .itemId(itemId).code("BATCH_NV").build();
         batchMapper.insert(batchWithVendor);
         batchMapper.insert(batchWithoutVendor);
-
-        // 查询：指定 vendorId -> 只匹配有 vendorId 的
+        // 准备参数：指定 vendorId
         MesWmBatchDO query = MesWmBatchDO.builder().itemId(itemId).vendorId(vendorId).build();
-        MesWmBatchDO result = batchMapper.selectFirst(query);
 
+        // 调用
+        MesWmBatchDO result = batchMapper.selectFirst(query);
+        // 断言：只匹配有 vendorId 的
         assertNotNull(result);
         assertEquals("BATCH_V1", result.getCode());
         assertEquals(vendorId, result.getVendorId());
@@ -206,18 +216,20 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSelectByCode() {
-        // 准备数据
+        // mock 数据
         MesWmBatchDO batch = MesWmBatchDO.builder()
                 .itemId(randomLongId()).code("TEST_CODE_001").build();
         batchMapper.insert(batch);
 
-        // 查询
+        // 调用：查询存在的编码
         MesWmBatchDO result = batchMapper.selectByCode("TEST_CODE_001");
+        // 断言
         assertNotNull(result);
         assertEquals(batch.getId(), result.getId());
 
-        // 查询不存在的
+        // 调用：查询不存在的编码
         MesWmBatchDO notFound = batchMapper.selectByCode("NOT_EXIST");
+        // 断言
         assertNull(notFound);
     }
 
@@ -230,7 +242,7 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
      */
     @Test
     public void testSelectListByForward_withData() {
-        // 准备：公共 ID
+        // mock 数据：公共编号
         Long workOrderId = randomLongId();
         Long rawItemId = randomLongId();
         Long productItemId = randomLongId();
@@ -266,9 +278,8 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
                 .batchId(productBatchId).batchCode("PRODUCT_BATCH").build();
         produceLineMapper.insert(produceLine);
 
-        // 执行向前追溯
+        // 调用：向前追溯
         List<MesWmBatchDO> result = batchMapper.selectListByForward("RAW_BATCH");
-
         // 断言
         assertNotNull(result);
         assertEquals(1, result.size());
@@ -283,6 +294,7 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
      */
     @Test
     public void testSelectListByForward_deletedDataFiltered() {
+        // mock 数据：公共编号
         Long workOrderId = randomLongId();
         LocalDateTime now = LocalDateTime.now();
 
@@ -314,8 +326,9 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
                 .batchId(randomLongId()).batchCode("PRODUCT_DEL_TEST").build();
         produceLineMapper.insert(produceLine);
 
-        // 执行：消耗明细已删除，应该追溯不到
+        // 调用
         List<MesWmBatchDO> result = batchMapper.selectListByForward("RAW_DEL_TEST");
+        // 断言：消耗明细已删除，追溯不到
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
@@ -329,6 +342,7 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
      */
     @Test
     public void testSelectListByBackward_withData() {
+        // mock 数据：公共编号
         Long workOrderId = randomLongId();
         Long rawItemId = randomLongId();
         Long rawBatchId = randomLongId();
@@ -358,9 +372,8 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
                 .warehouseId(randomLongId()).locationId(randomLongId()).areaId(randomLongId()).build();
         consumeDetailMapper.insert(consumeDetail);
 
-        // 执行向后追溯
+        // 调用：向后追溯
         List<MesWmBatchDO> result = batchMapper.selectListByBackward("PRODUCT_BACK_BATCH");
-
         // 断言
         assertNotNull(result);
         assertEquals(1, result.size());
@@ -375,6 +388,7 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
      */
     @Test
     public void testSelectListByBackward_nullBatchCodeFiltered() {
+        // mock 数据：公共编号
         Long workOrderId = randomLongId();
         LocalDateTime now = LocalDateTime.now();
 
@@ -398,8 +412,9 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
                 .warehouseId(randomLongId()).locationId(randomLongId()).areaId(randomLongId()).build();
         consumeDetailMapper.insert(consumeDetail);
 
-        // 执行：应过滤掉 batchCode IS NULL 的消耗明细
+        // 调用
         List<MesWmBatchDO> result = batchMapper.selectListByBackward("PRODUCT_NULL_TEST");
+        // 断言：过滤掉 batchCode IS NULL 的消耗明细
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }

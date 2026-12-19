@@ -8,7 +8,7 @@ import lombok.Getter;
 import java.util.Arrays;
 
 /**
- * MES 产品入库单状态枚举
+ * MES 产品收货单状态枚举
  *
  * @author 芋道源码
  */

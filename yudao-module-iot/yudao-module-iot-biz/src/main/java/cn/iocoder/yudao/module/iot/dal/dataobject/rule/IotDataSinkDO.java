@@ -43,7 +43,7 @@ public class IotDataSinkDO extends BaseDO {
     /**
      * 数据流转目的状态
      *
-     *  枚举 {@link CommonStatusEnum}
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
 

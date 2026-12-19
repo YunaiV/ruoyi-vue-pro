@@ -66,7 +66,7 @@ public class PmsProjectController {
     private PermissionApi permissionApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建项目")
+    @Operation(summary = "新增项目")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:create')")
     public CommonResult<Long> createProject(@Valid @RequestBody PmsProjectSaveReqVO saveReqVO) {
         return success(projectService.createProject(saveReqVO, getLoginUserId()));
@@ -81,7 +81,7 @@ public class PmsProjectController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得项目详情")
+    @Operation(summary = "查询项目详情")
     @Parameter(name = "id", description = "项目编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:query')")
     public CommonResult<PmsProjectRespVO> getProject(@RequestParam("id") Long id) {
@@ -91,7 +91,7 @@ public class PmsProjectController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得项目分页")
+    @Operation(summary = "查询项目分页")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:query')")
     public CommonResult<PageResult<PmsProjectRespVO>> getProjectPage(@Valid PmsProjectPageReqVO pageReqVO) {
         Long userId = getLoginUserId();
@@ -100,7 +100,7 @@ public class PmsProjectController {
     }
 
     @GetMapping("/favorite-list")
-    @Operation(summary = "获得星标项目列表")
+    @Operation(summary = "查询星标项目列表")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:query')")
     public CommonResult<List<PmsProjectRespVO>> getFavoriteProjectList() {
         Long userId = getLoginUserId();
@@ -108,7 +108,7 @@ public class PmsProjectController {
     }
 
     @GetMapping("/overview")
-    @Operation(summary = "获得项目概况")
+    @Operation(summary = "查询项目概况")
     @Parameter(name = "projectId", description = "项目编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:project:query')")
     public CommonResult<PmsProjectOverviewRespVO> getProjectOverview(@RequestParam("projectId") Long projectId) {
@@ -151,7 +151,7 @@ public class PmsProjectController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private PmsProjectRespVO buildProjectRespVO(PmsProjectDO project, Long userId) {
         if (project == null) {

@@ -54,14 +54,14 @@ public class MesWmOutsourceReceiptDetailController {
     private MesWmWarehouseAreaService areaService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建外协入库明细")
+    @Operation(summary = "新增外协入库明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:create')")
     public CommonResult<Long> createOutsourceReceiptDetail(@Valid @RequestBody MesWmOutsourceReceiptDetailSaveReqVO createReqVO) {
         return success(detailService.createOutsourceReceiptDetail(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改外协入库明细")
+    @Operation(summary = "更新外协入库明细")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:update')")
     public CommonResult<Boolean> updateOutsourceReceiptDetail(@Valid @RequestBody MesWmOutsourceReceiptDetailSaveReqVO updateReqVO) {
         detailService.updateOutsourceReceiptDetail(updateReqVO);
@@ -78,7 +78,7 @@ public class MesWmOutsourceReceiptDetailController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得外协入库明细")
+    @Operation(summary = "查询外协入库明细")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:query')")
     public CommonResult<MesWmOutsourceReceiptDetailRespVO> getOutsourceReceiptDetail(@RequestParam("id") Long id) {
@@ -90,7 +90,7 @@ public class MesWmOutsourceReceiptDetailController {
     }
 
     @GetMapping("/list-by-line")
-    @Operation(summary = "获得外协入库明细列表（按行编号）")
+    @Operation(summary = "查询外协入库明细列表（按行编号）")
     @Parameter(name = "lineId", description = "行编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-outsource-receipt:query')")
     public CommonResult<List<MesWmOutsourceReceiptDetailRespVO>> getOutsourceReceiptDetailListByLineId(
@@ -99,7 +99,7 @@ public class MesWmOutsourceReceiptDetailController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmOutsourceReceiptDetailRespVO> buildRespVOList(List<MesWmOutsourceReceiptDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

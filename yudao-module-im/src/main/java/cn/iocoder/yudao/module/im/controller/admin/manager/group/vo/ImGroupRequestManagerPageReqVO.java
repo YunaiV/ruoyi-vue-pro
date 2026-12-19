@@ -22,11 +22,11 @@ public class ImGroupRequestManagerPageReqVO extends PageParam {
     @Schema(description = "邀请人用户编号", example = "31460")
     private Long inviterUserId;
 
-    @Schema(description = "处理结果", example = "0")
-    private Integer handleResult; // 参见 ImGroupRequestHandleResultEnum 枚举类
+    @Schema(description = "处理结果，参见 ImGroupRequestHandleResultEnum 枚举", example = "0")
+    private Integer handleResult;
 
-    @Schema(description = "加入来源", example = "1")
-    private Integer addSource; // 参见 ImGroupAddSourceEnum 枚举类
+    @Schema(description = "加入来源，参见 ImGroupAddSourceEnum 枚举", example = "1")
+    private Integer addSource;
 
     @Schema(description = "创建时间", example = "[2026-04-01 00:00:00, 2026-04-30 23:59:59]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

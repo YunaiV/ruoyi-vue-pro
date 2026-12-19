@@ -9,7 +9,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * FMS 币种 Mapper
+ * FMS 币别 Mapper
  *
  * @author 芋道源码
  */

@@ -25,7 +25,7 @@ public interface ImConversationReadService {
     boolean updateConversationReadPosition(Long userId, Integer conversationType, Long conversationId, Long readMessageId);
 
     /**
-     * 获取用户在某会话的最大已读位置
+     * 查询用户在某会话的最大已读位置
      *
      * @param userId           用户编号
      * @param conversationType 会话类型
@@ -35,7 +35,7 @@ public interface ImConversationReadService {
     Long getConversationReadMessageId(Long userId, Integer conversationType, Long conversationId);
 
     /**
-     * 获取某会话内所有用户的读位置（用于群回执人数聚合）
+     * 查询某会话内所有用户的读位置（用于群回执人数聚合）
      *
      * @param conversationType 会话类型
      * @param conversationId   会话编号
@@ -44,7 +44,7 @@ public interface ImConversationReadService {
     Map<Long, Long> getUserReadMessageIdMap(Integer conversationType, Long conversationId);
 
     /**
-     * 批量获取某用户在多个会话的读位置（用于频道批量读位置、重连后按活跃会话补偿）
+     * 查询用户在多个会话的读位置（用于频道批量读位置、重连后按活跃会话补偿）
      *
      * @param userId           用户编号
      * @param conversationType 会话类型
@@ -58,9 +58,9 @@ public interface ImConversationReadService {
      *
      * @param userId         用户编号
      * @param lastUpdateTime 上次拉取到的最新更新时间（毫秒时间戳）；首次拉取传 null
-     * @param lastId         上次拉取到的最后一条记录 id；首次拉取传 null
+     * @param lastId         上次拉取到的最后一条记录编号；首次拉取传 null
      * @param limit          单次拉取条数
-     * @return 会话读位置列表，按更新时间、id 正序
+     * @return 会话读位置列表，按更新时间、编号正序
      */
     List<ImConversationReadDO> pullConversationReadList(Long userId, Long lastUpdateTime, Long lastId, Integer limit);
 

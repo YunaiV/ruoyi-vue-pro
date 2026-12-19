@@ -19,7 +19,7 @@ public class DiyTemplatePageReqVO extends PageParam {
     @Schema(description = "是否使用", example = "true")
     private Boolean used;
 
-    @Schema(description = "使用时间", example = "使用时间")
+    @Schema(description = "使用时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] usedTime;
 

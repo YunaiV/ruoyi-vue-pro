@@ -57,6 +57,15 @@ public class TradeSeckillActivityPriceCalculator implements TradePriceCalculator
         TradePriceCalculatorHelper.recountAllPrice(result);
     }
 
+    /**
+     * 校验用户是否可以参与秒杀，包括秒杀活动自身的校验和总限购数量的校验
+     *
+     * @param userId     用户编号
+     * @param activityId 秒杀活动编号
+     * @param skuId      商品 SKU 编号
+     * @param count      购买数量
+     * @return 秒杀活动信息
+     */
     private SeckillValidateJoinRespDTO validateJoinSeckill(Long userId, Long activityId, Long skuId, Integer count) {
         // 1. 校验是否可以参与秒杀
         SeckillValidateJoinRespDTO seckillActivity = seckillActivityApi.validateJoinSeckill(activityId, skuId, count);

@@ -12,7 +12,7 @@ import jakarta.validation.Valid;
 public interface MesWmProductIssueService {
 
     /**
-     * 创建领料出库单
+     * 新增领料出库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -20,7 +20,7 @@ public interface MesWmProductIssueService {
     Long createProductIssue(@Valid MesWmProductIssueSaveReqVO createReqVO);
 
     /**
-     * 修改领料出库单
+     * 更新领料出库单
      *
      * @param updateReqVO 修改信息
      */
@@ -34,7 +34,7 @@ public interface MesWmProductIssueService {
     void deleteProductIssue(Long id);
 
     /**
-     * 获得领料出库单
+     * 查询领料出库单
      *
      * @param id 编号
      * @return 领料出库单
@@ -42,7 +42,7 @@ public interface MesWmProductIssueService {
     MesWmProductIssueDO getProductIssue(Long id);
 
     /**
-     * 获得领料出库单分页
+     * 查询领料出库单分页
      *
      * @param pageReqVO 分页参数
      * @return 领料出库单分页

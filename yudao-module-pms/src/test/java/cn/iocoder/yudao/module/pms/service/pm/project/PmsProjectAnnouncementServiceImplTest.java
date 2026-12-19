@@ -51,7 +51,6 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = announcementService.createProjectAnnouncement(reqVO, userId);
-
         // 断言
         PmsProjectAnnouncementDO announcement = announcementMapper.selectById(id);
         assertEquals("项目启动", announcement.getContent());
@@ -75,7 +74,6 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.updateProjectAnnouncement(reqVO, userId);
-
         // 断言
         announcement = announcementMapper.selectById(announcement.getId());
         assertEquals("项目已启动", announcement.getContent());
@@ -95,7 +93,6 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.deleteProjectAnnouncement(announcement.getId(), userId);
-
         // 断言
         assertNull(announcementMapper.selectById(announcement.getId()));
     }
@@ -115,7 +112,6 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
         // 调用
         PmsProjectAnnouncementDO result = announcementService
                 .getProjectAnnouncement(announcement.getId(), userId);
-
         // 断言
         assertEquals(announcement.getId(), result.getId());
         assertEquals("项目启动", result.getContent());
@@ -129,7 +125,6 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.deleteProjectAnnouncementListByProjectId(projectId);
-
         // 断言
         assertTrue(CollUtil.isEmpty(announcementMapper.selectListByProjectId(projectId)));
     }

@@ -11,11 +11,11 @@ import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-@Schema(description = "管理后台 - IoT 设备消息数量统计 Response VO")
+@Schema(description = "管理后台 - IoT 设备消息数量统计 Request VO")
 @Data
 public class IotStatisticsDeviceMessageReqVO {
 
-    @Schema(description = "时间间隔类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "时间间隔类型，参见 DateIntervalEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @InEnum(value = DateIntervalEnum.class, message = "时间间隔类型，必须是 {value}")
     private Integer interval;
 

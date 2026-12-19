@@ -4,11 +4,11 @@ import type { InfraStudentRespVO } from '#/api/infra/demo';
 
 import { ref, h, reactive, onMounted } from 'vue';
 
-import { ContentWrap, Page, useVbenModal } from '@vben/common-ui';
+import { confirm, ContentWrap, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart, formatDateTime } from '@vben/utils';
+import { cloneDeep, download, formatDateTime } from '@vben/utils';
 import { ElButton, ElMessage, ElLoading, ElTabs, ElTabPane, ElPagination, ElForm, ElFormItem, ElDatePicker, ElSelect, ElOption, ElInput } from 'element-plus';
 import StudentForm from './modules/form.vue';
 import { Download, Plus, Trash2 } from '@vben/icons';
@@ -82,6 +82,7 @@ function handleForm(id?: number) {
 
 /** 删除学生 */
 async function handleDelete(row: InfraStudentRespVO) {
+  await confirm($t('ui.actionMessage.deleteConfirm', [row.id]));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
@@ -101,6 +102,7 @@ async function handleDelete(row: InfraStudentRespVO) {
 
 /** 批量删除学生 */
 async function handleDeleteBatch() {
+  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting'),
   });
@@ -140,7 +142,7 @@ try {
                   params.createTime = (params.createTime as string[]).join(',');
                 }
   const data = await exportStudent(params);
-  downloadFileFromBlobPart({ fileName: '学生.xls', source: data });
+  download.excel(data, '学生.xls');
 }finally {
   exportLoading.value = false;
 }
@@ -199,7 +201,7 @@ onMounted(handleRefresh);
                            class="!w-[240px]"
                       >
                             <ElOption
-                                v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                                v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                                 :key="dict.value"
                                 :value="dict.value"
                                 :label="dict.label"
@@ -214,7 +216,7 @@ onMounted(handleRefresh);
                            class="!w-[240px]"
                       >
                             <ElOption
-                                v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                                v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                                 :key="String(dict.value)"
                                 :value="dict.value"
                                 :label="dict.label"

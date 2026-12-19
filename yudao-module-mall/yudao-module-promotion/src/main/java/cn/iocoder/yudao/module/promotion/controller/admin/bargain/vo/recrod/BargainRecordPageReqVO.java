@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class BargainRecordPageReqVO extends PageParam {
 
-    @Schema(description = "砍价状态", example = "1")
+    @Schema(description = "砍价状态，参见 BargainRecordStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "创建时间")

@@ -321,7 +321,6 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
         }, false).onFailure(e -> log.error("[replyRawResult][下行({}) 回复失败]", request.getRequestId(), e));
     }
 
-
     /**
      * 回复属性设置（标准路径，非透传）的结果：结果完成后切到协议的 worker，交给设备消息 Service 逐项回复给 biz
      * <p>

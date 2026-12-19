@@ -31,7 +31,7 @@ public class MesWmProductIssuePageReqVO extends PageParam {
     @Schema(description = "客户ID", example = "1")
     private Long clientId;
 
-    @Schema(description = "状态", example = "10")
+    @Schema(description = "状态，参见 MesWmProductIssueStatusEnum 枚举", example = "10")
     private Integer status;
 
     @Schema(description = "领料日期范围")

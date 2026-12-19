@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface MesProCardProcessService {
 
     /**
-     * 创建流转卡工序记录
+     * 新增流转卡工序记录
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface MesProCardProcessService {
     void deleteCardProcess(Long id);
 
     /**
-     * 获得流转卡工序记录
+     * 查询流转卡工序记录
      *
      * @param id 编号
      * @return 流转卡工序记录
@@ -44,7 +44,7 @@ public interface MesProCardProcessService {
     MesProCardProcessDO getCardProcess(Long id);
 
     /**
-     * 获得流转卡工序记录分页
+     * 查询流转卡工序记录分页
      *
      * @param pageReqVO 分页查询
      * @return 流转卡工序记录分页
@@ -52,7 +52,7 @@ public interface MesProCardProcessService {
     PageResult<MesProCardProcessDO> getCardProcessPage(MesProCardProcessPageReqVO pageReqVO);
 
     /**
-     * 根据流转卡编号，删除工序记录
+     * 按流转卡编号删除流转卡工序记录
      *
      * @param cardId 流转卡编号
      */

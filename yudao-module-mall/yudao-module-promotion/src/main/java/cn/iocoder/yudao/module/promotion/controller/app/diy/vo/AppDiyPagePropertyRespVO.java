@@ -13,7 +13,7 @@ public class AppDiyPagePropertyRespVO {
     @Schema(description = "装修页面编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31209")
     private Long id;
 
-    @Schema(description = "页面名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "王五")
+    @Schema(description = "页面名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "首页")
     private String name;
 
     @Schema(description = "页面属性", example = "[]")

@@ -25,7 +25,7 @@ public class ErpStockOutPageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] outTime;
 
-    @Schema(description = "状态", example = "10")
+    @Schema(description = "状态，参见 ErpAuditStatus 枚举", example = "10")
     @InEnum(ErpAuditStatus.class)
     private Integer status;
 

@@ -28,10 +28,11 @@ public interface DiscountActivityMapper extends BaseMapperX<DiscountActivityDO> 
     }
 
     /**
-     * 获取指定活动编号的活动列表且
-     * 开始时间和结束时间小于给定时间 dateTime 的活动列表
+     * 查询指定编号、且 dateTime 处于活动时间范围内的活动列表
      *
-     * @param ids      活动编号
+     * 即：开始时间 < dateTime < 结束时间
+     *
+     * @param ids      活动编号数组
      * @param dateTime 指定日期
      * @return 活动列表
      */

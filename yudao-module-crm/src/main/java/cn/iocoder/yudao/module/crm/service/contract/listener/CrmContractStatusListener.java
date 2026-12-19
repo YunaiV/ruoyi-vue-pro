@@ -8,7 +8,7 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
 /**
- * 合同审批的结果的监听器实现类
+ * 合同审批结果的监听器实现类
  *
  * @author HUIHUI
  */

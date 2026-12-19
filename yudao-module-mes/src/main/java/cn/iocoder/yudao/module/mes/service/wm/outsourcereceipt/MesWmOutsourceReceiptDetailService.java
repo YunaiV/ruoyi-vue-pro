@@ -6,12 +6,12 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.outsourcereceipt.MesWmOutso
 import java.util.List;
 
 /**
- * MES 委外收货明细 Service 接口
+ * MES 外协入库明细 Service 接口
  */
 public interface MesWmOutsourceReceiptDetailService {
 
     /**
-     * 创建外协入库明细
+     * 新增外协入库明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -33,7 +33,7 @@ public interface MesWmOutsourceReceiptDetailService {
     void deleteOutsourceReceiptDetail(Long id);
 
     /**
-     * 获得外协入库明细
+     * 查询外协入库明细
      *
      * @param id 编号
      * @return 外协入库明细
@@ -41,30 +41,30 @@ public interface MesWmOutsourceReceiptDetailService {
     MesWmOutsourceReceiptDetailDO getOutsourceReceiptDetail(Long id);
 
     /**
-     * 获得委外收货明细列表（根据收货单编号）
+     * 按入库单编号查询外协入库明细列表
      *
      * @param receiptId 收货单编号
-     * @return 委外收货明细列表
+     * @return 外协入库明细列表
      */
     List<MesWmOutsourceReceiptDetailDO> getOutsourceReceiptDetailListByReceiptId(Long receiptId);
 
     /**
-     * 获得委外收货明细列表（根据行编号）
+     * 按行编号查询外协入库明细列表
      *
      * @param lineId 行编号
-     * @return 委外收货明细列表
+     * @return 外协入库明细列表
      */
     List<MesWmOutsourceReceiptDetailDO> getOutsourceReceiptDetailListByLineId(Long lineId);
 
     /**
-     * 删除委外收货明细（根据收货单编号）
+     * 按入库单编号删除外协入库明细
      *
      * @param receiptId 收货单编号
      */
     void deleteOutsourceReceiptDetailByReceiptId(Long receiptId);
 
     /**
-     * 删除委外收货明细（根据行编号）
+     * 按行编号删除外协入库明细
      *
      * @param lineId 行编号
      */

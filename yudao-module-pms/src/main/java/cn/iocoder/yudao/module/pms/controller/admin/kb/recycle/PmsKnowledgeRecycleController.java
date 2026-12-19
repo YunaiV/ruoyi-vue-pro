@@ -42,15 +42,14 @@ public class PmsKnowledgeRecycleController {
 
     @Resource
     private PmsKnowledgeRecycleService recycleService;
+    @Resource
+    private PmsKnowledgeDocumentService documentService;
 
     @Resource
     private AdminUserApi adminUserApi;
 
-    @Resource
-    private PmsKnowledgeDocumentService documentService;
-
     @GetMapping("/library-list")
-    @Operation(summary = "获得已删除知识库列表")
+    @Operation(summary = "查询已删除知识库列表")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:delete')")
     public CommonResult<List<PmsKnowledgeRecycleRespVO>> getLibraryRecycleList() {
         List<PmsKnowledgeRecycleRecordDO> records = recycleService.getLibraryRecycleList(getLoginUserId());
@@ -58,7 +57,7 @@ public class PmsKnowledgeRecycleController {
     }
 
     @GetMapping("/content-list")
-    @Operation(summary = "获得知识库最近删除内容")
+    @Operation(summary = "查询知识库最近删除内容列表")
     @Parameter(name = "libraryId", description = "知识库编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:delete')")
     public CommonResult<List<PmsKnowledgeRecycleRespVO>> getContentRecycleList(
@@ -69,7 +68,7 @@ public class PmsKnowledgeRecycleController {
     }
 
     @GetMapping("/content-detail")
-    @Operation(summary = "获得知识库最近删除详情")
+    @Operation(summary = "查询知识库最近删除内容详情")
     @Parameter(name = "id", description = "回收站记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:delete')")
     public CommonResult<PmsKnowledgeRecycleDetailRespVO> getContentRecycleDetail(
@@ -107,7 +106,7 @@ public class PmsKnowledgeRecycleController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<PmsKnowledgeRecycleRespVO> buildRecycleRespVOList(List<PmsKnowledgeRecycleRecordDO> records) {
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(

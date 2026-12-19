@@ -39,7 +39,7 @@ public class MesMdUnitMeasureController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建计量单位")
+    @Operation(summary = "新增计量单位")
     @PreAuthorize("@ss.hasPermission('mes:md-unit-measure:create')")
     public CommonResult<Long> createUnitMeasure(@Valid @RequestBody MesMdUnitMeasureSaveReqVO createReqVO) {
         return success(unitMeasureService.createUnitMeasure(createReqVO));
@@ -63,7 +63,7 @@ public class MesMdUnitMeasureController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得计量单位")
+    @Operation(summary = "查询计量单位")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:md-unit-measure:query')")
     public CommonResult<MesMdUnitMeasureRespVO> getUnitMeasure(@RequestParam("id") Long id) {
@@ -72,7 +72,7 @@ public class MesMdUnitMeasureController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得计量单位分页")
+    @Operation(summary = "查询计量单位分页")
     @PreAuthorize("@ss.hasPermission('mes:md-unit-measure:query')")
     public CommonResult<PageResult<MesMdUnitMeasureRespVO>> getUnitMeasurePage(@Valid MesMdUnitMeasurePageReqVO pageReqVO) {
         PageResult<MesMdUnitMeasureDO> pageResult = unitMeasureService.getUnitMeasurePage(pageReqVO);
@@ -80,7 +80,7 @@ public class MesMdUnitMeasureController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得计量单位精简列表", description = "只包含被开启的单位，主要用于前端的下拉选项")
+    @Operation(summary = "查询计量单位精简列表", description = "只包含被开启的单位，主要用于前端的下拉选项")
     public CommonResult<List<MesMdUnitMeasureRespVO>> getUnitMeasureSimpleList() {
         List<MesMdUnitMeasureDO> list = unitMeasureService.getUnitMeasureListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, unit -> new MesMdUnitMeasureRespVO()

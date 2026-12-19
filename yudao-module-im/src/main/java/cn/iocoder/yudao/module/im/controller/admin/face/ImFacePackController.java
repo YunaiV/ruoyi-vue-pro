@@ -35,7 +35,7 @@ public class ImFacePackController {
     private ImFacePackItemService facePackItemService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得启用的表情包列表（含表情）")
+    @Operation(summary = "查询启用的表情包列表（含表情）")
     public CommonResult<List<ImFacePackUserRespVO>> getFacePackList() {
         // 1.1 拉所有启用表情包
         List<ImFacePackDO> packs = facePackService.getEnabledFacePackList();

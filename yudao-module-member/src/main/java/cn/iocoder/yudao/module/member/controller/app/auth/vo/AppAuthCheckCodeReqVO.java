@@ -15,7 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 // TODO 芋艿：code review 相关逻辑
-@Schema(description = "用户 APP - 校验验证码 Request VO")
+@Schema(description = "用户 App - 校验验证码 Request VO")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -33,7 +33,7 @@ public class AppAuthCheckCodeReqVO {
     @Pattern(regexp = "^[0-9]+$", message = "手机验证码必须都是数字")
     private String code;
 
-    @Schema(description = "发送场景,对应 SmsSceneEnum 枚举", example = "1")
+    @Schema(description = "发送场景，参见 SmsSceneEnum 枚举", example = "1")
     @NotNull(message = "发送场景不能为空")
     @InEnum(SmsSceneEnum.class)
     private Integer scene;

@@ -5,13 +5,14 @@ import cn.iocoder.yudao.module.im.enums.rtc.ImRtcParticipantStatusEnum;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import lombok.Data;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
 /**
  * RTC_CALL 通话信令通知（通话信令统一入口）
  * <p>
- * 不入库；走 imWebSocketService 仅推参与方
+ * 不入库；走 imWebSocketService 推被邀请人（INVITE）或群通话受众（REJECT / NO_ANSWER）
  * <p>
  * status 字段复用 {@link ImRtcParticipantStatusEnum}，表达「本次信令对应的参与者状态变迁」
  *
@@ -109,12 +110,12 @@ public class ImRtcCallNotification {
             notification.inviterNickname = inviter.getNickname();
             notification.inviterAvatar = inviter.getAvatar();
         }
-        notification.inviteeIds = inviteeIds != null ? new java.util.ArrayList<>(inviteeIds) : null;
+        notification.inviteeIds = inviteeIds != null ? new ArrayList<>(inviteeIds) : null;
         return notification;
     }
 
     /**
-     * 构造 REJECT 信令；仅群通话场景；推主叫
+     * 构造 REJECT 信令；仅群通话场景；推群通话受众
      *
      * @param call            通话主表
      * @param operatorUserId  拒接者用户编号
@@ -132,7 +133,7 @@ public class ImRtcCallNotification {
     }
 
     /**
-     * 构造 NO_ANSWER 信令；仅群通话场景；推主叫；超时未接听语义独立于 REJECT
+     * 构造 NO_ANSWER 信令；仅群通话场景；推群通话受众；超时未接听语义独立于 REJECT
      *
      * @param call           通话主表
      * @param operatorUserId 未接听者用户编号

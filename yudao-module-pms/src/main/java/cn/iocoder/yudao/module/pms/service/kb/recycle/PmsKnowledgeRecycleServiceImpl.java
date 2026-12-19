@@ -67,6 +67,9 @@ import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_REC
 public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleService {
 
     @Resource
+    private PmsKnowledgeRecycleRecordMapper recycleRecordMapper;
+
+    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private PmsKnowledgeLibraryService libraryService;
     @Resource
@@ -75,8 +78,6 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private PmsKnowledgeDocumentService documentService;
-    @Resource
-    private PmsKnowledgeRecycleRecordMapper recycleRecordMapper;
     @Resource
     private PmsKnowledgeLibraryMemberService libraryMemberService;
     @Resource
@@ -103,7 +104,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     @Transactional(rollbackFor = Exception.class)
     public void recycleLibrary(PmsKnowledgeLibraryDO library, Long userId) {
         LocalDateTime deleteTime = LocalDateTime.now();
-        // 1.1 查询知识库范围内的文件夹和文档
+        // 1. 查询知识库范围内的文件夹和文档
         List<PmsKnowledgeFolderDO> folders = folderService.getFolderListByLibraryId(library.getId());
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByLibraryId(library.getId());
 
@@ -305,7 +306,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void restoreContentRecycle(Long recordId, Long userId) {
-        // 1.1 校验回收站记录存在
+        // 1. 校验回收站记录存在
         PmsKnowledgeRecycleRecordDO record = validateRecycleRecordExists(recordId);
         validateRecycleType(record.getType());
 
@@ -401,7 +402,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      * @param record 文件夹回收站记录
      */
     private void restoreFolder(PmsKnowledgeRecycleRecordDO record) {
-        // 1. 校验根文件夹仍处于回收站状态
+        // 1.1 校验根文件夹仍处于回收站状态
         PmsKnowledgeFolderDO root = folderService.getFolder(record.getEntityId());
         if (root == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
                 root.getStatus())) {
@@ -431,7 +432,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      * @param record 文档回收站记录
      */
     private void restoreDocument(PmsKnowledgeRecycleRecordDO record) {
-        // 1. 校验根文档仍处于回收站状态
+        // 1.1 校验根文档仍处于回收站状态
         PmsKnowledgeDocumentDO root = documentService.getDocument(record.getEntityId());
         if (root == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
                 root.getStatus())) {
@@ -565,7 +566,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         Set<Long> folderIds = convertSet(folderService.getFolderListByLibraryId(libraryId),
                 PmsKnowledgeFolderDO::getId);
 
-        // 2.1 删除文档收藏、点赞、浏览、分享和评论
+        // 2.1 删除收藏、点赞、浏览、分享、评论和文档主记录
         favoriteService.deleteFavoriteListByLibraryId(libraryId);
         documentLikeService.deleteDocumentLikeListByDocumentIds(documentIds);
         viewRecordService.deleteViewRecordListByLibraryId(libraryId);
@@ -614,12 +615,12 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
             }
         }
 
-        // 2.1 删除收藏、点赞、浏览、分享和评论
+        // 2.1 删除收藏、点赞、浏览、分享、评论和文档主记录
         favoriteService.deleteFavoriteListByEntityIds(folderIds, documentIds);
         documentLikeService.deleteDocumentLikeListByDocumentIds(documentIds);
         viewRecordService.deleteViewRecordListByEntityIds(folderIds, documentIds);
         deleteDocumentList(documentIds);
-        // 2.2 删除文档和文件夹主记录
+        // 2.2 删除文件夹主记录
         folderService.deleteFolderList(folderIds);
         // 2.3 删除不再被引用的内容权限和回收站记录
         contentPermissionService.deleteUnusedContentPermissionList(permissionIds);
@@ -650,7 +651,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
             }
         }
 
-        // 2.1 删除收藏、点赞、浏览、分享和评论
+        // 2.1 删除收藏、点赞、浏览、分享、评论和文档主记录
         favoriteService.deleteFavoriteListByEntityIds(Collections.emptySet(), documentIds);
         documentLikeService.deleteDocumentLikeListByDocumentIds(documentIds);
         viewRecordService.deleteViewRecordListByEntityIds(Collections.emptySet(), documentIds);

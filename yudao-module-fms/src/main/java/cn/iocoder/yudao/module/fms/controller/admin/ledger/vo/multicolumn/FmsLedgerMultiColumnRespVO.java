@@ -32,7 +32,7 @@ public class FmsLedgerMultiColumnRespVO {
         @Schema(description = "科目名称", example = "办公用品")
         private String subjectName;
 
-        @Schema(description = "余额方向", example = "1")
+        @Schema(description = "余额方向，参见 FmsDebitCreditDirectionEnum 枚举", example = "1")
         private Integer balanceDirection;
 
     }

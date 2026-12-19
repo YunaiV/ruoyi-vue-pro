@@ -6,7 +6,7 @@ import lombok.Data;
 
 import java.util.List;
 
-@Schema(description = "用户 App - 商品 SPU 明细 Response VO")
+@Schema(description = "用户 App - 商品 SPU 详情 Response VO")
 @Data
 public class AppProductSpuDetailRespVO {
 
@@ -37,7 +37,7 @@ public class AppProductSpuDetailRespVO {
 
     // ========== SKU 相关字段 =========
 
-    @Schema(description = "规格类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    @Schema(description = "规格类型：false 单规格，true 多规格", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean specType;
 
     @Schema(description = "商品价格，单位使用：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -59,7 +59,7 @@ public class AppProductSpuDetailRespVO {
     @Schema(description = "商品销量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Integer salesCount;
 
-    @Schema(description = "用户 App - 商品 SPU 明细的 SKU 信息")
+    @Schema(description = "用户 App - 商品 SPU 详情的 SKU 信息")
     @Data
     public static class Sku {
 
@@ -77,7 +77,7 @@ public class AppProductSpuDetailRespVO {
         @Schema(description = "市场价，单位使用：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
         private Integer marketPrice;
 
-        @Schema(description = "VIP 价格，单位使用：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "968") // 通过会员等级，计算出折扣后价格
+        @Schema(description = "VIP 价格，单位使用：分，通过会员等级计算出的折扣后价格", requiredMode = Schema.RequiredMode.REQUIRED, example = "968")
         private Integer vipPrice;
 
         @Schema(description = "图片地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/xx.png")
@@ -86,10 +86,10 @@ public class AppProductSpuDetailRespVO {
         @Schema(description = "库存", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer stock;
 
-        @Schema(description = "商品重量", example = "1") // 单位：kg 千克
+        @Schema(description = "商品重量，单位：kg 千克", example = "1")
         private Double weight;
 
-        @Schema(description = "商品体积", example = "1024") // 单位：m^3 平米
+        @Schema(description = "商品体积，单位：m^3 立方米", example = "1024")
         private Double volume;
 
     }

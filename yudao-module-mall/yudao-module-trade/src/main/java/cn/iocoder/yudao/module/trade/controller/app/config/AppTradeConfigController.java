@@ -36,7 +36,7 @@ public class AppTradeConfigController {
     private String tencentLbsKey;
 
     @GetMapping("/get")
-    @Operation(summary = "获得交易配置")
+    @Operation(summary = "查询交易配置")
     @PermitAll
     public CommonResult<AppTradeConfigRespVO> getTradeConfig() {
         TradeConfigDO config = ObjUtil.defaultIfNull(tradeConfigService.getTradeConfig(), new TradeConfigDO());

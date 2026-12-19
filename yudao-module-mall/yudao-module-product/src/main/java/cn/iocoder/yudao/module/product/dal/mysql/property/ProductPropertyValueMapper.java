@@ -23,7 +23,7 @@ public interface ProductPropertyValueMapper extends BaseMapperX<ProductPropertyV
                 .inIfPresent(ProductPropertyValueDO::getPropertyId, propertyIds));
     }
 
-    default ProductPropertyValueDO selectByName(Long propertyId, String name) {
+    default ProductPropertyValueDO selectByPropertyIdAndName(Long propertyId, String name) {
         return selectOne(new LambdaQueryWrapperX<ProductPropertyValueDO>()
                 .eq(ProductPropertyValueDO::getPropertyId, propertyId)
                 .eq(ProductPropertyValueDO::getName, name));

@@ -13,14 +13,14 @@ import java.util.List;
 public interface MesCalTeamShiftService {
 
     /**
-     * 根据排班计划生成班组排班记录
+     * 按排班计划生成班组排班记录
      *
      * @param planId 排班计划编号
      */
     void generateTeamShiftRecords(Long planId);
 
     /**
-     * 获得班组排班列表
+     * 查询符合条件的班组排班列表
      *
      * @param reqVO 查询条件
      * @return 班组排班列表
@@ -28,14 +28,14 @@ public interface MesCalTeamShiftService {
     List<MesCalTeamShiftDO> getTeamShiftList(MesCalTeamShiftListReqVO reqVO);
 
     /**
-     * 根据排班计划编号删除所有排班记录
+     * 按排班计划编号删除所有排班记录
      *
      * @param planId 排班计划编号
      */
     void deleteTeamShiftByPlanId(Long planId);
 
     /**
-     * 根据班组编号删除所有排班记录
+     * 按班组编号删除所有排班记录
      *
      * @param teamId 班组编号
      */

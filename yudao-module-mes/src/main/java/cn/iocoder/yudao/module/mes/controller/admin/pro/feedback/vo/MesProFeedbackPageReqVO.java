@@ -16,13 +16,13 @@ public class MesProFeedbackPageReqVO extends PageParam {
     @Schema(description = "报工单编号", example = "FB202503")
     private String code;
 
-    @Schema(description = "报工类型", example = "1")
+    @Schema(description = "报工类型，参见 MesProFeedbackTypeEnum 枚举", example = "1")
     private Integer type;
 
     @Schema(description = "生产工单编号", example = "1")
     private Long workOrderId;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesProFeedbackStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "报工时间")

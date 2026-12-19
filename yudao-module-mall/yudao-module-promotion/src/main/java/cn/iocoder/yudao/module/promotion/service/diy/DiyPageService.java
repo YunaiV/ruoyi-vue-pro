@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePropertyUpdateRequestVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
 
 import jakarta.validation.Valid;
@@ -19,19 +18,19 @@ import java.util.List;
 public interface DiyPageService {
 
     /**
-     * 创建装修页面
+     * 新增装修页面
      *
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createDiyPage(@Valid DiyPageCreateReqVO createReqVO);
+    Long createDiyPage(@Valid DiyPageSaveReqVO createReqVO);
 
     /**
      * 更新装修页面
      *
      * @param updateReqVO 更新信息
      */
-    void updateDiyPage(@Valid DiyPageUpdateReqVO updateReqVO);
+    void updateDiyPage(@Valid DiyPageSaveReqVO updateReqVO);
 
     /**
      * 删除装修页面
@@ -41,7 +40,7 @@ public interface DiyPageService {
     void deleteDiyPage(Long id);
 
     /**
-     * 获得装修页面
+     * 查询装修页面
      *
      * @param id 编号
      * @return 装修页面
@@ -49,15 +48,15 @@ public interface DiyPageService {
     DiyPageDO getDiyPage(Long id);
 
     /**
-     * 获得装修页面列表
+     * 按编号查询装修页面列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 装修页面列表
      */
     List<DiyPageDO> getDiyPageList(Collection<Long> ids);
 
     /**
-     * 获得装修页面分页
+     * 查询装修页面分页
      *
      * @param pageReqVO 分页查询
      * @return 装修页面分页
@@ -72,7 +71,7 @@ public interface DiyPageService {
     void updateDiyPageProperty(DiyPagePropertyUpdateRequestVO updateReqVO);
 
     /**
-     * 获得模板所属的页面列表
+     * 查询指定模板的装修页面列表
      *
      * @param templateId 模板编号
      * @return 装修页面列表

@@ -70,6 +70,10 @@ public class ImFriendRequestController {
 
     @PutMapping("/refuse")
     @Operation(summary = "拒绝好友申请")
+    @Parameters({
+            @Parameter(name = "id", description = "申请编号", required = true, example = "1024"),
+            @Parameter(name = "handleContent", description = "处理理由", example = "暂不通过")
+    })
     public CommonResult<Boolean> refuseFriendRequest(
             @RequestParam("id") @NotNull(message = "申请编号不能为空") Long id,
             @RequestParam(value = "handleContent", required = false)
@@ -79,7 +83,7 @@ public class ImFriendRequestController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "查询「我相关」的好友申请列表（游标分页：传 maxId 加载更多）")
+    @Operation(summary = "查询当前用户的好友申请列表（按 maxId 游标翻页）")
     @Parameters({
             @Parameter(name = "maxId", description = "当前列表最旧记录的 id；首页不传"),
             @Parameter(name = "limit", description = "单次拉取条数", required = true)
@@ -88,11 +92,11 @@ public class ImFriendRequestController {
             @RequestParam(value = "maxId", required = false) Long maxId,
             @RequestParam("limit") @Min(1) @Max(200) Integer limit) {
         List<ImFriendRequestDO> list = friendRequestService.getMyFriendRequestList(getLoginUserId(), maxId, limit);
-        return success(buildList(list));
+        return success(buildFriendRequestRespVOList(list));
     }
 
     @GetMapping("/pull")
-    @Operation(summary = "增量拉取「我相关」的好友申请（重连 / 离线补偿）")
+    @Operation(summary = "增量拉取当前用户的好友申请（重连 / 离线补偿）")
     @Parameters({
             @Parameter(name = "lastUpdateTime", description = "上次拉取到的最新更新时间（毫秒时间戳）；首次拉取不传"),
             @Parameter(name = "lastId", description = "上次拉取到的最后一条记录 id；首次拉取不传"),
@@ -103,12 +107,12 @@ public class ImFriendRequestController {
             @RequestParam(value = "lastId", required = false) Long lastId,
             @RequestParam("limit") @Min(1) @Max(200) Integer limit) {
         List<ImFriendRequestDO> list = friendRequestService.pullFriendRequestList(getLoginUserId(), lastUpdateTime, lastId, limit);
-        return success(buildList(list));
+        return success(buildFriendRequestRespVOList(list));
     }
 
     @GetMapping("/get")
-    @Operation(summary = "按 id 单查「我相关」的申请记录（带越权过滤；WebSocket 通知到达后用）")
-    @Parameter(name = "id", description = "申请记录编号", required = true)
+    @Operation(summary = "查询好友申请（仅申请人或接收人可见，否则返回空）")
+    @Parameter(name = "id", description = "申请编号", required = true, example = "1024")
     public CommonResult<ImFriendRequestRespVO> getMyFriendRequest(@RequestParam("id") Long id) {
         ImFriendRequestDO request = friendRequestService.getFriendRequest(id);
         // 越权过滤：fromUser / toUser 必有一方是当前用户，否则当不存在返回 null
@@ -117,12 +121,12 @@ public class ImFriendRequestController {
                 && ObjUtil.notEqual(request.getToUserId(), currentUserId))) {
             return success(null);
         }
-        return success(CollUtil.getFirst(buildList(Collections.singletonList(request))));
+        return success(CollUtil.getFirst(buildFriendRequestRespVOList(Collections.singletonList(request))));
     }
 
-    // ========== 私有方法：VO 组装 ==========
+    // ========== VO 拼装 ==========
 
-    private List<ImFriendRequestRespVO> buildList(List<ImFriendRequestDO> list) {
+    private List<ImFriendRequestRespVO> buildFriendRequestRespVOList(List<ImFriendRequestDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
