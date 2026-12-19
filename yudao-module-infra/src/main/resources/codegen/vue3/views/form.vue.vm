@@ -189,15 +189,17 @@ async function open(id?: number) {
 /** 提交表单 */
 async function submitForm() {
   // 校验表单
-  const valid = await formRef.value!.validate(() => undefined)
-  if (!valid) return
+  const valid = await formRef.value?.validate(() => undefined)
+  if (!valid) {
+    return
+  }
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 10 || $table.templateType == 12 )
 #if ( $subTables && $subTables.size() > 0 )
   #foreach ($subTable in $subTables)
   #set ($index = $foreach.count - 1)
   #set ($subClassNameVar = $subClassNameVars.get($index))
-  if (!(await ${subClassNameVar}FormRef.value!.validate())) {
+  if (!(await ${subClassNameVar}FormRef.value?.validate())) {
     subTabsName.value = '${subClassNameVar}'
     return
   }

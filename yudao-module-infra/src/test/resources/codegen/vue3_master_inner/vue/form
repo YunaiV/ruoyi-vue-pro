@@ -77,13 +77,15 @@ async function open(id?: number) {
 /** 提交表单 */
 async function submitForm() {
   // 校验表单
-  const valid = await formRef.value!.validate(() => undefined)
-  if (!valid) return
-  if (!(await studentContactFormRef.value!.validate())) {
+  const valid = await formRef.value?.validate(() => undefined)
+  if (!valid) {
+    return
+  }
+  if (!(await studentContactFormRef.value?.validate())) {
     subTabsName.value = 'studentContact'
     return
   }
-  if (!(await studentTeacherFormRef.value!.validate())) {
+  if (!(await studentTeacherFormRef.value?.validate())) {
     subTabsName.value = 'studentTeacher'
     return
   }

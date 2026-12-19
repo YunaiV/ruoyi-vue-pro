@@ -62,7 +62,7 @@ public class ProductCommentController {
 
     @PostMapping("/create")
     @Operation(summary = "新增虚拟评价")
-    @PreAuthorize("@ss.hasPermission('product:comment:update')")
+    @PreAuthorize("@ss.hasPermission('product:comment:create')")
     public CommonResult<Boolean> createComment(@Valid @RequestBody ProductCommentCreateReqVO createReqVO) {
         productCommentService.createComment(createReqVO);
         return success(true);

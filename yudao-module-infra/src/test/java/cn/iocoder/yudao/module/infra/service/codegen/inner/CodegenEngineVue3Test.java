@@ -187,8 +187,10 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n      formData.value = await get"));
         }
         assertTrue(form.contains("dialogVisible.value = false\n      throw error"));
-        // 字段校验失败返回 false 后直接结束，其它异常继续抛出
-        assertTrue(form.contains("const valid = await formRef.value!.validate(() => undefined)\n  if (!valid) return"));
+        // 字段校验失败或表单实例缺失时中止提交，其它异常继续抛出
+        assertTrue(form.contains("  // 校验表单\n  const valid = await formRef.value?.validate(() => undefined)\n"
+                + "  if (!valid) {\n    return\n  }\n"));
+        assertFalse(form.contains("formRef.value!.validate("));
         assertTrue(form.contains("    if (data.id) {\n      await update"));
         assertTrue(form.contains(":title=\"title\""));
         assertFalse(form.contains("formType"));
@@ -203,13 +205,15 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             assertTrue(contactForm.contains("@click=\"handleRemove($index)\""));
             assertTrue(contactForm.contains("async function load(studentId: number) {"));
             assertTrue(contactForm.contains("formData.value = await getStudentContactListByStudentId(studentId)"));
-            assertTrue(contactForm.contains("return formRef.value!.validate(() => undefined)"));
+            // 子表承诺返回 boolean，表单未挂载时按 false 拦截
+            assertTrue(contactForm.contains("async function validate() {\n"
+                    + "  return (await formRef.value?.validate(() => undefined)) ?? false\n}"));
             assertTrue(contactForm.contains("defineExpose({ load, validate, getData })"));
             assertFalse(contactForm.contains("defineProps"));
             String teacherForm = result.get(root + "modules/student-teacher-form.vue");
             assertTrue(teacherForm.contains("const data = await getStudentTeacherByStudentId(studentId)\n"
                     + "    // 未维护学生班主任时保留空表单\n    if (!data) return\n    formData.value = data"));
-            assertTrue(form.contains("if (!(await studentContactFormRef.value!.validate())) {\n"
+            assertTrue(form.contains("if (!(await studentContactFormRef.value?.validate())) {\n"
                     + "    subTabsName.value = 'studentContact'\n    return\n  }"));
             assertTrue(form.contains("<StudentContactForm ref=\"studentContactFormRef\" />"));
             assertTrue(form.contains("data.studentContacts = studentContactFormRef.value!.getData()"));
@@ -233,7 +237,8 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             assertTrue(contactForm.contains("async function open(id: number | undefined, studentId: number) {"));
             assertTrue(contactForm.contains("'新增'}学生联系人`)"));
             assertTrue(contactForm.contains("await updateStudentContact(data)"));
-            assertTrue(contactForm.contains("const valid = await formRef.value!.validate(() => undefined)\n  if (!valid) return"));
+            assertTrue(contactForm.contains("const valid = await formRef.value?.validate(() => undefined)\n"
+                    + "  if (!valid) {\n    return\n  }\n"));
             String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
             assertTrue(api.contains("getStudentContactPage = async (params: PageParam & { studentId: number })"));
         }

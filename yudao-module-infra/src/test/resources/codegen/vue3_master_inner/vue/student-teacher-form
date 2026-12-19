@@ -31,9 +31,9 @@ async function load(studentId: number) {
   }
 }
 
-/** 校验学生班主任，字段校验不通过时返回 false */
-function validate() {
-  return formRef.value!.validate(() => undefined)
+/** 校验学生班主任，字段校验不通过或表单未挂载时返回 false */
+async function validate() {
+  return (await formRef.value?.validate(() => undefined)) ?? false
 }
 
 /** 获取学生班主任 */
