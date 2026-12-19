@@ -344,6 +344,8 @@
 
 演示地址：<https://doc.iocoder.cn/ai-preview/>
 
+技术架构：AI Agent 可选用 Spring AI、LangChain4j 或 AgentScope，AI 工作流统一基于 LangGraph4j 构建。
+
 ![AI Agent 平台功能图](/.image/common/ai-feature.png)
 
 | AI Agent | AI 工作流 | AI 创意坊 |
