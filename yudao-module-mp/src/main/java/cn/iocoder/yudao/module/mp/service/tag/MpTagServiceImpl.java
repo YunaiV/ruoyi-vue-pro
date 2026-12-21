@@ -128,8 +128,9 @@ public class MpTagServiceImpl implements MpTagService {
     }
 
     @Override
-    public List<MpTagDO> getTagList() {
-        return mpTagMapper.selectList();
+    public List<MpTagDO> getTagListByAccountId(Long accountId) {
+        mpAccountService.getRequiredAccount(accountId);
+        return mpTagMapper.selectListByAccountId(accountId);
     }
 
     @Override

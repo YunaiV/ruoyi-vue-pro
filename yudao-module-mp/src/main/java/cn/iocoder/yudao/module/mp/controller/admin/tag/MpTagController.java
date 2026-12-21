@@ -71,9 +71,10 @@ public class MpTagController {
 
     @GetMapping("/list-all-simple")
     @Operation(summary = "查询公众号标签精简列表")
+    @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "2048")
     @PreAuthorize("@ss.hasPermission('mp:account:query')")
-    public CommonResult<List<MpTagSimpleRespVO>> getSimpleTags() {
-        List<MpTagDO> list = mpTagService.getTagList();
+    public CommonResult<List<MpTagSimpleRespVO>> getSimpleTags(@RequestParam("accountId") Long accountId) {
+        List<MpTagDO> list = mpTagService.getTagListByAccountId(accountId);
         return success(BeanUtils.toBean(list, MpTagSimpleRespVO.class));
     }
 

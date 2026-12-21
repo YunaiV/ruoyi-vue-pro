@@ -23,8 +23,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.ACCOUNT_NOT_EXISTS;
 import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.TAG_CREATE_FAIL;
 import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.TAG_DELETE_FAIL;
 import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.TAG_UPDATE_FAIL;
@@ -186,6 +188,47 @@ public class MpTagServiceImplTest extends BaseDbUnitTest {
         assertEquals("其它公众号的同号标签", mpTagMapper.selectById(otherSameTag.getId()).getName());
         assertEquals(5, mpTagMapper.selectById(otherSameTag.getId()).getCount());
         assertEquals("其它公众号的标签", mpTagMapper.selectById(otherTag.getId()).getName());
+    }
+
+    @Test
+    public void testGetTagListByAccountId_success() {
+        // mock 数据（当前公众号的标签 100、101）
+        MpTagDO tag100 = insertTag(ACCOUNT_ID, APP_ID, 100L, "土豆", 1);
+        MpTagDO tag101 = insertTag(ACCOUNT_ID, APP_ID, 101L, "番茄", 2);
+        // mock 数据（其它公众号的同号标签 100）
+        insertTag(OTHER_ACCOUNT_ID, OTHER_APP_ID, 100L, "其它公众号的同号标签", 3);
+
+        // 调用
+        List<MpTagDO> list = tagService.getTagListByAccountId(ACCOUNT_ID);
+        // 断言：只返回当前公众号的标签，同号标签不串
+        Map<Long, MpTagDO> tags = convertMap(list, MpTagDO::getTagId);
+        assertEquals(2, list.size());
+        assertEquals(tag100.getId(), tags.get(100L).getId());
+        assertEquals("土豆", tags.get(100L).getName());
+        assertEquals(tag101.getId(), tags.get(101L).getId());
+        verify(mpAccountService).getRequiredAccount(eq(ACCOUNT_ID));
+    }
+
+    @Test
+    public void testGetTagListByAccountId_empty() {
+        // mock 数据（只有其它公众号有标签）
+        insertTag(OTHER_ACCOUNT_ID, OTHER_APP_ID, 100L, "其它公众号的标签", 3);
+
+        // 调用
+        List<MpTagDO> list = tagService.getTagListByAccountId(ACCOUNT_ID);
+        // 断言
+        assertTrue(list.isEmpty());
+    }
+
+    @Test
+    public void testGetTagListByAccountId_accountNotExists() {
+        // mock 数据（账号不属于当前租户，但库里有它的标签）
+        insertTag(OTHER_ACCOUNT_ID, OTHER_APP_ID, 100L, "其它租户的标签", 3);
+        // mock 方法（账号校验不通过）
+        when(mpAccountService.getRequiredAccount(eq(OTHER_ACCOUNT_ID))).thenThrow(exception(ACCOUNT_NOT_EXISTS));
+
+        // 调用，并断言异常
+        assertServiceException(() -> tagService.getTagListByAccountId(OTHER_ACCOUNT_ID), ACCOUNT_NOT_EXISTS);
     }
 
     private MpTagDO insertTag(Long accountId, String appId, Long tagId, String name, Integer count) {
