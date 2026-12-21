@@ -157,10 +157,15 @@ async function open(id?: number) {
         ${subClassNameVar}FormRef.value!.load(id)#if ($foreach.hasNext),#end
 #end
       ])
-      formData.value = data
 #else
-      formData.value = await get${simpleClassName}(id)
+      const data = await get${simpleClassName}(id)
 #end
+      if (!data) {
+        message.warning('记录不存在或已删除')
+        dialogVisible.value = false
+        return
+      }
+      formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
       formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
