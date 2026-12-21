@@ -11,6 +11,9 @@ import jakarta.validation.Valid;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * AI 工具 Service 接口
@@ -26,6 +29,24 @@ public interface AiToolService {
      * @return 工具
      */
     AiToolDO getTool(Long id);
+
+    /**
+     * 按编号查询工具列表
+     *
+     * @param ids 编号集合
+     * @return 工具列表
+     */
+    List<AiToolDO> getToolList(Collection<Long> ids);
+
+    /**
+     * 获得工具 Map
+     *
+     * @param ids 编号集合
+     * @return 工具 Map，key 为编号
+     */
+    default Map<Long, AiToolDO> getToolMap(Collection<Long> ids) {
+        return convertMap(getToolList(ids), AiToolDO::getId);
+    }
 
     /**
      * 获得工具分页

@@ -66,6 +66,14 @@ public class AiToolServiceImpl implements AiToolService {
     }
 
     @Override
+    public List<AiToolDO> getToolList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return toolMapper.selectByIds(ids);
+    }
+
+    @Override
     public PageResult<AiToolDO> getToolPage(AiToolPageReqVO pageReqVO) {
         return toolMapper.selectPage(pageReqVO);
     }

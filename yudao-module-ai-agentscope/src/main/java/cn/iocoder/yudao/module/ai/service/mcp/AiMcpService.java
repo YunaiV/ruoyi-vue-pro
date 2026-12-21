@@ -14,6 +14,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
 /**
  * AI MCP 服务 Service 接口
  *
@@ -44,6 +46,16 @@ public interface AiMcpService {
      * @return MCP 列表
      */
     List<AiMcpDO> getMcpList(Collection<Long> ids);
+
+    /**
+     * 获得 MCP Map
+     *
+     * @param ids 编号集合
+     * @return MCP Map，key 为编号
+     */
+    default Map<Long, AiMcpDO> getMcpMap(Collection<Long> ids) {
+        return convertMap(getMcpList(ids), AiMcpDO::getId);
+    }
 
     /**
      * 按表单的连接配置测试 MCP 连通性：用于新增、编辑弹窗，只使用提交的配置临时连接，不读取已保存的 MCP，
