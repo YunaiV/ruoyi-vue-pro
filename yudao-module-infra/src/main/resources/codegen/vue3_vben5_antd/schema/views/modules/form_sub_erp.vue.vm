@@ -70,7 +70,13 @@ const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}
       formData.value = { id: data.id, ${subJoinColumn.javaField}: data.${subJoinColumn.javaField} };
       modalApi.lock();
       try {
-        ${subClassNameVar} = await get${subSimpleClassName}(data.id);
+        const detail = await get${subSimpleClassName}(data.id);
+        if (!detail) {
+          message.warning('记录不存在或已删除');
+          await modalApi.close();
+          return;
+        }
+        ${subClassNameVar} = detail;
       } catch (error) {
         await modalApi.close();
         throw error;

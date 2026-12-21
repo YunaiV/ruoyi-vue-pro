@@ -213,7 +213,6 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
         get${simpleClassName}(data.id),
         get${simpleClassName}Tree(),
       ]);
-      formData.value = detail;
 #elseif ( $table.templateType == 10 || $table.templateType == 12 )## 主子表：主表与子表在同一次锁定内加载完成，才允许保存
       await nextTick();
       const [detail] = await Promise.all([
@@ -222,10 +221,15 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
         ${subClassNameVar}FormRef.value!.load(data.id),
   #end
       ]);
-      formData.value = detail;
 #else
-      formData.value = await get${simpleClassName}(data.id);
+      const detail = await get${simpleClassName}(data.id);
 #end
+      if (!detail) {
+        message.warning('记录不存在或已删除');
+        await modalApi.close();
+        return;
+      }
+      formData.value = detail;
 #foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
       formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null

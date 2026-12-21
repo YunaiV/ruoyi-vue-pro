@@ -72,7 +72,13 @@
         formData.value = { id: data.id, studentId: data.studentId };
         modalApi.lock();
         try {
-          studentContact = await getStudentContact(data.id);
+          const detail = await getStudentContact(data.id);
+          if (!detail) {
+            ElMessage.warning('记录不存在或已删除');
+            await modalApi.close();
+            return;
+          }
+          studentContact = detail;
         } catch (error) {
           await modalApi.close();
           throw error;

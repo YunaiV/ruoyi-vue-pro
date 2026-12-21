@@ -66,7 +66,13 @@ const [Modal, modalApi] = useVbenModal<{ id?: number; parentId?: number }>({
     formData.value = { id: data.id };
     modalApi.lock();
     try {
-      formData.value = await getCategory(data.id);
+      const detail = await getCategory(data.id);
+      if (!detail) {
+        ElMessage.warning('记录不存在或已删除');
+        await modalApi.close();
+        return;
+      }
+      formData.value = detail;
       await formApi.setValues(formData.value);
     } catch (error) {
       await modalApi.close();

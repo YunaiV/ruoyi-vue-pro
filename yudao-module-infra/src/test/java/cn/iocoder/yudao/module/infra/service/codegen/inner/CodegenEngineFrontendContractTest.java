@@ -994,6 +994,11 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertTrue(form.contains("formData.value = { id: data.id };"));
         assertTrue(form.contains("} catch (error) {\n      await modalApi.close();\n      throw error;\n    } finally {\n"
                 + "      modalApi.unlock();"));
+        // 断言：详情查无记录时先提示再关闭弹窗，不回填空表单；请求失败仍由请求层提示
+        String messageApi = ele ? "ElMessage" : "message";
+        assertTrue(form.contains("      if (!detail) {\n        " + messageApi + ".warning('记录不存在或已删除');\n"
+                + "        await modalApi.close();\n        return;\n      }\n      formData.value = detail;\n"), form);
+        assertEquals(1, StrUtil.count(form, "记录不存在或已删除"), form);
         for (String legacy : new String[]{"getTitle", "defineEmits(['success'])", "// 拼接子表的数据", "// 校验子表单",
                 "// 关闭并提示", "// 加载数据"}) {
             assertFalse(form.contains(legacy), "表单不再使用：" + legacy);
@@ -1026,6 +1031,9 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
             assertTrue(subForm.contains("const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}学生联系人`);"));
             assertTrue(subForm.contains("const emit = defineEmits<{ success: [] }>();"));
             assertFalse(subForm.contains("getTitle"));
+            assertTrue(subForm.matches("(?s).*const detail = await getStudentContact\\(data\\.id\\);\\s*if \\(!detail\\) \\{\\s*"
+                    + messageApi + "\\.warning\\('记录不存在或已删除'\\);\\s*await modalApi\\.close\\(\\);\\s*return;\\s*}\\s*"
+                    + "(formData\\.value|studentContact) = detail;.*"), subForm);
         }
     }
 
