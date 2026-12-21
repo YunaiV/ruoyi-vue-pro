@@ -52,7 +52,7 @@ import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusi
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
 import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
-import { delay, navigateBackPlus } from '@/utils'
+import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'
 #if ($hasBoolDict == 1 || $hasIntCollectionDict == 1 || $hasStrCollectionDict == 1)
 #set ($dictImportNames = "")
 #if ($hasBoolDict == 1)
@@ -161,7 +161,10 @@ async function getDetail() {
   formLoading.value = true
   try {
     const data = await get${subSimpleClassName}(id)
-    if (!data) return handleBack()
+    if (!data) {
+      showRecordNotFound()
+      return handleBack()
+    }
     formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失

@@ -344,6 +344,13 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
         assertTrue(form.contains("if (props.id != null && !formData.value.id) return"));
         assertFalse(form.contains("props.id !== undefined"));
+        // 断言：详情查无记录时先用全局提示再返回，提示不随页面关闭消失，也不回填空表单
+        assertTrue(form.contains("    if (!data) {\n      showRecordNotFound()\n      return handleBack()\n    }\n"
+                + "    formData.value = data\n"), form);
+        assertEquals(1, StrUtil.count(form, "import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'"), form);
+        assertEquals(1, StrUtil.count(form, "from '@/utils'\n"), form);
+        assertEquals(1, StrUtil.count(form, "showRecordNotFound()"), form);
+        assertFalse(form.contains("uni.showToast"), form);
         // 断言：列表、详情的普通字段原样展示，不逐字段补「-」占位
         for (String page : new String[]{index, detail}) {
             assertFalse(page.contains("|| '-'"), page);
@@ -392,6 +399,13 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             String subForm = result.get(root + "student-contact/form/index.vue");
             assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) handleBack()\n    return\n  }\n"));
             assertTrue(subForm.contains("if (props.id != null && !formData.value.id) return"));
+            assertTrue(subForm.contains("    const data = await getStudentContact(id)\n    if (!data) {\n"
+                    + "      showRecordNotFound()\n      return handleBack()\n    }\n"
+                    + "    formData.value = data\n"), subForm);
+            assertEquals(1, StrUtil.count(subForm, "import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'"), subForm);
+            assertEquals(1, StrUtil.count(subForm, "from '@/utils'\n"), subForm);
+            assertFalse(subForm.contains("uni.showToast"), subForm);
+            assertFalse(subForm.contains("if (!data) return handleBack()"));
         }
     }
 

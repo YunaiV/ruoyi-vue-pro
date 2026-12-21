@@ -147,7 +147,7 @@ import { create${simpleClassName}, get${simpleClassName}, update${simpleClassNam
 #set ($dictImportNames = $dictImportNames.substring(0, $dictImportNames.length() - 1))
 import { $dictImportNames } from '@/hooks/useDict'
 #end
-import { delay, navigateBackPlus } from '@/utils'
+import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'
 #if ($hasDict == 1)
 import { DICT_TYPE } from '@/utils/constants'
 #end
@@ -407,6 +407,10 @@ async function getDetail() {
 #end
 #end
     ])
+    if (!data) {
+      showRecordNotFound()
+      return handleBack()
+    }
     formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
@@ -448,7 +452,12 @@ async function getDetail() {
 #end
 #end
 #else
-    formData.value = await get${simpleClassName}(id)
+    const data = await get${simpleClassName}(id)
+    if (!data) {
+      showRecordNotFound()
+      return handleBack()
+    }
+    formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
     formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null

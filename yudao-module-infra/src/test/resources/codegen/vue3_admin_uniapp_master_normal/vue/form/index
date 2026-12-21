@@ -16,7 +16,7 @@ import {
   updateStudent,
 } from '@/api/infra/demo'
 import { getBoolDictOptions } from '@/hooks/useDict'
-import { delay, navigateBackPlus } from '@/utils'
+import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'
 import { DICT_TYPE } from '@/utils/constants'
 import { formatDateTime } from '@/utils/date'
 import { parseId } from '@/utils/id'
@@ -185,6 +185,10 @@ async function getDetail() {
       getStudentContactListByStudentId(id),
       getStudentTeacherByStudentId(id),
     ])
+    if (!data) {
+      showRecordNotFound()
+      return handleBack()
+    }
     formData.value = data
     studentContacts.value = studentContactData
     studentTeacher.value = studentTeacherData || null

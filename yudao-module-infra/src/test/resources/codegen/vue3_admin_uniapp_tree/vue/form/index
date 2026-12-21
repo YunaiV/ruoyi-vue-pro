@@ -8,7 +8,7 @@ import type {
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
 import { createCategory, getCategory, getCategoryList, updateCategory } from '@/api/infra/demo'
-import { delay, navigateBackPlus } from '@/utils'
+import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'
 import { parseId } from '@/utils/id'
 import { handleTree } from '@/utils/tree'
 import { createFormSchema } from '@/utils/wot'
@@ -64,7 +64,12 @@ async function getDetail() {
   formData.value.id = id
   formLoading.value = true
   try {
-    formData.value = await getCategory(id)
+    const data = await getCategory(id)
+    if (!data) {
+      showRecordNotFound()
+      return handleBack()
+    }
+    formData.value = data
   } catch (error) {
     handleBack()
     throw error
