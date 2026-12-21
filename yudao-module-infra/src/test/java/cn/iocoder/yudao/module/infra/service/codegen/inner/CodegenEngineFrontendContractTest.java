@@ -53,6 +53,10 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
     private static final Pattern SCRIPT_BLOCK_PATTERN = Pattern.compile("^<script\\b", Pattern.MULTILINE);
     private static final Pattern TEMPLATE_BLOCK_PATTERN = Pattern.compile("^<template>", Pattern.MULTILINE);
     /**
+     * Element Plus 组件的小写短横线标签，例如 <el-form>、</el-table-column>
+     */
+    private static final Pattern ELEMENT_PLUS_KEBAB_TAG_PATTERN = Pattern.compile("</?el-[a-z]");
+    /**
      * Vben 页面对生成的 API 文件的具名导入（含 import type）
      */
     private static final Pattern VBEN_API_IMPORT_PATTERN = Pattern.compile(
@@ -467,7 +471,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertTrue(form.contains("function formatResult(result: InfraStudentImportRespVO) {"));
         assertTrue(form.contains("Object.entries(result.failureRows)"));
         assertTrue(form.contains("${result.successCount}") && form.contains("${result.failureCount}"));
-        for (String legacy : new String[]{"update-support-text", "<el-upload", "FormData", "res.data",
+        for (String legacy : new String[]{"update-support-text", "<el-upload", "<ElUpload", "FormData", "res.data",
                 "createNames", "formatExcelImportSummary"}) {
             assertFalse(form.contains(legacy), "导入表单不再使用：" + legacy);
         }
@@ -490,6 +494,64 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertTrue(index.contains("const importRef = ref<InstanceType<typeof StudentImportForm>>()"));
         assertTrue(index.contains("<StudentImportForm ref=\"importRef\" @success=\"handleRefresh\" />"));
         assertTrue(index.contains("v-hasPermi=\"['infra:student:import']\""));
+        assertFalse(ELEMENT_PLUS_KEBAB_TAG_PATTERN.matcher(index).find(), "导入入口的 Element Plus 标签使用 PascalCase");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "VUE3_ELEMENT_PLUS, ONE", "VUE3_ELEMENT_PLUS, TREE", "VUE3_ELEMENT_PLUS, MASTER_NORMAL",
+            "VUE3_ELEMENT_PLUS, MASTER_ERP", "VUE3_ELEMENT_PLUS, MASTER_INNER",
+            "VUE3_VBEN5_EP_SCHEMA, ONE", "VUE3_VBEN5_EP_SCHEMA, TREE", "VUE3_VBEN5_EP_SCHEMA, MASTER_NORMAL",
+            "VUE3_VBEN5_EP_SCHEMA, MASTER_ERP", "VUE3_VBEN5_EP_SCHEMA, MASTER_INNER",
+            "VUE3_VBEN5_EP_GENERAL, ONE", "VUE3_VBEN5_EP_GENERAL, TREE", "VUE3_VBEN5_EP_GENERAL, MASTER_NORMAL",
+            "VUE3_VBEN5_EP_GENERAL, MASTER_ERP", "VUE3_VBEN5_EP_GENERAL, MASTER_INNER"})
+    public void testExecute_elementPlusPascalCaseTags(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
+        // 调用
+        Map<String, String> result = executeScene(frontType, templateType);
+        // 断言：Vue3、Vben5 ele 生成的 Element Plus 组件标签都用 PascalCase，不出现 <el-xxx>、</el-xxx>
+        int vueCount = 0;
+        for (Map.Entry<String, String> entry : result.entrySet()) {
+            if (!entry.getKey().endsWith(".vue")) {
+                continue;
+            }
+            assertFalse(ELEMENT_PLUS_KEBAB_TAG_PATTERN.matcher(entry.getValue()).find(),
+                    entry.getKey() + "：Element Plus 组件标签应使用 PascalCase\n" + entry.getValue());
+            vueCount++;
+        }
+        assertTrue(vueCount > 0, "未生成 .vue 文件");
+        if (frontType != CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS) {
+            return;
+        }
+
+        // 断言：Vue3 只改标签名，属性、指令和样式类保持原样
+        String index = findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/index.vue");
+        assertTrue(index.contains("<ElForm\n      class=\"-mb-15px\"\n      :model=\"queryParams\""), index);
+        assertTrue(index.contains("<ElButton @click=\"handleQuery\"><Icon icon=\"ep:search\" class=\"mr-5px\" /> 搜索</ElButton>"),
+                index);
+        assertTrue(index.contains("<ElTable\n"), index);
+        assertTrue(index.contains("</ElTable>"), index);
+        assertTrue(index.contains("v-loading=\"loading\""), index);
+        assertTrue(index.contains("<ElTableColumn label=\"操作\" align=\"center\" min-width=\"120px\">"), index);
+        String form = findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/modules/form.vue");
+        assertTrue(form.contains("<ElForm\n      ref=\"formRef\""), form);
+        assertTrue(form.contains("<ElButton @click=\"submitForm\" type=\"primary\" :disabled=\"formLoading\">确 定</ElButton>"),
+                form);
+        if (templateType == CodegenTemplateTypeEnum.TREE) {
+            assertTrue(index.contains(":default-expand-all=\"isExpandAll\""), index);
+            assertTrue(form.contains("<ElTreeSelect\n          v-model=\"formData.parentId\""), form);
+        } else if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            assertTrue(index.contains("<ElTabs model-value=\"studentContact\">"), index);
+            String contactList = findFile(result, "/student-contact-list.vue");
+            assertTrue(contactList.contains("<ElTable\n"), contactList);
+            assertTrue(contactList.contains("</ElTable>"), contactList);
+        } else if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL
+                || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            assertTrue(form.contains("<ElTabs v-model=\"subTabsName\">"), form);
+            assertTrue(form.contains("<ElTabPane label=\"学生联系人\" name=\"studentContact\">"), form);
+            String contactForm = findFile(result, "/student-contact-form.vue");
+            assertTrue(contactForm.contains("<ElTableColumn label=\"序号\" type=\"index\" width=\"100\" />"), contactForm);
+            assertTrue(contactForm.contains("class=\"mb-0px!\""), contactForm);
+        }
     }
 
     @ParameterizedTest

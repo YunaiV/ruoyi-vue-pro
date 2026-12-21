@@ -62,7 +62,7 @@ defineExpose({ load, validate, getData })
 </script>
 
 <template>
-  <el-form
+  <ElForm
     ref="formRef"
     :model="formData"
     :rules="formRules"
@@ -70,92 +70,92 @@ defineExpose({ load, validate, getData })
     label-width="0px"
     :inline-message="true"
   >
-    <el-table :data="formData" class="-mt-10px">
-      <el-table-column label="序号" type="index" width="100" />
-       <el-table-column label="名字" min-width="150">
+    <ElTable :data="formData" class="-mt-10px">
+      <ElTableColumn label="序号" type="index" width="100" />
+       <ElTableColumn label="名字" min-width="150">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.name`" :rules="formRules.name" class="mb-0px!">
-            <el-input v-model="row.name" placeholder="请输入名字" />
-          </el-form-item>
+          <ElFormItem :prop="`${$index}.name`" :rules="formRules.name" class="mb-0px!">
+            <ElInput v-model="row.name" placeholder="请输入名字" />
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column label="简介" min-width="200">
+      </ElTableColumn>
+      <ElTableColumn label="简介" min-width="200">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.description`" :rules="formRules.description" class="mb-0px!">
-            <el-input v-model="row.description" type="textarea" placeholder="请输入简介" />
-          </el-form-item>
+          <ElFormItem :prop="`${$index}.description`" :rules="formRules.description" class="mb-0px!">
+            <ElInput v-model="row.description" type="textarea" placeholder="请输入简介" />
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column label="出生日期" min-width="150">
+      </ElTableColumn>
+      <ElTableColumn label="出生日期" min-width="150">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.birthday`" :rules="formRules.birthday" class="mb-0px!">
-            <el-date-picker
+          <ElFormItem :prop="`${$index}.birthday`" :rules="formRules.birthday" class="mb-0px!">
+            <ElDatePicker
               v-model="row.birthday"
               type="date"
               value-format="x"
               placeholder="选择出生日期"
             />
-          </el-form-item>
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column label="性别" min-width="150">
+      </ElTableColumn>
+      <ElTableColumn label="性别" min-width="150">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.sex`" :rules="formRules.sex" class="mb-0px!">
-            <el-select v-model="row.sex" placeholder="请选择性别">
-                <el-option
+          <ElFormItem :prop="`${$index}.sex`" :rules="formRules.sex" class="mb-0px!">
+            <ElSelect v-model="row.sex" placeholder="请选择性别">
+                <ElOption
                   v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                   :key="dict.value"
                   :label="dict.label"
                   :value="dict.value"
                 />
-            </el-select>
-          </el-form-item>
+            </ElSelect>
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column label="是否有效" min-width="150">
+      </ElTableColumn>
+      <ElTableColumn label="是否有效" min-width="150">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.enabled`" :rules="formRules.enabled" class="mb-0px!">
-            <el-radio-group v-model="row.enabled">
-                <el-radio
+          <ElFormItem :prop="`${$index}.enabled`" :rules="formRules.enabled" class="mb-0px!">
+            <ElRadioGroup v-model="row.enabled">
+                <ElRadio
                   v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                   :key="String(dict.value)"
                   :value="dict.value"
                 >
                   {{ dict.label }}
-                </el-radio>
-            </el-radio-group>
-          </el-form-item>
+                </ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column label="头像" min-width="200">
+      </ElTableColumn>
+      <ElTableColumn label="头像" min-width="200">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.avatar`" :rules="formRules.avatar" class="mb-0px!">
+          <ElFormItem :prop="`${$index}.avatar`" :rules="formRules.avatar" class="mb-0px!">
             <ImageUpload v-model="row.avatar" />
-          </el-form-item>
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column label="附件" min-width="200">
+      </ElTableColumn>
+      <ElTableColumn label="附件" min-width="200">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.video`" :rules="formRules.video" class="mb-0px!">
+          <ElFormItem :prop="`${$index}.video`" :rules="formRules.video" class="mb-0px!">
             <FileUpload v-model="row.video" />
-          </el-form-item>
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column label="备注" min-width="400">
+      </ElTableColumn>
+      <ElTableColumn label="备注" min-width="400">
         <template #default="{ row, $index }">
-          <el-form-item :prop="`${$index}.memo`" :rules="formRules.memo" class="mb-0px!">
+          <ElFormItem :prop="`${$index}.memo`" :rules="formRules.memo" class="mb-0px!">
             <Editor v-model="row.memo" height="150px" />
-          </el-form-item>
+          </ElFormItem>
         </template>
-      </el-table-column>
-      <el-table-column align="center" fixed="right" label="操作" width="60">
+      </ElTableColumn>
+      <ElTableColumn align="center" fixed="right" label="操作" width="60">
         <template #default="{ $index }">
-          <el-button @click="handleRemove($index)" link>—</el-button>
+          <ElButton @click="handleRemove($index)" link>—</ElButton>
         </template>
-      </el-table-column>
-    </el-table>
-  </el-form>
-  <el-row justify="center" class="mt-3">
-    <el-button @click="handleAdd" round>+ 添加学生联系人</el-button>
-  </el-row>
+      </ElTableColumn>
+    </ElTable>
+  </ElForm>
+  <ElRow justify="center" class="mt-3">
+    <ElButton @click="handleAdd" round>+ 添加学生联系人</ElButton>
+  </ElRow>
 </template>
