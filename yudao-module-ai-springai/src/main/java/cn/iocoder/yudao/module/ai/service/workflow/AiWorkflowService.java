@@ -3,7 +3,9 @@ package cn.iocoder.yudao.module.ai.service.workflow;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPublishReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.version.AiWorkflowVersionRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowVersionDO;
 import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphError;
@@ -187,6 +189,24 @@ public interface AiWorkflowService {
      * @return 是否有未发布的修改
      */
     boolean isWorkflowDraftChanged(AiWorkflowDO workflow);
+
+    /**
+     * 填充工作流图引用的资源名称（models、agents 等），只用于显示
+     *
+     * 只包含图实际引用、并且查得到的资源，不按资源的状态、归属过滤；没有名称的类别不填充
+     *
+     * @param workflow 工作流，按它的 graph 填充
+     */
+    void fillWorkflowResourceNames(AiWorkflowRespVO workflow);
+
+    /**
+     * 填充工作流版本的图引用的资源名称：全部版本引用的资源按类别各批量查询一次，再按每个版本自己的图取名称
+     *
+     * 名称的查询范围与 {@link #fillWorkflowResourceNames(AiWorkflowRespVO)} 一致
+     *
+     * @param versions 工作流版本列表，按各自的 graph 填充
+     */
+    void fillWorkflowVersionResourceNames(List<AiWorkflowVersionRespVO> versions);
 
     /**
      * 完整校验 Vue Flow 工作流图（结构、拓扑、节点配置），不保存

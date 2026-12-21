@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.ai.controller.admin.workflow.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Schema(description = "管理后台 - AI 工作流 Response VO")
 @Data
@@ -53,5 +55,29 @@ public class AiWorkflowRespVO {
 
     @Schema(description = "更新时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "时间戳格式")
     private LocalDateTime updateTime;
+
+    @Schema(description = "模型名称", example = "{\"12\": \"DeepSeek V3\"}")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Map<Long, String> models;
+
+    @Schema(description = "Agent 名称", example = "{\"34\": \"客服\"}")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Map<Long, String> agents;
+
+    @Schema(description = "知识库名称", example = "{\"56\": \"产品手册\"}")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Map<Long, String> knowledges;
+
+    @Schema(description = "MCP 名称", example = "{\"78\": \"高德地图\"}")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Map<Long, String> mcps;
+
+    @Schema(description = "工具名称", example = "{\"90\": \"查询订单\"}")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Map<Long, String> tools;
+
+    @Schema(description = "消息渠道名称", example = "{\"21\": \"运营群\"}")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Map<Long, String> channels;
 
 }

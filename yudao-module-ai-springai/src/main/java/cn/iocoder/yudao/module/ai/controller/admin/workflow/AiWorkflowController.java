@@ -158,6 +158,8 @@ public class AiWorkflowController {
             respVO.setGraph(version != null ? version.getGraph() : null);
             fillGraphCount(respVO, respVO.getGraph());
         }
+        // 节点引用的资源名称：按最终返回的图填充，只用于显示
+        workflowService.fillWorkflowResourceNames(respVO);
         return success(respVO);
     }
 

@@ -4,20 +4,38 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPublishReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.version.AiWorkflowVersionRespVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.channel.AiChannelDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.mcp.AiMcpDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.tool.AiToolDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowVersionDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.workflow.AiWorkflowMapper;
 import cn.iocoder.yudao.module.ai.dal.mysql.workflow.AiWorkflowVersionMapper;
+import cn.iocoder.yudao.module.ai.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.automation.AiAutomationService;
+import cn.iocoder.yudao.module.ai.service.channel.AiChannelService;
+import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
+import cn.iocoder.yudao.module.ai.service.mcp.AiMcpService;
+import cn.iocoder.yudao.module.ai.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai.service.tool.AiToolService;
+import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphParser;
+import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphError;
 import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowRunGraphValidator;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -25,13 +43,26 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
+import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphParser.CONFIG_AGENT_ID;
+import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphParser.CONFIG_CHANNEL_ID;
+import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphParser.CONFIG_KNOWLEDGE_ID;
+import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphParser.CONFIG_MCP_ID;
+import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphParser.CONFIG_MODEL_ID;
+import static cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphParser.CONFIG_TOOL_ID;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.AGENT_RESOURCE_NOT_ACCESSIBLE;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_CODE_EXISTS;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_DISABLED;
@@ -52,6 +83,26 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_VERSI
 @Service
 public class AiWorkflowServiceImpl implements AiWorkflowService {
 
+    /**
+     * 节点类型与它引用资源编号的配置字段：只读取这些节点的对应字段，其它节点里的同名字段不算资源引用
+     */
+    private static final Map<String, String> NODE_RESOURCE_ID_FIELDS = ImmutableMap.<String, String>builder()
+            .put(AiWorkflowNodeTypeEnum.LLM.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.INTENT.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.IMAGE.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.OCR.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.ASR.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.SPEECH.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.VIDEO.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.MUSIC.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.MIND_MAP.getType(), CONFIG_MODEL_ID)
+            .put(AiWorkflowNodeTypeEnum.AGENT.getType(), CONFIG_AGENT_ID)
+            .put(AiWorkflowNodeTypeEnum.KNOWLEDGE.getType(), CONFIG_KNOWLEDGE_ID)
+            .put(AiWorkflowNodeTypeEnum.MCP.getType(), CONFIG_MCP_ID)
+            .put(AiWorkflowNodeTypeEnum.TOOL.getType(), CONFIG_TOOL_ID)
+            .put(AiWorkflowNodeTypeEnum.CHANNEL.getType(), CONFIG_CHANNEL_ID)
+            .build();
+
     @Resource
     private AiWorkflowMapper workflowMapper;
     @Resource
@@ -63,6 +114,16 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖：定时任务保存时要校验工作流可用
     private AiAutomationService automationService;
+    @Resource
+    private AiModelService modelService;
+    @Resource
+    private AiKnowledgeService knowledgeService;
+    @Resource
+    private AiMcpService mcpService;
+    @Resource
+    private AiToolService toolService;
+    @Resource
+    private AiChannelService channelService;
 
     // ========== 我的工作流 ==========
 
@@ -306,6 +367,106 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         }
         AiWorkflowVersionDO version = getWorkflowVersion(workflow.getId(), workflow.getVersion());
         return version == null || ObjUtil.notEqual(version.getGraph(), workflow.getGraph());
+    }
+
+    @Override
+    public void fillWorkflowResourceNames(AiWorkflowRespVO workflow) {
+        fillResourceNames(Collections.singletonList(workflow), AiWorkflowRespVO::getGraph, (item, names) -> item
+                .setModels(names.get(CONFIG_MODEL_ID)).setAgents(names.get(CONFIG_AGENT_ID))
+                .setKnowledges(names.get(CONFIG_KNOWLEDGE_ID)).setMcps(names.get(CONFIG_MCP_ID))
+                .setTools(names.get(CONFIG_TOOL_ID)).setChannels(names.get(CONFIG_CHANNEL_ID)));
+    }
+
+    @Override
+    public void fillWorkflowVersionResourceNames(List<AiWorkflowVersionRespVO> versions) {
+        fillResourceNames(versions, AiWorkflowVersionRespVO::getGraph, (item, names) -> item
+                .setModels(names.get(CONFIG_MODEL_ID)).setAgents(names.get(CONFIG_AGENT_ID))
+                .setKnowledges(names.get(CONFIG_KNOWLEDGE_ID)).setMcps(names.get(CONFIG_MCP_ID))
+                .setTools(names.get(CONFIG_TOOL_ID)).setChannels(names.get(CONFIG_CHANNEL_ID)));
+    }
+
+    /**
+     * 填充图引用的资源名称：全部图引用的资源按类别各批量查询一次，再按每项自己的图取名称
+     *
+     * @param list      待填充的列表
+     * @param graphFunc 取图（JSON 文本）
+     * @param fillFunc  填充：参数为列表项，以及它的资源名称（key 为配置字段，如 modelId）；没有名称的类别取到 null
+     */
+    private <T> void fillResourceNames(List<T> list, Function<T, String> graphFunc,
+                                       BiConsumer<T, Map<String, Map<Long, String>>> fillFunc) {
+        // 1. 解析每项的图引用的资源编号，再合并出全部图引用的资源编号
+        List<Map<String, Set<Long>>> itemResourceIds = convertList(list, item -> parseResourceIds(graphFunc.apply(item)));
+        Map<String, Set<Long>> resourceIds = new HashMap<>();
+        itemResourceIds.forEach(graphResourceIds -> graphResourceIds.forEach((field, ids) ->
+                resourceIds.computeIfAbsent(field, key -> new HashSet<>()).addAll(ids)));
+        if (resourceIds.isEmpty()) {
+            return;
+        }
+
+        // 2. 批量查询资源
+        Map<Long, AiModelDO> modelMap = modelService.getModelMap(resourceIds.get(CONFIG_MODEL_ID));
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(resourceIds.get(CONFIG_AGENT_ID));
+        Map<Long, AiKnowledgeDO> knowledgeMap = knowledgeService.getKnowledgeMap(resourceIds.get(CONFIG_KNOWLEDGE_ID));
+        Map<Long, AiMcpDO> mcpMap = mcpService.getMcpMap(resourceIds.get(CONFIG_MCP_ID));
+        Map<Long, AiToolDO> toolMap = toolService.getToolMap(resourceIds.get(CONFIG_TOOL_ID));
+        Map<Long, AiChannelDO> channelMap = channelService.getChannelMap(resourceIds.get(CONFIG_CHANNEL_ID));
+
+        // 3. 按每项自己的图取名称：只填充该图实际引用、并且查得到的资源
+        for (int i = 0; i < list.size(); i++) {
+            Map<String, Set<Long>> graphIds = itemResourceIds.get(i);
+            Map<String, Map<Long, String>> names = new HashMap<>();
+            names.put(CONFIG_MODEL_ID, buildResourceNames(graphIds.get(CONFIG_MODEL_ID), modelMap, AiModelDO::getName));
+            names.put(CONFIG_AGENT_ID, buildResourceNames(graphIds.get(CONFIG_AGENT_ID), agentMap, AiAgentDO::getName));
+            names.put(CONFIG_KNOWLEDGE_ID, buildResourceNames(graphIds.get(CONFIG_KNOWLEDGE_ID), knowledgeMap, AiKnowledgeDO::getName));
+            names.put(CONFIG_MCP_ID, buildResourceNames(graphIds.get(CONFIG_MCP_ID), mcpMap, AiMcpDO::getName));
+            names.put(CONFIG_TOOL_ID, buildResourceNames(graphIds.get(CONFIG_TOOL_ID), toolMap, AiToolDO::getName));
+            names.put(CONFIG_CHANNEL_ID, buildResourceNames(graphIds.get(CONFIG_CHANNEL_ID), channelMap, AiChannelDO::getName));
+            fillFunc.accept(list.get(i), names);
+        }
+    }
+
+    /**
+     * 解析一份图引用的资源编号：遍历全部节点（含循环体内的），只按节点类型读取它引用资源的配置字段
+     *
+     * @param graph 工作流图（JSON 文本），可为空
+     * @return 资源编号，key 为配置字段（如 modelId）；没有引用时为空 Map
+     */
+    private static Map<String, Set<Long>> parseResourceIds(String graph) {
+        Map<String, Set<Long>> resourceIds = new HashMap<>();
+        if (StrUtil.isBlank(graph)) {
+            return resourceIds;
+        }
+        for (AiWorkflowRunGraph.Node node : AiWorkflowGraphParser.findNodeList(graph)) {
+            String field = NODE_RESOURCE_ID_FIELDS.get(node.getType());
+            Long id = field != null ? NumberUtils.parsePositiveLong(node.getConfig().get(field)) : null;
+            if (id != null) {
+                resourceIds.computeIfAbsent(field, key -> new LinkedHashSet<>()).add(id);
+            }
+        }
+        return resourceIds;
+    }
+
+    /**
+     * 构建一份图引用的某类资源的名称：按引用的编号逐个取，查不到或没有名称的省略
+     *
+     * @param ids      该图引用的该类资源编号，可为空
+     * @param map      该类资源，key 为编号
+     * @param nameFunc 取名称
+     * @return 资源名称，key 为资源编号；没有名称时返回 null
+     */
+    private static <T> Map<Long, String> buildResourceNames(Set<Long> ids, Map<Long, T> map, Function<T, String> nameFunc) {
+        if (CollUtil.isEmpty(ids)) {
+            return null;
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (Long id : ids) {
+            T resource = map.get(id);
+            String name = resource != null ? nameFunc.apply(resource) : null;
+            if (name != null) {
+                names.put(id, name);
+            }
+        }
+        return names.isEmpty() ? null : names;
     }
 
     // ========== 版本 ==========
