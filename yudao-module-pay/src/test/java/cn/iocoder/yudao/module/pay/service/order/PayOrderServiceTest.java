@@ -149,11 +149,11 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         // 测试 channelCode 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelCode(PayChannelEnum.ALIPAY_APP.getCode())));
         // 测试 merchantOrderId 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId("450")));
         // 测试 channelOrderNo 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo("560")));
         // 测试 no 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo("670")));
         // 测试 status 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setStatus(PayOrderStatusEnum.CLOSED.getStatus())));
         // 测试 createTime 不匹配
@@ -194,11 +194,11 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         // 测试 channelCode 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelCode(PayChannelEnum.ALIPAY_APP.getCode())));
         // 测试 merchantOrderId 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId("450")));
         // 测试 channelOrderNo 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo("560")));
         // 测试 no 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo("670")));
         // 测试 status 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setStatus(PayOrderStatusEnum.CLOSED.getStatus())));
         // 测试 createTime 不匹配
