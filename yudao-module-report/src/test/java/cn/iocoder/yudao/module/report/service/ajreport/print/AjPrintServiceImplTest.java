@@ -476,8 +476,6 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> printService.getPrintByCode("xls_a"), AJ_PRINT_NOT_EXISTS);
     }
 
-    // ========== 关联数据集 ==========
-
     @Test
     public void testCreate_dataSetBinding() {
         // 不关联：空串按不关联，登记为空数组
@@ -630,6 +628,7 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：A 带旧版本号取数，拒绝，不用旧版式、丢掉筛选去取新数据集
         assertServiceException(() -> printService.getPrintData(stale), AJ_PRINT_DATA_VERSION_CHANGED);
+
         // 调用，并断言异常：比库里新的版本号同样拒绝
         AjPrintDataReqVO ahead = dataReq(id, null);
         ahead.setVersion(9);
@@ -672,8 +671,6 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         assertEquals("order_list", printService.getPrintDataSet(id).getCode());
     }
 
-    // ========== 其它类型的报表：打印接口按不存在处理 ==========
-
     @Test
     public void testOtherTypeReport_treatedAsNotExists() {
         // mock 数据：一张 Excel 报表（带内容、数据集登记），拿它的编号、编码调用全部打印接口
@@ -691,6 +688,8 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
 
         // 按编号的接口都按不存在
         assertNull(printService.getPrint(id));
+
+        // 调用，并断言异常
         assertServiceException(() -> printService.updatePrint(updateReq), AJ_PRINT_NOT_EXISTS);
         AjPrintDesignReqVO designReq = designReq(id, CONTENT, 0);
         designReq.setSetCode("evil_set");
@@ -701,6 +700,7 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> printService.getPrintData(dataReq(id, 0, null)), AJ_PRINT_NOT_EXISTS);
         // 按编码的接口、匿名分享的两个入口（按编号）同样按不存在
         assertServiceException(() -> printService.getPrintByCode("xls_a"), AJ_PRINT_NOT_EXISTS);
+        // 断言
         assertNull(printService.getPrintForShare(id));
         assertServiceException(() -> printService.getPrintDataForShare(id, null), AJ_PRINT_NOT_EXISTS);
 
@@ -711,8 +711,6 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(shareService);
         // 打印分页只看得到打印模板：分页用例在 TenantTest 里，见 testGetPage_onlyPrintTemplates
     }
-
-    // ========== 匿名分享 ==========
 
     @Test
     public void testGetPrintForShare() {
@@ -810,8 +808,6 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> printService.getPrintDataForShare(null, null), AJ_PRINT_NOT_EXISTS);
         assertServiceException(() -> printService.getPrintDataForShare(id, "["), AJ_PRINT_SET_PARAM_INVALID, "不是合法的 JSON");
     }
-
-    // ========== 多租户 ==========
 
     /**
      * 挂上宿主的租户插件的测试配置：同一个 MybatisPlusInterceptor 上加租户行过滤

@@ -27,8 +27,10 @@ public class IotDeviceMessageIoTDBDAOTest {
         assertEquals(1000L, dao.allocateTs(1L, 1000L));
         assertEquals(1001L, dao.allocateTs(1L, 1000L));
         assertEquals(1002L, dao.allocateTs(1L, 1000L));
+
         // 调用，并断言：落在已使用的时间上，同样顺延
         assertEquals(1003L, dao.allocateTs(1L, 1001L));
+
         // 调用，并断言：其它设备不受影响
         assertEquals(1000L, dao.allocateTs(2L, 1000L));
     }
@@ -39,6 +41,7 @@ public class IotDeviceMessageIoTDBDAOTest {
         for (int i = 0; i < 1500; i++) {
             assertEquals(1000L + i, dao.allocateTs(1L, 1000L));
         }
+
         // 调用，并断言：之后同一基准 ts 的消息，接着顺延
         assertEquals(2500L, dao.allocateTs(1L, 1000L));
     }
@@ -49,7 +52,6 @@ public class IotDeviceMessageIoTDBDAOTest {
         assertEquals(1000L, dao.allocateTs(1L, 1000L));
         assertEquals(1002L, dao.allocateTs(1L, 1002L));
         assertEquals(1001L, dao.allocateTs(1L, 1001L));
-
         // 断言：落在合并后的区间内，顺延到区间之后
         assertEquals(1003L, dao.allocateTs(1L, 1000L));
     }
@@ -60,8 +62,10 @@ public class IotDeviceMessageIoTDBDAOTest {
         assertEquals(5000L, dao.allocateTs(1L, 5000L));
         assertEquals(1000L, dao.allocateTs(1L, 1000L));
         assertEquals(1001L, dao.allocateTs(1L, 1000L));
+
         // 调用，并断言：之后同一毫秒的实时消息，不覆盖之前的
         assertEquals(5001L, dao.allocateTs(1L, 5000L));
+
         // 调用，并断言：未使用的时间，不顺延
         assertEquals(3000L, dao.allocateTs(1L, 3000L));
     }
@@ -75,7 +79,6 @@ public class IotDeviceMessageIoTDBDAOTest {
         // 调用：同一设备、同一毫秒写入 2 条
         dao.insert(buildMessage("m1"));
         dao.insert(buildMessage("m2"));
-
         // 断言：物理时间不同，不会整行覆盖；原始上报时间不变
         ArgumentCaptor<IotDeviceMessageIoTDBRow> captor = ArgumentCaptor.forClass(IotDeviceMessageIoTDBRow.class);
         verify(mapper, times(2)).insert(captor.capture());

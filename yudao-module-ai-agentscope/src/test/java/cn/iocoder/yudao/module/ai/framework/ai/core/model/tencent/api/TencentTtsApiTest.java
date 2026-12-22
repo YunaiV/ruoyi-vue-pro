@@ -41,8 +41,6 @@ public class TencentTtsApiTest {
         request.headers().values().forEach(value -> assertFalse(value.contains(SECRET_KEY)));
     }
 
-    // ========== createTask ==========
-
     @Test
     public void testCreateTask_success() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) ->
@@ -164,8 +162,6 @@ public class TencentTtsApiTest {
         }
     }
 
-    // ========== getTask ==========
-
     @Test
     public void testGetTask_pendingAndFailed() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) -> {
@@ -266,8 +262,6 @@ public class TencentTtsApiTest {
         }
     }
 
-    // ========== waitTask ==========
-
     @Test
     public void testWaitTask_untilSuccess() throws Exception {
         byte[] mp3 = SpeechMockServer.mp3(64);
@@ -319,8 +313,6 @@ public class TencentTtsApiTest {
                     .waitTask("gz-e", "mp3", Duration.ofMillis(100), Duration.ofMillis(50)));
         }
     }
-
-    // ========== 凭证、地址、语速 ==========
 
     @Test
     public void testParseCredential() {

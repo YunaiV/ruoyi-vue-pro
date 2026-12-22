@@ -208,6 +208,7 @@ public class AiSessionWorkspaceUtilsTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> AiSessionWorkspaceUtils.writeFile(root, target, in, null));
+        // 断言
         assertEquals(SESSION_WORKSPACE_FILE_OPERATE_FAIL.getCode(), exception.getCode());
         // 断言：写了一半的文件被删除
         assertFalse(Files.exists(target, LinkOption.NOFOLLOW_LINKS));
@@ -306,6 +307,7 @@ public class AiSessionWorkspaceUtilsTest {
 
         // 调用，并断言异常
         assertThrows(ServiceException.class, () -> AiSessionWorkspaceUtils.unzip(root, root, zipPath, null));
+        // 断言
         assertFalse(Files.exists(outside.resolve("evil.txt")));
     }
 

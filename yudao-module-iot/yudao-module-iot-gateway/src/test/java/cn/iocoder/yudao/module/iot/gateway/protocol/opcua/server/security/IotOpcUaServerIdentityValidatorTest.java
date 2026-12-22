@@ -134,6 +134,7 @@ public class IotOpcUaServerIdentityValidatorTest {
         // 准备参数：会话已以 scada-a 激活
         Session session = newLiveSession("s-1");
         activate(session, "scada-a");
+
         // 调用：同一会话用错误口令重新激活
         assertNull(validator.authenticateUsernamePassword(session, "scada", "wrong"));
         // 断言：名额仍记在 scada-a，没有新的预留
@@ -209,6 +210,7 @@ public class IotOpcUaServerIdentityValidatorTest {
         // 准备参数：会话已以 scada-a 激活
         Session session = newLiveSession("s-1");
         activate(session, "scada-a");
+
         // 调用：同一安全通道上切换为 scada-b，Milo 随后设置新身份
         assertTrue(validator.tryAcquireSession("scada-b", session, 2));
         activate(session, "scada-b");
@@ -223,12 +225,14 @@ public class IotOpcUaServerIdentityValidatorTest {
         Session session = newLiveSession("s-1");
         Session other = newLiveSession("s-2");
         activate(session, "scada-a");
+
         // 调用：换安全通道时切换为 scada-b，校验通过但 Milo 因身份不一致拒绝激活（身份仍是 scada-a）
         assertTrue(validator.tryAcquireSession("scada-b", session, 1));
         // 断言：scada-a 的名额没有被移走；scada-b 只在激活窗口内被预留
         assertEquals(1, validator.getSessionCount("scada-a"));
         assertEquals(1, validator.getSessionCount("scada-b"));
         assertFalse(validator.tryAcquireSession("scada-b", other, 1));
+
         // 调用：预留到期；断言：scada-b 的名额释放，scada-a 不变
         now.addAndGet(IotOpcUaServerIdentityValidator.RESERVATION_TIMEOUT_MILLIS);
         assertEquals(0, validator.getSessionCount("scada-b"));
@@ -267,6 +271,7 @@ public class IotOpcUaServerIdentityValidatorTest {
         assertTrue(validator.tryAcquireSession("scada-a", s1, 1));
         // 断言：激活中的预留占用名额
         assertFalse(validator.tryAcquireSession("scada-a", s2, 1));
+
         // 调用：s-1 激活失败、会话已不存在（未收到关闭通知）；断言：预留失效，s-2 可以占用
         liveSessions.remove(s1);
         assertTrue(validator.tryAcquireSession("scada-a", s2, 1));

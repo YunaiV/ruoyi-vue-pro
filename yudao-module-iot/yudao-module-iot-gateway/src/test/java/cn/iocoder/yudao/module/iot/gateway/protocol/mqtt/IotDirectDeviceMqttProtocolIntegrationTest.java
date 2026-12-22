@@ -57,11 +57,9 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
 
     private static Vertx vertx;
 
-    // ===================== 序列化器 =====================
-
     private static final IotMessageSerializer SERIALIZER = new IotJsonSerializer();
 
-    // ===================== 直连设备信息（根据实际情况修改，从 iot_device 表查询） =====================
+    // 直连设备信息（根据实际情况修改，从 iot_device 表查询）
 
     private static final String PRODUCT_KEY = "4aymZgOTOOCrDKRT";
     private static final String DEVICE_NAME = "small";
@@ -79,8 +77,6 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
         }
     }
 
-    // ===================== 连接认证测试 =====================
-
     /**
      * 认证测试：获取设备 Token
      */
@@ -88,7 +84,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
     public void testAuth() throws Exception {
         // 1. 构建认证信息
         IotDeviceAuthReqDTO authInfo = IotDeviceAuthUtils.getAuthInfo(PRODUCT_KEY, DEVICE_NAME, DEVICE_SECRET);
-        log.info("[testAuth][认证信息: clientId={}, username={}, password={}]",
+        log.info("[testAuth][认证信息: clientId({}), username({}), password({})]",
                 authInfo.getClientId(), authInfo.getUsername(), authInfo.getPassword());
 
         // 2. 创建客户端并连接
@@ -96,13 +92,11 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
         try {
             client.connect(SERVER_PORT, SERVER_HOST)
                     .toCompletionStage().toCompletableFuture().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            log.info("[testAuth][连接成功，客户端 ID: {}]", client.clientId());
+            log.info("[testAuth][连接成功，客户端 ID({})]", client.clientId());
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 直连设备属性上报测试 =====================
 
     /**
      * 属性上报测试
@@ -129,13 +123,11 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
             // 2.2 发布消息并等待响应
             String topic = String.format("/sys/%s/%s/thing/property/post", PRODUCT_KEY, DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testPropertyPost][响应消息: {}]", response);
+            log.info("[testPropertyPost][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 直连设备事件上报测试 =====================
 
     /**
      * 事件上报测试
@@ -162,13 +154,11 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
             // 3. 发布消息并等待响应
             String topic = String.format("/sys/%s/%s/thing/event/post", PRODUCT_KEY, DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testEventPost][响应消息: {}]", response);
+            log.info("[testEventPost][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 设备动态注册测试（一型一密） =====================
 
     /**
      * 直连设备动态注册测试（一型一密）
@@ -189,7 +179,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
         // 1.2 构建 MQTT 连接参数（clientId 需要添加 |authType=register| 后缀）
         String clientId = IotDeviceAuthUtils.buildClientId(PRODUCT_KEY, deviceName) + "|authType=register|";
         String username = IotDeviceAuthUtils.buildUsername(PRODUCT_KEY, deviceName);
-        log.info("[testDeviceRegister][注册参数: clientId={}, username={}, sign={}]",
+        log.info("[testDeviceRegister][注册参数: clientId({}), username({}), sign({})]",
                 clientId, username, sign);
         // 1.3 创建客户端并连接（连接时服务端自动处理注册）
         MqttClientOptions options = new MqttClientOptions()
@@ -209,7 +199,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
             // 3.1 设置消息处理器，接收注册响应
             CompletableFuture<IotDeviceMessage> responseFuture = new CompletableFuture<>();
             client.publishHandler(message -> {
-                log.info("[testDeviceRegister][收到响应: topic={}, payload={}]",
+                log.info("[testDeviceRegister][收到响应: topic({}), payload({})]",
                         message.topicName(), message.payload().toString());
                 IotDeviceMessage response = SERIALIZER.deserialize(message.payload().getBytes());
                 responseFuture.complete(response);
@@ -220,14 +210,12 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
 
             // 4. 等待注册响应
             IotDeviceMessage response = responseFuture.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            log.info("[testDeviceRegister][注册响应: {}]", response);
+            log.info("[testDeviceRegister][注册响应({})]", response);
             log.info("[testDeviceRegister][成功后可使用返回的 deviceSecret 进行一机一密认证]");
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 订阅下行消息测试 =====================
 
     /**
      * 订阅下行消息测试：订阅服务端下发的消息
@@ -241,7 +229,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
         try {
             // 2. 设置消息处理器：收到属性设置时，回复 _reply 消息
             client.publishHandler(message -> {
-                log.info("[testSubscribe][收到消息: topic={}, payload={}]",
+                log.info("[testSubscribe][收到消息: topic({}), payload({})]",
                         message.topicName(), message.payload().toString());
                 // 收到属性设置消息时，回复 _reply
                 if (message.topicName().endsWith("/thing/property/set")) {
@@ -252,7 +240,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
                         String replyTopic = String.format("/sys/%s/%s/thing/property/set_reply", PRODUCT_KEY, DEVICE_NAME);
                         byte[] replyPayload = SERIALIZER.serialize(reply);
                         client.publish(replyTopic, Buffer.buffer(replyPayload), MqttQoS.AT_LEAST_ONCE, false, false);
-                        log.info("[testSubscribe][已回复属性设置: topic={}]", replyTopic);
+                        log.info("[testSubscribe][已回复属性设置: topic({})]", replyTopic);
                     } catch (Exception e) {
                         log.error("[testSubscribe][回复属性设置异常]", e);
                     }
@@ -261,7 +249,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
 
             // 3. 订阅下行主题（属性设置 + 服务调用）
             String topic = String.format("/sys/%s/%s/#", PRODUCT_KEY, DEVICE_NAME);
-            log.info("[testSubscribe][订阅主题: {}]", topic);
+            log.info("[testSubscribe][订阅主题({})]", topic);
             subscribe(client, topic);
             log.info("[testSubscribe][订阅成功，等待下行消息... (30秒后自动断开)]");
 
@@ -271,8 +259,6 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
             disconnect(client);
         }
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 创建 MQTT 客户端
@@ -328,7 +314,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
         // 1. 设置消息处理器，接收响应
         CompletableFuture<IotDeviceMessage> responseFuture = new CompletableFuture<>();
         client.publishHandler(message -> {
-            log.info("[publishAndWaitReply][收到响应: topic={}, payload={}]",
+            log.info("[publishAndWaitReply][收到响应: topic({}), payload({})]",
                     message.topicName(), message.payload().toString());
             IotDeviceMessage response = SERIALIZER.deserialize(message.payload().getBytes());
             responseFuture.complete(response);
@@ -336,7 +322,7 @@ public class IotDirectDeviceMqttProtocolIntegrationTest {
 
         // 2. 序列化并发布消息
         byte[] payload = SERIALIZER.serialize(request);
-        log.info("[publishAndWaitReply][Serializer: {}, 发送消息: topic={}, payload={}]",
+        log.info("[publishAndWaitReply][Serializer({}), 发送消息: topic({}), payload({})]",
                 SERIALIZER.getType(), topic, new String(payload));
         client.publish(topic, Buffer.buffer(payload), MqttQoS.AT_LEAST_ONCE, false, false)
                 .toCompletionStage().toCompletableFuture().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);

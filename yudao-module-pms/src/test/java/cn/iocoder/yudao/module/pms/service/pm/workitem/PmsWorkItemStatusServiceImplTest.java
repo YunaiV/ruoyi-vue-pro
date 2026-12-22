@@ -266,7 +266,7 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
                 .setStatus(PmsWorkItemStatusTypeEnum.PROCESSING.getType()).setProgress(0).setSort(1);
         workItemMapper.insert(workItem);
 
-        // 调用更新
+        // 调用：调用更新
         workItemStatusService.updateWorkItemStatusConfig(new PmsWorkItemStatusConfigUpdateReqVO().setId(statusId)
                 .setName("已验收").setStatusType(PmsWorkItemStatusTypeEnum.COMPLETED.getType())
                 .setDescription("产品验收完成"), userId);
@@ -323,6 +323,7 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
 
         // mock 数据
         workItemStatusService.initProjectWorkItemStatuses(projectId, PmsProjectTypeEnum.GENERAL.getType());
+
         // 调用，并断言异常：已初始化的系统状态不能重复创建
         assertServiceException(() -> workItemStatusService.createWorkItemStatus(new PmsWorkItemStatusCreateReqVO()
                 .setProjectId(projectId).setWorkItemType(PmsWorkItemTypeEnum.TASK.getType())
@@ -421,8 +422,6 @@ public class PmsWorkItemStatusServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> workItemStatusService.deleteWorkItemStatus(new PmsWorkItemStatusDeleteReqVO()
                 .setId(statuses.get(1).getId()), userId), WORK_ITEM_STATUS_TRANSFER_INVALID);
     }
-
-    // ========== 随机对象 ==========
 
     private static PmsProjectDO randomProjectDO(Long id) {
         return new PmsProjectDO().setId(id).setName("测试项目")

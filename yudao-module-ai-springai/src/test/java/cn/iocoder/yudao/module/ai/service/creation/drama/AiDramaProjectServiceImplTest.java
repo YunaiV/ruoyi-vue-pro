@@ -95,16 +95,12 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         ffmpegUtilsMock.close();
     }
 
-    // ========== 归属 ==========
-
     @Test
     public void testValidateProjectMy_otherUser() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(OTHER_USER_ID));
 
         assertServiceException(() -> projectService.validateProjectMy(PROJECT_ID, USER_ID), DRAMA_PROJECT_NOT_EXISTS);
     }
-
-    // ========== 公开 ==========
 
     @Test
     public void testUpdateProjectPublicStatus_success() {
@@ -163,8 +159,6 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         assertSame(project, projectService.getProjectPublic(PROJECT_ID));
     }
 
-    // ========== 合成 ==========
-
     @Test
     public void testComposeProjectMy_running() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID)
@@ -211,11 +205,11 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setTransitionType(AiDramaTransitionTypeEnum.DISSOLVE.getType());
         reqVO.setWatermarkText(" 芋道 ");
 
+        // 调用
         try (MockedStatic<SpringUtil> springUtil = mockStatic(SpringUtil.class)) {
             springUtil.when(() -> SpringUtil.getBean(any(Class.class))).thenReturn(projectService);
             projectService.composeProjectMy(USER_ID, reqVO);
         }
-
         // 断言：置为合成中，记录转场
         ArgumentCaptor<AiDramaProjectDO> updateCaptor = ArgumentCaptor.forClass(AiDramaProjectDO.class);
         verify(projectMapper).updateById(updateCaptor.capture());
@@ -250,8 +244,9 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         when(fileApi.createFile(any(byte[].class))).thenReturn("https://files.example.com/drama.mp4");
 
         List<AiDramaProjectDO.ComposeVideo> videos = ImmutableList.of(composeVideo(1L), composeVideo(2L));
-        projectService.executeCompose(PROJECT_ID, "task-1", videos, composeRequest());
 
+        // 调用
+        projectService.executeCompose(PROJECT_ID, "task-1", videos, composeRequest());
         // 断言：以合成中、本次任务编号为条件；记录成片实际使用的画幅、镜头数、镜头视频
         ArgumentCaptor<AiDramaProjectDO> captor = ArgumentCaptor.forClass(AiDramaProjectDO.class);
         verify(projectMapper).updateByIdAndComposeStatusAndTaskId(eq(PROJECT_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
@@ -436,11 +431,14 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：旧合成上传完成后回写，不命中，新合成仍合成中
         projectService.executeCompose(PROJECT_ID, "task-old", null, composeRequest());
+        // 断言
         assertTrue(written.isEmpty());
         assertEquals(AiDramaStatusEnum.IN_PROGRESS.getStatus(), dbStatus.get());
         assertEquals("task-new", dbTaskId.get());
+
         // 调用：新合成结束，正常写入
         projectService.executeCompose(PROJECT_ID, "task-new", null, composeRequest());
+        // 断言
         assertEquals(1, written.size());
         assertEquals(AiDramaStatusEnum.SUCCESS.getStatus(), written.get(0).getComposeStatus());
         assertEquals("https://files.example.com/new.mp4", written.get(0).getComposeFileUrl());
@@ -470,8 +468,6 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
                 DRAMA_COMPOSE_STORYBOARD_NOT_SUCCESS, "已完成的镜头不足 2 个");
     }
 
-    // ========== 生成任务 ==========
-
     @Test
     public void testUpdateComposeFail_notRunning() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID).setComposeStatus(AiDramaStatusEnum.SUCCESS.getStatus()));
@@ -485,8 +481,8 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID)
                 .setComposeStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()).setComposeTaskId("task-1"));
 
+        // 调用
         projectService.updateComposeFail(PROJECT_ID, "管理员标记失败");
-
         // 断言：以读取到的状态、任务编号为条件
         ArgumentCaptor<AiDramaProjectDO> captor = ArgumentCaptor.forClass(AiDramaProjectDO.class);
         verify(projectMapper).updateByIdAndComposeStatusAndTaskId(eq(PROJECT_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
@@ -512,14 +508,12 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("任务超时", captor.getValue().getComposeErrorMessage());
     }
 
-    // ========== 删除 ==========
-
     @Test
     public void testDeleteProject_cascade() {
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(project(USER_ID));
 
+        // 调用
         projectService.deleteProject(PROJECT_ID);
-
         // 断言：先删除资产、分镜、剧本、画布，最后删除项目
         InOrder inOrder = inOrder(assetService, storyboardService, scriptService, canvasService, projectMapper);
         inOrder.verify(assetService).deleteAssetListByProjectId(PROJECT_ID);
@@ -528,8 +522,6 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         inOrder.verify(canvasService).deleteCanvasByProjectId(PROJECT_ID);
         inOrder.verify(projectMapper).deleteById(PROJECT_ID);
     }
-
-    // ========== 工具 ==========
 
     private static AiDramaProjectDO project(Long userId) {
         return new AiDramaProjectDO().setId(PROJECT_ID).setUserId(userId).setName("末班地铁").setComposeAspectRatio("9:16")
@@ -554,8 +546,6 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         return new ComposeRequest().setVideoUrls(Arrays.asList("https://files.example.com/1.mp4", "https://files.example.com/2.mp4"))
                 .setAspectRatio("16:9").setTransitionType(AiDramaTransitionTypeEnum.NONE).setTransitionDuration(0.5);
     }
-
-    // ========== 实际数据库 ==========
 
     /**
      * 在 H2 中验证 Mapper 的查询条件与条件更新：公开广场（关键词匹配名称或画风、时长分档、画幅）、编辑保存清空技能、

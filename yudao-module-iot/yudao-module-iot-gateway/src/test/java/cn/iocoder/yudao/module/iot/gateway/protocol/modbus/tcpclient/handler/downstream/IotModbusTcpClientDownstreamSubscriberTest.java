@@ -62,7 +62,6 @@ public class IotModbusTcpClientDownstreamSubscriberTest {
 
         // 调用
         Future<Void> result = subscriber.handleRawMessage(buildMessage(), pdu, null);
-
         // 断言
         assertFailedWith(result, MODBUS_PDU_INVALID.getCode());
     }
@@ -74,7 +73,6 @@ public class IotModbusTcpClientDownstreamSubscriberTest {
 
         // 调用
         Future<Void> result = subscriber.handleRawMessage(buildMessage(), READ_PDU, null);
-
         // 断言
         assertFailedWith(result, DEVICE_OFFLINE_OR_WRITE_FAILED.getCode());
     }
@@ -92,7 +90,6 @@ public class IotModbusTcpClientDownstreamSubscriberTest {
 
         // 调用：第 33 个
         Future<Void> result = subscriber.handleRawMessage(buildMessage(), READ_PDU, null);
-
         // 断言：立即 113，不进入 executeBlocking（connection 没有 Context），名额不泄漏
         assertFailedWith(result, MODBUS_QUEUE_FULL.getCode());
         assertEquals(IotModbusTcpClientDownstreamSubscriber.MAX_RAW_OUTSTANDING, connection.getRawOutstanding().get());
@@ -170,7 +167,6 @@ public class IotModbusTcpClientDownstreamSubscriberTest {
 
         // 调用
         Future<Void> result = subscriber.handleRawMessage(buildMessage(), READ_PDU, null);
-
         // 断言：事务终态时已成功完成 Future（网关判定的失败只记日志），之后的异常不改变它；名额只释放一次，不变负
         assertTrue(result.succeeded());
         assertEquals(0, connection.getRawOutstanding().get());

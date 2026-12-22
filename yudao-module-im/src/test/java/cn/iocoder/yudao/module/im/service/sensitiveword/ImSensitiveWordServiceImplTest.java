@@ -89,7 +89,10 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言
         assertDoesNotThrow(() -> sensitiveWordService.validateText("hello world"));
+
+        // 调用，并断言异常
         assertServiceException(() -> sensitiveWordService.validateText("this contains badword here"), MESSAGE_SENSITIVE_WORD_BLOCKED);
+        // 断言
         assertNull(TenantContextHolder.getTenantId());
     }
 
@@ -114,6 +117,7 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：当前租户的词库拦截 firstbad
         assertServiceException(() -> sensitiveWordService.validateText("firstbad"), MESSAGE_SENSITIVE_WORD_BLOCKED);
+        // 断言
         // 当前租户的词库没有 secondbad，校验通过
         assertDoesNotThrow(() -> sensitiveWordService.validateText("secondbad"));
 
@@ -121,11 +125,13 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
         TenantContextHolder.setTenantId(2L);
         // 租户 2 的词库没有 firstbad，校验通过
         assertDoesNotThrow(() -> sensitiveWordService.validateText("firstbad"));
+
         // 调用，并断言异常：租户 2 的词库拦截 secondbad
         assertServiceException(() -> sensitiveWordService.validateText("secondbad"), MESSAGE_SENSITIVE_WORD_BLOCKED);
 
         // 准备参数：切回原租户
         TenantContextHolder.setTenantId(TENANT_ID);
+
         // 调用，并断言异常：切回后仍拦截 firstbad
         assertServiceException(() -> sensitiveWordService.validateText("firstbad"), MESSAGE_SENSITIVE_WORD_BLOCKED);
         // 断言：两个租户各加载一次词库，切回后复用缓存
@@ -222,7 +228,6 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
     public void testValidateText_lazyLoadsCacheOnFirstCall() {
         // 调用
         sensitiveWordService.validateText("hello world");
-
         // 断言
         verify(imSensitiveWordMapper, times(1)).selectMaxUpdateTime(TENANT_ID);
         verify(imSensitiveWordMapper, times(1)).selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -233,8 +238,7 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         sensitiveWordService.validateText("hello world");
         sensitiveWordService.validateText("another text");
-
-        // 断言复用缓存
+        // 断言：复用缓存
         verify(imSensitiveWordMapper, times(1)).selectMaxUpdateTime(TENANT_ID);
         verify(imSensitiveWordMapper, times(1)).selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
     }
@@ -264,8 +268,7 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         sensitiveWordService.createSensitiveWord(reqVO);
-
-        // 断言缓存已刷新
+        // 断言：缓存已刷新
         assertServiceException(() -> sensitiveWordService.validateText("contains newbad here"), MESSAGE_SENSITIVE_WORD_BLOCKED);
         // 断言原有敏感词仍然生效
         assertServiceException(() -> sensitiveWordService.validateText("contains badword here"), MESSAGE_SENSITIVE_WORD_BLOCKED);
@@ -288,7 +291,6 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> sensitiveWordService.createSensitiveWord(reqVO), SENSITIVE_WORD_DUPLICATED, reqVO.getWord());
-
         // 断言
         verify(imSensitiveWordMapper, never()).insert(any(ImSensitiveWordDO.class));
     }
@@ -319,8 +321,7 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         sensitiveWordService.updateSensitiveWord(reqVO);
-
-        // 断言缓存已刷新
+        // 断言：缓存已刷新
         assertServiceException(() -> sensitiveWordService.validateText("contains updatedbad here"), MESSAGE_SENSITIVE_WORD_BLOCKED);
 
         // 断言词库重新加载
@@ -346,8 +347,7 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         sensitiveWordService.deleteSensitiveWord(1L);
-
-        // 断言缓存已刷新
+        // 断言：缓存已刷新
         assertDoesNotThrow(() -> sensitiveWordService.validateText("contains badword here"));
         // 断言未删除的敏感词仍然生效
         assertServiceException(() -> sensitiveWordService.validateText("这条消息里有违禁词哦"), MESSAGE_SENSITIVE_WORD_BLOCKED);
@@ -363,7 +363,6 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> sensitiveWordService.deleteSensitiveWord(999L), SENSITIVE_WORD_NOT_EXISTS);
-
         // 断言
         verify(imSensitiveWordMapper, never()).deleteById(anyLong());
     }
@@ -394,7 +393,6 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
     public void testDeleteSensitiveWordList_emptyIds_skip() {
         // 调用
         sensitiveWordService.deleteSensitiveWordList(ListUtil.of());
-
         // 断言
         verify(imSensitiveWordMapper, never()).deleteByIds(anyList());
     }

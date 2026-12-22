@@ -596,7 +596,7 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<CodegenTableDO> pageResult = codegenService.getCodegenTablePage(reqVO);
-        // 断言，只查到了一条符合条件的
+        // 断言：只查到了一条符合条件的
         assertEquals(1, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
         assertPojoEquals(tableDO, pageResult.getList().get(0));

@@ -123,8 +123,6 @@ public class OpenAiDelegateChatModelTest {
         }
     }
 
-    // ========== 构造 chunk ==========
-
     /**
      * 构造 Spring AI 2.x OpenAiChatModel 的流式 chunk：上游增量 a、b、c，之后两个正文 chunk
      */

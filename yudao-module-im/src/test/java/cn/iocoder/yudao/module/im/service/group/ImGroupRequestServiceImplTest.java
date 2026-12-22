@@ -69,7 +69,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImGroupRequestDO result = groupRequestService.applyJoinGroup(1L, reqVO);
-
         // 断言：FREE 路径直接入群，不落申请记录
         assertNull(result);
         verify(groupService).validateMemberCountLimit(10L, 1);
@@ -107,7 +106,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImGroupRequestDO result = groupRequestService.applyJoinGroup(1L, reqVO);
-
         // 断言：申请记录已落库 + 不直进群
         assertNotNull(result);
         verify(groupMemberService, never()).addGroupMember(anyLong(), anyLong(), anyInt(), anyInt(), anyLong());
@@ -193,7 +191,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         groupRequestService.agreeGroupRequest(1L, 50L);
-
         // 断言：人数校验 + 写群成员 + 推 1505 + 推 1510（主动申请）
         verify(groupService).validateMemberCountLimit(10L, 1);
         verify(groupMemberService).addGroupMember(eq(10L), eq(2L),
@@ -292,7 +289,6 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：邀请人 1L 邀请 2L、3L（都没有旧记录）
         groupRequestService.createInviteRequestList(10L, 1L, ListUtil.of(2L, 3L));
-
         // 断言：插入 2 条 + 推 1503 给 owner（每条 1 帧）共 2 帧
         ArgumentCaptor<ImGroupRequestDO> captor = ArgumentCaptor.forClass(ImGroupRequestDO.class);
         verify(groupRequestMapper, times(2)).insert(captor.capture());
@@ -342,6 +338,7 @@ public class ImGroupRequestServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupRequestService.getGroupRequestListByGroupId(1L, 10L));
+        // 断言
         assertEquals(GROUP_REQUEST_NOT_TO_ME.getCode(), exception.getCode());
         // 断言：不查询申请记录
         verify(groupRequestMapper, never()).selectListByGroupId(anyLong());

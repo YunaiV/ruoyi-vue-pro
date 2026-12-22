@@ -58,8 +58,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private FileApi fileApi;
 
-    // ========== recognizeOcr ==========
-
     @Test
     public void testRecognizeOcr_success() {
         // mock 方法：按预签名地址下载，识别出文字
@@ -164,8 +162,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(ocrMapper);
     }
 
-    // ========== getOcrMyPage、getOcrMy ==========
-
     @Test
     public void testGetOcrMyPage() {
         // mock 方法
@@ -205,8 +201,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> ocrService.getOcrMy(OCR_ID, USER_ID), OCR_NOT_EXISTS);
     }
 
-    // ========== deleteOcrMy ==========
-
     @Test
     public void testDeleteOcrMy_success() {
         // mock 数据
@@ -228,8 +222,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(ocrMapper, never()).deleteById(OCR_ID);
     }
-
-    // ========== 图片识别管理 ==========
 
     @Test
     public void testGetOcrPage() {
@@ -273,8 +265,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(ocrMapper, never()).deleteById(OCR_ID);
     }
-
-    // ========== 工具方法 ==========
 
     /**
      * 调用识别：文件服务返回预签名地址，按预签名地址下载出 content

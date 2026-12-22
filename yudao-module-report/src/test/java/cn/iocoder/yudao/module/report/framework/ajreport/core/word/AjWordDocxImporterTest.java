@@ -3,7 +3,8 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.word;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
-import org.apache.poi.xwpf.usermodel.*;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.junit.jupiter.api.Test;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STMerge;
@@ -11,7 +12,12 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.STMerge;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -235,8 +241,6 @@ public class AjWordDocxImporterTest {
         assertServiceException(() -> AjWordDocxImporter.read("not a docx".getBytes(StandardCharsets.UTF_8), null),
                 AJ_WORD_IMPORT_FAILED, "文件不是 .docx 格式");
     }
-
-    // ========== 工具 ==========
 
     /**
      * 段落结束符在 index 的段落定义，没有时断言失败

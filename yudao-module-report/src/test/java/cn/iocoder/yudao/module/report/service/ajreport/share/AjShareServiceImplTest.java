@@ -174,7 +174,7 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
         assertEquals(resp.getUrl(), share.getUrl());
     }
 
-    // ========== 分享编码唯一：查重（含已删除）+ 唯一索引兜底，冲突时重新生成 ==========
+    // 分享编码唯一：查重（含已删除）+ 唯一索引兜底，冲突时重新生成
 
     @Test
     public void testCreateShare_codeCollision_regenerates() {
@@ -737,6 +737,7 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：分享不存在
         assertServiceException(() -> shareService.delayShare(reqVO), AJ_SHARE_NOT_EXISTS);
+
         // mock 数据：报表和一条分享
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO share = insertShare(shareMapper, "code1", "scr", null, LocalDateTime.now().plusDays(1), "seed");
@@ -749,6 +750,8 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
         // 已删除（撤销）的分享不能延期，不会被“复活”
         shareService.deleteShare(share.getId());
         reqVO.setValidDays(7);
+
+        // 调用，并断言异常
         assertServiceException(() -> shareService.delayShare(reqVO), AJ_SHARE_NOT_EXISTS);
 
         // 调用，并断言异常：编号为空同样视为不存在

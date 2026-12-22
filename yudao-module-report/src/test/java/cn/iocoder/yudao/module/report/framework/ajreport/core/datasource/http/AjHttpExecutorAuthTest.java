@@ -192,8 +192,6 @@ public class AjHttpExecutorAuthTest {
         return new AjDataSourceQuery().setQuery("{}").setParams(params);
     }
 
-    // ========== 取数 ==========
-
     @Test
     public void testQuery_authInjectsToken() {
         // 准备参数
@@ -291,6 +289,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         // 断言：不发业务请求
         assertEquals(1, tokenHits.get());
@@ -306,6 +305,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         // 断言
         assertEquals(0, dataHits.get());
@@ -320,6 +320,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         // 断言
         assertEquals(0, dataHits.get());
@@ -404,6 +405,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(ex.getMessage().contains("302"), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_TOKEN), ex.getMessage());
         assertFalse(ex.getMessage().contains(otherBase), ex.getMessage());
@@ -449,6 +451,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(ex.getMessage().contains("500"), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_TOKEN), ex.getMessage());
@@ -460,6 +463,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException noAuthEx = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, noAuth, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(noAuthEx.getMessage().contains(FIXTURE_ERROR_BODY), noAuthEx.getMessage());
     }
 
@@ -514,8 +518,6 @@ public class AjHttpExecutorAuthTest {
         assertEquals(0, dataHits.get());
     }
 
-    // ========== 测试连接 ==========
-
     @Test
     public void testTestConnection_withAuth() {
         // 准备参数
@@ -552,8 +554,6 @@ public class AjHttpExecutorAuthTest {
         // 断言
         assertEquals(0, dataHits.get());
     }
-
-    // ========== 校验配置 ==========
 
     @Test
     public void testValidateConfig_success() {

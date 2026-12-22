@@ -118,7 +118,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
     public void testHandle_paramsInvalid() {
         // 调用：params 为空 Map
         handler.handle(buildMessage("r1", Collections.emptyMap()));
-
         // 断言：整条消息失败
         ErrorCode failure = (ErrorCode) awaitReply("r1");
         assertEquals(PROPERTY_SET_PARAMS_INVALID.getCode(), failure.getCode());
@@ -137,7 +136,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
         handler.handle(buildMessage("r1", Collections.singletonMap("speed", 1)));
         await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> verify(client).readAsync(anyDouble(), any(), anyList()));
         handler.handle(buildMessage("r2", Collections.singletonMap("speed", 2)));
-
         // 断言：第 2 条立即失败（排队已满）；第 1 条读取超时，不写入
         assertResult(awaitResults("r2").get("speed"), OPC_UA_WRITE_QUEUE_FULL);
         assertResult(awaitResults("r1").get("speed"), OPC_UA_WRITE_TIMEOUT);
@@ -154,7 +152,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
 
         // 调用
         handler.handle(buildMessage("r1", Collections.singletonMap("speed", 1)));
-
         // 断言：会话过期，不写入（重连后的会话可能已经不是原来的状态）
         assertResult(awaitResults("r1").get("speed"), OPC_UA_WRITE_SESSION_EXPIRED);
         verify(client, never()).writeAsync(anyList());
@@ -167,7 +164,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
 
         // 调用
         handler.handle(buildMessage("r1", Collections.singletonMap("speed", 1)));
-
         // 断言：配置已过期，不用旧的 NodeId 写入
         assertResult(awaitResults("r1").get("speed"), OPC_UA_WRITE_CONFIG_EXPIRED);
         verify(client, never()).writeAsync(anyList());
@@ -184,7 +180,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
 
         // 调用
         handler.handle(buildMessage("r1", Collections.singletonMap("speed", 1)));
-
         // 断言：配置已过期，不在共享会话上用旧的 NodeId 写入
         assertResult(awaitResults("r1").get("speed"), OPC_UA_WRITE_CONFIG_EXPIRED);
         verify(client, never()).writeAsync(anyList());
@@ -208,7 +203,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
         params.put("speed", 1);
         params.put("temp", 2);
         handler.handle(buildMessage("r1", params));
-
         // 断言：分两批写入，各 1 个节点；缺失的 StatusCode 只影响该项
         Map<String, IotDevicePropertySetResultDTO> results = awaitResults("r1");
         assertTrue(results.get("speed").succeeded(), String.valueOf(results.get("speed")));
@@ -241,7 +235,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
         params.put("speed", 1);
         params.put("temp", 2);
         handler.handle(buildMessage("r1", params));
-
         // 断言：第 1 批已写入；第 2 批由 worker 上 writeAsync 之前的连接代数核对阻断，不写旧会话
         Map<String, IotDevicePropertySetResultDTO> results = awaitResults("r1");
         assertTrue(results.get("speed").succeeded(), String.valueOf(results.get("speed")));
@@ -257,7 +250,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
 
         // 调用
         handler.handle(buildMessage("r1", Collections.singletonMap("speed", 1)));
-
         // 断言
         assertResult(awaitResults("r1").get("speed"), OPC_UA_WRITE_DATA_TYPE_NOT_SUPPORTED);
         verify(client, never()).writeAsync(anyList());
@@ -270,7 +262,6 @@ public class IotOpcUaClientDownstreamHandlerTest {
 
         // 调用
         handler.handle(buildMessage("r1", Collections.singletonMap("speed", 1)));
-
         // 断言
         assertResult(awaitResults("r1").get("speed"), OPC_UA_WRITE_SESSION_INACTIVE);
         verifyNoInteractions(client);

@@ -90,6 +90,7 @@ public class IotEmqxProtocolTest extends BaseMockitoUnitTest {
         // mock 方法：MQTT Client 已断开
         ReflectUtil.setFieldValue(protocol, "mqttClient", mqttClient);
         when(mqttClient.isConnected()).thenReturn(false);
+
         // 调用，并断言
         assertFailed(protocol.publishMessageAsync(RAW_PUSH_TOPIC, BYTES), DEVICE_OFFLINE_OR_WRITE_FAILED);
         verify(mqttClient, never()).publish(any(), any(Buffer.class), any(), anyBoolean(), anyBoolean());

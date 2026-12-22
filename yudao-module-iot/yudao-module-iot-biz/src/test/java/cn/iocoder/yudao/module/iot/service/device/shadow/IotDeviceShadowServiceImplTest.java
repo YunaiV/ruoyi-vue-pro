@@ -51,8 +51,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private IotDeviceMessageService deviceMessageService;
 
-    // ========== getOrCreateShadow ==========
-
     @Test
     public void testGetOrCreateShadow_cacheHit() {
         // mock 数据
@@ -86,8 +84,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         assertTrue(shadow.getReported().isEmpty());
         verify(deviceShadowRedisDAO).set(shadow);
     }
-
-    // ========== handleDeviceShadowUpdate：get ==========
 
     @Test
     public void testHandleDeviceShadowUpdate_get() {
@@ -128,8 +124,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowMapper, never()).updateByDeviceIdAndVersion(any(), any(), any());
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any());
     }
-
-    // ========== handleDeviceShadowUpdate：update ==========
 
     @Test
     public void testHandleDeviceShadowUpdate_update_success() {
@@ -401,8 +395,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(500, captureReply(device).getCode());
     }
 
-    // ========== updateDesiredState ==========
-
     @Test
     public void testUpdateDesiredState_online() {
         // mock 数据：缓存为关闭的旧影子，DB 已启用
@@ -501,8 +493,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any());
     }
 
-    // ========== resetShadow ==========
-
     @Test
     public void testResetShadow() {
         // mock 数据
@@ -551,8 +541,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowMapper, times(3)).updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(2L));
         verify(deviceShadowRedisDAO, never()).delete(any());
     }
-
-    // ========== updateShadowStatus ==========
 
     @Test
     public void testUpdateShadowStatus_shadowMissing() {
@@ -613,8 +601,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== deleteShadowByDeviceId ==========
-
     @Test
     public void testDeleteShadowByDeviceId_inTransaction() {
         // 准备参数
@@ -638,8 +624,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
             TransactionSynchronizationManager.clearSynchronization();
         }
     }
-
-    // ========== 私有方法 ==========
 
     private IotDeviceDO buildDevice() {
         return IotDeviceDO.builder().id(2L).productId(10L).productKey("testProduct").deviceName("testDevice").build();

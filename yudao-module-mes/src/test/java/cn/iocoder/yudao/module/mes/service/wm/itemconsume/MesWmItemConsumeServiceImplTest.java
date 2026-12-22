@@ -82,8 +82,6 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private MesWmMaterialStockService materialStockService;
 
-    // ========== 公共 mock 数据 ==========
-
     private static final Long WAREHOUSE_ID = 100L;
     private static final Long LOCATION_ID = 200L;
     private static final Long AREA_ID = 300L;
@@ -136,8 +134,6 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
                 .itemId(randomLongId()).feedbackQuantity(BigDecimal.TEN)
                 .build();
     }
-
-    // ========== generateItemConsume ==========
 
     @Test
     public void testGenerateItemConsume_routeContextIncomplete() {
@@ -429,8 +425,6 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         assertNull(detailB.getMaterialStockId());
     }
 
-    // ========== finishItemConsume ==========
-
     @Test
     public void testFinishItemConsume_withDetails() {
         // mock 数据（插入一条消耗记录）
@@ -505,8 +499,6 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         assertEquals(MesWmItemConsumeStatusEnum.FINISHED.getStatus(), updated.getStatus());
         verify(wmTransactionService, never()).createTransaction(any());
     }
-
-    // ========== getItemConsumeByFeedbackId ==========
 
     @Test
     public void testGetItemConsumeByFeedbackId_exists() {

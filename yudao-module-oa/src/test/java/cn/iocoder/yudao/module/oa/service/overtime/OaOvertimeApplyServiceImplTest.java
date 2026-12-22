@@ -104,7 +104,6 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
         assertNull(overtimeApplyMapper.selectById(id).getProcessInstanceId());
         verifyNoInteractions(processInstanceApi);
         overtimeApplyService.submitOvertimeApply(new OaOvertimeApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaOvertimeApplyDO application = overtimeApplyMapper.selectById(id);
         assertEquals("10", application.getCreator());
@@ -141,7 +140,6 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         OaOvertimeApplyDO result = overtimeApplyService.getOvertimeApply(application.getId());
-
         // 断言
         assertEquals(application.getId(), result.getId());
         verifyNoInteractions(processInstanceApi);
@@ -149,10 +147,8 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetOvertimeApply_notExists() {
-
         // 调用
         OaOvertimeApplyDO result = overtimeApplyService.getOvertimeApply(1024L);
-
         // 断言
         assertNull(result);
         verifyNoInteractions(processInstanceApi);
@@ -171,7 +167,6 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         overtimeApplyService.submitOvertimeApply(new OaOvertimeApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaOvertimeApplyDO overtimeApply = overtimeApplyMapper.selectById(id);
         assertEquals(2, overtimeApply.getStatus());
@@ -192,7 +187,6 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaOvertimeApplyDO> page = overtimeApplyService.getOvertimeApplyPage(10L, reqVO);
-
         // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(application.getId(), CollUtil.getFirst(page.getList()).getId());
@@ -207,14 +201,12 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
         // 调用
         overtimeApplyService.updateOvertimeApplyStatus(application.getId(), 2);
         overtimeApplyService.updateOvertimeApplyStatus(application.getId(), 2);
-
         // 断言
         assertEquals(2, overtimeApplyMapper.selectById(application.getId()).getStatus());
     }
 
     @Test
     public void testUpdateOvertimeApplyStatus_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> overtimeApplyService.updateOvertimeApplyStatus(1024L, 2), APPLY_NOT_EXISTS);
     }
@@ -228,7 +220,6 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = overtimeApplyService.createOvertimeApply(reqVO);
-
         // 断言：3.6 小时为 0.15 天，保留一位小数四舍五入为 0.2 天
         assertEquals(new BigDecimal("0.2"), overtimeApplyMapper.selectById(id).getDays());
         verifyNoInteractions(processInstanceApi);
@@ -245,15 +236,12 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         overtimeApplyService.updateOvertimeApply(reqVO, 10L);
-
         // 断言
         OaOvertimeApplyDO overtimeApply = overtimeApplyMapper.selectById(id);
         assertEquals(new BigDecimal("1.5"), overtimeApply.getDays());
         assertEquals(-1, overtimeApply.getStatus());
         verifyNoInteractions(processInstanceApi);
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造申请参数，固定业务字段的合法取值。

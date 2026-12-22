@@ -63,17 +63,20 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
                         "{\"type\":\"input\",\"field\":\"amount\",\"title\":\"金额\"}",
                         "{\"type\":\"inputNumber\",\"field\":\"amount\",\"title\":\"数量\"}")),
                 FORM_FIELD_REPEAT, "金额", "数量", "amount");
+
         // 调用，并断言异常：布局组件 children 中的字段，与顶层字段重复
         assertServiceException(() -> formService.createForm(buildFormSaveReqVO(
                         "{\"type\":\"input\",\"field\":\"amount\",\"title\":\"金额\"}",
                         "{\"type\":\"fcRow\",\"children\":[{\"type\":\"col\",\"children\":"
                                 + "[{\"type\":\"input\",\"field\":\"amount\",\"title\":\"行内金额\"}]}]}")),
                 FORM_FIELD_REPEAT, "金额", "行内金额", "amount");
+
         // 调用，并断言异常：同一个布局组件 children 中的字段重复
         assertServiceException(() -> formService.createForm(buildFormSaveReqVO(
                         "{\"type\":\"fcRow\",\"children\":[{\"type\":\"input\",\"field\":\"remark\",\"title\":\"备注 1\"},"
                                 + "{\"type\":\"input\",\"field\":\"remark\",\"title\":\"备注 2\"}]}")),
                 FORM_FIELD_REPEAT, "备注 1", "备注 2", "remark");
+        // 断言
         assertEquals(0L, formMapper.selectCount());
     }
 
@@ -103,12 +106,14 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
                         "{\"type\":\"switch\",\"field\":\"enable\",\"title\":\"启用\",\"control\":[{\"value\":true,\"rule\":"
                                 + "[{\"type\":\"input\",\"field\":\"amount\",\"title\":\"联动金额\"}]}]}")),
                 FORM_FIELD_REPEAT, "金额", "联动金额", "amount");
+
         // 调用，并断言异常：联动规则新增的布局组件（插入到 children 中），其中的字段与顶层字段重复
         assertServiceException(() -> formService.createForm(buildFormSaveReqVO(
                         "{\"type\":\"input\",\"field\":\"amount\",\"title\":\"金额\"}",
                         "{\"type\":\"switch\",\"field\":\"enable\",\"title\":\"启用\",\"control\":[{\"value\":true,\"child\":true,\"rule\":"
                                 + "[{\"type\":\"fcRow\",\"children\":[{\"type\":\"input\",\"field\":\"amount\",\"title\":\"行内金额\"}]}]}]}")),
                 FORM_FIELD_REPEAT, "金额", "行内金额", "amount");
+        // 断言
         assertEquals(0L, formMapper.selectCount());
     }
 
@@ -147,7 +152,7 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
 
         // 调用
         formService.updateForm(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         BpmFormDO form = formMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, form);
     }
@@ -160,7 +165,7 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
             o.setFields(randomFields());
         });
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> formService.updateForm(reqVO), FORM_NOT_EXISTS);
     }
 
@@ -174,7 +179,7 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
 
         // 调用
         formService.deleteForm(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(formMapper.selectById(id));
     }
 
@@ -183,7 +188,7 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> formService.deleteForm(id), FORM_NOT_EXISTS);
     }
 

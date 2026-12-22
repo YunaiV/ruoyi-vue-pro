@@ -72,7 +72,7 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
         // 准备参数
         BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         AssertUtils.assertServiceException(() -> userGroupService.updateUserGroup(reqVO), USER_GROUP_NOT_EXISTS);
     }
 
@@ -86,7 +86,7 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
 
         // 调用
         userGroupService.deleteUserGroup(id);
-       // 校验数据不存在了
+       // 断言：校验数据不存在了
        Assertions.assertNull(userGroupMapper.selectById(id));
     }
 
@@ -95,7 +95,7 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
         // 准备参数
         Long id = RandomUtils.randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         AssertUtils.assertServiceException(() -> userGroupService.deleteUserGroup(id), USER_GROUP_NOT_EXISTS);
     }
 
@@ -149,7 +149,7 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
                 o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         userGroupMapper.insert(userGroup);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         AssertUtils.assertServiceException(() -> userGroupService.validateUserGroupList(
                 Arrays.asList(userGroup.getId(), RandomUtils.randomLongId())), USER_GROUP_NOT_EXISTS);
     }
@@ -161,7 +161,7 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
                 o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
         userGroupMapper.insert(userGroup);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         AssertUtils.assertServiceException(() -> userGroupService.validateUserGroupList(
                 Arrays.asList(userGroup.getId())), USER_GROUP_IS_DISABLE, userGroup.getName());
     }

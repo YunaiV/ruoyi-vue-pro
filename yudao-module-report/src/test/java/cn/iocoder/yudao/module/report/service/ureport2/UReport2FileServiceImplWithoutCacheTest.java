@@ -59,6 +59,7 @@ public class UReport2FileServiceImplWithoutCacheTest extends BaseDbUnitTest {
     public void testDeleteFile_withoutReportDefinitionCache() {
         // 断言：没有模板缓存 Bean
         assertNull(applicationContext.getBeanProvider(UReport2ReportDefinitionCache.class).getIfAvailable());
+
         // mock 数据
         ureport2FileService.saveFile(new UReport2FileSaveReqVO().setName(NAME).setContent("<ureport>v1</ureport>"));
         Long id = ureport2FileMapper.selectByName(NAME).getId();

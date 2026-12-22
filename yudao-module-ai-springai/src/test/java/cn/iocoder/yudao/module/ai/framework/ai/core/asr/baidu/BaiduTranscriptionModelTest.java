@@ -73,6 +73,7 @@ public class BaiduTranscriptionModelTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(null).call(prompt(wav(16000, 64))));
+        // 断言
         assertTrue(ex.getMessage().contains("3301 speech quality error."), ex.getMessage());
         // 断言
         assertEquals(1537, JsonUtils.parseTree(server.lastRequest().body()).path("dev_pid").asInt());

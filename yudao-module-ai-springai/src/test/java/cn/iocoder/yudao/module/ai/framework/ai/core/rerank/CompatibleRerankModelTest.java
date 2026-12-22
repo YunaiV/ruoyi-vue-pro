@@ -91,8 +91,6 @@ public class CompatibleRerankModelTest {
         return JsonUtils.parseObject(lastBody, Map.class);
     }
 
-    // ========== 请求与响应 ==========
-
     @Test
     public void testCall_commonProtocol_requestAndIndexMapping() {
         Map<String, String> headers = new LinkedHashMap<>();
@@ -138,8 +136,6 @@ public class CompatibleRerankModelTest {
         assertEquals("rerank-model", lastBodyMap().get("model"));
         assertEquals(3, lastBodyMap().get("top_n"));
     }
-
-    // ========== 失败 ==========
 
     @Test
     public void testCall_httpError_withoutLeakingBody() {

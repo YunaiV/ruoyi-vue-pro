@@ -32,7 +32,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
     public void testGetSupportedConditionType() {
         // 调用
         IotSceneRuleConditionTypeEnum result = matcher.getSupportedConditionType();
-
         // 断言
         assertEquals(IotSceneRuleConditionTypeEnum.DEVICE_PROPERTY, result);
     }
@@ -41,7 +40,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
     public void testGetPriority() {
         // 调用
         int result = matcher.getPriority();
-
         // 断言
         assertEquals(25, result); // 修正：实际返回值是 25
     }
@@ -60,7 +58,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
@@ -80,7 +77,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
@@ -100,7 +96,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
@@ -120,7 +115,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
@@ -140,7 +134,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -160,7 +153,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -172,7 +164,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, null);
-
         // 断言
         assertFalse(result);
     }
@@ -186,7 +177,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -203,7 +193,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -220,7 +209,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -237,7 +225,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -253,7 +240,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(null, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -271,7 +257,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -290,7 +275,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言：修复后的实现应该能正确从 properties 中提取属性值
         assertTrue(result);
     }
@@ -308,7 +292,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言：修复后的实现应该能处理简单值消息
         // 但由于标识符匹配失败，结果为 false
         assertFalse(result);
@@ -337,7 +320,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言：修复后的实现应该能从 value 字段提取属性值
         assertTrue(result);
     }
@@ -356,7 +338,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
@@ -376,7 +357,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
@@ -395,7 +375,6 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
@@ -414,12 +393,9 @@ public class IotDevicePropertyConditionMatcherTest extends IotBaseConditionMatch
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertTrue(result);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 创建设备消息用于测试

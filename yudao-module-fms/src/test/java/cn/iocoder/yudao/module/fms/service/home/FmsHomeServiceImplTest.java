@@ -179,8 +179,6 @@ public class FmsHomeServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("100.00"), result.getStructure().get(0).getAmount());
     }
 
-    // ========== 随机对象 ==========
-
     private List<FmsReportItemRespVO> buildIncomeStatement(String month) {
         if (!"2026-08".equals(month)) {
             return Collections.emptyList();

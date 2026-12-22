@@ -14,7 +14,15 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -76,8 +84,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
     private static void assertSameAsMybatis(String template, Map<String, Object> params) {
         assertEquals(mybatis(template, params), ours(template, params), "模板：" + template + "，参数：" + params);
     }
-
-    // ========== 与 MyBatis 对照 ==========
 
     @Test
     public void testIf_sameAsMybatis() {
@@ -189,7 +195,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         assertSameAsMybatis(body, params);
     }
 
-    // ========== 芋道规则：值只绑定，${} 不是文本替换 ==========
+    // 芋道规则：值只绑定，${} 不是文本替换
 
     @Test
     public void testValues_neverParsedAsSqlOrTags() {
@@ -217,7 +223,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         // 调用：#{} 原样绑定（同 MyBatis），${} 引号外数字串转数字、in 里按逗号拆分
         BoundSql boundSql = parse("select id from t_demo_order where code = #{code} and code2 = ${code}"
                 + " and region in (#{regions}) and region2 in (${regions})", ctx("code", "007", "regions", "a,b"));
-
+        // 断言
         assertEquals("select id from t_demo_order where code = ? and code2 = ? and region in (?) and region2 in (?, ?)",
                 boundSql.getSql());
         assertEquals(Arrays.asList("007", 7L, "a,b", "a", "b"), AjSqlTemplate.getArgs(boundSql));
@@ -257,6 +263,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         assertEquals("select * from t where a < ? and c = '&lt;'", boundSql.getSql());
         // 调用：XML 模式下不认识的 < 原样保留
         BoundSql xml = parse("select * from t where a < #{a} and b <> 2 <if test=\"a &lt; 5\">and c <= 3</if>", ctx("a", 1));
+        // 断言
         assertEquals("select * from t where a < ? and b <> 2 and c <= 3", normalize(xml.getSql()));
     }
 
@@ -265,10 +272,9 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         // 调用：数字与数字串按数值比较；'' 与 0 不相等（OGNL 会当作相等，见类注释）
         String template = "select 1 <where><if test=\"n == 10\"> and a = 1</if><if test=\"s == 10\"> and b = 1</if>"
                 + "<if test=\"z == ''\"> and c = 1</if><if test=\"s gt 9 and s lte '10'\"> and d = 1</if></where>";
+        // 断言
         assertEquals("select 1 WHERE a = 1 and b = 1 and d = 1", normalize(parse(template, ctx("n", 10, "s", "10", "z", 0)).getSql()));
     }
-
-    // ========== 安全与错误 ==========
 
     @Test
     public void testExpression_noStaticOrMethodOrConstructor() {
@@ -300,6 +306,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testForeach_nullCollection() {
+        // 调用
         String template = "select 1 where id in <foreach collection=\"ids\" item=\"id\" open=\"(\" separator=\",\" close=\")\""
                 + "%s>#{id}</foreach>";
         // 断言：null 同 MyBatis 报错；nullable="true" 当作空集合；空白字符串为空集合
@@ -316,11 +323,10 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         // 调用：循环变量与参数同名；循环结束后恢复为参数
         BoundSql boundSql = parse("select #{id} <foreach collection=\"ids\" item=\"id\" open=\"in (\" separator=\",\" close=\")\">"
                 + "#{id}</foreach> and x = #{id}", ctx("id", "outer", "ids", Arrays.asList(1, 2)));
+        // 断言
         assertEquals("select ? in ( ? , ? ) and x = ?", normalize(boundSql.getSql()));
         assertEquals(Arrays.asList("outer", 1, 2, "outer"), AjSqlTemplate.getArgs(boundSql));
     }
-
-    // ========== 内部占位符与调用方参数、SQL 片段隔离 ==========
 
     @Test
     public void testInternalNames_isolatedFromCallerParamsAndFragments() {
@@ -368,8 +374,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         assertEquals(Collections.singletonList(5), AjSqlTemplate.getArgs(legacy));
     }
 
-    // ========== 隐式开启：只认 SQL 可执行结构 ==========
-
     @Test
     public void testImplicit_literalsCommentsAndQuotedIdentifiersNotTreatedAsXml() {
         // 调用：标签、#{} 只出现在字符串、带引号的标识符、注释里的普通 SQL
@@ -414,6 +418,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
     public void testScript_keepsExplicitMode() {
         // 调用：<script> 显式开启：同 MyBatis，字符串里的 #{} 同样展开
         BoundSql boundSql = parse("<script>select '#{a}' from t</script>", ctx("a", "x"));
+        // 断言
         assertEquals("select ? from t", normalize(boundSql.getSql()));
         assertEquals(Collections.singletonList("x"), AjSqlTemplate.getArgs(boundSql));
     }
@@ -547,8 +552,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         // 调用：双引号标识符里两个双引号转义一个
         assertFalse(AjSqlXmlTemplate.isXmlTemplate("select \"a\"\"<where>\" from t", PG_URL));
     }
-
-    // ========== 展开止损 ==========
 
     @Test
     public void testLimits_commonListsUnchanged() {
@@ -687,8 +690,6 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
     private static List<Object> nCopies(int n, List<Integer> item) {
         return new ArrayList<>(Collections.nCopies(n, item));
     }
-
-    // ========== H2 实际执行 ==========
 
     @Test
     public void testExecute_onH2() throws Exception {

@@ -199,8 +199,6 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
         assertEquals(targetLabel.getId(), CollUtil.getFirst(CollUtil.getFirst(pageResult.getList()).getLabelIds()));
     }
 
-    // ========== 随机对象 ==========
-
     private PmsKnowledgeDocumentLabelDO randomDocumentLabelDO() {
         return randomPojo(PmsKnowledgeDocumentLabelDO.class,
                 documentLabel -> documentLabel.setId(null).setName("产品").setColor("#409EFF"));

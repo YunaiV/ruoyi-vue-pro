@@ -31,8 +31,6 @@ public class MiniMaxHailuoVideoApiTest {
         return new MiniMaxHailuoVideoRequest().setModel("MiniMax-Hailuo-02").setPrompt("一只猫").setDuration(6).setResolution("768P");
     }
 
-    // ========== 模型差异 ==========
-
     @Test
     public void testBuildRequestBody_modes() {
         assertEquals(MiniMaxHailuoVideoApi.Mode.T2V, MiniMaxHailuoVideoApi.getMode(t2v()));
@@ -102,8 +100,6 @@ public class MiniMaxHailuoVideoApiTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    // ========== 提交 ==========
-
     @Test
     public void testCreateTask() throws Exception {
         try (VideoMockServer server = new VideoMockServer()) {
@@ -144,8 +140,6 @@ public class MiniMaxHailuoVideoApiTest {
             assertEquals(1, server.requests().size());
         }
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetTask_successRetrievesFile() throws Exception {

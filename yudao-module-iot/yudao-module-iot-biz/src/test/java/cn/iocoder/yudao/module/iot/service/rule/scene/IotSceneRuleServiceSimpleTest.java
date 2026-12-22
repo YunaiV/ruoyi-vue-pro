@@ -87,7 +87,6 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
 
         // 调用
         Long sceneRuleId = sceneRuleService.createSceneRule(createReqVO);
-
         // 断言
         assertEquals(expectedId, sceneRuleId);
         verify(sceneRuleMapper, times(1)).insert(any(IotSceneRuleDO.class));
@@ -146,7 +145,6 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
 
         // 调用
         IotSceneRuleDO result = sceneRuleService.getSceneRule(id);
-
         // 断言
         assertEquals(expectedSceneRule, result);
         verify(sceneRuleMapper, times(1)).selectById(id);
@@ -259,7 +257,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         verifyNoInteractions(sceneRuleMapper, productService, sceneRuleMatcherManager, sceneRuleActions);
     }
 
-    // ========== executeSceneRuleByDevice：状态事务内的数据访问异常 ==========
+    // executeSceneRuleByDevice：状态事务内的数据访问异常
     // 说明：以下用例只标记“存在实际事务”，验证各 catch 的判断与原语义；不是真实的数据库事务，
     //      真实的回滚由 IotDeviceServiceImplTest 覆盖
 
@@ -344,8 +342,6 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         }
         verify(sceneRuleAction, times(2)).execute(same(message), same(sceneRule), any());
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 标记“存在实际事务”后执行：只用于验证 catch 的判断条件，不是真实的数据库事务

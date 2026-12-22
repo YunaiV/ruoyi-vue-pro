@@ -1,8 +1,6 @@
 package cn.iocoder.yudao.module.bpm.service.task;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
-import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.*;
-import cn.iocoder.yudao.module.bpm.enums.definition.*;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmAttachmentTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmTaskStatusEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnVariableConstants;
@@ -127,8 +125,6 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> spyService.validateTaskExists("task-1"), TASK_NOT_EXISTS);
     }
 
-    // ========== Query 查询相关方法 ==========
-
     @Test
     public void testGetAllChildrenTaskListByParentTaskId_success() {
         // 准备参数：parent -> child1 -> child2；other 属于其它父任务
@@ -162,8 +158,6 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(List.of(attachment1), result);
         assertEquals(3, taskService.getAttachmentList("process-instance-1", null, null).size());
     }
-
-    // ========== 私有方法 ==========
 
     private static TaskEntityImpl buildTaskEntity(String id, String parentTaskId) {
         TaskEntityImpl taskEntity = new TaskEntityImpl();

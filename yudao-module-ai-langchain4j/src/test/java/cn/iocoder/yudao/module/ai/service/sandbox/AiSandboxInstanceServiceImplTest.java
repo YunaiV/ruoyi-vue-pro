@@ -120,8 +120,6 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.clear();
     }
 
-    // ========== 工作目录 ==========
-
     @Test
     public void testGetSessionWorkspace_createWithoutContainer() {
         AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), false);
@@ -182,6 +180,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：按会话的实际用户校验配置
         assertSandboxUnavailable(() -> sandboxInstanceService.getSessionWorkspace(session, buildAgent(otherUserConfig), true));
+
         // 调用，并断言异常：配置已停用
         ServiceException ex = assertSandboxUnavailable(
                 () -> sandboxInstanceService.getSessionWorkspace(session, buildAgent(disabledConfig), true));
@@ -190,8 +189,6 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         assertTrue(sandboxInstanceMapper.selectList().isEmpty());
         assertNull(sessionMapper.selectById(session.getId()).getSandboxInstanceId());
     }
-
-    // ========== 已删除会话的目录清理 ==========
 
     @Test
     public void testClean_sharedWorkspaceMissing() throws Exception {
@@ -212,8 +209,6 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         assertNull(instance.getWorkspacePath());
         assertTrue(sessionMapper.selectListByDeletedAndSandboxInstanceIdNotNull().isEmpty());
     }
-
-    // ========== 远程 Runner ==========
 
     @Test
     public void testEnsure_runnerRemote() {
@@ -284,8 +279,6 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         verify(dockerClient).listContainerIds(TENANT_ID, instance.getId(), Paths.get(instance.getWorkspacePath()));
         assertEquals(AiSandboxInstanceStatusEnum.RECYCLED.getStatus(), sandboxInstanceMapper.selectById(instance.getId()).getStatus());
     }
-
-    // ========== 辅助方法 ==========
 
     private AiSandboxConfigDO insertRunnerConfig(Integer backendType, AiSandboxConfigDO.BackendConfig backendConfig) {
         AiSandboxConfigDO config = new AiSandboxConfigDO().setName("runner-" + System.nanoTime()).setReuseEnabled(true)

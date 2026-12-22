@@ -1230,8 +1230,6 @@ public class PmsWorkItemServiceImplTest extends BaseDbUnitTest {
         assertNull(workItemMapper.selectById(workItem.getId()).getIterationId());
     }
 
-    // ========== 随机对象 ==========
-
     private static PmsWorkItemSaveReqVO randomSaveReqVO(Long projectId, Integer type) {
         LocalDateTime startTime = LocalDateTime.now().plusDays(1);
         return randomPojo(PmsWorkItemSaveReqVO.class, reqVO -> reqVO.setId(null).setProjectId(projectId)

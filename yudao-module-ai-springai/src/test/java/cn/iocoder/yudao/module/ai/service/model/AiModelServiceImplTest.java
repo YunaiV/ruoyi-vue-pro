@@ -57,7 +57,15 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -114,8 +122,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, AiModelDO.class);
     }
-
-    // ========== 创建模型 ==========
 
     @Test
     public void testCreateModel_inputModalities() {
@@ -300,8 +306,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 AiPlatformEnum.STABILITYAI.getPlatform());
     }
 
-    // ========== 更新模型 ==========
-
     @Test
     public void testUpdateModel_inputModalities() {
         // mock 数据：库里原有 image、video
@@ -327,6 +331,8 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 准备参数：同类型模型改挂到其他供应商
         AiModelSaveReqVO reqVO = buildUpdateReqVO(PROVIDER_ID + 1, AiModelTypeEnum.CHAT);
+
+        // 调用，并断言异常
         assertServiceException(() -> modelService.updateModel(reqVO), MODEL_NOT_BELONG_PROVIDER);
         // 断言：未校验新供应商，也未更新
         verifyNoInteractions(modelProviderService, agentService, knowledgeService);
@@ -349,6 +355,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         mockModel(AiModelTypeEnum.CHAT);
         mockProvider(PROVIDER_ID, AiPlatformEnum.OPENAI);
 
+        // 调用
         modelService.updateModel(buildUpdateReqVO(PROVIDER_ID, AiModelTypeEnum.CHAT));
         // 断言：改名等操作不查询引用
         verifyNoInteractions(agentService, knowledgeService);
@@ -555,8 +562,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertNull(assertUpdateForSave(1).getReasoningConfig());
     }
 
-    // ========== 删除模型 ==========
-
     @Test
     public void testDeleteModel_usedByAgent() {
         mockModel(AiModelTypeEnum.CHAT);
@@ -585,8 +590,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         modelService.deleteModel(MODEL_ID);
         verify(modelMapper).deleteById(MODEL_ID);
     }
-
-    // ========== 保存参数校验、VO 与 DO 转换 ==========
 
     @Test
     public void testSaveReqVO_inputModalitiesValid() {
@@ -709,6 +712,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertReasoningInvalid(buildReasoningConfigReqVO(longLevel, buildReasoningLevelReqVO(longLevel)), LEVEL_PATTERN_INVALID);
         assertReasoningInvalid(buildReasoningConfigReqVO("off", buildReasoningLevelReqVO("off"),
                 buildReasoningLevelReqVO("")), LEVEL_PATTERN_INVALID);
+
         // 调用，并断言异常：档位值为 null、档位为 null、重复
         assertReasoningInvalid(buildReasoningConfigReqVO("off", buildReasoningLevelReqVO("off"),
                 buildReasoningLevelReqVO(null)), "思考档位值不能为空");
@@ -807,8 +811,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 JsonUtils.parseTree(JsonUtils.toJsonString(respVO)).get("reasoningConfig"));
     }
 
-    // ========== 校验模型 ==========
-
     @Test
     public void testValidateChatModel_notBelongProvider() {
         mockModel(AiModelTypeEnum.CHAT);
@@ -892,8 +894,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> modelService.validateReasoningPlatform(model), MODEL_REASONING_PLATFORM_MISMATCH,
                 AiPlatformEnum.DEEPSEEK.getPlatform(), AiPlatformEnum.ZHIPU.getPlatform());
     }
-
-    // ========== 查询模型 ==========
 
     @Test
     @SuppressWarnings("unchecked")
@@ -1001,8 +1001,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 MODEL_DEFAULT_NOT_EXISTS);
     }
 
-    // ========== 对话模型 ==========
-
     @Test
     public void testGetChatModel_providerDisable() {
         mockModel(AiModelTypeEnum.CHAT);
@@ -1063,8 +1061,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 same(provider.getHeaders()), eq(42L));
     }
 
-    // ========== 向量模型 ==========
-
     @Test
     public void testGetOrCreateVectorStore_chatModelRejected() {
         // 对话模型不能当向量模型使用
@@ -1090,8 +1086,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         verify(modelFactory).getOrCreateVectorStore(eq(SimpleVectorStore.class), eq(11L), eq(AiPlatformEnum.OPENAI),
                 eq("m11"), any(), any());
     }
-
-    // ========== 绘图模型 ==========
 
     @Test
     public void testGetImageModel_success() {
@@ -1197,8 +1191,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(modelFactory);
     }
 
-    // ========== 文字识别模型 ==========
-
     @Test
     public void testGetOcrModel_success() {
         // mock 数据
@@ -1299,8 +1291,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(modelFactory);
     }
 
-    // ========== 语音合成模型 ==========
-
     @Test
     public void testGetTextToSpeechModel_success() {
         // 准备参数
@@ -1340,8 +1330,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         assertSame(tencentTtsApi, result);
     }
-
-    // ========== 测试模型 ==========
 
     @Test
     public void testTestModel_chat() {
@@ -1467,8 +1455,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> modelService.testModel(MODEL_ID), MODEL_NOT_EXISTS);
         verifyNoInteractions(modelProviderService, modelFactory);
     }
-
-    // ========== 测试数据 ==========
 
     private void mockUpdateForSaveCallRealMethod() {
         // updateForSave 是 Mapper 的默认方法，执行真实逻辑，便于断言最终的 update(entity, wrapper)

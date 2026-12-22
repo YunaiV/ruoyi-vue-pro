@@ -191,6 +191,7 @@ public class FmsClosingSchemeServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingSchemeService.updateClosingScheme(reqVO, 10L),
                 CLOSING_SCHEME_RATIO_INVALID);
+        // 断言
         assertEquals("原结转方案", closingSchemeMapper.selectById(closing.getId()).getName());
     }
 
@@ -207,6 +208,7 @@ public class FmsClosingSchemeServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingSchemeService.deleteClosingScheme(1L, closing.getId(), 10L),
                 CLOSING_SCHEME_IN_USE);
+        // 断言
         assertNotNull(closingSchemeMapper.selectById(closing.getId()));
     }
 
@@ -424,8 +426,6 @@ public class FmsClosingSchemeServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(0, results.size());
     }
-
-    // ========== 随机对象 ==========
 
     private FmsClosingSchemeSaveReqVO buildClosingSchemeSaveReqVO() {
         FmsClosingSchemeSaveReqVO reqVO = new FmsClosingSchemeSaveReqVO();

@@ -136,8 +136,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiChannelService channelService;
 
-    // ========== 新增、修改、删除 ==========
-
     @Test
     public void testCreateWorkflow_success() {
         // 准备参数
@@ -213,13 +211,16 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":\"bad\",\"edges\":[]}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
         assertServiceException(() -> workflowService.createWorkflow(
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":{},\"edges\":[]}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
+
         // 调用，并断言异常：edges 类型非法
         assertServiceException(() -> workflowService.createWorkflow(
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":\"bad\"}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
+
         // 调用，并断言异常：节点为空、但边非空
         assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "bad", "畸形",
                         "{\"nodes\":[],\"edges\":[{\"id\":\"e1\",\"source\":\"a\",\"target\":\"b\"}]}"), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "缺少节点");
+
         // 调用，并断言异常：空数组但带其它字段，不是空图草稿
         assertServiceException(() -> workflowService.createWorkflow(
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":[],\"foo\":1}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
@@ -365,6 +366,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：没有被删除
         assertServiceException(() -> workflowService.deleteWorkflow(dbWorkflow.getId(), USER_ID), WORKFLOW_USED_BY_AGENT);
+        // 断言
         assertNotNull(workflowMapper.selectById(dbWorkflow.getId()));
     }
 
@@ -378,6 +380,8 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 所有者可以挂载已发布的；未发布、不存在的不行；他人不能挂载未公开的
         workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), USER_ID);
         workflowService.validateWorkflowListUsable(Collections.emptyList(), USER_ID);
+
+        // 调用，并断言异常
         assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId(), draft.getId()), USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", draft.getId());
         assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(1024L), USER_ID),
@@ -397,8 +401,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> workflowService.deleteWorkflow(1024L, USER_ID), WORKFLOW_NOT_EXISTS);
     }
-
-    // ========== 查询、校验 ==========
 
     @Test
     public void testGetWorkflowPage() {
@@ -462,8 +464,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
                 workflowService.validateWorkflowGraph("{\"nodes\":[],\"edges\":[]}"));
     }
 
-    // ========== 归属 ==========
-
     @Test
     public void testUpdateAndDeleteWorkflow_notOwner() {
         // mock 数据
@@ -499,8 +499,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
         assertTrue(workflowService.isWorkflowDraftChanged(workflow));
     }
-
-    // ========== 发布、版本 ==========
 
     @Test
     public void testPublishWorkflow_success() {
@@ -585,8 +583,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
     }
 
-    // ========== 公开、广场、复制 ==========
-
     @Test
     public void testUpdateWorkflowPublicStatus() {
         // mock 数据
@@ -596,6 +592,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：没有发布时不能公开
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false), WORKFLOW_NOT_PUBLISHED);
         workflowService.publishWorkflow(buildPublishReqVO(id), USER_ID);
+
         // 调用，并断言异常：他人、管理员都不能代为公开
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, OTHER_USER_ID, true), WORKFLOW_NOT_OWNER);
@@ -605,6 +602,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertTrue(workflowMapper.selectById(id).getPublicStatus());
         // 调用，并断言异常：他人不能取消公开
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, false, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
+
         // 调用：管理员强制下架
         workflowService.updateWorkflowPublicStatus(id, false, OTHER_USER_ID, true);
         assertFalse(workflowMapper.selectById(id).getPublicStatus());
@@ -619,6 +617,8 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 私有：所有者、管理员可读，他人不可读；没有发布时不能正式运行
         assertNotNull(workflowService.validateWorkflowReadable(id, USER_ID, false));
         assertNotNull(workflowService.validateWorkflowReadable(id, OTHER_USER_ID, true));
+
+        // 调用，并断言异常
         assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_NOT_PUBLISHED);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
@@ -641,6 +641,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         workflowMapper.updateById(new AiWorkflowDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
         assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_DISABLED);
+        // 断言
         assertTrue(workflowService.getUsableWorkflowList(USER_ID).isEmpty());
     }
 
@@ -666,7 +667,10 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowPageReqVO marketReqVO = new AiWorkflowPageReqVO();
         marketReqVO.setPublicStatus(true);
         marketReqVO.setPublished(true);
+
+        // 调用
         PageResult<AiWorkflowDO> marketResult = workflowService.getWorkflowPage(marketReqVO);
+        // 断言
         assertEquals(1, marketResult.getTotal());
         assertEquals(published.getId(), marketResult.getList().get(0).getId());
         // 控制台：全部
@@ -699,8 +703,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertTrue(workflowService.getWorkflowOnlineVersionList(ImmutableList.of(workflowMapper.selectById(c.getId()))).isEmpty());
         assertTrue(workflowService.getWorkflowOnlineVersionList(Collections.emptyList()).isEmpty());
     }
-
-    // ========== 图引用的资源名称 ==========
 
     @Test
     public void testFillWorkflowResourceNames_allResourceTypes() {

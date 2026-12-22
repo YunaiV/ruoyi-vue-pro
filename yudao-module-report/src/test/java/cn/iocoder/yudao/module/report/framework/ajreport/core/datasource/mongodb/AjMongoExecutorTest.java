@@ -48,8 +48,6 @@ public class AjMongoExecutorTest {
         return map;
     }
 
-    // ========== 查询配置 ==========
-
     @Test
     public void testParseQuery_valid() {
         // 调用
@@ -69,6 +67,7 @@ public class AjMongoExecutorTest {
         assertServiceExceptionCode(() -> AjMongoExecutor.parseQuery("{\"collection\":\"a\",\"filter\":{\"n\":${n}}}"), AJ_DATA_SET_QUERY_INVALID);
         assertServiceExceptionCode(() -> AjMongoExecutor.parseQuery("{\"collection\":\"a\",\"command\":{\"drop\":\"a\"}}"), AJ_DATA_SET_QUERY_INVALID);
         assertServiceExceptionCode(() -> AjMongoExecutor.parseQuery("{\"collection\":\"a\",\"pipeline\":[]}"), AJ_DATA_SET_QUERY_INVALID);
+
         // 调用，并断言异常：集合缺失、系统集合；filter 不是对象；limit 不是正整数
         assertServiceExceptionCode(() -> AjMongoExecutor.parseQuery("{\"filter\":{}}"), AJ_DATA_SET_QUERY_INVALID);
         assertServiceExceptionCode(() -> AjMongoExecutor.parseQuery("{\"collection\":\"system.users\"}"), AJ_DATA_SET_QUERY_INVALID);
@@ -87,8 +86,6 @@ public class AjMongoExecutorTest {
         assertServiceExceptionCode(() -> AjMongoExecutor.parseQuery("{\"collection\":\"a\",\"filter\":{\"$or\":[{\"$where\":\"1\"}]}}"),
                 AJ_DATA_SET_QUERY_INVALID);
     }
-
-    // ========== 参数绑定 ==========
 
     @Test
     public void testBindParams_typedWholeValueAndText() {
@@ -121,8 +118,6 @@ public class AjMongoExecutorTest {
                 params("names", Collections.singletonList(operator))), AJ_DATA_SET_QUERY_INVALID);
     }
 
-    // ========== 结果 ==========
-
     @Test
     public void testConvertValue_bsonTypes() {
         // 准备参数：ObjectId、日期、Decimal128、二进制、嵌套文档、数组
@@ -153,8 +148,6 @@ public class AjMongoExecutorTest {
         assertNull(row.get("empty"));
     }
 
-    // ========== 连接地址 ==========
-
     @Test
     public void testParseConnectUrl() {
         // 不带账号的地址可以解析
@@ -164,6 +157,7 @@ public class AjMongoExecutorTest {
         // 调用，并断言异常：带账号口令、非 MongoDB 连接串、格式错误；错误信息不回显口令
         ServiceException ex = assertServiceExceptionCode(() -> AjMongoExecutor.parseConnectUrl("mongodb://u:s3cret@h:27017"),
                 AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 断言
         assertFalse(ex.getMessage().contains("s3cret"));
         assertServiceExceptionCode(() -> AjMongoExecutor.parseConnectUrl("jdbc:mongodb://h"), AJ_DATA_SOURCE_CONFIG_INVALID);
         ex = assertServiceExceptionCode(() -> AjMongoExecutor.parseConnectUrl("mongodb://h:notport/?x=s3cret"), AJ_DATA_SOURCE_CONFIG_INVALID);
@@ -184,8 +178,6 @@ public class AjMongoExecutorTest {
                 .getCredential().getSource());
         assertNull(AjMongoExecutor.buildSettings(new AjMongoConnectionConfig("mongodb://h:27017", "report", "", "p")).getCredential());
     }
-
-    // ========== 真实 MongoDB ==========
 
     /**
      * 真实 MongoDB：find、分页（总数、默认按 _id 稳定排序）、类型绑定、行数上限、测试连接。

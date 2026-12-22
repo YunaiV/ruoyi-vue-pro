@@ -107,9 +107,10 @@ public class TongYiImageModelTest {
                 .respond(200, "{\"output\":{\"task_status\":\"FAILED\",\"code\":\"DataInspectionFailed\","
                         + "\"message\":\"提示词不合规\"}}");
 
-        // 调用，并断言：带上平台返回的错误说明
+        // 调用，并断言异常：带上平台返回的错误说明
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(OPTIONS).generate("一只猫"));
+        // 断言
         assertEquals("绘图任务失败（FAILED）：提示词不合规", ex.getMessage());
     }
 
@@ -118,9 +119,10 @@ public class TongYiImageModelTest {
         // mock 方法：任务不存在或已过期
         server.respond(200, SUBMIT_OK).respond(200, "{\"output\":{\"task_status\":\"UNKNOWN\"}}");
 
-        // 调用，并断言：不能视为成功
+        // 调用，并断言异常：不能视为成功
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(OPTIONS).generate("一只猫"));
+        // 断言
         assertEquals("绘图任务失败（UNKNOWN）", ex.getMessage());
     }
 
@@ -131,9 +133,10 @@ public class TongYiImageModelTest {
                 .respond(200, "{\"output\":{\"task_status\":\"SUCCEEDED\",\"results\":[{\"code\":\"InternalError\","
                         + "\"message\":\"子任务失败\"}]}}");
 
-        // 调用，并断言
+        // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(OPTIONS).generate("一只猫"));
+        // 断言
         assertEquals("绘图服务没有返回图片：子任务失败", ex.getMessage());
     }
 
@@ -142,9 +145,10 @@ public class TongYiImageModelTest {
         // mock 方法：提交返回 400
         server.respond(400, "{\"code\":\"InvalidParameter\",\"message\":\"size 不支持\",\"request_id\":\"r1\"}");
 
-        // 调用，并断言：带上 HTTP 状态码与平台的错误说明，不再查询
+        // 调用，并断言异常：带上 HTTP 状态码与平台的错误说明，不再查询
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(OPTIONS).generate("一只猫"));
+        // 断言
         assertEquals("绘图服务返回 HTTP 400：size 不支持", ex.getMessage());
         assertEquals(1, server.getRequests().size());
     }
@@ -154,9 +158,10 @@ public class TongYiImageModelTest {
         // mock 方法：提交成功，但没有返回合法的任务编号
         server.respond(200, "{\"output\":{\"task_id\":\"../x\"}}");
 
-        // 调用，并断言：不拼接到查询地址中
+        // 调用，并断言异常：不拼接到查询地址中
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(OPTIONS).generate("一只猫"));
+        // 断言
         assertEquals("绘图服务没有返回任务编号", ex.getMessage());
         assertEquals(1, server.getRequests().size());
     }
@@ -169,8 +174,9 @@ public class TongYiImageModelTest {
         // mock 方法：任务一直进行中
         server.respond(200, SUBMIT_OK).respond(200, "{\"output\":{\"task_status\":\"RUNNING\"}}");
 
-        // 调用，并断言：查询一次后超时，带上任务编号
+        // 调用，并断言异常：查询一次后超时，带上任务编号
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> model.generate("一只猫"));
+        // 断言
         assertEquals("绘图任务等待超时，任务编号(task-1)", ex.getMessage());
         assertEquals(2, server.getRequests().size());
     }
@@ -231,9 +237,10 @@ public class TongYiImageModelTest {
         // mock 方法：同步调用返回 400
         server.respond(400, "{\"request_id\":\"r1\",\"code\":\"InvalidParameter\",\"message\":\"size 超出范围\"}");
 
-        // 调用，并断言：带上 HTTP 状态码与平台的错误说明，不查询任务
+        // 调用，并断言异常：带上 HTTP 状态码与平台的错误说明，不查询任务
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(AiImageOptions.builder().model("wan2.7-image").build()).generate("一只猫"));
+        // 断言
         assertEquals("绘图服务返回 HTTP 400：size 超出范围", ex.getMessage());
         assertEquals(1, server.getRequests().size());
     }
@@ -244,9 +251,10 @@ public class TongYiImageModelTest {
         server.respond(200, "{\"output\":{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\","
                 + "\"content\":[]}}],\"finished\":true},\"request_id\":\"r1\"}");
 
-        // 调用，并断言
+        // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel(AiImageOptions.builder().model("wan2.7-image").build()).generate("一只猫"));
+        // 断言
         assertEquals("绘图服务没有返回图片", ex.getMessage());
     }
 
@@ -256,8 +264,9 @@ public class TongYiImageModelTest {
         TongYiImageModel imageModel = buildModel(OPTIONS);
         server.close();
 
-        // 调用，并断言：不包含地址、密钥
+        // 调用，并断言异常：不包含地址、密钥
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> imageModel.generate("一只猫"));
+        // 断言
         assertEquals("绘图服务不可达或超时", ex.getMessage());
     }
 

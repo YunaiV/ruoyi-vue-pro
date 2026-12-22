@@ -69,7 +69,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = insuranceEmployeeInfoService.saveInsuranceEmployeeInfo(reqVO);
-
         // 断言
         assertNotNull(id);
         assertPojoEquals(reqVO, insuranceEmployeeInfoMapper.selectById(id), "id");
@@ -89,7 +88,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = insuranceEmployeeInfoService.saveInsuranceEmployeeInfo(reqVO);
-
         // 断言
         assertEquals(LocalDateTime.of(2026, 1, 1, 0, 0), insuranceEmployeeInfoMapper.selectById(id)
                 .getSocialSecurityStartMonth());
@@ -113,7 +111,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = insuranceEmployeeInfoService.saveInsuranceEmployeeInfo(reqVO);
-
         // 断言
         assertEquals(dbInsuranceEmployeeInfo.getId(), id);
         assertPojoEquals(reqVO, insuranceEmployeeInfoMapper.selectById(id), "id");
@@ -155,7 +152,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         insuranceEmployeeInfoService.saveInsuranceEmployeeInfo(reqVO);
-
         // 断言
         assertEquals("SB-UPDATED", insuranceEmployeeInfoMapper.selectById(oldEmployeeInfo.getId())
                 .getSocialSecurityNumber());
@@ -194,7 +190,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         HrmInsuranceEmployeeInfoDO employeeInfo = insuranceEmployeeInfoService
                 .getInsuranceEmployeeInfoByEmployeeId(employeeId);
-
         // 断言
         assertEquals(lastEmployeeInfo.getId(), employeeInfo.getId());
     }
@@ -224,7 +219,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         insuranceEmployeeInfoService.updateEmployeeScheme(employeeId, schemeId);
-
         // 断言
         HrmInsuranceEmployeeInfoDO employeeInfo = insuranceEmployeeInfoMapper
                 .selectByEmployeeId(employeeId);
@@ -249,7 +243,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         insuranceEmployeeInfoService.updateEmployeeScheme(employeeId, schemeId);
-
         // 断言
         assertEquals(schemeId, insuranceEmployeeInfoMapper
                 .selectByEmployeeId(employeeId).getSchemeId());
@@ -271,7 +264,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         insuranceEmployeeInfoService.updateInsuranceEmployeeInfoSchemeIdBySchemeId(
                 oldSchemeId, newSchemeId);
-
         // 断言
         assertEquals(newSchemeId, insuranceEmployeeInfoMapper.selectById(migratedEmployeeInfo.getId())
                 .getSchemeId());
@@ -336,7 +328,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         insuranceEmployeeInfoService.updateSocialSecurityStartMonthIfAbsent(employeeId, startMonth);
         insuranceEmployeeInfoService.updateSocialSecurityStartMonthIfAbsent(employeeId, startMonth.plusMonths(1));
-
         // 断言
         HrmInsuranceEmployeeInfoDO employeeInfo = insuranceEmployeeInfoMapper
                 .selectByEmployeeId(employeeId);
@@ -393,7 +384,6 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, Long> countMap =
                 insuranceEmployeeInfoService.getInsuranceEmployeeInfoCountMapBySchemeIds(schemeIds);
-
         // 断言
         assertEquals(2L, countMap.get(firstSchemeId));
         assertEquals(1L, countMap.get(secondSchemeId));
@@ -414,12 +404,9 @@ public class HrmInsuranceEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, Long> countMap = insuranceEmployeeInfoService
                 .getInsuranceEmployeeInfoCountMapBySchemeIds(Collections.singleton(schemeId));
-
         // 断言
         assertEquals(0L, countMap.getOrDefault(schemeId, 0L));
     }
-
-    // ========== 随机对象 ==========
 
     private static HrmInsuranceEmployeeInfoSaveReqVO randomInsuranceEmployeeInfoReqVO(
             Long employeeId, Long schemeId) {

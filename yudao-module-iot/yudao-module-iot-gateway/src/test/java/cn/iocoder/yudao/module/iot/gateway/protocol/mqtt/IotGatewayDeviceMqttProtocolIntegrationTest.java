@@ -65,17 +65,15 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
 
     private static Vertx vertx;
 
-    // ===================== 序列化器 =====================
-
     private static final IotMessageSerializer SERIALIZER = new IotJsonSerializer();
 
-    // ===================== 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备） =====================
+    // 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备）
 
     private static final String GATEWAY_PRODUCT_KEY = "m6XcS1ZJ3TW8eC0v";
     private static final String GATEWAY_DEVICE_NAME = "sub-ddd";
     private static final String GATEWAY_DEVICE_SECRET = "b3d62c70f8a4495487ed1d35d61ac2b3";
 
-    // ===================== 子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String SUB_DEVICE_PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String SUB_DEVICE_NAME = "chazuo-it";
@@ -93,8 +91,6 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
         }
     }
 
-    // ===================== 连接认证测试 =====================
-
     /**
      * 网关设备认证测试：获取网关设备 Token
      */
@@ -103,7 +99,7 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
         // 1. 构建认证信息
         IotDeviceAuthReqDTO authInfo = IotDeviceAuthUtils.getAuthInfo(
                 GATEWAY_PRODUCT_KEY, GATEWAY_DEVICE_NAME, GATEWAY_DEVICE_SECRET);
-        log.info("[testAuth][认证信息: clientId={}, username={}, password={}]",
+        log.info("[testAuth][认证信息: clientId({}), username({}), password({})]",
                 authInfo.getClientId(), authInfo.getUsername(), authInfo.getPassword());
 
         // 2. 创建客户端并连接
@@ -111,13 +107,11 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
         try {
             client.connect(SERVER_PORT, SERVER_HOST)
                     .toCompletionStage().toCompletableFuture().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            log.info("[testAuth][连接成功，客户端 ID: {}]", client.clientId());
+            log.info("[testAuth][连接成功，客户端 ID({})]", client.clientId());
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 拓扑管理测试 =====================
 
     /**
      * 添加子设备拓扑关系测试
@@ -155,7 +149,7 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
             String topic = String.format("/sys/%s/%s/thing/topo/add",
                     GATEWAY_PRODUCT_KEY, GATEWAY_DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testTopoAdd][响应消息: {}]", response);
+            log.info("[testTopoAdd][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
@@ -190,7 +184,7 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
             String topic = String.format("/sys/%s/%s/thing/topo/delete",
                     GATEWAY_PRODUCT_KEY, GATEWAY_DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testTopoDelete][响应消息: {}]", response);
+            log.info("[testTopoDelete][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
@@ -223,13 +217,11 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
             String topic = String.format("/sys/%s/%s/thing/topo/get",
                     GATEWAY_PRODUCT_KEY, GATEWAY_DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testTopoGet][响应消息: {}]", response);
+            log.info("[testTopoGet][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 子设备注册测试 =====================
 
     /**
      * 子设备动态注册测试
@@ -262,13 +254,11 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
             String topic = String.format("/sys/%s/%s/thing/auth/sub-device/register",
                     GATEWAY_PRODUCT_KEY, GATEWAY_DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testSubDeviceRegister][响应消息: {}]", response);
+            log.info("[testSubDeviceRegister][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 批量上报测试 =====================
 
     /**
      * 批量上报属性测试（网关 + 子设备）
@@ -334,13 +324,11 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
             String topic = String.format("/sys/%s/%s/thing/event/property/pack/post",
                     GATEWAY_PRODUCT_KEY, GATEWAY_DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testPropertyPackPost][响应消息: {}]", response);
+            log.info("[testPropertyPackPost][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 创建 MQTT 客户端
@@ -397,7 +385,7 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
         // 1. 设置消息处理器，接收响应
         CompletableFuture<IotDeviceMessage> responseFuture = new CompletableFuture<>();
         client.publishHandler(message -> {
-            log.info("[publishAndWaitReply][收到响应: topic={}, payload={}]",
+            log.info("[publishAndWaitReply][收到响应: topic({}), payload({})]",
                     message.topicName(), message.payload().toString());
             IotDeviceMessage response = SERIALIZER.deserialize(message.payload().getBytes());
             responseFuture.complete(response);
@@ -405,7 +393,7 @@ public class IotGatewayDeviceMqttProtocolIntegrationTest {
 
         // 2. 序列化并发布消息
         byte[] payload = SERIALIZER.serialize(request);
-        log.info("[publishAndWaitReply][Serializer: {}, 发送消息: topic={}, payload={}]",
+        log.info("[publishAndWaitReply][Serializer({}), 发送消息: topic({}), payload({})]",
                 SERIALIZER.getType(), topic, new String(payload));
         client.publish(topic, Buffer.buffer(payload), MqttQoS.AT_LEAST_ONCE, false, false)
                 .toCompletionStage().toCompletableFuture().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);

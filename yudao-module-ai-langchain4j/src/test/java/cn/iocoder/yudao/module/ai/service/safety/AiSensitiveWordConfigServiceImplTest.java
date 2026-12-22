@@ -60,8 +60,6 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiAgentService agentService;
 
-    // ========== 保存 ==========
-
     @Test
     public void testCreate() {
         AiSensitiveWordConfigSaveReqVO reqVO = buildReqVO().setDescription("防止泄露价格底线")
@@ -170,8 +168,8 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDelete() {
+        // 调用
         Long id = sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO());
-
         // 断言：仍被 Agent 选用时禁止删除
         when(agentService.getAgentCountBySensitiveWordConfigId(id)).thenReturn(1L);
         assertServiceException(() -> sensitiveWordConfigService.deleteSensitiveWordConfig(id), SENSITIVE_WORD_CONFIG_USED_BY_AGENT);
@@ -184,12 +182,12 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPage() {
+        // 调用
         sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO());
         sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO().setName("底价保护"));
         Long otherId = sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO().setName("竞品词屏蔽").setCategory(CATEGORY_COMPETITOR)
                 .setStatus(CommonStatusEnum.DISABLE.getStatus()));
         sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO().setName("竞品词提醒").setCategory(CATEGORY_COMPETITOR));
-
         // 断言：按名称模糊筛选
         AiSensitiveWordConfigPageReqVO pageReqVO = new AiSensitiveWordConfigPageReqVO();
         pageReqVO.setName("保护");
@@ -203,8 +201,6 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
         PageResult<AiSensitiveWordConfigDO> pageResult = sensitiveWordConfigService.getSensitiveWordConfigPage(pageReqVO);
         assertEquals(Collections.singletonList(otherId), convertList(pageResult.getList(), AiSensitiveWordConfigDO::getId));
     }
-
-    // ========== 运行时 ==========
 
     @Test
     public void testFilterSensitiveWord_block() {
@@ -297,8 +293,6 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
         // 断言：仅告警，没有系统指令
         assertNull(sensitiveWordConfigService.buildSensitiveWordPrompt(buildAgent(createConfig(AiSensitiveWordActionEnum.WARN, null))));
     }
-
-    // ========== 工具方法 ==========
 
     private Long createConfig(AiSensitiveWordActionEnum action, String replacement) {
         return sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO().setName("配置-" + action.name())

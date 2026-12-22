@@ -282,8 +282,6 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
         assertFinish(AiRequestLogStatusEnum.SUCCESS, "kept", null, 2L, 1L, 3L);
     }
 
-    // ========== 调用 ==========
-
     private List<CommonResult<AiMindMapGenerateRespVO>> generate(Flux<ChatResponse> stream) {
         when(chatModel.stream(any(), any(), any())).thenReturn(stream);
         List<CommonResult<AiMindMapGenerateRespVO>> results = mindMapService.generateMindMap(buildReqVO(), USER_ID)
@@ -330,8 +328,6 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
     private static String joinData(List<CommonResult<AiMindMapGenerateRespVO>> results) {
         return results.stream().map(result -> result.getData().getContent()).collect(Collectors.joining());
     }
-
-    // ========== 断言 ==========
 
     /**
      * 断言流式返回的一帧：业务编号、本次内容片段、当前用量快照

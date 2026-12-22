@@ -120,8 +120,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private AiWorkflowRunExecutor workflowRunExecutor;
 
-    // ========== 调试、正式运行 ==========
-
     @Test
     public void testDebugWorkflow_draft() {
         // mock 数据：自己的工作流
@@ -160,6 +158,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         // 调用：不创建运行
         AiWorkflowNodeDebugRespVO result = TenantUtils.execute(1L, () -> workflowRunService.debugWorkflowNode(new AiWorkflowNodeDebugReqVO()
                 .setWorkflowId(10L).setGraph(CONFIRM_GRAPH).setNodeKey("end").setState(ImmutableMap.of("confirm_1", ImmutableMap.of("approved", true))), 1L));
+        // 断言
         assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), result.getStatus());
         assertEquals(ImmutableMap.of("approved", true), result.getOutputs());
         assertEquals(12L, result.getDuration());
@@ -272,13 +271,13 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         assertSame(run, workflowRunService.validateWorkflowRunAccessible(1L, 2L, false));
         assertSame(run, workflowRunService.validateWorkflowRunAccessible(1L, 1L, false));
         assertSame(run, workflowRunService.validateWorkflowRunAccessible(1L, 3L, true));
+
+        // 调用，并断言异常
         assertServiceException(() -> workflowRunService.validateWorkflowRunAccessible(1L, 3L, false), WORKFLOW_RUN_NOT_OWNER);
         // 工作流已删除：只有触发用户本人、管理员可以访问
         when(workflowService.getWorkflow(10L)).thenReturn(null);
         assertServiceException(() -> workflowRunService.validateWorkflowRunAccessible(1L, 1L, false), WORKFLOW_RUN_NOT_OWNER);
     }
-
-    // ========== 停止 ==========
 
     @Test
     public void testStopWorkflowRun_running() throws Exception {
@@ -351,8 +350,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         verify(workflowRunExecutor, never()).cancel(anyLong());
     }
 
-    // ========== 等待确认超时 ==========
-
     @Test
     public void testExpireWorkflowRunIfTimeout_nextWait() {
         // 读到已超时的等待后，运行被提交确认、又在下一个确认节点挂起：运行条件更新命中新的等待，但读到的节点运行已不在等待确认
@@ -388,8 +385,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         verify(workflowRunMapper, never()).updateForFinishByIdAndStatus(anyLong(), any(), any());
     }
 
-    // ========== 节点结果写入 ==========
-
     @Test
     public void testFinishWorkflowNodeRun_success() throws Exception {
         AiWorkflowNodeRunDO updateObj = new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus());
@@ -417,8 +412,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
 
         verify(workflowNodeRunMapper, never()).updateByIdAndStatus(anyLong(), any(), any());
     }
-
-    // ========== 提交确认 ==========
 
     @Test
     public void testConfirmWorkflowRun_success() {
@@ -483,8 +476,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         verify(workflowNodeRunMapper, never()).updateListByRunIdAndStatus(anyLong(), any(), any());
     }
 
-    // ========== 恢复执行 ==========
-
     @Test
     public void testClaimWorkflowRunResume() {
         // 运行中并且检查点仍是请求带的时清空检查点，先到者领取（检查点按请求带的内容绑定，不是只判断非空）
@@ -493,8 +484,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         assertTrue(workflowRunService.claimWorkflowRunResume(1L, "cp-a"));
         assertFalse(workflowRunService.claimWorkflowRunResume(1L, "cp-a"));
     }
-
-    // ========== 挂起 ==========
 
     @Test
     public void testWaitWorkflowRun() throws Exception {
@@ -519,8 +508,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
 
         verify(workflowNodeRunMapper, never()).insert(any(AiWorkflowNodeRunDO.class));
     }
-
-    // ========== 辅助 ==========
 
     private MockedStatic<SpringUtil> mockSelf() {
         MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class);
@@ -560,8 +547,6 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
                 .setIterationIndex(AiWorkflowNodeRunDO.ITERATION_INDEX_NONE).setStatus(NODE_WAITING)
                 .setInputs(inputs).setStartTime(LocalDateTime.now().minusMinutes(1));
     }
-
-    // ========== 实际数据库 ==========
 
     /**
      * 在 H2 中验证状态守卫的条件更新

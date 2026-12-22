@@ -52,7 +52,6 @@ public class HrmEmployeeWorkExperienceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = workExperienceService.createWorkExperience(reqVO);
-
         // 断言
         assertNotNull(id);
         HrmEmployeeWorkExperienceDO workExperience = workExperienceMapper.selectById(id);
@@ -77,7 +76,6 @@ public class HrmEmployeeWorkExperienceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workExperienceService.updateWorkExperience(reqVO);
-
         // 断言
         HrmEmployeeWorkExperienceDO workExperience = workExperienceMapper.selectById(dbRecord.getId());
         assertPojoEquals(reqVO, workExperience, "employeeId", "startTime", "endTime");
@@ -97,7 +95,6 @@ public class HrmEmployeeWorkExperienceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workExperienceService.deleteWorkExperience(id);
-
         // 断言
         assertNull(workExperienceMapper.selectById(id));
     }

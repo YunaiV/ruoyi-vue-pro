@@ -49,7 +49,7 @@ public class AjXlsPdfWriterTest {
         for (File candidate : candidates) {
             try (PDDocument document = new PDDocument();
                  AjPdfFont font = AjPdfFontLoader.load(document, candidate.getPath(), Collections::emptyList)) {
-                log.info("[requireSystemFont][测试使用系统字体：{}]", font.getDescription());
+                log.info("[requireSystemFont][测试使用系统字体({})]", font.getDescription());
                 return () -> Collections.singletonList(candidate);
             } catch (ServiceException | IOException ex) {
                 log.info("[requireSystemFont][候选字体({}) 不可用：{}]", candidate, ex.getMessage());
@@ -404,8 +404,6 @@ public class AjXlsPdfWriterTest {
             assertTrue(text.contains("员工1号") && text.contains("员工50号"), text);
         }
     }
-
-    // ========== 字体 ==========
 
     @Test
     public void testLoad_noFontAnywhere_throwsFontNotFound() throws IOException {

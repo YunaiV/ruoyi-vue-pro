@@ -87,8 +87,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private IotDeviceOpcUaPointService opcUaPointService;
 
-    // ========== createDeviceLogAsync ==========
-
     @Test
     public void testCreateDeviceLogAsync_tsFallback_whenNull() {
         // 准备：构造一条 ts 为 null 的消息
@@ -98,7 +96,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         service.createDeviceLogAsync(message);
         long after = System.currentTimeMillis();
-
         // 断言：mapper.insert 接收到的 messageDO 已被填上 ts，值在 [before, after] 区间
         ArgumentCaptor<IotDeviceMessageDO> captor = ArgumentCaptor.forClass(IotDeviceMessageDO.class);
         verify(deviceMessageDAO).insert(captor.capture());
@@ -116,7 +113,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.createDeviceLogAsync(message);
-
         // 断言：mapper.insert 接收到的 messageDO 已补充 id
         ArgumentCaptor<IotDeviceMessageDO> captor = ArgumentCaptor.forClass(IotDeviceMessageDO.class);
         verify(deviceMessageDAO).insert(captor.capture());
@@ -134,8 +130,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceMessageDAO).insert(any(IotDeviceMessageDO.class));
     }
 
-    // ========== sendDeviceMessage ==========
-
     @Test
     public void testSendDeviceMessage_upstream_publishToProducer() {
         // 准备：上行消息（PROPERTY_POST）
@@ -144,7 +138,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         IotDeviceMessage result = service.sendDeviceMessage(message, device);
-
         // 断言：走 producer.sendDeviceMessage，不进入下行链路
         assertSame(message, result);
         verify(deviceMessageProducer, times(1)).sendDeviceMessage(message);
@@ -167,8 +160,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceMessageProducer, never()).sendDeviceMessageToGateway(any(), any());
     }
 
-    // ========== getDeviceMessagePage ==========
-
     @Test
     public void testGetDeviceMessagePage_normal() {
         // 准备
@@ -181,14 +172,11 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         PageResult<IotDeviceMessageDO> result = service.getDeviceMessagePage(reqVO);
-
         // 断言：表不存在等存储差异，由 DAO 处理（见各 DAO 的单元测试）
         assertEquals(1L, result.getTotal());
         assertEquals(1, result.getList().size());
         assertEquals("msg-1", result.getList().get(0).getId());
     }
-
-    // ========== getDeviceMessageListByRequestIdsAndReply ==========
 
     @Test
     public void testGetDeviceMessageListByRequestIdsAndReply_emptyIds_returnEmpty() {
@@ -211,13 +199,10 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         List<IotDeviceMessageDO> result = service.getDeviceMessageListByRequestIdsAndReply(
                 1L, requestIds, true);
-
         // 断言
         assertEquals(1, result.size());
         assertEquals("msg-1", result.get(0).getId());
     }
-
-    // ========== getDeviceMessageCount ==========
 
     @Test
     public void testGetDeviceMessageCount_whenCreateTimeNull_passNullToMapper() {
@@ -226,7 +211,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         Long count = service.getDeviceMessageCount(null);
-
         // 断言
         assertEquals(123L, count);
         verify(deviceMessageDAO).selectCountByCreateTime(isNull());
@@ -241,12 +225,9 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         Long count = service.getDeviceMessageCount(createTime);
-
         // 断言
         assertEquals(456L, count);
     }
-
-    // ========== getDeviceMessageSummaryByDate ==========
 
     @Test
     public void testGetDeviceMessageSummaryByDate_success() {
@@ -266,14 +247,11 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<IotStatisticsDeviceMessageSummaryByDateRespVO> list = service.getDeviceMessageSummaryByDate(reqVO);
-
         // 断言
         assertEquals(1, list.size());
         assertEquals(5, list.get(0).getUpstreamCount());
         assertEquals(1, list.get(0).getDownstreamCount());
     }
-
-    // ========== 透传校验 ==========
 
     @Test
     public void testSendDeviceMessage_rawPostReserved() {
@@ -529,8 +507,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         assertNull(message.getRaw());
     }
 
-    // ========== handleUpstreamDeviceMessage ==========
-
     @Test
     public void testHandleUpstreamDeviceMessage_reply() {
         // 准备参数：设备经标准路径上报的属性（没有 raw）
@@ -594,7 +570,7 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceMessageProducer, never()).sendDeviceMessageToGateway(any(), any());
     }
 
-    // ========== handleUpstreamDeviceMessage：设备状态 ==========
+    // handleUpstreamDeviceMessage：设备状态
 
     @Test
     public void testHandleUpstreamDeviceMessage_stateInvalid() {
@@ -725,13 +701,12 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         doNothing().doNothing().doThrow(new IllegalStateException("redis down")).doNothing()
                 .when(deviceMessageProducer).sendDeviceMessageConfirmed(any());
 
-        // 调用：第一次失败，抛出（整个 pack 等待重投）；第二次（重投）成功
+        // 调用，并断言异常：第一次失败，抛出（整个 pack 等待重投）；第二次（重投）成功
         assertThrows(IllegalStateException.class, () -> service.handleUpstreamDeviceMessage(message, gateway));
         try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
             springUtilMock.when(() -> SpringUtil.getBean(IotDeviceMessageServiceImpl.class)).thenReturn(service);
             service.handleUpstreamDeviceMessage(message, gateway);
         }
-
         // 断言：拆出的消息等待 broker 确认，沿用 spoolTime；重投时编号与第一次相同
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(6)).sendDeviceMessageConfirmed(captor.capture());
@@ -770,7 +745,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             springUtilMock.when(() -> SpringUtil.getBean(IotDeviceMessageServiceImpl.class)).thenReturn(service);
             service.handleUpstreamDeviceMessage(message, gateway);
         }
-
         // 断言：被拒绝的跳过，后面的消息（含子设备）照常确认发送
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(3)).sendDeviceMessageConfirmed(captor.capture());
@@ -800,7 +774,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             service.handleUpstreamDeviceMessage(message, gateway);
             service.handleUpstreamDeviceMessage(message, gateway);
         }
-
         // 断言：按序号派生编号，同一子设备的 2 条消息编号不同；重投时编号与第一次相同
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(4)).sendDeviceMessageConfirmed(captor.capture());
@@ -822,8 +795,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         message.setParams(params);
         return message;
     }
-
-    // ========== 辅助方法 ==========
 
     /** 构造一条最简消息（指定 method 决定上下行分支） */
     private IotDeviceMessage buildMessage(String method) {

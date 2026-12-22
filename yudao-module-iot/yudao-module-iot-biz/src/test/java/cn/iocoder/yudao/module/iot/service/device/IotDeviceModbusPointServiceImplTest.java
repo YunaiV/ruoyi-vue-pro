@@ -393,8 +393,6 @@ public class IotDeviceModbusPointServiceImplTest extends BaseDbUnitTest {
         return thingModel;
     }
 
-    // ========== 随机对象 ==========
-
     /**
      * 随机点位：默认是位点位（FC03、BOOLEAN、1 个寄存器，位索引 0-15）
      */

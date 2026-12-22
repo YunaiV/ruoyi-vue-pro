@@ -160,7 +160,7 @@ public class PmsKnowledgeDocumentShareServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeDocumentShareDO share = documentShareService.openShare(document.getId(), null, userId);
         documentMapper.updateById(new PmsKnowledgeDocumentDO().setId(document.getId()).setStatus(-1));
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> documentShareService.getDocumentByShareToken(share.getToken()),
                 KNOWLEDGE_DOCUMENT_SHARE_INVALID);
     }
@@ -266,8 +266,6 @@ public class PmsKnowledgeDocumentShareServiceImplTest extends BaseDbUnitTest {
         // 断言：分享仍然开启
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), documentShareMapper.selectById(share.getId()).getStatus());
     }
-
-    // ========== 随机对象 ==========
 
     private PmsKnowledgeLibraryDO randomLibraryDO() {
         return randomPojo(PmsKnowledgeLibraryDO.class, library -> library.setId(null).setName("测试知识库")

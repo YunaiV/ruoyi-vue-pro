@@ -107,8 +107,6 @@ public class AiRequestLogAdvisorTest {
         server.stop(0);
     }
 
-    // ========== ChatClient 流式 ==========
-
     @Test
     public void testStream_toolLoopTwoRoundsCacheRead() {
         // 准备参数：第一轮调用工具，缓存读取明确为 0；第二轮多个正文 chunk，缓存读取 9
@@ -194,8 +192,6 @@ public class AiRequestLogAdvisorTest {
         assertEquals(1, createReqDTO.getRoundKeys().size());
     }
 
-    // ========== ChatClient 同步 ==========
-
     @Test
     public void testCall_toolLoopTwoRoundsCacheRead() {
         // 准备参数：第一轮调用工具，缓存读取明确为 0；第二轮输出正文，缓存读取 9
@@ -242,8 +238,6 @@ public class AiRequestLogAdvisorTest {
         assertEquals(3L, createReqDTO.getOutputTokens());
         assertNull(createReqDTO.getCacheReadInputTokens());
     }
-
-    // ========== 直接调用 ChatModel ==========
 
     @Test
     public void testDirectCall() {
@@ -323,8 +317,6 @@ public class AiRequestLogAdvisorTest {
         assertEquals(1, createReqDTO.getRoundKeys().size());
     }
 
-    // ========== 辅助方法 ==========
-
     private AiRequestLogCreateReqDTO buildCreateReqDTO(String requestId) {
         AiModelDO model = new AiModelDO().setId(7L).setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("test-model");
         return requestLogService.buildCreateReqDTO(requestId, 100L, AiRequestLogBizTypeEnum.CHAT, 2001L, model);
@@ -374,8 +366,6 @@ public class AiRequestLogAdvisorTest {
                 .collect(Collectors.joining());
     }
 
-    // ========== 同步响应 ==========
-
     /**
      * 调用工具的同步消息
      */
@@ -396,8 +386,6 @@ public class AiRequestLogAdvisorTest {
                 + "\"choices\":[{\"index\":0,\"message\":" + message + ",\"finish_reason\":\"" + finishReason + "\"}]"
                 + (usage != null ? ",\"usage\":" + usage : "") + "}";
     }
-
-    // ========== 流式响应 ==========
 
     /**
      * 调用工具的一轮：工具调用 chunk、结束 chunk，之后是单独的用量 chunk

@@ -6,9 +6,11 @@ import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
-import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.receive.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.*;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.receive.OaOfficialDocReceivePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.receive.OaOfficialDocReceiveSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocReceiveDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocSendDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.OaOfficialDocReceiveMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -22,7 +24,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -76,6 +80,7 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocReceiveService.deleteOfficialDocReceive(receive.getId(), 1L),
                 OFFICIAL_DOC_STATUS_INVALID);
+        // 断言
         assertNotNull(officialDocReceiveMapper.selectById(receive.getId()));
     }
 
@@ -351,6 +356,7 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocReceiveService.claimOfficialDocReceive(receive.getId(), 2L),
                 OFFICIAL_DOC_ACCESS_DENIED);
+        // 断言
         assertNull(officialDocReceiveMapper.selectById(receive.getId()).getHandlerUserId());
     }
 
@@ -499,8 +505,9 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(processInstanceApi.createProcessInstance(eq(1L), any())).thenThrow(new IllegalStateException("未配置流程"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> officialDocReceiveService.submitOfficialDocReceive(receive.getId(), 1L));
+        // 断言
         OaOfficialDocReceiveDO result = officialDocReceiveMapper.selectById(receive.getId());
         assertEquals(-1, result.getStatus());
         assertEquals(1, result.getHandleStatus());
@@ -539,7 +546,6 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetOfficialDocReceive_notExists() {
-
         // 调用，并断言
         assertNull(officialDocReceiveService.getOfficialDocReceive(-1L));
     }
@@ -571,7 +577,6 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateOfficialDocReceiveStatus_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> officialDocReceiveService.updateOfficialDocReceiveStatus(-1L, 2), OFFICIAL_DOC_NOT_EXISTS);
     }
@@ -668,6 +673,7 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocReceiveService.submitOfficialDocReceive(receive.getId(), 2L),
                 OFFICIAL_DOC_ACCESS_DENIED);
+        // 断言
         assertEquals("creator-process", officialDocReceiveService.submitOfficialDocReceive(receive.getId(), 1L));
     }
 
@@ -683,6 +689,7 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocReceiveService.createOfficialDocReceive(reqVO),
                 OFFICIAL_DOC_RECEIVE_NO_DUPLICATE);
+        // 断言
         assertEquals(1L, officialDocReceiveMapper.selectCount());
     }
 
@@ -699,6 +706,7 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocReceiveService.createOfficialDocReceiveListByOfficialDocSend(send),
                 OFFICIAL_DOC_RECEIVE_NO_DUPLICATE);
+        // 断言
         assertTrue(CollUtil.isEmpty(officialDocReceiveMapper.selectListBySendId(100L)));
     }
 
@@ -721,8 +729,6 @@ public class OaOfficialDocReceiveServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals("", officialDocReceiveMapper.selectByNo("SW-UNCLAIMED").getCreator());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造测试数据，固定业务字段的合法取值。

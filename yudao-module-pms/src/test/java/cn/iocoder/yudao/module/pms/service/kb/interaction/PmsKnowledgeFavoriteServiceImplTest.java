@@ -62,8 +62,11 @@ public class PmsKnowledgeFavoriteServiceImplTest extends BaseDbUnitTest {
         // 调用创建，并断言重复关注异常
         favoriteService.createFavorite(saveReqVO, userId);
         assertTrue(favoriteService.isFavorite(saveReqVO.getType(), libraryId, userId));
+
+        // 调用，并断言异常
         assertServiceException(() -> favoriteService.createFavorite(saveReqVO, userId),
                 KNOWLEDGE_FAVORITE_DUPLICATE);
+        // 断言
         assertNotNull(favoriteMapper.selectByUserIdAndTypeAndEntityId(userId, saveReqVO.getType(), libraryId));
 
         // 调用取消关注，并断言
@@ -178,8 +181,6 @@ public class PmsKnowledgeFavoriteServiceImplTest extends BaseDbUnitTest {
         assertEquals(sourceLibraryId, favoriteMapper.selectByUserIdAndTypeAndEntityId(userId,
                 PmsKnowledgeObjectTypeEnum.LIBRARY.getType(), entityId).getLibraryId());
     }
-
-    // ========== 随机对象 ==========
 
     private PmsKnowledgeFavoriteDO randomFavoriteDO(Long userId, Long libraryId, Integer type, Long entityId) {
         return randomPojo(PmsKnowledgeFavoriteDO.class, favorite -> favorite.setId(null).setLibraryId(libraryId)

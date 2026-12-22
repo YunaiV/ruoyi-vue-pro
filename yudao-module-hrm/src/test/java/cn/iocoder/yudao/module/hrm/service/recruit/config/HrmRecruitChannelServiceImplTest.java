@@ -60,7 +60,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long channelId = recruitChannelService.createRecruitChannel(reqVO);
-
         // 断言
         assertNotNull(channelId);
         HrmRecruitChannelDO channel = recruitChannelMapper.selectById(channelId);
@@ -79,7 +78,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         recruitChannelService.updateRecruitChannel(reqVO);
-
         // 断言
         HrmRecruitChannelDO channel = recruitChannelMapper.selectById(dbChannel.getId());
         assertPojoEquals(reqVO, channel);
@@ -123,7 +121,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         recruitChannelService.updateRecruitChannelStatus(reqVO);
-
         // 断言
         assertEquals(reqVO.getStatus(), recruitChannelMapper.selectById(dbChannel.getId()).getStatus());
     }
@@ -142,7 +139,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         recruitChannelService.deleteRecruitChannel(reqVO);
-
         // 断言
         assertNull(recruitChannelMapper.selectById(dbChannel.getId()));
         assertNotNull(recruitChannelMapper.selectById(transferChannel.getId()));
@@ -207,7 +203,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         HrmRecruitChannelDO channel = recruitChannelService.getRecruitChannel(dbChannel.getId());
-
         // 断言
         assertPojoEquals(dbChannel, channel);
     }
@@ -226,7 +221,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmRecruitChannelDO> channels = recruitChannelService.getRecruitChannelList(ids);
-
         // 断言
         assertEquals(2, channels.size());
         assertEquals(new HashSet<>(ids), convertSet(channels, HrmRecruitChannelDO::getId));
@@ -236,7 +230,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
     public void testGetRecruitChannelList_empty() {
         // 调用
         List<HrmRecruitChannelDO> channels = recruitChannelService.getRecruitChannelList(emptyList());
-
         // 断言
         assertTrue(channels.isEmpty());
     }
@@ -259,7 +252,6 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<HrmRecruitChannelDO> pageResult = recruitChannelService.getRecruitChannelPage(reqVO);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
@@ -281,13 +273,10 @@ public class HrmRecruitChannelServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmRecruitChannelDO> channels = recruitChannelService.getRecruitChannelSimpleList();
-
         // 断言
         assertEquals(asList(firstChannel.getId(), secondChannel.getId()),
                 convertList(channels, HrmRecruitChannelDO::getId));
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static HrmRecruitChannelDO randomRecruitChannelDO(Consumer<HrmRecruitChannelDO>... consumers) {

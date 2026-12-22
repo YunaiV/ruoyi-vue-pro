@@ -316,7 +316,8 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
             assertAuthFailure(() -> socialClientService.getAuthorizeUrl(qq, userType, redirectUri));
             assertAuthFailure(() -> socialClientService.getAuthUser(qq, userType, "C1", "S1", redirectUri));
         }
-        // 调用并断言：正常回调地址不受影响
+
+        // 调用，并断言：正常回调地址不受影响
         assertEquals(REDIRECT_URI, getQueryParam(socialClientService.getAuthorizeUrl(qq, userType, REDIRECT_URI),
                 "redirect_uri"));
     }
@@ -399,8 +400,6 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
                 .setPublicKey(publicKey ? "db-public-key" : ""));
     }
 
-    // =================== 微信公众号独有 ===================
-
     @Test
     public void testCreateWxMpJsapiSignature() throws WxErrorException {
         // 准备参数
@@ -461,8 +460,6 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         assertEquals(client.getClientId(), result.getWxMpConfigStorage().getAppId());
         assertEquals(client.getClientSecret(), result.getWxMpConfigStorage().getSecret());
     }
-
-    // =================== 微信小程序独有 ===================
 
     @Test
     public void testGetWxMaPhoneNumberInfo_success() throws WxErrorException {
@@ -542,8 +539,6 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         assertEquals(client.getClientId(), result.getWxMaConfig().getAppid());
         assertEquals(client.getClientSecret(), result.getWxMaConfig().getSecret());
     }
-
-    // =================== 客户端管理 ===================
 
     @Test
     public void testCreateSocialClient_success() {
@@ -665,8 +660,6 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, pageResult.getList().size());
         assertPojoEquals(dbSocialClient, pageResult.getList().get(0));
     }
-
-    // =================== 微信小程序订单发货 ===================
 
     @BeforeAll
     public static void setUpUploadShippingBackoff() {

@@ -139,7 +139,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         smsCodeMapper.insert(randomPojo(SmsCodeDO.class, o -> o.setMobile("15601691300")
                 .setScene(SmsSceneEnum.MEMBER_REGISTER.getScene()).setCode("9999").setUsed(false)));
 
-        // 调用，并断言场景不匹配
+        // 调用，并断言异常：场景不匹配
         assertServiceException(() -> smsCodeService.useSmsCode(reqDTO),
                 SMS_CODE_NOT_FOUND);
 
@@ -363,6 +363,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：第三个手机号被拒绝，且不落库、不发送
         assertServiceException(() -> smsCodeService.sendSmsCode(buildSendReqDTO("15601691303", "10.0.0.1")),
                 SMS_CODE_EXCEED_SEND_MAXIMUM_QUANTITY_PER_IP_PER_DAY);
+        // 断言
         assertEquals(2L, smsCodeMapper.selectCount());
         verify(smsSendService, times(2)).sendSingleSms(any(), isNull(), isNull(), any(), any());
         // 断言：计数按自然日设置有效期；当日超限时不占用小时额度
@@ -390,6 +391,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：换手机号仍被小时数量拒绝，且不落库、不发送
         assertServiceException(() -> smsCodeService.sendSmsCode(buildSendReqDTO("15601691303", "10.0.0.1")),
                 SMS_CODE_EXCEED_SEND_MAXIMUM_QUANTITY_PER_IP_PER_HOUR);
+        // 断言
         assertEquals(2L, smsCodeMapper.selectCount());
         verify(smsSendService, times(2)).sendSingleSms(any(), isNull(), isNull(), any(), any());
         // 断言：小时超限时归还已占用的当日额度；小时计数按自然小时设置有效期
@@ -408,8 +410,10 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         deleteSendIpHourKeys();
         smsCodeService.sendSmsCode(buildSendReqDTO("15601691304", "10.0.0.1"));
         assertEquals("3", stringRedisTemplate.opsForValue().get(buildSendIpDayKey("10.0.0.1")));
+        // 调用，并断言异常
         assertServiceException(() -> smsCodeService.sendSmsCode(buildSendReqDTO("15601691305", "10.0.0.1")),
                 SMS_CODE_EXCEED_SEND_MAXIMUM_QUANTITY_PER_IP_PER_DAY);
+        // 断言
         assertEquals(4L, smsCodeMapper.selectCount());
     }
 
@@ -426,6 +430,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         deleteSendIpHourKeys();
         assertServiceException(() -> smsCodeService.sendSmsCode(buildSendReqDTO("15601691303", "10.0.0.1")),
                 SMS_CODE_EXCEED_SEND_MAXIMUM_QUANTITY_PER_IP_PER_DAY);
+        // 断言
         assertEquals(2L, smsCodeMapper.selectCount());
         // 断言：当日超限时不占用小时额度
         assertFalse(stringRedisTemplate.hasKey(buildSendIpHourKey("10.0.0.1")));
@@ -443,8 +448,10 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：手机号维度拒绝
         assertServiceException(() -> smsCodeService.sendSmsCode(buildSendReqDTO("15601691301", "10.0.0.1")),
                 SMS_CODE_SEND_TOO_FAST);
+        // 断言
         assertFalse(stringRedisTemplate.hasKey(buildSendIpDayKey("10.0.0.1")));
         assertFalse(stringRedisTemplate.hasKey(buildSendIpHourKey("10.0.0.1")));
+
         // 调用：手机号维度被拒绝时不占用 IP 额度，同一 IP 仍可向其它手机号发送
         smsCodeService.sendSmsCode(buildSendReqDTO("15601691302", "10.0.0.1"));
         assertEquals(2L, smsCodeMapper.selectCount());
@@ -462,6 +469,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
             assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("1111")),
                     SMS_CODE_NOT_FOUND);
         }
+
         // 调用，并断言异常：达到上限后，正确的验证码也被拒绝
         assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("9999")),
                 SMS_CODE_EXCEED_VALIDATE_MAXIMUM_QUANTITY);
@@ -491,7 +499,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
             smsCodeService.validateSmsCode(buildValidateReqDTO("9999"));
         }
         assertEquals("4", stringRedisTemplate.opsForValue().get(String.format(SMS_CODE_VALIDATE_COUNT, smsCodeDO.getId())));
-        // 调用：第 5 次错误后，正确的验证码被拒绝
+        // 调用，并断言异常：第 5 次错误后，正确的验证码被拒绝
         assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("1111")),
                 SMS_CODE_NOT_FOUND);
         assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("9999")),
@@ -506,8 +514,11 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
             assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("0000")),
                     SMS_CODE_NOT_FOUND);
         }
+
+        // 调用，并断言异常
         assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("1111")),
                 SMS_CODE_EXCEED_VALIDATE_MAXIMUM_QUANTITY);
+
         // mock 数据：重新发送新的验证码
         SmsCodeDO newSmsCode = insertSmsCode(2L, "2222");
 
@@ -516,6 +527,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常：旧验证码不再有效
         assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("1111")),
                 SMS_CODE_NOT_FOUND);
+        // 断言
         assertEquals("1", stringRedisTemplate.opsForValue().get(String.format(SMS_CODE_VALIDATE_COUNT, newSmsCode.getId())));
         smsCodeService.useSmsCode(buildUseReqDTO("2222"));
         assertTrue(smsCodeMapper.selectById(newSmsCode.getId()).getUsed());
@@ -525,16 +537,20 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     public void testValidateSmsCode_expiredOrUsedNotConsumeCount() {
         // mock 数据：已过期的验证码
         SmsCodeDO expiredSmsCode = insertSmsCode(1L, "9999", false, LocalDateTime.now().minusMinutes(6));
+
         // 调用，并断言异常：错误的验证码也返回过期，且不计数
         assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("1111")),
                 SMS_CODE_EXPIRED);
+        // 断言
         assertFalse(stringRedisTemplate.hasKey(String.format(SMS_CODE_VALIDATE_COUNT, expiredSmsCode.getId())));
 
         // mock 数据：已使用的验证码
         SmsCodeDO usedSmsCode = insertSmsCode(2L, "9999", true, LocalDateTime.now());
+
         // 调用，并断言异常：错误的验证码也返回已使用，且不计数
         assertServiceException(() -> smsCodeService.validateSmsCode(buildValidateReqDTO("1111")),
                 SMS_CODE_USED);
+        // 断言
         assertFalse(stringRedisTemplate.hasKey(String.format(SMS_CODE_VALIDATE_COUNT, usedSmsCode.getId())));
     }
 

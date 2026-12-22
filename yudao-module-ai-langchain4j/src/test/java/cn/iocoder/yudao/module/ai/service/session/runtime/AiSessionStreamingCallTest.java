@@ -89,10 +89,12 @@ public class AiSessionStreamingCallTest extends BaseMockitoUnitTest {
         IllegalArgumentException runtimeError = new IllegalArgumentException("上下文过长");
         mockChat(h -> h.onError(runtimeError));
         assertSame(runtimeError, assertThrows(IllegalArgumentException.class, this::call));
+
         // 调用，并断言异常：其它异常包成 IllegalStateException，原异常作为 cause
         IOException checkedError = new IOException("连接中断");
         mockChat(h -> h.onError(checkedError));
         assertSame(checkedError, assertThrows(IllegalStateException.class, this::call).getCause());
+
         // 调用，并断言异常：发起请求时直接抛出，原样抛出
         IllegalStateException chatError = new IllegalStateException("请求参数不合法");
         doThrow(chatError).when(chatModel).chat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
@@ -206,6 +208,7 @@ public class AiSessionStreamingCallTest extends BaseMockitoUnitTest {
             h.onError(error);
             h.onPartialResponse(new PartialResponse("迟到"), new PartialResponseContext(streamingHandle));
         });
+
         // 调用，并断言异常
         assertSame(error, assertThrows(IllegalStateException.class, this::call));
         // 断言：错误之后的增量同样不交出
@@ -289,8 +292,6 @@ public class AiSessionStreamingCallTest extends BaseMockitoUnitTest {
             executor.shutdownNow();
         }
     }
-
-    // ========== 测试数据 ==========
 
     /**
      * 上游的流式调用：记下回调，在调用线程中按给定的顺序回调

@@ -205,6 +205,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         when(sessionMessageService.getMaxSessionMessageId(eq(ImmutableList.of(1L)),
                 eq(AiSessionMessageStatusEnum.SUCCESS.getStatus()))).thenReturn(30L);
 
+        // 调用
         memoryService.clearMemoryMy(USER_ID, AGENT_ID);
         // 断言：正文清空，水位线不回退
         AiAgentMemoryDO memory = memoryMapper.selectByAgentIdAndUserId(AGENT_ID, USER_ID);
@@ -248,6 +249,8 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         AiAgentMemoryUpdateReqVO reqVO = new AiAgentMemoryUpdateReqVO();
         reqVO.setId(memory.getId());
         reqVO.setContent("## 用户画像\n- 新内容");
+
+        // 调用
         memoryService.updateMemory(reqVO);
         // 断言：正文更新，水位线不变
         AiAgentMemoryDO result = memoryMapper.selectById(memory.getId());
@@ -269,6 +272,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         AiAgentMemoryDO memory2 = insertMemory(1L, 200L);
         AiAgentMemoryDO memory3 = insertMemory(2L, 100L);
 
+        // 调用
         memoryService.deleteMemoryList(Arrays.asList(memory1.getId(), memory2.getId()));
         // 断言：逻辑删除后不再可见，同一用户可以重新生成
         assertNull(memoryMapper.selectById(memory1.getId()));
@@ -424,8 +428,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         when(agentService.validateAgentUsable(AGENT_ID, USER_ID))
                 .thenReturn(new AiAgentDO().setId(AGENT_ID).setMemoryEnabled(memoryEnabled));
     }
-
-    // ========== 归档 ==========
 
     /**
      * 归档的单元测试：不依赖数据库，Service 使用 Mockito 的 mock、spy
@@ -634,8 +636,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             verify(archiveService, never()).updateMemoryIfUnchanged(any(), any(), any());
         }
 
-        // ========== mock 方法 ==========
-
         private void mockNewMessages(Long lastMessageId, Long generatingMessageId, List<AiSessionMessageDO> messages) {
             when(archiveSessionMessageService.getFirstSessionMessageBySessionIdsAndStatusAndIdGt(SESSION_IDS,
                     AiSessionMessageStatusEnum.GENERATING.getStatus(), lastMessageId))
@@ -644,8 +644,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
                     AiSessionMessageStatusEnum.SUCCESS.getStatus(), lastMessageId, generatingMessageId, AiAgentMemoryServiceImpl.ARCHIVE_BATCH_SIZE))
                     .thenReturn(messages);
         }
-
-        // ========== 测试数据 ==========
 
         private AiAgentDO buildAgent() {
             return new AiAgentDO().setId(ARCHIVE_AGENT_ID).setProviderId(1L).setModelId(2L).setMemoryEnabled(true);

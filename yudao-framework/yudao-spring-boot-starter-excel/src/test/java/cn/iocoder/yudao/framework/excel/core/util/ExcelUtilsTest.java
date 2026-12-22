@@ -123,7 +123,6 @@ public class ExcelUtilsTest extends BaseMockitoUnitTest {
 
         // 调用
         List<TestRow> rows = ExcelUtils.read(file, TestRow.class, 2);
-
         // 断言
         assertEquals(2, rows.size());
         assertEquals("员工一", rows.get(0).getName());

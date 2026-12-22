@@ -32,7 +32,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         Page<Object> page = MyBatisUtils.buildPage(offset, size, false);
-
         // 断言
         assertEquals(3L, page.offset());
         assertEquals(10L, page.getSize());
@@ -47,7 +46,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         Page<Object> page = MyBatisUtils.buildPage(offset, size, true);
-
         // 断言
         assertEquals(0L, page.offset());
         assertEquals(10L, page.getSize());
@@ -62,7 +60,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         Page<Object> page = MyBatisUtils.buildPage(offset, 10, false);
-
         // 断言
         assertEquals(offset, page.offset());
         assertEquals(Long.MAX_VALUE, MyBatisUtils.buildPage(Long.MAX_VALUE, 10, false).offset());
@@ -81,7 +78,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         Page<Object> page = MyBatisUtils.buildPage(pageParam, sortingFields);
-
         // 断言
         assertEquals(2, page.getCurrent());
         assertEquals(20, page.getSize());
@@ -102,7 +98,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         MyBatisUtils.addOrder(query, sortingFields);
-
         // 断言
         assertEquals(" ORDER BY user_name ASC,u.id DESC", query.getSqlSegment());
     }
@@ -118,7 +113,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         MyBatisUtils.addOrder(query, sortingFields);
-
         // 断言
         assertEquals(" ORDER BY user_name ASC, u.id DESC", query.getSqlSegment());
     }
@@ -133,7 +127,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         MyBatisUtils.addOrder(query, sortingFields);
-
         // 断言
         assertEquals("", query.getSqlSegment());
     }
@@ -146,7 +139,6 @@ public class MyBatisUtilsTest {
         // 调用
         MyBatisUtils.addOrder(query, TestDO::getName,
                 new SortingField("name", SortingField.ORDER_ASC));
-
         // 断言
         assertTrue(query.getSqlSegment().contains("ORDER BY"));
         assertTrue(query.getSqlSegment().contains("name ASC"));
@@ -164,7 +156,6 @@ public class MyBatisUtilsTest {
         String ascDirection = MyBatisUtils.getOrderDirection(ascOrder);
         String descDirection = MyBatisUtils.getOrderDirection(descOrder);
         String defaultDirection = MyBatisUtils.getOrderDirection(null);
-
         // 断言
         assertTrue(asc);
         assertFalse(desc);
@@ -228,7 +219,6 @@ public class MyBatisUtilsTest {
 
         // 调用
         query.apply(MyBatisUtils.findInSet(DbType.MYSQL, "to_mails", 0), value);
-
         // 断言：SQL 片段里只有 MyBatis Plus 参数占位，用户输入不会被直接拼接进去
         assertEquals("(FIND_IN_SET(#{ew.paramNameValuePairs.MPGENVAL1}, to_mails) <> 0)",
                 query.getSqlSegment());
@@ -246,7 +236,6 @@ public class MyBatisUtilsTest {
         // 调用
         query.apply(MyBatisUtils.findInSet(DbType.MYSQL, "tag_ids", 0)
                 + " OR " + MyBatisUtils.findInSet(DbType.MYSQL, "tag_ids", 1), value1, value2);
-
         // 断言：多个参数都由 MyBatis Plus 生成占位符，不拼接用户输入
         assertEquals("(FIND_IN_SET(#{ew.paramNameValuePairs.MPGENVAL1}, tag_ids) <> 0"
                         + " OR FIND_IN_SET(#{ew.paramNameValuePairs.MPGENVAL2}, tag_ids) <> 0)",
@@ -281,7 +270,6 @@ public class MyBatisUtilsTest {
         // 调用
         Page<Object> page = MyBatisUtils.buildPage(new PageParam(),
                 Collections.singletonList(new SortingField(valid, SortingField.ORDER_ASC)));
-
         // 断言
         assertEquals(1, page.orders().size());
         assertEquals(valid, page.orders().get(0).getColumn());

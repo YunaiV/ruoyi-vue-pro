@@ -41,15 +41,13 @@ public class OaDiscussionServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetDiscussion_notExists() {
-
         // 调用，并断言：纯查询不抛出异常
         assertNull(discussionService.getDiscussion(randomLongId()));
     }
 
     @Test
     public void testValidateDiscussionExists_notExists() {
-
-        // 调用，并断言：存在性校验抛出业务异常
+        // 调用，并断言异常：存在性校验抛出业务异常
         assertServiceException(() -> discussionService.validateDiscussionExists(randomLongId()), DISCUSSION_NOT_EXISTS);
     }
 
@@ -63,7 +61,6 @@ public class OaDiscussionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         discussionService.deleteDiscussion(discussion.getId(), userId);
-
         // 断言
         assertNull(discussionMapper.selectById(discussion.getId()));
         verify(discussionReplyService).deleteDiscussionRepliesByDiscussionId(discussion.getId());

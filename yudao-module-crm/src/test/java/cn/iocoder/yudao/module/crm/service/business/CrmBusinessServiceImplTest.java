@@ -94,8 +94,6 @@ public class CrmBusinessServiceImplTest extends BaseMockitoUnitTest {
         LogRecordContext.clear();
     }
 
-    // ========== 创建、更新 ==========
-
     @Test
     public void testCreateBusiness_calculateTotalPrice() {
         // 准备参数：一个产品项，商机价格 50、数量 3，整单折扣 20%
@@ -170,8 +168,6 @@ public class CrmBusinessServiceImplTest extends BaseMockitoUnitTest {
         verify(businessProductMapper, never()).updateBatch(anyCollection());
     }
 
-    // ========== 更新状态 ==========
-
     @Test
     public void testUpdateBusinessStatus_win() {
         // 准备参数：赢单
@@ -223,8 +219,6 @@ public class CrmBusinessServiceImplTest extends BaseMockitoUnitTest {
         // 断言：未更新
         verify(businessMapper, never()).updateById(any(CrmBusinessDO.class));
     }
-
-    // ========== 删除 ==========
 
     @Test
     public void testDeleteBusiness_success() {

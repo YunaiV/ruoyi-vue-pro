@@ -82,7 +82,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SeckillConfigService.updateSeckillConfig(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         SeckillConfigDO SeckillConfig = seckillConfigMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, SeckillConfig);
     }
@@ -92,7 +92,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         SeckillConfigSaveReqVO reqVO = randomPojo(SeckillConfigSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> SeckillConfigService.updateSeckillConfig(reqVO), SECKILL_CONFIG_NOT_EXISTS);
     }
 
@@ -106,7 +106,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         SeckillConfigService.deleteSeckillConfig(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(seckillConfigMapper.selectById(id));
     }
 
@@ -115,7 +115,7 @@ public class SeckillConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> SeckillConfigService.deleteSeckillConfig(id), SECKILL_CONFIG_NOT_EXISTS);
     }
 

@@ -32,15 +32,21 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -80,15 +86,15 @@ public class AiWorkflowRunExecutorTest {
     /**
      * 插入的节点运行（按顺序）
      */
-    private final List<AiWorkflowNodeRunDO> insertedNodeRuns = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<AiWorkflowNodeRunDO> insertedNodeRuns = new CopyOnWriteArrayList<>();
     /**
      * 节点运行的最终更新：节点运行编号 → 更新内容
      */
-    private final Map<Long, AiWorkflowNodeRunDO> nodeRunUpdates = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<Long, AiWorkflowNodeRunDO> nodeRunUpdates = new ConcurrentHashMap<>();
     /**
      * 运行的最终更新
      */
-    private final List<AiWorkflowRunDO> runUpdates = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<AiWorkflowRunDO> runUpdates = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     public void setUp() {
@@ -297,8 +303,8 @@ public class AiWorkflowRunExecutorTest {
 
         }));
 
+        // 调用
         executor.execute(run(ImmutableMap.of()), graph(LLM_GRAPH), null);
-
         // 断言：重试 1 次后成功
         assertEquals(2, attemptCount.get());
         AiWorkflowNodeRunDO llmUpdate = nodeRunUpdates.get(insertedNodeRuns.get(1).getId());
@@ -321,8 +327,6 @@ public class AiWorkflowRunExecutorTest {
         assertFalse(AiWorkflowRunExecutor.isRetryable(executeFail));
         assertFalse(AiWorkflowRunExecutor.isRetryable(new CompletionException(executeFail)));
     }
-
-    // ========== 节点输入、输出的保存 ==========
 
     /**
      * 开始 → llm_1 → 结束（输出 llm_1.text）
@@ -433,14 +437,12 @@ public class AiWorkflowRunExecutorTest {
         assertEquals("运行输出写入失败：IllegalStateException: Data too long for column 'outputs'", runUpdates.get(0).getErrorMessage());
     }
 
-    // ========== 并行分叉 ==========
-
     /**
      * 模拟大模型节点：userPrompt 为 sleep:毫秒 时睡眠后输出，为 fail 时 100 毫秒后失败；配置 timeoutSeconds 时在节点线程中执行（可被中断）
      */
     private static class FakeLlmNodeHandler implements AiWorkflowNodeHandler {
 
-        private final Map<String, String> threadNameMap = new java.util.concurrent.ConcurrentHashMap<>();
+        private final Map<String, String> threadNameMap = new ConcurrentHashMap<>();
 
         @Override
         public AiWorkflowNodeTypeEnum getType() {
@@ -494,7 +496,7 @@ public class AiWorkflowRunExecutorTest {
     }
 
     private Map<String, AiWorkflowNodeRunDO> nodeRunUpdateMap() {
-        Map<String, AiWorkflowNodeRunDO> map = new java.util.HashMap<>();
+        Map<String, AiWorkflowNodeRunDO> map = new HashMap<>();
         insertedNodeRuns.forEach(nodeRun -> map.put(nodeRun.getNodeKey(), nodeRunUpdates.get(nodeRun.getId())));
         return map;
     }
@@ -566,8 +568,6 @@ public class AiWorkflowRunExecutorTest {
         assertTrue(runUpdates.isEmpty()); // 已取消由停止接口写入
     }
 
-    // ========== 停止后的结果写入 ==========
-
     /**
      * 大模型节点：准备输入时调用 onBuildInputs，执行时调用 onExecute 并返回固定输出；有超时时在节点线程中执行，没有时在运行线程中直接执行
      */
@@ -583,14 +583,14 @@ public class AiWorkflowRunExecutorTest {
             @Override
             public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
                 onBuildInputs.run();
-                return java.util.Collections.<String, Object>singletonMap("prompt", "p");
+                return Collections.<String, Object>singletonMap("prompt", "p");
             }
 
             @Override
             public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
                 executeCount.incrementAndGet();
                 onExecute.run();
-                return AiWorkflowNodeResult.of(java.util.Collections.<String, Object>singletonMap("text", "ok"));
+                return AiWorkflowNodeResult.of(Collections.<String, Object>singletonMap("text", "ok"));
             }
 
             @Override
@@ -604,7 +604,7 @@ public class AiWorkflowRunExecutorTest {
     /**
      * 模拟停止已提交（含其它实例上的停止）：stopped 后结果写入（运行仍为运行中的条件）不再命中，已取消按节点运行状态写入
      */
-    private void mockStopped(final java.util.concurrent.atomic.AtomicBoolean stopped) {
+    private void mockStopped(final AtomicBoolean stopped) {
         doAnswer(invocation -> {
             if (stopped.get()) {
                 return 0;
@@ -617,19 +617,19 @@ public class AiWorkflowRunExecutorTest {
     @Test
     public void testExecute_stoppedBeforeResultWritten() {
         // 节点执行期间停止已提交（本实例没有取消标记，例如说其它实例上调用了停止）：结果不写成功、不写输出，记为已取消，不再推进
-        final java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean stopped = new AtomicBoolean();
         mockStopped(stopped);
         AtomicInteger executeCount = new AtomicInteger();
-        setUpExecutor(java.util.Collections.singletonList(llmHandler(() -> { }, () -> stopped.set(true), executeCount, 10)));
+        setUpExecutor(Collections.singletonList(llmHandler(() -> { }, () -> stopped.set(true), executeCount, 10)));
 
-        executor.execute(run(new java.util.HashMap<String, Object>()), graph(LLM_GRAPH), null);
+        executor.execute(run(new HashMap<String, Object>()), graph(LLM_GRAPH), null);
 
         assertEquals(1, executeCount.get());
         Map<String, AiWorkflowNodeRunDO> updateMap = nodeRunUpdateMap();
-        assertEquals(java.util.Arrays.asList("start", "llm_1"), nodeKeys());
+        assertEquals(Arrays.asList("start", "llm_1"), nodeKeys());
         assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), updateMap.get("llm_1").getStatus());
         assertNull(updateMap.get("llm_1").getOutputs());
-        assertEquals(java.util.Collections.singletonMap("prompt", "p"), updateMap.get("llm_1").getInputs());
+        assertEquals(Collections.singletonMap("prompt", "p"), updateMap.get("llm_1").getInputs());
         assertEquals("运行已停止", updateMap.get("llm_1").getErrorMessage());
         assertTrue(runUpdates.isEmpty());
     }
@@ -637,16 +637,16 @@ public class AiWorkflowRunExecutorTest {
     @Test
     public void testExecute_stoppedBeforeFailureWritten() {
         // 节点执行失败时停止已提交：不写失败，记为已取消，运行不写失败
-        final java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean stopped = new AtomicBoolean();
         mockStopped(stopped);
-        setUpExecutor(java.util.Collections.singletonList(llmHandler(() -> { }, () -> {
+        setUpExecutor(Collections.singletonList(llmHandler(() -> { }, () -> {
             stopped.set(true);
             throw new IllegalStateException("模型调用失败");
         }, new AtomicInteger(), 10)));
 
-        executor.execute(run(new java.util.HashMap<String, Object>()), graph(LLM_GRAPH), null);
+        executor.execute(run(new HashMap<String, Object>()), graph(LLM_GRAPH), null);
 
-        assertEquals(java.util.Arrays.asList("start", "llm_1"), nodeKeys());
+        assertEquals(Arrays.asList("start", "llm_1"), nodeKeys());
         assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), nodeRunUpdateMap().get("llm_1").getStatus());
         assertTrue(runUpdates.isEmpty());
     }
@@ -655,9 +655,9 @@ public class AiWorkflowRunExecutorTest {
     public void testExecute_stoppedBeforeSubmit() {
         // 准备输入期间本实例收到停止：不再执行（例如说生图，提交即计费）；用没有超时、直接执行的路径，节点线程路径同一处检查
         AtomicInteger executeCount = new AtomicInteger();
-        setUpExecutor(java.util.Collections.singletonList(llmHandler(() -> executor.cancel(1L), () -> { }, executeCount, null)));
+        setUpExecutor(Collections.singletonList(llmHandler(() -> executor.cancel(1L), () -> { }, executeCount, null)));
 
-        executor.execute(run(new java.util.HashMap<String, Object>()), graph(LLM_GRAPH), null);
+        executor.execute(run(new HashMap<String, Object>()), graph(LLM_GRAPH), null);
 
         assertEquals(0, executeCount.get());
         assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), nodeRunUpdateMap().get("llm_1").getStatus());
@@ -671,8 +671,6 @@ public class AiWorkflowRunExecutorTest {
         }
         return keys;
     }
-
-    // ========== 并发与最长执行时长的配置 ==========
 
     @Test
     public void testCreateExecutor() {
@@ -799,8 +797,6 @@ public class AiWorkflowRunExecutorTest {
         assertTrue(staleRunStartTime.isAfter(LocalDateTime.now().minusMinutes(10).minus(AiWorkflowRunExecutor.STALE_RUN_GRACE)
                 .minusMinutes(1)));
     }
-
-    // ========== 单节点试跑 ==========
 
     @Test
     public void testDebugNode_success() {

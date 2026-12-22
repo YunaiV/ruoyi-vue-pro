@@ -110,7 +110,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         ipqcService.finishIpqc(ipqc.getId());
-        // 断言 1：状态更新为已完成
+        // 断言：1：状态更新为已完成
         MesQcIpqcDO updatedIpqc = ipqcMapper.selectById(ipqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedIpqc.getStatus());
         // 断言 2：五个数量按顺序原值回写给报工单（数量经过 DB 存取后 scale 会变，例如 80 → 80.00，所以按数值比较）
@@ -171,7 +171,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         ipqcService.finishIpqc(ipqc.getId());
-        // 断言 1：状态更新成功
+        // 断言：1：状态更新成功
         MesQcIpqcDO updatedIpqc = ipqcMapper.selectById(ipqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedIpqc.getStatus());
         // 断言 2：不应该调用 feedbackService
@@ -237,8 +237,6 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常（不是草稿状态）
         assertThrows(Exception.class, () -> ipqcService.finishIpqc(ipqc.getId()));
     }
-
-    // ==================== processId 推导行为测试 ====================
 
     /**
      * 工位有工序 + 该工序在产品工艺路线中 → processId 应该被设置为工位工序
@@ -384,8 +382,6 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         assertNull(ipqc.getProcessId());
     }
 
-    // ==================== sourceLineId 校验测试 ====================
-
     /**
      * sourceDocType=PRO_FEEDBACK 时 sourceLineId 为空 → 创建失败
      */
@@ -422,6 +418,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> ipqcService.createIpqc(reqVO));
+        // 断言
         assertEquals(QC_IPQC_SOURCE_LINE_REQUIRED.getCode(), ex.getCode());
     }
 
@@ -468,6 +465,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> ipqcService.createIpqc(reqVO));
+        // 断言
         assertEquals(QC_IPQC_SOURCE_LINE_NOT_BELONG.getCode(), ex.getCode());
     }
 
@@ -514,6 +512,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> ipqcService.createIpqc(reqVO));
+        // 断言
         assertEquals(QC_IPQC_SOURCE_LINE_NOT_PENDING.getCode(), ex.getCode());
     }
 

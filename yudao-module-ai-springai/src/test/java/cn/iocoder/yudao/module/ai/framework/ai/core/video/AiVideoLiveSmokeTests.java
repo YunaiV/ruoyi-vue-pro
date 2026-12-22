@@ -84,8 +84,6 @@ public class AiVideoLiveSmokeTests {
     private static final long MAX_VIDEO_BYTES = 300L * 1024 * 1024;
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofMinutes(5);
 
-    // ========== 用例 ==========
-
     @Test
     public void testMiniMaxV1() throws Exception {
         String apiKey = requireCase("minimax-v1", "AI_VIDEO_MINIMAX_API_KEY");
@@ -173,8 +171,6 @@ public class AiVideoLiveSmokeTests {
                         .setGenerateAudio(false).setSampleCount(1).setStorageUri(env("AI_VIDEO_VEO_STORAGE_URI"))),
                 api::getTask);
     }
-
-    // ========== 提交、续查、下载 ==========
 
     private void run(String name, Supplier<AiVideoTaskRef> submit, Function<AiVideoTaskRef, AiVideoTaskResult> query)
             throws Exception {
@@ -353,8 +349,6 @@ public class AiVideoLiveSmokeTests {
     private static void log(String name, String message) {
         System.out.println("[AiVideoLive][" + name + "] " + message);
     }
-
-    // ========== 环境 ==========
 
     private static boolean isCaseEnabled(String name) {
         List<String> cases = StrUtil.splitTrim(StrUtil.nullToEmpty(env("AI_VIDEO_LIVE_CASES")), ',');

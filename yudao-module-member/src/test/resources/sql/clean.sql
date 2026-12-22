@@ -6,3 +6,4 @@ DELETE FROM "member_group";
 DELETE FROM "member_point_record";
 DELETE FROM "member_sign_in_config";
 DELETE FROM "member_sign_in_record";
+DELETE FROM "member_brokerage_record";

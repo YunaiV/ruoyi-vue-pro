@@ -94,8 +94,6 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         mockExecuteSync();
     }
 
-    // ========== 保存 ==========
-
     @Test
     public void testCreateAutomation_agent() {
         // 准备参数
@@ -156,6 +154,7 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：数组不是 JSON 对象
         assertServiceException(() -> automationService.createAutomation(buildWorkflowReqVO("数组", "[1, 2]"), USER_ID),
                 AUTOMATION_INPUT_PAYLOAD_INVALID);
+
         // 调用，并断言异常：JSON 不完整
         assertServiceException(() -> automationService.createAutomation(buildWorkflowReqVO("坏 JSON", "{\"a\":"), USER_ID),
                 AUTOMATION_INPUT_PAYLOAD_INVALID);
@@ -286,7 +285,7 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         assertEquals("我的 A", page.getList().get(0).getName());
     }
 
-    // ========== 手动执行 ==========
+    // 手动执行
 
     @Test
     public void testExecuteAutomation_workflowSuccess() {
@@ -464,6 +463,7 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
 
         // mock 方法：清空本次执行留下的调用
         clearInvocations(agentRunner, channelService);
+
         // 调用：陈旧的执行线程继续执行
         automationExecutor.executeInTenant(staleLog.getId());
         // 断言：不再执行、推送
@@ -491,6 +491,7 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         mockExecuteSync();
         when(agentRunner.run(eq(AGENT_ID), eq(USER_ID), anyString(), anyString(), anyLong()))
                 .thenReturn(new AiAutomationAgentRunner.Result(204L, true, "ok", null));
+
         // 调用：再次执行
         Long nextLogId = automationService.executeAutomation(id, USER_ID);
         // 断言：被拒绝的记录不再阻止下一次执行
@@ -537,8 +538,6 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         assertNull(automationLogMapper.selectById(logId));
         assertNull(automationMapper.selectById(id));
     }
-
-    // ========== 调度 ==========
 
     @Test
     public void testTriggerDueAutomations() {
@@ -745,8 +744,6 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         assertNull(nextTime);
     }
 
-    // ========== 引用校验 ==========
-
     @Test
     public void testValidateAgentNotUsed() {
         // mock 数据（分别引用 Agent、工作流的任务）
@@ -770,8 +767,6 @@ public class AiAutomationServiceImplTest extends BaseDbUnitTest {
         // 断言：类型不同、编号相同时不算引用
         assertDoesNotThrow(() -> automationService.validateWorkflowNotUsed(AGENT_ID));
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 构建 Agent 目标的保存请求：已启用，每天 9 点执行，配置了通知渠道

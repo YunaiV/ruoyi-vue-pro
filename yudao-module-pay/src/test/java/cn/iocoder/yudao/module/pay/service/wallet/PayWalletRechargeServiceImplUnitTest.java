@@ -125,6 +125,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：在查询支付单前失败
         assertServiceException(() -> walletRechargeService.updateWalletRechargePaid(RECHARGE_ID, OTHER_PAY_ORDER_ID),
                 WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR);
+        // 断言
         assertNoSideEffect();
     }
 
@@ -169,6 +170,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> walletRechargeService.updateWalletRechargePaid(RECHARGE_ID, OTHER_PAY_ORDER_ID),
                 WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR);
+        // 断言
         assertNoSideEffect();
     }
 
@@ -201,8 +203,6 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
                 Arguments.of("商户订单编号不一致", (UnaryOperator<PayOrderDO>) payOrder -> payOrder
                         .setMerchantOrderId(String.valueOf(RECHARGE_ID + 1)), WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR));
     }
-
-    // ========== refundWalletRecharge ==========
 
     @Test
     public void testRefundWalletRecharge_success() {
@@ -242,6 +242,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> walletRechargeService.refundWalletRecharge(RECHARGE_ID, USER_IP),
                 WALLET_RECHARGE_REFUND_FAIL_REFUNDED);
+        // 断言
         assertNoRefundWalletRechargeSideEffect();
     }
 
@@ -253,14 +254,16 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> walletRechargeService.refundWalletRecharge(RECHARGE_ID, USER_IP),
                 WALLET_RECHARGE_REFUND_FAIL_NOT_PAID);
+        // 断言
         assertNoRefundWalletRechargeSideEffect();
     }
 
     @Test
     public void testRefundWalletRecharge_notFound() {
-        // 调用（充值记录不存在），并断言异常
+        // 调用，并断言异常（充值记录不存在），并断言异常
         assertServiceException(() -> walletRechargeService.refundWalletRecharge(RECHARGE_ID, USER_IP),
                 WALLET_RECHARGE_NOT_FOUND);
+        // 断言
         assertNoRefundWalletRechargeSideEffect();
     }
 
@@ -299,8 +302,6 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         verify(payWalletService).freezePrice(WALLET_ID, TOTAL_PRICE);
     }
 
-    // ========== updateWalletRechargeRefunded ==========
-
     @ParameterizedTest
     @EnumSource(value = PayRefundStatusEnum.class, names = {"SUCCESS", "FAILURE"})
     public void testUpdateWalletRechargeRefunded_refundedDuplicate(PayRefundStatusEnum refundStatus) {
@@ -322,6 +323,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> walletRechargeService.updateWalletRechargeRefunded(
                 RECHARGE_ID, MERCHANT_REFUND_ID, OTHER_PAY_REFUND_ID), WALLET_RECHARGE_REFUND_FAIL_REFUND_ORDER_ID_ERROR);
+        // 断言
         assertNoRefundSideEffect();
     }
 
@@ -335,6 +337,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：在查询退款单前失败
         assertServiceException(() -> walletRechargeService.updateWalletRechargeRefunded(
                 RECHARGE_ID, MERCHANT_REFUND_ID, OTHER_PAY_REFUND_ID), WALLET_RECHARGE_REFUND_FAIL_REFUND_ORDER_ID_ERROR);
+        // 断言
         assertNoRefundSideEffect();
     }
 

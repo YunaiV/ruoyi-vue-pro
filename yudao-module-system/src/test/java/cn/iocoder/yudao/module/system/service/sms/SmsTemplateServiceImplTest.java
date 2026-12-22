@@ -349,8 +349,6 @@ public class SmsTemplateServiceImplTest extends BaseDbUnitTest {
                 SMS_TEMPLATE_CODE_DUPLICATE, code);
     }
 
-    // ========== 随机对象 ==========
-
     @SafeVarargs
     private static SmsTemplateDO randomSmsTemplateDO(Consumer<SmsTemplateDO>... consumers) {
         Consumer<SmsTemplateDO> consumer = (o) -> {

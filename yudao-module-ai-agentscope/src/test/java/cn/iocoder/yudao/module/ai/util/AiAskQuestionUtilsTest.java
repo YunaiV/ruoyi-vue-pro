@@ -175,8 +175,6 @@ public class AiAskQuestionUtilsTest {
         assertFalse(ask.toString().contains("SO-9527"));
     }
 
-    // ========== 工具方法 ==========
-
     private static Msg assistant(String text, ToolUseBlock toolCall) {
         List<ContentBlock> blocks = new ArrayList<>();
         if (text != null) {

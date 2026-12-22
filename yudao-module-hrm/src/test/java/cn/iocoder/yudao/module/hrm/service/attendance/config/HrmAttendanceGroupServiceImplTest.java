@@ -83,7 +83,6 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         Map<Long, HrmAttendanceGroupDO> result =
                 attendanceGroupService.getAttendanceGroupMap(Arrays.asList(1L, 2L, 3L));
-
         // 断言
         assertEquals(directGroup, result.get(directEmployee.getId()));
         assertEquals(deptGroup, result.get(deptEmployee.getId()));
@@ -114,7 +113,6 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
                 attendanceGroupService.getAttendanceGroupShiftMap(attendanceGroup,
                         Collections.singletonList(attendanceDate),
                         Collections.singletonMap(attendanceDate, holiday));
-
         // 断言
         assertEquals(workShift, result.get(attendanceDate));
     }
@@ -140,7 +138,6 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
                 attendanceGroupService.getAttendanceGroupShiftMap(attendanceGroup,
                         Collections.singletonList(attendanceDate),
                         Collections.singletonMap(attendanceDate, holiday));
-
         // 断言
         assertNull(result.get(attendanceDate));
     }
@@ -189,7 +186,6 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         Long groupId = attendanceGroupService.createAttendanceGroup(reqVO);
-
         // 断言
         ArgumentCaptor<HrmAttendanceGroupDO> insertCaptor = ArgumentCaptor.forClass(HrmAttendanceGroupDO.class);
         verify(attendanceGroupMapper).insert(insertCaptor.capture());
@@ -233,7 +229,6 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         attendanceGroupService.updateAttendanceGroup(reqVO);
-
         // 断言
         ArgumentCaptor<HrmAttendanceGroupDO> updateCaptor =
                 ArgumentCaptor.forClass(HrmAttendanceGroupDO.class);
@@ -258,7 +253,6 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         attendanceGroupService.deleteAttendanceGroup(group.getId());
-
         // 断言
         verify(attendanceGroupMapper).deleteById(group.getId());
     }

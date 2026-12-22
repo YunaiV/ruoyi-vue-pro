@@ -62,7 +62,6 @@ public class OaNoteCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long categoryId = noteCategoryService.createNoteCategory(reqVO, userId);
-
         // 断言：忽略请求编号，由数据库生成新编号，归属当前用户
         assertNotEquals(otherCategory.getId(), categoryId);
         OaNoteCategoryDO category = noteCategoryMapper.selectById(categoryId);
@@ -87,7 +86,6 @@ public class OaNoteCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         noteCategoryService.updateNoteCategory(reqVO, category.getUserId());
-
         // 断言
         OaNoteCategoryDO updatedCategory = noteCategoryMapper.selectById(category.getId());
         assertEquals(category.getUserId(), updatedCategory.getUserId());
@@ -103,7 +101,6 @@ public class OaNoteCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         noteCategoryService.deleteNoteCategory(category.getId(), category.getUserId());
-
         // 断言
         assertNull(noteCategoryMapper.selectById(category.getId()));
         verify(noteService).deleteNotesByCategoryId(category.getId(), category.getUserId());
@@ -120,8 +117,6 @@ public class OaNoteCategoryServiceImplTest extends BaseDbUnitTest {
                 NOTE_CATEGORY_NOT_EXISTS);
         verifyNoInteractions(noteService);
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造排序值为零的笔记分类。

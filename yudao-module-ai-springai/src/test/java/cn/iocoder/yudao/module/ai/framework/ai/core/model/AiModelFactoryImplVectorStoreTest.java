@@ -58,7 +58,6 @@ public class AiModelFactoryImplVectorStoreTest {
         VectorStore vectorStore2 = getOrCreateSimpleVectorStore(2L, embeddingModel2);
         vectorStore1.add(Collections.singletonList(new Document("doc-a", "a", Collections.<String, Object>emptyMap())));
         ((SimpleVectorStore) vectorStore1).save(new File(tempDir, "vector_store/simple_1_OPENAI_text-embedding-3-small.json"));
-
         // 断言：各自一个实例、一个文件
         assertNotSame(vectorStore1, vectorStore2);
         assertTrue(FileUtil.readUtf8String(new File(tempDir, "vector_store/simple_1_OPENAI_text-embedding-3-small.json"))
@@ -77,7 +76,6 @@ public class AiModelFactoryImplVectorStoreTest {
         VectorStore vectorStore1 = getOrCreateSimpleVectorStore(3L, oldEmbeddingModel);
         VectorStore vectorStore2 = getOrCreateSimpleVectorStore(3L, newEmbeddingModel);
         vectorStore2.add(Collections.singletonList(new Document("doc-b", "b", Collections.<String, Object>emptyMap())));
-
         // 断言：仍是同一个实例（避免两个实例定时整表写同一个文件），向量化切换到新的向量模型
         assertSame(vectorStore1, vectorStore2);
         verify(newEmbeddingModel).embed(any(Document.class));
@@ -96,7 +94,6 @@ public class AiModelFactoryImplVectorStoreTest {
 
         // 调用
         SimpleVectorStore vectorStore = (SimpleVectorStore) getOrCreateSimpleVectorStore(4L, embeddingModel);
-
         // 断言：重新加载已持久化的文档，另存后可以看到
         File checkFile = new File(tempDir, "check.json");
         vectorStore.save(checkFile);

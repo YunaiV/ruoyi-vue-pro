@@ -32,9 +32,10 @@ public class IotKafkaMessageBusTest {
                 new RecordTooLargeException("The message is 1100291 bytes when serialized which is larger than 1048576")));
         IotKafkaMessageBus messageBus = buildMessageBus(new KafkaProperties(), kafkaTemplate);
 
-        // 调用，并断言：永久拒绝
+        // 调用，并断言异常：永久拒绝
         IotMessageRejectedException ex = assertThrows(IotMessageRejectedException.class,
                 () -> messageBus.postConfirmed(TOPIC, "message"));
+        // 断言
         assertInstanceOf(KafkaException.class, ex.getCause());
     }
 
@@ -47,7 +48,7 @@ public class IotKafkaMessageBusTest {
         doReturn(future).when(kafkaTemplate).send(anyString(), anyString());
         IotKafkaMessageBus messageBus = buildMessageBus(new KafkaProperties(), kafkaTemplate);
 
-        // 调用，并断言：原因链中有 RecordTooLargeException，同样永久拒绝
+        // 调用，并断言异常：原因链中有 RecordTooLargeException，同样永久拒绝
         assertThrows(IotMessageRejectedException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
     }
 
@@ -59,8 +60,9 @@ public class IotKafkaMessageBusTest {
                 new TimeoutException("Topic not present in metadata after 5000 ms")));
         IotKafkaMessageBus messageBus = buildMessageBus(new KafkaProperties(), kafkaTemplate);
 
-        // 调用，并断言：按未确认抛出，不是永久拒绝
+        // 调用，并断言异常：按未确认抛出，不是永久拒绝
         RuntimeException ex = assertThrows(RuntimeException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
+        // 断言
         assertFalse(ex instanceof IotMessageRejectedException);
     }
 
@@ -72,7 +74,7 @@ public class IotKafkaMessageBusTest {
         KafkaTemplate<String, String> kafkaTemplate = mockKafkaTemplate();
         IotKafkaMessageBus messageBus = buildMessageBus(kafkaProperties, kafkaTemplate);
 
-        // 调用，并断言：不能确认发送，也不发送
+        // 调用，并断言异常：不能确认发送，也不发送
         assertThrows(IllegalStateException.class, messageBus::validateConfirmable);
         assertThrows(IllegalStateException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
         verifyNoInteractions(kafkaTemplate);

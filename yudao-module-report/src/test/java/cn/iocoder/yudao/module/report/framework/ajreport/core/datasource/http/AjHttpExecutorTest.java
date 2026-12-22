@@ -45,6 +45,8 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import cn.hutool.core.io.IoUtil;
 import com.fasterxml.jackson.core.JacksonException;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.zip.GZIPOutputStream;
 
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
@@ -113,7 +115,7 @@ public class AjHttpExecutorTest {
                 case "/gzip":
                     exchange.getResponseHeaders().add("Content-Encoding", "gzip");
                     java.io.ByteArrayOutputStream zipped = new java.io.ByteArrayOutputStream();
-                    try (java.util.zip.GZIPOutputStream gzip = new java.util.zip.GZIPOutputStream(zipped)) {
+                    try (GZIPOutputStream gzip = new GZIPOutputStream(zipped)) {
                         gzip.write("{\"zipped\":true}".getBytes(StandardCharsets.UTF_8));
                     }
                     respond(exchange, 200, "application/json", zipped.toByteArray());
@@ -236,7 +238,7 @@ public class AjHttpExecutorTest {
                 case "/gzipBig": { // 压缩后很小、解压后超过上限的 JSON
                     exchange.getResponseHeaders().add("Content-Encoding", "gzip");
                     java.io.ByteArrayOutputStream bigZipped = new java.io.ByteArrayOutputStream();
-                    try (java.util.zip.GZIPOutputStream gzip = new java.util.zip.GZIPOutputStream(bigZipped)) {
+                    try (GZIPOutputStream gzip = new GZIPOutputStream(bigZipped)) {
                         gzip.write(("{\"a\":1}" + StrUtil.repeat(' ', 4000)).getBytes(StandardCharsets.UTF_8));
                     }
                     respond(exchange, 200, "application/json", bigZipped.toByteArray());
@@ -305,8 +307,6 @@ public class AjHttpExecutorTest {
         }
         exchange.close();
     }
-
-    // ========== 正常请求 ==========
 
     @Test
     public void testGet_success() {
@@ -554,6 +554,7 @@ public class AjHttpExecutorTest {
     public void testResponse_badJson_failsWithCause() {
         // 调用，并断言异常：JSON 不完整
         ServiceException ex = assertServiceExceptionCode(() -> executor.execute(base + "/badJson", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         // RestTemplate 的信息附上 Jackson 的原因（同 Spring 5 的 nested exception）
         assertTrue(ex.getMessage().contains("Error while extracting response for type [class java.lang.Object] and content type [application/json]"),
                 ex.getMessage());
@@ -566,18 +567,18 @@ public class AjHttpExecutorTest {
         assertEquals(1024, executor.execute(base + "/exact", "GET", null, null, String.class).length());
     }
 
-    // ========== 失败 ==========
-
     @Test
     public void testNon2xx_throws() {
         // 调用，并断言异常
         // 同 Spring 5 的格式「状态码 状态描述: "响应体"」，空白被压缩；不带请求地址（Spring 6 的信息带地址）
         ServiceException ex = assertServiceExceptionCode(() -> executor.execute(base + "/status404", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(ex.getMessage().endsWith("404 Not Found: \"not found here\""), ex.getMessage());
         assertFalse(ex.getMessage().contains("127.0.0.1"), ex.getMessage());
 
         // 调用，并断言异常：500 且响应体很长，错误信息被截断
         ServiceException ex500 = assertServiceExceptionCode(() -> executor.execute(base + "/status500", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(ex500.getMessage().contains("500 Internal Server Error: \"eee"), ex500.getMessage());
         assertTrue(ex500.getMessage().length() < 400, "错误体被截断：" + ex500.getMessage().length());
     }
@@ -676,6 +677,7 @@ public class AjHttpExecutorTest {
         // 调用，并断言异常
         // Jackson 读完 {"a":1} 就停，剩余空白原本在关闭响应时才读掉：按完整响应体计算，超限报错，超限的连接关闭不复用
         assertServiceExceptionCode(() -> executor.execute(base + "/chunkedPaddedJson", "GET", null, null), AJ_HTTP_RESPONSE_TOO_LARGE);
+        // 断言
         assertNoLeasedConnection();
         assertEquals(0, connectionManager().getTotalStats().getAvailable());
         // 不超限的分块响应正常转换，连接归还连接池
@@ -689,14 +691,13 @@ public class AjHttpExecutorTest {
         // 调用，并断言异常
         // 按解压之后的大小计算
         assertServiceExceptionCode(() -> executor.execute(base + "/gzipBig", "GET", null, null), AJ_HTTP_RESPONSE_TOO_LARGE);
+        // 断言
         assertNoLeasedConnection();
         // 不超限的压缩响应正常解压、转换，连接归还连接池
         assertEquals(Collections.singletonMap("zipped", true), executor.execute(base + "/gzip", "GET", null, null));
         assertNoLeasedConnection();
         assertEquals(1, connectionManager().getTotalStats().getAvailable());
     }
-
-    // ========== 长连接保持时间 ==========
 
     @Test
     public void testKeepAliveStrategy_priorityLikeAj() {
@@ -818,6 +819,7 @@ public class AjHttpExecutorTest {
 
         // 调用，并断言异常：连接被拒绝
         ServiceException ex = assertServiceExceptionCode(() -> executor.execute("http://127.0.0.1:" + closedPort + "/x?token=secret", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         // 只取 IO 异常本身的信息，不带 RestTemplate 信息里的地址（可能有令牌）
         assertFalse(ex.getMessage().contains("secret"), ex.getMessage());
         assertFalse(ex.getMessage().contains("I/O error on GET request"), ex.getMessage());
@@ -840,6 +842,7 @@ public class AjHttpExecutorTest {
         // 调用，并断言异常
         // 同 HttpClient 4：不按状态码重试，4xx、5xx 各只请求一次
         assertServiceExceptionCode(() -> executor.execute(base + "/status404", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertEquals(1, allHits.get());
         assertServiceExceptionCode(() -> executor.execute(base + "/status500", "POST", null, "x"), AJ_DATA_SOURCE_CONNECTION_FAILED);
         assertEquals(2, allHits.get());
@@ -968,12 +971,12 @@ public class AjHttpExecutorTest {
         // 准备参数
         // 同源：直连配置的地址，不按系统代理设置走 HTTP 代理。系统 ProxySelector 指向不可达的 HTTP 代理，请求仍直达本机服务，
         // 且没有按 http/https 地址查询过它（JDK Socket 自身会按 socket:// 查询 SOCKS 代理，源的 HttpClient 4 也一样，不在此列）
-        java.util.List<String> schemes = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> schemes = new CopyOnWriteArrayList<>();
         java.net.ProxySelector original = java.net.ProxySelector.getDefault();
         java.net.ProxySelector.setDefault(new java.net.ProxySelector() {
 
             @Override
-            public java.util.List<java.net.Proxy> select(java.net.URI uri) {
+            public List<java.net.Proxy> select(java.net.URI uri) {
                 schemes.add(uri.getScheme());
                 return Collections.singletonList(new java.net.Proxy(java.net.Proxy.Type.HTTP,
                         new InetSocketAddress("127.0.0.1", 9)));
@@ -999,16 +1002,12 @@ public class AjHttpExecutorTest {
         }
     }
 
-    // ========== 域名 ==========
-
     @Test
     public void testDomain_resolvedByDefaultDns() {
         // 大小写不同的域名 LocalHost 经默认 DNS 解析后可访问
         assertEquals(echoResult("null"), executor.execute("http://LocalHost:" + port + "/echo", "GET", null, null));
         assertEquals(1, allHits.get());
     }
-
-    // ========== HTTPS：自签名证书 ==========
 
     private static final char[] STORE_PASSWORD = "aj-test-only".toCharArray();
 
@@ -1037,6 +1036,7 @@ public class AjHttpExecutorTest {
 
         // 调用，并断言异常：证书不受信任，SSL 握手失败，不重试，请求不会到达服务端
         ServiceException ex = assertServiceExceptionCode(() -> executor.execute(httpsBase + "/x", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertNotNull(ex.getMessage());
         // 断言
         assertEquals(0, hits.get());
@@ -1077,8 +1077,6 @@ public class AjHttpExecutorTest {
         return "https://127.0.0.1:" + httpsServer.getAddress().getPort();
     }
 
-    // ========== 静态方法 ==========
-
     @Test
     public void testAllowedMethodHelpers() {
         // 请求方式不区分大小写、忽略首尾空白，CONNECT、null、空串不允许，共 8 种
@@ -1093,8 +1091,6 @@ public class AjHttpExecutorTest {
         assertFalse(AjHttpExecutor.isAllowedMethod(""));
         assertEquals(8, AjHttpExecutor.allowedMethods().size());
     }
-
-    // ========== 取数：参数替换、结果解析 ==========
 
     private static Map<String, Object> ctx(Object... keyValues) {
         Map<String, Object> map = new LinkedHashMap<>();

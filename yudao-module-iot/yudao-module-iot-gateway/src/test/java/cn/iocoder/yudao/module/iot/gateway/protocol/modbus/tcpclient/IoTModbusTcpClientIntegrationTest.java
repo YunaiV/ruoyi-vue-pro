@@ -1,6 +1,10 @@
 package cn.iocoder.yudao.module.iot.gateway.protocol.modbus.tcpclient;
 
-import com.ghgande.j2mod.modbus.procimg.*;
+import com.ghgande.j2mod.modbus.procimg.SimpleDigitalIn;
+import com.ghgande.j2mod.modbus.procimg.SimpleDigitalOut;
+import com.ghgande.j2mod.modbus.procimg.SimpleInputRegister;
+import com.ghgande.j2mod.modbus.procimg.SimpleProcessImage;
+import com.ghgande.j2mod.modbus.procimg.SimpleRegister;
 import com.ghgande.j2mod.modbus.slave.ModbusSlave;
 import com.ghgande.j2mod.modbus.slave.ModbusSlaveFactory;
 import lombok.extern.slf4j.Slf4j;
@@ -81,7 +85,7 @@ public class IoTModbusTcpClientIntegrationTest {
         // 3.2 启动从站
         slave.open();
 
-        log.info("[testStartSlaveSimulator][Modbus TCP 从站模拟器已启动, 端口: {}, 从站地址: {}]", PORT, SLAVE_ID);
+        log.info("[testStartSlaveSimulator][Modbus TCP 从站模拟器已启动, 端口({}), 从站地址({})]", PORT, SLAVE_ID);
         log.info("[testStartSlaveSimulator][可用寄存器: 线圈(01/05) 0-9, 离散输入(02) 0-9, " +
                 "保持寄存器(03/06/16) 0-19, 输入寄存器(04) 0-19]");
 

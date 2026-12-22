@@ -91,8 +91,6 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         return new AiKnowledgeDocumentParseRespBO.Image().setBytes(pngBytes).setMimeType("image/png").setSort(sort).setPageNo(sort);
     }
 
-    // ========== saveImages ==========
-
     @Test
     public void testSaveImages_success() {
         AiKnowledgeDocumentParseRespBO.Image first = parsed(2).setCaption("图 5 合格证列表").setFigureNo("图 5")
@@ -215,8 +213,6 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, imageService.getKnowledgeDocumentImageCountByDocumentId(DOCUMENT_ID));
     }
 
-    // ========== buildImageChunks / OCR ==========
-
     @Test
     public void testBuildImageChunks_captionOnly_whenOcrDisabled() {
         List<AiKnowledgeDocumentImageDO> images = imageService.saveKnowledgeDocumentImageList(knowledge(), document(), Arrays.asList(
@@ -323,8 +319,6 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiKnowledgeDocumentImageServiceImpl.IMAGE_CHUNK_MAX_LENGTH,
                 AiKnowledgeDocumentImageServiceImpl.buildChunkContent(new AiKnowledgeDocumentImageDO().setOcrText(longOcr)).length());
     }
-
-    // ========== 关联、删除、查询 ==========
 
     @Test
     public void testBindAndClearChunk() {

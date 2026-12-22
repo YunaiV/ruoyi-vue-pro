@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.service.model;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
@@ -45,6 +46,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -84,7 +86,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     public void before() {
         // 事务：单元测试中直接执行
         lenient().doAnswer(invocation -> {
-            invocation.<java.util.function.Consumer<TransactionStatus>>getArgument(0).accept(null);
+            invocation.<Consumer<TransactionStatus>>getArgument(0).accept(null);
             return null;
         }).when(transactionTemplate).executeWithoutResult(any());
     }
@@ -122,6 +124,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：阿里巴巴的思考参数只认 enable_thinking、thinking_budget
         ServiceException ex = assertThrows(ServiceException.class, () -> modelProviderService.updateModelProvider(
                 buildSaveReqVO(PROVIDER_ID).setPlatform(AiPlatformEnum.ALIBABA.getPlatform())));
+        // 断言
         assertEquals(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE.getCode(), ex.getCode());
         assertTrue(ex.getMessage().contains("gpt-5"), ex.getMessage());
         // 断言：供应商与模型都没有更新
@@ -680,7 +683,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         return reqVO;
     }
 
-    private static void assertErrorCode(org.junit.jupiter.api.function.Executable executable, cn.iocoder.yudao.framework.common.exception.ErrorCode errorCode) {
+    private static void assertErrorCode(org.junit.jupiter.api.function.Executable executable, ErrorCode errorCode) {
         ServiceException ex = assertThrows(ServiceException.class, executable);
         assertEquals(errorCode.getCode(), ex.getCode());
     }

@@ -144,8 +144,6 @@ public class IotDeviceMessageUtilsTest {
         assertEquals(25.5, result); // 应该返回直接标识符的值
     }
 
-    // ========== extractEventValue 测试 ==========
-
     @Test
     public void testExtractEventValue_scalar() {
         // 标量事件值：{identifier: "gzzt", value: "normal"}
@@ -226,8 +224,6 @@ public class IotDeviceMessageUtilsTest {
         assertEquals("gzzt", IotDeviceMessageUtils.getIdentifier(message));
     }
 
-    // ========== notContainsIdentifier 测试 ==========
-
     /**
      * 测试 notContainsIdentifier 与 containsIdentifier 的互补性
      * **Property 2: notContainsIdentifier 与 containsIdentifier 互补性**
@@ -243,9 +239,10 @@ public class IotDeviceMessageUtilsTest {
         message.setParams(params);
         String identifier = "temperature";
 
-        // 调用 & 断言：验证互补性
+        // 调用：& 断言：验证互补性
         boolean containsResult = IotDeviceMessageUtils.containsIdentifier(message, identifier);
         boolean notContainsResult = IotDeviceMessageUtils.notContainsIdentifier(message, identifier);
+        // 断言
         assertTrue(containsResult);
         assertFalse(notContainsResult);
         assertEquals(!containsResult, notContainsResult);
@@ -266,9 +263,10 @@ public class IotDeviceMessageUtilsTest {
         message.setParams(params);
         String identifier = "humidity";
 
-        // 调用 & 断言：验证互补性
+        // 调用：& 断言：验证互补性
         boolean containsResult = IotDeviceMessageUtils.containsIdentifier(message, identifier);
         boolean notContainsResult = IotDeviceMessageUtils.notContainsIdentifier(message, identifier);
+        // 断言
         assertFalse(containsResult);
         assertTrue(notContainsResult);
         assertEquals(!containsResult, notContainsResult);
@@ -286,15 +284,14 @@ public class IotDeviceMessageUtilsTest {
         message.setParams(null);
         String identifier = "temperature";
 
-        // 调用 & 断言：验证互补性
+        // 调用：& 断言：验证互补性
         boolean containsResult = IotDeviceMessageUtils.containsIdentifier(message, identifier);
         boolean notContainsResult = IotDeviceMessageUtils.notContainsIdentifier(message, identifier);
+        // 断言
         assertFalse(containsResult);
         assertTrue(notContainsResult);
         assertEquals(!containsResult, notContainsResult);
     }
-
-    // ========== getPropertyIdentifiers 测试 ==========
 
     @Test
     public void testGetPropertyIdentifiers_flatStructure() {

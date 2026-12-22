@@ -228,8 +228,6 @@ public class SpeechMockServer implements AutoCloseable {
         return new String(line.toByteArray(), StandardCharsets.ISO_8859_1);
     }
 
-    // ========== 响应 ==========
-
     /**
      * 写完整响应
      *
@@ -312,8 +310,6 @@ public class SpeechMockServer implements AutoCloseable {
         chunks.add(Arrays.copyOfRange(data, start, data.length));
         return chunks;
     }
-
-    // ========== 音频样本 ==========
 
     /**
      * 最小的 mp3 样本：MPEG 帧同步头 + 填充

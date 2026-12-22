@@ -8,7 +8,11 @@ import org.apache.iotdb.rpc.TSStatusCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.UncategorizedSQLException;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,8 +22,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author 芋道源码
  */
 public class IoTDBUtilsTest {
-
-    // ========== isTableNotExists ==========
 
     @Test
     public void testIsTableNotExists_statusCode() {
@@ -64,8 +66,6 @@ public class IoTDBUtilsTest {
         assertFalse(IoTDBUtils.isTableNotExists(a));
     }
 
-    // ========== validateTimestampPrecision ==========
-
     @Test
     public void testValidateTimestampPrecision_success() {
         List<Map<String, Object>> variables = Arrays.asList(
@@ -84,8 +84,6 @@ public class IoTDBUtilsTest {
                 Collections.singletonList(row("Variable", "ClusterName", "Value", "defaultCluster"))));
         assertThrows(IllegalStateException.class, () -> IoTDBUtils.validateTimestampPrecision(Collections.emptyList()));
     }
-
-    // ========== validateDataNodes ==========
 
     @Test
     public void testValidateDataNodes_success() {
@@ -111,8 +109,6 @@ public class IoTDBUtilsTest {
                 Collections.singletonList(row("Status", "Running"))));
     }
 
-    // ========== validatePartialInsertDisabled ==========
-
     @Test
     public void testValidatePartialInsertDisabled_success() {
         List<Map<String, Object>> configurations = Arrays.asList(
@@ -132,8 +128,6 @@ public class IoTDBUtilsTest {
         assertThrows(IllegalStateException.class, () -> IoTDBUtils.validatePartialInsertDisabled(1,
                 Collections.singletonList(row("name", "enable_partial_insert"))));
     }
-
-    // ========== getIgnoreCase ==========
 
     @Test
     public void testGetIgnoreCase() {

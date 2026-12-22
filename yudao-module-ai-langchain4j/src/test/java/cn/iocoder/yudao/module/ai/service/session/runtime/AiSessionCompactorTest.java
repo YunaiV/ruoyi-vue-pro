@@ -112,8 +112,6 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
                 .thenAnswer(invocation -> new AiRequestLogCreateReqDTO());
     }
 
-    // ========== 覆盖范围 ==========
-
     @Test
     public void testPlan_keepLatestTurnWithAnsweredAsk() {
         // 准备参数：保留的近期原文只够一轮；最近一轮是已回答、待续接的提问
@@ -159,8 +157,6 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableList.of(1L, 2L), getIds(view.getMessages()));
     }
 
-    // ========== 摘要输入 ==========
-
     @Test
     public void testCompact_summaryInputExcludeToolRaw() {
         // 准备参数：第一轮带普通工具调用（展示用的入参、结果）与已允许并执行的确认（仅服务端使用的原始入参、结果）
@@ -200,8 +196,6 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals(2L, AiSessionUtils.getCompaction(summary.getParts()).getCoveredThroughMessageId());
     }
 
-    // ========== 连续压缩 ==========
-
     @Test
     public void testCompact_twiceThenContinueAsk() {
         // 准备参数：四轮对话，最后一轮带附件、提问已回答待续接；每次只保留最近一轮
@@ -224,6 +218,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
 
         // 调用：重读视图，只剩最近一轮，没有可整理的前缀，第二次不推进
         AiSessionCompactor.View reloaded = sessionCompactor.reloadView(view);
+        // 断言
         assertEquals(ImmutableList.of(5L, 6L), getIds(reloaded.getMessages()));
         assertNull(sessionCompactor.plan(reloaded));
 
@@ -233,6 +228,8 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         addMessage(9L, AiSessionMessageRoleEnum.ASSISTANT, "第四答");
         mockSummaryModel("摘要二");
         AiSessionCompactor.View third = sessionCompactor.loadView(SESSION_ID, ASSISTANT_MESSAGE_ID, buildModel(), null, 0);
+
+        // 调用
         AiSessionMessageDO second = compact(third, sessionCompactor.plan(third));
         // 断言：基于第一次的摘要，边界前进到附件那一轮的末尾（含续接的回复）
         assertEquals(first.getId(), AiSessionUtils.getCompaction(second.getParts()).getBaseSummaryMessageId());
@@ -305,8 +302,6 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         // 断言：没有回放时不计输出项，上一轮同一模型的输出项也不计
         assertEquals(view.getTokens(), view.setResponsesReplayModelId(null).getTokens());
     }
-
-    // ========== 测试数据 ==========
 
     private AiSessionMessageDO compact(AiSessionCompactor.View view, AiSessionCompactor.Plan plan) {
         assertNotNull(plan);

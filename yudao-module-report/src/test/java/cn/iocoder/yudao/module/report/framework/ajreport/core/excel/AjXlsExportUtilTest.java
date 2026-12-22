@@ -3,7 +3,20 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.FormulaError;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.PrintSetup;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.VerticalAlignment;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.util.Units;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
@@ -114,7 +127,7 @@ public class AjXlsExportUtilTest {
             // 合并区域：A1:C1、A5:A6（被覆盖的单元格不产生合并）
             List<String> merged = sheet.getMergedRegions().stream().map(CellRangeAddress::formatAsString)
                     .sorted().collect(Collectors.toList());
-            assertEquals(java.util.Arrays.asList("A1:C1", "A5:A6"), merged);
+            assertEquals(Arrays.asList("A1:C1", "A5:A6"), merged);
 
             // 行列数：最后一行 7（第 8 行），第 1 行有 3 个单元格
             assertEquals(7, sheet.getLastRowNum());
@@ -514,7 +527,7 @@ public class AjXlsExportUtilTest {
         assertEquals(-1, AjXlsExportUtil.parseColor(null));
     }
 
-    // ========== 上游跟进：图片、页面设置 ==========
+    // 上游跟进：图片、页面设置
 
     /**
      * @return 指定大小的 PNG 图片内容
@@ -719,7 +732,7 @@ public class AjXlsExportUtilTest {
         }
     }
 
-    // ========== 上游 I9AKF7：流式写出 ==========
+    // 上游 I9AKF7：流式写出
 
     private static XSSFWorkbook streamingRoundTrip(List<JSONObject> sheets) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();

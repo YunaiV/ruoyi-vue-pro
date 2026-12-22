@@ -71,8 +71,6 @@ public class AiHarnessToolInterceptorTest {
         assertEquals(ToolResultState.DENIED, result.getState());
     }
 
-    // ========== 测试数据 ==========
-
     private static AiHarnessToolInterceptor buildInterceptor(AgentTool... platformTools) {
         List<AgentTool> tools = Arrays.asList(platformTools);
         return new AiHarnessToolInterceptor(tools, Collections.<AiHarnessNativeTool>emptyList(), null,

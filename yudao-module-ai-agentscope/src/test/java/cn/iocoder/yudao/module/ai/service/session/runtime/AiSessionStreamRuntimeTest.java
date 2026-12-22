@@ -336,8 +336,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertTrue(getText(getLastToolResult(requests.get(0)).getOutput()).contains("拒绝"));
     }
 
-    // ========== 固定占用估算 ==========
-
     @Test
     public void testGetPromptOverheadChars_deferredToolsNotCounted() {
         // 准备参数：阈值以上的大量 MCP 工具，入参结构都很大，全部延迟加载；另有一个直接可见的工具，启用 todo_write 与 tool_search
@@ -367,8 +365,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 断言
         assertTrue(allChars > 200L * 20000, String.valueOf(allChars));
     }
-
-    // ========== 失败提示 ==========
 
     @Test
     public void testHandleTask_continuationImageUrlNotSupported() {
@@ -461,8 +457,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertTrue(error.startsWith("思考配置不正确") && error.contains("store"), error);
     }
 
-    // ========== 停止 ==========
-
     @Test
     public void testRunContextCancel_interruptToolThreads() throws Exception {
         // 准备参数：worker 线程之外的工具线程（AgentScope 在 Reactor 线程执行工具）登记后阻塞等待
@@ -488,7 +482,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         // 调用
         context.cancel("已停止");
-
         // 断言：停止时一并中断工具线程
         assertTrue(interrupted.await(5, TimeUnit.SECONDS));
         toolThread.join(5_000);
@@ -504,12 +497,9 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         // 调用
         context.setToolThreads(toolThreads);
-
         // 断言：之后登记的工具不再执行
         assertThrows(CancellationException.class, toolThreads::enter);
     }
-
-    // ========== 排队中的任务 ==========
 
     @Test
     public void testFailLostMessage_taskQueued() {
@@ -624,8 +614,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         }
         return records;
     }
-
-    // ========== 测试数据 ==========
 
     /**
      * 会话、Agent、模型：假模型记录请求，回复一段正文

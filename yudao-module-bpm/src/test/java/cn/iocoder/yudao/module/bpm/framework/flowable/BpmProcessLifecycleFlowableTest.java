@@ -79,8 +79,6 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
         deploymentIds.forEach(id -> repositoryService.deleteDeployment(id, true));
     }
 
-    // ========== 任务创建后的自动处理 ==========
-
     @Test
     public void testProcessTaskCreated_assignEmptyApprove() {
         // 准备参数：人工审批，计算不到审批人时自动通过
@@ -113,8 +111,6 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
         verify(messageService, never()).sendMessageWhenTaskAssigned(any());
     }
 
-    // ========== 任务分配后的自动处理 ==========
-
     @Test
     public void testProcessTaskAssigned_startUserNodeAutoApprove() {
         // 准备参数
@@ -142,7 +138,7 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
                 BpmReasonEnum.ASSIGN_START_USER_APPROVE_WHEN_SKIP.getReason());
         assertProcessInstanceStatus(processInstanceId, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
 
-        // 调用 + 断言：发起人 2 ≠ 审批人 1，正常待审批并发送待办通知
+        // 调用，并断言：发起人 2 ≠ 审批人 1，正常待审批并发送待办通知
         String otherProcessInstanceId = startProcessInstance("startUserSkip", 2L);
         Task task = getRunningTask(otherProcessInstanceId);
         assertEquals("1", task.getAssignee());
@@ -183,8 +179,6 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
         assertProcessInstanceStatus(processInstanceId, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
     }
 
-    // ========== 子流程发起 ==========
-
     @Test
     public void testCallActivity_startUserAndTitle() {
         // 准备参数：开启自定义标题
@@ -210,8 +204,6 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
         assertEquals("task", childTask.getTaskDefinitionKey());
         assertEquals("子流程审批", childTask.getName());
     }
-
-    // ========== 私有方法 ==========
 
     private void deploy(String resource) {
         deploymentIds.add(repositoryService.createDeployment().addClasspathResource(resource).deploy().getId());

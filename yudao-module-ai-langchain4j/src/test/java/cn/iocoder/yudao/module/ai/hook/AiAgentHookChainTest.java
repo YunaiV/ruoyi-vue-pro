@@ -174,10 +174,11 @@ public class AiAgentHookChainTest {
             }
         });
 
-        // 调用，并断言：工具的异常原样抛出，不调用 afterTool
+        // 调用，并断言异常：工具的异常原样抛出，不调用 afterTool
         assertThrows(IllegalStateException.class, () -> buildChain(hooks).aroundTool("test_tool", "{}", input -> {
             throw new IllegalStateException("连接超时");
         }));
+        // 断言
         assertEquals(0, afterToolCalls.get());
     }
 

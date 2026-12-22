@@ -229,8 +229,6 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
                 AiSessionStreamContractScenario.toPrettyString(normalized));
     }
 
-    // ========== 引擎适配：工具、假模型、请求规整 ==========
-
     private List<AiToolProvider> buildToolProviders(AiSessionStreamContractScenario scenario, Actual actual) {
         List<AiToolProvider> providers = new ArrayList<>();
         if (CollUtil.isNotEmpty(scenario.getTools())) {
@@ -374,8 +372,6 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
         Collections.sort(names);
         return names;
     }
-
-    // ========== 结果采集：与引擎无关 ==========
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void collectEvents(Actual actual) {

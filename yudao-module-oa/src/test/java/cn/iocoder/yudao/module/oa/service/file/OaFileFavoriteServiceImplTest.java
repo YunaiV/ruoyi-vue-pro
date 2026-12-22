@@ -113,8 +113,6 @@ public class OaFileFavoriteServiceImplTest extends BaseDbUnitTest {
         assertNotNull(fileFavoriteMapper.selectById(retained.getId()));
     }
 
-    // ========== 随机对象 ==========
-
     /**
      * 构造文件收藏关系。
      *

@@ -187,8 +187,6 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         verify(deviceGroupService).validateDeviceGroupList(reqVO.getGroupIds());
     }
 
-    // ========== 设备状态：条件更新 ==========
-
     @Test
     public void testUpdateDeviceState_firstOnline() {
         // mock 数据：未激活
@@ -315,8 +313,6 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(T0.plusMinutes(5), deviceMapper.selectById(device.getId()).getOfflineTime());
     }
 
-    // ========== 设备状态：状态事务 ==========
-
     @Test
     public void testHandleStateUpdate_commit() {
         // mock 数据：已离线
@@ -397,6 +393,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：显式失败，而不是静默回滚
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> deviceMessageService.handleUpstreamDeviceMessage(message, device));
+        // 断言
         assertEquals("状态事务已被标记回滚", ex.getMessage());
         // 断言：状态已回滚
         assertEquals(IotDeviceStateEnum.OFFLINE.getState(), deviceMapper.selectById(device.getId()).getState());
@@ -420,6 +417,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：显式失败
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> deviceMessageService.handleUpstreamDeviceMessage(message, gateway));
+        // 断言
         assertEquals("状态事务已被标记回滚", ex.getMessage());
         // 断言：网关状态已回滚，不联动子设备
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
@@ -474,13 +472,11 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：规则访问数据失败
         doThrow(new QueryTimeoutException("rule data access failed")).when(dataRuleService).executeDataRule(any());
 
-        // 调用
+        // 调用，并断言异常
         assertThrows(QueryTimeoutException.class, () -> deviceMessageService.handleUpstreamDeviceMessage(message, device));
         // 断言：回滚后，缓存没有被清理（与数据库一致）
         assertNotNull(getDeviceCache().get(device.getId()));
     }
-
-    // ========== 设备状态：网关下线联动子设备 ==========
 
     @Test
     public void testHandleStateUpdate_gatewayOffline() {
@@ -551,7 +547,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：网关的规则访问数据失败
         doThrow(new QueryTimeoutException("rule data access failed")).when(sceneRuleService).executeSceneRuleByDevice(any());
 
-        // 调用
+        // 调用，并断言异常
         assertThrows(QueryTimeoutException.class, () -> deviceMessageService.handleUpstreamDeviceMessage(message, gateway));
         // 断言：网关状态回滚，不联动子设备
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
@@ -593,8 +589,6 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(subDevice.getId()).getState());
     }
 
-    // ========== 设备状态：规则匹配的数据访问异常 ==========
-
     @Test
     public void testHandleStateUpdate_triggerMatchDataAccessExceptionRollback() {
         // mock 数据：网关在线；子设备在线
@@ -619,6 +613,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(subDevice.getId()).getState());
         verify(deviceMessageProducer, never()).sendDeviceMessage(any());
+
         // 调用：非事务内，与原逻辑一致，按不匹配处理
         assertFalse(sceneRuleMatcherManager.isMatched(message, trigger));
     }
@@ -647,6 +642,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(subDevice.getId()).getState());
         verify(deviceMessageProducer, never()).sendDeviceMessage(any());
+
         // 调用：非事务内，与原逻辑一致，按不匹配处理
         assertFalse(sceneRuleMatcherManager.isConditionMatched(message, condition));
     }
@@ -673,8 +669,6 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
                         && String.valueOf(IotDeviceStateEnum.OFFLINE.getState()).equals(IotDeviceMessageUtils.getIdentifier(subMessage))
                         && subMessage.getReportTime() != null));
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 模拟 Local 总线：发布的消息，在发布线程上同步处理；订阅者的异常被吞掉（与 IotLocalMessageBus 一致）

@@ -50,8 +50,6 @@ public class AjScriptExecutorTest {
         assertEquals(AJ_SCRIPT_EXECUTE_ERROR.getCode(), ex.getCode());
     }
 
-    // ========== JS 数据转换 ==========
-
     @Test
     public void testTransformJs_returnInputList() {
         // 准备参数
@@ -295,8 +293,6 @@ public class AjScriptExecutorTest {
         assertEquals("org.openjdk.nashorn.api.scripting.NashornScriptEngine", engine.getClass().getName());
     }
 
-    // ========== JS 参数校验 ==========
-
     @Test
     public void testValidateParam_fullParamObject() {
         // 准备参数
@@ -348,8 +344,6 @@ public class AjScriptExecutorTest {
         // 没有 verification 函数
         assertScriptError(() -> executor.validateParam("var a = 1;", verificationParam("")));
     }
-
-    // ========== Groovy ==========
 
     /**
      * 前端新建脚本的模板：新接口 AjGroovyHandler、Fastjson2 的 JSONObject
@@ -523,12 +517,11 @@ public class AjScriptExecutorTest {
 
         // 调用，并断言异常：入参不是 JSON 对象
         assertThrows(IllegalArgumentException.class, () -> AjScriptExecutor.toRows("x"));
+        // 断言
         // brief 取最内层异常信息并去掉换行，无信息时取异常类名
         assertEquals("inner msg", AjScriptExecutor.brief(new RuntimeException("outer", new IllegalStateException("inner\n msg"))));
         assertEquals("IllegalStateException", AjScriptExecutor.brief(new IllegalStateException()));
     }
-
-    // ========== 前置处理 ==========
 
     private static Map<String, Object> params(Object... kv) {
         Map<String, Object> map = new LinkedHashMap<>();
@@ -617,6 +610,7 @@ public class AjScriptExecutorTest {
         // 调用，并断言异常：对象、嵌套数组不是简单值
         ServiceException ex = assertThrows(ServiceException.class, () -> executor.transformParams(false,
                 "function dataTransform(data) { data[0].o = {a: 1}; return data; }", params()));
+        // 断言
         assertEquals(AJ_SCRIPT_EXECUTE_ERROR.getCode(), ex.getCode());
         assertTrue(ex.getMessage().contains("o"));
         assertThrows(ServiceException.class, () -> executor.transformParams(false,

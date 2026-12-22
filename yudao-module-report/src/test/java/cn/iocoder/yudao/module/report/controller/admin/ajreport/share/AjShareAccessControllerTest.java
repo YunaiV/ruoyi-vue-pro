@@ -152,8 +152,6 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         contexts.forEach(GenericWebApplicationContext::close);
     }
 
-    // ========== 接口方法 ==========
-
     @Test
     public void testDocument_invalidToken_rejectedBeforeContent() {
         // 令牌无效、过期，或分享已撤销、已过期：统一“链接已失效”，不查内容、不取数、不写文件
@@ -167,7 +165,6 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         assertServiceException(() -> controller.getDocument("bad-token"), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.previewDocument("bad-token", exportReq()), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.printDocument("bad-token", exportReq(), response), AJ_SHARE_LINK_INVALID);
-
         // 断言：没有查内容，也没有写文件
         verify(shareAccessService, never()).validateDocumentAccess(any());
         verify(shareAccessService, never()).validateAccess(any(), any());
@@ -187,7 +184,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
 
         // 调用
         controller.exportDocument("good-token", exportReq(), response);
-
+        // 断言
         // 报表编号、类型只取自校验令牌时确认的报表（请求体没有、也不接受报表编码和类型）；在分享所属的租户下执行
         verify(documentService).exportDocumentForShare(EXCEL_ID, "excel", "{\"sales\":{\"year\":\"2026\"}}", "excel");
         assertEquals(Collections.singletonList(SHARE_TENANT_ID), tenantIdsInGate);
@@ -222,8 +219,6 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         assertNull(controller.getDocument("good-token").getData());
         assertEquals(Arrays.asList(SHARE_TENANT_ID, SHARE_TENANT_ID, SHARE_TENANT_ID), tenantIdsInGate);
     }
-
-    // ========== HTTP：宿主过滤链 ==========
 
     @Test
     public void testHttp_anonymousOnlyShareAccess() throws Exception {
@@ -381,7 +376,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         verify(shareAccessService, times(1)).getDashboardDataPage(any(), any());
     }
 
-    // ========== 数据报表的统一路由：GET /document、POST /document-preview、/document-export、/document-print ==========
+    // 数据报表的统一路由：GET /document、POST /document-preview、/document-export、/document-print
 
     @Test
     public void testDocument_typeAndIdFromValidatedRow() throws Exception {
@@ -426,8 +421,11 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         assertArrayEquals(new byte[]{6}, exportResponse.getContentAsByteArray());
         assertEquals("attachment;filename=" + HttpUtils.encodeUtf8("doc.docx"), exportResponse.getHeader("Content-Disposition"));
         verify(documentService).exportDocumentForShare(WORD_ID, "word", null, null);
+
+        // 调用
         // PDF：预览只有名称、类型和服务层组装的公开快照
         AjShareDocumentRespVO pdfPreview = controller.previewDocument("pdf-token", null).getData();
+        // 断言
         assertEquals(AjShareDocumentRespVO.class, pdfPreview.getClass());
         assertEquals("发票套打", pdfPreview.getReportName());
         assertEquals("pdf", pdfPreview.getReportType());
@@ -458,7 +456,6 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         assertServiceException(() -> controller.previewDocument("print-token", exportReq()), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.exportDocument("print-token", exportReq(), response), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.printDocument("print-token", null, response), AJ_SHARE_LINK_INVALID);
-
         // 断言：不会退而求其次按别的类型放行；没有查内容、没有取数、没有写文件
         verify(shareAccessService, times(4)).validateDocumentAccess("print-token");
         verify(shareAccessService, never()).validateAccess(any(), any());
@@ -559,7 +556,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         verify(documentService).exportDocumentForShare(EXCEL_ID, "excel", "{}", "pdf");
     }
 
-    // ========== 打印模板：GET /print、POST /print-data ==========
+    // 打印模板：GET /print、POST /print-data
 
     @Test
     public void testPrint_tokenNotPrintType_rejected() {
@@ -672,8 +669,6 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         assertTrue(tooLong.getString("msg").contains("查询参数长度不能超过 8192"), tooLong.toJSONString());
         verify(printService, times(1)).getPrintDataForShare(any(), any());
     }
-
-    // ========== 辅助 ==========
 
     private static AjSharePrintReqVO printReq() {
         AjSharePrintReqVO reqVO = new AjSharePrintReqVO();

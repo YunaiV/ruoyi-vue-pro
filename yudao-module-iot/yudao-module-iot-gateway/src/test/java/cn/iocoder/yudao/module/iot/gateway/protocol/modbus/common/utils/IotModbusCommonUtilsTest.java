@@ -32,7 +32,7 @@ public class IotModbusCommonUtilsTest {
         IotModbusFrame frame = new IotModbusFrame().setSlaveId(1).setFunctionCode(3)
                 .setPdu(new byte[]{0x02}).setExceptionCode(2);
 
-        // 调用 + 断言：还原 0x80 异常位
+        // 调用，并断言：还原 0x80 异常位
         assertArrayEquals(HexUtil.decodeHex("8302"), IotModbusCommonUtils.buildResponsePdu(frame));
     }
 
@@ -42,7 +42,7 @@ public class IotModbusCommonUtilsTest {
         IotModbusFrame frame = new IotModbusFrame().setSlaveId(1).setFunctionCode(3)
                 .setPdu(HexUtil.decodeHex("0400FA0258"));
 
-        // 调用 + 断言
+        // 调用，并断言
         assertArrayEquals(HexUtil.decodeHex("030400FA0258"), IotModbusCommonUtils.buildResponsePdu(frame));
     }
 
@@ -78,8 +78,6 @@ public class IotModbusCommonUtilsTest {
         // 正常响应：没有设备错误
         assertNull(IotModbusCommonUtils.getRawResponseError(HexUtil.decodeHex("030400FA0258")));
     }
-
-    // ========== 寄存器位 ==========
 
     @Test
     public void testConvertToPropertyValue_bitPoint() {
@@ -119,7 +117,7 @@ public class IotModbusCommonUtilsTest {
         IotModbusPointRespDTO negativeBitIndexPoint = randomBitPoint(-1);
         IotModbusPointRespDTO nullBitIndexPoint = randomBitPoint(null);
 
-        // 调用 + 断言
+        // 调用，并断言
         for (IotModbusPointRespDTO point : Arrays.asList(coilPoint, twoRegistersPoint, nullRegisterCountPoint,
                 tooLargeBitIndexPoint, negativeBitIndexPoint, nullBitIndexPoint)) {
             assertFalse(IotModbusCommonUtils.isBitPoint(point));
@@ -164,7 +162,7 @@ public class IotModbusCommonUtilsTest {
         // 准备参数：未配置位索引的 BOOLEAN 点位
         IotModbusPointRespDTO point = randomBitPoint(null);
 
-        // 调用 + 断言：保持原逻辑，先除以缩放因子再取整
+        // 调用，并断言：保持原逻辑，先除以缩放因子再取整
         point.setScale(BigDecimal.ONE);
         assertArrayEquals(new int[]{1}, IotModbusCommonUtils.convertToRawValues(1, point));
         assertArrayEquals(new int[]{0}, IotModbusCommonUtils.convertToRawValues(0.1, point));
@@ -183,6 +181,8 @@ public class IotModbusCommonUtilsTest {
         assertArrayEquals(new int[]{1}, IotModbusCommonUtils.convertToRawValues("TRUE", point));
         assertArrayEquals(new int[]{0}, IotModbusCommonUtils.convertToRawValues(" false ", point));
         assertArrayEquals(new int[]{1}, IotModbusCommonUtils.convertToRawValues(1, point));
+
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("on", point));
     }
 
@@ -216,7 +216,7 @@ public class IotModbusCommonUtilsTest {
         // 准备参数：FLOAT（ABCD）
         IotModbusPointRespDTO point = newPoint(FC_READ_HOLDING_REGISTERS, IotModbusRawDataTypeEnum.FLOAT, 2);
 
-        // 调用 + 断言：保留小数，1.25 => 0x3FA00000（之前会被四舍五入为 1）
+        // 调用，并断言：保留小数，1.25 => 0x3FA00000（之前会被四舍五入为 1）
         assertArrayEquals(new int[]{0x3FA0, 0x0000}, IotModbusCommonUtils.convertToRawValues(1.25, point));
         // 缩放：0.25 ÷ 0.2 = 1.25
         point.setScale(new BigDecimal("0.2"));
@@ -250,6 +250,8 @@ public class IotModbusCommonUtilsTest {
 
         // 调用 + 断言：失败，不按整数猜测
         point.setRawDataType(null);
+
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues(1, point));
         point.setRawDataType("UNKNOWN");
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues(1, point));
@@ -260,7 +262,7 @@ public class IotModbusCommonUtilsTest {
         // 准备参数：BOOLEAN 寄存器点位（未配置位索引）
         IotModbusPointRespDTO point = newPoint(FC_READ_HOLDING_REGISTERS, IotModbusRawDataTypeEnum.BOOLEAN, 1);
 
-        // 调用 + 断言：非 0 即 1，不因 intValue 只取低 32 位而变成 0
+        // 调用，并断言：非 0 即 1，不因 intValue 只取低 32 位而变成 0
         assertArrayEquals(new int[]{1}, IotModbusCommonUtils.convertToRawValues(4294967296L, point));
         assertArrayEquals(new int[]{1}, IotModbusCommonUtils.convertToRawValues(-2, point));
         assertArrayEquals(new int[]{1}, IotModbusCommonUtils.convertToRawValues("1e1000000000", point));
@@ -272,9 +274,10 @@ public class IotModbusCommonUtilsTest {
         // 准备参数：INT16
         IotModbusPointRespDTO point = newPoint(FC_READ_HOLDING_REGISTERS, IotModbusRawDataTypeEnum.INT16, 1);
 
-        // 调用 + 断言：极大的科学计数法直接超限，极小的四舍五入为 0（都不分配巨大的 BigInteger）
+        // 调用，并断言异常：极大的科学计数法直接超限，极小的四舍五入为 0（都不分配巨大的 BigInteger）
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("1e1000000000", point));
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("-1e1000000000", point));
+        // 断言
         assertArrayEquals(new int[]{0}, IotModbusCommonUtils.convertToRawValues("1e-1000000000", point));
     }
 
@@ -288,6 +291,8 @@ public class IotModbusCommonUtilsTest {
         assertArrayEquals(new int[]{0x7F7F, 0xFFFF}, IotModbusCommonUtils.convertToRawValues("3.4028235E38", point));
         assertArrayEquals(new int[]{0xFF7F, 0xFFFF}, IotModbusCommonUtils.convertToRawValues(-Float.MAX_VALUE, point));
         assertArrayEquals(new int[]{0x0000, 0x0000}, IotModbusCommonUtils.convertToRawValues(0, point));
+
+        // 调用，并断言异常
         // 上溢（Infinity）、下溢（非零值变成 0）失败
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("3.5e38", point));
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues(1e-50, point));
@@ -311,6 +316,8 @@ public class IotModbusCommonUtilsTest {
                 IotModbusCommonUtils.convertToRawValues("0.30000000000000004", scaled));
         // 边界：Double.MAX_VALUE 合法；上溢、下溢失败
         IotModbusCommonUtils.convertToRawValues(Double.MAX_VALUE, point);
+
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("1e309", point));
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("1e-400", point));
     }
@@ -331,7 +338,8 @@ public class IotModbusCommonUtilsTest {
 
         // 调用 + 断言：名称、轮询间隔、缩放因子的写法不同不影响
         assertTrue(IotModbusCommonUtils.isSameWriteTarget(point, same));
-        // 调用 + 断言：点位已禁用 / 删除、地址或类型变化
+
+        // 调用，并断言：点位已禁用 / 删除、地址或类型变化
         assertFalse(IotModbusCommonUtils.isSameWriteTarget(point, null));
         same.setRegisterAddress(0x11);
         assertFalse(IotModbusCommonUtils.isSameWriteTarget(point, same));

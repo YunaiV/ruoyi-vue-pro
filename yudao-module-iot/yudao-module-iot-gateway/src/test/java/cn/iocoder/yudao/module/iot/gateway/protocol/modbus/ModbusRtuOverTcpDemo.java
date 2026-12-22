@@ -1,8 +1,23 @@
 package cn.iocoder.yudao.module.iot.gateway.protocol.modbus;
 
 import com.ghgande.j2mod.modbus.io.ModbusRTUTCPTransport;
-import com.ghgande.j2mod.modbus.msg.*;
-import com.ghgande.j2mod.modbus.procimg.*;
+import com.ghgande.j2mod.modbus.msg.ModbusRequest;
+import com.ghgande.j2mod.modbus.msg.ModbusResponse;
+import com.ghgande.j2mod.modbus.msg.ReadCoilsRequest;
+import com.ghgande.j2mod.modbus.msg.ReadCoilsResponse;
+import com.ghgande.j2mod.modbus.msg.ReadInputDiscretesRequest;
+import com.ghgande.j2mod.modbus.msg.ReadInputDiscretesResponse;
+import com.ghgande.j2mod.modbus.msg.ReadInputRegistersRequest;
+import com.ghgande.j2mod.modbus.msg.ReadInputRegistersResponse;
+import com.ghgande.j2mod.modbus.msg.ReadMultipleRegistersRequest;
+import com.ghgande.j2mod.modbus.msg.ReadMultipleRegistersResponse;
+import com.ghgande.j2mod.modbus.msg.WriteCoilRequest;
+import com.ghgande.j2mod.modbus.msg.WriteSingleRegisterRequest;
+import com.ghgande.j2mod.modbus.procimg.SimpleDigitalIn;
+import com.ghgande.j2mod.modbus.procimg.SimpleDigitalOut;
+import com.ghgande.j2mod.modbus.procimg.SimpleInputRegister;
+import com.ghgande.j2mod.modbus.procimg.SimpleProcessImage;
+import com.ghgande.j2mod.modbus.procimg.SimpleRegister;
 import com.ghgande.j2mod.modbus.slave.ModbusSlave;
 import com.ghgande.j2mod.modbus.slave.ModbusSlaveFactory;
 
@@ -51,21 +66,21 @@ public class ModbusRtuOverTcpDemo {
     private static final int SLAVE_ID = 1;
 
     public static void main(String[] args) throws Exception {
-        // ===================== 第一步：Master 启动 TCP Server 监听 =====================
+        // 第一步：Master 启动 TCP Server 监听
         ServerSocket serverSocket = new ServerSocket(PORT);
         System.out.println("===================================================");
         System.out.println("[Master] TCP Server 已启动，监听端口: " + PORT);
         System.out.println("[Master] 等待 Slave 连接...");
         System.out.println("===================================================");
 
-        // ===================== 第二步：后台启动 Slave，它会主动连接 Master =====================
+        // 第二步：后台启动 Slave，它会主动连接 Master
         ModbusSlave slave = startSlaveInBackground();
 
         // Master accept Slave 的连接
         Socket slaveSocket = serverSocket.accept();
         System.out.println("[Master] Slave 已连接: " + slaveSocket.getRemoteSocketAddress());
 
-        // ===================== 第三步：Master 通过 RTU over TCP 发送读写请求 =====================
+        // 第三步：Master 通过 RTU over TCP 发送读写请求
         // 使用 ModbusRTUTCPTransport 包装 Socket（RTU 帧 = SlaveID + 功能码 + 数据 + CRC，无 MBAP 头）
         ModbusRTUTCPTransport transport = new ModbusRTUTCPTransport(slaveSocket);
 
@@ -95,7 +110,7 @@ public class ModbusRtuOverTcpDemo {
         }
     }
 
-    // ===================== Slave 设备模拟（作为 TCP Client 连接 Master） =====================
+    // Slave 设备模拟（作为 TCP Client 连接 Master）
 
     /**
      * 在后台启动从站模拟器，并通过 TCP 桥接连到 Master Server
@@ -169,8 +184,6 @@ public class ModbusRtuOverTcpDemo {
             // 连接关闭时正常退出
         }
     }
-
-    // ===================== Master 读写操作 =====================
 
     /**
      * 发送请求并接收响应（通用方法）

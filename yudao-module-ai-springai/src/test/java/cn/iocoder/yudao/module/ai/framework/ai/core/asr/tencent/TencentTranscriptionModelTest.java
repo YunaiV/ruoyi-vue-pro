@@ -81,6 +81,7 @@ public class TencentTranscriptionModelTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel("16k_en").call(prompt(SpeechMockServer.wav(64))));
+        // 断言
         assertTrue(ex.getMessage().contains("FailedOperation.UserNotRegistered"), ex.getMessage());
         assertTrue(ex.getMessage().contains("req-asr-2"), ex.getMessage());
         assertFalse(ex.getMessage().contains(SECRET_KEY));

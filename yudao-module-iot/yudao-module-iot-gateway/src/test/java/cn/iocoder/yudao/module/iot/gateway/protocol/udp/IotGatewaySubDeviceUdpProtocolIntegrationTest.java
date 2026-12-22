@@ -52,14 +52,12 @@ public class IotGatewaySubDeviceUdpProtocolIntegrationTest {
     private static final int SERVER_PORT = 8093;
     private static final int TIMEOUT_MS = 5000;
 
-    // ===================== 序列化器 =====================
-
     /**
      * 消息序列化器
      */
     private static final IotMessageSerializer SERIALIZER = new IotJsonSerializer();
 
-    // ===================== 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String DEVICE_NAME = "chazuo-it";
@@ -69,8 +67,6 @@ public class IotGatewaySubDeviceUdpProtocolIntegrationTest {
      * 网关子设备 Token：从 {@link #testAuth()} 方法获取后，粘贴到这里
      */
     private static final String TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcm9kdWN0S2V5IjoiakF1ZkVNVEYxVzZ3blBobiIsImV4cCI6MTc2OTk1NDY3OSwiZGV2aWNlTmFtZSI6ImNoYXp1by1pdCJ9.jfbUAoU0xkJl4UvO-NUvcJ6yITPRgUjQ4MKATPuwneg";
-
-    // ===================== 认证测试 =====================
 
     /**
      * 子设备认证测试：获取子设备 Token
@@ -87,11 +83,9 @@ public class IotGatewaySubDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testAuth][响应消息: {}]", response);
+        log.info("[testAuth][响应消息({})]", response);
         log.info("[testAuth][请将返回的 token 复制到 TOKEN 常量中]");
     }
-
-    // ===================== 子设备属性上报测试 =====================
 
     /**
      * 子设备属性上报测试
@@ -110,10 +104,8 @@ public class IotGatewaySubDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testPropertyPost][响应消息: {}]", response);
+        log.info("[testPropertyPost][响应消息({})]", response);
     }
-
-    // ===================== 子设备事件上报测试 =====================
 
     /**
      * 子设备事件上报测试
@@ -136,10 +128,8 @@ public class IotGatewaySubDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testEventPost][响应消息: {}]", response);
+        log.info("[testEventPost][响应消息({})]", response);
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 构建带 token 的 params

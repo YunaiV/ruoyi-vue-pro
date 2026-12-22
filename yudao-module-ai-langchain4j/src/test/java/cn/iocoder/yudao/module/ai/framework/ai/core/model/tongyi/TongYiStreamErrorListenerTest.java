@@ -89,11 +89,13 @@ public class TongYiStreamErrorListenerTest {
         listener.onEvent(new ServerSentEvent(null, "{\"choices\":[]}"), context);
         assertEquals(1, delegate.events.get());
         assertEquals(0, handle.cancels.get());
+
         // 调用，并断言：超窗帧只报一次错，随后取消解析
         listener.onEvent(new ServerSentEvent(null, NESTED_ERROR), context);
         assertEquals(1, delegate.errors.size());
         assertEquals(1, handle.cancels.get());
         assertEquals(1, delegate.events.get());
+
         // 调用，并断言：取消后的后续帧、失败与关闭不再转发，不重复报错
         listener.onEvent(new ServerSentEvent("error", FLAT_ERROR), context);
         listener.onError(new IllegalStateException("closed"));

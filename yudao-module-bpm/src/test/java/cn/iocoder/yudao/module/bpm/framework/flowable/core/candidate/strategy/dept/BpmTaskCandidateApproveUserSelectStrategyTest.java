@@ -64,6 +64,7 @@ public class BpmTaskCandidateApproveUserSelectStrategyTest extends BaseMockitoUn
         // 调用，并断言：命中选择的节点
         assertEquals(Sets.newLinkedHashSet(1L, 2L), strategy.calculateUsersByActivity(null, "activity_001", null,
                 null, null, processVariables));
+
         // 调用，并断言：未选择的节点、没有选择记录、没有流程变量时，返回空，由前端提示选择
         assertTrue(strategy.calculateUsersByActivity(null, "activity_002", null,
                 null, null, processVariables).isEmpty());

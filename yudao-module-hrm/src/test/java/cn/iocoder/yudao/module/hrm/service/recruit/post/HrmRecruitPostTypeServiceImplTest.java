@@ -78,7 +78,6 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeList(
                 CommonStatusEnum.ENABLE.getStatus());
-
         // 断言
         assertEquals(asList(firstPostType.getId(), secondPostType.getId()),
                 convertList(postTypes, HrmRecruitPostTypeDO::getId));
@@ -98,7 +97,6 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeListByIds(ids);
-
         // 断言
         assertEquals(2, postTypes.size());
         assertEquals(new HashSet<>(ids), convertSet(postTypes, HrmRecruitPostTypeDO::getId));
@@ -108,12 +106,9 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
     public void testGetRecruitPostTypeListByIds_empty() {
         // 调用
         List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeListByIds(emptyList());
-
         // 断言
         assertTrue(postTypes.isEmpty());
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static HrmRecruitPostTypeDO randomRecruitPostTypeDO(

@@ -112,7 +112,7 @@ public class IotOpcUaClientProtocolIntegrationTest {
         server.setValue("Counter", 1);
     }
 
-    // ========== Read 轮询 + MonitoredItem 订阅 ==========
+    // Read 轮询 + MonitoredItem 订阅
 
     @Test
     public void testPollAndSubscribe_basic256Sha256SignAndEncrypt() throws Exception {
@@ -139,7 +139,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用
         startProtocol(config);
-
         // 断言：两个设备共用一个会话，都上线
         awaitState("dev1", true);
         awaitState("dev2", true);
@@ -183,7 +182,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
         int before = getPropertyMessages("dev1").size();
         server.setValue("Temperature", 31.5D);
         server.setValue("Counter", 7);
-
         // 断言：新点位收到变化，旧点位的 MonitoredItem 已删除，不再上报
         await().atMost(20, TimeUnit.SECONDS).until(() -> hasPropertyValue("dev1", "counter", 7));
         TimeUnit.MILLISECONDS.sleep(500);
@@ -209,7 +207,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用：空闲 3 秒（远超看门狗的 KeepAlive 周期）
         TimeUnit.SECONDS.sleep(3);
-
         // 断言：KeepAlive 维持订阅，没有被看门狗判定超时而重建；会话没有失效
         assertTrue(session.isActive());
         assertEquals(generation, session.getGeneration());
@@ -238,7 +235,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用
         startProtocol(config);
-
         // 断言：5 个点位都收到初始值
         await().atMost(20, TimeUnit.SECONDS).until(() -> collectProperties("dev1").keySet().containsAll(
                 Arrays.asList("temperature", "counter", "name", "flag", "array")));
@@ -250,7 +246,7 @@ public class IotOpcUaClientProtocolIntegrationTest {
         assertTrue(batchSizes.stream().allMatch(size -> size <= 2), batchSizes::toString);
     }
 
-    // ========== 断线重连、Session 恢复、订阅重建、命名空间变化 ==========
+    // 断线重连、Session 恢复、订阅重建、命名空间变化
 
     @Test
     public void testServerRestart_reconnectAndRebuildSubscription() throws Exception {
@@ -272,7 +268,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
         server.stop();
         awaitState("dev1", false);
         server.restart(Arrays.asList("urn:yudao:test:extra-a", "urn:yudao:test:extra-b"));
-
         // 断言：重新上线；命名空间索引已变化，nsu= 写法仍能读取；订阅已重建，能收到变化值
         await().atMost(60, TimeUnit.SECONDS).until(session::isActive);
         awaitState("dev1", true);
@@ -297,13 +292,10 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用：设备删除（或禁用）
         deviceConfigs = Collections.emptyList();
-
         // 断言：发送离线消息，会话关闭
         awaitState("dev1", false);
         await().atMost(10, TimeUnit.SECONDS).until(() -> protocol.getSessionManager().getSessions().isEmpty());
     }
-
-    // ========== 安全策略 ==========
 
     @Test
     public void testAnonymousAndSecurityNone_rejected() throws Exception {
@@ -320,7 +312,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用
         startProtocol(config);
-
         // 断言：配置被拒绝，不建立会话，不上线、不上报
         verify(deviceApi, timeout(10000).atLeast(2)).getOpcUaDeviceConfigList(any());
         assertTrue(protocol.getSessionManager().getSessions().isEmpty());
@@ -344,7 +335,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用
         startProtocol(config);
-
         // 断言
         await().atMost(20, TimeUnit.SECONDS).until(() -> hasPropertyValue("dev1", "temperature", 25.5D));
     }
@@ -369,7 +359,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用
         startProtocol(config);
-
         // 断言：前两个配置被拒绝；明文令牌的端点选择失败，客户端不创建
         verify(deviceApi, timeout(10000).atLeast(3)).getOpcUaDeviceConfigList(any());
         assertEquals(1, protocol.getSessionManager().getSessions().size());
@@ -392,7 +381,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用
         startProtocol(config);
-
         // 断言：服务端证书进入 rejected 目录，设备不上线
         Path rejected = pkiDir.resolve("rejected");
         await().atMost(20, TimeUnit.SECONDS).until(() -> {
@@ -426,8 +414,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
         startProtocol(config);
         await().atMost(20, TimeUnit.SECONDS).until(() -> hasPropertyValue("dev1", "temperature", 25.5D));
     }
-
-    // ========== 属性写入 ==========
 
     @Test
     public void testPropertySet_writeAndReply() throws Exception {
@@ -469,7 +455,6 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用
         Map<String, IotDevicePropertySetResultDTO> results = propertySet("w1", params);
-
         // 断言：结果按参数顺序，每个属性一个结果
         assertEquals(new ArrayList<>(params.keySet()), new ArrayList<>(results.keySet()));
         // 断言：按节点实际的 DataType 写入；成功带回服务端的 Good 状态码
@@ -513,16 +498,14 @@ public class IotOpcUaClientProtocolIntegrationTest {
         server.stop();
         awaitState("dev1", false);
         Map<String, IotDevicePropertySetResultDTO> results = propertySet("w2", Collections.singletonMap("int16", 1));
-
         // 断言：会话未激活，直接失败
         assertResult(results.get("int16"), OPC_UA_WRITE_SESSION_INACTIVE, null);
+
         // 调用：设备不属于本网关
         Map<String, IotDevicePropertySetResultDTO> notConfigured = propertySet("w3", Collections.singletonMap("int16", 1),
                 99L);
         assertResult(notConfigured.get("int16"), PROPERTY_SET_DEVICE_NOT_CONFIGURED, null);
     }
-
-    // ========== 工具方法 ==========
 
     /**
      * 网关配置：默认带凭据 reader（只支持用户名认证），允许租户 1、测试服务端的端点（含 localhost 写法、明文令牌端点）

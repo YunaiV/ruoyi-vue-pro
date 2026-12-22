@@ -70,7 +70,6 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
         // 调用
         SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(userId), new MockHttpServletRequest());
         Long planId = planService.createPlan(reqVO);
-
         // 断言
         OaPlanDO plan = planMapper.selectById(planId);
         assertEquals(userId.toString(), plan.getCreator());
@@ -91,7 +90,6 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.updatePlan(reqVO, userId);
-
         // 断言
         OaPlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(plan.getLabel(), updatedPlan.getLabel());
@@ -111,7 +109,6 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.updatePlan(reqVO, userId);
-
         // 断言
         OaPlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(userId.toString(), updatedPlan.getCreator());
@@ -133,11 +130,9 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetLatestPlanMap_emptyUsers() {
-
         // 调用
         Map<Long, OaPlanDO> result = planService.getLatestPlanMap(Collections.emptyList(),
                 OaPlanTypeEnum.WEEK.getType(), new LocalDateTime[]{LocalDateTime.now(), LocalDateTime.now()});
-
         // 断言
         assertEquals(Collections.emptyMap(), result);
     }
@@ -176,7 +171,6 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.addPlanComment(plan.getId(), "验收通过", managerUserId);
-
         // 断言
         OaPlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals("第一次点评" + System.lineSeparator() + "验收通过", updatedPlan.getComment());
@@ -198,7 +192,6 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用：包含换行后恰好达到 1000 个字符
         planService.addPlanComment(plan.getId(), "ab", managerId);
-
         // 断言
         assertEquals(plan.getComment() + System.lineSeparator() + "ab",
                 planMapper.selectById(plan.getId()).getComment());
@@ -215,9 +208,10 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
         when(adminUserApi.getUserListBySubordinate(managerId)).thenReturn(
                 Collections.singletonList(new AdminUserRespDTO().setId(ownerId)));
 
-        // 调用，并断言：累计字符数超限时保留原点评
+        // 调用，并断言异常：累计字符数超限时保留原点评
         ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
                 () -> planService.addPlanComment(plan.getId(), "abc", managerId));
+        // 断言
         assertTrue(exception.getConstraintViolations().stream().anyMatch(violation ->
                 "comment".equals(violation.getPropertyPath().toString())
                         && "点评内容长度不能超过 1000 个字符".equals(violation.getMessage())));
@@ -257,7 +251,6 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, OaPlanDO> result = planService.getLatestPlanMap(Arrays.asList(firstUserId, secondUserId),
                 OaPlanTypeEnum.WEEK.getType(), new LocalDateTime[]{beginTime, endTime});
-
         // 断言
         assertEquals(2, result.size());
         assertEquals(latestPlan.getId(), result.get(firstUserId).getId());
@@ -280,7 +273,6 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaPlanDO> result = planService.getPlanPage(pageReqVO, userId);
-
         // 断言
         assertEquals(2, result.getTotal());
         assertEquals(Arrays.asList(monthPlan.getId(), dayPlan.getId()),
@@ -306,13 +298,10 @@ public class OaPlanServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, OaPlanDO> result = planService.getLatestPlanMap(Collections.singletonList(userId),
                 OaPlanTypeEnum.WEEK.getType(), new LocalDateTime[]{beginTime, endTime});
-
         // 断言：包含结束边界，相同创建时间取编号较大的记录，不包含下一个周期
         assertEquals(1, result.size());
         assertEquals(latestPlan.getId(), result.get(userId).getId());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造开始时间晚于当前时间的未完成周计划参数。

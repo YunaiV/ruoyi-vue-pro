@@ -143,7 +143,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
         assertNull(leaveApplyMapper.selectById(id).getProcessInstanceId());
         verifyNoInteractions(processInstanceApi);
         leaveApplyService.submitLeaveApply(new OaLeaveApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaLeaveApplyDO application = leaveApplyMapper.selectById(id);
         assertEquals("10", application.getCreator());
@@ -180,7 +179,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         OaLeaveApplyDO result = leaveApplyService.getLeaveApply(application.getId());
-
         // 断言
         assertEquals(application.getId(), result.getId());
         verifyNoInteractions(processInstanceApi);
@@ -188,10 +186,8 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetLeaveApply_notExists() {
-
         // 调用
         OaLeaveApplyDO result = leaveApplyService.getLeaveApply(1024L);
-
         // 断言
         assertNull(result);
         verifyNoInteractions(processInstanceApi);
@@ -210,7 +206,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         leaveApplyService.submitLeaveApply(new OaLeaveApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaLeaveApplyDO leaveApply = leaveApplyMapper.selectById(id);
         assertEquals(2, leaveApply.getStatus());
@@ -231,7 +226,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaLeaveApplyDO> page = leaveApplyService.getLeaveApplyPage(10L, reqVO);
-
         // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(application.getId(), CollUtil.getFirst(page.getList()).getId());
@@ -246,14 +240,12 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
         // 调用
         leaveApplyService.updateLeaveApplyStatus(application.getId(), 2);
         leaveApplyService.updateLeaveApplyStatus(application.getId(), 2);
-
         // 断言
         assertEquals(2, leaveApplyMapper.selectById(application.getId()).getStatus());
     }
 
     @Test
     public void testUpdateLeaveApplyStatus_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> leaveApplyService.updateLeaveApplyStatus(1024L, 2), APPLY_NOT_EXISTS);
     }
@@ -267,7 +259,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = leaveApplyService.createLeaveApply(reqVO);
-
         // 断言：跨午夜的 2 小时仍按 1 天计算，不按首尾日期计为 2 天
         assertEquals(1, leaveApplyMapper.selectById(id).getDays());
         verifyNoInteractions(processInstanceApi);
@@ -284,7 +275,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         leaveApplyService.updateLeaveApply(reqVO, 10L);
-
         // 断言
         OaLeaveApplyDO leaveApply = leaveApplyMapper.selectById(id);
         assertEquals(2, leaveApply.getDays());
@@ -302,7 +292,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = leaveApplyService.createLeaveApply(reqVO);
-
         // 断言：合法申请正常保存；多一分钟向上取整后超限
         assertEquals(maxDays, leaveApplyMapper.selectById(id).getDays());
         reqVO.setEndTime(reqVO.getEndTime().plusMinutes(1));
@@ -321,7 +310,6 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = leaveApplyService.createLeaveApply(reqVO);
-
         // 断言
         assertEquals(20, leaveApplyMapper.selectById(id).getDays());
     }
@@ -334,9 +322,10 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
         OaLeaveApplySaveReqVO reqVO = randomLeaveApplySaveReqVO().setId(id).setType(2);
         reqVO.setEndTime(reqVO.getStartTime().plusDays(5));
 
-        // 调用，并断言：修改类型或时间不能绕过上限
+        // 调用，并断言异常：修改类型或时间不能绕过上限
         assertServiceException(() -> leaveApplyService.updateLeaveApply(reqVO, 10L),
                 LEAVE_APPLY_DAYS_EXCEEDED, "事假", 4);
+        // 断言
         assertEquals(1, leaveApplyMapper.selectById(id).getType());
         assertEquals(1, leaveApplyMapper.selectById(id).getDays());
     }
@@ -352,6 +341,7 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> leaveApplyService.submitLeaveApply(reqVO, 10L),
                 LEAVE_APPLY_DAYS_EXCEEDED, "婚假", 10);
+        // 断言
         assertEquals(-1, leaveApplyMapper.selectById(application.getId()).getStatus());
         verifyNoInteractions(processInstanceApi);
     }
@@ -380,13 +370,10 @@ public class OaLeaveApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<Long, Integer> result = leaveApplyService.getApprovedLeaveDaysMap(Arrays.asList(10L, 20L), monthTime);
-
         // 断言：整笔归入开始月份，无申请用户不返回
         assertEquals(Collections.singletonMap(10L, 5), result);
         assertTrue(leaveApplyService.getApprovedLeaveDaysMap(Collections.emptyList(), monthTime).isEmpty());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造申请参数，固定业务字段的合法取值。

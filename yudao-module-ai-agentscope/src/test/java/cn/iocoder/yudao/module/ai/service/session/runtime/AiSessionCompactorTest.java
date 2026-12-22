@@ -85,11 +85,11 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         messages.add(buildMessage(3L, AiSessionMessageRoleEnum.USER, "二问"));
         messages.add(buildMessage(4L, AiSessionMessageRoleEnum.ASSISTANT, "二答"));
 
+        // 调用
         compactor.compact(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID), new AiAgentDO().setId(1L), model, MESSAGE_ID,
                 new AiSessionCompactor.View().setSessionId(SESSION_ID).setAssistantMessageId(MESSAGE_ID).setMessages(messages),
                 new AiSessionCompactor.Plan().setCoveredMessages(covered).setCoveredThroughMessageId(2L),
                 AiSessionCompactionTriggerEnum.AUTO, () -> {}, () -> {});
-
         // 断言：摘要输入只有工具名与用户的决定，不带原始入参与执行结果（摘要正文会下发前端）
         assertEquals(1, chatModel.requests.size());
         String input = AiChatUtils.getText(chatModel.requests.get(0).get(1));
@@ -157,8 +157,6 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         // 断言
         assertEquals(ImmutableList.of("call_confirm", "call_2", "call_ask"), getToolCallIds(switched, ToolUseBlock.class));
     }
-
-    // ========== 测试数据 ==========
 
     private static List<AiSessionMessageDO.ResponsesItem> buildResponsesItems(String text, String toolCallId, String result,
                                                                               String askToolCallId, String askToolName) {

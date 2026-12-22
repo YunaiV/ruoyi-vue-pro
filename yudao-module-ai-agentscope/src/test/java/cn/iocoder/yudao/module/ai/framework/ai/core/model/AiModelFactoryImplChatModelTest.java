@@ -254,7 +254,7 @@ public class AiModelFactoryImplChatModelTest {
 
     @Test
     public void testGetOrCreateChatModel_azureInvalidUrl() {
-        // 调用，并断言：Azure 未填写 endpoint、endpoint 带查询参数时直接拒绝，不回落到 OpenAI 官方地址
+        // 调用，并断言异常：Azure 未填写 endpoint、endpoint 带查询参数时直接拒绝，不回落到 OpenAI 官方地址
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
                 fakeApiKey(), null, null, null));
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
@@ -454,7 +454,7 @@ public class AiModelFactoryImplChatModelTest {
         Model model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, fakeApiKey(),
                 "https://demo.openai.azure.com", null, null);
 
-        // 调用，并断言：根地址的请求没有部署名、部署名为相对路径或带斜杠时拒绝，不发出请求
+        // 调用，并断言异常：根地址的请求没有部署名、部署名为相对路径或带斜杠时拒绝，不发出请求
         assertThrows(IllegalArgumentException.class, () -> AiChatUtils.streamText(model, MESSAGES, null)
                 .collectList().block(Duration.ofSeconds(20)));
         assertThrows(IllegalArgumentException.class, () -> AiChatUtils.streamText(model, MESSAGES,
@@ -463,6 +463,7 @@ public class AiModelFactoryImplChatModelTest {
                 GenerateOptions.builder().modelName("..").build()).collectList().block(Duration.ofSeconds(20)));
         assertThrows(IllegalArgumentException.class, () -> AiChatUtils.streamText(model, MESSAGES,
                 GenerateOptions.builder().modelName("a/b").build()).collectList().block(Duration.ofSeconds(20)));
+        // 断言
         assertTrue(recordingTransport.requests.isEmpty());
     }
 
@@ -581,12 +582,10 @@ public class AiModelFactoryImplChatModelTest {
 
     @Test
     public void testGetOrCreateChatModel_headersNotSupported() {
-        // 调用，并断言：不支持自定义 Header 的平台仍直接拒绝
+        // 调用，并断言异常：不支持自定义 Header 的平台仍直接拒绝
         assertThrows(RuntimeException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.ZHIPU,
                 fakeApiKey(), null, ImmutableMap.of("X-Trace", "trace"), null));
     }
-
-    // ========== 工具方法 ==========
 
     private static String fakeApiKey() {
         return "fake-" + IdUtil.fastSimpleUUID();

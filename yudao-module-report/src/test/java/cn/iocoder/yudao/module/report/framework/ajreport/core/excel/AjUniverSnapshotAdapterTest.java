@@ -11,6 +11,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -255,7 +257,7 @@ class AjUniverSnapshotAdapterTest {
     private static String resolveStyles(JSONObject snapshot, String sheetId, boolean explicitGeneralAlign) {
         JSONObject styles = snapshot.getJSONObject("styles");
         JSONObject cellData = (JSONObject) AjUniverSnapshotUtil.copy(snapshot.getJSONObject("sheets").getJSONObject(sheetId).getJSONObject("cellData"));
-        java.util.TreeMap<String, Object> sorted = new java.util.TreeMap<>();
+        TreeMap<String, Object> sorted = new TreeMap<>();
         for (String r : cellData.keySet()) {
             JSONObject row = cellData.getJSONObject(r);
             for (String c : row.keySet()) {
@@ -275,7 +277,7 @@ class AjUniverSnapshotAdapterTest {
                     JSONObject body = document.getJSONObject("body");
                     cell.put("p", body.getString("dataStream") + body.getJSONArray("textRuns"));
                 }
-                sorted.put(r + "_" + c, new java.util.TreeMap<>(cell));
+                sorted.put(r + "_" + c, new TreeMap<>(cell));
             }
         }
         return JSON.toJSONString(sorted);
@@ -285,9 +287,9 @@ class AjUniverSnapshotAdapterTest {
      * 对象的键逐层排序，比较时不受键顺序影响
      */
     private static Object sorted(Object value) {
-        if (value instanceof java.util.Map) {
-            java.util.TreeMap<String, Object> map = new java.util.TreeMap<>();
-            for (java.util.Map.Entry<?, ?> entry : ((java.util.Map<?, ?>) value).entrySet()) {
+        if (value instanceof Map) {
+            TreeMap<String, Object> map = new TreeMap<>();
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
                 map.put(String.valueOf(entry.getKey()), sorted(entry.getValue()));
             }
             return map;

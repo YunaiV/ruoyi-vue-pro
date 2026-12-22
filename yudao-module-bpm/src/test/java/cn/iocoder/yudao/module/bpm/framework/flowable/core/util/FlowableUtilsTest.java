@@ -31,7 +31,6 @@ class FlowableUtilsTest {
 
         // 调用
         Long startUserId = FlowableUtils.getProcessInstanceStartUserId(processVariables);
-
         // 断言
         assertEquals(1L, startUserId);
     }
@@ -55,7 +54,6 @@ class FlowableUtilsTest {
 
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo, processVariables);
-
         // 断言
         assertEquals(Arrays.asList(
                 new KeyValue<>("请假原因", "事假"),
@@ -72,7 +70,6 @@ class FlowableUtilsTest {
 
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo, processVariables);
-
         // 断言
         assertEquals(Arrays.asList(
                 new KeyValue<>("请假原因", "事假"),
@@ -90,7 +87,6 @@ class FlowableUtilsTest {
 
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo, processVariables);
-
         // 断言
         assertEquals(Arrays.asList(
                 new KeyValue<>("请假原因", "事假"),
@@ -110,7 +106,6 @@ class FlowableUtilsTest {
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo,
                 Collections.emptyMap());
-
         // 断言
         assertEquals(Collections.emptyList(), summary);
     }

@@ -107,6 +107,7 @@ public class AiA2aReplyCollectorTest {
         // 调用，并断言异常：状态更新缺状态
         assertServiceException(() -> collector.onStatusUpdate(null, "不该下发的状态消息"),
                 AGENT_A2A_CALL_FAIL, "远端任务缺少状态");
+
         // 调用，并断言异常：任务快照缺状态，产物也不下发
         assertServiceException(() -> collector.onTask("task-1", null, "不该下发的状态消息", "不该下发的产物"),
                 AGENT_A2A_CALL_FAIL, "远端任务缺少状态");
@@ -190,6 +191,7 @@ public class AiA2aReplyCollectorTest {
 
         // 调用，并断言异常：未到终态不能当作完整回复
         assertServiceException(collector::validateFinished, AGENT_A2A_CALL_FAIL, "远端任务未完成，当前状态为 working");
+
         // 调用，并断言异常：事件流结束前没有收到任务
         AiA2aReplyCollector empty = new AiA2aReplyCollector(deltas::add);
         assertServiceException(empty::validateFinished, AGENT_A2A_CALL_FAIL, "远端回复未正常结束");

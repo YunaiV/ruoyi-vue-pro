@@ -46,8 +46,6 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
         });
     }
 
-    // ==================== selectPage 基础过滤 ====================
-
     @Test
     public void testSelectPage_byCode() {
         // mock 数据
@@ -159,8 +157,6 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
         // 断言
         assertEquals(2, result.getTotal());
     }
-
-    // ==================== selectPage + checkFlag (MPJ LEFT JOIN) ====================
 
     @Test
     public void testSelectPage_checkFlagTrue() {

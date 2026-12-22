@@ -174,8 +174,6 @@ public class AiWorkflowRunGraphValidatorNodeTest {
                 config + " → " + errors);
     }
 
-    // ========== 构造图 ==========
-
     private static String node(String id, String type, String config) {
         return "{\"id\":\"" + id + "\",\"type\":\"" + type + "\",\"position\":{\"x\":0,\"y\":0},"
                 + "\"data\":{\"name\":\"" + id + "\",\"config\":" + config + "}}";

@@ -67,8 +67,6 @@ public class IotOpcUaClientSecurityFactoryTest {
     @TempDir
     Path pkiDir;
 
-    // ========== validateDevice ==========
-
     @Test
     public void testValidateDevice_anonymousRejected() {
         IotOpcUaClientSecurityFactory factory = new IotOpcUaClientSecurityFactory(newUsernameConfig());
@@ -205,8 +203,6 @@ public class IotOpcUaClientSecurityFactoryTest {
         device.setRetryInterval(30000);
         assertNotEquals(key, IotOpcUaClientSecurityFactory.buildSessionKey(device));
     }
-
-    // ========== selectEndpoint ==========
 
     @Test
     public void testSelectEndpoint_strictPolicyAndMode() {
@@ -351,8 +347,6 @@ public class IotOpcUaClientSecurityFactoryTest {
         assertEquals(ENDPOINT, endpoint.getEndpointUrl());
     }
 
-    // ========== initialize ==========
-
     @Test
     public void testInitialize_keystorePermissionAndCertificateChain() throws Exception {
         IotOpcUaClientConfig config = new IotOpcUaClientConfig();
@@ -454,8 +448,6 @@ public class IotOpcUaClientSecurityFactoryTest {
         config.setKeystorePassword("wrong");
         assertThrows(ServiceException.class, () -> new IotOpcUaClientSecurityFactory(config).initialize());
     }
-
-    // ========== 工具方法 ==========
 
     private static X509Certificate newSignedCertificate(X509Certificate issuer, KeyPair issuerKeyPair, KeyPair keyPair,
                                                         String applicationUri) throws Exception {

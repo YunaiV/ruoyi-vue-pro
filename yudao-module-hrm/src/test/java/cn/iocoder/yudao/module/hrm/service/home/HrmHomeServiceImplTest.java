@@ -45,6 +45,7 @@ import org.mockito.Mock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -132,7 +133,6 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         HrmTeamHomeStatisticsRespVO summary = homeService.getTeamHomeStatisticsSummary(100L);
-
         // 断言
         assertEquals(leader.getId(), summary.getLeaderEmployeeId());
         assertEquals(2L, summary.getTeamOverview().getEmployeeCount());
@@ -163,7 +163,6 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         HrmTeamHomeStatisticsRespVO summary = homeService.getTeamHomeStatisticsSummary(100L);
-
         // 断言
         assertEquals(1L, CollUtil.findOne(summary.getTeamSurvey().getStatusAnalysis(),
                 item -> item.getType() == null).getCount());
@@ -192,12 +191,11 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(Collections.singletonList(teamEmployee));
         when(personalNoteService.getPersonalNoteList(
                 eq(leader.getId()), aryEq(new LocalDateTime[]{
-                        date.atStartOfDay(), date.atTime(java.time.LocalTime.MAX)})))
+                        date.atStartOfDay(), date.atTime(LocalTime.MAX)})))
                 .thenReturn(Collections.singletonList(personalNote));
 
         // 调用
         List<HrmHomeCalendarItemRespVO> items = homeService.getTeamHomeCalendar(100L, date, date);
-
         // 断言
         assertEquals(3, items.size());
         assertTrue(items.stream().anyMatch(item -> personalNote.getId().equals(item.getPersonalNoteId())));
@@ -269,7 +267,6 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         HrmHrHomeStatisticsRespVO summary = homeService.getHrHomeStatisticsSummary();
-
         // 断言
         assertEquals(2L, summary.getEmployeeSurvey().getActiveCount());
         assertEquals(1L, summary.getEmployeeSurvey().getEntryThisMonthCount());
@@ -339,7 +336,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         when(employeeService.getEmployeeByUserId(100L)).thenReturn(loginEmployee);
         when(personalNoteService.getPersonalNoteList(
                 eq(loginEmployee.getId()), aryEq(new LocalDateTime[]{
-                        date.atStartOfDay(), date.atTime(java.time.LocalTime.MAX)})))
+                        date.atStartOfDay(), date.atTime(LocalTime.MAX)})))
                 .thenReturn(Collections.singletonList(personalNote));
         when(employeeService.getEmployeeList(any()))
                 .thenReturn(Arrays.asList(loginEmployee, birthdayEmployee, pendingEntryEmployee,
@@ -347,14 +344,13 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         when(employeeQuitInfoService.getQuitInfoListByEmployeeIds(anyCollection()))
                 .thenReturn(Collections.singletonList(quitInfo));
         when(recruitInterviewService.getRecruitInterviewListByInterviewTimeBetween(
-                aryEq(new LocalDateTime[]{date.atStartOfDay(), date.atTime(java.time.LocalTime.MAX)})))
+                aryEq(new LocalDateTime[]{date.atStartOfDay(), date.atTime(LocalTime.MAX)})))
                 .thenReturn(Arrays.asList(interview, cancelledInterview, historyInterview));
         when(recruitCandidateService.getRecruitCandidateMap(anyCollection()))
                 .thenReturn(Collections.singletonMap(candidate.getId(), candidate));
 
         // 调用
         List<HrmHomeCalendarItemRespVO> items = homeService.getHrHomeCalendar(100L, date, date);
-
         // 断言
         assertEquals(6, items.size());
         assertTrue(items.stream().anyMatch(item -> item.getType() == 1
@@ -381,7 +377,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         when(employeeService.getEmployeeByUserId(100L)).thenReturn(loginEmployee);
         when(personalNoteService.getPersonalNoteList(
                 eq(loginEmployee.getId()), aryEq(new LocalDateTime[]{
-                        date.atStartOfDay(), date.plusDays(1).atTime(java.time.LocalTime.MAX)})))
+                        date.atStartOfDay(), date.plusDays(1).atTime(LocalTime.MAX)})))
                 .thenReturn(Arrays.asList(
                         HrmEmployeePersonalNoteDO.builder().id(1L).employeeId(1L).content("事项一")
                                 .reminderTime(date.atTime(9, 0)).build(),
@@ -390,7 +386,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         when(employeeService.getEmployeeList(any())).thenReturn(Collections.emptyList());
         when(recruitInterviewService.getRecruitInterviewListByInterviewTimeBetween(
                 aryEq(new LocalDateTime[]{
-                        date.atStartOfDay(), date.plusDays(1).atTime(java.time.LocalTime.MAX)})))
+                        date.atStartOfDay(), date.plusDays(1).atTime(LocalTime.MAX)})))
                 .thenReturn(Collections.emptyList());
         when(recruitCandidateService.getRecruitCandidateMap(anyCollection()))
                 .thenReturn(Collections.emptyMap());
@@ -398,7 +394,6 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         List<HrmHomeCalendarItemRespVO> items =
                 homeService.getHrHomeCalendar(100L, date, date.plusDays(1));
-
         // 断言
         assertEquals(2, items.size());
         assertTrue(items.stream().allMatch(item -> date.equals(item.getDate())));
@@ -426,7 +421,6 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         List<HrmHomeCalendarItemRespVO> items =
                 homeService.getHrHomeCalendar(100L, startDate, endDate);
-
         // 断言
         assertEquals(1, items.size());
         assertEquals(HrmHomeCalendarItemTypeEnum.BIRTHDAY.getType(), items.get(0).getType());
@@ -445,13 +439,12 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
                 .reminderTime(reminderTime).build();
         when(employeeService.getEmployeeByUserId(100L)).thenReturn(loginEmployee);
         when(personalNoteService.getPersonalNoteList(eq(loginEmployee.getId()),
-                aryEq(new LocalDateTime[]{date.atStartOfDay(), date.atTime(java.time.LocalTime.MAX)})))
+                aryEq(new LocalDateTime[]{date.atStartOfDay(), date.atTime(LocalTime.MAX)})))
                 .thenReturn(Collections.singletonList(personalNote));
 
         // 调用
         List<HrmHomeCalendarItemRespVO> items =
                 homeService.getEmployeeCalendar(100L, date, date);
-
         // 断言
         assertTrue(items.stream().anyMatch(item -> personalNote.getId().equals(item.getPersonalNoteId())
                 && item.getType() == 1 && reminderTime.equals(item.getEventTime())));
@@ -464,11 +457,11 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         HrmEmployeeDO loginEmployee = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("张三");
         when(employeeService.getEmployeeByUserId(100L)).thenReturn(loginEmployee);
         when(personalNoteService.getPersonalNoteList(eq(loginEmployee.getId()),
-                aryEq(new LocalDateTime[]{date.atStartOfDay(), date.atTime(java.time.LocalTime.MAX)})))
+                aryEq(new LocalDateTime[]{date.atStartOfDay(), date.atTime(LocalTime.MAX)})))
                 .thenReturn(Collections.emptyList());
         when(attendanceClockService.getAttendanceClockListByEmployeeIdAndClockTime(
                 eq(loginEmployee.getId()), aryEq(new LocalDateTime[]{
-                        date.atStartOfDay(), date.atTime(java.time.LocalTime.MAX)})))
+                        date.atStartOfDay(), date.atTime(LocalTime.MAX)})))
                 .thenReturn(Arrays.asList(
                         clock(loginEmployee.getId(), date.atTime(9, 0)),
                         clock(loginEmployee.getId(), date.atTime(18, 0))));
@@ -476,14 +469,13 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         List<HrmHomeCalendarItemRespVO> items =
                 homeService.getEmployeeCalendar(100L, date, date);
-
         // 断言
         assertEquals(1, items.size());
         assertEquals(7, items.get(0).getType());
         assertEquals(date, items.get(0).getDate());
         verify(attendanceClockService).getAttendanceClockListByEmployeeIdAndClockTime(
                 eq(loginEmployee.getId()), aryEq(new LocalDateTime[]{
-                        date.atStartOfDay(), date.atTime(java.time.LocalTime.MAX)}));
+                        date.atStartOfDay(), date.atTime(LocalTime.MAX)}));
     }
 
     private HrmAttendanceClockDO clock(Long employeeId, LocalDateTime clockTime) {

@@ -933,8 +933,6 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
                 userDO.getNickname());
     }
 
-    // ========== 随机对象 ==========
-
     @SafeVarargs
     private static AdminUserDO randomAdminUserDO(Consumer<AdminUserDO>... consumers) {
         Consumer<AdminUserDO> consumer = (o) -> {

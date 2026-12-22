@@ -80,7 +80,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         BpmModelExportRespVO result = modelService.exportModel(MODEL_ID);
-
         // 断言
         assertEquals(model.getKey(), result.getKey());
         assertEquals(model.getName(), result.getName());
@@ -104,7 +103,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         BpmModelExportRespVO result = modelService.exportModel(MODEL_ID);
-
         // 断言
         assertEquals(BpmModelTypeEnum.SIMPLE.getType(), result.getType());
         assertNotNull(result.getSimpleModel());
@@ -180,7 +178,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         String result = modelService.importModel(reqVO);
-
         // 断言
         assertEquals(MODEL_ID, result);
         verify(model).setTenantId(TENANT_ID.toString());
@@ -215,7 +212,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         String result = modelService.createModel(reqVO);
-
         // 断言
         assertEquals(MODEL_ID, result);
         verify(repositoryService).saveModel(same(model));
@@ -255,7 +251,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<Model> result = modelService.getModelList("请假");
-
         // 断言
         assertEquals(Collections.singletonList(model), result);
         verify(modelQuery).modelNameLike(eq("%请假%"));
@@ -272,7 +267,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         BpmSimpleModelNodeVO result = modelService.getSimpleModel(MODEL_ID);
-
         // 断言
         assertEquals(simpleModel.getId(), result.getId());
         assertEquals(simpleModel.getType(), result.getType());
@@ -296,7 +290,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         modelService.updateSimpleModel(10L, reqVO);
-
         // 断言
         verify(repositoryService).addModelEditorSource(eq(MODEL_ID), any(byte[].class));
         verify(repositoryService).addModelEditorSourceExtra(eq(MODEL_ID), aryEq(JsonUtils.toJsonByte(simpleModel)));
@@ -320,7 +313,6 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         modelService.updateModelListSort(1L, ids);
-
         // 断言：所有模型（包括第一个）都更新排序，且按 ids 顺序递增（列表按 sort 升序展示）
         verify(repositoryService, times(3)).saveModel(any(Model.class));
         ArgumentCaptor<String> modelIdCaptor = ArgumentCaptor.forClass(String.class);

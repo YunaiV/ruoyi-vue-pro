@@ -91,6 +91,7 @@ public class DeepSeekOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.TIMEOUT, ex.getType());
         assertEquals("gateway_timeout_error", ex.getVendorCode());
         assertTrue(ex.getMessage().contains("OCR did not finish in time"));
@@ -105,6 +106,7 @@ public class DeepSeekOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.RATE_LIMITED, ex.getType());
         assertFalse(ex.getMessage().contains(API_KEY));
     }

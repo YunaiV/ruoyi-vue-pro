@@ -63,7 +63,6 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long salaryGroupId = salaryGroupService.createSalaryGroup(reqVO);
-
         // 断言
         assertNotNull(salaryGroupId);
         HrmSalaryGroupDO salaryGroup = salaryGroupMapper.selectById(salaryGroupId);
@@ -135,7 +134,6 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryGroupService.updateSalaryGroup(reqVO);
-
         // 断言
         HrmSalaryGroupDO salaryGroup = salaryGroupMapper.selectById(dbSalaryGroup.getId());
         assertPojoEquals(reqVO, salaryGroup);
@@ -161,7 +159,6 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryGroupService.deleteSalaryGroup(dbSalaryGroup.getId());
-
         // 断言
         assertNull(salaryGroupMapper.selectById(dbSalaryGroup.getId()));
     }
@@ -191,7 +188,6 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<HrmSalaryGroupDO> pageResult = salaryGroupService.getSalaryGroupPage(reqVO);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
@@ -216,7 +212,6 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<Long, HrmSalaryGroupDO> result = salaryGroupService.getEmployeeSalaryGroupMap(employees);
-
         // 断言
         assertEquals(employeeSalaryGroup.getId(), result.get(employeeId).getId());
         assertEquals(deptSalaryGroup.getId(), result.get(deptEmployeeId).getId());
@@ -241,7 +236,6 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, HrmSalaryGroupDO> result = salaryGroupService.getEmployeeSalaryGroupMap(
                 singletonList(new HrmEmployeeDO().setId(employeeId).setDeptId(employeeDeptId)));
-
         // 断言
         assertEquals(parentSalaryGroup.getId(), result.get(employeeId).getId());
     }
@@ -257,7 +251,6 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, Long> result = salaryGroupService.getSalaryGroupCountMapByTaxRuleIds(
                 singletonList(taxRuleId));
-
         // 断言
         assertEquals(2L, result.get(taxRuleId));
     }
@@ -266,12 +259,9 @@ public class HrmSalaryGroupServiceImplTest extends BaseDbUnitTest {
     public void testGetSalaryGroupCountMapByTaxRuleIds_empty() {
         // 调用
         Map<Long, Long> result = salaryGroupService.getSalaryGroupCountMapByTaxRuleIds(emptyList());
-
         // 断言
         assertTrue(result.isEmpty());
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static HrmSalaryGroupDO randomSalaryGroupDO(Consumer<HrmSalaryGroupDO>... consumers) {

@@ -122,7 +122,7 @@ public class AlipayQrPayClientTest extends AbstractAlipayClientTest {
         // 准备请求参数
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(notifyUrl, outTradeNo,price);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(PayClientException.class, () -> client.unifiedOrder(reqDTO));
     }
 
@@ -140,7 +140,7 @@ public class AlipayQrPayClientTest extends AbstractAlipayClientTest {
         // 准备请求参数
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(notifyUrl, outTradeNo, price);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ServiceException.class, () -> client.unifiedOrder(reqDTO));
     }
 

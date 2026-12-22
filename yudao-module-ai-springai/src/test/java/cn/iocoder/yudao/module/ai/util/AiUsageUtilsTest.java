@@ -45,8 +45,6 @@ public class AiUsageUtilsTest {
     private static final String OPENAI = AiPlatformEnum.OPENAI.getPlatform();
     private static final String DEEP_SEEK = AiPlatformEnum.DEEPSEEK.getPlatform();
 
-    // ========== extractUsage ==========
-
     @Test
     public void testExtractUsage_nullResponse() {
         assertUsage(AiUsageUtils.extractUsage(null, OPENAI), null, null);
@@ -192,8 +190,6 @@ public class AiUsageUtilsTest {
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(10, 2, null, nativeUsage)), OPENAI),
                 10L, 2L);
     }
-
-    // ========== extractUsage：缓存读取 ==========
 
     @Test
     public void testExtractUsage_openAiCacheRead() {
@@ -459,8 +455,6 @@ public class AiUsageUtilsTest {
                 .getCacheReadInputTokens());
     }
 
-    // ========== extractResponseMetadata ==========
-
     @Test
     public void testExtractResponseMetadata_null() {
         assertNull(AiUsageUtils.extractResponseMetadata(null));
@@ -622,8 +616,6 @@ public class AiUsageUtilsTest {
         assertTrue(String.valueOf(errors.get(0).get("error")).contains(BrokenValue.MESSAGE));
     }
 
-
-    // ========== 辅助方法 ==========
 
     private static ChatResponse buildResponse(Usage usage) {
         ChatResponseMetadata metadata = ChatResponseMetadata.builder().id("id").model("model").usage(usage).build();

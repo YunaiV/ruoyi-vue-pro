@@ -141,7 +141,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dictDataService.updateDictData(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         DictDataDO dictData = dictDataMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, dictData);
     }
@@ -156,7 +156,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dictDataService.deleteDictData(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(dictDataMapper.selectById(id));
     }
 
@@ -218,7 +218,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
             o.setValue(value);
         }));
 
-        // 调用，校验异常
+        // 调用，并断言异常：校验异常
         assertServiceException(() -> dictDataService.validateDictDataValueUnique(null, dictType, value),
                 DICT_DATA_VALUE_DUPLICATE);
     }
@@ -235,7 +235,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
             o.setValue(value);
         }));
 
-        // 调用，校验异常
+        // 调用，并断言异常：校验异常
         assertServiceException(() -> dictDataService.validateDictDataValueUnique(id, dictType, value),
                 DICT_DATA_VALUE_DUPLICATE);
     }
@@ -251,7 +251,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         long count = dictDataService.getDictDataCountByDictType(dictType);
-        // 校验
+        // 断言
         assertEquals(2L, count);
     }
 
@@ -274,7 +274,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
         String dictType = randomString();
         List<String> values = singletonList(randomString());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> dictDataService.validateDictDataList(dictType, values), DICT_DATA_NOT_EXISTS);
     }
 
@@ -301,7 +301,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
         String dictType = dictDataDO.getDictType();
         List<String> values = singletonList(dictDataDO.getValue());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> dictDataService.validateDictDataList(dictType, values),
                 DICT_DATA_NOT_ENABLE, dictDataDO.getLabel());
     }
@@ -339,8 +339,6 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(dictDataDO, dbDictData);
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static DictDataDO randomDictDataDO(Consumer<DictDataDO>... consumers) {

@@ -4,9 +4,19 @@ import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
-import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.*;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskApproveReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskCopyReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskDelegateReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRejectReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskReturnReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskSignCreateReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskSignDeleteReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskTransferReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
-import cn.iocoder.yudao.module.bpm.enums.definition.*;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskApproveTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskAssignEmptyHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskAssignStartUserHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskTimeoutHandlerTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmAttachmentTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmCommentTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmReasonEnum;
@@ -119,8 +129,6 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     public void tearDown() {
         springUtilMockedStatic.close();
     }
-
-    // ========== Update 写入相关方法 ==========
 
     @Test
     public void testApproveTask_processInstanceNotExists() {
@@ -294,7 +302,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         doReturn(task).when(taskQueryService).validateTask(1L, "task-1");
         when(task.getAssignee()).thenReturn(null);
 
-        // 调用，并断言：不应因 assignee 为空触发空指针
+        // 调用，并断言异常：不应因 assignee 为空触发空指针
         assertServiceException(() -> spyService.delegateTask(1L, new BpmTaskDelegateReqVO().setId("task-1")
                 .setDelegateUserId(2L).setReason("委派")), TASK_DELEGATE_FAIL_USER_NOT_EXISTS);
     }
@@ -431,8 +439,6 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> taskService.withdrawTask(1L, "task-1"), TASK_WITHDRAW_FAIL_NEXT_TASK_NOT_ALLOW);
     }
-
-    // ========== Event 事件相关方法 ==========
 
     @Test
     public void testProcessTaskCreated_statusExists() {
@@ -732,8 +738,6 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verifyNoInteractions(messageService);
     }
-
-    // ========== 私有方法 ==========
 
     private static TaskEntityImpl buildTaskEntity(String id, String parentTaskId) {
         TaskEntityImpl taskEntity = new TaskEntityImpl();

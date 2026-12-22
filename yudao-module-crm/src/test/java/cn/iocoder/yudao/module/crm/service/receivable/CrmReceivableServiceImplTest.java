@@ -224,8 +224,6 @@ public class CrmReceivableServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(adminUserApi);
     }
 
-    // ========== 回款金额 ==========
-
     @Test
     public void testCreateReceivable_success() {
         // 准备参数：关联第 1 期回款计划，回款 500
@@ -315,8 +313,6 @@ public class CrmReceivableServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(permissionService);
     }
 
-    // ========== 回款状态 ==========
-
     @Test
     public void testUpdateReceivable_approved() {
         // 准备参数
@@ -392,8 +388,6 @@ public class CrmReceivableServiceImplTest extends BaseMockitoUnitTest {
         // 断言：未更新
         verify(receivableMapper, never()).updateById(any(CrmReceivableDO.class));
     }
-
-    // ========== 删除回款 ==========
 
     @Test
     public void testDeleteReceivable_success() {

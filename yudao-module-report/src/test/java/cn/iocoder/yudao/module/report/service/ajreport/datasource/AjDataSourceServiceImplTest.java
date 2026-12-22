@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
 import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.AjDataSourcePageReqVO;
@@ -171,8 +172,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         verify(redisExecutor, never()).testConnection(any());
     }
 
-    // ========== 构造参数 ==========
-
     private static String jdbcConfig(String url, String username, String password) {
         JSONObject config = new JSONObject();
         config.put("driverName", MYSQL_DRIVER);
@@ -225,8 +224,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         reqVO.setStatus(db.getStatus()); // 同前端：修改时带上详情里的状态
         return reqVO;
     }
-
-    // ========== 新增 ==========
 
     @Test
     public void testCreate_mysql_configStoredAsIs() {
@@ -336,7 +333,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = service.createDataSource(saveReq("h2", "http", config.toJSONString()));
-
+        // 断言
         // 请求头对象按 JSON 字符串保存
         assertEquals("{\"X-Token\":\"abc123\"}", storedConfig(id).getString("header"));
     }
@@ -370,6 +367,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 应用层校验编码唯一；关闭的数据源同样占用编码
         assertServiceException(() -> createMysql("dup", "p"), AJ_DATA_SOURCE_CODE_DUPLICATE);
         assertServiceException(() -> createMysql("dup2", "p"), AJ_DATA_SOURCE_CODE_DUPLICATE);
+        // 断言
         assertEquals(2, mapper.selectCount());
     }
 
@@ -481,6 +479,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 "{\"apiUrl\":\"http://api.example.com/x\",\"method\":\"GET\",\"body\":\"\"}")), AJ_PARAM_REQUIRED);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("o4", "http",
                 httpConfig("http://api.example.com/x", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 断言
         assertHeaderParseError(() -> service.createDataSource(saveReq("o7", "http",
                 httpConfig("http://api.example.com/x", "GET", "not json", ""))));
         assertHeaderParseError(() -> service.createDataSource(saveReq("o8", "http",
@@ -535,8 +534,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertEquals("http-pass", storedConfig(id).getString("password"));
     }
 
-    // ========== 修改 ==========
-
     @Test
     public void testUpdate_success() {
         // mock 数据：先创建数据源
@@ -579,7 +576,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         reqVO.setVersion(0);
         reqVO.setName("第二次");
         assertServiceException(() -> service.updateDataSource(reqVO), AJ_DATA_VERSION_CONFLICT);
-
         // 断言：内容保持第一次修改的结果，且未清理连接池
         AjDataSourceDO db = mapper.selectById(id);
         assertEquals(1, db.getVersion());
@@ -672,7 +668,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：编码、类型不可修改
         assertServiceException(() -> service.updateDataSource(changeCode), AJ_DATA_SOURCE_IMMUTABLE);
         assertServiceException(() -> service.updateDataSource(changeType), AJ_DATA_SOURCE_IMMUTABLE);
-
         // 断言：库内编码、类型、版本均未变，也未清理连接池
         AjDataSourceDO db = mapper.selectById(id);
         assertEquals("up5", db.getCode());
@@ -747,14 +742,11 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：缺必填键、配置非 JSON 均失败
         assertServiceExceptionCode(() -> service.updateDataSource(updateReq(id, "{\"driverName\":\"" + MYSQL_DRIVER + "\"}")), AJ_PARAM_REQUIRED);
         assertThrows(JSONException.class, () -> service.updateDataSource(updateReq(id, "oops")));
-
         // 断言：库中记录未变，版本仍为 0，未清理连接池
         assertEquals(before, mapper.selectById(id).getConfig());
         assertEquals(0, mapper.selectById(id).getVersion());
         verify(jdbcManager, never()).removePool(anyLong());
     }
-
-    // ========== 删除 ==========
 
     @Test
     public void testDelete_success() {
@@ -782,7 +774,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         updateReqVO.setId(id);
         updateReqVO.setVersion(0);
         assertServiceException(() -> service.updateDataSource(updateReqVO), AJ_DATA_SOURCE_NOT_EXISTS);
-
+        // 断言
         // 同编码可以重新创建，并且只查到新的那条
         Long newId = createMysql("del1", "p");
         assertNotEquals(id, newId);
@@ -827,8 +819,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：列表中含不存在的编号
         assertServiceException(() -> service.deleteDataSourceList(Collections.singletonList(404L)), AJ_DATA_SOURCE_NOT_EXISTS);
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetDataSource() {
@@ -973,8 +963,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertEquals("p", queryJdbcConfig(off).getPassword());
     }
 
-    // ========== 测试连接 ==========
-
     private static AjDataSourceTestReqVO testReq(String type, String config) {
         AjDataSourceTestReqVO reqVO = new AjDataSourceTestReqVO();
         reqVO.setType(type);
@@ -1046,9 +1034,11 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("nope", "{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
         assertThrows(JSONException.class, () -> service.testDataSourceConnection(testReq("mysql", "not json")));
         assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("mysql", "{}")), AJ_PARAM_REQUIRED);
+
         // 调用，并断言异常
         // 基础配置校验失败时不触发任何连接
         assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 断言
         assertHeaderParseError(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/", "GET", "[1]", ""))));
         // 断言：没有触发任何连接
         verifyNoConnection();
@@ -1057,7 +1047,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testTestDataSourceConnection_jdbcFailurePropagates() {
         // mock 方法：JDBC 测试连接抛出连接失败异常
-        doThrow(cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "refused"))
+        doThrow(ServiceExceptionUtil.exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "refused"))
                 .when(jdbcManager).testConnection(any());
 
         // 调用，并断言异常：异常原样向上抛出
@@ -1120,9 +1110,9 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 数据：已保存带请求头的 HTTP 数据源
         createHttp("tc5", "{\"Authorization\":\"x\"}");
 
+        // 调用
         // 已保存的请求头不沿用：按提交的空请求头测试
         service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/ping", "GET", "", "")));
-
         // 断言
         verify(httpExecutor).execute(eq("http://api.example.com/ping"), eq("GET"), eq(new LinkedHashMap<>()), eq(""));
     }
@@ -1131,13 +1121,11 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     public void testTestDataSourceConnection_http_failurePropagates() {
         // mock 方法：HTTP 执行器抛出连接失败异常
         when(httpExecutor.execute(any(), any(), any(), any())).thenThrow(
-                cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "HTTP 500"));
+                ServiceExceptionUtil.exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "HTTP 500"));
 
         // 调用，并断言异常：异常原样向上抛出
         assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/p", "GET", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
     }
-
-    // ========== 取数 ==========
 
     /**
      * 取数，并返回执行器收到的已保存连接配置
@@ -1257,8 +1245,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         verify(dictDataApi, never()).getDictDataList(any());
     }
 
-    // ========== MongoDB、Redis ==========
-
     private static String mongoConfig(String connectUrl, String database, String username, String password) {
         JSONObject config = new JSONObject();
         config.put("connectUrl", connectUrl);
@@ -1284,9 +1270,11 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：连接地址带用户名、口令（含 +srv）时拒绝，错误信息不回显口令
         ServiceException ex = assertServiceExceptionCode(() -> service.createDataSource(saveReq("m1", "mongodb",
                 mongoConfig("mongodb://u:s3cret@127.0.0.1:27017/?authSource=admin", "db", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 断言
         assertFalse(ex.getMessage().contains("s3cret"));
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("m2", "mongodb",
                 mongoConfig("mongodb+srv://u@cluster0.example.com/", "db", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+
         // 调用，并断言异常：不是 MongoDB 连接串、缺数据库
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("m3", "mongodb",
                 mongoConfig("http://127.0.0.1:27017", "db", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
@@ -1371,9 +1359,11 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r2", "redis", redisConfig("h", "70000", "0", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r3", "redis", redisConfig("h", "6379", "-1", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r4", "redis", redisConfig("h", "6379", "0", "yes"))), AJ_DATA_SOURCE_CONFIG_INVALID);
+
         // 调用，并断言异常：主机不能带用户名、路径（主机会拼进 redis:// 地址）
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r6", "redis", redisConfig("u:p@h", "6379", "0", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r7", "redis", redisConfig("h/0", "6379", "0", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
+
         // 调用：合法配置保存成功，取数时交给 Redis 执行器，解析出同样的配置
         Long id = service.createDataSource(saveReq("r5", "redis", redisConfig("h", "6379", "2", "true")));
         AjRedisConnectionConfig config = AjRedisConnectionConfig.of(queryConfig(redisExecutor, mapper.selectById(id)));
@@ -1401,8 +1391,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("r9", "redis", "{host:'h',port:70000}")),
                 AJ_DATA_SOURCE_CONFIG_INVALID);
     }
-
-    // ========== 类型与宿主字典 ==========
 
     private static DictDataRespDTO dictData(String value, String label, CommonStatusEnum status) {
         return new DictDataRespDTO().setDictType(AJ_DATA_SOURCE_TYPE).setValue(value).setLabel(label).setStatus(status.getStatus());
@@ -1584,7 +1572,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：类型停用时不能修改
         assertServiceExceptionCode(() -> service.updateDataSource(reqVO), AJ_DATA_SOURCE_TYPE_DISABLED);
-
+        // 断言
         // 未修改；详情、删除不校验字典，仍可查看
         AjDataSourceDO after = service.getDataSource(id);
         assertEquals(before.getName(), after.getName());
@@ -1712,8 +1700,8 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     private static class ServiceExceptionHolder {
 
         static void assertMessageContains(org.junit.jupiter.api.function.Executable executable, String text) {
-            cn.iocoder.yudao.framework.common.exception.ServiceException ex = assertThrows(
-                    cn.iocoder.yudao.framework.common.exception.ServiceException.class, executable);
+            ServiceException ex = assertThrows(
+                    ServiceException.class, executable);
             assertTrue(ex.getMessage().contains(text), ex.getMessage());
         }
 

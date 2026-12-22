@@ -30,7 +30,6 @@ class PayChannelControllerTest {
 
         // 调用
         String result = sanitize("createChannel", PayChannelCreateReqVO.class, JsonUtils.toJsonString(reqVO));
-
         // 断言：config 字符串整体移除，其它字段保留
         assertFalse(result.contains("FAKE_MCH_KEY"));
         assertFalse(result.contains("FAKE_KEY_CONTENT"));
@@ -54,7 +53,6 @@ class PayChannelControllerTest {
 
         // 调用
         String result = sanitize("updateChannel", PayChannelUpdateReqVO.class, JsonUtils.toJsonString(reqVO));
-
         // 断言
         assertFalse(result.contains("FAKE_PRIVATE_KEY"));
         assertFalse(result.contains("FAKE_ENCRYPT_KEY"));

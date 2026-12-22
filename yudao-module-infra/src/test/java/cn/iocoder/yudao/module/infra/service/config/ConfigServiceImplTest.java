@@ -207,8 +207,6 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
         assertPojoEquals(dbConfig, config);
     }
 
-    // ========== 随机对象 ==========
-
     @SafeVarargs
     private static ConfigDO randomConfigDO(Consumer<ConfigDO>... consumers) {
         Consumer<ConfigDO> consumer = (o) -> {

@@ -120,7 +120,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言：只写一次 JSON 结果，data = {messageId}
         Map<String, Object> json = captureResponse();
         assertEquals(0, json.get("code"));
@@ -183,7 +182,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言：先返回成功；过了截止时间也不再写超时
         assertEquals(0, captureResponse().get("code"));
         Thread.sleep(300);
@@ -201,7 +199,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言：返回对应的错误码
         Map<String, Object> json = captureResponse();
         assertEquals(SCRIPT_REJECTED.getCode(), json.get("code"));
@@ -219,7 +216,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言
         Map<String, Object> json = captureResponse();
         assertEquals(SCRIPT_OUTPUT_INVALID.getCode(), json.get("code"));
@@ -237,7 +233,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言
         assertEquals(BAD_REQUEST.getCode(), captureResponse().get("code"));
     }
@@ -253,7 +248,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言
         assertEquals(INTERNAL_SERVER_ERROR.getCode(), captureResponse().get("code"));
     }
@@ -298,7 +292,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言：丢弃结果，不写响应
         verify(response, timeout(5000)).closed();
         verify(response, never()).end(anyString());
@@ -321,7 +314,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言：发送完成后才响应，data = {messageId}
         Map<String, Object> json = captureResponse();
         assertEquals(0, json.get("code"));
@@ -345,7 +337,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言：与原来一致，返回 CommonResult 的错误码（HTTP 状态码不变）
         Map<String, Object> json = captureResponse();
         assertEquals(BAD_REQUEST.getCode(), json.get("code"));
@@ -363,12 +354,9 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handleOnEventLoop(handler);
-
         // 断言
         assertEquals(INTERNAL_SERVER_ERROR.getCode(), captureResponse().get("code"));
     }
-
-    // ========== 辅助方法 ==========
 
     private void mockRawPostRequest() {
         mockRequest("thing/raw/post", "application/octet-stream", PAYLOAD);

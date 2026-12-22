@@ -86,6 +86,7 @@ public class SiliconFlowOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.UPSTREAM_ERROR, ex.getType());
         assertEquals("20015", ex.getVendorCode());
         assertTrue(ex.getMessage().contains("The parameter is invalid"));
@@ -99,6 +100,7 @@ public class SiliconFlowOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertFalse(ex.getMessage().contains(API_KEY));
     }
@@ -111,6 +113,7 @@ public class SiliconFlowOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.RATE_LIMITED, ex.getType());
         assertEquals("50603", ex.getVendorCode());
     }
@@ -124,6 +127,7 @@ public class SiliconFlowOcrModelTest {
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.TIMEOUT, ex.getType());
     }
 

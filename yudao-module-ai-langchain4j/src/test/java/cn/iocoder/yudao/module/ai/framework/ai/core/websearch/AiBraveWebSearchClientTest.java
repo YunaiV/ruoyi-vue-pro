@@ -92,6 +92,7 @@ public class AiBraveWebSearchClientTest {
         // 调用，并断言异常：带状态码与响应，不带订阅 Token
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> client.search(new AiWebSearchRequest().setQuery("a").setCount(5)));
+        // 断言
         assertTrue(ex.getMessage().contains("429"), ex.getMessage());
         assertTrue(ex.getMessage().contains("RATE_LIMITED"), ex.getMessage());
         assertFalse(ex.getMessage().contains(API_KEY));

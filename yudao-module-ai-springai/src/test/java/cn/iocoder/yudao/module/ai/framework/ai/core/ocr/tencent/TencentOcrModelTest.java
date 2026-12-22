@@ -97,6 +97,7 @@ public class TencentOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(API_KEY).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("AuthFailure.SecretIdNotFound", ex.getVendorCode());
         assertEquals("req-tc-3", ex.getRequestId());
@@ -113,6 +114,7 @@ public class TencentOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(API_KEY).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.RATE_LIMITED, ex.getType());
     }
 
@@ -125,6 +127,7 @@ public class TencentOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(API_KEY).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.INVALID_IMAGE, ex.getType());
         assertEquals("FailedOperation.ImageDecodeFailed", ex.getVendorCode());
     }
@@ -138,6 +141,7 @@ public class TencentOcrModelTest {
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.TIMEOUT, ex.getType());
         assertFalse(ex.getMessage().contains(SECRET_KEY));
     }
@@ -167,6 +171,7 @@ public class TencentOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> buildModel(API_KEY)
                 .call(buildPrompt(MimeTypeUtils.parseMimeType("image/webp"), IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.INVALID_IMAGE, ex.getType());
         // 断言：没有发出请求
         assertTrue(server.requests().isEmpty());

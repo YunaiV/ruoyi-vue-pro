@@ -57,7 +57,7 @@ public class RocketMQIotMessageBusTest {
         AtomicReference<String> subscriberMessageRef = new AtomicReference<>();
 
         // 发送消息（需要提前发，保证 RocketMQ 路由的创建）
-        log.info("[测试] 发送消息 - Topic: {}, Message: {}", topic, testMessage);
+        log.info("[testSendMessageWithOneSubscriber][测试 发送消息 - Topic({}), Message({})]", topic, testMessage);
         messageBus.post(topic, testMessage);
 
         // 创建订阅者
@@ -115,7 +115,7 @@ public class RocketMQIotMessageBusTest {
         AtomicReference<TestMessage> subscriber2MessageRef = new AtomicReference<>();
 
         // 发送消息（需要提前发，保证 RocketMQ 路由的创建）
-        log.info("[测试] 发送消息 - Topic: {}, Message: {}", topic, testMessage);
+        log.info("[testSendMessageWithTwoSubscribers][测试 发送消息 - Topic({}), Message({})]", topic, testMessage);
         messageBus.post(topic, testMessage);
 
         // 创建第一个订阅者

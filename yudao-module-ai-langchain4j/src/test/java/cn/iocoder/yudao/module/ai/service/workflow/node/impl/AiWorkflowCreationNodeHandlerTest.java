@@ -87,8 +87,6 @@ public class AiWorkflowCreationNodeHandlerTest {
                 .messageInterpolator(new ParameterMessageInterpolator()).buildValidatorFactory().getValidator();
     }
 
-    // ========== 文字识别、语音识别 ==========
-
     @Test
     public void testOcr_success() {
         AiOcrService ocrService = mock(AiOcrService.class);
@@ -153,8 +151,6 @@ public class AiWorkflowCreationNodeHandlerTest {
         assertEquals("语音识别失败：音频不正确：采样率不支持（识别记录 20）", ex.getMessage());
     }
 
-    // ========== 语音合成 ==========
-
     @Test
     public void testSpeech_success() {
         AiSpeechService speechService = mock(AiSpeechService.class);
@@ -211,8 +207,6 @@ public class AiWorkflowCreationNodeHandlerTest {
         ex = assertThrows(ServiceException.class, () -> handler.execute(context, handler.buildInputs(context)));
         assertEquals("语音合成失败：语音记录(32)已不存在", ex.getMessage());
     }
-
-    // ========== 生成视频 ==========
 
     @Test
     public void testVideo_success() {
@@ -292,8 +286,6 @@ public class AiWorkflowCreationNodeHandlerTest {
         assertTrue(error instanceof IllegalStateException, String.valueOf(error));
         assertTrue(error.getMessage().contains("视频记录(42)可能稍后完成"), error.getMessage());
     }
-
-    // ========== 生成音乐 ==========
 
     @Test
     public void testMusic_success() {
@@ -381,8 +373,6 @@ public class AiWorkflowCreationNodeHandlerTest {
         assertEquals("音乐生成失败：已结束但没有拆分出歌曲（音乐记录 55）", ex.getMessage());
     }
 
-    // ========== 思维导图 ==========
-
     @Test
     public void testMindMap() {
         AiMindMapService mindMapService = mock(AiMindMapService.class);
@@ -419,8 +409,6 @@ public class AiWorkflowCreationNodeHandlerTest {
         assertEquals("思维导图生成失败：没有返回内容（思维导图记录 61）", ex.getMessage());
     }
 
-    // ========== 超时、重试 ==========
-
     @Test
     public void testTimeoutAndRetries() {
         List<Object[]> cases = Arrays.asList(
@@ -438,8 +426,6 @@ public class AiWorkflowCreationNodeHandlerTest {
             assertEquals(0, handler.getMaxRetries(context(1L, "x", "{\"maxRetries\":2}").getNode()));
         }
     }
-
-    // ========== 辅助 ==========
 
     private void inject(Object handler, String field, Object service) {
         ReflectionTestUtils.setField(handler, field, service);

@@ -76,7 +76,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.saveDeviceProperty(device, message);
-
         // 断言：properties 落库 / 入缓存时 key 应为物模型 identifier "LightStatus"，而不是上报的 "LIGHTSTATUS"
         Map<String, Object> dbProperties = captureMapperInsertProperties();
         assertTrue(dbProperties.containsKey("LightStatus"));
@@ -103,7 +102,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.saveDeviceProperty(device, message);
-
         // 断言：没有合法属性，不会写入 TDengine 与 Redis
         verify(devicePropertyDAO, never()).insert(any(), any(), anyLong(), anyLong());
         verify(deviceDataRedisDAO, never()).putAll(anyLong(), any());
@@ -125,7 +123,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言：不会抛出异常
         assertDoesNotThrow(() -> service.saveDeviceProperty(device, message));
-
         // 断言：没有合法属性，不会写入 TDengine 与 Redis
         verify(devicePropertyDAO, never()).insert(any(), any(), anyLong(), anyLong());
         verify(deviceDataRedisDAO, never()).putAll(anyLong(), any());
@@ -146,7 +143,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言：不会抛出异常
         assertDoesNotThrow(() -> service.saveDeviceProperty(device, message));
-
         // 断言：跳过空值，不会转换属性值，也不会写入 TDengine 与 Redis
         verify(thingModelService, never()).convertThingModelPropertyValue(any(), any());
         verify(devicePropertyDAO, never()).insert(any(), any(), anyLong(), anyLong());
@@ -170,7 +166,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言：非字符串 key 不影响其它合法属性
         assertDoesNotThrow(() -> service.saveDeviceProperty(device, message));
-
         // 断言：只写入合法属性
         Map<String, Object> dbProperties = captureMapperInsertProperties();
         assertEquals(1, dbProperties.size());
@@ -193,7 +188,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.defineDevicePropertyData(productId);
-
         // 断言：只传入属性物模型，由存储 DAO 完成字段映射与差异比较
         verify(devicePropertyDAO).defineProductPropertyTable(eq(productId), eq(singletonList(temperature)));
     }
@@ -207,7 +201,7 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
         when(productService.validateProductExists(productId))
                 .thenThrow(exception(PRODUCT_NOT_EXISTS));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> service.defineDevicePropertyData(productId), PRODUCT_NOT_EXISTS);
         verify(devicePropertyDAO, never()).defineProductPropertyTable(any(), any());
     }
@@ -219,7 +213,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.deleteDevicePropertyData(productId);
-
         // 断言：委托给存储 DAO 删除属性表，不依赖 MySQL 产品是否存在
         verify(devicePropertyDAO).deleteProductPropertyTable(eq(productId));
         verifyNoInteractions(productService, thingModelService);
@@ -255,7 +248,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
         long before = System.currentTimeMillis();
         service.saveDeviceProperty(device, message);
         long after = System.currentTimeMillis();
-
         // 断言：ts 为存储时间，reportTime 为上报时间
         ArgumentCaptor<Long> tsCaptor = ArgumentCaptor.forClass(Long.class);
         verify(devicePropertyDAO).insert(eq(device), eq(MapUtil.of("Temperature", 36)), tsCaptor.capture(),
@@ -282,15 +274,12 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.saveDeviceProperty(device, message);
-
         // 断言：历史时间为网关接收时刻；最新值只覆盖更早的值；不更新当前定位
         verify(devicePropertyDAO).insert(eq(device), eq(MapUtil.of("Temperature", 36)), eq(spoolTime), eq(spoolTime));
         verify(deviceDataRedisDAO).putAllIfLater(eq(device.getId()), any());
         verify(deviceDataRedisDAO, never()).putAll(anyLong(), any());
         verify(deviceService, never()).updateDeviceLocation(any(), any(), any());
     }
-
-    // ========== getHistoryDevicePropertyList ==========
 
     @Test
     public void testGetHistoryDevicePropertyList_success() {
@@ -307,7 +296,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<IotDevicePropertyRespVO> list = service.getHistoryDevicePropertyList(reqVO);
-
         // 断言：按设备的产品编号查询时序库；使用按租户、逻辑删除过滤的 getDevice，而不是忽略租户的缓存查询
         assertEquals(singletonList(respVO), list);
         verify(deviceService, never()).getDeviceFromCache(anyLong());
@@ -319,7 +307,7 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
         IotDevicePropertyHistoryListReqVO reqVO = buildHistoryReqVO("Temperature");
         reqVO.setTimes(null);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> service.getHistoryDevicePropertyList(reqVO), DEVICE_PROPERTY_HISTORY_TIMES_INVALID);
         verifyNoInteractions(deviceService, devicePropertyDAO);
     }
@@ -329,7 +317,7 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         IotDevicePropertyHistoryListReqVO reqVO = buildHistoryReqVO("Temperature", LocalDateTime.now());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> service.getHistoryDevicePropertyList(reqVO), DEVICE_PROPERTY_HISTORY_TIMES_INVALID);
         verifyNoInteractions(deviceService, devicePropertyDAO);
     }
@@ -374,8 +362,6 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
         assertTrue(service.getHistoryDevicePropertyList(reqVO).isEmpty());
         verifyNoInteractions(devicePropertyDAO);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 构造一个最简 IotDeviceDO，只设置测试需要的 id 与 productId

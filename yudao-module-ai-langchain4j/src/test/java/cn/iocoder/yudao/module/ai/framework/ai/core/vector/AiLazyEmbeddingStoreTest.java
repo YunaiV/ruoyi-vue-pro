@@ -38,7 +38,6 @@ public class AiLazyEmbeddingStoreTest {
         // 调用：写入两次
         store.addAll(ids, embeddings, null);
         store.addAll(ids, embeddings, null);
-
         // 断言：按向量维度创建一次，之后复用
         assertEquals(Collections.singletonList(3), createdDimensions);
         verify(delegate, times(2)).addAll(ids, embeddings, null);
@@ -51,7 +50,6 @@ public class AiLazyEmbeddingStoreTest {
 
         // 调用
         store.addAll(Collections.singletonList("a"), Collections.singletonList(Embedding.from(new float[]{1F, 0F})), null);
-
         // 断言：不再创建集合
         assertEquals(Collections.singletonList((Integer) null), createdDimensions);
     }
@@ -70,7 +68,6 @@ public class AiLazyEmbeddingStoreTest {
 
         // 调用
         store.addAll(Collections.singletonList("a"), Collections.singletonList(Embedding.from(new float[]{1F, 0F})), null);
-
         // 断言：以已创建的集合为准，继续写入
         assertEquals(Collections.singletonList((Integer) null), createdDimensions);
         verify(delegate).addAll(any(), any(), any());
@@ -85,7 +82,6 @@ public class AiLazyEmbeddingStoreTest {
         store.removeAll(Collections.singletonList("a"));
         boolean empty = store.search(EmbeddingSearchRequest.builder()
                 .queryEmbedding(Embedding.from(new float[]{1F, 0F})).build()).matches().isEmpty();
-
         // 断言：集合不存在时为空操作、空结果，不创建集合
         assertTrue(empty);
         assertTrue(createdDimensions.isEmpty());
@@ -99,7 +95,6 @@ public class AiLazyEmbeddingStoreTest {
 
         // 调用
         store.removeAll(Collections.singletonList("a"));
-
         // 断言
         verify(delegate).removeAll(Collections.singletonList("a"));
     }

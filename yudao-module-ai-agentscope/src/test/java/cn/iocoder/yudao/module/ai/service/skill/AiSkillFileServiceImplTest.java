@@ -59,8 +59,6 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
                 .thenReturn(new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME));
     }
 
-    // ========== 固定文件 ==========
-
     @Test
     public void testCreateDefaultSkillFileList() {
         // 准备参数
@@ -94,8 +92,6 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertTrue(skillFileMapper.selectListBySkillId(SKILL_ID).isEmpty());
     }
-
-    // ========== 新建 / 重命名 / 移动 / 删除 ==========
 
     @Test
     public void testCreateSkillFile_success() {
@@ -176,6 +172,8 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 目录重命名为与文件仅大小写不同
         renameReqVO.setId(dir.getId());
         renameReqVO.setName("DOCS.MD");
+
+        // 调用，并断言异常
         assertServiceException(() -> skillFileService.renameSkillFile(renameReqVO), SKILL_FILE_NAME_DUPLICATE, "DOCS.MD");
         // 移动到目标目录，与其中已有文件仅大小写不同
         AiSkillFileMoveReqVO moveReqVO = new AiSkillFileMoveReqVO();
@@ -364,8 +362,6 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertEquals(3, skillFileMapper.selectListBySkillId(otherSkillId).size());
     }
 
-    // ========== 保存内容 ==========
-
     @Test
     public void testUpdateSkillFileContent_skillFile() {
         // mock 数据
@@ -394,9 +390,11 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> skillFileService.updateSkillFileContent(buildContentReqVO(file.getId(),
                 "---\nname: other\ndescription: 描述\n---\n")), SKILL_FILE_SKILL_MD_INVALID,
                 "name(other) 必须与技能名称(order-analysis)一致");
+
         // 调用，并断言异常：缺少 description
         assertServiceException(() -> skillFileService.updateSkillFileContent(buildContentReqVO(file.getId(),
                 "---\nname: order-analysis\n---\n")), SKILL_FILE_SKILL_MD_INVALID, "缺少 description");
+
         // 调用，并断言异常：没有头信息
         assertServiceException(() -> skillFileService.updateSkillFileContent(buildContentReqVO(file.getId(),
                 "# 订单统计\n")), SKILL_FILE_SKILL_MD_INVALID, "必须以 --- 开头");
@@ -422,8 +420,6 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> skillFileService.updateSkillFileContent(buildContentReqVO(file.getId(),
                 StrUtil.repeat('a', 200 * 1024))), SKILL_FILE_TOTAL_SIZE_EXCEED, 2, 2100);
     }
-
-    // ========== 读取 ==========
 
     @Test
     public void testReadSkillFile_success() {
@@ -488,8 +484,6 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertEquals("# 冒号", result);
     }
 
-    // ========== 导入、模型说明 ==========
-
     @Test
     public void testCreateImportedSkillFileList() {
         // 准备参数
@@ -535,8 +529,6 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals("给模型看的说明", result);
     }
-
-    // ========== 辅助方法 ==========
 
     private static AiSkillFileCreateReqVO buildCreateReqVO(Long parentId, String name, Integer type) {
         AiSkillFileCreateReqVO reqVO = new AiSkillFileCreateReqVO();

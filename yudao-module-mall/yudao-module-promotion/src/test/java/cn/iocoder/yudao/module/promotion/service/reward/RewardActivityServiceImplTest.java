@@ -85,7 +85,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         rewardActivityServiceImpl.updateRewardActivity(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         RewardActivityDO rewardActivity = rewardActivityMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, rewardActivity, "rules");
         assertEquals(rewardActivity.getStatus(), CommonStatusEnum.DISABLE.getStatus());
@@ -104,7 +104,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         rewardActivityServiceImpl.closeRewardActivity(id);
-        // 校验状态
+        // 断言：校验状态
         RewardActivityDO rewardActivity = rewardActivityMapper.selectById(id);
         assertEquals(rewardActivity.getStatus(), CommonStatusEnum.DISABLE.getStatus());
     }
@@ -114,7 +114,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> rewardActivityServiceImpl.updateRewardActivity(reqVO), REWARD_ACTIVITY_NOT_EXISTS);
     }
 
@@ -128,7 +128,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         rewardActivityServiceImpl.deleteRewardActivity(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(rewardActivityMapper.selectById(id));
     }
 
@@ -137,7 +137,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> rewardActivityServiceImpl.deleteRewardActivity(id), REWARD_ACTIVITY_NOT_EXISTS);
     }
 

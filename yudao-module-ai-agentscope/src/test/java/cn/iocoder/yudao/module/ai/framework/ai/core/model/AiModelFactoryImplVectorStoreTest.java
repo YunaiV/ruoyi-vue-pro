@@ -60,7 +60,6 @@ public class AiModelFactoryImplVectorStoreTest {
         index1.save();
         index2.put(Collections.singletonList(buildEntry("b")));
         index2.save();
-
         // 断言：各自一个索引、一个文件，互不覆盖；文件名不含密钥
         assertNotSame(index1, index2);
         File file1 = new File(tempDir, "vector_store/agentscope_1_OPENAI_text-embedding-3-small.json");
@@ -80,7 +79,6 @@ public class AiModelFactoryImplVectorStoreTest {
                 "sk-test-old", URL, null, MODEL, null));
         AiSimpleVectorIndex index2 = getIndex(modelFactory.getOrCreateVectorStore(3L, AiPlatformEnum.OPENAI,
                 "sk-test-new", URL, null, MODEL, null));
-
         // 断言：仍共用同一个索引，避免两个实例定时整表写同一个文件
         assertSame(index1, index2);
     }
@@ -95,7 +93,6 @@ public class AiModelFactoryImplVectorStoreTest {
         // 调用
         AiSimpleVectorIndex index = getIndex(modelFactory.getOrCreateVectorStore(4L, AiPlatformEnum.OPENAI,
                 "sk-test", URL, null, MODEL, null));
-
         // 断言：重新加载已持久化的索引项
         assertEquals(1, index.size());
     }
@@ -114,7 +111,6 @@ public class AiModelFactoryImplVectorStoreTest {
                 "sk-test-new", URL, null, MODEL, null), "index");
         Object index3 = ReflectUtil.getFieldValue(factory.getOrCreateVectorStore(102L, AiPlatformEnum.OPENAI,
                 "sk-test-old", URL, null, MODEL, null), "index");
-
         // 断言：同一模型共用一个集合，不同模型各自一个集合；不写本地文件
         assertInstanceOf(AiQdrantVectorIndex.class, index1);
         assertSame(index1, index2);

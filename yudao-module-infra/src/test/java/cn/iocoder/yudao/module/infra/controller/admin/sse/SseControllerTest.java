@@ -111,6 +111,7 @@ public class SseControllerTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> sseController.sendDemoMessage(reqVO));
+        // 断言
         assertEquals(NOT_IMPLEMENTED.getCode(), ex.getCode());
     }
 

@@ -80,7 +80,7 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
     @Mock
     private ProcessDefinition processDefinition;
 
-    // ========== createProcessInstance 相关 ==========
+    // createProcessInstance 相关
 
     @Test
     public void testCreateProcessInstance_success() {
@@ -172,7 +172,7 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
 
     @Test
     public void testCreateProcessInstance_dtoDefinitionNotExists() {
-        // 调用
+        // 调用，并断言异常
         RuntimeException exception = assertThrows(RuntimeException.class, () -> processInstanceService
                 .createProcessInstance(1L, new BpmProcessInstanceCreateReqDTO().setProcessDefinitionKey("leave")));
         // 断言：ServiceException 被 FlowableUtils 包装，由全局异常处理器解包；认证用户需要被清理
@@ -279,7 +279,7 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
                 PROCESS_INSTANCE_START_USER_SELECT_ASSIGNEES_NOT_EXISTS, "二级审批", 2L);
     }
 
-    // ========== cancelProcessInstance 相关 ==========
+    // cancelProcessInstance 相关
 
     @Test
     public void testCancelProcessInstanceByAdmin_notExists() {
@@ -319,8 +319,6 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
         assertServiceException(() -> spyService.cancelProcessInstanceByStartUser(1L, reqVO),
                 PROCESS_INSTANCE_CANCEL_FAIL_NOT_ALLOW);
     }
-
-    // ========== Event 事件相关方法 ==========
 
     @Test
     public void testProcessProcessInstanceCompleted_approve() {
@@ -420,8 +418,6 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
             httpRequestUtilsMockedStatic.verifyNoInteractions();
         }
     }
-
-    // ========== 私有方法 ==========
 
     private static BpmProcessInstanceCancelReqVO buildCancelReq() {
         return new BpmProcessInstanceCancelReqVO().setId("process-instance-1").setReason("撤销申请");

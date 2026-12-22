@@ -237,6 +237,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingPeriodService.closePeriod(buildClosingQueryReqVO(), 10L),
                 CLOSING_INITIAL_BALANCE_UNBALANCED);
+        // 断言
         assertPeriodNotClosed();
     }
 
@@ -251,6 +252,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingPeriodService.closePeriod(buildClosingQueryReqVO(), 10L),
                 CLOSING_VOUCHER_NUMBER_DISCONTINUOUS);
+        // 断言
         assertPeriodNotClosed();
     }
 
@@ -268,6 +270,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：损益净额为零，也不能绕过结转凭证检查
         assertServiceException(() -> closingPeriodService.closePeriod(buildClosingQueryReqVO(), 10L),
                 CLOSING_PROFIT_LOSS_VOUCHER_MISSING);
+        // 断言
         assertPeriodNotClosed();
     }
 
@@ -283,6 +286,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingPeriodService.closePeriod(buildClosingQueryReqVO(), 10L),
                 CLOSING_REPORT_SUBJECT_UNMAPPED);
+        // 断言
         assertPeriodNotClosed();
     }
 
@@ -298,6 +302,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingPeriodService.closePeriod(buildClosingQueryReqVO(), 10L),
                 CLOSING_BALANCE_SHEET_UNBALANCED);
+        // 断言
         assertPeriodNotClosed();
     }
 
@@ -346,6 +351,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingPeriodService.cancelClosePeriod(reqVO, 10L),
                 CLOSING_PERIOD_NOT_CLOSED);
+        // 断言
         assertNotNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 7, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 7, 1, 0, 0))));
@@ -387,8 +393,6 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 8, 1, 0, 0)), false);
     }
-
-    // ========== 随机对象 ==========
 
     private FmsClosingPeriodDO buildClosingPeriod(Long accountSetId, YearMonth currentMonth) {
         YearMonth previousMonth = currentMonth.minusMonths(1);

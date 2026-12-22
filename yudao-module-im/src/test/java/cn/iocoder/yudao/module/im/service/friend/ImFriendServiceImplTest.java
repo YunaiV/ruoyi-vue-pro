@@ -48,8 +48,6 @@ public class ImFriendServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ImPrivateMessageService privateMessageService;
 
-    // ========== updateFriend ==========
-
     @Test
     public void testUpdateFriend_success() {
         // 准备
@@ -62,7 +60,6 @@ public class ImFriendServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         friendService.updateFriend(1L, reqVO);
-
         // 断言：更新了 silent 字段
         ArgumentCaptor<ImFriendDO> captor = ArgumentCaptor.forClass(ImFriendDO.class);
         verify(imFriendMapper).updateById(captor.capture());
@@ -116,7 +113,6 @@ public class ImFriendServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         friendService.updateFriend(1L, reqVO);
-
         // 断言：updateById 收到 displayName 但没有 silent（MyBatis-Plus 靠 NOT_NULL 跳过）
         ArgumentCaptor<ImFriendDO> captor = ArgumentCaptor.forClass(ImFriendDO.class);
         verify(imFriendMapper).updateById(captor.capture());
@@ -135,14 +131,11 @@ public class ImFriendServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         friendService.updateFriend(1L, reqVO);
-
         // 断言：没查记录、没触发 SQL 更新 / 没发 WebSocket 推送
         verify(imFriendMapper, never()).selectByUserIdAndFriendUserId(anyLong(), anyLong());
         verify(imFriendMapper, never()).updateById(any(ImFriendDO.class));
         verify(imWebSocketService, never()).sendNotificationAsync(any(Long.class), anyInt(), anyInt(), any());
     }
-
-    // ========== 建立好友 ==========
 
     @Test
     public void testAddFriend0_existingEnabledSkip() {
@@ -186,8 +179,6 @@ public class ImFriendServiceImplTest extends BaseMockitoUnitTest {
         assertThrows(DuplicateKeyException.class, () -> friendService.addFriend0(1L, 2L, null, null));
         verify(imFriendMapper).insert(any(ImFriendDO.class));
     }
-
-    // ========== deleteFriend ==========
 
     @Test
     public void testDeleteFriend0_alreadyDisabled() {
@@ -262,8 +253,6 @@ public class ImFriendServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(ImContentTypeEnum.FRIEND_ADD.getType(), captor.getValue().getType());
         assertFalse(captor.getValue().getPersistent());
     }
-
-    // ========== 其它读方法 ==========
 
     @Test
     public void testGetFriendList() {

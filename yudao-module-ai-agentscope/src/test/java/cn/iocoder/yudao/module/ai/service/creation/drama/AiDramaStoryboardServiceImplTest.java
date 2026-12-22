@@ -10,7 +10,15 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardSaveReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardVideoReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaVideoSubmissionResolveReqVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.*;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaAudioDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaLocationDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVideoSubmissionDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.video.AiVideoDO;
@@ -99,8 +107,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private FileApi fileApi;
 
-    // ========== buildVideo ==========
-
     @Test
     public void testBuildVideo() {
         AiModelDO model = videoModel();
@@ -117,8 +123,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(AiVideoModeEnum.TEXT.getMode(), text.getMode());
         assertNull(text.getInputUrls());
     }
-
-    // ========== 剧本已修改、道具、关键帧 ==========
 
     @Test
     public void testGenerateStoryboardVideoMy_scriptChanged() {
@@ -143,8 +147,9 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 prop(42L, "雨伞", null).setReferenceImages(new AiDramaVisualAssetDO.ReferenceImages().setShotNumbers(ImmutableList.of(3)))));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
+        // 断言
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
         assertTrue(videoCaptor.getValue().getPrompt().contains("道具：车票。"));
@@ -163,8 +168,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setModelId(1L);
         reqVO.setRevisePrompt("人物靠左");
 
+        // 调用
         storyboardService.generateStoryboardFrameMy(USER_ID, reqVO);
-
         // 断言：当前关键帧作为第 1 张参考图，记为上一版；提示词不带台词
         ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<AiDramaVisualAssetDO.ReferenceImages> referenceCaptor = ArgumentCaptor.forClass(AiDramaVisualAssetDO.ReferenceImages.class);
@@ -203,8 +208,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setId(STORYBOARD_ID);
         reqVO.setModelId(1L);
 
+        // 调用
         storyboardService.generateStoryboardFrameMy(USER_ID, reqVO);
-
         // 断言：提示词带上规划字段，只画 0 秒出镜的林夏；参考图只带林夏的形象
         ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<AiDramaVisualAssetDO.ReferenceImages> referenceCaptor = ArgumentCaptor.forClass(AiDramaVisualAssetDO.ReferenceImages.class);
@@ -231,8 +236,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
 
         assertServiceException(() -> storyboardService.generateStoryboardFrameMy(USER_ID, reqVO), DRAMA_FIRST_FRAME_EMPTY);
     }
-
-    // ========== 修改 ==========
 
     @Test
     public void testUpdateStoryboardMy_running() {
@@ -262,8 +265,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 storyboard().setScriptId(9L), new AiDramaStoryboardDO().setId(STORYBOARD_ID + 1).setProjectId(PROJECT_ID)
                         .setScriptId(10L).setSceneNo(1)));
 
+        // 调用
         List<AiDramaStoryboardDO> list = storyboardService.getStoryboardListByScriptIdMy(USER_ID, 9L);
-
         // 断言：只返回该剧本版本的分镜，并校验项目归属
         assertEquals(ImmutableList.of(STORYBOARD_ID), list.stream().map(AiDramaStoryboardDO::getId).collect(Collectors.toList()));
         verify(projectService).validateProjectMy(PROJECT_ID, USER_ID);
@@ -283,8 +286,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法：历史剧本版本的分镜，不在项目详情中
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard().setScriptId(9L));
 
+        // 调用
         AiDramaStoryboardDO storyboard = storyboardService.getStoryboardMy(USER_ID, STORYBOARD_ID);
-
         // 断言：仍能获得，用于画布核对节点绑定的镜头所属版本
         assertEquals(9L, storyboard.getScriptId());
         verify(projectService).validateProjectMy(PROJECT_ID, USER_ID);
@@ -340,8 +343,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setCharacters(Collections.emptyList());
         reqVO.setVisualAssetIds(Collections.emptyList());
 
+        // 调用
         storyboardService.updateStoryboardMy(USER_ID, reqVO);
-
         // 断言：经编辑保存写入，场景为空（由 updateForSave 清空），不改所属项目
         ArgumentCaptor<AiDramaStoryboardDO> captor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
         verify(storyboardMapper).updateForSave(captor.capture());
@@ -352,15 +355,13 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         verify(storyboardMapper, never()).updateById(any(AiDramaStoryboardDO.class));
     }
 
-    // ========== 提交 ==========
-
     @Test
     public void testGenerateStoryboardVideoMy_success() {
         mockSubmit();
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：提示词带上角色、场景、台词、画风
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -440,8 +441,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         });
         when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), any(), any(), any())).thenReturn(1);
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：分镜为已失败；提交记录只记下原因，仍为待处理（结果未知），等待用户确认
         ArgumentCaptor<AiDramaVideoSubmissionDO> captor = ArgumentCaptor.forClass(AiDramaVideoSubmissionDO.class);
         verify(videoSubmissionMapper).updateByStoryboardIdAndTaskId(eq(STORYBOARD_ID), any(), captor.capture());
@@ -457,8 +458,9 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
             throw new AiVideoException("余额不足");
         });
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
+        // 断言
         ArgumentCaptor<AiDramaStoryboardDO> pendingCaptor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
         verify(storyboardMapper).updateById(pendingCaptor.capture());
         ArgumentCaptor<AiDramaStoryboardDO> captor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
@@ -501,8 +503,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
             return new AiVideoTaskRef("seedance", "m", "task-old", null, null);
         });
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：旧的提交结果不覆盖新一轮
         verify(storyboardMapper).updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.PENDING.getStatus()),
                 argThat(taskId -> !"submit-new".equals(taskId)), any());
@@ -519,8 +521,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         AiDramaStoryboardVideoReqVO reqVO = videoReqVO(STORYBOARD_ID);
         reqVO.setResolution("768P");
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, reqVO);
-
         // 断言：没有起始帧，带上角色形象、场景、道具的图片，以及发言角色的选用样音；提示词说明每个参考素材对应谁
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -556,8 +558,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         .setType(AiDramaAudioTypeEnum.SAMPLE.getType()).setFileUrl("https://files.example.com/v2.mp3")));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：多个发言角色，按发言顺序各带一段样音，提示词逐个说明音色对应的角色；旁白不带
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -587,8 +589,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         .setType(AiDramaAudioTypeEnum.SAMPLE.getType()).setFileUrl("https://files.example.com/v.mp3")));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：相同地址只带一次，但对应的道具、角色都保留在说明中
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -605,8 +607,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         AiDramaStoryboardVideoReqVO reqVO = videoReqVO(STORYBOARD_ID);
         reqVO.setResolution("");
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, reqVO);
-
         // 断言：空串与不传一致，不传给模型；记为空串
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -624,8 +626,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .thenThrow(exception(VIDEO_PARAMS_INVALID, "只有 Seedance 2.0 / 2.5 系列支持参考视频、参考音频"))
                 .thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：不支持参考音频时，只带参考图
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService, times(2)).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -647,8 +649,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .thenThrow(exception(VIDEO_PARAMS_INVALID, "模型不支持参考图"))
                 .thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：参考素材都不支持时，与原来一样按文生视频提交
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService, times(3)).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -670,8 +672,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         .setImageUrls(ImmutableList.of("https://files.example.com/a.png"))));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：有起始帧时为图生视频，不带参考素材
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -696,8 +698,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         .setVideoReferenceMirrors(ImmutableMap.of("https://files.example.com/a.png", "https://mirror.example.com/a.png"))));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：起始帧作为第 1 张参考图，与角色形象、场景、道具一起为参考生视频，不带首帧；镜像只替换提交的地址
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -772,8 +774,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setImageUrl("https://files.example.com/k.png").setSourceHash("stale"));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("seedance", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID));
-
         // 断言：过期的关键帧不作为起始帧
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -798,8 +800,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 storyboard().setId(3L).setVideoStatus(AiDramaStatusEnum.FAIL.getStatus())));
         when(videoService.buildVideoSubmitter(any(), any())).thenThrow(exception(VIDEO_PARAMS_INVALID, "时长只支持 5、10 秒"));
 
+        // 调用
         int count = storyboardService.generateStoryboardVideoBatchMy(USER_ID, videoReqVO(PROJECT_ID));
-
         // 断言：已完成的跳过；参数不通过的记为已失败
         assertEquals(2, count);
         ArgumentCaptor<AiDramaStoryboardDO> captor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
@@ -817,8 +819,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setVideoStatus(AiDramaStatusEnum.FAIL.getStatus()).setVideoModelId(VIDEO_MODEL_ID).setVideoResolution("768P"));
         when(videoService.buildVideoSubmitter(any(), any())).thenReturn(() -> new AiVideoTaskRef("minimax-v2", "m", "task-1", null, null));
 
+        // 调用
         storyboardService.resubmitStoryboardVideo(STORYBOARD_ID);
-
         // 断言：沿用上次的视频模型、分辨率
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -836,8 +838,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
 
         assertServiceException(() -> storyboardService.resubmitStoryboardVideo(STORYBOARD_ID), DRAMA_TASK_NOT_FAIL);
     }
-
-    // ========== 同步 ==========
 
     @Test
     public void testSyncStoryboardVideo_success() {
@@ -859,11 +859,13 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(fileApi.createFile(any(byte[].class))).thenReturn("https://files.example.com/v.mp4");
 
         int count;
+
+        // 调用
         try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class)) {
             httpUtil.when(() -> HttpUtil.downloadBytes("https://provider.example.com/v.mp4")).thenReturn(new byte[]{1});
             count = storyboardService.syncStoryboardVideo();
         }
-
+        // 断言
         assertEquals(1, count);
         ArgumentCaptor<AiDramaStoryboardDO> captor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
         verify(storyboardMapper).updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.SAVING.getStatus()),
@@ -889,8 +891,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(result.isFinished()).thenReturn(false);
         when(videoService.getVideoTask(any(), any())).thenReturn(result);
 
+        // 调用
         storyboardService.syncStoryboardVideo();
-
         // 断言：查询时与提交一致，没有首帧（可灵等平台的查询路径依赖是否有首帧）
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).getVideoTask(videoCaptor.capture(), any());
@@ -913,8 +915,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(result.isFinished()).thenReturn(false);
         when(videoService.getVideoTask(any(), any())).thenReturn(result);
 
+        // 调用
         storyboardService.syncStoryboardVideo();
-
         // 断言：按提交记录的首帧查询（仍为图生视频），不按当前的关键帧重新推导
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).getVideoTask(videoCaptor.capture(), any());
@@ -939,8 +941,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(result.isFinished()).thenReturn(false);
         when(videoService.getVideoTask(any(), any())).thenReturn(result);
 
+        // 调用
         storyboardService.syncStoryboardVideo();
-
         // 断言：与本次提交一致，查询时没有首帧，不使用提交后设置的起始帧
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService).getVideoTask(videoCaptor.capture(), any());
@@ -994,8 +996,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> storyboardService.syncStoryboardVideo(STORYBOARD_ID), DRAMA_TASK_NOT_RUNNING);
     }
 
-    // ========== 生成任务 ==========
-
     @Test
     public void testUpdateStoryboardVideoFail_notRunning() {
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard().setVideoStatus(AiDramaStatusEnum.SUCCESS.getStatus()));
@@ -1010,8 +1010,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
                 .setVideoStatus(AiDramaStatusEnum.PENDING.getStatus()).setTaskId("submit-1"));
 
+        // 调用
         storyboardService.updateStoryboardVideoFail(STORYBOARD_ID, "管理员标记失败");
-
         // 断言：以读取到的状态、任务编号为条件
         ArgumentCaptor<AiDramaStoryboardDO> captor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
         verify(storyboardMapper).updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.PENDING.getStatus()),
@@ -1039,8 +1039,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("任务超时", captor.getValue().getErrorMessage());
     }
 
-    // ========== 视频提交记录 ==========
-
     @Test
     public void testResolveVideoSubmissionMy_success() {
         when(videoSubmissionMapper.selectById(1L)).thenReturn(unknownSubmission());
@@ -1052,8 +1050,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setId(1L);
         reqVO.setTaskId(" cgt-1 ");
 
+        // 调用
         storyboardService.resolveVideoSubmissionMy(USER_ID, reqVO);
-
         // 断言：分镜改为生成中，记下任务编号与提交时的模型；提交记录一并更新
         ArgumentCaptor<AiDramaStoryboardDO> captor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
         verify(storyboardMapper).updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.FAIL.getStatus()),
@@ -1113,6 +1111,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setId(1L);
         reqVO.setTaskId("cgt-1");
 
+        // 调用，并断言异常
         assertServiceException(() -> storyboardService.resolveVideoSubmissionMy(USER_ID, reqVO), DRAMA_VIDEO_SUBMISSION_NOT_UNKNOWN);
         verify(storyboardMapper, never()).updateByIdAndVideoStatusAndTaskId(any(), any(), any(), any());
     }
@@ -1135,8 +1134,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard()
                 .setVideoStatus(AiDramaStatusEnum.PENDING.getStatus()).setTaskId("req-00000001"));
 
+        // 调用
         storyboardService.confirmVideoSubmissionFailMy(USER_ID, 1L);
-
         // 断言：分镜、提交记录都置为已失败
         verify(storyboardMapper).updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.PENDING.getStatus()),
                 eq("req-00000001"), argThat(updateObj -> AiDramaStatusEnum.FAIL.getStatus().equals(updateObj.getVideoStatus())));
@@ -1153,8 +1152,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setVideoStatus(AiDramaStatusEnum.FAIL.getStatus()).setTaskId("task-new"));
         when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), any(), any(), any())).thenReturn(1);
 
+        // 调用
         storyboardService.useVideoSubmissionMy(USER_ID, 1L, true);
-
         // 断言：恢复为提交前的视频，以读取到的状态、任务编号为条件
         ArgumentCaptor<AiDramaStoryboardDO> captor = ArgumentCaptor.forClass(AiDramaStoryboardDO.class);
         verify(storyboardMapper).updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.FAIL.getStatus()),
@@ -1173,8 +1172,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> storyboardService.useVideoSubmissionMy(USER_ID, 1L, false), DRAMA_VIDEO_SUBMISSION_NO_VIDEO);
     }
 
-    // ========== 摄影规则 ==========
-
     @Test
     public void testBuildPhotographyText() {
         Map<String, Object> rules = new LinkedHashMap<>();
@@ -1186,8 +1183,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("光线：侧逆光；人物：林夏；色调：冷蓝", AiDramaStoryboardServiceImpl.buildPhotographyText(rules));
         assertNull(AiDramaStoryboardServiceImpl.buildPhotographyText(null));
     }
-
-    // ========== 工具 ==========
 
     private static AiDramaVideoSubmissionDO unknownSubmission() {
         return new AiDramaVideoSubmissionDO().setId(1L).setProjectId(PROJECT_ID).setStoryboardId(STORYBOARD_ID)
@@ -1273,8 +1268,6 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setModelId(VIDEO_MODEL_ID);
         return reqVO;
     }
-
-    // ========== 实际数据库 ==========
 
     /**
      * 在 H2 中验证镜头视频超时的条件更新：镜头按状态与任务编号（含为空）更新，提交记录按任务编号、或待受理时按请求编号匹配

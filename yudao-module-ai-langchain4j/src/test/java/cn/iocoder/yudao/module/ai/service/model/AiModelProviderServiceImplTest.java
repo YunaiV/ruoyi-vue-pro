@@ -77,6 +77,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：阿里巴巴的思考参数只认 enable_thinking、thinking_budget
         ServiceException ex = assertThrows(ServiceException.class, () -> modelProviderService.updateModelProvider(
                 buildSaveReqVO(AiPlatformEnum.ALIBABA)));
+        // 断言
         assertEquals(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE.getCode(), ex.getCode());
         assertTrue(ex.getMessage().contains("gpt-5"), ex.getMessage());
         // 断言：供应商与模型都没有更新

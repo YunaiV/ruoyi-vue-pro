@@ -108,7 +108,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
         // 调用
         monthEmployeeRecordService.updateMonthEmployeeRecordList(Arrays.asList(firstReqVO, secondReqVO));
-
         // 断言
         assertEquals(0, BigDecimal.valueOf(9000).compareTo(
                 monthEmployeeRecordMapper.selectById(firstRecord.getId()).getExpectedPaySalary()));
@@ -132,7 +131,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         // 调用
         monthEmployeeRecordService.saveMonthEmployeeRecordList(
                 2001L, Arrays.asList(updatedRecord, addedRecord));
-
         // 断言
         assertEquals(retainedRecord.getId(), updatedRecord.getId());
         assertEquals(0, new BigDecimal("9000.00").compareTo(
@@ -153,7 +151,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         // 调用
         monthEmployeeRecordService.saveMonthEmployeeRecordList(
                 2001L, Collections.singletonList(newRecord));
-
         // 断言
         assertNotEquals(deletedRecord.getId(), newRecord.getId());
         assertNull(monthEmployeeRecordMapper.selectById(deletedRecord.getId()));
@@ -179,7 +176,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         monthEmployeeRecordService.calculateMonthEmployeeRecordList(
                 Collections.singletonList(employeeRecord), employeeOptionValueMap,
                 Collections.singletonMap(employeeRecord.getEmployeeId(), taxRule));
-
         // 断言
         assertAmount("500.00", employeeRecord.getExpectedPaySalary());
         assertAmount("0.00", employeeRecord.getTaxableSalary());
@@ -206,7 +202,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         monthEmployeeRecordService.calculateMonthEmployeeRecordList(
                 Collections.singletonList(employeeRecord), employeeOptionValueMap,
                 Collections.singletonMap(employeeRecord.getEmployeeId(), taxRule));
-
         // 断言
         assertAmount("15000.00", employeeRecord.getExpectedPaySalary());
         assertAmount("8000.00", employeeRecord.getTaxableSalary());
@@ -238,7 +233,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         monthEmployeeRecordService.calculateMonthEmployeeRecordList(
                 Collections.singletonList(employeeRecord), employeeOptionValueMap,
                 Collections.singletonMap(employeeRecord.getEmployeeId(), taxRule));
-
         // 断言
         assertAmount("15000.00", employeeRecord.getExpectedPaySalary());
         assertAmount("10000.00", employeeRecord.getTaxableSalary());
@@ -266,7 +260,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         monthEmployeeRecordService.calculateMonthEmployeeRecordList(
                 Collections.singletonList(employeeRecord), employeeOptionValueMap,
                 Collections.singletonMap(employeeRecord.getEmployeeId(), taxRule));
-
         // 断言
         assertAmount("1000.00", employeeRecord.getExpectedPaySalary());
         assertAmount("0.00", employeeRecord.getTaxableSalary());
@@ -295,7 +288,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         monthEmployeeRecordService.calculateMonthEmployeeRecordList(
                 Collections.singletonList(employeeRecord), employeeOptionValueMap,
                 Collections.singletonMap(employeeRecord.getEmployeeId(), taxRule));
-
         // 断言
         assertAmount("900.00", employeeRecord.getExpectedPaySalary());
         assertAmount("0.00", employeeRecord.getPersonalTax());
@@ -325,7 +317,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
                 Collections.singletonMap(currentRecord.getEmployeeId(), Collections.singletonList(
                         salaryOptionValue(10101, "基本工资", "10000"))),
                 Collections.singletonMap(currentRecord.getEmployeeId(), taxRule));
-
         // 断言
         HrmSalaryMonthEmployeeRecordDO.OptionValue cumulativeIncome = currentRecord.getOptionValues().stream()
                 .filter(value -> HrmSalaryOptionCodeEnum.CURRENT_CUMULATIVE_INCOME.getCode().equals(value.getCode()))
@@ -358,7 +349,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         // 调用
         PageResult<HrmSalaryMonthEmployeeRecordDO> pageResult =
                 monthEmployeeRecordService.getMonthEmployeeRecordPage(reqVO);
-
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(matchedRecord.getEmployeeId(), pageResult.getList().get(0).getEmployeeId());
@@ -397,7 +387,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
         // 调用
         Map<Integer, Long> countMap = monthEmployeeRecordService.getMonthEmployeeChangeCount(reqVO);
-
         // 断言
         assertEquals(4L, countMap.get(HrmSalaryEmployeeChangeTypeEnum.ALL.getType()));
         assertEquals(1L, countMap.get(HrmSalaryEmployeeChangeTypeEnum.ENTRY.getType()));
@@ -438,7 +427,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
         // 调用
         Map<Long, BigDecimal> coefficientMap = monthEmployeeRecordService.getPerformanceCoefficientMap(reqVO);
-
         // 断言
         assertEquals(0, BigDecimal.valueOf(1.1).compareTo(coefficientMap.get(1001L)));
     }
@@ -459,13 +447,10 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         // 调用
         PageResult<HrmSalaryMonthEmployeeRecordDO> pageResult =
                 monthEmployeeRecordService.getEmployeeMonthRecordPage(reqVO);
-
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(employeeRecord.getId(), pageResult.getList().get(0).getId());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmSalaryMonthEmployeeRecordDO randomMonthEmployeeRecord(Long monthRecordId, Long employeeId) {
         return randomPojo(HrmSalaryMonthEmployeeRecordDO.class, record -> record.setId(null)

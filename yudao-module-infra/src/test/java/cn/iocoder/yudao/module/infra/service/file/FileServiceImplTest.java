@@ -1024,6 +1024,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言：直接返回客户端的文件流，不读取整个内容
         assertSame(content, fileService.getFileStream(10L, "tudou.jpg"));
         verify(client, never()).getContent(anyString());
+
         // 调用，并断言异常：路径不合法
         assertServiceException(() -> fileService.getFileStream(10L, "../tudou.jpg"), FILE_PATH_INVALID);
     }

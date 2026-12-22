@@ -362,7 +362,7 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 anyCollection(), eq(library.getId()), eq(userId)))
                 .thenReturn(Collections.singletonMap(child.getPermissionId(), 3));
 
-        // 调用并断言
+        // 调用，并断言
         assertTrue(documentService.getDocumentList(library.getId(), userId).isEmpty());
         verify(memberService).validateLibraryReadable(library.getId(), userId);
     }
@@ -500,8 +500,6 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         // 断言：空关键词按当前产品语义返回可读文档
         assertEquals(2, pageResult.getTotal());
     }
-
-    // ========== 随机对象 ==========
 
     private PmsKnowledgeLibraryDO randomLibraryDO() {
         return randomPojo(PmsKnowledgeLibraryDO.class, library -> library.setId(null).setName("测试知识库")

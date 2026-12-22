@@ -48,8 +48,6 @@ public class ImWebSocketServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== 私聊推送 ==========
-
     @Test
     public void testSendNotificationAsync_private_noTransactionSendsImmediately() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -107,8 +105,6 @@ public class ImWebSocketServiceImplTest extends BaseMockitoUnitTest {
             }
         }
     }
-
-    // ========== 群聊推送 ==========
 
     @Test
     public void testSendNotificationAsync_group_fanOutToAllUsers() {

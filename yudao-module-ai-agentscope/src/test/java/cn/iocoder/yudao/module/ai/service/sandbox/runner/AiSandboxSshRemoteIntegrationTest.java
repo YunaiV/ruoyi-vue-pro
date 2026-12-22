@@ -169,8 +169,6 @@ public class AiSandboxSshRemoteIntegrationTest {
         assertEquals(0, countProcesses(backend, first));
     }
 
-    // ==================== 工具 ====================
-
     /**
      * 构建前台运行带标记的子进程的命令：Windows 的标记在子进程命令行中，便于按命令行统计
      */

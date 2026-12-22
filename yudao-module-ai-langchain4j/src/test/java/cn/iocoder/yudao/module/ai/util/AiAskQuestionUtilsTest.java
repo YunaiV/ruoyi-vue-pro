@@ -47,8 +47,6 @@ public class AiAskQuestionUtilsTest {
         }
     }
 
-    // ========== OpenAI Responses 的输出项 ==========
-
     @Test
     public void testBuildResponsesItems() {
         // 准备参数：之前执行完的一批工具（reasoning + 工具调用 + 结果），发起提问的这次输出（reasoning + 正文 + 提问）

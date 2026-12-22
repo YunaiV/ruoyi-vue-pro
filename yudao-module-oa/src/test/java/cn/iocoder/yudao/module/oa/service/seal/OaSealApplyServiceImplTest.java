@@ -6,8 +6,10 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
-import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.seal.*;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.OaSealApplyPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.OaSealApplySaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealApplyDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.seal.OaSealApplyMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
@@ -196,6 +198,7 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         assertEquals("seal-process", sealApplyService.submitSealApply(apply.getId(), 10L));
+        // 调用，并断言异常
         assertServiceException(() -> sealApplyService.submitSealApply(apply.getId(), 10L), SEAL_APPLY_STATUS_INVALID);
         // 断言
         verify(processInstanceApi, times(1)).createProcessInstance(eq(10L), any());
@@ -213,8 +216,9 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
 
-        // 调用，并断言：审批通过后仍占用预计外借时段
+        // 调用，并断言异常：审批通过后仍占用预计外借时段
         assertServiceException(() -> sealApplyService.submitSealApply(apply.getId(), 10L), SEAL_APPLY_TIME_CONFLICT);
+        // 断言
         assertEquals(0, sealApplyMapper.selectById(other.getId()).getUseStatus());
         assertEquals(-1, sealApplyMapper.selectById(apply.getId()).getStatus());
         verifyNoInteractions(processInstanceApi);
@@ -230,7 +234,7 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
 
-        // 调用，并断言：即使历史记录为已归还，也按预计结束时间释放预约
+        // 调用，并断言异常：即使历史记录为已归还，也按预计结束时间释放预约
         assertServiceException(() -> sealApplyService.submitSealApply(apply.getId(), 10L), SEAL_APPLY_TIME_CONFLICT);
         verifyNoInteractions(processInstanceApi);
     }
@@ -261,8 +265,10 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
 
+        // 调用，并断言异常
         // 调用及断言
         assertServiceException(() -> sealApplyService.submitSealApply(apply.getId(), 10L), SEAL_APPLY_TIME_CONFLICT);
+        // 断言
         verifyNoInteractions(processInstanceApi);
         assertEquals(-1, sealApplyMapper.selectById(apply.getId()).getStatus());
     }
@@ -293,8 +299,10 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
         when(processInstanceApi.createProcessInstance(eq(10L), any())).thenThrow(new IllegalStateException("test"));
 
+        // 调用，并断言异常
         // 调用及断言
         assertThrows(IllegalStateException.class, () -> sealApplyService.submitSealApply(apply.getId(), 10L));
+        // 断言
         assertEquals(-1, sealApplyMapper.selectById(apply.getId()).getStatus());
         assertNull(sealApplyMapper.selectById(apply.getId()).getProcessInstanceId());
     }
@@ -319,7 +327,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateSealApplyStatus_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> sealApplyService.updateSealApplyStatus(-1L, 2), SEAL_APPLY_NOT_EXISTS);
     }
@@ -348,6 +355,7 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         OaSealApplyDO apply = randomSealApplyDO();
         sealApplyMapper.insert(apply);
 
+        // 调用，并断言异常
         // 调用及断言
         assertServiceException(() -> sealApplyService.deleteSealApply(apply.getId(), 40L), SEAL_APPLY_NOT_OWNER);
         sealApplyService.deleteSealApply(apply.getId(), 10L);
@@ -608,8 +616,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, result.getTotal());
         assertEquals(matched.getId(), CollUtil.getFirst(result.getList()).getId());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造尚未提交、未使用的用印申请

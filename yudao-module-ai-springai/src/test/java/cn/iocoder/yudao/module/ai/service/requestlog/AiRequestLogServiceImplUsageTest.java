@@ -176,6 +176,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         // 调用：第二轮没有返回缓存读取，整次请求不完整
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-2", 30, 8, null));
+        // 断言
         assertEquals(40L, createReqDTO.getInputTokens());
         assertNull(createReqDTO.getCacheReadInputTokens());
 
@@ -192,12 +193,17 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
 
         // 调用：第一轮完整
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+        // 断言
         assertEquals(4L, createReqDTO.getCacheReadInputTokens());
+
         // 调用：第二轮已开始、还没有 usage，缓存读取不完整
         requestLogService.setCreateReqDTO(createReqDTO, noUsageResponse("round-2"));
+        // 断言
         assertNull(createReqDTO.getCacheReadInputTokens());
+
         // 调用：第二轮返回 usage 后恢复完整
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-2", 30, 8, 6));
+        // 断言
         assertEquals(10L, createReqDTO.getCacheReadInputTokens());
 
         // 调用：第三轮开始后取消（没有 usage 就结束），落库为 null
@@ -214,6 +220,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         // 调用：缓存读取超过完整输入，无效
         AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-cache-over-input");
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 20));
+        // 断言
         assertNull(createReqDTO.getCacheReadInputTokens());
 
         // 调用：落库前兜底，用量不完整（输出未知）或超过完整输入时不落库

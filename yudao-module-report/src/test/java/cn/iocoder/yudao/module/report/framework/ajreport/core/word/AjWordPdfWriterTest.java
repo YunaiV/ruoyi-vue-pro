@@ -25,7 +25,10 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_PDF_FONT_NOT_FOUND;
@@ -559,8 +562,6 @@ public class AjWordPdfWriterTest {
         // 调用，并断言异常：没有配置字体、系统也找不到时，同 Excel 导出 PDF 提示安装或配置字体
         assertServiceException(() -> AjWordPdfWriter.write(template(), null, null, Collections::emptyList), AJ_EXCEL_PDF_FONT_NOT_FOUND);
     }
-
-    // ========== 工具 ==========
 
     /**
      * 第 page 页（从 1 开始）抽出的文字，验证文字是真实文本

@@ -103,7 +103,6 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
         assertNull(regularApplyMapper.selectById(id).getProcessInstanceId());
         verifyNoInteractions(processInstanceApi);
         regularApplyService.submitRegularApply(new OaRegularApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaRegularApplyDO application = regularApplyMapper.selectById(id);
         assertEquals("10", application.getCreator());
@@ -140,7 +139,6 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         OaRegularApplyDO result = regularApplyService.getRegularApply(application.getId());
-
         // 断言
         assertEquals(application.getId(), result.getId());
         verifyNoInteractions(processInstanceApi);
@@ -148,10 +146,8 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetRegularApply_notExists() {
-
         // 调用
         OaRegularApplyDO result = regularApplyService.getRegularApply(1024L);
-
         // 断言
         assertNull(result);
         verifyNoInteractions(processInstanceApi);
@@ -170,7 +166,6 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         regularApplyService.submitRegularApply(new OaRegularApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaRegularApplyDO regularApply = regularApplyMapper.selectById(id);
         assertEquals(2, regularApply.getStatus());
@@ -191,7 +186,6 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaRegularApplyDO> page = regularApplyService.getRegularApplyPage(10L, reqVO);
-
         // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(application.getId(), CollUtil.getFirst(page.getList()).getId());
@@ -206,14 +200,12 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
         // 调用
         regularApplyService.updateRegularApplyStatus(application.getId(), 2);
         regularApplyService.updateRegularApplyStatus(application.getId(), 2);
-
         // 断言
         assertEquals(2, regularApplyMapper.selectById(application.getId()).getStatus());
     }
 
     @Test
     public void testUpdateRegularApplyStatus_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> regularApplyService.updateRegularApplyStatus(1024L, 2), APPLY_NOT_EXISTS);
     }
@@ -227,7 +219,6 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = regularApplyService.createRegularApply(reqVO);
-
         // 断言：跨午夜的 2 小时按时长向上取整为 1 天
         assertEquals(1, regularApplyMapper.selectById(id).getDays());
         verifyNoInteractions(processInstanceApi);
@@ -244,15 +235,12 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         regularApplyService.updateRegularApply(reqVO, 10L);
-
         // 断言
         OaRegularApplyDO regularApply = regularApplyMapper.selectById(id);
         assertEquals(2, regularApply.getDays());
         assertEquals(-1, regularApply.getStatus());
         verifyNoInteractions(processInstanceApi);
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造申请参数，固定业务字段的合法取值。

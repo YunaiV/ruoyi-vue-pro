@@ -89,6 +89,7 @@ public class IotOpcUaServerNodeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateOpcUaServerNode_duplicate() {
+        // 调用
         opcUaServerNodeService.createOpcUaServerNode(newSaveReqVO(1001L, "temperature"));
         // 断言：同一配置下浏览名称唯一
         assertServiceException(() -> opcUaServerNodeService.createOpcUaServerNode(newSaveReqVO(1002L, "temperature")),

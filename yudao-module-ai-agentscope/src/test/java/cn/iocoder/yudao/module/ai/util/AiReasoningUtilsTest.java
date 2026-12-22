@@ -36,8 +36,6 @@ public class AiReasoningUtilsTest {
     private static final Integer CHAT = AiModelTypeEnum.CHAT.getType();
     private static final Integer IMAGE = AiModelTypeEnum.IMAGE.getType();
 
-    // ========== 思考档位：路由 ==========
-
     @Test
     public void testGetReasoningRoute() {
         // HTTP 路由
@@ -60,8 +58,6 @@ public class AiReasoningUtilsTest {
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.MIDJOURNEY));
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(null));
     }
-
-    // ========== 思考档位：保存校验 ==========
 
     @Test
     public void testValidateReasoningConfig_success() {
@@ -158,14 +154,18 @@ public class AiReasoningUtilsTest {
                 CHAT, config("high", ok), true));
         // 断言：走 Chat Completions（中转）时规则不变，仍禁止与已有字段同名
         assertConfigInvalid(AiPlatformEnum.OPENAI, config("high", ok));
+
         // 调用，并断言异常：提示具体的档位与参数
         ServiceException e = assertThrows(ServiceException.class, () -> AiReasoningUtils.validateReasoningConfig(
                 AiPlatformEnum.AZURE, AiPlatformEnum.AZURE, CHAT, config("high", unsupported), true));
+        // 断言
         assertEquals(MODEL_REASONING_CONFIG_INVALID.getCode(), e.getCode());
         assertTrue(e.getMessage().contains("档位(high)") && e.getMessage().contains("verbosity"), e.getMessage());
+
         // 调用，并断言异常：会话调用前的校验，不带档位
         ServiceException callError = assertThrows(ServiceException.class, () -> AiReasoningUtils
                 .validateResponsesReasoningOptions(null, ImmutableMap.<String, Object>of("store", true)));
+        // 断言
         assertEquals(MODEL_REASONING_CONFIG_INVALID.getCode(), callError.getCode());
         assertTrue(callError.getMessage().contains("store"), callError.getMessage());
         assertDoesNotThrow(() -> AiReasoningUtils.validateResponsesReasoningOptions(null, null));
@@ -295,8 +295,6 @@ public class AiReasoningUtilsTest {
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.DEEPSEEK, config("off", off)));
     }
 
-    // ========== 思考档位：发送 ==========
-
     @Test
     public void testResolveReasoningLevel_unconfigured() {
         AiModelDO unmanaged = new AiModelDO();
@@ -325,6 +323,7 @@ public class AiReasoningUtilsTest {
         // 调用，并断言异常
         assertServiceException(() -> AiReasoningUtils.resolveReasoningLevel(managed, "ultra"),
                 MODEL_REASONING_LEVEL_NOT_SUPPORTED, "ultra");
+
         // 调用，并断言异常：库里默认档位被改坏，报错，不回退
         AiModelDO broken = managedModel();
         broken.getReasoningConfig().setDefaultLevel("ultra");
@@ -405,8 +404,6 @@ public class AiReasoningUtilsTest {
         assertEquals(config, result);
         assertTrue(json.contains("\"level\":\"1\""), json);
     }
-
-    // ========== 辅助方法 ==========
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> asMap(Object value) {

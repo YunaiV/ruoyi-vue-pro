@@ -174,8 +174,6 @@ public class FmsAccountUserServiceImplTest extends BaseDbUnitTest {
                 .selectByAccountSetIdAndUserId(accountSetId, newMemberUserId).getLevel());
     }
 
-    // ========== 随机对象 ==========
-
     private FmsAccountUserUpdateReqVO.Member buildAccountUserMember(
             Long userId, FmsAccountUserLevelEnum level) {
         return new FmsAccountUserUpdateReqVO.Member().setUserId(userId).setLevel(level.getLevel());

@@ -89,7 +89,6 @@ public class IotAlertTriggerSceneRuleActionTest extends BaseMockitoUnitTest {
 
         // 调用
         action.execute(message, rule, actionConfig);
-
         // 断言：不查设备、不创建记录、不发消息
         verify(deviceService, never()).getDeviceFromCache(anyLong());
         verify(alertRecordService, never()).createAlertRecord(any(), any(), any(), any());
@@ -128,7 +127,6 @@ public class IotAlertTriggerSceneRuleActionTest extends BaseMockitoUnitTest {
                     .thenReturn("WARN");
             action.execute(message, rule, actionConfig);
         }
-
         // 断言：设备只查一次
         verify(deviceService, times(1)).getDeviceFromCache(message.getDeviceId());
         // 断言：告警记录创建一次，参数透传
@@ -168,7 +166,6 @@ public class IotAlertTriggerSceneRuleActionTest extends BaseMockitoUnitTest {
                     .thenReturn("INFO");
             action.execute(null, rule, actionConfig);
         }
-
         // 断言：跳过设备查询；message 与 device 都用 null 创建告警记录
         verify(deviceService, never()).getDeviceFromCache(anyLong());
         verify(alertRecordService, times(1))
@@ -195,7 +192,6 @@ public class IotAlertTriggerSceneRuleActionTest extends BaseMockitoUnitTest {
 
         // 调用
         action.execute(message, rule, actionConfig);
-
         // 断言：告警记录仍然创建，但不发送任何消息
         verify(alertRecordService, times(1))
                 .createAlertRecord(eq(config), eq(rule.getId()), eq(message), eq(device));
@@ -226,7 +222,6 @@ public class IotAlertTriggerSceneRuleActionTest extends BaseMockitoUnitTest {
                     .thenReturn("WARN");
             action.execute(message, rule, actionConfig);
         }
-
         // 断言：未知类型不发送
         verify(smsSendApi, never()).sendSingleSmsToAdmin(any());
         verify(mailSendApi, never()).sendSingleMailToAdmin(any());
@@ -260,7 +255,6 @@ public class IotAlertTriggerSceneRuleActionTest extends BaseMockitoUnitTest {
                     .thenReturn("ERROR");
             action.execute(message, rule, actionConfig);
         }
-
         // 断言：sms 抛错时邮件依旧发送
         verify(smsSendApi, times(1)).sendSingleSmsToAdmin(any());
         verify(mailSendApi, times(1)).sendSingleMailToAdmin(any());

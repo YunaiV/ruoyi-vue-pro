@@ -85,8 +85,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.clear();
     }
 
-    // ========== 生成：同步合成 ==========
-
     @Test
     public void testGenerateSpeech_sync_success() {
         // mock 方法（模型、密钥）
@@ -225,8 +223,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         // 断言：没有插入记录
         assertEquals(0, speechMapper.selectCount());
     }
-
-    // ========== 生成：异步任务（腾讯云） ==========
 
     @Test
     public void testGenerateSpeech_task_success() {
@@ -427,8 +423,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         assertEquals(100L, TenantContextHolder.getTenantId());
     }
 
-    // ========== 我的语音 ==========
-
     @Test
     public void testGetSpeechMyPage() {
         // mock 数据
@@ -482,8 +476,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         assertNotNull(speechMapper.selectById(running.getId()));
         assertNotNull(speechMapper.selectById(other.getId()));
     }
-
-    // ========== 语音生成管理 ==========
 
     @Test
     public void testGetSpeechPage() {
@@ -565,8 +557,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         assertEquals("语音生成失败，请稍后重试", AiSpeechServiceImpl.buildErrorMessage(new IllegalStateException(" ")));
         assertEquals("失败 Bearer ***", AiSpeechServiceImpl.buildErrorMessage(new IllegalStateException("失败 Bearer abc")));
     }
-
-    // ========== 私有方法 ==========
 
     private AiModelProviderDO mockModelAndProvider(AiPlatformEnum platform, String model) {
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(buildModel(MODEL_ID, platform, model, KEY_ID));

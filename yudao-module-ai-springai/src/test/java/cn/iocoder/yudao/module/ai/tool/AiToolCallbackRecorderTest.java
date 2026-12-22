@@ -243,6 +243,7 @@ public class AiToolCallbackRecorderTest {
 
         // 调用，并断言异常：抛出的仍是原工具异常，登记异常挂在 suppressed 上
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> callback.call("{}"));
+        // 断言
         assertEquals("连接超时", ex.getMessage());
         assertEquals(1, ex.getSuppressed().length);
         assertEquals("登记失败", ex.getSuppressed()[0].getMessage());

@@ -44,8 +44,6 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
     @Resource
     private YudaoAiProperties aiProperties;
 
-    // ========== 写入 ==========
-
     @Test
     public void testCreateAutomationLog() {
         // 准备参数
@@ -89,8 +87,6 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiAutomationLogStatusEnum.SUCCESS.getStatus(),
                 automationLogMapper.selectById(automationLog.getId()).getStatus());
     }
-
-    // ========== 超时收尾 ==========
 
     @Test
     public void testUpdateStaleAutomationLogListFailed() {
@@ -182,8 +178,6 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, automationLogMapper.selectCount(AiAutomationLogDO::getAutomationId, otherAutomationId));
     }
 
-    // ========== 查询 ==========
-
     @Test
     public void testGetAutomationLog_onlyMine() {
         // mock 数据
@@ -215,8 +209,6 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：其他用户不能查询
         assertServiceException(() -> automationLogService.getAutomationLogPage(reqVO, OTHER_USER_ID), AUTOMATION_NOT_EXISTS);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 插入一条 Agent 目标的定时任务

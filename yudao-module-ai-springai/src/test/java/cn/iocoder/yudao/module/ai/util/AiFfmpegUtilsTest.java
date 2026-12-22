@@ -3,7 +3,11 @@ package cn.iocoder.yudao.module.ai.util;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaTransitionTypeEnum;
 import org.junit.jupiter.api.Test;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 

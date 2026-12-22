@@ -117,7 +117,6 @@ public class AiToolContextTest {
         // 调用
         toolThreads.interrupt();
         toolThread.join(5_000);
-
         // 断言：执行中的线程被中断；注销时清除由停止设置的中断标志，池化线程不带到下一个任务
         assertFalse(toolThread.isAlive());
         assertTrue(interrupted.get());

@@ -4,7 +4,12 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.Test;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_WORD_TEMPLATE_UNSUPPORTED;
@@ -168,8 +173,6 @@ public class AjWordSnapshotFillerTest {
         assertEquals(count(stream, '\r'), filledBody.getJSONArray("paragraphs").size());
         assertFalse(filledBody.toJSONString().contains("sdt_index"));
     }
-
-    // ========== 工具 ==========
 
     /**
      * 把正文里第一次出现的 text 换成 replacement（找不到时断言失败）

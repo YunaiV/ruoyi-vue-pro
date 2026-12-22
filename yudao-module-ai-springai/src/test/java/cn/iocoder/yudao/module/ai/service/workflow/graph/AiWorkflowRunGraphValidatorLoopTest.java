@@ -31,8 +31,6 @@ public class AiWorkflowRunGraphValidatorLoopTest {
 
     private static final List<String> LOOP_EDGES = Arrays.asList(edge("e1", "start", "loop_1"), edge("e2", "loop_1", "end"));
 
-    // ========== 循环 ==========
-
     @Test
     public void testLoop_success() {
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(
@@ -126,8 +124,6 @@ public class AiWorkflowRunGraphValidatorLoopTest {
         return graph(Arrays.asList(START, node("loop_1", "loop", loopConfig), BODY, end("x")), LOOP_EDGES);
     }
 
-    // ========== 人工确认 ==========
-
     @Test
     public void testConfirm_successAndOutputReference() {
         String confirm = node("confirm_1", "confirm", "{\"message\":\"请确认 {{start.list}}\",\"timeoutHours\":24,\"fields\":["
@@ -154,8 +150,6 @@ public class AiWorkflowRunGraphValidatorLoopTest {
         assertNodeError("confirm", "{\"message\":\"m\",\"fields\":[{\"name\":\"confirmUserId\",\"type\":\"text\"}]}", "不能与确认人");
         assertNodeError("confirm", "{\"message\":\"m\",\"fields\":[{\"name\":\"1a\",\"type\":\"text\"}]}", "只能包含字母");
     }
-
-    // ========== 联网搜索、生图 ==========
 
     @Test
     public void testSearch_config() {
@@ -196,8 +190,6 @@ public class AiWorkflowRunGraphValidatorLoopTest {
         assertError(graph(Arrays.asList(node("start", "start", "{\"parameters\":[{\"name\":\" q \"},{\"name\":\"q\"}]}"), end("x")),
                 Arrays.asList(edge("e1", "start", "end"))), "start", "参数名(q)重复");
     }
-
-    // ========== 辅助 ==========
 
     /**
      * 断言图校验不通过，并且有该节点（messagePart 不为空时还包含该内容）的错误

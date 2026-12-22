@@ -105,8 +105,9 @@ public class IotDeviceMessageSpoolStoreTest {
         FileUtil.writeString("not a sqlite database file, just some garbage bytes", file, StandardCharsets.UTF_8);
         IotDeviceMessageSpoolStore store = new IotDeviceMessageSpoolStore(file.getPath());
 
-        // 调用，并断言：打开失败，文件保留
+        // 调用，并断言异常：打开失败，文件保留
         assertThrows(SQLException.class, store::open);
+        // 断言
         assertTrue(file.exists());
     }
 

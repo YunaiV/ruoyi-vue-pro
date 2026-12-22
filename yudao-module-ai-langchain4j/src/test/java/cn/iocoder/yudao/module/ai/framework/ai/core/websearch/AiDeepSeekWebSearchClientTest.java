@@ -92,6 +92,7 @@ public class AiDeepSeekWebSearchClientTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> client.search(new AiWebSearchRequest().setQuery("x").setCount(100)));
+        // 断言
         assertTrue(ex.getMessage().contains("'count' must be between 1 and 50"), ex.getMessage());
     }
 
@@ -119,6 +120,7 @@ public class AiDeepSeekWebSearchClientTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> client.fetch("https://example.com/private"));
+        // 断言
         assertTrue(ex.getMessage().contains("403"), ex.getMessage());
     }
 

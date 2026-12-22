@@ -280,10 +280,12 @@ public class OpenAiResponsesDelegateChatModelTest {
                     GenerateOptions.builder().modelName("gpt-5").additionalBodyParams(params).build()));
             assertTrue(e.getMessage().contains("OpenAI Responses 不支持思考参数"), e.getMessage());
         }
-        // 调用，并断言：reasoning.effort 与 reasoning_effort 不一致时报错，一致时可以
+
+        // 调用，并断言异常：reasoning.effort 与 reasoning_effort 不一致时报错，一致时可以
         assertThrows(IllegalArgumentException.class, () -> model.buildResponsesOptions(GenerateOptions.builder()
                 .modelName("gpt-5").reasoningEffort("high")
                 .additionalBodyParams(ImmutableMap.<String, Object>of("reasoning", ImmutableMap.of("effort", "low"))).build()));
+        // 断言
         assertEquals("high", model.buildResponsesOptions(GenerateOptions.builder().modelName("gpt-5").reasoningEffort("high")
                 .additionalBodyParams(ImmutableMap.<String, Object>of("reasoning", ImmutableMap.of("effort", "high"))).build())
                 .getReasoningEffort());
@@ -327,8 +329,6 @@ public class OpenAiResponsesDelegateChatModelTest {
             assertTrue(server.getRequests().isEmpty());
         }
     }
-
-    // ========== 工具方法 ==========
 
     private static OpenAiResponsesDelegateChatModel buildModel(boolean azure) {
         return OpenAiResponsesDelegateChatModel.build("http://127.0.0.1:1/v1", API_KEY, null, "gpt-5-mini", azure);

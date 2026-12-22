@@ -87,8 +87,6 @@ public class AiWebhookChannelSenderTest {
         return config;
     }
 
-    // ========== 凭证配置 ==========
-
     @Test
     public void testBuildConfig() {
         // 去掉首尾空白
@@ -106,8 +104,6 @@ public class AiWebhookChannelSenderTest {
         assertServiceException(() -> feishuSender.buildConfig(config(baseUrl + "/hook", StrUtil.repeat("s", 256))),
                 CHANNEL_CONFIG_INVALID, "加签密钥长度不能超过 255 个字符");
     }
-
-    // ========== 飞书 ==========
 
     @Test
     public void testFeishu_send() {
@@ -155,8 +151,6 @@ public class AiWebhookChannelSenderTest {
         assertEquals("StatusCode 0 · success", result.getMessage());
     }
 
-    // ========== 钉钉 ==========
-
     @Test
     public void testDingTalk_send() {
         AiChannelSendResult result = dingTalkSender.send(config(baseUrl + "/robot/send?access_token=token-1", null),
@@ -196,8 +190,6 @@ public class AiWebhookChannelSenderTest {
         assertEquals("errcode 310000 · keywords not in content", result.getMessage());
     }
 
-    // ========== 企业微信 ==========
-
     @Test
     public void testWeCom_send() {
         AiChannelSendResult result = weComSender.send(config(baseUrl + "/cgi-bin/webhook/send?key=key-1", null),
@@ -220,8 +212,6 @@ public class AiWebhookChannelSenderTest {
         assertTrue(content.getBytes(StandardCharsets.UTF_8).length <= 2048);
         assertTrue(content.endsWith("…（内容过长，已截断）"));
     }
-
-    // ========== 检测、异常响应 ==========
 
     @Test
     public void testCheck() {

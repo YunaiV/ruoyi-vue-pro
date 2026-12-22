@@ -74,7 +74,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         productCategoryService.updateCategory(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         ProductCategoryDO category = productCategoryMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, category);
     }
@@ -98,7 +98,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         productCategoryService.deleteCategory(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(productCategoryMapper.selectById(id));
     }
 

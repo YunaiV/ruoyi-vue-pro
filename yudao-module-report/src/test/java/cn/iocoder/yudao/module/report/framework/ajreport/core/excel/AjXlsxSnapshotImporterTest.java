@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.stream.Stream;
@@ -216,7 +217,7 @@ class AjXlsxSnapshotImporterTest {
             org.apache.poi.ss.usermodel.CellStyle time = workbook.createCellStyle();
             time.setDataFormat(workbook.createDataFormat().getFormat("h:mm"));
             org.apache.poi.ss.usermodel.Cell a1 = sheet.createRow(0).createCell(0);
-            a1.setCellValue(java.time.LocalDateTime.of(2026, 11, 29, 12, 0));
+            a1.setCellValue(LocalDateTime.of(2026, 11, 29, 12, 0));
             a1.setCellStyle(dateTime);
             org.apache.poi.ss.usermodel.Cell a2 = sheet.createRow(1).createCell(0);
             a2.setCellValue(0.5);
@@ -236,7 +237,7 @@ class AjXlsxSnapshotImporterTest {
         // 断言：日期换成 1900 系统的序列值（2026-11-29 12:00 是 46355.5），时间、普通数值不动，日期公式的缓存值同样换算
         JSONObject cells = snapshot.getJSONObject("sheets").getJSONObject("sheet-1").getJSONObject("cellData");
         assertEquals(46355.5, cells.getJSONObject("0").getJSONObject("0").getDoubleValue("v"));
-        assertEquals(java.time.LocalDateTime.of(2026, 11, 29, 12, 0), org.apache.poi.ss.usermodel.DateUtil.getLocalDateTime(46355.5));
+        assertEquals(LocalDateTime.of(2026, 11, 29, 12, 0), org.apache.poi.ss.usermodel.DateUtil.getLocalDateTime(46355.5));
         assertEquals(0.5, cells.getJSONObject("1").getJSONObject("0").getDoubleValue("v"));
         assertEquals(100, cells.getJSONObject("2").getJSONObject("0").getIntValue("v"));
         assertEquals(46356.5, cells.getJSONObject("3").getJSONObject("0").getDoubleValue("v"));
@@ -244,8 +245,8 @@ class AjXlsxSnapshotImporterTest {
         byte[] exported = AjXlsExportUtil.toXlsxBytes(AjUniverSnapshotReader.read(snapshot));
         try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(exported))) {
             assertFalse(workbook.isDate1904());
-            assertEquals(java.time.LocalDateTime.of(2026, 11, 29, 12, 0), workbook.getSheetAt(0).getRow(0).getCell(0).getLocalDateTimeCellValue());
-            assertEquals(java.time.LocalDateTime.of(2026, 11, 30, 12, 0), workbook.getSheetAt(0).getRow(3).getCell(0).getLocalDateTimeCellValue());
+            assertEquals(LocalDateTime.of(2026, 11, 29, 12, 0), workbook.getSheetAt(0).getRow(0).getCell(0).getLocalDateTimeCellValue());
+            assertEquals(LocalDateTime.of(2026, 11, 30, 12, 0), workbook.getSheetAt(0).getRow(3).getCell(0).getLocalDateTimeCellValue());
         }
     }
 

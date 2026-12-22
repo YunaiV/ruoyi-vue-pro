@@ -31,7 +31,6 @@ public class IotModbusRawRequestTest {
         // 调用
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         request.writeTo(new DataOutputStream(out));
-
         // 断言：[MBAP: 事务号 7、协议 0、长度 6][unit 1][03 00 10 00 02]
         assertArrayEquals(HexUtil.decodeHex("000700000006010300100002"), out.toByteArray());
         // ModbusTCPTransport.writeMessage 写出的是 getMessage()：PDU 去掉功能码之后的部分
@@ -45,7 +44,7 @@ public class IotModbusRawRequestTest {
         IotModbusRawRequest request = new IotModbusRawRequest(HexUtil.decodeHex("0300100002"));
         ModbusResponse response = readResponse("000700000007010304" + "00FA0258");
 
-        // 调用 + 断言
+        // 调用，并断言
         assertArrayEquals(HexUtil.decodeHex("030400FA0258"), request.buildResponsePdu(response));
     }
 
@@ -55,7 +54,7 @@ public class IotModbusRawRequestTest {
         IotModbusRawRequest request = new IotModbusRawRequest(HexUtil.decodeHex("06001000DC"));
         ModbusResponse response = readResponse("0007000000060106001000DC");
 
-        // 调用 + 断言：原样回显
+        // 调用，并断言：原样回显
         assertArrayEquals(HexUtil.decodeHex("06001000DC"), request.buildResponsePdu(response));
     }
 
@@ -65,7 +64,7 @@ public class IotModbusRawRequestTest {
         IotModbusRawRequest request = new IotModbusRawRequest(HexUtil.decodeHex("100010000204000A0102"));
         ModbusResponse response = readResponse("000700000006011000100002");
 
-        // 调用 + 断言：回显地址和数量
+        // 调用，并断言：回显地址和数量
         assertArrayEquals(HexUtil.decodeHex("1000100002"), request.buildResponsePdu(response));
     }
 
@@ -75,8 +74,9 @@ public class IotModbusRawRequestTest {
         IotModbusRawRequest request = new IotModbusRawRequest(HexUtil.decodeHex("0300100002"));
         ModbusResponse response = readResponse("00070000000501030200FA");
 
-        // 调用 + 断言
+        // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> request.buildResponsePdu(response));
+        // 断言
         assertEquals(MODBUS_RESPONSE_INVALID.getCode(), ex.getCode());
     }
 
@@ -86,7 +86,7 @@ public class IotModbusRawRequestTest {
         IotModbusRawRequest request = new IotModbusRawRequest(HexUtil.decodeHex("0300100002"));
         ModbusResponse response = readResponse("00070000000301" + "8302");
 
-        // 调用 + 断言：还原为 0x83 + 异常码
+        // 调用，并断言：还原为 0x83 + 异常码
         assertArrayEquals(HexUtil.decodeHex("8302"), request.buildResponsePdu(response));
     }
 
@@ -96,8 +96,9 @@ public class IotModbusRawRequestTest {
         IotModbusRawRequest request = new IotModbusRawRequest(HexUtil.decodeHex("0300100002"));
         ModbusResponse response = readResponse("00070000000301" + "8402");
 
-        // 调用 + 断言
+        // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> request.buildResponsePdu(response));
+        // 断言
         assertEquals(MODBUS_RESPONSE_INVALID.getCode(), ex.getCode());
     }
 
@@ -106,7 +107,7 @@ public class IotModbusRawRequestTest {
         // 准备参数：发出的身份 = 事务号 7、unit 1、FC03
         ModbusResponse response = readResponse("000700000007010304" + "00FA0258");
 
-        // 调用 + 断言：逐项核对事务号、unit、功能码
+        // 调用，并断言：逐项核对事务号、unit、功能码
         assertTrue(IotModbusRawRequest.isResponseOf(response, 7, 1, 3));
         assertFalse(IotModbusRawRequest.isResponseOf(response, 8, 1, 3));
         assertFalse(IotModbusRawRequest.isResponseOf(response, 7, 2, 3));
@@ -119,7 +120,7 @@ public class IotModbusRawRequestTest {
         // 准备参数：j2mod 不核对异常响应的事务号，这里同样逐项核对
         ModbusResponse response = readResponse("00070000000301" + "8302");
 
-        // 调用 + 断言：异常响应的功能码是 fc | 0x80
+        // 调用，并断言：异常响应的功能码是 fc | 0x80
         assertTrue(IotModbusRawRequest.isResponseOf(response, 7, 1, 3));
         assertFalse(IotModbusRawRequest.isResponseOf(response, 6, 1, 3));
         assertFalse(IotModbusRawRequest.isResponseOf(response, 7, 2, 3));

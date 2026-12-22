@@ -72,6 +72,7 @@ public class AiSandboxShellToolCallbackTest {
         assertEquals("Error: 命令启动失败：no shell", call("Bash", ImmutableMap.of("command", "x")));
         // 调用：输出过长时截断
         String truncated = call("Bash", ImmutableMap.of("command", "yes"));
+        // 断言
         assertTrue(truncated.endsWith("...（输出过长，已截断）"), truncated.substring(truncated.length() - 30));
         assertTrue(truncated.length() < 30_100);
     }
@@ -91,8 +92,10 @@ public class AiSandboxShellToolCallbackTest {
 
         // 调用：后台启动，返回编号
         String started = call("Bash", ImmutableMap.of("command", "sleep 100", "runInBackground", true));
+        // 断言
         assertTrue(started.startsWith("bash_id: abc12345\n"), started);
         verify(execBackend, never()).run(any());
+
         // 调用：读取新增的输出；运行中不带退出码
         when(handle.isAlive()).thenReturn(true);
         when(handle.newOutput("ok")).thenReturn("ok 1\n");
@@ -100,7 +103,9 @@ public class AiSandboxShellToolCallbackTest {
                 call("BashOutput", ImmutableMap.of("bash_id", "abc12345", "filter", "ok")));
         // 调用：filter 不是合法的正则
         when(handle.newOutput("[")).thenThrow(new PatternSyntaxException("Unclosed character class", "[", 0));
+        // 断言
         assertTrue(call("BashOutput", ImmutableMap.of("bash_id", "abc12345", "filter", "[")).startsWith("Error: filter 不是合法的正则表达式"));
+
         // 调用：结束后带退出码，没有新输出
         when(handle.isAlive()).thenReturn(false);
         when(handle.exitCode()).thenReturn(1);
@@ -126,6 +131,7 @@ public class AiSandboxShellToolCallbackTest {
         assertEquals("Error: 找不到后台命令：abc12345", call("KillShell", ImmutableMap.of("bash_id", "abc12345")));
         // 调用：启动失败
         when(execBackend.start(any())).thenThrow(new IllegalStateException("命令启动失败：no shell"));
+        // 断言
         assertEquals("Error: 命令启动失败：命令启动失败：no shell", call("Bash", ImmutableMap.of("command", "x", "runInBackground", true)));
     }
 

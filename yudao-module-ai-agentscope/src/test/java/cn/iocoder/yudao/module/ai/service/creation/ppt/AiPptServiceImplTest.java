@@ -83,8 +83,6 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private FileApi fileApi;
 
-    // ========== 创作：提交 ==========
-
     @Test
     public void testGeneratePpt_success() {
         // mock 方法（模型）
@@ -528,8 +526,6 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         assertEquals(url, ppt.getCoverUrl());
     }
 
-    // ========== 我的 PPT ==========
-
     @Test
     public void testDeletePptMy_success() {
         // mock 数据
@@ -571,8 +567,6 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> pptService.exportPpt(ppt, "docx"), PPT_EXPORT_FORMAT_INVALID);
     }
-
-    // ========== 超时 ==========
 
     @Test
     public void testTimeoutPpt() {
@@ -647,7 +641,6 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         assertEquals("https://file/1.png", ppt.getSlides().get(0).getImageUrl());
     }
 
-    // ========== 迟到的上一轮 ==========
     // 下面的用例在 mock 的模型调用里执行超时、继续生成或再次重绘，模拟上一轮的模型调用迟迟不返回；
     // 测试环境没有开启 @Async，新一轮在调用线程内同步执行
 
@@ -832,8 +825,6 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         assertEquals("第二次重绘", slide.getImages().get(1).getPrompt());
     }
 
-    // ========== 工具方法 ==========
-
     @Test
     public void testParseSlides_object() {
         // 调用
@@ -871,6 +862,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：模型输出被截断
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> AiPptServiceImpl.parseSlides("{\"title\": \"标题\", \"slides\": [{\"imagePrompt\": \"封面图\""));
+        // 断言
         assertEquals("模型返回的分镜不是合法的 JSON", ex.getMessage());
     }
 
@@ -882,6 +874,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> AiPptServiceImpl.parseSlides(text));
+        // 断言
         assertEquals("第 2 页缺少生图提示词", ex.getMessage());
     }
 
@@ -890,6 +883,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> AiPptServiceImpl.parseSlides("{\"title\": \"标题\", \"slides\": []}"));
+        // 断言
         assertEquals("模型返回的分镜为空", ex.getMessage());
     }
 
@@ -923,8 +917,6 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
         assertEquals(1280, tongYi.getWidth());
         assertEquals(720, tongYi.getHeight());
     }
-
-    // ========== 准备数据 ==========
 
     private AiPptGenerateReqVO buildGenerateReqVO() {
         return new AiPptGenerateReqVO().setSource(AiPptSourceEnum.PASTE.getSource()).setPrompt("极简商务风")

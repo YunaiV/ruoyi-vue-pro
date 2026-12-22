@@ -7,7 +7,11 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageDrawReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageOptimizePromptReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageUpdateReqVO;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyActionReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyBlendReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyImagineReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyModalReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneySwapFaceReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.image.AiImageDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
@@ -53,7 +57,10 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -128,8 +135,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
             apiServer.stop(0);
         }
     }
-
-    // ========== drawImage ==========
 
     @Test
     public void testDrawImage_siliconFlow() {
@@ -357,8 +362,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         return JsonUtils.parseTree(apiRequestBody.get());
     }
 
-    // ========== Seedream ==========
-
     @Test
     public void testBuildSeedreamRequest() {
         AiImageDO image = buildSeedreamImage(Arrays.asList("https://file/1.png", "https://file/2.png"));
@@ -450,8 +453,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 .setSeedreamOptions(new AiImageDO.SeedreamOptions().setSize("2K").setWatermark(false)
                         .setOptimizePromptMode("standard"));
     }
-
-    // ========== midjourneyImagine ==========
 
     @Test
     public void testMidjourneyImagine_success() {
@@ -565,8 +566,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 .setPrompt("一只猫").setVersion("--v 7").setAspectRatio("4:3");
     }
 
-    // ========== midjourneyBlend、midjourneySwapFace ==========
-
     @Test
     public void testMidjourneyBlend_success() throws IOException {
         // mock 方法
@@ -608,8 +607,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                         && update.getErrorMessage().startsWith("Midjourney 提交失败：")));
         verifyNoInteractions(midjourneyApi);
     }
-
-    // ========== midjourneyAction ==========
 
     @Test
     public void testMidjourneyAction_success() {
@@ -674,8 +671,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         verify(imageMapper, never()).insert(any(AiImageDO.class));
     }
 
-    // ========== midjourneyModal ==========
-
     @Test
     public void testMidjourneyModal_actionThenModal() throws IOException {
         // mock 数据
@@ -732,8 +727,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
     private static AiMidjourneyActionReqVO buildActionReqVO() {
         return new AiMidjourneyActionReqVO().setId(IMAGE_ID).setCustomId(CUSTOM_ID);
     }
-
-    // ========== midjourneySync ==========
 
     @Test
     public void testMidjourneySync_empty() {
@@ -832,8 +825,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                         && Objects.equals(update.getMidjourneyOptions().getButtons(), buttons)));
     }
 
-    // ========== midjourneyNotify ==========
-
     @Test
     public void testMidjourneyNotify_sameApiKey() {
         // mock 数据：同一 API 密钥复用了任务编号（中转返回 21）
@@ -892,7 +883,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
     public void testMidjourneyNotify_notExists() {
         // 调用：不存在的任务
         imageService.midjourneyNotify(buildNotify("task-x", "SUCCESS", "100%", null));
-
+        // 断言
         verify(imageMapper, never()).updateByIdAndStatus(any(), any(), any());
     }
 
@@ -919,8 +910,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 null, null, null, null, progress, failReason, null);
     }
 
-    // ========== timeoutImage ==========
-
     @Test
     public void testTimeoutImage() {
         // mock 数据
@@ -937,8 +926,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 time.isBefore(LocalDateTime.now().minusMinutes(9))));
         verifyImageFail(1L, "生成超时：超过 10 分钟未完成");
     }
-
-    // ========== 我的、公开、管理 ==========
 
     @Test
     public void testGetImagePublic_notPublic() {
@@ -1001,8 +988,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         verify(imageMapper, never()).deleteById(any(Long.class));
     }
 
-    // ========== optimizePrompt ==========
-
     @Test
     public void testOptimizePrompt_success() {
         // mock 方法
@@ -1046,8 +1031,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 .setId(MODEL_ID).setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("gpt-4o-mini")
                 .setTemperature(0.7).setMaxOutputTokens(1024));
     }
-
-    // ========== 公共方法 ==========
 
     private AiModelDO mockModel(AiPlatformEnum platform, String model) {
         AiModelDO modelDO = new AiModelDO().setId(MODEL_ID).setName("绘图模型").setModel(model)

@@ -45,7 +45,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
     public void testGetSupportedConditionType() {
         // 调用
         IotSceneRuleConditionTypeEnum result = matcher.getSupportedConditionType();
-
         // 断言
         assertEquals(IotSceneRuleConditionTypeEnum.CURRENT_TIME, result);
     }
@@ -54,7 +53,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
     public void testGetPriority() {
         // 调用
         int result = matcher.getPriority();
-
         // 断言
         assertEquals(40, result);
     }
@@ -63,12 +61,9 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
     public void testIsEnabled() {
         // 调用
         boolean result = matcher.isEnabled();
-
         // 断言
         assertTrue(result);
     }
-
-    // ========== 时间戳条件测试 ==========
 
     @Test
     public void testMatches_dateTimeGreaterThan_success() {
@@ -137,8 +132,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
                 (NOW_TIMESTAMP + 1) + "," + (NOW_TIMESTAMP + 3600)));
     }
 
-    // ========== 当日时间条件测试 ==========
-
     @Test
     public void testMatches_timeGreaterThan_earlyMorning() {
         // 早上 6 点之后
@@ -182,8 +175,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
         assertFalse(matchesAt(atTime(17, 0, 1), IotSceneRuleConditionOperatorEnum.TIME_BETWEEN, param));
     }
 
-    // ========== 异常情况测试 ==========
-
     @Test
     public void testMatches_nullCondition() {
         // 准备参数
@@ -191,7 +182,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
 
         // 调用
         boolean result = matcher.matches(message, null);
-
         // 断言
         assertFalse(result);
     }
@@ -205,7 +195,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -221,7 +210,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -237,7 +225,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -253,7 +240,6 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
@@ -269,12 +255,9 @@ public class IotCurrentTimeConditionMatcherTest extends IotBaseConditionMatcherT
 
         // 调用
         boolean result = matcher.matches(message, condition);
-
         // 断言
         assertFalse(result);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 在固定的当前时刻下执行匹配，避免依赖机器时间

@@ -18,8 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class ImMessageUtilsTest {
 
-    // ========== parseQuoteMessageId ==========
-
     @Test
     public void testParseQuoteMessageId_valid() {
         // 准备：content 含合法 quote 字段
@@ -63,8 +61,6 @@ public class ImMessageUtilsTest {
         assertNull(ImMessageUtils.parseQuoteMessageId(content));
     }
 
-    // ========== appendQuote ==========
-
     @Test
     public void testAppendQuote_existingContent() {
         // 准备：已有 text 字段的 content
@@ -73,7 +69,6 @@ public class ImMessageUtilsTest {
 
         // 调用
         String result = ImMessageUtils.appendQuote(content, quote);
-
         // 断言：保留原字段，注入 quote
         Map<String, Object> map = JsonUtils.parseMap(result);
         assertEquals("你好", map.get("text"));
@@ -88,7 +83,6 @@ public class ImMessageUtilsTest {
 
         // 调用
         String result = ImMessageUtils.appendQuote("", quote);
-
         // 断言：内部新建 map，仅含 quote
         Map<String, Object> map = JsonUtils.parseMap(result);
         assertEquals(1, map.size());
@@ -103,13 +97,10 @@ public class ImMessageUtilsTest {
 
         // 调用
         String result = ImMessageUtils.appendQuote(content, quote);
-
         // 断言：quote.messageId 被覆盖为新值
         Map<String, Object> map = JsonUtils.parseMap(result);
         assertEquals(9999, ((Map<?, ?>) map.get("quote")).get("messageId"));
     }
-
-    // ========== removeQuote ==========
 
     @Test
     public void testRemoveQuote_blankContent() {
@@ -134,7 +125,6 @@ public class ImMessageUtilsTest {
 
         // 调用
         String result = ImMessageUtils.removeQuote(content);
-
         // 断言：quote 被移除，保留其它字段
         Map<String, Object> map = JsonUtils.parseMap(result);
         assertFalse(map.containsKey("quote"));
@@ -150,8 +140,6 @@ public class ImMessageUtilsTest {
         assertEquals(content, ImMessageUtils.removeQuote(content));
     }
 
-    // ========== buildQuote ==========
-
     @Test
     public void testBuildQuote_stripsNestedQuote() {
         // 准备：被引用消息本身也含有 quote 字段；防止嵌套
@@ -159,7 +147,6 @@ public class ImMessageUtilsTest {
 
         // 调用
         QuoteMessage quote = ImMessageUtils.buildQuote(1001L, 2L, 1, originalContent);
-
         // 断言：基础字段透传，content 已被剥离 quote
         assertEquals(1001L, quote.getMessageId());
         assertEquals(2L, quote.getSenderId());
@@ -176,7 +163,6 @@ public class ImMessageUtilsTest {
 
         // 调用
         QuoteMessage quote = ImMessageUtils.buildQuote(1001L, 2L, 1, originalContent);
-
         // 断言：content 原样保留
         assertEquals(originalContent, quote.getContent());
     }

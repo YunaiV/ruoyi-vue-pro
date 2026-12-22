@@ -65,7 +65,6 @@ public class AiQdrantVectorIndexTest extends BaseMockitoUnitTest {
         // 调用
         index.put(Collections.singletonList(new AiSimpleVectorIndex.Entry().setId(ID).setText("hello")
                 .setMetadata(Collections.<String, Object>singletonMap("knowledgeId", 1L)).setVector(new float[]{1F, 0F})));
-
         // 断言：按维度创建余弦距离的集合
         ArgumentCaptor<VectorParams> paramsCaptor = ArgumentCaptor.forClass(VectorParams.class);
         verify(client).createCollectionAsync(eq(NAME), paramsCaptor.capture());
@@ -89,7 +88,6 @@ public class AiQdrantVectorIndexTest extends BaseMockitoUnitTest {
 
         // 调用
         index.remove(Collections.singletonList(ID));
-
         // 断言：按点编号批量删除
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<PointId>> idsCaptor = ArgumentCaptor.forClass(List.class);
@@ -108,7 +106,6 @@ public class AiQdrantVectorIndexTest extends BaseMockitoUnitTest {
         // 调用
         List<AiSimpleVectorIndex.Hit> hits = index.search(new float[]{1F, 0F}, 5, 0.5,
                 Collections.<String, Object>singletonMap("knowledgeId", "1"));
-
         // 断言：服务端按 keyword 过滤，只取回 topK 条
         ArgumentCaptor<QueryPoints> queryCaptor = ArgumentCaptor.forClass(QueryPoints.class);
         verify(client).queryAsync(queryCaptor.capture());

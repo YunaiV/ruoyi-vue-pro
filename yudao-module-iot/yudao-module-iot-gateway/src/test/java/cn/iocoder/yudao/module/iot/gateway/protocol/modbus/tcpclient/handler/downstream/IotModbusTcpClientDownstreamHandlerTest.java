@@ -156,7 +156,6 @@ public class IotModbusTcpClientDownstreamHandlerTest extends BaseMockitoUnitTest
 
         // 调用
         Map<String, IotDevicePropertySetResultDTO> results = await(downstreamHandler.handle(randomPropertySetMessage(params)));
-
         // 断言：单个属性失败不影响其它属性；结果按参数顺序
         assertEquals(Arrays.asList("unknown", "humidity", "pressure", "mode", "temperature"),
                 new ArrayList<>(results.keySet()));
@@ -188,7 +187,6 @@ public class IotModbusTcpClientDownstreamHandlerTest extends BaseMockitoUnitTest
 
         // 调用
         Map<String, IotDevicePropertySetResultDTO> results = await(downstreamHandler.handle(randomPropertySetMessage(params)));
-
         // 断言
         assertTrue(results.get("switch").succeeded());
         assertTrue(results.get("alarm").succeeded());
@@ -216,7 +214,6 @@ public class IotModbusTcpClientDownstreamHandlerTest extends BaseMockitoUnitTest
 
         // 调用
         Map<String, IotDevicePropertySetResultDTO> results = await(downstreamHandler.handle(randomPropertySetMessage(params)));
-
         // 断言：异常码带回；超时 110；其它 106
         assertResult(results.get("speed"), MODBUS_EXCEPTION);
         assertEquals("2", results.get("speed").getStatusCode());
@@ -249,7 +246,6 @@ public class IotModbusTcpClientDownstreamHandlerTest extends BaseMockitoUnitTest
 
         // 调用
         Map<String, IotDevicePropertySetResultDTO> results = await(downstreamHandler.handle(randomPropertySetMessage(params)));
-
         // 断言：变化、禁用的点位不按旧配置写入；未变化的正常写入
         assertResult(results.get("speed"), PROPERTY_SET_POINT_CHANGED);
         assertResult(results.get("power"), PROPERTY_SET_POINT_CHANGED);
@@ -273,7 +269,6 @@ public class IotModbusTcpClientDownstreamHandlerTest extends BaseMockitoUnitTest
         // 调用
         Map<String, IotDevicePropertySetResultDTO> results = await(downstreamHandler.handle(
                 randomPropertySetMessage(singletonMap("speed", 1))));
-
         // 断言：不写旧连接、旧从站号
         assertResult(results.get("speed"), PROPERTY_SET_CONNECTION_CHANGED);
     }
@@ -317,8 +312,6 @@ public class IotModbusTcpClientDownstreamHandlerTest extends BaseMockitoUnitTest
         assertFalse(result.succeeded());
         assertEquals(errorCode.getCode(), result.getCode());
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static IotModbusPointRespDTO randomPoint(Consumer<IotModbusPointRespDTO>... consumers) {

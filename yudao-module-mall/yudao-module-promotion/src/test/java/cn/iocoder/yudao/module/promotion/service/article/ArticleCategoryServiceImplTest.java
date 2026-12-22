@@ -65,7 +65,7 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         articleCategoryService.updateArticleCategory(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         ArticleCategoryDO articleCategory = articleCategoryMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, articleCategory);
     }
@@ -89,7 +89,7 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         articleCategoryService.deleteArticleCategory(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(articleCategoryMapper.selectById(id));
     }
 

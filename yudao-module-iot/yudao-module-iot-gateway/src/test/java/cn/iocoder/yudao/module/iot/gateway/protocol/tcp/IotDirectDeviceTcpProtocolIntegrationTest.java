@@ -62,8 +62,6 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
     private static Vertx vertx;
     private static NetClient netClient;
 
-    // ===================== 编解码器 =====================
-
     /**
      * 消息序列化器
      */
@@ -85,7 +83,7 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
 //                    .setFixedLength(256)
     );
 
-    // ===================== 直连设备信息（根据实际情况修改，从 iot_device 表查询） =====================
+    // 直连设备信息（根据实际情况修改，从 iot_device 表查询）
 
     private static final String PRODUCT_KEY = "4aymZgOTOOCrDKRT";
     private static final String DEVICE_NAME = "small";
@@ -110,8 +108,6 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
         }
     }
 
-    // ===================== 认证测试 =====================
-
     /**
      * 认证测试：获取设备 Token
      */
@@ -129,13 +125,11 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
         NetSocket socket = connect().get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
         try {
             IotDeviceMessage response = sendAndReceive(socket, request);
-            log.info("[testAuth][响应消息: {}]", response);
+            log.info("[testAuth][响应消息({})]", response);
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 动态注册测试 =====================
 
     /**
      * 直连设备动态注册测试（一型一密）
@@ -161,14 +155,12 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
         NetSocket socket = connect().get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
         try {
             IotDeviceMessage response = sendAndReceive(socket, request);
-            log.info("[testDeviceRegister][响应消息: {}]", response);
+            log.info("[testDeviceRegister][响应消息({})]", response);
             log.info("[testDeviceRegister][成功后可使用返回的 deviceSecret 进行一机一密认证]");
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 直连设备属性上报测试 =====================
 
     /**
      * 属性上报测试
@@ -179,7 +171,7 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
         try {
             // 1. 先进行认证
             IotDeviceMessage authResponse = authenticate(socket);
-            log.info("[testPropertyPost][认证响应: {}]", authResponse);
+            log.info("[testPropertyPost][认证响应({})]", authResponse);
 
             // 2. 构建属性上报消息
             IotDeviceMessage request = IotDeviceMessage.requestOf(
@@ -191,13 +183,11 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
 
             // 3. 发送并接收响应
             IotDeviceMessage response = sendAndReceive(socket, request);
-            log.info("[testPropertyPost][响应消息: {}]", response);
+            log.info("[testPropertyPost][响应消息({})]", response);
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 直连设备事件上报测试 =====================
 
     /**
      * 事件上报测试
@@ -208,7 +198,7 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
         try {
             // 1. 先进行认证
             IotDeviceMessage authResponse = authenticate(socket);
-            log.info("[testEventPost][认证响应: {}]", authResponse);
+            log.info("[testEventPost][认证响应({})]", authResponse);
 
             // 2. 构建事件上报消息
             IotDeviceMessage request = IotDeviceMessage.requestOf(
@@ -220,13 +210,11 @@ public class IotDirectDeviceTcpProtocolIntegrationTest {
 
             // 3. 发送并接收响应
             IotDeviceMessage response = sendAndReceive(socket, request);
-            log.info("[testEventPost][响应消息: {}]", response);
+            log.info("[testEventPost][响应消息({})]", response);
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 建立 TCP 连接

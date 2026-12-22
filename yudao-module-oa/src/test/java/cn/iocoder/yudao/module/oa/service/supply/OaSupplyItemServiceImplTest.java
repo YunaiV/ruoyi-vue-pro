@@ -4,7 +4,9 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.*;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.OaSupplyItemPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.OaSupplyItemSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.OaSupplyItemStockInReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyItemDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.supply.OaSupplyItemMapper;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
@@ -52,6 +54,7 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> supplyItemService.deleteSupplyItem(item.getId()), SUPPLY_ITEM_PENDING_ISSUE);
+        // 断言
         assertNotNull(supplyItemMapper.selectById(item.getId()));
     }
 
@@ -77,6 +80,7 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> supplyItemService.deleteSupplyItem(item.getId()), SUPPLY_ITEM_NOT_RETURNED);
+        // 断言
         assertNotNull(supplyItemMapper.selectById(item.getId()));
     }
 
@@ -87,7 +91,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = supplyItemService.createSupplyItem(reqVO);
-
         // 断言
         OaSupplyItemDO item = supplyItemMapper.selectById(id);
         assertEquals(reqVO.getCategory(), item.getCategory());
@@ -97,7 +100,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetSupplyItem_notExists() {
-
         // 调用，并断言
         assertNull(supplyItemService.getSupplyItem(-1L));
     }
@@ -113,7 +115,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyItemService.updateSupplyItem(reqVO);
-
         // 断言
         OaSupplyItemDO dbItem = supplyItemMapper.selectById(item.getId());
         assertEquals("NEW-CODE", dbItem.getNo());
@@ -145,7 +146,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaSupplyItemDO> page = supplyItemService.getSupplyItemPage(reqVO);
-
         // 断言
         assertEquals(2L, page.getTotal());
         assertEquals(first.getId(), CollUtil.getFirst(page.getList()).getId());
@@ -161,7 +161,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyItemService.stockInSupplyItem(reqVO);
-
         // 断言
         assertEquals(8, supplyItemMapper.selectById(item.getId()).getStockQuantity());
     }
@@ -175,6 +174,7 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> supplyItemService.updateSupplyItemStockQuantity(item.getId(), -6),
                 SUPPLY_STOCK_INSUFFICIENT);
+        // 断言
         assertEquals(5, supplyItemMapper.selectById(item.getId()).getStockQuantity());
     }
 
@@ -186,7 +186,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyItemService.deleteSupplyItem(item.getId());
-
         // 断言
         assertNull(supplyItemMapper.selectById(item.getId()));
     }
@@ -200,7 +199,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<Long, OaSupplyItemDO> items = supplyItemService.getSupplyItemMap(Collections.singletonList(item.getId()));
-
         // 断言
         assertEquals(1, items.size());
         assertEquals(item.getName(), items.get(item.getId()).getName());
@@ -208,7 +206,6 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetSupplyItemMap_empty() {
-
         // 调用，并断言
         assertTrue(supplyItemService.getSupplyItemMap(Collections.emptyList()).isEmpty());
     }
@@ -221,12 +218,9 @@ public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyItemService.updateSupplyItemStockQuantity(item.getId(), -5);
-
         // 断言
         assertEquals(0, supplyItemMapper.selectById(item.getId()).getStockQuantity());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造测试数据，固定业务字段的合法取值。

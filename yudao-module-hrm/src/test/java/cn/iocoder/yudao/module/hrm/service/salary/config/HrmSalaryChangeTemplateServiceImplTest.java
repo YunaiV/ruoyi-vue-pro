@@ -53,7 +53,6 @@ public class HrmSalaryChangeTemplateServiceImplTest extends BaseDbUnitTest {
                 createSalaryChangeTemplateReqVO("默认调薪模板", true, optionReqVOs));
         Long newDefaultTemplateId = salaryChangeTemplateService.createSalaryChangeTemplate(
                 createSalaryChangeTemplateReqVO("研发调薪模板", true, optionReqVOs));
-
         // 断言
         assertEquals(false, salaryChangeTemplateMapper.selectById(defaultTemplateId).getDefaultStatus());
         assertEquals(true, salaryChangeTemplateMapper.selectById(newDefaultTemplateId).getDefaultStatus());
@@ -98,7 +97,6 @@ public class HrmSalaryChangeTemplateServiceImplTest extends BaseDbUnitTest {
     public void testGetSalaryChangeTemplateList_empty() {
         // 调用
         List<HrmSalaryChangeTemplateDO> templates = salaryChangeTemplateService.getSalaryChangeTemplateList();
-
         // 断言
         assertEquals(0, templates.size());
         assertEquals(0L, salaryChangeTemplateMapper.selectCount());
@@ -113,7 +111,6 @@ public class HrmSalaryChangeTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryChangeTemplateService.deleteSalaryChangeTemplate(template.getId());
-
         // 断言
         assertNull(salaryChangeTemplateMapper.selectById(template.getId()));
     }
@@ -129,8 +126,6 @@ public class HrmSalaryChangeTemplateServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> salaryChangeTemplateService.deleteSalaryChangeTemplate(template.getId()),
                 SALARY_CHANGE_TEMPLATE_DEFAULT_CANNOT_DELETE);
     }
-
-    // ========== 随机对象 ==========
 
     private HrmSalaryOptionDO createSalaryOption(Integer code, Integer parentCode, String name, Boolean enabled) {
         return HrmSalaryOptionDO.builder().code(code).parentCode(parentCode).name(name)

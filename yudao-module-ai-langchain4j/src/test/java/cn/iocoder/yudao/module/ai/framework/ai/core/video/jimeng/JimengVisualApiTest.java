@@ -37,8 +37,6 @@ public class JimengVisualApiTest {
     private static final String API_KEY = "test-jimeng-api-key";
     private static final Instant NOW = Instant.parse("2025-11-13T08:00:00Z");
 
-    // ========== 签名 ==========
-
     /**
      * 固定向量：与上一版手写签名器、官方 SDK（volc-sdk-java SignerV4Impl）对同一请求的计算结果一致，
      * 防止 SDK 升级或参数拼装变化导致签名改变
@@ -59,8 +57,6 @@ public class JimengVisualApiTest {
                 headers.get("Authorization"));
         assertThat(headers.toString()).doesNotContain(SK);
     }
-
-    // ========== 视频生成参数 ==========
 
     @Test
     public void testBuildVideoRequestBody() {
@@ -107,8 +103,6 @@ public class JimengVisualApiTest {
         assertThatThrownBy(() -> JimengVisualApi.buildVideoRequestBody(new JimengVideoRequest().setReqKey("jimeng_unknown")
                 .setPrompt("x"))).isInstanceOf(IllegalArgumentException.class);
     }
-
-    // ========== 数字人、动作模仿参数 ==========
 
     @Test
     public void testBuildOmniHumanRequestBody() {
@@ -158,8 +152,6 @@ public class JimengVisualApiTest {
                 .setReqKey(JimengVisualApi.REQ_KEY_DREAM_ACTOR_M20).setImageUrl("https://a.com/p.png")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
-
-    // ========== 提交：AK/SK 签名 ==========
 
     @Test
     public void testSubmitVideo_signed() throws Exception {
@@ -264,8 +256,6 @@ public class JimengVisualApiTest {
             assertEquals(1, server.requests().size());
         }
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetTask() throws Exception {

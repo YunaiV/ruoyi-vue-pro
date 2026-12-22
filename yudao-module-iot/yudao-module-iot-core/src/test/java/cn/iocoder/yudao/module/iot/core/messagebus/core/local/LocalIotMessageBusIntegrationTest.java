@@ -100,7 +100,7 @@ public class LocalIotMessageBusIntegrationTest {
         messageBus.register(subscriber2);
 
         // 发送消息
-        log.info("[测试] 发送消息 - Topic: {}, Message: {}", topic, testMessage);
+        log.info("[testSendMessageWithTwoSubscribers][测试 发送消息 - Topic({}), Message({})]", topic, testMessage);
         messageBus.post(topic, testMessage);
         // 等待消息处理完成（最多等待 10 秒）
         boolean completed = latch.await(10, TimeUnit.SECONDS);
@@ -176,7 +176,7 @@ public class LocalIotMessageBusIntegrationTest {
         // 等待消息处理完成
         boolean completed = latch.await(10, TimeUnit.SECONDS);
         assertTrue(completed, "消息处理超时");
-        log.info("[测试] 多主题测试完成");
+        log.info("[testMultipleTopics][测试 多主题测试完成]");
     }
 
     /**
@@ -237,7 +237,6 @@ public class LocalIotMessageBusIntegrationTest {
         }
         // 调用：注册完成后，发送一次消息（本地总线同步投递）
         messageBus.post(topic, testMessage);
-
         // 断言：每个订阅者都收到 1 条消息，没有因并发注册而丢失
         for (int i = 0; i < threadCount; i++) {
             assertEquals(1, receivedCounts.get(i).get(), "订阅者 " + i + " 应该收到 1 条消息");

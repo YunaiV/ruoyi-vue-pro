@@ -4,11 +4,23 @@ import cn.hutool.core.lang.Pair;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.mail.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.mail.*;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailFolderRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageComposeRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessagePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailAccountDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailFolderDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailFolderMapper;
+import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailMessageMapper;
 import jakarta.annotation.Resource;
-import jakarta.mail.*;
+import jakarta.mail.Flags;
+import jakarta.mail.Folder;
+import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Session;
+import jakarta.mail.Store;
+import jakarta.mail.UIDFolder;
 import jakarta.mail.internet.MimeMessage;
 import org.eclipse.angus.mail.imap.AppendUID;
 import org.eclipse.angus.mail.imap.IMAPFolder;
@@ -20,7 +32,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Properties;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -70,9 +85,10 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         when(mailMessageClient.getMessage(eq(folder), any())).thenReturn(message);
         doThrow(new MessagingException("连接中断")).when(mailMessageClient).moveMessage(store, folder, message, "INBOX");
 
-        // 调用，并断言：失败保留本地索引，供同步核实
+        // 调用，并断言异常：失败保留本地索引，供同步核实
         assertThrows(ServiceException.class,
                 () -> mailMessageService.restoreMailMessage(index.getId(), 1L));
+        // 断言
         assertNotNull(mailMessageMapper.selectById(index.getId()));
         verify(folder).close(false);
         verify(folder, never()).close(true);
@@ -118,7 +134,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
                 exception(
                         MAIL_ACCOUNT_NOT_EXISTS));
 
-        // 调用，并断言：他人不能连接该邮箱下载附件
+        // 调用，并断言异常：他人不能连接该邮箱下载附件
         assertServiceException(
                 () -> mailMessageService.getMailMessageAttachment(message.getId(), "1", 2L),
                 MAIL_ACCOUNT_NOT_EXISTS);
@@ -310,6 +326,8 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         assertEquals("", mailMessageService.getMailMessage(index.getId(), 1L).getContent());
         verifyNoInteractions(mailMessageClient);
         when(mailAccountService.validateMailAccount(1L, 2L)).thenThrow(new IllegalArgumentException("无权访问"));
+
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> mailMessageService.getMailMessage(index.getId(), 2L));
     }
 
@@ -321,7 +339,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(mailAccountService.validateMailAccount(1L, 2L)).thenThrow(new IllegalArgumentException("无权访问"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> mailMessageService.getMailMessage(index.getId(), 2L));
         verifyNoInteractions(mailMessageClient);
     }
@@ -529,13 +547,12 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         when(store.getFolder("INBOX")).thenReturn(folder);
         when(mailMessageClient.getMessageList(folder)).thenThrow(new MessagingException("连接中断"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ServiceException.class, () -> mailMessageService.syncMailMessageList(1L, 1L));
+        // 断言
         assertNotNull(mailMessageMapper.selectById(index.getId()));
         assertNull(mailFolderMapper.selectById(localFolder.getId()).getSyncTime());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造可用且尚未同步的收件箱。

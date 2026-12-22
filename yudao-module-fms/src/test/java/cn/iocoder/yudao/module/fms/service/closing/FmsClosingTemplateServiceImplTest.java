@@ -103,6 +103,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingTemplateService.initializeClosingTemplates(1L, 10L),
                 CLOSING_TEMPLATE_PRESET_SUBJECT_NOT_EXISTS, "daily-travel-reimbursement", "1001");
+        // 断言
         assertEquals(0, closingTemplateMapper.selectCount());
     }
 
@@ -165,6 +166,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：不会回退到办公用品、差旅费
         assertServiceException(() -> closingTemplateService.initializeClosingTemplates(1L, 10L),
                 CLOSING_TEMPLATE_PRESET_SUBJECT_NOT_EXISTS, "daily-telephone-expense", "560109");
+        // 断言
         assertEquals(0, closingTemplateMapper.selectCount());
     }
 
@@ -220,6 +222,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingTemplateService.createClosingTemplate(reqVO, 10L),
                 CLOSING_SCHEME_RATIO_INVALID);
+        // 断言
         assertEquals(0, closingTemplateMapper.selectCount());
     }
 
@@ -274,8 +277,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         assertNull(closingTemplateMapper.selectById(template.getId()));
         verify(accountSetService).validateAccountSetWritePermission(1L, 10L);
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构建预置模板引用的科目，编号、编码、名称与系统科目模板一致

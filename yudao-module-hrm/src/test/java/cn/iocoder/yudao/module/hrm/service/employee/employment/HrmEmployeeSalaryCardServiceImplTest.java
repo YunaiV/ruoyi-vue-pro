@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.hrm.dal.dataobject.employee.info.HrmEmployeeDO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.employee.employment.HrmEmployeeSalaryCardDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.employee.employment.HrmEmployeeSalaryCardMapper;
 import jakarta.annotation.Resource;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -55,7 +56,6 @@ public class HrmEmployeeSalaryCardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = salaryCardService.saveSalaryCard(reqVO);
-
         // 断言
         assertNotNull(id);
         assertPojoEquals(reqVO, salaryCardMapper.selectById(id), "id");
@@ -77,7 +77,6 @@ public class HrmEmployeeSalaryCardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = salaryCardService.saveSalaryCard(reqVO);
-
         // 断言
         assertEquals(dbSalaryCard.getId(), id);
         assertPojoEquals(reqVO, salaryCardMapper.selectById(id), "id");
@@ -101,7 +100,6 @@ public class HrmEmployeeSalaryCardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = salaryCardService.saveSalaryCard(reqVO);
-
         // 断言
         assertEquals(latestSalaryCard.getId(), id);
         assertPojoEquals(reqVO, salaryCardMapper.selectById(id), "id");
@@ -148,7 +146,6 @@ public class HrmEmployeeSalaryCardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryCardService.deleteSalaryCardByEmployeeId(employeeId);
-
         // 断言
         assertEquals(0L, salaryCardMapper.selectCount());
         verify(employeeService).validateEmployeeExists(employeeId);
@@ -178,8 +175,7 @@ public class HrmEmployeeSalaryCardServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<Long, HrmEmployeeSalaryCardDO> result = salaryCardService.getSalaryCardMap(
-                java.util.Arrays.asList(firstSalaryCard.getEmployeeId(), secondSalaryCard.getEmployeeId()));
-
+                Arrays.asList(firstSalaryCard.getEmployeeId(), secondSalaryCard.getEmployeeId()));
         // 断言
         assertEquals(2, result.size());
         assertEquals(firstSalaryCard.getId(), result.get(firstSalaryCard.getEmployeeId()).getId());
@@ -199,7 +195,6 @@ public class HrmEmployeeSalaryCardServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, HrmEmployeeSalaryCardDO> result = salaryCardService.getSalaryCardMap(
                 Collections.singletonList(employeeId));
-
         // 断言
         assertEquals(1, result.size());
         assertEquals(latestSalaryCard.getId(), result.get(employeeId).getId());

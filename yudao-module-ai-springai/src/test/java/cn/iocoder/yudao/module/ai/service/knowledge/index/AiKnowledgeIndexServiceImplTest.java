@@ -173,8 +173,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
                 .setEngineMetadata(ImmutableMap.of("k", "v"));
     }
 
-    // ========== 成功 ==========
-
     @Test
     public void testProcessKnowledgeDocument_fullSuccess() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
@@ -233,8 +231,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         assertEquals(ImmutableList.of(AiKnowledgeProcessStatusEnum.PARSING.getValue(), AiKnowledgeProcessStatusEnum.PROCESSING.getValue()), seen);
     }
 
-    // ========== 仅重切 ==========
-
     @Test
     public void testProcessKnowledgeDocument_rechunkOnly_doesNotParse() {
         AiKnowledgeDocumentDO document = insertDocument("已有正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
@@ -271,8 +267,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         verify(parseCache).parse(any(), any(), eq(false), any()); // 重新解析不用缓存
         assertEquals("新正文", documentMapper.selectById(document.getId()).getContent());
     }
-
-    // ========== 失败 ==========
 
     @Test
     public void testProcessKnowledgeDocument_parseFailure_marksFailedWithMessage() {
@@ -339,8 +333,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(parseCache, chunkService);
     }
 
-    // ========== 覆盖导入 ==========
-
     @Test
     public void testProcessKnowledgeDocument_overwrite_deletesOldDocumentOnlyAfterSuccess() {
         AiKnowledgeDocumentDO old = insertDocument("旧", AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), null);
@@ -367,8 +359,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         verify(documentService, times(2)).deleteKnowledgeDocument(old.getId());
         assertNull(documentMapper.selectById(newer.getId()).getReplaceDocumentId());
     }
-
-    // ========== 预览 ==========
 
     @Test
     public void testPreviewKnowledgeChunkList() {
@@ -428,8 +418,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, indexService.estimateKnowledgeChunkSplitModelCallCount(reqVO));
         verify(parseCache, never()).parse(any(), any(), anyBoolean(), any()); // 非智能不需要解析
     }
-
-    // ========== 分段索引 ==========
 
     private AiKnowledgeChunkDO insertChunk(Long documentId, String content, int sort, int status, String vectorId) {
         AiKnowledgeChunkDO chunk = new AiKnowledgeChunkDO().setKnowledgeId(knowledge.getId()).setDocumentId(documentId)
@@ -584,8 +572,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         verify(keywordIndexer).deleteChunks(knowledge.getId(), ImmutableList.of(a.getId())); // 全文索引仍然删除
     }
 
-    // ========== 知识库索引 ==========
-
     @Test
     public void testReindexKnowledgeChunkByKnowledgeId_cleansOldModelVectorsAndRebuildsKeyword() {
         mockHybrid(true);
@@ -634,8 +620,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
         verify(keywordIndexer).rebuild(knowledge.getId()); // 是否可用、失败状态由全文索引组件处理
     }
-
-    // ========== 解析 ==========
 
     /**
      * 解析（下载、内置解析、Docling）与 Docling 状态的单元测试
@@ -768,8 +752,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
             return new AiKnowledgeDocumentDO().setId(10L).setKnowledgeId(1L).setName(name).setUrl("http://files/" + name);
         }
 
-        // ========== 内置解析 ==========
-
         @Test
         public void testParse_builtin_defaultConfig() {
             AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(null, null), document("a.txt"));
@@ -828,8 +810,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
             assertEquals(KNOWLEDGE_DOCUMENT_FILE_READ_FAIL.getCode(), ex.getCode());
         }
-
-        // ========== Docling ==========
 
         @Test
         public void testParse_docling_resultAndSnapshot() {
@@ -949,8 +929,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
             assertEquals(KNOWLEDGE_DOCLING_PARSE_FAIL.getCode(), ex.getCode());
         }
-
-        // ========== 状态 ==========
 
         @Test
         public void testCheckDocling_andAvailabilityCache() {

@@ -108,7 +108,6 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         String root = "yudao-ui-admin-vue3/src/views/infra/demo/";
         String index = result.get(root + "index.vue");
         String form = result.get(root + "modules/form.vue");
-
         // 断言：列表页的同职责入口与样本一致，不再使用对象式 API
         assertTrue(index.contains("async function handleRefresh() {"));
         assertTrue(index.contains(tree

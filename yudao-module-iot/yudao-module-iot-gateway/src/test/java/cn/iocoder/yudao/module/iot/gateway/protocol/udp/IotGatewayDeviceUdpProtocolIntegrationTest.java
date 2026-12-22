@@ -57,14 +57,12 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
     private static final int SERVER_PORT = 8093;
     private static final int TIMEOUT_MS = 5000;
 
-    // ===================== 序列化器 =====================
-
     /**
      * 消息序列化器
      */
     private static final IotMessageSerializer SERIALIZER = new IotJsonSerializer();
 
-    // ===================== 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备） =====================
+    // 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备）
 
     private static final String GATEWAY_PRODUCT_KEY = "m6XcS1ZJ3TW8eC0v";
     private static final String GATEWAY_DEVICE_NAME = "sub-ddd";
@@ -75,12 +73,10 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
      */
     private static final String GATEWAY_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcm9kdWN0S2V5IjoibTZYY1MxWkozVFc4ZUMwdiIsImV4cCI6MTc2OTk1NDcxNSwiZGV2aWNlTmFtZSI6InN1Yi1kZGQifQ.Vg5iateNrpg0FVQI2eJomggxrYXGpwug8wsz9BsVr5w";
 
-    // ===================== 子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
     private static final String SUB_DEVICE_PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String SUB_DEVICE_NAME = "chazuo-it";
     private static final String SUB_DEVICE_SECRET = "d46ef9b28ab14238b9c00a3a668032af";
-
-    // ===================== 认证测试 =====================
 
     /**
      * 网关设备认证测试：获取网关设备 Token
@@ -98,11 +94,9 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testAuth][响应消息: {}]", response);
+        log.info("[testAuth][响应消息({})]", response);
         log.info("[testAuth][请将返回的 token 复制到 GATEWAY_TOKEN 常量中]");
     }
-
-    // ===================== 拓扑管理测试 =====================
 
     /**
      * 添加子设备拓扑关系测试
@@ -123,7 +117,7 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testTopoAdd][响应消息: {}]", response);
+        log.info("[testTopoAdd][响应消息({})]", response);
     }
 
     /**
@@ -140,7 +134,7 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testTopoDelete][响应消息: {}]", response);
+        log.info("[testTopoDelete][响应消息({})]", response);
     }
 
     /**
@@ -155,10 +149,8 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testTopoGet][响应消息: {}]", response);
+        log.info("[testTopoGet][响应消息({})]", response);
     }
-
-    // ===================== 子设备注册测试 =====================
 
     /**
      * 子设备动态注册测试
@@ -175,10 +167,8 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testSubDeviceRegister][响应消息: {}]", response);
+        log.info("[testSubDeviceRegister][响应消息({})]", response);
     }
-
-    // ===================== 批量上报测试 =====================
 
     /**
      * 批量上报属性测试（网关 + 子设备）
@@ -222,10 +212,8 @@ public class IotGatewayDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testPropertyPackPost][响应消息: {}]", response);
+        log.info("[testPropertyPackPost][响应消息({})]", response);
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 构建带 token 的 params

@@ -315,8 +315,6 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== 随机对象 ==========
-
     private FmsCashFlowStatementReportDO buildAdjustedReport(Long accountSetId, Integer fromPeriod,
                                                              Integer toPeriod, Integer type) {
         return new FmsCashFlowStatementReportDO().setAccountSetId(accountSetId).setName("销售商品收到的现金")

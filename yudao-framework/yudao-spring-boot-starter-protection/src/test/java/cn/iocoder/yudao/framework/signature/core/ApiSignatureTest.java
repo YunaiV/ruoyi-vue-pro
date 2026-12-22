@@ -67,7 +67,7 @@ public class ApiSignatureTest {
 
         // 调用
         boolean result = apiSignatureAspect.verifySignature(apiSignature, request);
-        // 断言结果
+        // 断言：结果
         assertTrue(result);
     }
 

@@ -126,8 +126,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         assertFalse(config.getShellEnabled() || config.getReadEnabled());
         assertTrue(config.getWriteEnabled());
         assertTrue(config.getAllowedShellCommands().isEmpty());
-
-        // 校验：只能填命令名，不能带路径、参数
+        // 断言：只能填命令名，不能带路径、参数
         assertValidateFail(buildReqVO().setAllowedShellCommands(ImmutableList.of("/bin/ls")),
                 "允许执行的命令只能是命令名，由字母、数字、点、下划线、加号、减号组成");
         assertValidateFail(buildReqVO().setAllowedShellCommands(ImmutableList.of("ls -l")),
@@ -142,6 +141,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         sandboxConfigService.updateSandboxConfig(buildReqVO().setId(id).setReuseEnabled(true));
         assertTrue(sandboxConfigMapper.selectById(id).getReuseEnabled());
         sandboxConfigService.updateSandboxConfig(buildReqVO().setId(id).setReuseEnabled(false));
+        // 断言
         assertFalse(sandboxConfigMapper.selectById(id).getReuseEnabled());
     }
 
@@ -292,7 +292,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         assertFalse(config.getReuseEnabled());
         assertNull(config.getBackendConfig());
         assertNull(sandboxConfigService.getSandboxConfigUnusableReason(config, USER_ID));
-        // 调用：执行后端创建后不能修改
+        // 调用，并断言异常：执行后端创建后不能修改
         assertServiceException(() -> sandboxConfigService.updateSandboxConfig(buildReqVO().setId(id)),
                 SANDBOX_CONFIG_BACKEND_TYPE_LOCKED);
         // 关闭 Runner 后，已开启的配置下一次使用即不可用
@@ -307,6 +307,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         // 调用：用实际的宿主机 Shell 在探测目录执行命令，不访问 Docker；探测目录随后删除
         AiSandboxConfigTestRespVO respVO = sandboxConfigService.testSandboxConfig(buildReqVO()
                 .setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType()).setBackendConfig(null));
+        // 断言
         assertTrue(respVO.getSuccess(), respVO.getMessage());
         assertTrue(respVO.getMessage().contains(AiSandboxRunnerShell.getShellName()), respVO.getMessage());
         verifyNoInteractions(dockerClient);
@@ -367,6 +368,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用：不按未回收容器阻断删除
         sandboxConfigService.deleteSandboxConfig(id);
+        // 断言
         assertNull(sandboxConfigMapper.selectById(id));
     }
 
@@ -422,8 +424,9 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         Long id = sandboxConfigService.createSandboxConfig(buildReqVO());
         AiSandboxInstanceDO instance = insertInstance(id, AiSandboxInstanceStatusEnum.ACTIVE.getStatus());
 
-        // 调用：仍有未回收的容器时禁止删除
+        // 调用，并断言异常：仍有未回收的容器时禁止删除
         assertServiceException(() -> sandboxConfigService.deleteSandboxConfig(id), SANDBOX_CONFIG_HAS_CONTAINER);
+
         // 调用：已回收后允许删除，实例行保留
         sandboxInstanceMapper.updateRecycledByIdAndStatusAndContainerIdAndLastActiveTime(instance.getId(), AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), null, null);
         sandboxConfigService.deleteSandboxConfig(id);
@@ -439,6 +442,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用：只返回已开启、已接入、且包含当前用户的配置
         List<AiSandboxConfigDO> list = sandboxConfigService.getUsableSandboxConfigList(USER_ID);
+        // 断言
         assertEquals(Collections.singletonList(usable), convertList(list, AiSandboxConfigDO::getId));
         assertTrue(sandboxConfigService.getUsableSandboxConfigList(null).isEmpty());
     }

@@ -193,7 +193,7 @@ public class ProductSkuServiceTest extends BaseDbUnitTest {
 
         // 调用
         productSkuService.deleteSku(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(productSkuMapper.selectById(id));
     }
 

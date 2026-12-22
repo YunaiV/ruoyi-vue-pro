@@ -84,7 +84,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言：sink action 被调用一次
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
@@ -103,7 +102,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
@@ -122,7 +120,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言：去重后只触发一次，而不是 2 次
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
@@ -142,7 +139,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言：跨规则去重后，sink action 只触发一次，而不是 2 次
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
@@ -161,7 +157,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
@@ -178,7 +173,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言：sink action 不应被调用
         verify(dataRuleAction, never()).execute(any(), any());
     }
@@ -202,12 +196,11 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
 
-    // ========== executeDataRule：状态事务内的数据访问异常 ==========
+    // executeDataRule：状态事务内的数据访问异常
 
     @Test
     public void testExecuteDataRule_actionDataAccessException() {
@@ -226,6 +219,7 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：状态事务内，数据访问异常不吞掉，交给事务回滚
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 assertThrows(QueryTimeoutException.class, () -> dataRuleService.executeDataRule(message)));
+
         // 调用：非事务内，与原逻辑一致，记录日志后结束
         assertDoesNotThrow(() -> dataRuleService.executeDataRule(message));
     }
@@ -249,6 +243,7 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 assertThrows(QueryTimeoutException.class, () -> dataRuleService.executeDataRule(message)));
         verify(dataRuleAction, never()).execute(any(), any());
+
         // 调用：非事务内，与原逻辑一致，记录日志后继续执行第二个数据目的
         assertDoesNotThrow(() -> dataRuleService.executeDataRule(message));
         verify(dataRuleAction, times(1)).execute(eq(message), eq(sink2));
@@ -293,8 +288,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 assertDoesNotThrow(() -> dataRuleService.executeDataRule(message)));
     }
-
-    // ========== 辅助方法 ==========
 
     private IotDeviceMessage createPropertyPostMessage(Long deviceId, Map<String, Object> params) {
         return randomPojo(IotDeviceMessage.class, o -> {

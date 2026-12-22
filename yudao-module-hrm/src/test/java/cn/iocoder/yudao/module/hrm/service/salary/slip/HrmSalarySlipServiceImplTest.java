@@ -79,7 +79,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salarySlipService.createSalarySlipList(3001L, Collections.singletonList(employeeRecord), template);
-
         // 断言
         HrmSalarySlipPageReqVO reqVO = new HrmSalarySlipPageReqVO();
         reqVO.setSendRecordId(3001L);
@@ -113,7 +112,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用
         salarySlipService.createSalarySlipList(
                 4001L, Collections.singletonList(employeeRecord), template);
-
         // 断言
         assertNull(salarySlipMapper.selectById(deletedSlip.getId()));
         HrmSalarySlipPageReqVO reqVO = new HrmSalarySlipPageReqVO();
@@ -159,7 +157,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<HrmSalarySlipDO> pageResult = salarySlipService.getSalarySlipPage(reqVO);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(matchedSlip.getId(), pageResult.getList().get(0).getId());
@@ -177,7 +174,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用：排序类型 1、方向 1 按发放时序倒序
         List<HrmSalarySlipDO> salarySlips = salarySlipService.getSalarySlipListByEmployeeId(
                 employeeId, YearMonth.of(2025, 1), YearMonth.of(2026, 12), 1, 1);
-
         // 断言：后补发的旧月份仍排在前面，不能按工资年月重排
         assertEquals(Arrays.asList(laterSentOldMonthSlip.getId(), firstSentSlip.getId()),
                 Arrays.asList(salarySlips.get(0).getId(), salarySlips.get(1).getId()));
@@ -195,7 +191,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用：相同实发工资按工资条编号稳定倒序
         List<HrmSalarySlipDO> salarySlips = salarySlipService.getSalarySlipListByEmployeeId(
                 employeeId, null, null, 2, 1);
-
         // 断言
         assertEquals(Arrays.asList(secondSlip.getId(), firstSlip.getId()),
                 Arrays.asList(salarySlips.get(0).getId(), salarySlips.get(1).getId()));
@@ -212,7 +207,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salarySlipService.updateSalarySlipRemark(remarkReqVO);
-
         // 断言
         assertEquals("复核通过",
                 salarySlipMapper.selectById(salarySlip.getId()).getRemark());
@@ -226,7 +220,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用
         salarySlipService.markSalarySlipListRead(
                 salarySlip.getEmployeeId(), Collections.singletonList(salarySlip.getId()));
-
         // 断言
         assertEquals(HrmSalarySlipReadStatusEnum.READ.getStatus(),
                 salarySlipMapper.selectById(salarySlip.getId()).getReadStatus());
@@ -244,7 +237,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, Long> readCountMap = salarySlipService.getSalarySlipReadCountMap(
                 sendRecordIds);
-
         // 断言
         assertEquals(1L, readCountMap.get(salarySlip.getSendRecordId()));
     }
@@ -261,7 +253,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用
         Set<Long> sentRecordIds = salarySlipService.getSentMonthEmployeeRecordIdSet(
                 monthEmployeeRecordIds);
-
         // 断言
         assertEquals(2, sentRecordIds.size());
     }
@@ -274,7 +265,6 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用
         HrmSalarySlipDO result = salarySlipService.getSalarySlipByIdAndEmployeeId(
                 salarySlip.getId(), salarySlip.getEmployeeId());
-
         // 断言
         assertEquals(salarySlip.getId(), result.getId());
         assertEquals(salarySlip.getEmployeeId(), result.getEmployeeId());
@@ -306,10 +296,9 @@ public class HrmSalarySlipServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> salarySlipService.markSalarySlipListRead(
                 9999L, Collections.singletonList(salarySlip.getId())), SALARY_SLIP_NOT_EXISTS);
+        // 断言
         assertEquals(HrmSalarySlipReadStatusEnum.UNREAD.getStatus(), salarySlipMapper.selectById(salarySlip.getId()).getReadStatus());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmSalarySlipDO createSalarySlip(Long monthEmployeeRecordId, Long employeeId, String remark) {
         HrmSalarySlipDO salarySlip = createSalarySlip(

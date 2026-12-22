@@ -37,7 +37,6 @@ public class SiliconFlowImageModelTest {
 
         // 调用
         Map<String, Object> body = new SiliconFlowImageModel("sk-test", "https://api.siliconflow.cn").buildBody(request);
-
         // 断言：未传的可选参数不发送，由平台按模型取默认值
         assertEquals("black-forest-labs/FLUX.1-schnell", body.get("model"));
         assertEquals("一只猫", body.get("prompt"));
@@ -54,7 +53,6 @@ public class SiliconFlowImageModelTest {
 
         // 调用
         Map<String, Object> body = new SiliconFlowImageModel("sk-test", "https://api.siliconflow.cn").buildBody(request);
-
         // 断言：显式配置原样发送
         assertEquals(42L, body.get("seed"));
         assertEquals(20, body.get("num_inference_steps"));

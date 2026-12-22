@@ -179,8 +179,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
         verify(projectMemberService).validateProjectReadable(projectId, userId);
     }
 
-    // ========== 随机对象 ==========
-
     private static PmsWorkItemDO randomWorkItemDO() {
         return new PmsWorkItemDO().setId(randomLongId()).setProjectId(randomLongId()).setName("测试任务");
     }

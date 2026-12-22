@@ -85,10 +85,10 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateDiscountActivity_success() {
-        // mock 数据(商品)
+        // mock 数据（商品）
         DiscountActivityDO dbDiscountActivity = randomPojo(DiscountActivityDO.class);
         discountActivityMapper.insert(dbDiscountActivity);// @Sql: 先插入出一条存在的数据
-        // mock 数据(活动)
+        // mock 数据（活动）
         DiscountProductDO dbDiscountProduct01 = randomPojo(DiscountProductDO.class, o -> o.setActivityId(dbDiscountActivity.getId())
                 .setSpuId(1L).setSkuId(2L).setDiscountType(PromotionDiscountTypeEnum.PRICE.getType()).setDiscountPrice(3).setDiscountPercent(null));
         DiscountProductDO dbDiscountProduct02 = randomPojo(DiscountProductDO.class, o -> o.setActivityId(dbDiscountActivity.getId())
@@ -109,7 +109,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         discountActivityService.updateDiscountActivity(reqVO);
-        // 校验活动
+        // 断言：校验活动
         DiscountActivityDO discountActivity = discountActivityMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, discountActivity);
         assertEquals(discountActivity.getStatus(), PromotionActivityStatusEnum.WAIT.getStatus());
@@ -139,7 +139,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         discountActivityService.closeDiscountActivity(id);
-        // 校验状态
+        // 断言：校验状态
         DiscountActivityDO discountActivity = discountActivityMapper.selectById(id);
         assertEquals(discountActivity.getStatus(), PromotionActivityStatusEnum.CLOSE.getStatus());
     }
@@ -149,7 +149,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         DiscountActivitySaveReqVO reqVO = randomPojo(DiscountActivitySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> discountActivityService.updateDiscountActivity(reqVO), DISCOUNT_ACTIVITY_NOT_EXISTS);
     }
 
@@ -164,7 +164,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         discountActivityService.deleteDiscountActivity(id);
-       // 校验数据不存在了
+       // 断言：校验数据不存在了
        assertNull(discountActivityMapper.selectById(id));
     }
 
@@ -173,7 +173,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> discountActivityService.deleteDiscountActivity(id), DISCOUNT_ACTIVITY_NOT_EXISTS);
     }
 

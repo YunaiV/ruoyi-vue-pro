@@ -119,6 +119,7 @@ public class AiWorkflowKnowledgeNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> handler.execute(context, inputs));
+        // 断言
         assertEquals(WORKFLOW_EXECUTE_FAIL.getCode(), ex.getCode());
         assertEquals("检索内容渲染后为空", ex.getMessage());
         // 断言

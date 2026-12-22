@@ -78,7 +78,6 @@ public class HrmInsuranceMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = monthRecordService.createFirstMonthRecord(reqVO);
-
         // 断言
         assertNotNull(id);
         HrmInsuranceMonthRecordDO monthRecord = monthRecordMapper.selectById(id);
@@ -174,7 +173,6 @@ public class HrmInsuranceMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long nextMonthRecordId = monthRecordService.createNextMonthRecord();
-
         // 断言
         assertEquals(HrmInsuranceMonthStatusEnum.ARCHIVED.getStatus(),
                 monthRecordMapper.selectById(currentMonthRecord.getId()).getStatus());
@@ -192,7 +190,6 @@ public class HrmInsuranceMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long nextMonthRecordId = monthRecordService.createNextMonthRecord();
-
         // 断言
         assertEquals(HrmInsuranceMonthStatusEnum.ARCHIVED.getStatus(),
                 monthRecordMapper.selectById(currentMonthRecord.getId()).getStatus());
@@ -214,7 +211,6 @@ public class HrmInsuranceMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         monthRecordService.deleteMonthRecord(currentMonthRecord.getId());
-
         // 断言
         assertNull(monthRecordMapper.selectById(currentMonthRecord.getId()));
         assertEquals(HrmInsuranceMonthStatusEnum.UNARCHIVED.getStatus(),
@@ -236,8 +232,6 @@ public class HrmInsuranceMonthRecordServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> monthRecordService.deleteMonthRecord(monthRecord.getId()),
                 INSURANCE_MONTH_RECORD_CANNOT_DELETE_ONLY);
     }
-
-    // ========== 随机对象 ==========
 
     private HrmInsuranceMonthRecordDO randomMonthRecord(Integer year, Integer month, Integer status) {
         return randomPojo(HrmInsuranceMonthRecordDO.class, record -> record

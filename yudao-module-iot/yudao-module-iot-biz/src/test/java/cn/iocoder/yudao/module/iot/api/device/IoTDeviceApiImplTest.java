@@ -240,11 +240,10 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").value(true));
+        // 断言
         verify(devicePropertyService, times(101)).updateGatewayServerStartTime(any(), any());
         verify(devicePropertyService).updateGatewayServerStartTime(eq("server-100"), eq(1100L));
     }
-
-    // ========== OPC UA 配置列表 ==========
 
     @Test
     public void testGetOpcUaDeviceConfigList() {

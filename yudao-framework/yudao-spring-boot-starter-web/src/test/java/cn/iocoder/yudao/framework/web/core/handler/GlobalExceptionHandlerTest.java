@@ -132,8 +132,6 @@ public class GlobalExceptionHandlerTest {
         assertEquals(INTERNAL_SERVER_ERROR.getCode(), result.getCode());
     }
 
-    // ========== HttpMessageNotReadableException ==========
-
     @Test
     public void testHttpMessageNotReadable_mismatchedInput() {
         // 准备参数：Map 字段传了数组，Jackson 抛出 MismatchedInputException

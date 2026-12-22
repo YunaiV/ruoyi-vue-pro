@@ -184,8 +184,6 @@ public class MemberAddressServiceImplTest extends BaseDbUnitTest {
         assertNull(otherUserAddress);
     }
 
-    // ========== 私有方法 ==========
-
     private MemberAddressDO insertAddress(Long userId, Boolean defaultStatus) {
         MemberAddressDO address = randomPojo(MemberAddressDO.class,
                 o -> o.setUserId(userId).setDefaultStatus(defaultStatus));

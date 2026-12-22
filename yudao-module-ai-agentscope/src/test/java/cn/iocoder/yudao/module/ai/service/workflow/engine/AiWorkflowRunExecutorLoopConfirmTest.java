@@ -174,8 +174,6 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         executor.destroy();
     }
 
-    // ========== 循环 ==========
-
     /**
      * 开始 → 循环（ARRAY 遍历 start.list；体内：模板）→ 结束
      */
@@ -259,8 +257,6 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         assertEquals(AiWorkflowRunStatusEnum.SUCCESS.getStatus(), runUpdates.get(0).getStatus());
         assertEquals(Arrays.asList("default", "c1"), runUpdates.get(0).getOutputs().get("branches"));
     }
-
-    // ========== 人工确认 ==========
 
     private static final String CONFIRM_CONFIG = "{\"message\":\"请确认：{{tpl_a.output}}\",\"timeoutHours\":2,\"fields\":["
             + "{\"name\":\"approved\",\"label\":\"是否通过\",\"type\":\"boolean\",\"required\":true},"
@@ -527,8 +523,6 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         assertEquals(AiWorkflowRunExecutor.STALE_RUN_ERROR_MESSAGE, runUpdates.get(0).getErrorMessage());
         assertFalse(executor.isLocalRunning(1L));
     }
-
-    // ========== 辅助 ==========
 
     /**
      * 阻塞的大模型节点：在节点线程中等待到被中断（停止）

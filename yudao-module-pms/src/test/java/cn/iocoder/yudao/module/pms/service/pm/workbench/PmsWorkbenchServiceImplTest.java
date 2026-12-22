@@ -91,8 +91,6 @@ public class PmsWorkbenchServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, count.getIterationCount());
     }
 
-    // ========== 随机对象 ==========
-
     private Long mockActiveProject(Long userId) {
         Long projectId = randomLongId();
         when(projectMemberService.getActiveProjectIdListByUserId(userId)).thenReturn(Collections.singletonList(projectId));

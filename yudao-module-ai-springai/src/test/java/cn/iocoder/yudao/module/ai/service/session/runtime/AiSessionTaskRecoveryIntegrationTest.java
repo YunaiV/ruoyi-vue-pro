@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.AfterEach;
@@ -482,8 +483,6 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== 测试数据 ==========
-
     private RedissonClient createClient() {
         Config config = new Config().setLockWatchdogTimeout(1500);
         // 两个节点共享本用例的独立 Key 前缀，测试及清理不会访问业务队列
@@ -555,7 +554,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     private static AiSessionMessageDO historyMessage(Long id, AiSessionMessageRoleEnum role, String text) {
         return new AiSessionMessageDO().setId(id).setSessionId(SESSION_ID).setRole(role.getRole())
-                .setParts(cn.iocoder.yudao.module.ai.util.AiSessionUtils.buildTextParts(text))
+                .setParts(AiSessionUtils.buildTextParts(text))
                 .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus());
     }
 
@@ -569,7 +568,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
     private static final class AiSessionMessageDOTexts {
 
         static String text(AiSessionMessageDO message) {
-            return cn.iocoder.yudao.module.ai.util.AiSessionUtils.getText(message.getParts());
+            return AiSessionUtils.getText(message.getParts());
         }
 
     }

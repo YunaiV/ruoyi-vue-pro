@@ -149,8 +149,6 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         verifyNoInteractions(smsCodeApi);
     }
 
-    // ========== register ==========
-
     @Test
     public void testRegister_mobileUsed() {
         // 准备参数
@@ -196,8 +194,6 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
                 && LoginResultEnum.SUCCESS.getResult().equals(o.getResult())));
         verify(userService).updateUserLogin(eq(user.getId()), isNull());
     }
-
-    // ========== sendSmsCode ==========
 
     @Test
     public void testSendSmsCode_registerMobileUsed() {
@@ -258,8 +254,6 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
                 && SmsSceneEnum.MEMBER_UPDATE_PASSWORD.getScene().equals(o.getScene())));
     }
 
-    // ========== 私有方法 ==========
-
     private void assertLoginLog(Long userId, LoginResultEnum result) {
         ArgumentCaptor<LoginLogCreateReqDTO> captor = ArgumentCaptor.forClass(LoginLogCreateReqDTO.class);
         verify(loginLogApi).createLoginLog(captor.capture());
@@ -276,8 +270,6 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         verify(userService, never()).updateUserLogin(any(), any());
         verifyNoInteractions(socialUserApi, smsCodeApi);
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static MemberUserDO randomUserDO(Consumer<MemberUserDO>... consumers) {

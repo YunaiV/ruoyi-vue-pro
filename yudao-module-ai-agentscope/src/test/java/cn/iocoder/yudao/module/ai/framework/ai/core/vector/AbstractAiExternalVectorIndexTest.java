@@ -27,7 +27,6 @@ public class AbstractAiExternalVectorIndexTest {
         // 调用
         index.put(Collections.singletonList(buildEntry("a", 1F, 0F)));
         index.put(Collections.singletonList(buildEntry("b", 0F, 1F)));
-
         // 断言：首次写入按向量维度创建集合，只创建一次
         assertEquals(Collections.singletonList(2), index.created);
         assertEquals(2, index.putItems.size());
@@ -38,9 +37,10 @@ public class AbstractAiExternalVectorIndexTest {
         // 准备参数：集合已存在，维度为 3
         FakeVectorIndex index = new FakeVectorIndex(3);
 
-        // 调用，并断言：写入维度不同的向量直接报错，不写入
+        // 调用，并断言异常：写入维度不同的向量直接报错，不写入
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> index.put(Collections.singletonList(buildEntry("a", 1F, 0F))));
+        // 断言
         assertTrue(ex.getMessage().contains("维度为 3"));
         assertTrue(index.putItems.isEmpty());
         assertTrue(index.created.isEmpty());
@@ -55,7 +55,6 @@ public class AbstractAiExternalVectorIndexTest {
 
         // 调用
         index.put(Collections.singletonList(buildEntry("a", 1F, 0F)));
-
         // 断言：以已创建的集合为准，继续写入
         assertEquals(1, index.putItems.size());
     }
@@ -67,7 +66,6 @@ public class AbstractAiExternalVectorIndexTest {
 
         // 调用
         index.remove(Collections.singletonList("a"));
-
         // 断言：集合不存在时不请求删除
         assertTrue(index.removedIds.isEmpty());
     }
@@ -79,7 +77,6 @@ public class AbstractAiExternalVectorIndexTest {
 
         // 调用
         index.remove(Arrays.asList("a", "b"));
-
         // 断言：批量删除
         assertEquals(Arrays.asList("a", "b"), index.removedIds);
     }
@@ -103,7 +100,6 @@ public class AbstractAiExternalVectorIndexTest {
 
         // 调用
         List<AiSimpleVectorIndex.Hit> hits = index.search(new float[]{1F, 0F}, 2, 0.5, filter);
-
         // 断言：过滤条件交给向量库，阈值在取回的结果内过滤
         assertEquals(filter, index.searchFilter);
         assertEquals(2, index.searchTopK);

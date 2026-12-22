@@ -249,8 +249,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
                 QC_FINISH_INDICATOR_RESULT_REQUIRED);
     }
 
-    // ==================== 辅助方法 ====================
-
     private void mockIqcAndIndicator(MesQcIndicatorResultSaveReqVO reqVO, Integer resultType) {
         MesQcIqcDO iqc = new MesQcIqcDO();
         iqc.setId(reqVO.getQcId());

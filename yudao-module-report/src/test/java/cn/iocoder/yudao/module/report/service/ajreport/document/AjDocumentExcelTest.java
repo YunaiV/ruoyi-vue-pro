@@ -118,8 +118,20 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.Arrays;
 import java.util.stream.Collectors;
+import org.springframework.data.redis.core.ValueOperations;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
@@ -229,8 +241,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         properties.getExcel().setPdfFontPath(null);
         SecurityContextHolder.clearContext();
     }
-
-    // ========== 工具 ==========
 
     private AjReportDO insertReport(String code, String type) {
         AjReportDO report = AjReportDO.builder().name("销售报表").code(code).groupName("演示").type(type).build();
@@ -447,8 +457,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         return new XSSFWorkbook(new ByteArrayInputStream(file.getContent()));
     }
 
-    // ========== get / save ==========
-
     @Test
     public void testGetExcel_notSavedYet_returnsBasicInfoOnly() {
         // mock 数据：只登记报表，没有保存 Excel 内容；另有一个大屏报表
@@ -624,9 +632,11 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         // 两个设计器都打开了版本 1；A 先保存成功
         assertEquals(2, documentService.designDocument(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON.replace("销售报表", "A"), 1)));
 
+        // 调用，并断言异常
         // B 带着旧版本保存：冲突，内容保持 A 的
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, codes("sales"), SET_PARAM,
                 SALES_JSON.replace("销售报表", "B"), 1)), AJ_DATA_VERSION_CONFLICT);
+        // 断言
         AjReportDO excel = selectReport(REPORT_CODE);
         assertTrue(excel.getContent().contains("\"A\""));
         assertEquals(2, excel.getVersion());
@@ -650,8 +660,10 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
 
         // 调用：带上当前版本号保存成功；之后不带版本号同样拒绝，内容不变
         assertEquals(1, documentService.designDocument(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, 0)));
+        // 调用，并断言异常
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, codes("sales"), SET_PARAM,
                 SALES_JSON.replace("销售报表", "B"), null)), AJ_REPORT_VERSION_REQUIRED);
+        // 断言
         assertEquals(snapshot(SALES_JSON), selectReport(REPORT_CODE).getContent());
         assertEquals(1, version(REPORT_CODE));
     }
@@ -663,9 +675,11 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         // 两个设计器打开时都没有内容（版本号都是 0）；A 先首次保存
         assertEquals(1, documentService.designDocument(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, 0)));
 
+        // 调用，并断言异常
         // B 也带着版本 0 保存：冲突，不覆盖 A
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, codes("other"), "{}", SALES_JSON, 0)),
                 AJ_DATA_VERSION_CONFLICT);
+        // 断言
         assertEquals(1, countContentRows(REPORT_CODE));
         assertEquals(codes("sales"), selectReport(REPORT_CODE).getSetCodes());
     }
@@ -711,8 +725,10 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         assertEquals(1, countRows(REPORT_CODE, true));
         assertEquals(0, countRows(REPORT_CODE, false));
 
+        // 调用，并断言异常
         // 删除前打开的设计器带着旧版本保存：报表不存在，不会“复活”旧内容
         assertServiceException(() -> documentService.designDocument(stale), AJ_REPORT_NOT_EXISTS);
+        // 断言
         assertEquals(0, countRows(REPORT_CODE, false));
 
         // 同编码重建后首次保存：新的一行、版本号从 0 开始，没有唯一索引的冲突
@@ -905,8 +921,11 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
 
         // 超过 1 字节：明确的错误码
         String over = prefix + StrUtil.repeat('x', limit - prefix.length() - suffix.length() + 1) + suffix;
+
+        // 调用，并断言异常
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, codes("a"), "{}", over, 1)),
                 AJ_EXCEL_JSON_TOO_LARGE, limit + 1, limit);
+        // 断言
         // 字符数不到上限，但 UTF-8 字节数超限（中文 3 字节）：按字节判断
         String chinese = prefix + StrUtil.repeat('中', limit / 3 + 1) + suffix;
         assertTrue(chinese.length() < limit);
@@ -1029,12 +1048,11 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         assertServiceException(() -> documentService.designDocument(legacy), AJ_EXCEL_JSON_INVALID);
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, codes("a"), "[1]", SALES_JSON)),
                 AJ_EXCEL_SET_PARAM_INVALID, "不是 JSON 对象");
+        // 断言
         assertFalse(Validation.buildDefaultValidatorFactory().getValidator() // 报表编码必填由 VO 校验
                 .validate(saveReq(null, codes("a"), "{}", SALES_JSON)).isEmpty());
         assertEquals(0, countContentRows(REPORT_CODE));
     }
-
-    // ========== preview ==========
 
     @Test
     public void testPreviewExcel_expandsDataSetIntoTheSavedWorkbook() {
@@ -1161,6 +1179,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
                 AJ_EXCEL_SET_PARAM_INVALID, "不是合法的 JSON");
         assertServiceException(() -> documentService.previewDocument(previewReq(REPORT_CODE, "{\"sales\":\"x\"}")),
                 AJ_EXCEL_SET_PARAM_INVALID, "数据集 sales 的参数不是 JSON 对象");
+        // 断言
         // 查询参数 ≤ 8192：由 VO 校验
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         assertTrue(validator.validate(previewReq(REPORT_CODE, String.join("", Collections.nCopies(8192, "a")))).isEmpty());
@@ -1183,8 +1202,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         insertReport("print_1", "print");
         assertServiceException(() -> documentService.previewDocument(previewReq("print_1", null)), AJ_REPORT_NOT_EXISTS);
     }
-
-    // ========== export ==========
 
     @Test
     public void testExportExcel_xlsxReadBackWithPoi() throws IOException {
@@ -1907,7 +1924,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== 登录入口的查看权限（validateReportViewable） ==========
+    // 登录入口的查看权限（validateReportViewable）
 
     /**
      * 直接改报表行的状态、可见范围，不动版本号、内容（模拟别处已有的数据）
@@ -2012,8 +2029,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         when(permissionApi.getEnabledUserRoleCodeList(101L)).thenReturn(Collections.singleton("tenant_admin"));
         assertEquals(REPORT_CODE + ".xlsx", documentService.exportDocument(exportReq).getFileName());
     }
-
-    // ========== 匿名分享的三个内部方法 ==========
 
     @Test
     public void testPreviewExcelForShare_onlyUsesSavedDataSets() {
@@ -2152,8 +2167,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         verify(reportService).getReportWithContent(id, "excel");
     }
 
-    // ========== 统一入口：按库里报表的类型分派 ==========
-
     @Test
     public void testDesignDocument_contentValidatedByStoredType() {
         // mock 数据：已保存内容的 Excel 报表
@@ -2207,6 +2220,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         assertServiceException(() -> documentService.importDocument("screen", file, "a.xlsx"), AJ_REPORT_TYPE_NOT_SUPPORTED, "screen");
         assertServiceException(() -> documentService.importDocument("print", file, "a.xlsx"), AJ_REPORT_TYPE_NOT_SUPPORTED, "print");
         assertServiceException(() -> documentService.importDocument(null, file, "a.xlsx"), AJ_REPORT_TYPE_NOT_SUPPORTED, (Object) null);
+
         // 调用，并断言异常：类型是 Excel 时交给 Excel 的处理类，文件为空按参数必填拒绝
         assertServiceException(() -> documentService.importDocument("excel", new byte[0], "a.xlsx"), AJ_PARAM_REQUIRED, "Excel 文件");
     }
@@ -2298,7 +2312,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== PDF 版面（同源 ReportExcelServiceImpl.convertExcelToPdf） ==========
+    // PDF 版面（同源 ReportExcelServiceImpl.convertExcelToPdf）
 
     /**
      * 存档的 AJ-Report 同源模板 vx_excel（Sheet1）：表头 A1:G1 粗体黄底、I1:J1 合并的“销售明细表”标题，
@@ -2445,7 +2459,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         assertEquals(left + columnWidth / 2, (minX + maxX) / 2, 1f, message);
     }
 
-    // ========== 查询参数缺省（同源 ReportExcelServiceImpl） ==========
+    // 查询参数缺省（同源 ReportExcelServiceImpl）
 
     /**
      * 源的 preview：请求 setParam 为 null、空白时用库里保存的，非空（含 {}）时用请求的；
@@ -2550,7 +2564,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== 上游跟进：数值与公式扩行、查看设置、图片 ==========
+    // 上游跟进：数值与公式扩行、查看设置、图片
 
     /**
      * 合计模板：A2 是金额占位符（没有设置格式），A3 按模板位置写 SUM(A2:A2)；B3 引用 A3 的两倍
@@ -2736,14 +2750,12 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== PDF 字体、样例 ==========
-
     private static AjPdfSystemFontFinder requireSystemFont() {
         List<File> candidates = AjPdfSystemFontFinder.defaultFinder().find();
         for (File candidate : candidates) {
             try (PDDocument document = new PDDocument();
                  AjPdfFont font = AjPdfFontLoader.load(document, candidate.getPath(), Collections::emptyList)) {
-                log.info("[requireSystemFont][测试使用系统字体：{}]", font.getDescription());
+                log.info("[requireSystemFont][测试使用系统字体({})]", font.getDescription());
                 return () -> Collections.singletonList(candidate);
             } catch (ServiceException | IOException ex) {
                 log.info("[requireSystemFont][候选字体({}) 不可用：{}]", candidate, ex.getMessage());
@@ -2766,8 +2778,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         Files.createDirectories(path);
         Files.write(path.resolve("sample-" + file.getFileName()), file.getContent());
     }
-
-    // ========== 匿名 Excel 分享的跨层链路 ==========
 
     /**
      * 匿名 Excel 分享的跨层集成测试：{@link AjShareAccessController} → {@link AjShareAccessServiceImpl}（令牌）→
@@ -2844,7 +2854,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
             AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager);
             // 设计阶段创建数据集（含 JS 校验需要脚本权限），由权限 mock 放行；全程不登录，与匿名访问一致
             when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
-            lenient().when(stringRedisTemplate.opsForValue()).thenReturn(mock(org.springframework.data.redis.core.ValueOperations.class));
+            lenient().when(stringRedisTemplate.opsForValue()).thenReturn(mock(ValueOperations.class));
 
             // sales：参数 yr 带 JS 校验（4 位数字）；sales_raw：同一语句不带校验，参数作为绑定值
             createDataSet("sales", YEAR_RULE);
@@ -2916,7 +2926,7 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
             // 调用：不传 setParam
             AjShareDocumentRespVO preview = controller.previewDocument(token, null).getData();
             // 断言
-            assertEquals(java.util.Arrays.asList("张三", "李四", "王五"), column(preview, 0)); // 保存的 setParam：yr=2024
+            assertEquals(Arrays.asList("张三", "李四", "王五"), column(preview, 0)); // 保存的 setParam：yr=2024
         }
 
         @Test
@@ -2996,8 +3006,8 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
             AjShareDocumentRespVO preview = controller.previewDocument(token, excelReq("{\"sales_dot\":{\"yr\":\"2024\"}}", null)).getData();
             // 断言：带点号的列标签取到值，普通别名照常；整数列是数值（预览 JSON 解析后的 Java 类型不固定，按值断言；
             // 导出 xlsx 的单元格类型见 testExport_xlsxContainsQueriedRows）
-            assertEquals(java.util.Arrays.asList("张三", "李四", "王五"), column(preview, 0));
-            assertEquals(java.util.Arrays.asList("300", "200", "100"), column(preview, 1));
+            assertEquals(Arrays.asList("张三", "李四", "王五"), column(preview, 0));
+            assertEquals(Arrays.asList("300", "200", "100"), column(preview, 1));
             JSONObject amount = sheets(preview.getContent()).getJSONObject(0).getJSONArray("celldata").stream()
                     .map(o -> (JSONObject) o).filter(cell -> cell.getIntValue("r") == 0 && cell.getIntValue("c") == 1)
                     .findFirst().orElseThrow(IllegalStateException::new);
@@ -3016,8 +3026,6 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
             AjShareDocumentRespVO excel = controller.getDocument(verify("share_chain", "abcd")).getData();
             assertEquals("xls_chain", excel.getReportCode());
         }
-
-        // ========== 工具方法 ==========
 
         private String verify(String shareCode, String password) {
             AjShareVerifyReqVO reqVO = new AjShareVerifyReqVO();

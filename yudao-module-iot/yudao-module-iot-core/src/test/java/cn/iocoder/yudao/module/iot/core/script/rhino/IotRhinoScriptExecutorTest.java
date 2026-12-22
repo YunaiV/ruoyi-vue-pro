@@ -109,7 +109,7 @@ public class IotRhinoScriptExecutorTest {
             assertEquals(IotScriptResult.Status.TIMEOUT, invoke(content, IotScriptUtils.FUNCTION_DECODE).getStatus());
         }
 
-        // 调用 + 断言：之后直接拒绝；其它脚本不受影响
+        // 调用，并断言：之后直接拒绝；其它脚本不受影响
         assertTrue(executor.isOpen(IotScriptSource.of(1L, content)));
         assertEquals(IotScriptResult.Status.REJECTED, invoke(content, IotScriptUtils.FUNCTION_DECODE).getStatus());
         assertEquals(IotScriptResult.Status.SUCCESS, invoke("function decode(ctx) { return null; }",

@@ -25,7 +25,6 @@ class IotTcpClientTest {
 
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, null, null, null, null);
-
         // 断言：dataFormat 为 null 时应使用默认值
         assertEquals(IotDataSinkTcpConfig.DEFAULT_DATA_FORMAT,
                 ReflectUtil.getFieldValue(client, "dataFormat"));
@@ -39,7 +38,6 @@ class IotTcpClientTest {
 
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, null, null, null, "");
-
         // 断言：dataFormat 为空字符串时应使用默认值
         assertEquals(IotDataSinkTcpConfig.DEFAULT_DATA_FORMAT,
                 ReflectUtil.getFieldValue(client, "dataFormat"));
@@ -53,7 +51,6 @@ class IotTcpClientTest {
 
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, null, null, null, "   ");
-
         // 断言：dataFormat 为纯空白字符串时应使用默认值
         assertEquals(IotDataSinkTcpConfig.DEFAULT_DATA_FORMAT,
                 ReflectUtil.getFieldValue(client, "dataFormat"));
@@ -68,7 +65,6 @@ class IotTcpClientTest {
 
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, null, null, null, dataFormat);
-
         // 断言：dataFormat 为有效值时应保持原值
         assertEquals(dataFormat, ReflectUtil.getFieldValue(client, "dataFormat"));
     }
@@ -81,7 +77,6 @@ class IotTcpClientTest {
 
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, null, null, null, null);
-
         // 断言：验证所有默认值
         assertEquals(host, ReflectUtil.getFieldValue(client, "host"));
         assertEquals(port, ReflectUtil.getFieldValue(client, "port"));
@@ -107,7 +102,6 @@ class IotTcpClientTest {
 
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, connectTimeoutMs, readTimeoutMs, ssl, dataFormat);
-
         // 断言：验证自定义值
         assertEquals(host, ReflectUtil.getFieldValue(client, "host"));
         assertEquals(port, ReflectUtil.getFieldValue(client, "port"));
@@ -125,7 +119,6 @@ class IotTcpClientTest {
 
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, null, null, null, null);
-
         // 断言：初始状态应为未连接
         assertFalse(client.isConnected());
     }
@@ -139,7 +132,6 @@ class IotTcpClientTest {
         // 调用
         IotTcpClient client = new IotTcpClient(host, port, null, null, null, null);
         String result = client.toString();
-
         // 断言
         assertNotNull(result);
         assertTrue(result.contains("host='localhost'"));

@@ -63,7 +63,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         seckillActivityService.updateSeckillActivity(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         SeckillActivityDO seckillActivity = seckillActivityMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, seckillActivity);
     }
@@ -73,7 +73,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         SeckillActivitySaveReqVO reqVO = randomPojo(SeckillActivitySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> seckillActivityService.updateSeckillActivity(reqVO), SECKILL_ACTIVITY_NOT_EXISTS);
     }
 
@@ -87,7 +87,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         seckillActivityService.deleteSeckillActivity(id);
-       // 校验数据不存在了
+       // 断言：校验数据不存在了
        assertNull(seckillActivityMapper.selectById(id));
     }
 
@@ -96,7 +96,7 @@ public class SeckillActivityServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> seckillActivityService.deleteSeckillActivity(id), SECKILL_ACTIVITY_NOT_EXISTS);
     }
 

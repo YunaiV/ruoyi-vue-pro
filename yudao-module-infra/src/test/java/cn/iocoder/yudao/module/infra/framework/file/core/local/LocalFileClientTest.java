@@ -89,6 +89,8 @@ public class LocalFileClientTest {
 
         // 调用，并断言：文件不存在时返回 null，沿用 404 规则；路径越界仍拒绝
         assertNull(client.getStream("avatar/missing.txt"));
+
+        // 调用，并断言异常
         assertThrows(ServiceException.class, () -> client.getStream("../test.txt"));
     }
 
@@ -100,6 +102,7 @@ public class LocalFileClientTest {
 
         // 调用，并断言异常
         assertThrows(ServiceException.class, () -> client.upload(content, "../test.txt", "text/plain"));
+        // 断言
         assertFalse(FileUtil.exist(new File(tempDir.getParentFile(), "test.txt")));
     }
 

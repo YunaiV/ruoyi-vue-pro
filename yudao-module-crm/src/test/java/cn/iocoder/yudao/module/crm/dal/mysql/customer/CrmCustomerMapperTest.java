@@ -69,8 +69,6 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ========== 分页：数据权限场景 ==========
-
     @Test
     public void testSelectPage_owner() {
         // mock 数据：我负责的、别人负责的、公海的客户
@@ -171,8 +169,6 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         assertEquals(1, pageResult.getTotal());
         assertEquals(poolCustomer.getId(), pageResult.getList().get(0).getId());
     }
-
-    // ========== 公海 ==========
 
     @Test
     public void testSelectListByAutoPool() {

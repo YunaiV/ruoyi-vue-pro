@@ -67,6 +67,7 @@ public class ApiEncryptTest {
         String key = "52549111389893486934626385991395";
         AES aes = SecureUtil.aes(StrUtil.utf8Bytes(key));
 
+        // 调用
         String encrypt = aes.encryptBase64(BODY);
         // 断言：密文为 16 字节分组，且与明文不同
         byte[] encryptBytes = Base64.decode(encrypt);

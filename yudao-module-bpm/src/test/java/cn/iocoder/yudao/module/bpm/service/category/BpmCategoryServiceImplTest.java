@@ -74,7 +74,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         categoryService.updateCategory(updateReqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         BpmCategoryDO category = categoryMapper.selectById(updateReqVO.getId()); // 获取最新的
         assertPojoEquals(updateReqVO, category);
     }
@@ -84,7 +84,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         BpmCategorySaveReqVO updateReqVO = randomPojo(BpmCategorySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> categoryService.updateCategory(updateReqVO), CATEGORY_NOT_EXISTS);
     }
 
@@ -98,7 +98,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         categoryService.deleteCategory(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(categoryMapper.selectById(id));
     }
 
@@ -107,7 +107,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> categoryService.deleteCategory(id), CATEGORY_NOT_EXISTS);
     }
 
@@ -120,7 +120,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
         BpmCategorySaveReqVO createReqVO = randomPojo(BpmCategorySaveReqVO.class).setId(null)
                 .setName(dbCategory.getName()).setStatus(randomCommonStatus());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> categoryService.createCategory(createReqVO),
                 CATEGORY_NAME_DUPLICATE, dbCategory.getName());
     }
@@ -136,7 +136,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
         BpmCategorySaveReqVO updateReqVO = randomPojo(BpmCategorySaveReqVO.class).setId(dbCategory.getId())
                 .setCode(otherCategory.getCode()).setStatus(randomCommonStatus());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> categoryService.updateCategory(updateReqVO),
                 CATEGORY_CODE_DUPLICATE, otherCategory.getCode());
     }
@@ -149,7 +149,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
         // mock 方法：分类编码下存在流程模型
         when(modelService.getModelCountByCategory(dbCategory.getCode())).thenReturn(1L);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> categoryService.deleteCategory(dbCategory.getId()),
                 CATEGORY_DELETE_FAIL_MODEL_USED, dbCategory.getName());
         // 断言：分类未被删除
@@ -177,7 +177,7 @@ public class BpmCategoryServiceImplTest extends BaseDbUnitTest {
         BpmCategoryDO dbCategory = randomPojo(BpmCategoryDO.class, o -> o.setSort(10));
         categoryMapper.insert(dbCategory);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> categoryService.updateCategoryListSort(
                 Arrays.asList(randomLongId(), dbCategory.getId())), CATEGORY_NOT_EXISTS);
         // 断言：已存在的分类排序不变

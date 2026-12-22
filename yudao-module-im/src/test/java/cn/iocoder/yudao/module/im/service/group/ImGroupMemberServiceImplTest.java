@@ -41,8 +41,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ImGroupMessageService groupMessageService;
 
-    // ========== addGroupMember ==========
-
     @Test
     public void testAddGroupMember_newInsert() {
         // 准备：成员记录不存在
@@ -50,7 +48,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImGroupMemberDO result = groupMemberService.addGroupMember(10L, 1L);
-
         // 断言：执行了 insert，返回记录的 status 为 ENABLE
         assertNotNull(result);
         assertEquals(10L, result.getGroupId());
@@ -104,12 +101,10 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：冲突后降级 select
         ImGroupMemberDO result = groupMemberService.addGroupMember(10L, 1L);
-
+        // 断言
         assertNotNull(result);
         assertEquals(80L, result.getId());
     }
-
-    // ========== addGroupMemberList ==========
 
     @Test
     public void testAddGroupMemberList_mixedInsertAndUpdate() {
@@ -196,8 +191,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         verify(groupMemberMapper, times(2)).insert(any(ImGroupMemberDO.class));
     }
 
-    // ========== validateMemberInGroup ==========
-
     @Test
     public void testValidateMemberInGroup_notInGroup() {
         when(groupMemberMapper.selectByGroupIdAndUserId(10L, 1L)).thenReturn(null);
@@ -228,8 +221,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(50L, result.getId());
     }
 
-    // ========== updateGroupMember ==========
-
     @Test
     public void testUpdateGroupMember_success() {
         // mock 方法（成员存在）
@@ -254,8 +245,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         verify(groupMessageService).sendGroupMessage(eq(1L), eq(ListUtil.of(1L)),
                 any(ImGroupMessageSendDTO.class));
     }
-
-    // ========== updateGroupMemberQuit ==========
 
     @Test
     public void testUpdateGroupMemberQuit_success() {
@@ -282,12 +271,11 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMemberService.updateGroupMemberQuit(10L, 1L));
+        // 断言
         assertEquals(GROUP_MEMBER_NOT_IN_GROUP.getCode(), exception.getCode());
         // 断言：不更新成员
         verify(groupMemberMapper, never()).updateById(any(ImGroupMemberDO.class));
     }
-
-    // ========== updateGroupMemberListQuitByGroupIdAndUserIds ==========
 
     @Test
     public void testUpdateGroupMemberListQuitByGroupIdAndUserIds() {
@@ -316,8 +304,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         assertNotNull(captor.getValue().getQuitTime());
     }
 
-    // ========== updateGroupMemberMuteEndTime ==========
-
     @Test
     public void testUpdateGroupMemberMuteEndTime_cancel() {
         // mock 方法（有效成员）
@@ -331,8 +317,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         verify(groupMemberMapper).updateMuteEndTimeToNullById(50L);
         verify(groupMemberMapper, never()).updateById(any(ImGroupMemberDO.class));
     }
-
-    // ========== getActiveGroupMemberUserIdsByGroupId ==========
 
     @Test
     public void testGetActiveGroupMemberUserIdsByGroupId_extractsUserIds() {
@@ -350,7 +334,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<Long> userIds = groupMemberService.getActiveGroupMemberUserIdsByGroupId(10L);
-
         // 断言：只返回 userId、顺序保留
         assertEquals(ListUtil.of(1L, 2L, 3L), userIds);
     }

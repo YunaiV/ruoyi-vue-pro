@@ -5,7 +5,10 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task.AiDramaTaskActionReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task.AiDramaTaskPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task.AiDramaTaskRespVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.*;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaTaskTypeEnum;
 import com.google.common.collect.ImmutableList;
@@ -42,8 +45,6 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
     private AiDramaAssetService assetService;
     @Mock
     private AiDramaStoryboardService storyboardService;
-
-    // ========== 分页 ==========
 
     @Test
     public void testGetTaskPage_userWithoutProject() {
@@ -86,8 +87,8 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setPageNo(1);
         reqVO.setPageSize(2);
 
+        // 调用
         PageResult<AiDramaTaskRespVO> pageResult = taskService.getTaskPage(reqVO);
-
         // 断言：总数为各类之和；按更新时间倒序取第 1 页
         assertEquals(3L, pageResult.getTotal());
         assertEquals(2, pageResult.getList().size());
@@ -117,8 +118,8 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
                         .setImageUrls(ImmutableList.of("https://files.example.com/a.png", "https://files.example.com/b.png"))
                         .setImageDescriptions(ImmutableList.of("第一张", "第二张")).setSelectedIndex(0)), 1L));
 
+        // 调用
         PageResult<AiDramaTaskRespVO> pageResult = taskService.getTaskPage(reqVO);
-
         // 断言：角色形象记录了出图模型，按模型筛选；结果为选用的候选图，提示词为最后一次的说明
         assertEquals(1L, pageResult.getTotal());
         AiDramaTaskRespVO task = pageResult.getList().get(0);
@@ -126,8 +127,6 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("https://files.example.com/a.png", task.getResultUrl());
         assertEquals("第二张", task.getPrompt());
     }
-
-    // ========== 操作 ==========
 
     @Test
     public void testResubmitTask_composeNotFail() {
@@ -176,8 +175,6 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
 
         verify(projectService).updateComposeFail(PROJECT_ID, "管理员标记失败");
     }
-
-    // ========== 超时 ==========
 
     @Test
     public void testTimeoutTasks() {

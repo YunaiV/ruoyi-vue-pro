@@ -36,8 +36,6 @@ public class AiReasoningUtilsTest {
     private static final Integer CHAT = AiModelTypeEnum.CHAT.getType();
     private static final Integer IMAGE = AiModelTypeEnum.IMAGE.getType();
 
-    // ========== 思考档位：路由 ==========
-
     @Test
     public void testGetReasoningRoute() {
         // HTTP 路由
@@ -60,8 +58,6 @@ public class AiReasoningUtilsTest {
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.MIDJOURNEY));
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(null));
     }
-
-    // ========== 思考档位：保存校验 ==========
 
     @Test
     public void testValidateReasoningConfig_success() {
@@ -265,8 +261,6 @@ public class AiReasoningUtilsTest {
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.DEEPSEEK, config("off", off)));
     }
 
-    // ========== 思考档位：发送 ==========
-
     @Test
     public void testResolveReasoningLevel_unconfigured() {
         AiModelDO unmanaged = new AiModelDO();
@@ -295,6 +289,7 @@ public class AiReasoningUtilsTest {
         // 调用，并断言异常
         assertServiceException(() -> AiReasoningUtils.resolveReasoningLevel(managed, "ultra"),
                 MODEL_REASONING_LEVEL_NOT_SUPPORTED, "ultra");
+
         // 调用，并断言异常：库里默认档位被改坏，报错，不回退
         AiModelDO broken = managedModel();
         broken.getReasoningConfig().setDefaultLevel("ultra");
@@ -375,8 +370,6 @@ public class AiReasoningUtilsTest {
         assertEquals(config, result);
         assertTrue(json.contains("\"level\":\"1\""), json);
     }
-
-    // ========== 辅助方法 ==========
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> asMap(Object value) {

@@ -226,8 +226,6 @@ public class FmsAuxiliaryItemServiceImplTest extends BaseDbUnitTest {
         assertEquals("台", item.getUnit());
     }
 
-    // ========== 随机对象 ==========
-
     private void mockAuxiliaryType(Long accountSetId, Long auxiliaryTypeId) {
         when(auxiliaryTypeService.validateAuxiliaryTypeList(eq(accountSetId), anyCollection()))
                 .thenReturn(Collections.singletonList(new FmsAuxiliaryTypeDO()

@@ -84,7 +84,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
 
         // 调用
         HrmPerformanceAssessmentRespVO respVO = assessmentQueryService.getPerformanceAssessmentRespVO(assessment);
-
         // 断言
         assertEquals("季度绩效", respVO.getName());
         assertEquals("张三", respVO.getEmployeeName());
@@ -117,7 +116,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         // 调用
         HrmPerformanceAssessmentRespVO respVO =
                 assessmentQueryService.getPerformanceAssessmentProcessRespVO(assessment, HANDLER_USER_ID);
-
         // 断言
         assertEquals(STAGE_ID, respVO.getCurrentStage().getId());
         assertTrue(respVO.getCurrentStage().getCanHandle());
@@ -142,7 +140,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         HrmPerformanceAssessmentRespVO respVO =
                 assessmentQueryService.getPerformanceAssessmentTaskRespVO(
                         assessment, STAGE_ID, HANDLER_USER_ID);
-
         // 断言
         assertEquals(STAGE_ID, respVO.getCurrentReviewStage().getId());
         assertTrue(respVO.getCurrentReviewStage().getCanScore());
@@ -171,7 +168,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         // 调用
         HrmPerformanceAssessmentRespVO respVO =
                 assessmentQueryService.getPerformanceAssessmentProcessRespVO(assessment, HANDLER_USER_ID);
-
         // 断言
         assertEquals(1, respVO.getReviewStages().size());
         assertEquals(STAGE_ID, respVO.getReviewStages().get(0).getId());
@@ -212,7 +208,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         // 调用
         List<HrmPerformanceProcessRecordRespVO> records =
                 assessmentQueryService.getPerformanceAssessmentProcessRecordList(assessment);
-
         // 断言
         assertEquals(5, records.size());
         assertEquals("提交绩效指标", records.get(0).getTitle());
@@ -242,7 +237,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         // 调用
         List<HrmPerformanceProcessRecordRespVO> records =
                 assessmentQueryService.getPerformanceAssessmentProcessRecordList(assessment);
-
         // 断言
         assertEquals(1, records.size());
         assertEquals("驳回绩效评分", records.get(0).getTitle());
@@ -282,7 +276,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         // 调用
         List<HrmPerformanceProcessRecordRespVO> records =
                 assessmentQueryService.getPerformanceAssessmentProcessRecordList(assessment);
-
         // 断言
         assertEquals(2, records.size());
         assertEquals("提交绩效评分", records.get(0).getTitle());
@@ -321,7 +314,6 @@ public class HrmPerformanceAssessmentQueryServiceImplTest {
         // 调用
         List<HrmPerformanceProcessRecordRespVO> records = assessmentQueryService
                 .getPerformanceAssessmentProcessRecordList(assessment, HANDLER_USER_ID);
-
         // 断言
         assertEquals(1, records.size());
         assertEquals("阶段得分：88", records.get(0).getContent());

@@ -67,8 +67,6 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private MesWmBarcodeService barcodeService;
 
-    // ==================== 向前追溯 ====================
-
     @Test
     public void testGetForwardBatchList_nullCode() {
         // 调用：传入 null code
@@ -87,8 +85,6 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
         assertTrue(result.isEmpty());
     }
 
-    // ==================== 向后追溯 ====================
-
     @Test
     public void testGetBackwardBatchList_nullCode() {
         // 调用：传入 null code
@@ -106,8 +102,6 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
-
-    // ==================== 循环检测 ====================
 
     @Test
     public void testForwardBatchList_sameCodeDoesNotRecurse() {
@@ -133,8 +127,6 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
-
-    // ==================== selectFirst ====================
 
     @Test
     public void testSelectFirst_noMatch() {
@@ -212,8 +204,6 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
         assertEquals(vendorId, result.getVendorId());
     }
 
-    // ==================== selectByCode ====================
-
     @Test
     public void testSelectByCode() {
         // mock 数据
@@ -232,8 +222,6 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertNull(notFound);
     }
-
-    // ==================== 向前追溯（集成测试）====================
 
     /**
      * 向前追溯集成测试：构造完整链路数据
@@ -332,8 +320,6 @@ public class MesWmBatchServiceImplTest extends BaseDbUnitTest {
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
-
-    // ==================== 向后追溯（集成测试）====================
 
     /**
      * 向后追溯集成测试：构造完整链路数据

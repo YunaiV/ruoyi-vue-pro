@@ -61,12 +61,10 @@ public class IotModbusTcpServerRtuIntegrationTest {
     private static Vertx vertx;
     private static NetClient netClient;
 
-    // ===================== 编解码器 =====================
-
     private static final IotModbusFrameDecoder FRAME_DECODER = new IotModbusFrameDecoder(CUSTOM_FC);
     private static final IotModbusFrameEncoder FRAME_ENCODER = new IotModbusFrameEncoder(CUSTOM_FC);
 
-    // ===================== 设备信息（根据实际情况修改，从 iot_device 表查询） =====================
+    // 设备信息（根据实际情况修改，从 iot_device 表查询）
 
     private static final String PRODUCT_KEY = "modbus_tcp_server_product_demo";
     private static final String DEVICE_NAME = "modbus_tcp_server_device_demo_rtu";
@@ -91,8 +89,6 @@ public class IotModbusTcpServerRtuIntegrationTest {
         }
     }
 
-    // ===================== 认证测试 =====================
-
     /**
      * 认证测试：发送自定义功能码 FC65 认证帧（RTU 格式），验证认证成功响应
      */
@@ -104,17 +100,15 @@ public class IotModbusTcpServerRtuIntegrationTest {
             IotModbusFrame response = authenticate(socket);
 
             // 2. 验证响应
-            log.info("[testAuth][认证响应帧: slaveId={}, FC={}, customData={}]",
+            log.info("[testAuth][认证响应帧: slaveId({}), FC({}), customData({})]",
                     response.getSlaveId(), response.getFunctionCode(), response.getCustomData());
             JSONObject json = JSONUtil.parseObj(response.getCustomData());
             assertEquals(0, json.getInt("code"));
-            log.info("[testAuth][认证结果: code={}, message={}]", json.getInt("code"), json.getStr("message"));
+            log.info("[testAuth][认证结果: code({}), message({})]", json.getInt("code"), json.getStr("message"));
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 轮询响应测试 =====================
 
     /**
      * 轮询响应测试：认证后持续监听网关下发的读请求（RTU 格式），每次收到都自动构造读响应帧发回
@@ -125,7 +119,7 @@ public class IotModbusTcpServerRtuIntegrationTest {
         try {
             // 1. 先认证
             IotModbusFrame authResponse = authenticate(socket);
-            log.info("[testPollingResponse][认证响应: {}]", authResponse.getCustomData());
+            log.info("[testPollingResponse][认证响应({})]", authResponse.getCustomData());
             JSONObject authJson = JSONUtil.parseObj(authResponse.getCustomData());
             assertEquals(0, authJson.getInt("code"));
 
@@ -134,13 +128,13 @@ public class IotModbusTcpServerRtuIntegrationTest {
             CompletableFuture<Void> done = new CompletableFuture<>();
             // 注意：使用 requestMode=true，因为设备端收到的是网关下发的读请求（非响应）
             RecordParser parser = FRAME_DECODER.createRecordParser((frame, frameFormat) -> {
-                log.info("[testPollingResponse][收到请求: slaveId={}, FC={}]",
+                log.info("[testPollingResponse][收到请求: slaveId({}), FC({})]",
                         frame.getSlaveId(), frame.getFunctionCode());
                 // 解析读请求中的起始地址和数量
                 byte[] pdu = frame.getPdu();
                 int startAddress = ((pdu[0] & 0xFF) << 8) | (pdu[1] & 0xFF);
                 int quantity = ((pdu[2] & 0xFF) << 8) | (pdu[3] & 0xFF);
-                log.info("[testPollingResponse][读请求参数: startAddress={}, quantity={}]", startAddress, quantity);
+                log.info("[testPollingResponse][读请求参数: startAddress({}), quantity({})]", startAddress, quantity);
 
                 // 构造读响应帧（模拟寄存器数据，RTU 格式）
                 int[] registerValues = new int[quantity];
@@ -150,7 +144,7 @@ public class IotModbusTcpServerRtuIntegrationTest {
                 byte[] responseData = buildReadResponse(frame.getSlaveId(),
                         frame.getFunctionCode(), registerValues);
                 socket.write(Buffer.buffer(responseData));
-                log.info("[testPollingResponse][已发送读响应, registerValues={}]", registerValues);
+                log.info("[testPollingResponse][已发送读响应, registerValues({})]", registerValues);
             }, true);
             socket.handler(parser);
 
@@ -160,8 +154,6 @@ public class IotModbusTcpServerRtuIntegrationTest {
             socket.close();
         }
     }
-
-    // ===================== 属性设置测试 =====================
 
     /**
      * 属性设置测试：认证后等待接收网关下发的 FC06/FC16 写请求（RTU 格式）
@@ -174,20 +166,18 @@ public class IotModbusTcpServerRtuIntegrationTest {
         try {
             // 1. 先认证
             IotModbusFrame authResponse = authenticate(socket);
-            log.info("[testPropertySetWrite][认证响应: {}]", authResponse.getCustomData());
+            log.info("[testPropertySetWrite][认证响应({})]", authResponse.getCustomData());
 
             // 2. 等待网关下发写请求（需手动在平台触发 property.set）
             log.info("[testPropertySetWrite][等待网关下发写请求（请在平台触发 property.set）...]");
             IotModbusFrame writeRequest = waitForRequest(socket);
-            log.info("[testPropertySetWrite][收到写请求: slaveId={}, FC={}, pdu={}]",
+            log.info("[testPropertySetWrite][收到写请求: slaveId({}), FC({}), pdu({})]",
                     writeRequest.getSlaveId(), writeRequest.getFunctionCode(),
                     HexUtil.encodeHexStr(writeRequest.getPdu()));
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 建立 TCP 连接
@@ -219,7 +209,7 @@ public class IotModbusTcpServerRtuIntegrationTest {
         RecordParser parser = FRAME_DECODER.createRecordParser(
                 (frame, frameFormat) -> {
                     try {
-                        log.info("[sendAndReceive][检测到帧格式: {}]", frameFormat);
+                        log.info("[sendAndReceive][检测到帧格式({})]", frameFormat);
                         responseFuture.complete(frame);
                     } catch (Exception e) {
                         responseFuture.completeExceptionally(e);
@@ -228,7 +218,7 @@ public class IotModbusTcpServerRtuIntegrationTest {
         socket.handler(parser);
 
         // 发送请求
-        log.info("[sendAndReceive][发送帧, 长度={}]", frameData.length);
+        log.info("[sendAndReceive][发送帧, 长度({})]", frameData.length);
         socket.write(Buffer.buffer(frameData));
 
         // 等待响应
@@ -244,7 +234,7 @@ public class IotModbusTcpServerRtuIntegrationTest {
         RecordParser parser = FRAME_DECODER.createRecordParser(
                 (frame, frameFormat) -> {
                     try {
-                        log.info("[waitForRequest][检测到帧格式: {}]", frameFormat);
+                        log.info("[waitForRequest][检测到帧格式({})]", frameFormat);
                         requestFuture.complete(frame);
                     } catch (Exception e) {
                         requestFuture.completeExceptionally(e);

@@ -23,6 +23,7 @@ public class IotOpcUaServerCertificateManagerTest {
 
     @Test
     public void testInitialize_ipv4HostnameUsesIpAddressSan() {
+        // 调用
         X509Certificate certificate = generate("192.168.1.10");
         // 断言：IP 字面量生成 iPAddress，不生成 dNSName
         assertEquals(Collections.singletonList("192.168.1.10"), CertificateUtil.getSanIpAddresses(certificate));
@@ -31,6 +32,7 @@ public class IotOpcUaServerCertificateManagerTest {
 
     @Test
     public void testInitialize_ipv6HostnameUsesIpAddressSan() {
+        // 调用
         X509Certificate certificate = generate("[::1]");
         // 断言：带方括号的 IPv6 字面量生成 iPAddress
         assertEquals(1, CertificateUtil.getSanIpAddresses(certificate).size());
@@ -39,6 +41,7 @@ public class IotOpcUaServerCertificateManagerTest {
 
     @Test
     public void testInitialize_domainHostnameUsesDnsNameSan() {
+        // 调用
         X509Certificate certificate = generate("opc.example.com");
         // 断言：域名生成 dNSName，不生成 iPAddress
         assertEquals(Collections.singletonList("opc.example.com"), CertificateUtil.getSanDnsNames(certificate));

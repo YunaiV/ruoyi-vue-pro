@@ -67,7 +67,7 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         extraParam.put("auth_code", authCode);
         reqDTO.setChannelExtras(extraParam);
 
-        // 调用方法
+        // 调用
         PayOrderRespDTO resp = client.unifiedOrder(reqDTO);
         // 断言
         assertEquals(WAITING.getStatus(), resp.getStatus());
@@ -107,6 +107,7 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         extraParam.put("auth_code", authCode);
         reqDTO.setChannelExtras(extraParam);
 
+        // 调用
         // 下单请求
         PayOrderRespDTO resp = client.unifiedOrder(reqDTO);
         // 断言
@@ -128,7 +129,7 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         // 准备参数
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(randomURL(), randomString(), randomInteger());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ServiceException.class, () -> client.unifiedOrder(reqDTO));
     }
 
@@ -152,7 +153,7 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         extraParam.put("auth_code", authCode);
         reqDTO.setChannelExtras(extraParam);
 
-        // 调用方法
+        // 调用
         PayOrderRespDTO resp = client.unifiedOrder(reqDTO);
         // 断言
         assertEquals(CLOSED.getStatus(), resp.getStatus());

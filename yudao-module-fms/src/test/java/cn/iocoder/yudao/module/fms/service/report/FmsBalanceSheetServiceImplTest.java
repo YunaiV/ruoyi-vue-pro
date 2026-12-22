@@ -253,8 +253,6 @@ public class FmsBalanceSheetServiceImplTest extends BaseDbUnitTest {
         assertTrue(result.getProfitLossTransferred());
     }
 
-    // ========== 随机对象 ==========
-
     private FmsReportListReqVO buildQueryReqVO() {
         FmsReportListReqVO reqVO = new FmsReportListReqVO();
         reqVO.setAccountSetId(1L);

@@ -50,14 +50,12 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
     private static final int SERVER_PORT = 8093;
     private static final int TIMEOUT_MS = 5000;
 
-    // ===================== 序列化器 =====================
-
     /**
      * 消息序列化器
      */
     private static final IotMessageSerializer SERIALIZER = new IotJsonSerializer();
 
-    // ===================== 直连设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 直连设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String PRODUCT_KEY = "4aymZgOTOOCrDKRT";
     private static final String DEVICE_NAME = "small";
@@ -67,8 +65,6 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
      * 直连设备 Token：从 {@link #testAuth()} 方法获取后，粘贴到这里
      */
     private static final String TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcm9kdWN0S2V5IjoiNGF5bVpnT1RPT0NyREtSVCIsImV4cCI6MTc3MDUyNTA0MywiZGV2aWNlTmFtZSI6InNtYWxsIn0.W9Mo-Oe1ZNLDkINndKieUeW1XhDzhVp0W0zTAwO6hJM";
-
-    // ===================== 认证测试 =====================
 
     /**
      * 认证测试：获取设备 Token
@@ -85,11 +81,9 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testAuth][响应消息: {}]", response);
+        log.info("[testAuth][响应消息({})]", response);
         log.info("[testAuth][请将返回的 token 复制到 TOKEN 常量中]");
     }
-
-    // ===================== 动态注册测试 =====================
 
     /**
      * 直连设备动态注册测试（一型一密）
@@ -113,11 +107,9 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testDeviceRegister][响应消息: {}]", response);
+        log.info("[testDeviceRegister][响应消息({})]", response);
         log.info("[testDeviceRegister][成功后可使用返回的 deviceSecret 进行一机一密认证]");
     }
-
-    // ===================== 直连设备属性上报测试 =====================
 
     /**
      * 属性上报测试
@@ -134,10 +126,8 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testPropertyPost][响应消息: {}]", response);
+        log.info("[testPropertyPost][响应消息({})]", response);
     }
-
-    // ===================== 直连设备事件上报测试 =====================
 
     /**
      * 事件上报测试
@@ -154,10 +144,8 @@ public class IotDirectDeviceUdpProtocolIntegrationTest {
 
         // 2. 发送并接收响应
         IotDeviceMessage response = sendAndReceive(request);
-        log.info("[testEventPost][响应消息: {}]", response);
+        log.info("[testEventPost][响应消息({})]", response);
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 构建带 token 的 params

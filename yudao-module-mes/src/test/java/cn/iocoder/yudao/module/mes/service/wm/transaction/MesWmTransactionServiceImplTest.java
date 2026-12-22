@@ -340,8 +340,6 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, transactionMapper.selectCount());
     }
 
-    // ========== 辅助方法 ==========
-
     private static MesWmTransactionSaveReqBO createReqBO(Integer type, BigDecimal quantity) {
         return new MesWmTransactionSaveReqBO().setType(type).setQuantity(quantity)
                 .setItemId(ITEM_ID)

@@ -65,8 +65,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ImGroupMemberService groupMemberService;
 
-    // ========== timeoutInvitingParticipants ==========
-
     @Test
     public void testTimeoutInvitingParticipants_emptyCandidates_returnsZeroAndNoDownstream() {
         // 准备：无超时候选
@@ -76,7 +74,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         int result = rtcCallService.timeoutInvitingParticipants(1);
-
         // 断言：返回 0；无候选时不应触发 user 预查 / call 查询 / 推送
         assertEquals(0, result);
         verifyNoInteractions(adminUserApi, rtcCallMapper, webSocketService);
@@ -91,7 +88,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         LocalDateTime before = LocalDateTime.now();
         rtcCallService.timeoutInvitingParticipants(5);
-
         // 断言：cutoff = now - 5 分钟（允许 5 秒漂移）
         ArgumentCaptor<LocalDateTime> cutoffCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(rtcParticipantMapper).selectListByStatusAndInviteTimeBefore(
@@ -114,7 +110,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         int result = rtcCallService.timeoutInvitingParticipants(1);
-
         // 断言：CAS 全失败时返回 0；不查 call、不推送
         assertEquals(0, result);
         verify(rtcCallMapper, never()).selectByRoom(any());
@@ -161,13 +156,10 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         int result = rtcCallService.timeoutInvitingParticipants(1);
-
         // 断言：CAS 已成功但 call 缺失视为部分失败返 0；不应推送
         assertEquals(0, result);
         verifyNoInteractions(webSocketService);
     }
-
-    // ========== noAnswerCallCheck ==========
 
     @Test
     public void testNoAnswerCallCheck_authFails_silentNoOp() {
@@ -178,7 +170,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         rtcCallService.noAnswerCallCheck(100L, "r1");
         rtcCallService.noAnswerCallCheck(100L, "");
         rtcCallService.noAnswerCallCheck(100L, null);
-
         // 断言：仅鉴权查询了 3 次；不应进入后续超时扫描 / 推送
         verify(rtcParticipantMapper, times(3)).selectByRoomAndUserId(any(), eq(100L));
         verify(rtcParticipantMapper, never()).selectListByRoomAndStatusAndInviteTimeBefore(any(), any(), any());
@@ -200,7 +191,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         LocalDateTime before = LocalDateTime.now();
         rtcCallService.noAnswerCallCheck(100L, "r1");
-
         // 断言：扫描时使用 cutoff = now - 2 分钟（后端配置），而非前端 60s
         ArgumentCaptor<LocalDateTime> cutoffCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(rtcParticipantMapper).selectListByRoomAndStatusAndInviteTimeBefore(
@@ -242,8 +232,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         verify(rtcCallMapper, never()).updateByIdAndStatuses(any(), anyCollection(), any());
     }
 
-    // ========== createCall ==========
-
     @Test
     public void testCreateCall_groupOnlyInviteSelf_throwInviteeRequired() throws Exception {
         when(imProperties.getRtc()).thenReturn(new ImProperties.Rtc());
@@ -264,7 +252,7 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         verify(rtcParticipantMapper, never()).insertBatch(anyList());
     }
 
-    // ========== acceptCall / joinCall 忙线校验 ==========
+    // acceptCall / joinCall 忙线校验
 
     @Test
     public void testAcceptCall_joinedOtherRoom_throwSelfBusy() {
@@ -280,6 +268,7 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：拒绝接听
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> rtcCallService.acceptCall(100L, "r1"));
+        // 断言
         assertEquals(RTC_SELF_BUSY.getCode(), exception.getCode());
         // 断言：不覆盖其它房间状态
         verify(rtcParticipantMapper, never()).updateByIdAndStatus(eq(10L), any(), any());
@@ -298,6 +287,7 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：拒绝加入
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> rtcCallService.joinCall(100L, "r1"));
+        // 断言
         assertEquals(RTC_SELF_BUSY.getCode(), exception.getCode());
         // 断言：不写参与者状态
         verify(rtcParticipantMapper, never()).insert(any(ImRtcParticipantDO.class));
@@ -353,8 +343,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(RTC_GROUP_INVITEE_OVER_LIMIT.getCode(), exception.getCode());
         verify(rtcParticipantMapper, never()).insertBatch(anyList());
     }
-
-    // ========== 测试数据构造 ==========
 
     private ImRtcParticipantDO buildParticipant(Long id, String room, Long userId, ImRtcParticipantStatusEnum status) {
         return new ImRtcParticipantDO()

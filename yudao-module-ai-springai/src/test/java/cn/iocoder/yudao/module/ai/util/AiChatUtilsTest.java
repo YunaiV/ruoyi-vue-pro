@@ -76,8 +76,6 @@ public class AiChatUtilsTest {
 
     private static final String OPENAI = AiPlatformEnum.OPENAI.getPlatform();
 
-    // ========== buildChatOptions ==========
-
     @Test
     public void testBuildChatOptions_tongYiCustomModelWithMedia() {
         // 调用
@@ -153,8 +151,6 @@ public class AiChatUtilsTest {
                 .writeValueAsString(paramsCaptor.getValue()._body()), Map.class);
     }
 
-    // ========== applyToolChoice ==========
-
     @Test
     public void testApplyToolChoice_unchanged() {
         List<ToolCallback> tools = ImmutableList.of(buildToolCallback("order_query"));
@@ -177,6 +173,7 @@ public class AiChatUtilsTest {
         List<ToolCallback> tools = ImmutableList.of(buildToolCallback("order_query"));
         ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI, "gpt-4o", 0.7, 1024, tools, null);
 
+        // 调用
         OpenAiChatOptions none = (OpenAiChatOptions) AiChatUtils.applyToolChoice(options, AiToolChoiceStrategyEnum.NONE.getStrategy(), null);
         OpenAiChatOptions required = (OpenAiChatOptions) AiChatUtils.applyToolChoice(options, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null);
         OpenAiChatOptions specific = (OpenAiChatOptions) AiChatUtils.applyToolChoice(options,
@@ -252,7 +249,7 @@ public class AiChatUtilsTest {
         };
     }
 
-    // ========== buildChatOptions：思考参数 ==========
+    // buildChatOptions：思考参数
 
     @Test
     public void testBuildChatOptions_tongYiNullOptionsKeepsDefault() {
@@ -542,8 +539,6 @@ public class AiChatUtilsTest {
         assertNull(none.getTopP());
     }
 
-    // ========== getChatResponseReasoningContent ==========
-
     @Test
     public void testGetChatResponseReasoningContent_claudeStream() {
         // 准备参数：按 Claude 流式的分块构造，thinking_delta、signature_delta、最后的 message_delta
@@ -605,7 +600,7 @@ public class AiChatUtilsTest {
         return new ChatResponse(ImmutableList.of(new Generation(builder.build())));
     }
 
-    // ========== buildToolContext / buildCommonToolContext：为 null 的项不写入 ==========
+    // buildToolContext / buildCommonToolContext：为 null 的项不写入
 
     @Test
     public void testBuildToolContext_tenantDisabled() {
@@ -657,7 +652,7 @@ public class AiChatUtilsTest {
         }
     }
 
-    // ========== isContextLengthExceeded：只认各平台结构化返回的精确错误码 ==========
+    // isContextLengthExceeded：只认各平台结构化返回的精确错误码
 
     @Test
     public void testIsContextLengthExceeded_openAiSdk() {

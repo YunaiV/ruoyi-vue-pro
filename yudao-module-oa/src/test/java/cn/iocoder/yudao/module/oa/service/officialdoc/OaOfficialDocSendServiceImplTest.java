@@ -4,9 +4,10 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
-import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.*;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.OaOfficialDocSendPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.OaOfficialDocSendSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocSendDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.OaOfficialDocSendMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import jakarta.annotation.Resource;
@@ -16,7 +17,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
@@ -74,6 +78,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.deleteOfficialDocSend(send.getId(), 1L), OFFICIAL_DOC_STATUS_INVALID);
+        // 断言
         assertNotNull(officialDocSendMapper.selectById(send.getId()));
     }
 
@@ -90,6 +95,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.createOfficialDocSend(reqVO, 1L),
                 OFFICIAL_DOC_SEND_NO_DUPLICATE);
+        // 断言
         assertEquals(1L, officialDocSendMapper.selectCount());
     }
 
@@ -196,6 +202,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.deleteOfficialDocSend(send.getId(), 1L), OFFICIAL_DOC_STATUS_INVALID);
+        // 断言
         assertNotNull(officialDocSendMapper.selectById(send.getId()));
     }
 
@@ -243,8 +250,9 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(processInstanceApi.createProcessInstance(eq(1L), any())).thenThrow(new IllegalStateException("未配置流程"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> officialDocSendService.submitOfficialDocSend(send.getId(), 1L));
+        // 断言
         assertEquals(-1, officialDocSendMapper.selectById(send.getId()).getStatus());
     }
 
@@ -291,7 +299,6 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetOfficialDocSend_notExists() {
-
         // 调用，并断言
         assertNull(officialDocSendService.getOfficialDocSend(999L));
     }
@@ -343,6 +350,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.createOfficialDocSend(reqVO, 1L),
                 OFFICIAL_DOC_SEND_DOCUMENT_NO_DUPLICATE);
+        // 断言
         assertEquals(1L, officialDocSendMapper.selectCount());
         verifyNoInteractions(noRedisDAO, processInstanceApi);
     }
@@ -359,6 +367,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.updateOfficialDocSend(reqVO, 1L),
                 OFFICIAL_DOC_SEND_DOCUMENT_NO_DUPLICATE);
+        // 断言
         assertEquals("测试〔2026〕2号", officialDocSendMapper.selectById(send.getId()).getDocumentNo());
     }
 
@@ -387,6 +396,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.submitOfficialDocSend(send.getId(), 1L),
                 OFFICIAL_DOC_SEND_DOCUMENT_NO_DUPLICATE);
+        // 断言
         assertEquals(-1, officialDocSendMapper.selectById(send.getId()).getStatus());
         verifyNoInteractions(processInstanceApi);
     }
@@ -424,8 +434,6 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         assertEquals("测试〔2026〕1号", officialDocSendMapper.selectById(id).getDocumentNo());
         assertEquals(1L, officialDocSendMapper.selectCount());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造测试数据，固定业务字段的合法取值。

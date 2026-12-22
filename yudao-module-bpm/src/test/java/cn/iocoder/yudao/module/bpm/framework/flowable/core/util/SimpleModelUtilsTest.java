@@ -195,7 +195,8 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
         findNode(root, "a").setCandidateStrategy(BpmTaskCandidateStrategyEnum.APPROVE_USER_SELECT.getStrategy());
         assertFalse(SimpleModelUtils.isValidTimeoutJump(root, "c1", "a"));
         assertTrue(SimpleModelUtils.isValidTimeoutJump(root, "c1", "b2"));
-        // 调用 + 断言：b1 跳转到【发起人自选】的 c1，无效
+
+        // 调用，并断言：b1 跳转到【发起人自选】的 c1，无效
         assertEquals("b1", SimpleModelUtils.findInvalidTimeoutJumpNode(root).getId());
     }
 

@@ -155,9 +155,10 @@ public class StabilityAiImageModelTest {
         // mock 方法：返回 400
         server.respond(400, "{\"id\":\"e1\",\"name\":\"bad_request\",\"message\":\"height must be multiple of 64\"}");
 
-        // 调用，并断言：带上 HTTP 状态码与平台的错误说明
+        // 调用，并断言异常：带上 HTTP 状态码与平台的错误说明
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> imageModel.call(new AiImageRequest().setPrompt("一只猫")));
+        // 断言
         assertEquals("绘图服务返回 HTTP 400：height must be multiple of 64", ex.getMessage());
     }
 
@@ -168,9 +169,10 @@ public class StabilityAiImageModelTest {
         // mock 方法：没有图片
         server.respond(200, "{\"artifacts\":[]}");
 
-        // 调用，并断言
+        // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> imageModel.call(new AiImageRequest().setPrompt("一只猫")));
+        // 断言
         assertEquals("绘图服务没有返回图片", ex.getMessage());
     }
 

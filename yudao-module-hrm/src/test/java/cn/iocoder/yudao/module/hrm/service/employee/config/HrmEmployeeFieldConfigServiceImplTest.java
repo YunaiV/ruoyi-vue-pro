@@ -55,7 +55,6 @@ public class HrmEmployeeFieldConfigServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmEmployeeFieldConfigRespVO> fields = employeeFieldConfigService.getEmployeeCreateFieldConfigList(
                 HrmEmployeeEntryStatusEnum.ACTIVE.getStatus());
-
         // 断言
         assertEquals(HrmEmployeeCreateFieldEnum.values().length, fields.size());
         HrmEmployeeFieldConfigRespVO nameField = getField(fields, "name");
@@ -76,7 +75,6 @@ public class HrmEmployeeFieldConfigServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmEmployeeFieldConfigRespVO> fields = employeeFieldConfigService.getEmployeeCreateFieldConfigList(
                 HrmEmployeeEntryStatusEnum.PENDING_ENTRY.getStatus());
-
         // 断言
         assertFalse(getField(fields, "jobNumber").getVisible());
         assertFalse(getField(fields, "jobNumber").getVisibleLocked());

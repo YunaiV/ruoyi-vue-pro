@@ -113,6 +113,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 准备参数
         CodegenTableDO table = getTable("category").setFrontType(CodegenFrontTypeEnum.VUE3_VBEN5_EP_SCHEMA.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.TREE.getType());
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("category"), null, null);
         // 断言：父节点可作为上级，使用 Element Plus 属性
@@ -133,6 +134,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         codegenEngine.initGlobalBindingMap();
         CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
         // 断言：导入弹窗复用应用的 ExcelImportForm，选择文件、移除和模板下载交给公共组件
@@ -183,6 +185,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 准备参数
         codegenProperties.setImportEnable(true);
         codegenEngine.initGlobalBindingMap();
+
         // 调用：三个应用的 schema、general 共用一份导入模板，产物逐字一致
         Set<String> forms = new HashSet<>();
         for (CodegenFrontTypeEnum frontType : new CodegenFrontTypeEnum[]{
@@ -211,6 +214,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
         CodegenTableDO teacher = getTable("teacher").setFrontType(frontType.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Arrays.asList(contact, teacher), Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
@@ -300,11 +304,11 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .forEach(column -> column.setListOperationResult(false));
         teacherColumns.stream().filter(column -> "description".equals(column.getJavaField()))
                 .forEach(column -> column.setListOperationResult(false));
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
         String data = findFile(result, "/views/infra/demo/data.ts");
-
         // 断言：一对多的编辑列按新增、修改元数据生成，只读列按列表元数据生成，主键、join 字段不可编辑
         String contactEditColumns = subFunction(data, "useStudentContactGridEditColumns");
         String contactColumnsText = subFunction(data, "useStudentContactGridColumns");
@@ -347,10 +351,10 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .forEach(column -> column.setHtmlType("input"));
         teacherColumns.stream().filter(column -> Long.valueOf(200L).equals(column.getId()))
                 .forEach(column -> column.setHtmlType("input"));
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
-
         // 断言：子表单不渲染关联字段，也不给它写必填规则，其它非空字段仍必填
         for (String suffix : new String[]{"/modules/student-contact-form.vue", "/modules/student-teacher-form.vue"}) {
             String form = findFile(result, suffix);
@@ -390,6 +394,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.MASTER_ERP.getType());
         CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Collections.singletonList(contact), Collections.singletonList(getColumnList("contact")));
@@ -422,6 +427,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(templateType.getType());
         CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Collections.singletonList(contact), Collections.singletonList(getColumnList("contact")));
@@ -451,6 +457,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         codegenEngine.initGlobalBindingMap();
         CodegenTableDO table = getTable("student").setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
         // 断言：导入弹窗复用 ExcelImportForm，对外仍暴露 open 和 success
@@ -574,9 +581,9 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         boolean exportEnabled = Boolean.TRUE.equals(exportEnable);
         CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
-
         // 断言：后端导入 VO、Controller 接口、Service 方法和菜单按钮权限只随导入开关生成
         String voRoot = "yudao-module-infra/src/main/java/cn/iocoder/yudao/module/infra/controller/admin/demo/vo/";
         assertEquals(importEnabled, result.containsKey(voRoot + "InfraStudentImportExcelVO.java"));
@@ -679,6 +686,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 准备参数：只开关导出，导入保持关闭
         codegenProperties.setImportEnable(false).setExportEnable(exportEnable);
         codegenEngine.initGlobalBindingMap();
+
         // 调用
         Map<String, String> result = executeScene(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_SCHEMA, templateType);
         boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
@@ -724,6 +732,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .forEach(column -> column.setJavaType("String"));
         teacherColumns.stream().filter(column -> Long.valueOf(200L).equals(column.getId()))
                 .forEach(column -> column.setJavaType("String"));
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
@@ -756,6 +765,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 准备参数
         CodegenTableDO table = getTable("student").setFrontType(CodegenFrontTypeEnum.VUE3_VBEN2_ANTD_SCHEMA.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
         // 断言：查询区间提交后端需要的时间字符串
@@ -769,6 +779,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 准备参数
         CodegenTableDO table = getTable("student").setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
         // 断言：移动端已有分页/失败恢复契约保持有效，避免机械套用 PC 组件写法
@@ -796,7 +807,6 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         String name = tree ? "分类" : "学生";
         String voPrefix = tree ? "InfraCategory" : "InfraStudent";
         String api = findFile(result, "/api/infra/demo/index.ts");
-
         // 断言：API 具名导出，请求、响应类型沿用后端 VO 名
         assertFalse(api.matches("(?s).*export const \\w+Api = \\{.*"), "API 使用具名导出，不使用对象出口");
         assertTrue(api.contains("export interface " + voPrefix + "SaveReqVO {"));
@@ -909,7 +919,6 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         String voPrefix = tree ? "InfraCategory" : "InfraStudent";
         String className = tree ? "Category" : "Student";
         String api = findFile(result, "yudao-ui-admin-vben/src/api/infra/demo/index.ts");
-
         // 断言：API 具名导出，请求、响应类型沿用后端 VO 名，不再使用命名空间
         assertFalse(api.contains("export namespace"), "API 使用具名导出，不使用命名空间");
         assertTrue(api.contains("export interface " + voPrefix + "SaveReqVO {"));
@@ -1121,7 +1130,6 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         String api = findFile(result, "/src/api/infra/demo/index.ts");
-
         // 断言：纯日期沿用原有类型，日期时间的 createTime 仍为 Date
         assertTrue(api.contains(birthdayField), api);
         assertTrue(api.contains(createTimeField), api);
@@ -1147,7 +1155,6 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 调用
         Map<String, String> result = executeScene(frontType, templateType);
         String index = findFile(result, "/src/views/infra/demo/index.vue");
-
         // 断言：入口方法按「刷新、搜索与重置、新增或编辑、删除、导入与导出、其它」排列
         assertTrue(index.contains("function handleImport("), "未生成导入入口");
         assertTrue(index.contains("function handleExport("), "未生成导出入口");

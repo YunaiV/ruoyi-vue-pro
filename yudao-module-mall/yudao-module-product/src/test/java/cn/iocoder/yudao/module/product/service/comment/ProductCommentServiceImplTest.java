@@ -64,8 +64,6 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private MemberUserApi memberUserApi;
 
-    // ========== 管理后台添加虚拟评价 ==========
-
     @Test
     public void testCreateComment_success() {
         // 准备参数
@@ -123,10 +121,9 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> productCommentService.createComment(reqVO), SKU_NOT_EXISTS);
+        // 断言
         assertEquals(0L, productCommentMapper.selectCount());
     }
-
-    // ========== 会员评价订单项 ==========
 
     @Test
     public void testCreateCommentByMember_success() {
@@ -170,11 +167,10 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> productCommentService.createComment(reqDTO), COMMENT_ORDER_EXISTS);
+        // 断言
         assertEquals(1L, productCommentMapper.selectCount());
         verify(memberUserApi, never()).getUser(any());
     }
-
-    // ========== 查询评价 ==========
 
     @Test
     public void testGetComment_success() {
@@ -275,13 +271,12 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
                 new AppCommentPageReqVO().setSpuId(1L).setType(AppCommentPageReqVO.NEGATIVE_COMMENT), Boolean.TRUE);
         assertEquals(1, negativeResult.getTotal());
         assertPojoEquals(negativeComment, negativeResult.getList().get(0));
-        // 调用 + 断言：不过滤可见性时，包含隐藏的中评
+
+        // 调用，并断言：不过滤可见性时，包含隐藏的中评
         PageResult<ProductCommentDO> mediocreAllResult = productCommentService.getCommentPage(
                 new AppCommentPageReqVO().setSpuId(1L).setType(AppCommentPageReqVO.MEDIOCRE_COMMENT), null);
         assertEquals(2, mediocreAllResult.getTotal());
     }
-
-    // ========== 更新评价 ==========
 
     @Test
     public void testUpdateCommentVisible_success() {
@@ -344,8 +339,6 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> productCommentService.replyComment(reqVO, randomLongId()), COMMENT_NOT_EXISTS);
     }
-
-    // ========== 随机对象 ==========
 
     private ProductSkuDO mockSku(Long skuId) {
         ProductSkuDO sku = randomPojo(ProductSkuDO.class, o -> o.setId(skuId)

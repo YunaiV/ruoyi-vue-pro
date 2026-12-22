@@ -59,6 +59,7 @@ public class OaDiscussionReplyServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> discussionReplyService.createDiscussionReply(reqVO, randomLongId()),
                 DISCUSSION_REPLY_NOT_EXISTS);
+        // 断言
         assertEquals(1L, discussionReplyMapper.selectCount());
     }
 
@@ -89,7 +90,6 @@ public class OaDiscussionReplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         discussionReplyService.deleteDiscussionRepliesByDiscussionId(discussionId);
-
         // 断言
         assertNull(discussionReplyMapper.selectById(reply.getId()));
         verify(discussionLikeService).deleteDiscussionLikesByReplyIds(Collections.singleton(reply.getId()));
@@ -114,7 +114,6 @@ public class OaDiscussionReplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         discussionReplyService.deleteDiscussionReply(root.getId(), userId);
-
         // 断言：循环关联不会导致死循环，也不会漏掉子回复
         assertNull(discussionReplyMapper.selectById(root.getId()));
         assertNull(discussionReplyMapper.selectById(child.getId()));

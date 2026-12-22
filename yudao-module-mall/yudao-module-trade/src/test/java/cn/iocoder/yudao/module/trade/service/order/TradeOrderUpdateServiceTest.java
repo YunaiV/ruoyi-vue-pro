@@ -192,7 +192,7 @@ public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
 
         // 调用
         TradeOrderDO order = tradeOrderUpdateService.createOrder(userId, reqVO);
-        // 断言 TradeOrderDO 订单
+        // 断言：TradeOrderDO 订单
         List<TradeOrderDO> tradeOrderDOs = tradeOrderMapper.selectList();
         assertEquals(1, tradeOrderDOs.size());
         TradeOrderDO tradeOrderDO = tradeOrderDOs.get(0);

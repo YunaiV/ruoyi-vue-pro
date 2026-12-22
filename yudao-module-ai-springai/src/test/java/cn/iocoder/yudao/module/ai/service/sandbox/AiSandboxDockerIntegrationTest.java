@@ -53,12 +53,16 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.transaction.TransactionStatus;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static org.junit.jupiter.api.Assertions.*;
@@ -92,7 +96,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
     private static final Long TENANT_ID = 1L;
     private static final Long USER_ID = 100L;
-    private static final java.util.Set<String> TOOL_NAMES = ImmutableSet.of("Bash", "BashOutput", "KillShell", "Read", "Write", "Edit");
+    private static final Set<String> TOOL_NAMES = ImmutableSet.of("Bash", "BashOutput", "KillShell", "Read", "Write", "Edit");
 
     @Resource
     private AiSandboxInstanceServiceImpl sandboxInstanceService;
@@ -128,7 +132,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
     /**
      * 本用例创建的实例：实例编号 → 实例目录，兜底按标签删除容器
      */
-    private final Map<Long, Path> instances = new java.util.LinkedHashMap<>();
+    private final Map<Long, Path> instances = new LinkedHashMap<>();
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -143,7 +147,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         ReflectionTestUtils.setField(sandboxConfigService, "workspaceBase", root.getParent().toString());
         when(transactionTemplate.execute(any())).thenAnswer(invocation ->
                 ((TransactionCallback<Object>) invocation.getArgument(0)).doInTransaction(
-                        mock(org.springframework.transaction.TransactionStatus.class)));
+                        mock(TransactionStatus.class)));
         // 执行锁：未持有；共享实例的技能同步锁：加锁成功
         RLock lock = mock(RLock.class);
         when(lock.tryLock(anyLong(), any(TimeUnit.class))).thenReturn(true);
@@ -542,7 +546,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
     /**
      * 轮询等待条件成立：后台命令异步启动
      */
-    private static boolean waitUntil(java.util.concurrent.Callable<Boolean> condition) throws Exception {
+    private static boolean waitUntil(Callable<Boolean> condition) throws Exception {
         for (int i = 0; i < 50; i++) {
             if (Boolean.TRUE.equals(condition.call())) {
                 return true;

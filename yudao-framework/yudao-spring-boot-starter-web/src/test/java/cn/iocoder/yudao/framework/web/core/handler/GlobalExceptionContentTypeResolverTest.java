@@ -80,8 +80,6 @@ public class GlobalExceptionContentTypeResolverTest {
         context.close();
     }
 
-    // ========== 接入 Spring MVC ==========
-
     @Test
     public void testSse_serviceException() throws Exception {
         // 调用：SSE 接口同步抛出 ServiceException
@@ -173,14 +171,12 @@ public class GlobalExceptionContentTypeResolverTest {
 
     @Test
     public void testJson_serviceException_notAcceptJsonOrSse() {
-        // 调用：普通 JSON 接口抛出 ServiceException，Accept 为 text/html，既不是 JSON 也不是 SSE
+        // 调用，并断言异常：普通 JSON 接口抛出 ServiceException，Accept 为 text/html，既不是 JSON 也不是 SSE
         ServletException ex = assertThrows(ServletException.class,
                 () -> mockMvc.perform(get("/test/json").accept(MediaType.TEXT_HTML)));
         // 断言：不预设 Content-Type，保持原有的内容协商失败（原异常继续抛出）
         assertInstanceOf(ServiceException.class, ex.getCause());
     }
-
-    // ========== 直接调用 ==========
 
     @Test
     public void testResolveException_acceptSseOnly() {

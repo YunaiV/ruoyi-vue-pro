@@ -2,7 +2,14 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.word;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
-import org.apache.poi.xwpf.usermodel.*;
+import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFFooter;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.apache.poi.xwpf.usermodel.XWPFTableCell;
+import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import org.junit.jupiter.api.Test;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSdtRun;
@@ -10,6 +17,8 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STFldCharType;
 
 import java.io.ByteArrayInputStream;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -50,9 +59,9 @@ public class AjWordDocxWriterTest {
             assertEquals(5, table.getRows().size());
             assertTrue(table.getRow(0).isRepeatHeader());
             assertFalse(table.getRow(1).isRepeatHeader());
-            assertEquals(java.util.Arrays.asList("序号", "姓名", "金额"), texts(table.getRow(0)));
-            assertEquals(java.util.Arrays.asList("2", "李四", "200"), texts(table.getRow(2)));
-            assertEquals(java.util.Arrays.asList("合计", "", "600"), texts(table.getRow(4)));
+            assertEquals(Arrays.asList("序号", "姓名", "金额"), texts(table.getRow(0)));
+            assertEquals(Arrays.asList("2", "李四", "200"), texts(table.getRow(2)));
+            assertEquals(Arrays.asList("合计", "", "600"), texts(table.getRow(4)));
             assertEquals("C00000", table.getRow(3).getCell(1).getParagraphs().get(0).getRuns().get(0).getColor());
             assertEquals("D9E1F2", table.getRow(0).getCell(0).getColor());
             // 页眉：已填数
@@ -81,11 +90,11 @@ public class AjWordDocxWriterTest {
                 + "\"endIndex\":14,\"properties\":{\"kind\":\"date\",\"alias\":\"签订日期\",\"tag\":\"signDate\","
                 + "\"bindingPath\":\"header.signDate\",\"date\":{\"format\":\"YYYY年MM月DD日\",\"fullDate\":\"2020-01-01\"}}}]"));
         JSONObject snapshot = new JSONObject().fluentPut("id", "inline").fluentPut("body", body).fluentPut("documentStyle", new JSONObject());
-        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, java.util.Collections.singletonMap("header",
-                java.util.Collections.singletonList(new JSONObject().fluentPut("signDate", " 2024-5-1 "))));
+        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, Collections.singletonMap("header",
+                Collections.singletonList(new JSONObject().fluentPut("signDate", " 2024-5-1 "))));
         // 断言：填数后软分页随字符保留；日期按格式显示，date.fullDate 同步更新
         JSONObject filledBody = filled.getJSONObject("body");
-        assertEquals(java.util.Collections.singletonList(3), filledBody.getJSONArray("renderedPageBreaks"));
+        assertEquals(Collections.singletonList(3), filledBody.getJSONArray("renderedPageBreaks"));
         assertTrue(filledBody.getString("dataStream").contains("\r2024年05月01日\r"), filledBody.getString("dataStream"));
         JSONObject date = filledBody.getJSONArray("customRanges").stream().map(o -> (JSONObject) o)
                 .filter(o -> o.getIntValue("rangeType") == 2).findFirst().get().getJSONObject("properties");
@@ -188,7 +197,7 @@ public class AjWordDocxWriterTest {
                 .fluentPut("headers", new JSONObject().fluentPut("h1", new JSONObject().fluentPut("headerId", "h1").fluentPut("body", header)))
                 .fluentPut("footers", new JSONObject().fluentPut("f1", new JSONObject().fluentPut("footerId", "f1").fluentPut("body", footer)));
         // 同导出：先经过填数
-        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, java.util.Collections.emptyMap());
+        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, Collections.emptyMap());
 
         // 调用
         byte[] docx = AjWordDocxWriter.write(filled, null);
@@ -246,7 +255,7 @@ public class AjWordDocxWriterTest {
         body.put("customRanges", JSON.parseArray("[" + docField("s", 1, 2, "\"fieldInstr\":\"PAGE\",\"fieldSimple\":true") + ","
                 + docField("c", 6, 7, "\"fieldInstr\":\"numpages  \\\\*mergeformat\",\"fieldSimple\":false") + "]"));
         JSONObject snapshot = new JSONObject().fluentPut("id", "styles").fluentPut("body", body).fluentPut("documentStyle", new JSONObject());
-        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, java.util.Collections.emptyMap());
+        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, Collections.emptyMap());
 
         // 调用
         byte[] docx = AjWordDocxWriter.write(filled, null);
@@ -315,10 +324,10 @@ public class AjWordDocxWriterTest {
         valid.getJSONObject("body").put("customRanges", JSON.parseArray("[" + docField("zero", 0, 0, "\"fieldInstr\":\"PAGE\"") + "]"));
 
         // 调用：同导出，先经过填数
-        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, java.util.Collections.emptyMap());
+        JSONObject filled = AjWordSnapshotFiller.fill(snapshot, Collections.emptyMap());
         byte[] docx = AjWordDocxWriter.write(filled, null);
-        byte[] plainDocx = AjWordDocxWriter.write(AjWordSnapshotFiller.fill(plain, java.util.Collections.emptyMap()), null);
-        byte[] validDocx = AjWordDocxWriter.write(AjWordSnapshotFiller.fill(valid, java.util.Collections.emptyMap()), null);
+        byte[] plainDocx = AjWordDocxWriter.write(AjWordSnapshotFiller.fill(plain, Collections.emptyMap()), null);
+        byte[] validDocx = AjWordDocxWriter.write(AjWordSnapshotFiller.fill(valid, Collections.emptyMap()), null);
         // 断言：填数后只留下非 docField 的区间（仍按原处理落在 0），三个无效的页码域不挂区间
         List<Object> ranges = filled.getJSONObject("body").getJSONArray("customRanges");
         assertEquals(1, ranges.size(), filled.toJSONString());

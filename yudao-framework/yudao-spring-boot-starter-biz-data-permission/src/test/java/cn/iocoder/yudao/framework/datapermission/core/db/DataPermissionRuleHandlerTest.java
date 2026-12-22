@@ -455,8 +455,6 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
         assertEquals(targetSql, interceptor.parserSingle(sql, null));
     }
 
-    // ========== 额外的测试 ==========
-
     @Test
     public void testSelectSingle() {
         // 单表

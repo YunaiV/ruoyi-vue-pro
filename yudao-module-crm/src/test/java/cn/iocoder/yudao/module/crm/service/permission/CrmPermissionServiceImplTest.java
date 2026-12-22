@@ -97,8 +97,6 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ========== 负责人转移 ==========
-
     @Test
     public void testTransferPermission_ownerRemoveOldOwner() {
         // mock 方法：当前用户是负责人，新负责人不在团队中
@@ -137,11 +135,10 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：转移给自己
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(LOGIN_USER_ID, null)),
                 CRM_PERMISSION_MODEL_TRANSFER_FAIL_OWNER_USER_EXISTS, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
-
-    // ========== 非负责人、非 CRM 管理员 ==========
 
     @Test
     public void testTransferPermission_teamMemberDenied() {
@@ -153,6 +150,7 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID, null)),
                 CRM_PERMISSION_DENIED, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
@@ -166,11 +164,10 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID, null)),
                 CRM_PERMISSION_DENIED, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
-
-    // ========== CRM 管理员转移 ==========
 
     @Test
     public void testTransferPermission_crmAdminWithoutPermission() {
@@ -230,6 +227,7 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(OWNER_USER_ID, null)),
                 CRM_PERMISSION_MODEL_TRANSFER_FAIL_OWNER_USER_EXISTS, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
@@ -244,6 +242,7 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：在修改任何权限前失败
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID, null)),
                 CRM_PERMISSION_NOT_EXISTS);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
@@ -260,10 +259,9 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：在修改任何权限前失败
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID, null)),
                 USER_NOT_EXISTS);
+        // 断言
         assertNoPermissionWrite();
     }
-
-    // ========== 老负责人的权限级别 ==========
 
     @Test
     public void testTransferPermission_ownerKeepOldOwnerRead() {
@@ -288,6 +286,7 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：在修改任何权限前失败
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID, oldOwnerPermissionLevel)),
                 CRM_PERMISSION_MODEL_TRANSFER_FAIL_OLD_OWNER_PERMISSION_LEVEL_ERROR, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
@@ -302,6 +301,7 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：在修改任何权限前失败
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID, oldOwnerPermissionLevel)),
                 CRM_PERMISSION_MODEL_TRANSFER_FAIL_OLD_OWNER_PERMISSION_LEVEL_ERROR, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
@@ -317,6 +317,7 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID,
                         CrmPermissionLevelEnum.OWNER.getLevel())),
                 CRM_PERMISSION_DENIED, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
@@ -331,11 +332,10 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> permissionService.transferPermission(buildTransferReqBO(NEW_OWNER_USER_ID,
                         CrmPermissionLevelEnum.OWNER.getLevel())),
                 CRM_PERMISSION_MODEL_TRANSFER_FAIL_OLD_OWNER_PERMISSION_LEVEL_ERROR, BIZ_TYPE_NAME);
+        // 断言
         assertNoPermissionWrite();
         verifyNoInteractions(adminUserApi);
     }
-
-    // ========== 创建数据权限 ==========
 
     @Test
     public void testCreatePermission_withToBizTypes() {
@@ -411,8 +411,6 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         verify(permissionMapper, never()).insertBatch(anyCollection());
     }
 
-    // ========== 更新数据权限 ==========
-
     @Test
     public void testUpdatePermission_success() {
         // 准备参数
@@ -447,8 +445,6 @@ public class CrmPermissionServiceImplTest extends BaseMockitoUnitTest {
         // 断言：未更新
         verify(permissionMapper, never()).updateBatch(anyCollection());
     }
-
-    // ========== 删除数据权限 ==========
 
     @Test
     public void testDeletePermissionByBiz_notExists() {

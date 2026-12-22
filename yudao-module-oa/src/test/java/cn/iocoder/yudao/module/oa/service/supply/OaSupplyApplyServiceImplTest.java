@@ -3,10 +3,12 @@ package cn.iocoder.yudao.module.oa.service.supply;
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.*;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.issue.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.supply.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.supply.*;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplySaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyItemDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyItemDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.supply.OaSupplyApplyItemMapper;
+import cn.iocoder.yudao.module.oa.dal.mysql.supply.OaSupplyApplyMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -93,14 +95,12 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetSupplyApply_notExists() {
-
         // 调用，并断言
         assertNull(supplyApplyService.getSupplyApply(-1L));
     }
 
     @Test
     public void testGetSupplyApplyMap_empty() {
-
         // 调用，并断言
         assertTrue(supplyApplyService.getSupplyApplyMap(Collections.emptyList()).isEmpty());
     }
@@ -114,7 +114,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<Long, OaSupplyApplyDO> applies = supplyApplyService.getSupplyApplyMap(Collections.singletonList(apply.getId()));
-
         // 断言
         assertEquals(1, applies.size());
         assertEquals(apply.getNo(), applies.get(apply.getId()).getNo());
@@ -134,7 +133,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = supplyApplyService.createSupplyApply(reqVO, 1L);
-
         // 断言
         assertEquals(-1, supplyApplyMapper.selectById(id).getStatus());
         OaSupplyApplyItemDO item = CollUtil.getFirst(supplyApplyItemMapper.selectListByApplyId(id));
@@ -157,7 +155,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
         when(supplyItemService.getSupplyItemMap(anyCollection())).thenReturn(Collections.singletonMap(10L,
                 new OaSupplyItemDO().setId(10L).setName("白板笔").setUnit("支").setManageType(1).setStatus(0)));
 
-        // 调用，并断言：申请单号冲突不能提示为物品编号冲突
+        // 调用，并断言异常：申请单号冲突不能提示为物品编号冲突
         assertServiceException(() -> supplyApplyService.createSupplyApply(reqVO, 1L), SUPPLY_APPLY_NO_DUPLICATE);
     }
 
@@ -166,7 +164,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OaSupplyApplySaveReqVO reqVO = new OaSupplyApplySaveReqVO();
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> supplyApplyService.createSupplyApply(reqVO, 1L));
         verifyNoInteractions(supplyItemService, adminUserApi, noRedisDAO, processInstanceApi);
     }
@@ -178,7 +176,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
                 .setUseType(1).setPickupMethod(1).setReason("办公领用").setItems(Collections.singletonList(
                 new OaSupplyApplySaveReqVO.Item().setItemId(10L)));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> supplyApplyService.createSupplyApply(reqVO, 1L));
         verifyNoInteractions(supplyItemService, adminUserApi, noRedisDAO, processInstanceApi);
     }
@@ -192,9 +190,8 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OaSupplyApplySaveReqVO reqVO = new OaSupplyApplySaveReqVO().setId(apply.getId());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> supplyApplyService.updateSupplyApply(reqVO, 1L));
-
         // 断言
         OaSupplyApplyDO actual = supplyApplyMapper.selectById(apply.getId());
         assertEquals(apply.getApplyTime(), actual.getApplyTime());
@@ -225,7 +222,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyApplyService.updateSupplyApply(reqVO, 1L);
-
         // 断言
         OaSupplyApplyDO actual = supplyApplyMapper.selectById(apply.getId());
         assertEquals(reqVO.getReason(), actual.getReason());
@@ -254,7 +250,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
         // 调用
         supplyApplyService.updateSupplyApply(reqVO, 1L);
         String processId = supplyApplyService.submitSupplyApply(apply.getId(), 1L);
-
         // 断言
         OaSupplyApplyDO actual = supplyApplyMapper.selectById(apply.getId());
         assertEquals(reqVO.getApplyTime(), actual.getApplyTime());
@@ -286,7 +281,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
                 break;
         }
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> supplyApplyService.createSupplyApply(apply, 1L));
         verifyNoInteractions(processInstanceApi, noRedisDAO, supplyItemService);
     }
@@ -297,7 +292,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
         OaSupplyApplySaveReqVO reqVO = new OaSupplyApplySaveReqVO().setApplyTime(LocalDateTime.now())
                 .setUseType(1).setPickupMethod(1).setReason("办公领用").setItems(Collections.emptyList());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> supplyApplyService.createSupplyApply(reqVO, 1L));
         verifyNoInteractions(processInstanceApi);
     }
@@ -309,7 +304,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
                 .setUseType(1).setPickupMethod(1).setReason("办公领用")
                 .setItems(Collections.singletonList(new OaSupplyApplySaveReqVO.Item().setItemId(10L).setApplyQuantity(0)));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> supplyApplyService.createSupplyApply(reqVO, 1L));
         verifyNoInteractions(processInstanceApi);
     }
@@ -327,6 +322,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> supplyApplyService.submitSupplyApply(apply.getId(), 1L), SUPPLY_APPLY_ITEM_INVALID);
+        // 断言
         assertEquals(-1, supplyApplyMapper.selectById(apply.getId()).getStatus());
         verifyNoInteractions(processInstanceApi);
     }
@@ -344,7 +340,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String processId = supplyApplyService.submitSupplyApply(apply.getId(), 1L);
-
         // 断言
         assertEquals("process-1", processId);
         assertEquals(1, supplyApplyMapper.selectById(apply.getId()).getStatus());
@@ -362,9 +357,10 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
                 new OaSupplyItemDO().setId(10L).setStatus(0)));
         when(processInstanceApi.createProcessInstance(eq(1L), any())).thenThrow(new IllegalStateException("流程未部署"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> new TransactionTemplate(transactionManager)
                 .executeWithoutResult(status -> supplyApplyService.submitSupplyApply(apply.getId(), 1L)));
+        // 断言
         assertEquals(-1, supplyApplyMapper.selectById(apply.getId()).getStatus());
     }
 
@@ -378,7 +374,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyApplyService.updateSupplyApplyStatus(apply.getId(), "process-1", 2);
-
         // 断言
         assertEquals(2, supplyApplyMapper.selectById(apply.getId()).getStatus());
         assertEquals(0, supplyApplyItemMapper.selectById(item.getId()).getStatus());
@@ -392,7 +387,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyApplyService.updateSupplyApplyStatus(apply.getId(), "old-process", 2);
-
         // 断言
         assertEquals(1, supplyApplyMapper.selectById(apply.getId()).getStatus());
     }
@@ -407,7 +401,6 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         supplyApplyService.updateSupplyApplyStatus(apply.getId(), "process-1", 2);
-
         // 断言：同一流程重复通过，不重置已发放明细
         assertEquals(2, supplyApplyMapper.selectById(apply.getId()).getStatus());
         OaSupplyApplyItemDO dbItem = supplyApplyItemMapper.selectById(item.getId());
@@ -424,10 +417,9 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> supplyApplyService.deleteSupplyApply(apply.getId(), 2L), SUPPLY_APPLY_ACCESS_DENIED);
+        // 断言
         assertNotNull(supplyApplyMapper.selectById(apply.getId()));
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造测试数据，固定业务字段的合法取值。

@@ -209,8 +209,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         return new AiKnowledgeKeywordHitBO().setChunkId(chunk.getId()).setDocumentId(chunk.getDocumentId()).setScore(score);
     }
 
-    // ========== 参数回落 ==========
-
     @Test
     public void testResolveSearchConfig_fieldByFieldFallback() {
         // 库配置：topK 3、阈值 0.5；其余缺省补全
@@ -264,8 +262,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         assertTrue(resp.getList().isEmpty());
     }
 
-    // ========== 向量检索与失效过滤 ==========
-
     @Test
     public void testSearch_vector_filtersInvalidHitsAndSorts() {
         AiKnowledgeChunkDO good = textChunk("甲", 1);
@@ -317,8 +313,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, chunkMapper.selectById(chunk.getId()).getRetrievalCount());
         assertEquals(2, documentMapper.selectById(document.getId()).getRetrievalCount());
     }
-
-    // ========== 全文与混合 ==========
 
     @Test
     public void testSearch_hybrid_fusesBothRoutes() {
@@ -574,8 +568,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> realService.searchKnowledgeChunk(req("问题")), KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
     }
 
-    // ========== 重排 ==========
-
     @Test
     public void testSearch_rerank_reordersAndScores() {
         knowledge.setRerankModelId(20L);
@@ -635,8 +627,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         assertNull(resp.getList().get(0).getRerankScore());
         assertEquals(0.9D, resp.getList().get(0).getScore()); // 回退为召回结果的顺序与分数
     }
-
-    // ========== 重排：调用重排服务 ==========
 
     /**
      * 模拟的重排服务地址：首次使用时启动本地 HttpServer
@@ -808,8 +798,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         assertTrue(result.getHits().isEmpty());
     }
 
-    // ========== 邻近扩展 ==========
-
     @Test
     public void testSearch_neighborExpansion() {
         knowledge.setSearchConfig(knowledge.getSearchConfig().setNeighborChunkCount(1));
@@ -857,8 +845,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         assertTrue(item.getNeighborBefore().isEmpty());
         assertTrue(item.getNeighborAfter().isEmpty());
     }
-
-    // ========== 图片证据 ==========
 
     @Test
     public void testSearch_imageEvidenceForImageChunks() {

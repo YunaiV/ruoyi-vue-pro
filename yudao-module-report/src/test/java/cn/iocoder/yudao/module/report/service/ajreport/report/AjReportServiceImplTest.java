@@ -193,8 +193,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== 新增 ==========
-
     @Test
     public void testCreateReport_success() {
         // 调用
@@ -347,8 +345,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         assertFalse(validator.validate(copyReqVO).isEmpty());
     }
 
-    // ========== 修改 ==========
-
     @Test
     public void testUpdateReport_success() {
         // mock 数据：插入报表和设计内容，版本为数据库默认值 0
@@ -394,7 +390,9 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 仍带着旧版本号再改，乐观锁冲突，且不会改动数据
         reqVO.setName("后提交");
+        // 调用，并断言异常
         assertServiceException(() -> reportService.updateReport(reqVO, ALL_TYPES), AJ_DATA_VERSION_CONFLICT);
+        // 断言
         AjReportDO report = reportMapper.selectMetaById(id, ALL_TYPES);
         assertEquals(1, report.getVersion());
         assertEquals("销售大屏", report.getName());
@@ -486,8 +484,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
                 AJ_REPORT_NOT_EXISTS);
     }
 
-    // ========== 保存设计内容 ==========
-
     @Test
     public void testUpdateReportContent_success() {
         // mock 数据：Excel 报表，版本 0，还没有内容
@@ -521,6 +517,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：版本号为空
         assertServiceException(() -> reportService.updateReportContent(id, EXCEL, null, new AjReportDO().setContent("x")),
                 AJ_REPORT_VERSION_REQUIRED);
+
         // 调用，并断言异常：版本号不一致（过旧、过新）
         assertServiceException(() -> reportService.updateReportContent(id, EXCEL, 5, new AjReportDO().setContent("x")),
                 AJ_DATA_VERSION_CONFLICT);
@@ -582,8 +579,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         assertEquals(fit, selectFull(id).getSetCodes());
     }
 
-    // ========== 删除 ==========
-
     @Test
     public void testDeleteReport_singleRow_withShares() {
         // mock 数据：大屏报表 screen1（设计内容在同一行，两条分享），以及另一个报表 screen2 的数据
@@ -621,11 +616,13 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         insertShare(shareMapper, "e1", "excel1", null, LocalDateTime.now().plusDays(1), "seed");
         insertShare(shareMapper, "p1", "print1", null, LocalDateTime.now().plusDays(1), "seed");
 
-        // 调用：文档域不能删打印模板，打印域不能删 Excel（按不存在处理）
+        // 调用，并断言异常：文档域不能删打印模板，打印域不能删 Excel（按不存在处理）
         assertServiceException(() -> reportService.deleteReport(print.getId(), DOCUMENT_TYPES), AJ_REPORT_NOT_EXISTS);
         assertServiceException(() -> reportService.deleteReport(excel.getId(), PRINT_TYPES), AJ_REPORT_NOT_EXISTS);
+        // 断言
         assertNotNull(shareMapper.selectByCode("e1")); // 失败的删除不撤销分享
         assertNotNull(shareMapper.selectByCode("p1"));
+
         // 调用：各自的功能域内删除；打印模板同样撤销分享
         reportService.deleteReport(excel.getId(), DOCUMENT_TYPES);
         reportService.deleteReport(word.getId(), DOCUMENT_TYPES);
@@ -690,7 +687,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：整体失败
         assertThrows(IllegalStateException.class, () -> reportService.deleteReport(report.getId(), ALL_TYPES));
-
         // 断言：报表没有被删除（事务回滚），仍可读，分享也还在
         assertEquals(0, countRows("scr", true));
         assertEquals(1, countRows("scr", false));
@@ -713,7 +709,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> reportService.deleteReport(report.getId(), ALL_TYPES));
-
         // 断言：撤销分享随事务一起回滚，没有出现“报表还在、分享已撤销”的半截状态
         assertEquals(1, countRows("scr", false));
         assertEquals(0, countShareRows("scr", true));
@@ -780,7 +775,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
             assertServiceException(() -> reportService.deleteReportList(Arrays.asList(r1.getId(), r2.getId(), 9999L), ALL_TYPES),
                     AJ_REPORT_NOT_EXISTS);
         }
-
         // 断言：前面已经处理过的报表、分享也恢复原样
         assertEquals(0, countRows("r1", true));
         assertEquals(0, countRows("r2", true));
@@ -795,7 +789,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         springUtil.when(() -> SpringUtil.getBean(AjReportService.class)).thenReturn(reportService);
     }
 
-    // ========== 复制 ==========
     @Test
     public void testCopyReport_contentCopiedWithRow() {
         // mock 数据：源报表改过两次（版本 2）、关闭、下载过 3 次，设计内容、数据集登记（编码含逗号、引号、中文）、可见范围都在同一行
@@ -955,9 +948,11 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：副本编码与源报表重复
         assertServiceException(() -> reportService.copyReport(newCopyReq(source.getId(), "src"), ALL_TYPES),
                 AJ_REPORT_CODE_DUPLICATE);
+
         // 调用，并断言异常：源报表不存在、编号为空
         assertServiceException(() -> reportService.copyReport(newCopyReq(9999L, "other"), ALL_TYPES), AJ_REPORT_NOT_EXISTS);
         assertServiceException(() -> reportService.copyReport(newCopyReq(null, "other"), ALL_TYPES), AJ_REPORT_NOT_EXISTS);
+
         // 调用，并断言异常：源报表不在本功能域的类型里，按不存在处理
         assertServiceException(() -> reportService.copyReport(newCopyReq(source.getId(), "other"), DOCUMENT_TYPES),
                 AJ_REPORT_NOT_EXISTS);
@@ -1005,8 +1000,6 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(0, countRows("copy1", false));
     }
-
-    // ========== 查询 ==========
 
     // 分页用例在 TenantPageTest 里：MyBatis Plus 的 count 语句会跨测试上下文缓存，放在带租户插件的上下文、设置真实的租户后才稳定
 

@@ -233,8 +233,6 @@ public class AiSessionEventManagerTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== 工具方法 ==========
-
     private static AiSessionEventManager createManager(RedissonClient client) {
         AiSessionEventManager manager = new AiSessionEventManager();
         ReflectionTestUtils.setField(manager, "redissonClient", client);

@@ -7,7 +7,15 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordTestFix
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.cos.*;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDAppearanceContentStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -32,7 +40,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -340,6 +354,7 @@ public class AjPdfWriterTest {
                 new JSONObject[][]{{pagedTable("tb", 35, 106, 362)}});
         assertServiceException(() -> AjPdfWriter.write(cropped, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页的表格需要分页，但页面设置了裁剪（cropBox）：新增的各页会裁掉已有明细，请去掉裁剪");
+
         // 准备参数：裁剪框覆盖整页，等于不裁剪
         AjPdfSystemFontFinder fontFinder = AjWordTestFixtures.requireSystemFont();
         JSONObject whole = snapshot(null, new JSONObject[]{page("p-1", null).fluentPut("cropBox", new JSONObject()
@@ -378,9 +393,11 @@ public class AjPdfWriterTest {
             assertTrue(ex.getMessage().contains("元素 tb（table） 有 3 行数据，超过元素高度可容纳的 1 行"), ex.getMessage());
             assertTrue(ex.getMessage().contains(reasons[i]), ex.getMessage());
         }
+
         // 调用，并断言异常：表格顶部高于续页的上边距（36），续页放不下每页 33 行
         JSONObject high = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{pagedTable("tb", 70, 10, 820)}});
         ServiceException ex = assertThrows(ServiceException.class, () -> AjPdfWriter.write(high, null, null, NO_FONT));
+        // 断言
         assertTrue(ex.getMessage().contains("有 70 行数据，超过元素高度可容纳的 33 行（续页表格从顶部 36 磅开始放不下每页 33 行"),
                 ex.getMessage());
     }
@@ -426,6 +443,7 @@ public class AjPdfWriterTest {
 
         // 调用，并断言异常：一次列出全部问题
         ServiceException ex = assertThrows(ServiceException.class, () -> AjPdfWriter.write(snapshot, null, null, NO_FONT));
+        // 断言
         assertEquals(AJ_PDF_TEMPLATE_UNSUPPORTED.getCode(), ex.getCode());
         String message = ex.getMessage();
         // 断言
@@ -446,6 +464,7 @@ public class AjPdfWriterTest {
         remote.put("sourceDocumentRef", new JSONObject().fluentPut("dataUri", "https://example.com/base.pdf"));
         assertServiceException(() -> AjPdfWriter.write(remote, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "底图只支持内嵌的 PDF（data:application/pdf;base64），不读取外部地址");
+
         // 调用，并断言异常：引用的底图页不存在、没有底图
         JSONObject outOfRange = snapshot(AjPdfImporterTest.basePdf(false), new JSONObject[]{page("p-1", 3)}, new JSONObject[][]{{}});
         assertServiceException(() -> AjPdfWriter.write(outOfRange, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
@@ -894,6 +913,7 @@ public class AjPdfWriterTest {
                 new JSONObject[][]{{}});
         assertServiceException(() -> AjPdfWriter.write(cropped, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
                 "第 1 页裁剪了底图页（cropBox）：裁剪只改变显示范围，裁掉的底图内容仍会留在导出文件里，请去掉裁剪，或把底图裁好后重新导入");
+
         // 准备参数：裁剪框覆盖整页，等于不裁剪
         JSONObject whole = snapshot(AjPdfImporterTest.basePdf(false), new JSONObject[]{page("p-1", 2).fluentPut("cropBox",
                 new JSONObject().fluentPut("left", 0).fluentPut("top", 0).fluentPut("width", 300).fluentPut("height", 200))},

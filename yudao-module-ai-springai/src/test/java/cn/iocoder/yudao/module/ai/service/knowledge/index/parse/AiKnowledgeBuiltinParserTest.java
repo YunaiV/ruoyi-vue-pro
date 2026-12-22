@@ -50,8 +50,6 @@ public class AiKnowledgeBuiltinParserTest {
         return out.toByteArray();
     }
 
-    // ========== PDF ==========
-
     private static byte[] pdf(int[] sizes) throws Exception {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             // 每页放一张图；sizes 里相同的 seed 会放入内容相同的图，用来验证去重
@@ -109,8 +107,6 @@ public class AiKnowledgeBuiltinParserTest {
         assertEquals(2, result.images.size());
     }
 
-    // ========== DOCX ==========
-
     @Test
     public void testExtractImages_docx_sectionAndCaption() throws Exception {
         byte[] bytes;
@@ -148,8 +144,6 @@ public class AiKnowledgeBuiltinParserTest {
                 Units.toEMU(50), Units.toEMU(50));
     }
 
-    // ========== PPTX ==========
-
     @Test
     public void testExtractImages_pptx_slideNumbers() throws Exception {
         byte[] bytes;
@@ -167,8 +161,6 @@ public class AiKnowledgeBuiltinParserTest {
         assertEquals(1, result.images.size());
         assertEquals(2, result.images.get(0).getPageNo());
     }
-
-    // ========== 其它 ==========
 
     @Test
     public void testExtractImages_unsupportedTypeAndBrokenFile_returnEmpty() {

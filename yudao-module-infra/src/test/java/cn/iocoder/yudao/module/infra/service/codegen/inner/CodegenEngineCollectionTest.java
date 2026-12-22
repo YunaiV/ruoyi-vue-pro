@@ -81,6 +81,8 @@ import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.function.BiFunction;
 import java.util.jar.Manifest;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -119,8 +121,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     @TempDir
     Path tempDir;
 
-    // ==================== 后端 ====================
-
     @Test
     public void testExecute_backend_vo() {
         // 准备参数
@@ -132,7 +132,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         assertNoUnresolvedReference(result);
         exportResult(result, "backend_vo");
-
         // 断言：DO 开启 autoResultMap，集合字段使用 JacksonTypeHandler + List<T>
         String doContent = findFile(result, "/InfraStudentDO.java");
         assertTrue(doContent.contains("import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;"));
@@ -188,7 +187,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         assertNoUnresolvedReference(result);
         exportResult(result, "backend_do");
-
         // 断言：DO 同时承担 VO 的 Excel 注解
         String doContent = findFile(result, "/InfraStudentDO.java");
         assertTrue(doContent.contains("@ExcelProperty(value = \"标签\", converter = MultiDictConvert.class)\n"
@@ -238,7 +236,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         assertNoUnresolvedReference(result);
-
         // 断言：导出使用绑定的 respVOClass（VO 模式带 App 前缀；DO 模式直接使用 DO）
         String respVOClass = voType == CodegenVOTypeEnum.VO ? "AppInfraCategoryRespVO" : "InfraCategoryDO";
         String controller = findFile(result, "/AppInfraCategoryController.java");
@@ -304,7 +301,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             assertFalse(serviceTest.contains(legacy), "不再生成：" + legacy);
         }
         // 断言：方法体缩进统一为 4 的倍数（类注释的「 *」除外）
-        assertFalse(java.util.regex.Pattern.compile("(?m)^(?: {4})* {1,3}[^ *]").matcher(serviceTest).find(), serviceTest);
+        assertFalse(Pattern.compile("(?m)^(?: {4})* {1,3}[^ *]").matcher(serviceTest).find(), serviceTest);
         // 断言：全部用例生成即可运行，没有 @Disabled、TODO，以及待手填的 null 查询值
         assertEquals(6, StrUtil.count(serviceTest, "    @Test\n    public void test"), serviceTest);
         assertEquals(6, StrUtil.count(serviceTest, "    public void test"), serviceTest);
@@ -312,7 +309,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 "cloneIgnoreId", "buildBetweenTime", "不匹配", "reqVO.set"}) {
             assertFalse(serviceTest.contains(placeholder), "不再生成：" + placeholder);
         }
-        assertFalse(java.util.regex.Pattern.compile("\\.set(?!Id\\()\\w+\\(null\\)").matcher(serviceTest).find(), serviceTest);
+        assertFalse(Pattern.compile("\\.set(?!Id\\()\\w+\\(null\\)").matcher(serviceTest).find(), serviceTest);
         // 断言：查询用例插入一条记录，不设置查询条件，单表按分页、树表按列表，用主键断言唯一命中的记录
         if (tree) {
             assertFalse(serviceTest.contains("testGetCategoryPage"), serviceTest);
@@ -375,7 +372,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         assertNoUnresolvedReference(result);
         exportResult(result, "backend_import");
-
         // 断言：设置字典的集合字段，使用 MultiDictConvert 双向转换
         String importVO = findFile(result, "/InfraStudentImportExcelVO.java");
         assertTrue(importVO.contains("import cn.iocoder.yudao.framework.excel.core.convert.MultiDictConvert;"));
@@ -390,7 +386,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     public void testExecute_backend_subTable(CodegenTemplateTypeEnum templateType) {
         // 调用：主表无集合字段，子表有集合字段
         Map<String, String> result = generateSubTable(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_GENERAL, templateType);
-
         // 断言：主表、子表分别判断 autoResultMap
         String studentDO = findFile(result, "/InfraStudentDO.java");
         assertTrue(studentDO.contains("@TableName(\"infra_student\")"));
@@ -408,8 +403,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertDOLombokAnnotations(teacherDO, "InfraStudentTeacherDO");
     }
 
-    // ==================== 前端 ====================
-
     @ParameterizedTest
     @EnumSource(value = CodegenFrontTypeEnum.class, names = {"VUE3_VBEN2_ANTD_SCHEMA"}, mode = EnumSource.Mode.EXCLUDE)
     public void testExecute_frontend_one(CodegenFrontTypeEnum frontType) {
@@ -422,7 +415,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         assertNoUnresolvedReference(result);
         exportResult(result, "one_" + frontType.name());
-
         // 断言：回显时 null 归一化为空数组；Long 集合使用字符串，避免精度丢失
         switch (frontType) {
             case VUE2_ELEMENT_UI: {
@@ -501,7 +493,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = generateSubTable(frontType, CodegenTemplateTypeEnum.MASTER_NORMAL);
         exportResult(result, "master_normal_" + frontType.name());
-
         // 断言：子表数据回显时，null 归一化为空数组；Long 集合转换为字符串
         switch (frontType) {
             case VUE2_ELEMENT_UI: {
@@ -570,8 +561,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         // 调用：内嵌模式，仅校验可以正常渲染
         exportResult(generateSubTable(frontType, CodegenTemplateTypeEnum.MASTER_INNER), "master_inner_" + frontType.name());
     }
-
-    // ==================== 运行时：H2 ====================
 
     @ParameterizedTest
     @EnumSource(CodegenVOTypeEnum.class)
@@ -684,7 +673,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             }
         });
         writeServiceTestLog(caseName, results, serviceTest);
-
         // 断言：生成的全部用例真实执行并通过，没有跳过
         String queryMethod = tree ? "testGetSampleList()" : "testGetSamplePage()";
         List<String> expected = new ArrayList<>(Arrays.asList("testCreateSample_success() SUCCESSFUL",
@@ -735,7 +723,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             }
         });
         compile(sources);
-
         // 断言：Controller 按开关生成导入、导出接口
         String controller = findFile(result, "/CodegenSampleController.java");
         assertEquals(importEnable, controller.contains("@PostMapping(\"/import\")"));
@@ -873,8 +860,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         return names;
     }
 
-    // ==================== 运行时：准备数据 ====================
-
     /**
      * 运行时的字段：
      *
@@ -958,8 +943,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         return object;
     }
 
-    // ==================== 运行时：编译、数据库、Excel ====================
-
     /**
      * 获得需要编译的 Java 代码：DO、Mapper、VO
      */
@@ -989,7 +972,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         });
         // ErrorCodeConstants：生成的是待手动复制的错误码，这里补齐编号
         String serviceImpl = findFile(result, "ServiceImpl.java");
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("import static ([\\w.]+)\\.enums\\.ErrorCodeConstants\\.\\*;")
+        Matcher matcher = Pattern.compile("import static ([\\w.]+)\\.enums\\.ErrorCodeConstants\\.\\*;")
                 .matcher(serviceImpl);
         assertTrue(matcher.find(), serviceImpl);
         String basePackage = matcher.group(1);
@@ -1266,8 +1249,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
 
     }
 
-    // ==================== 运行时：反射工具 ====================
-
     private static String findClassName(Map<String, String> sources, String suffix) {
         String path = sources.keySet().stream().filter(key -> key.endsWith(suffix)).findFirst()
                 .orElseThrow(() -> new AssertionError("缺少生成文件：" + suffix));
@@ -1292,8 +1273,6 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     private static Object get(Object object, String field) throws Exception {
         return object.getClass().getMethod("get" + StrUtil.upperFirst(field)).invoke(object);
     }
-
-    // ==================== 辅助方法 ====================
 
     /**
      * 生成主子表：主表（学生）无集合字段；子表（联系人，一对多）、子表（班主任，一对一）有集合字段

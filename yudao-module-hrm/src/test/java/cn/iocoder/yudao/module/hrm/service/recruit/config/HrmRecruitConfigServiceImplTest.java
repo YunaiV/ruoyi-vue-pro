@@ -37,7 +37,6 @@ public class HrmRecruitConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         recruitConfigService.saveRecruitEliminateReason(saveReqVO);
-
         // 断言
         List<String> reasons = Arrays.asList("简历不匹配", "薪资不匹配", "面试未通过");
         verify(configService).replaceConfigValueList(HrmConfigTypeEnum.RECRUIT_ELIMINATE.getType(), reasons);

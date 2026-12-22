@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai.util;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -125,7 +126,7 @@ public class AiCommonUtilsTest {
         assertNull(AiCommonUtils.resolveSpringPlaceholders((String) null));
     }
 
-    // ========== 请求 Header、占位符、供应商地址、长期记忆文本 ==========
+    // 请求 Header、占位符、供应商地址、长期记忆文本
 
     private static final List<String> MEMORY_SECTIONS = ImmutableList.of("用户画像", "偏好习惯", "关键事实", "目标与意图", "近期进展");
 
@@ -317,7 +318,7 @@ public class AiCommonUtilsTest {
         assertEquals(" ", AiCommonUtils.limitLength(" ", 5));
     }
 
-    private static void assertErrorCode(org.junit.jupiter.api.function.Executable executable, cn.iocoder.yudao.framework.common.exception.ErrorCode errorCode) {
+    private static void assertErrorCode(org.junit.jupiter.api.function.Executable executable, ErrorCode errorCode) {
         ServiceException ex = assertThrows(ServiceException.class, executable);
         assertEquals(errorCode.getCode(), ex.getCode());
     }

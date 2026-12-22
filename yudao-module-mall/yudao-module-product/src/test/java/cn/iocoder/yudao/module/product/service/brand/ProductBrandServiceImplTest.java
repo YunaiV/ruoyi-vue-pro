@@ -65,7 +65,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         brandService.updateBrand(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         ProductBrandDO brand = brandMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, brand);
     }
@@ -89,7 +89,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         brandService.deleteBrand(id);
-       // 校验数据不存在了
+       // 断言：校验数据不存在了
        assertNull(brandMapper.selectById(id));
     }
 

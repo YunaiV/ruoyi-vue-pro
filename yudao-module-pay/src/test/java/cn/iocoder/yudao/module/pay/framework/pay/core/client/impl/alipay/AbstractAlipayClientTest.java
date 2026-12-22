@@ -165,7 +165,7 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
             o.setNotifyUrl(notifyUrl);
         });
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> client.unifiedRefund(refundReqDTO));
     }
 
@@ -179,7 +179,7 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
         String notifyUrl = randomURL();
         PayRefundUnifiedReqDTO refundReqDTO = randomPojo(PayRefundUnifiedReqDTO.class, o -> o.setNotifyUrl(notifyUrl));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ServiceException.class, () -> client.unifiedRefund(refundReqDTO));
     }
 
@@ -193,7 +193,7 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
         String notifyUrl = randomURL();
         PayRefundUnifiedReqDTO refundReqDTO = randomPojo(PayRefundUnifiedReqDTO.class, o -> o.setNotifyUrl(notifyUrl));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(PayClientException.class, () -> client.unifiedRefund(refundReqDTO));
     }
 
@@ -330,7 +330,7 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
             o.setNotifyUrl(notifyUrl);
         });
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> client.unifiedOrder(reqDTO));
     }
 

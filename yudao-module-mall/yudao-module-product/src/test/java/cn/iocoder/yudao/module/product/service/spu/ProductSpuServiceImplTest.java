@@ -28,7 +28,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.RoundingMode;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -179,6 +185,7 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         assertEquals(invalidMessages, validateDeliveryTypes(singletonList(-1)));
         assertEquals(invalidMessages, validateDeliveryTypes(Arrays.asList(DeliveryTypeEnum.EXPRESS.getType(), 3)));
         assertEquals(invalidMessages, validateDeliveryTypes(Arrays.asList(DeliveryTypeEnum.EXPRESS.getType(), null)));
+
         // 调用，并断言：为空
         Set<String> emptyMessages = Collections.singleton("配送方式不能为空");
         assertEquals(emptyMessages, validateDeliveryTypes(null));
@@ -369,8 +376,6 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         Set<ConstraintViolation<ProductSpuSaveReqVO>> violations = VALIDATOR.validateProperty(reqVO, "deliveryTypes");
         return convertSet(violations, ConstraintViolation::getMessage);
     }
-
-    // ========== 随机对象 ==========
 
     private ProductSkuSaveReqVO randomSkuSaveReqVO() {
         return randomPojo(ProductSkuSaveReqVO.class, o->{

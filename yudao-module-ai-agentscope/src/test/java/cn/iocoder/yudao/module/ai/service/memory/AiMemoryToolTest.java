@@ -181,8 +181,6 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         verify(requestLogService).createRequestLogAsync(argThatLog(AiRequestLogStatusEnum.FAIL));
     }
 
-    // ========== mock 方法 ==========
-
     private void mockModel() {
         AiModelDO model = new AiModelDO().setId(2L).setProviderId(1L).setPlatform(AiPlatformEnum.OPENAI.getPlatform())
                 .setModel("gpt-4o").setType(1);
@@ -201,8 +199,6 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         return argThat(log -> status.getStatus().equals(log.getStatus())
                 && Long.valueOf(1L).equals(log.getAgentId()));
     }
-
-    // ========== 测试数据 ==========
 
     private static AiAgentDO buildAgent() {
         return new AiAgentDO().setId(1L).setProviderId(1L).setModelId(2L);

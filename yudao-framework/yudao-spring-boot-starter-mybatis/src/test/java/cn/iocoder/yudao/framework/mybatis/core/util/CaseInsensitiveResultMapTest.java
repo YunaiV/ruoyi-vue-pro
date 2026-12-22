@@ -5,7 +5,13 @@ import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.LinkedCaseInsensitiveMap;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -52,7 +58,6 @@ public class CaseInsensitiveResultMapTest {
         // 调用：仅大小写不同的 key
         map.put("id", 1L);
         map.put("ID", 2L);
-
         // 断言：合并为一个，保留后写入的 key 和值
         assertEquals(1, map.size());
         assertEquals(2L, map.get("id"));
@@ -88,7 +93,6 @@ public class CaseInsensitiveResultMapTest {
         Map<Long, Integer> result = CollectionUtils.convertMap(rows,
                 row -> MapUtil.getLong(row, "conversationId"),
                 row -> MapUtil.getInt(row, "count"));
-
         // 断言：数字 key 的业务 Map 不受影响
         assertInstanceOf(HashMap.class, result);
         assertEquals(3, result.get(1024L));

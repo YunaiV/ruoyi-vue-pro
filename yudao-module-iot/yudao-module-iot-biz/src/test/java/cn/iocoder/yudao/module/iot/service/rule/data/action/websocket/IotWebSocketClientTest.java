@@ -68,7 +68,6 @@ class IotWebSocketClientTest {
 
         // 调用
         IotWebSocketClient client = new IotWebSocketClient(serverUrl, null, null, null);
-
         // 断言：验证默认值被正确设置
         assertNotNull(client);
         assertFalse(client.isConnected());
@@ -84,7 +83,6 @@ class IotWebSocketClientTest {
 
         // 调用
         IotWebSocketClient client = new IotWebSocketClient(serverUrl, connectTimeoutMs, sendTimeoutMs, dataFormat);
-
         // 断言
         assertNotNull(client);
         assertFalse(client.isConnected());
@@ -101,7 +99,6 @@ class IotWebSocketClientTest {
 
         // 调用
         client.connect();
-
         // 断言
         assertTrue(client.isConnected());
 
@@ -120,6 +117,7 @@ class IotWebSocketClientTest {
 
         // 调用：第一次连接
         client.connect();
+        // 断言
         assertTrue(client.isConnected());
 
         // 调用：第二次连接（应该不会重复连接）
@@ -148,7 +146,6 @@ class IotWebSocketClientTest {
         // 调用
         client.connect();
         client.sendMessage(message);
-
         // 断言：消息发送成功不抛异常
         assertTrue(client.isConnected());
 
@@ -168,7 +165,7 @@ class IotWebSocketClientTest {
                 .params("{\"temperature\": 25.5}")
                 .build();
 
-        // 调用 & 断言：未连接时发送消息应抛出异常
+        // 调用，并断言异常：& 断言：未连接时发送消息应抛出异常
         assertThrows(IllegalStateException.class, () -> client.sendMessage(message));
     }
 
@@ -186,7 +183,6 @@ class IotWebSocketClientTest {
         assertTrue(client.isConnected());
 
         client.close();
-
         // 断言
         assertFalse(client.isConnected());
     }
@@ -220,7 +216,6 @@ class IotWebSocketClientTest {
 
         // 调用
         String result = client.toString();
-
         // 断言
         assertNotNull(result);
         assertTrue(result.contains("serverUrl='ws://localhost:8080'"));
@@ -246,7 +241,6 @@ class IotWebSocketClientTest {
         // 调用
         client.connect();
         client.sendMessage(message);
-
         // 断言：消息发送成功不抛异常
         assertTrue(client.isConnected());
 

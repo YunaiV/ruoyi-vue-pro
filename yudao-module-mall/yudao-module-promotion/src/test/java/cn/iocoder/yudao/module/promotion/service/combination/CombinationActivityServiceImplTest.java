@@ -62,7 +62,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         combinationActivityService.updateCombinationActivity(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         CombinationActivityDO combinationActivity = combinationActivityMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, combinationActivity);
     }
@@ -72,7 +72,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         CombinationActivitySaveReqVO reqVO = randomPojo(CombinationActivitySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> combinationActivityService.updateCombinationActivity(reqVO), COMBINATION_ACTIVITY_NOT_EXISTS);
     }
 
@@ -86,7 +86,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         combinationActivityService.deleteCombinationActivity(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(combinationActivityMapper.selectById(id));
     }
 
@@ -95,7 +95,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> combinationActivityService.deleteCombinationActivity(id), COMBINATION_ACTIVITY_NOT_EXISTS);
     }
 

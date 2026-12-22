@@ -92,8 +92,7 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         // 调用
         SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(userId), new MockHttpServletRequest());
         Long announcementId = announcementService.createAnnouncement(reqVO, userId);
-
-        // 断言公告和去重后的接收关系
+        // 断言：公告和去重后的接收关系
         OaAnnouncementDO announcement = announcementMapper.selectById(announcementId);
         assertEquals(userId.toString(), announcement.getCreator());
         assertEquals(userId.toString(), announcement.getUpdater());
@@ -120,7 +119,6 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.updateAnnouncement(reqVO, userId);
-
         // 断言
         OaAnnouncementDO updatedAnnouncement = announcementMapper.selectById(announcement.getId());
         assertEquals(userId.toString(), updatedAnnouncement.getCreator());
@@ -159,7 +157,6 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.deleteAnnouncement(announcement.getId(), userId);
-
         // 断言
         assertNull(announcementMapper.selectById(announcement.getId()));
         assertTrue(announcementReceiverMapper.selectListByAnnouncementId(announcement.getId()).isEmpty());
@@ -176,8 +173,7 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.deleteReceivedAnnouncement(announcement.getId(), userId);
-
-        // 断言仅删除当前用户的接收关系
+        // 断言：仅删除当前用户的接收关系
         assertNull(announcementReceiverMapper.selectByAnnouncementIdAndReceiverUserId(
                 announcement.getId(), userId));
         assertEquals(1, announcementReceiverMapper.selectListByAnnouncementId(announcement.getId()).size());
@@ -192,9 +188,10 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         announcementMapper.insert(announcement);
         announcementReceiverMapper.insert(buildReceiverDO(announcement.getId(), userId, false));
 
-        // 调用，并断言未读公告不能移除
+        // 调用，并断言异常：未读公告不能移除
         assertServiceException(() -> announcementService.deleteReceivedAnnouncement(announcement.getId(), userId),
                 ANNOUNCEMENT_UNREAD_DELETE_DENIED);
+        // 断言
         assertEquals(1, announcementReceiverMapper.selectListByAnnouncementId(announcement.getId()).size());
     }
 
@@ -206,9 +203,10 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         Long receiverUserId = randomLongId();
         announcementReceiverMapper.insert(buildReceiverDO(announcement.getId(), receiverUserId, false));
 
-        // 调用，并断言无权移除其他人的接收关系
+        // 调用，并断言异常：无权移除其他人的接收关系
         assertServiceException(() -> announcementService.deleteReceivedAnnouncement(
                 announcement.getId(), randomLongId()), ANNOUNCEMENT_RECEIVER_NOT_EXISTS);
+        // 断言
         assertEquals(1, announcementReceiverMapper.selectListByAnnouncementId(announcement.getId()).size());
     }
 
@@ -220,9 +218,10 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         Long receiverUserId = randomLongId();
         announcementReceiverMapper.insert(buildReceiverDO(announcement.getId(), receiverUserId, false));
 
-        // 调用，并断言无权修改其他人的阅读状态
+        // 调用，并断言异常：无权修改其他人的阅读状态
         assertServiceException(() -> announcementService.updateAnnouncementReadStatus(
                 announcement.getId(), randomLongId()), ANNOUNCEMENT_RECEIVER_NOT_EXISTS);
+        // 断言
         assertEquals(false, announcementReceiverMapper.selectByAnnouncementIdAndReceiverUserId(
                 announcement.getId(), receiverUserId).getReadStatus());
     }
@@ -248,7 +247,6 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.updateAnnouncementReadStatus(announcement.getId(), userId);
-
         // 断言
         assertTrue(announcementReceiverMapper.selectByAnnouncementIdAndReceiverUserId(
                 announcement.getId(), userId).getReadStatus());
@@ -266,7 +264,6 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.updateAnnouncementReadStatus(announcement.getId(), userId);
-
         // 断言
         OaAnnouncementReceiverDO updatedReceiver = announcementReceiverMapper.selectById(receiver.getId());
         assertTrue(updatedReceiver.getReadStatus());
@@ -283,7 +280,6 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, List<OaAnnouncementReceiverDO>> receiverListMap =
                 announcementService.getAnnouncementReceiverListMap(Collections.singletonList(1L));
-
         // 断言
         assertEquals(1, receiverListMap.size());
         assertEquals(2, receiverListMap.get(1L).size());
@@ -291,11 +287,9 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetAnnouncementReceiverListMap_empty() {
-
         // 调用
         Map<Long, List<OaAnnouncementReceiverDO>> receiverListMap =
                 announcementService.getAnnouncementReceiverListMap(Collections.emptyList());
-
         // 断言
         assertTrue(CollUtil.isEmpty(receiverListMap));
     }
@@ -314,9 +308,10 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
                 new AdminUserRespDTO().setId(existingSubordinateUserId),
                 new AdminUserRespDTO().setId(newSubordinateUserId)));
 
-        // 调用，并断言任一下属已接收时拒绝转发，也不补发给新增下属
+        // 调用，并断言异常：任一下属已接收时拒绝转发，也不补发给新增下属
         assertServiceException(() -> announcementService.forwardAnnouncement(announcement.getId(), userId),
                 ANNOUNCEMENT_ALREADY_FORWARDED);
+        // 断言
         assertEquals(2, announcementReceiverMapper.selectListByAnnouncementId(announcement.getId()).size());
         verifyNoInteractions(notifyMessageSendApi);
     }
@@ -335,8 +330,7 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         assertEquals(2, announcementService.forwardAnnouncement(announcement.getId(), userId));
-
-        // 断言重复请求被拒绝，接收关系没有增加
+        // 断言：重复请求被拒绝，接收关系没有增加
         assertServiceException(() -> announcementService.forwardAnnouncement(announcement.getId(), userId),
                 ANNOUNCEMENT_ALREADY_FORWARDED);
         assertEquals(3, announcementReceiverMapper.selectListByAnnouncementId(announcement.getId()).size());
@@ -389,7 +383,7 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(adminUserApi.getUserListBySubordinate(userId)).thenReturn(Collections.emptyList());
 
-        // 调用，并断言没有新增接收关系
+        // 调用，并断言：没有新增接收关系
         assertEquals(0, announcementService.forwardAnnouncement(announcement.getId(), userId));
         assertEquals(1, announcementReceiverMapper.selectListByAnnouncementId(announcement.getId()).size());
         verifyNoInteractions(notifyMessageSendApi);
@@ -421,11 +415,10 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         announcementMapper.insert(unreadAnnouncement);
         announcementReceiverMapper.insert(buildReceiverDO(unreadAnnouncement.getId(), userId, false));
 
-        // 调用默认排序
+        // 调用：调用默认排序
         PageResult<OaAnnouncementDO> allResult = announcementService.getReceivedAnnouncementPage(
                 new OaAnnouncementPageReqVO(), userId);
-
-        // 断言置顶公告优先
+        // 断言：置顶公告优先
         assertEquals(2, allResult.getTotal());
         assertEquals(unreadAnnouncement.getId(), allResult.getList().get(0).getId());
 
@@ -454,7 +447,6 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<OaAnnouncementDO> result = announcementService.getReceivedAnnouncementPage(
                 new OaAnnouncementPageReqVO(), userId);
-
         // 断言：接收关系 deleted = 0 的条件以整数绑定后，仍只返回未删除的接收关系
         assertEquals(Collections.singletonList(keptAnnouncement.getId()),
                 convertList(result.getList(), OaAnnouncementDO::getId));
@@ -475,7 +467,6 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         announcementService.updateAnnouncement(reqVO, userId);
-
         // 断言
         assertEquals(createTime, announcementMapper.selectById(announcement.getId()).getCreateTime());
         assertEquals(userId.toString(), announcementMapper.selectById(announcement.getId()).getCreator());
@@ -502,13 +493,10 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaAnnouncementDO> page = announcementService.getPublishedAnnouncementPage(reqVO, userId);
-
         // 断言
         assertEquals(Collections.singletonList(announcement.getId()),
                 convertList(page.getList(), OaAnnouncementDO::getId));
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造普通优先级的公告保存参数。

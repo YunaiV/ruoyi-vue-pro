@@ -207,8 +207,6 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
                 accountSetId, Arrays.asList(currency.getId(), currency.getId())), CURRENCY_NOT_EXISTS);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsCurrencyDO buildCurrencyDO(Long accountSetId, String code, String name, boolean standard) {
         return randomPojo(FmsCurrencyDO.class, currency -> currency.setId(null)
                 .setAccountSetId(accountSetId).setCode(code).setName(name)

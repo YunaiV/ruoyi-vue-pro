@@ -4,7 +4,8 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.*;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.OaSealPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.OaSealSaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.seal.OaSealMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
@@ -59,6 +60,7 @@ public class OaSealServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> sealService.deleteSeal(record.getId()), SEAL_IN_USE);
+        // 断言
         assertNotNull(sealMapper.selectById(record.getId()));
     }
 
@@ -227,8 +229,6 @@ public class OaSealServiceImplTest extends BaseDbUnitTest {
         assertEquals(seal.getKeeperDeptId(), updated.getKeeperDeptId());
         verify(deptApi).validateDeptList(Collections.singleton(31L));
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造具有指定保管人的可用印章

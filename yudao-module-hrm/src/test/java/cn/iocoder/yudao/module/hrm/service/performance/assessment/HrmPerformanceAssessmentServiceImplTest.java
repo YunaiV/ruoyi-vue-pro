@@ -78,7 +78,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         assessmentService.terminatePerformanceAssessmentListByPlanId(1L, 300L);
-
         // 断言
         HrmPerformanceAssessmentDO updatedAssessment = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformancePlanStatusEnum.TERMINATED.getStatus(), updatedAssessment.getStatus());
@@ -103,7 +102,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, HrmPerformanceAssessmentDO> assessmentMap = assessmentService.getPerformanceAssessmentMap(
                 Arrays.asList(assessment1.getId(), assessment2.getId()));
-
         // 断言
         assertEquals(2, assessmentMap.size());
         assertEquals(assessment1.getId(), assessmentMap.get(assessment1.getId()).getId());
@@ -128,7 +126,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<HrmPerformanceAssessmentDO> pageResult = assessmentService.getPerformanceAssessmentPage(reqVO);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(unclassifiedAssessment.getId(), pageResult.getList().get(0).getId());
@@ -168,7 +165,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<HrmPerformanceAssessmentDO> pageResult =
                 assessmentService.getPortalPerformanceAssessmentPage(reqVO, 100L);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(runningAssessment.getId(), pageResult.getList().get(0).getId());
@@ -199,7 +195,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Integer, Long> countMap =
                 assessmentService.getPerformanceAssessmentStatusCountMapByEmployeeId(100L, "研发季度");
-
         // 断言
         assertEquals(1L, countMap.get(HrmPerformancePlanStatusEnum.RUNNING.getStatus()));
         assertEquals(1L, countMap.get(HrmPerformancePlanStatusEnum.ARCHIVED.getStatus()));
@@ -233,7 +228,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<HrmEmployeeDO> pageResult =
                 assessmentService.getPerformanceArchiveEmployeePage(reqVO);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(matchedEmployee.getId(), pageResult.getList().get(0).getId());
@@ -272,7 +266,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         assessmentService.deletePerformanceArchiveRecordsByEmployeeIds(Collections.singletonList(100L));
-
         // 断言
         assertNull(assessmentMapper.selectById(archivedAssessment.getId()));
         assertEquals(runningAssessment.getId(), assessmentMapper.selectById(runningAssessment.getId()).getId());
@@ -296,7 +289,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         // 调用
         assessmentService.deletePerformanceArchiveRecords(Arrays.asList(
                 assessment.getId(), runningAssessment.getId()));
-
         // 断言
         assertEquals(0, assessmentAppealRecordMapper.selectListByAssessmentIdAndStatus(
                 assessment.getId(), null).size());
@@ -345,7 +337,6 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, BigDecimal> coefficientMap = assessmentService.getPerformanceArchiveEmployeeCoefficientMap(
                 Arrays.asList(julyPlan.getId(), oldJulyPlan.getId()), Arrays.asList(100L, 200L));
-
         // 断言
         assertEquals(2, coefficientMap.size());
         assertEquals(new BigDecimal("1.20"), coefficientMap.get(100L));
@@ -357,12 +348,9 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, BigDecimal> coefficientMap = assessmentService.getPerformanceArchiveEmployeeCoefficientMap(
                 Collections.singletonList(1L), Collections.emptyList());
-
         // 断言
         assertTrue(coefficientMap.isEmpty());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmPerformanceAssessmentTemplateDO.AssessmentConfig buildAssessmentConfig() {
         return HrmPerformanceAssessmentTemplateDO.AssessmentConfig.builder()

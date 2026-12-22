@@ -108,7 +108,7 @@ public class FtpFileClientStreamTest {
         when(ftpClient.retrieveFileStream("a.txt")).thenReturn(null);
         when(ftpClient.getReplyCode()).thenReturn(FTPReply.CANNOT_OPEN_DATA_CONNECTION);
 
-        // 调用，并断言：仍按读取失败抛出，独立连接已释放
+        // 调用，并断言异常：仍按读取失败抛出，独立连接已释放
         assertThrows(FtpException.class, () -> client.getStream("docs/a.txt"));
         verify(streamFtp).close();
     }
@@ -123,7 +123,7 @@ public class FtpFileClientStreamTest {
         when(streamFtp.cd("/home/ftp/docs/")).thenReturn(false);
         when(ftpClient.getReplyCode()).thenReturn(FTPReply.NOT_LOGGED_IN);
 
-        // 调用，并断言：抛出异常，独立连接已释放
+        // 调用，并断言异常：抛出异常，独立连接已释放
         assertThrows(FtpException.class, () -> client.getStream("docs/a.txt"));
         verify(ftpClient, never()).retrieveFileStream(anyString());
         verify(streamFtp).close();
@@ -139,7 +139,7 @@ public class FtpFileClientStreamTest {
         when(streamFtp.cd("/home/ftp/docs/")).thenReturn(true);
         when(ftpClient.retrieveFileStream("a.txt")).thenThrow(new IOException("Connection reset"));
 
-        // 调用，并断言：网络异常向上抛出，独立连接已释放
+        // 调用，并断言异常：网络异常向上抛出，独立连接已释放
         assertThrows(IOException.class, () -> client.getStream("docs/a.txt"));
         verify(streamFtp).close();
     }
@@ -168,7 +168,7 @@ public class FtpFileClientStreamTest {
         when(streamFtp.upload(anyString(), anyString(), any(InputStream.class)))
                 .thenThrow(new IORuntimeException("Broken pipe"));
 
-        // 调用，并断言：异常向上抛出，独立连接已释放
+        // 调用，并断言异常：异常向上抛出，独立连接已释放
         assertThrows(IORuntimeException.class, () -> client.upload(new ByteArrayInputStream(new byte[]{1}),
                 1, "docs/a.txt", "text/plain"));
         verify(streamFtp).close();

@@ -237,6 +237,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
         // 调用：开启联网、选择思考档位；只改设置，不改变会话的活跃时间
         sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setWebSearch(true).setReasoningLevel("high"));
+        // 断言
         AiSessionDO session = sessionService.getSession(id);
         assertTrue(session.getWebSearch());
         assertEquals("high", session.getReasoningLevel());
@@ -354,8 +355,10 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         Long grandchildId = insertSubAgentSession(100L, childId);
         Long otherId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
 
+        // 调用，并断言异常
         // 子 Agent 会话不能单独删除
         assertServiceException(() -> sessionService.deleteSessionMy(100L, childId), SESSION_SUB_AGENT_READ_ONLY);
+        // 断言
         assertNotNull(sessionMapper.selectById(childId));
 
         // 删除顶层会话：一并删除整棵子会话树，先上层后下层取消生成
@@ -438,7 +441,10 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
         // 本人：可以查看，但不可写
         assertEquals(grandchildId, sessionService.validateSessionMy(100L, grandchildId).getId());
+
+        // 调用，并断言异常
         assertServiceException(() -> sessionService.validateSessionMyWritable(100L, grandchildId), SESSION_SUB_AGENT_READ_ONLY);
+        // 断言
         assertEquals(rootId, sessionService.validateSessionMyWritable(100L, rootId).getId());
         // 他人：不存在
         assertServiceException(() -> sessionService.validateSessionMy(200L, grandchildId), SESSION_NOT_EXISTS);
@@ -467,8 +473,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         sessionMapper.insert(session);
         return session.getId();
     }
-
-    // ========== 工作空间 ==========
 
     @Test
     public void testGetSessionWorkspaceMy_noWorkspace() {
@@ -667,8 +671,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
     }
 
-    // ========== 子 Agent：创建 ==========
-
     @Test
     public void testCreateSubAgentSession() {
         AiSessionDO parent = insertSession(null, null);
@@ -722,8 +724,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertEquals(aiProperties.getSession().getSubAgent().getMaxDepth(), sessionService.getSubAgentChain(grandchild).getDepth());
     }
 
-    // ========== 子 Agent：通知 ==========
-
     @Test
     public void testConsumeNotices() {
         AiSessionDO root = insertSession(null, null);
@@ -776,8 +776,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
                 sessionMapper.selectById(childMessage.getSessionId()).getNoticeStatus());
         assertEquals(1, sessionMessageMapper.selectById(reply.getId()).getParts().size());
     }
-
-    // ========== 子 Agent：自动续轮 ==========
 
     @Test
     public void testHandleAssistantMessageFinished_wakeRoot() {
@@ -1038,8 +1036,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertEquals(3, sessionMessageMapper.selectListBySessionId(continuing.getId()).size());
     }
 
-    // ========== 子 Agent：跟随 ==========
-
     @Test
     public void testHasPendingSubAgent_generating() {
         // 没有子 Agent：不等待
@@ -1108,8 +1104,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         insertFinishedBackgroundChild(limitRoot.getId());
         assertFalse(sessionService.hasPendingSubAgent(limitRoot.getId()));
     }
-
-    // ========== 子 Agent：工具方法 ==========
 
     private AiSessionDO insertIdleRoot(AiSessionMessageStatusEnum lastStatus) {
         AiSessionDO root = insertSession(null, null);

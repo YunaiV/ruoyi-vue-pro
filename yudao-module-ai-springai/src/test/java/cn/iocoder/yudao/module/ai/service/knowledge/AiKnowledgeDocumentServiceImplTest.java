@@ -8,7 +8,14 @@ import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai.dal.redis.knowledge.AiKnowledgeDocumentLockRedisDAO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.*;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentCreateListReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentCreateListRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentCreateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentImportPreviewReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentImportPreviewRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentPreviewRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentProcessRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentUpdateReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeDocumentMapper;
@@ -180,8 +187,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         return reqVO;
     }
 
-    // ========== 导入预览：策略 ==========
-
     @Test
     public void testPreview_byContent_reject() {
         dedup(AiKnowledgeDedupStrategyEnum.BY_CONTENT, AiKnowledgeDedupActionEnum.REJECT);
@@ -280,8 +285,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertNull(result.get(0).getContentHash());
     }
 
-    // ========== 导入预览：覆盖 ==========
-
     @Test
     public void testPreview_overwrite_uniqueMatch() {
         dedup(AiKnowledgeDedupStrategyEnum.BY_CONTENT, AiKnowledgeDedupActionEnum.OVERWRITE);
@@ -319,8 +322,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiKnowledgeDocumentImportResultEnum.CONFLICT.getValue(), resp.getResult());
         assertTrue(resp.getMessage().contains("处理中"));
     }
-
-    // ========== 提交 ==========
 
     @Test
     public void testCreateList_reject_wholeBatchNotSubmitted() {
@@ -411,8 +412,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertEquals(1024L, created.getFileSize());
         assertEquals(500, created.getChunkMaxTokens());
     }
-
-    // ========== 提交：核对导入预览的预期 ==========
 
     /**
      * 按导入预览的结果构造提交请求：带上预览时的去重设置、每个文件的结论与命中文档
@@ -521,8 +520,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, documentMapper.selectCount());
     }
 
-    // ========== 并发：判重加锁、提交后才触发异步 ==========
-
     @Test
     public void testCreateList_asyncTriggeredAfterCommit_underKnowledgeLock() {
         dedup(AiKnowledgeDedupStrategyEnum.NONE, AiKnowledgeDedupActionEnum.REJECT);
@@ -612,8 +609,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== 并发：重新处理 / 重切的 CAS ==========
-
     @Test
     public void testMapper_updateByIdAndProcessStatusInOrUpdateTimeLt_isCas() {
         AiKnowledgeDocumentDO failed = insertDocument("a.txt", TEXT_A, AiKnowledgeProcessStatusEnum.FAILED.getValue());
@@ -702,8 +697,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== 更新、重新处理 ==========
-
     @Test
     public void testUpdateKnowledgeDocument_mergesRuleAndClearsIrrelevant() {
         AiKnowledgeDocumentDO document = insertDocument("a.txt", TEXT_A, 3);
@@ -778,8 +771,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         verify(processService, never()).processKnowledgeDocumentAsync(eq(parsing.getId()), anyBoolean());
     }
 
-    // ========== 删除 ==========
-
     @Test
     public void testDelete_cascadesAndRejectsProcessing() {
         AiKnowledgeDocumentDO completed = insertDocument("a.txt", TEXT_A, 3);
@@ -818,8 +809,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
 
         assertEquals(0L, documentMapper.selectCount());
     }
-
-    // ========== 预览、进度、统计 ==========
 
     @Test
     public void testPreviewKnowledgeDocument() {

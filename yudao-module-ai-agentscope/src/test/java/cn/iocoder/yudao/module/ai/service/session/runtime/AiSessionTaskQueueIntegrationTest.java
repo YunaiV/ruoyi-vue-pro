@@ -98,7 +98,6 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         long startTime = System.currentTimeMillis();
         Boolean terminal = ReflectionTestUtils.invokeMethod(runtime, "streamResult",
                 new SseEmitter(), MESSAGE_ID, null, TENANT_ID, true, new AtomicBoolean(false));
-
         // 断言：经过了丢失检查，仍按超时结束（没有下发丢失终态），不回写失败、不占用执行锁
         assertTrue(System.currentTimeMillis() - startTime >= 11_000L);
         assertEquals(Boolean.FALSE, terminal);
@@ -114,7 +113,7 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         submitBusyTasks(4);
         runtime.submit(MESSAGE_ID, AGENT_ID, SESSION_ID, "你好", null);
 
-        // 调用并断言：不是丢失，不回写失败
+        // 调用，并断言：不是丢失，不回写失败
         assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
         verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
 
@@ -130,7 +129,7 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         runtime.submit(MESSAGE_ID, AGENT_ID, SESSION_ID, "你好", null);
         assertEquals(1, taskStream.remove(lastTaskId()));
 
-        // 调用并断言：按丢失收尾
+        // 调用，并断言：按丢失收尾
         assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
         verify(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
     }
@@ -152,7 +151,7 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
         verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
 
-        // 调用并断言：worker 消化一条积压后不足一批，本条确实不在队列中，按丢失收尾
+        // 调用，并断言：worker 消化一条积压后不足一批，本条确实不在队列中，按丢失收尾
         assertEquals(Long.valueOf(100), readTaskMessageId("worker-5"));
         assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
         verify(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
@@ -165,7 +164,7 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         runtime.submit(MESSAGE_ID, AGENT_ID, SESSION_ID, "你好", null);
         assertEquals(1, taskStream.remove(taskIds().get(0)));
 
-        // 调用并断言：从游标之后读取，仍识别为排队
+        // 调用，并断言：从游标之后读取，仍识别为排队
         assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
         verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
     }
@@ -176,7 +175,7 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         runtime.submit(MESSAGE_ID, AGENT_ID, SESSION_ID, "你好", null);
         taskStream.removeGroup(SESSION_TASK_GROUP);
 
-        // 调用并断言：从队列开头读取，识别为排队
+        // 调用，并断言：从队列开头读取，识别为排队
         assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
         verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
     }
@@ -186,7 +185,7 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         // 准备参数：任务队列不存在
         taskStream.delete();
 
-        // 调用并断言：按丢失收尾
+        // 调用，并断言：按丢失收尾
         assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
         verify(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
     }
@@ -201,7 +200,7 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         // 调用并断言：第二条仍在排队，不是丢失
         assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
 
-        // 调用并断言：第二条也被取走后，恢复原有的丢失判定
+        // 调用，并断言：第二条也被取走后，恢复原有的丢失判定
         assertEquals(MESSAGE_ID, readTaskMessageId("worker-2"));
         assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
     }
@@ -219,15 +218,13 @@ public class AiSessionTaskQueueIntegrationTest extends BaseMockitoUnitTest {
         verify(sessionMessageService, never()).getSessionMessage(any());
         assertFalse(client.getLock(String.format(SESSION_TASK_LOCK, MESSAGE_ID)).isLocked());
 
-        // 调用并断言：worker 取走后异常退出，恢复原有的孤儿判定：抢执行锁并在锁内重读消息（此处已被其它节点收尾）
+        // 调用，并断言：worker 取走后异常退出，恢复原有的孤儿判定：抢执行锁并在锁内重读消息（此处已被其它节点收尾）
         assertEquals(MESSAGE_ID, readTaskMessageId("worker-5"));
         when(sessionMessageService.getSessionMessage(MESSAGE_ID)).thenReturn(buildMessage(AiSessionMessageStatusEnum.FAILED));
         assertTrue(runtime.failStaleMessage(staleMessage));
         verify(sessionMessageService).getSessionMessage(MESSAGE_ID);
         assertFalse(client.getLock(String.format(SESSION_TASK_LOCK, MESSAGE_ID)).isLocked());
     }
-
-    // ========== 测试数据 ==========
 
     /**
      * 投递并取走若干条其它消息的任务，模拟 worker 繁忙（持有不结束）

@@ -56,8 +56,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(toolProvider, "aiProperties", new YudaoAiProperties());
     }
 
-    // ========== 工具名规则 ==========
-
     @Test
     public void testBuildTools_chineseNames() {
         List<AgentTool> callbacks = buildTools(ImmutableList.of(buildMcp(1L, "高德地图"), buildMcp(2L, "百度地图")), ImmutableList.of("search"));
@@ -162,8 +160,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableList.of(names.get(1), names.get(0)), names(reversed));
         assertEquals("second", call(reversed.get(0), "{}"));
     }
-
-    // ========== 允许工具、复查、失败跳过 ==========
 
     @Test
     public void testGetToolCallbacks_allowedToolsFilter() {
@@ -319,7 +315,9 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：Agent 的绑定在确认之后有变化，不执行
         AiToolExecutionException ex = assertThrows(AiToolExecutionException.class, () -> call(callback, "{}"));
+        // 断言
         assertTrue(ex.getMessage().contains("没有执行"), ex.getMessage());
+
         // 调用，并断言异常：Agent 没变、MCP 的设置（名称、连接）在确认之后有变化，同样不执行
         context.getAgent().setUpdateTime(before);
         swapped.setUpdateTime(after);
@@ -336,8 +334,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         call(callback, "{}");
         verify(mcpService, times(2)).callMcpTool(swapped, "search", ImmutableMap.of());
     }
-
-    // ========== Tool Search ==========
 
     @Test
     public void testGetToolCallbacks_belowThresholdExposesDirectly() {
@@ -423,8 +419,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableSet.of("a__y"), context.getConfirmToolNames());
         assertEquals(ImmutableSet.of("a__x"), context.getDeferredToolNames());
     }
-
-    // ========== 测试数据 ==========
 
     private List<AgentTool> buildTools(List<AiMcpDO> mcps, List<String> toolNames) {
         when(mcpService.getUsableMcpList(any(AiAgentDO.class), eq(USER_ID))).thenReturn(mcps);

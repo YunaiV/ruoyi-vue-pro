@@ -64,7 +64,16 @@ import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
@@ -213,8 +222,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         assertServiceException(runnable::run, AJ_SHARE_LINK_INVALID);
     }
 
-    // ========== get ==========
-
     @Test
     public void testGetShareInfo() {
         // mock 数据：大屏、Excel 报表各一个，分别带口令、不带口令的分享
@@ -276,8 +283,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         assertLinkInvalid(() -> accessService.getShareInfo("code1"));
     }
 
-    // ========== verifyShare ==========
-
     @Test
     public void testVerifyShare_withoutPassword() {
         // mock 数据
@@ -311,8 +316,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         newShare("code1", "scr", "abcd");
         String key = "report:aj:share_verify_fail:code1";
 
+        // 调用，并断言异常
         // 前两次输错：分享码错误，计数；第一次开始计时
         assertServiceException(() -> accessService.verifyShare(verifyReq("code1", "wrong")), AJ_SHARE_VERIFY_FAILED);
+        // 断言
         assertEquals("1", redis.get(key));
         assertEquals(Duration.ofSeconds(600), expires.get(key));
         expires.clear();
@@ -427,8 +434,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         // 断言：恢复密钥后令牌重新有效
         assertEquals("scr", result);
     }
-
-    // ========== validateAccess ==========
 
     @Test
     public void testValidateAccess_success() {
@@ -934,8 +939,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         assertLinkInvalid(() -> accessService.getShareInfo(created.getCode()));
     }
 
-    // ========== dashboard、dashboard-data ==========
-
     @Test
     public void testGetDashboard() {
         // mock 数据：报表和分享
@@ -1062,7 +1065,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         assertSame(rows, accessService.getDashboardData(token, second));
     }
 
-    // ========== 默认签名密钥（未配置 token-secret） ==========
+    // 默认签名密钥（未配置 token-secret）
 
     @Test
     public void testTokenSecret_optional() {
@@ -1209,8 +1212,6 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         return store;
     }
 
-
-    // ========== 多租户：按分享记录定位租户 ==========
 
     /**
      * 挂上宿主的租户插件（同宿主开启多租户），验证匿名分享按分享记录的租户定位、执行；默认签名密钥下，

@@ -170,7 +170,7 @@ public class AiKnowledgeDoclingResultParserTest {
         assertEquals(1, bo.getImages().size());
     }
 
-    // ========== docling-serve 1.21：图元不带图片，按 prov 从页面图裁剪 ==========
+    // docling-serve 1.21：图元不带图片，按 prov 从页面图裁剪
 
     /**
      * 生成页面图：白底，指定像素区域填充指定颜色

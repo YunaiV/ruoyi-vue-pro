@@ -68,7 +68,6 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = attendanceLeaveService.createLeave(userId, reqVO);
-
         // 断言
         HrmAttendanceLeaveDO attendanceLeave = attendanceLeaveMapper.selectById(id);
         assertNotNull(attendanceLeave);
@@ -120,7 +119,6 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         attendanceLeaveService.cancelLeave(userId, reqVO);
-
         // 断言
         verify(processInstanceApi).cancelProcessInstanceByStartUser(
                 userId, attendanceLeave.getProcessInstanceId(), "行程取消");
@@ -142,7 +140,6 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
         // 调用
         attendanceLeaveService.updateLeaveApprovalStatus(
                 attendanceLeave.getId(), "leave-process", BpmProcessInstanceStatusEnum.APPROVE.getStatus(), "同意");
-
         // 断言
         HrmAttendanceLeaveDO result = attendanceLeaveMapper.selectById(attendanceLeave.getId());
         assertEquals(BpmProcessInstanceStatusEnum.APPROVE.getStatus(), result.getApprovalStatus());
@@ -170,7 +167,6 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
         // 调用
         attendanceLeaveService.updateLeaveApprovalStatus(
                 attendanceLeave.getId(), "expired-process", BpmProcessInstanceStatusEnum.APPROVE.getStatus(), "同意");
-
         // 断言
         HrmAttendanceLeaveDO result = attendanceLeaveMapper.selectById(attendanceLeave.getId());
         assertEquals(BpmProcessInstanceStatusEnum.RUNNING.getStatus(), result.getApprovalStatus());
@@ -192,7 +188,6 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         HrmAttendanceLeaveDO result = attendanceLeaveService.getAttendanceLeavePage(reqVO).getList().get(0);
-
         // 断言
         assertEquals(leave.getId(), result.getId());
     }
@@ -218,7 +213,6 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
                 attendanceLeaveService.getAttendanceLeaveListByEmployeeId(employeeId);
         List<HrmAttendanceLeaveDO> effectiveLeaves =
                 attendanceLeaveService.getEffectiveAttendanceLeaveListByEmployeeId(employeeId);
-
         // 断言
         assertEquals(3, leaves.size());
         assertEquals(2, effectiveLeaves.size());
@@ -260,7 +254,6 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
                 attendanceLeaveService.getEffectiveAttendanceLeaveListByEmployeeIdsAndTimeRange(
                         Arrays.asList(firstEmployeeId, secondEmployeeId),
                         new LocalDateTime[]{beginTime, endTime});
-
         // 断言
         assertEquals(5, result.size());
         assertEquals(rightBoundaryLeave.getId(), result.get(0).getId());
@@ -292,12 +285,9 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmAttendanceLeaveDO> leaves = attendanceLeaveService.getAttendanceLeaveList(reqVO);
-
         // 断言
         assertEquals(1, leaves.size());
     }
-
-    // ========== 随机对象 ==========
 
     private static HrmAttendanceLeaveDO randomAttendanceLeaveDO(
             Long employeeId, String type, LocalDateTime startTime, Integer approvalStatus) {

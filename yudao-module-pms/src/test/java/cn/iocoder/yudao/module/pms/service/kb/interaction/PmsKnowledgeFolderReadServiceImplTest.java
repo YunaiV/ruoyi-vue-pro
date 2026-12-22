@@ -91,8 +91,6 @@ public class PmsKnowledgeFolderReadServiceImplTest extends BaseDbUnitTest {
                 KNOWLEDGE_CONTENT_ACCESS_DENIED);
     }
 
-    // ========== 随机对象 ==========
-
     private PmsKnowledgeFolderDO randomFolderDO(Integer status) {
         return randomPojo(PmsKnowledgeFolderDO.class, folder -> folder.setId(null).setLibraryId(randomLongId())
                 .setPermissionId(randomLongId()).setParentId(PmsKnowledgeFolderDO.PARENT_ID_ROOT)

@@ -90,7 +90,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -181,8 +187,6 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ========== 工具 ==========
-
     /**
      * 登记一条报表（Word 内容保存、预览都要先有报表）
      */
@@ -260,8 +264,6 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
                 new MockHttpServletRequest());
     }
 
-    // ========== get / save ==========
-
     @Test
     public void testGetWordController_notSavedYet_basicInfoThenSavedContent() {
         // mock 数据：新建的 Word 报表还没有内容；另有 Excel、大屏报表
@@ -336,9 +338,11 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         documentService.designDocument(saveReq(DOC_JSON, 0));
         assertEquals(2, documentService.designDocument(saveReq(DOC_JSON.replace("销售", "A"), 1)));
 
+        // 调用，并断言异常
         // B 带着旧版本保存：冲突，内容保持 A 的
         assertServiceException(() -> documentService.designDocument(saveReq(DOC_JSON.replace("销售", "B"), 1)),
                 AJ_DATA_VERSION_CONFLICT);
+        // 断言
         AjReportDO word = selectReport(REPORT_CODE);
         assertTrue(word.getContent().contains("A #{sales.name}"));
         assertEquals(2, word.getVersion());
@@ -360,8 +364,10 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
 
         // 调用：带上当前版本号保存成功；之后不带版本号同样拒绝，内容不变
         assertEquals(1, documentService.designDocument(saveReq(DOC_JSON, 0)));
+        // 调用，并断言异常
         assertServiceException(() -> documentService.designDocument(saveReq(DOC_JSON.replace("销售", "B"), null)),
                 AJ_REPORT_VERSION_REQUIRED);
+        // 断言
         assertEquals(DOC_JSON, selectReport(REPORT_CODE).getContent());
         assertEquals(1, version(REPORT_CODE));
     }
@@ -372,9 +378,11 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         insertReport(REPORT_CODE, WORD);
         assertEquals(1, documentService.designDocument(saveReq(DOC_JSON, 0)));
 
+        // 调用，并断言异常
         // B 也带着版本 0 保存：冲突，不覆盖 A
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, codes("other"), "{}", "{}", 0)),
                 AJ_DATA_VERSION_CONFLICT);
+        // 断言
         assertEquals(1, countContentRows(REPORT_CODE));
         assertEquals(codes("sales"), selectReport(REPORT_CODE).getSetCodes());
         assertEquals(DOC_JSON, selectReport(REPORT_CODE).getContent());
@@ -419,8 +427,10 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         assertNull(documentService.getDocumentDesign(REPORT_CODE));
         assertEquals(1, countRows(REPORT_CODE, true));
 
+        // 调用，并断言异常
         // 删除前打开的设计器带着旧版本保存：报表不存在，不会“复活”旧内容
         assertServiceException(() -> documentService.designDocument(stale), AJ_REPORT_NOT_EXISTS);
+        // 断言
         assertEquals(0, countRows(REPORT_CODE, false));
 
         // 同编码重建后首次保存：新的一行、版本号从 0 开始，没有唯一索引的冲突
@@ -640,8 +650,6 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         assertFalse(validator.validate(saveReq(DOC_JSON, null).setSetCodes(codes(StrUtil.repeat('a', 256)))).isEmpty());
     }
 
-    // ========== preview / export / import ==========
-
     /**
      * 登记 Word 报表并保存验收模板，数据集为 summary、sales（模板另引用了未登记的 other）
      */
@@ -791,6 +799,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         // 调用，并断言异常：还没保存内容
         insertReport(REPORT_CODE, WORD);
         assertServiceException(() -> documentService.previewDocument(previewReq(REPORT_CODE, null)), AJ_WORD_CONTENT_NOT_EXISTS);
+
         // 调用，并断言异常：请求的查询参数不是对象
         documentService.designDocument(saveReq(REPORT_CODE, codes("summary", "sales"), null, AjWordTestFixtures.templateJson(), 0));
         assertServiceException(() -> documentService.previewDocument(previewReq(REPORT_CODE, "[1]")), AJ_WORD_SET_PARAM_INVALID, "不是 JSON 对象");
@@ -798,7 +807,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         verifyNoInteractions(dataSetService);
     }
 
-    // ========== 登录入口的查看权限（validateReportViewable） ==========
+    // 登录入口的查看权限（validateReportViewable）
 
     /**
      * 直接改报表行的状态、可见范围，不动版本号、内容（模拟别处已有的数据）
@@ -926,7 +935,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
                 AJ_WORD_IMPORT_FAILED, "不是有效的 docx 文件，或内容无法解析");
     }
 
-    // ========== 详情的状态与可见范围、按编号取内容、文件转换 ==========
+    // 详情的状态与可见范围、按编号取内容、文件转换
 
     @Test
     public void testGetWord_noDesignPermissionAndReportClosed_notExists() {
@@ -1090,8 +1099,6 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         verify(securityFrameworkService, never()).hasPermission(anyString());
     }
 
-    // ========== 多租户 ==========
-
     /**
      * 挂上宿主的租户插件（同宿主开启多租户），验证同编码的 Word 报表按租户隔离。外层用例没有租户插件，这一组按 OVERRIDE 独立装配
      */
@@ -1194,8 +1201,6 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         }
 
     }
-
-    // ========== 匿名分享 ==========
 
     /**
      * {@link TenantTest} 的配置：绑定 AjReportProperties，并为 MyBatis Plus 增加宿主的租户插件

@@ -317,8 +317,6 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
         assertEquals(expenseSubject.getId(), CollUtil.getFirst(result.getUnmappedSubjects()).getId());
     }
 
-    // ========== 随机对象 ==========
-
     private FmsReportListReqVO buildQueryReqVO() {
         return buildQueryReqVO("2026-08", "2026-08");
     }

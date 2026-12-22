@@ -103,8 +103,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         return knowledge;
     }
 
-    // ========== 创建 ==========
-
     @Test
     public void testCreateKnowledgeMy_fillsDefaults() {
         Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO(), OWNER_ID);
@@ -216,8 +214,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
                 KNOWLEDGE_SEARCH_CONFIG_INVALID, "重排候选数不能小于 topK");
     }
 
-    // ========== 更新 ==========
-
     @Test
     public void testUpdateKnowledgeMy_onlyOwner_keepsUserAndPublic() {
         AiKnowledgeDO knowledge = insertKnowledge(OWNER_ID, true, 0);
@@ -317,8 +313,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         verify(indexService, never()).rebuildKnowledgeKeywordIndexAsync(any());
     }
 
-    // ========== 保存为库配置 ==========
-
     @Test
     public void testUpdateKnowledgeSearchConfigMy_mergesFieldByField() {
         Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO().setRerankModelId(RERANK_MODEL_ID), OWNER_ID);
@@ -354,8 +348,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
                 KNOWLEDGE_SEARCH_CONFIG_INVALID, "重排候选数不能小于 topK");
     }
 
-    // ========== 删除 ==========
-
     @Test
     public void testDeleteKnowledgeMy_cascades() {
         AiKnowledgeDO knowledge = insertKnowledge(OWNER_ID, false, 0);
@@ -378,8 +370,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> knowledgeService.deleteKnowledgeMy(knowledge.getId(), OTHER_ID), KNOWLEDGE_NOT_OWNER);
         assertNotNull(knowledgeMapper.selectById(knowledge.getId()));
     }
-
-    // ========== 归属与公开 ==========
 
     @Test
     public void testValidateKnowledgeReadable() {
@@ -440,8 +430,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         knowledgeService.updateKnowledgePublicStatus(enabled.getId(), false);
         assertFalse(knowledgeMapper.selectById(enabled.getId()).getPublicStatus());
     }
-
-    // ========== 可用范围 ==========
 
     @Test
     public void testGetUsableKnowledgeList() {
@@ -504,8 +492,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         // 本人私有知识库仍可被本人的私有 Agent 绑定
         knowledgeService.validateKnowledgeListUsable(ImmutableList.of(mine.getId()), OWNER_ID);
     }
-
-    // ========== 分页 ==========
 
     @Test
     public void testGetKnowledgePage_filters() {

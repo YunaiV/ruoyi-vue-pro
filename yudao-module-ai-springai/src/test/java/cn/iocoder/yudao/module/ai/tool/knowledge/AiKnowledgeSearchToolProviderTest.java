@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.chunk.AiKnowledg
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchResponse;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
@@ -81,7 +82,7 @@ public class AiKnowledgeSearchToolProviderTest {
             }
 
             @Override
-            public void addWebPages(List<cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchResponse.WebPage> pages) {
+            public void addWebPages(List<AiWebSearchResponse.WebPage> pages) {
             }
         }).build();
     }
@@ -106,8 +107,6 @@ public class AiKnowledgeSearchToolProviderTest {
         assertEquals(1, callbacks.size());
         return callbacks.get(0);
     }
-
-    // ========== 注册 ==========
 
     @Test
     public void testRegister_requiresKnowledgeEnabledAndBound() {
@@ -143,8 +142,6 @@ public class AiKnowledgeSearchToolProviderTest {
         // 授权按会话用户计算
         verify(knowledgeService, atLeastOnce()).getUsableKnowledgeList(eq(ImmutableList.of(1L, 2L)), eq(USER_ID));
     }
-
-    // ========== 参数与范围 ==========
 
     @Test
     public void testCall_queryRequired() {
@@ -229,8 +226,6 @@ public class AiKnowledgeSearchToolProviderTest {
         assertEquals(5, captor.getAllValues().get(0).getSearchConfig().getTopK());
     }
 
-    // ========== 次数上限 ==========
-
     @Test
     public void testCall_maxThreeCallsPerReply() {
         mockSearch(1L, item(11L, 1L, "甲", 0.8));
@@ -245,8 +240,6 @@ public class AiKnowledgeSearchToolProviderTest {
         assertTrue(fourth.contains("已达上限（3 次）"));
         verify(searchService, times(6)).searchKnowledgeChunk(any()); // 前 3 次各检索 2 个库，第 4 次不检索
     }
-
-    // ========== 去重与引用 ==========
 
     @Test
     public void testCall_dedupByChunkAcrossCalls() {
@@ -306,8 +299,6 @@ public class AiKnowledgeSearchToolProviderTest {
         assertEquals("a\"<b>.pdf", collected.get(0).getDocumentName()); // 引用登记保留原始名称
     }
 
-    // ========== 截断 ==========
-
     @Test
     public void testCall_truncatesLongResultsWithNotice() {
         List<AiKnowledgeChunkSearchRespVO.Item> items = new ArrayList<>();
@@ -331,8 +322,6 @@ public class AiKnowledgeSearchToolProviderTest {
         assertTrue(result.contains("内容过长已截断"));
         assertTrue(result.length() < 7000);
     }
-
-    // ========== 失败与未命中 ==========
 
     @Test
     public void testCall_noHitReturnsExplicitText() {
@@ -361,8 +350,6 @@ public class AiKnowledgeSearchToolProviderTest {
         assertTrue(result.startsWith("知识库检索失败："));
         assertTrue(result.contains("不要编造"));
     }
-
-    // ========== 运行时授权 ==========
 
     @Test
     public void testCall_reauthorizedAtCallTime() {

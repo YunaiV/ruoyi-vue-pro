@@ -77,8 +77,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private MemberUserProducer memberUserProducer;
 
-    // ========== createUserIfAbsent、createUserForRegister ==========
-
     @Test
     public void testCreateUserIfAbsent_exists() {
         // mock 数据
@@ -164,8 +162,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         verify(memberUserProducer, never()).sendUserCreateMessage(any());
     }
 
-    // ========== updateUser（会员） ==========
-
     @Test
     public void testUpdateUser_app() {
         // mock 数据
@@ -200,8 +196,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         // 断言：用户没有被修改
         assertEquals("芋道", memberUserMapper.selectById(dbUser.getId()).getNickname());
     }
-
-    // ========== updateUserMobile ==========
 
     @Test
     public void testUpdateUserMobile_success() {
@@ -258,8 +252,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         assertEquals(MOBILE, memberUserMapper.selectById(dbUser.getId()).getMobile());
     }
 
-    // ========== updateUserPassword、resetUserPassword ==========
-
     @Test
     public void testUpdateUserPassword_success() {
         // mock 数据
@@ -312,8 +304,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(smsCodeApi);
     }
 
-    // ========== updateUser（管理员） ==========
-
     @Test
     public void testUpdateUser_admin_mobileUsed() {
         // mock 数据
@@ -329,8 +319,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         assertEquals(MOBILE, memberUserMapper.selectById(dbUser.getId()).getMobile());
         verifyNoInteractions(oauth2TokenApi);
     }
-
-    // ========== updateUserLevel、updateUserPoint ==========
 
     @Test
     public void testUpdateUserLevel_cancel() {
@@ -383,8 +371,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         assertFalse(success);
         assertEquals(100, memberUserMapper.selectById(dbUser.getId()).getPoint());
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetUserPage() {
@@ -462,8 +448,6 @@ public class MemberUserServiceImplTest extends BaseDbUnitTest {
         // 断言：编号为空时直接返回空列表
         assertTrue(users.isEmpty());
     }
-
-    // ========== 私有方法 ==========
 
     private MemberUserDO insertUser(String mobile, String nickname) {
         return insertUser(mobile, nickname, null);

@@ -6,3 +6,4 @@ DELETE FROM trade_brokerage_user;
 DELETE FROM trade_brokerage_record;
 DELETE FROM "trade_brokerage_withdraw";
 DELETE FROM trade_cart;
+DELETE FROM trade_delivery_express;

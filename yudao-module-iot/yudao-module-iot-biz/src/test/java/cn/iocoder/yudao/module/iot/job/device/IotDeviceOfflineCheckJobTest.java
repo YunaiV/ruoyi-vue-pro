@@ -148,8 +148,6 @@ public class IotDeviceOfflineCheckJobTest extends BaseMockitoUnitTest {
         verify(devicePropertyService, never()).getGatewayServerStartTime(any());
     }
 
-    // ========== 辅助方法 ==========
-
     private void mockTimeoutDevices(IotDeviceDO... devices) {
         Map<Long, LocalDateTime> timeoutDevices = new HashMap<>();
         for (IotDeviceDO device : devices) {

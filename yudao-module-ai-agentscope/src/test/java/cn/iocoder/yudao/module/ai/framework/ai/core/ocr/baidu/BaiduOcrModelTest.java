@@ -129,6 +129,7 @@ public class BaiduOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> new BaiduOcrModel(API_KEY_V3, server.baseUrl(), null,
                 Duration.ofSeconds(2), Duration.ofSeconds(5), clock).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("110", ex.getVendorCode());
         assertEquals("2233", ex.getRequestId());
@@ -147,6 +148,7 @@ public class BaiduOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> new BaiduOcrModel(API_KEY_V3, server.baseUrl(), null,
                 Duration.ofSeconds(2), Duration.ofSeconds(5), clock).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("IamAuthFailed", ex.getVendorCode());
         assertTrue(ex.getMessage().contains("HTTP 401"));
@@ -208,6 +210,7 @@ public class BaiduOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel().call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("111", ex.getVendorCode());
         // 断言
@@ -224,6 +227,7 @@ public class BaiduOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel().call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.RATE_LIMITED, ex.getType());
         assertEquals("18", ex.getVendorCode());
         assertEquals("12345", ex.getRequestId());
@@ -239,6 +243,7 @@ public class BaiduOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel().call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.INVALID_IMAGE, ex.getType());
     }
 
@@ -250,6 +255,7 @@ public class BaiduOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel().call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("invalid_client", ex.getVendorCode());
         assertTrue(ex.getMessage().contains("Client authentication failed"));
@@ -268,6 +274,7 @@ public class BaiduOcrModelTest {
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.TIMEOUT, ex.getType());
         assertNoSecret(ex);
         assertFalse(ex.getMessage().contains("token-secret-1"));
@@ -282,6 +289,7 @@ public class BaiduOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel().call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.UPSTREAM_ERROR, ex.getType());
         assertNoSecret(ex);
     }

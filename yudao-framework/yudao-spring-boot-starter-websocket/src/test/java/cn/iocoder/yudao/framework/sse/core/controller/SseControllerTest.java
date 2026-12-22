@@ -130,6 +130,7 @@ public class SseControllerTest {
         login(2L, 1, 100L);
         mockMvc.perform(post("/infra/sse/close").param("connectionId", connection.getConnectionId()))
                 .andExpect(jsonPath("$.code").value(403));
+
         // 调用，并断言：同租户、不同用户
         login(1L, 1, 101L);
         mockMvc.perform(post("/infra/sse/close").param("connectionId", connection.getConnectionId()))
@@ -159,6 +160,7 @@ public class SseControllerTest {
         // 准备参数
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/infra/sse/connect");
         request.setQueryString("token=secret&clientId=tab");
+
         // 调用，并断言：完整请求地址脱敏
         assertEquals("/infra/sse/connect?token=***&clientId=tab", SseController.maskToken(request));
     }

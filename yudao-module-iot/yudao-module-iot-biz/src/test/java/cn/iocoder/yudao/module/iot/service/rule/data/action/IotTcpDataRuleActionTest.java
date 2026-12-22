@@ -36,10 +36,9 @@ class IotTcpDataRuleActionTest {
         // 准备参数
         Integer expectedType = 2; // 数据接收类型枚举中 TCP 类型的值
 
-        // 调用方法
+        // 调用
         Integer actualType = tcpDataRuleAction.getType();
-
-        // 断言结果
+        // 断言：结果
         assertEquals(expectedType, actualType);
     }
 
@@ -69,6 +68,7 @@ class IotTcpDataRuleActionTest {
         // 调用方法 & 断言结果
         IotTcpDataRuleAction action = new IotTcpDataRuleAction();
 
+        // 调用，并断言异常
         // 测试验证逻辑（通常在 initProducer 方法中）
         assertThrows(IllegalArgumentException.class, () -> {
             if (config.getHost() == null || config.getHost().trim().isEmpty()) {
@@ -84,6 +84,7 @@ class IotTcpDataRuleActionTest {
         config.setHost("localhost");
         config.setPort(-1);
 
+        // 调用，并断言异常
         // 调用方法 & 断言结果
         assertThrows(IllegalArgumentException.class, () -> {
             if (config.getPort() == null || config.getPort() <= 0 || config.getPort() > 65535) {
@@ -97,10 +98,9 @@ class IotTcpDataRuleActionTest {
         // 准备参数
         IotTcpClient client = mock(IotTcpClient.class);
 
-        // 调用方法
+        // 调用
         tcpDataRuleAction.closeProducer(client);
-
-        // 断言结果
+        // 断言：结果
         verify(client, times(1)).close();
     }
 
@@ -149,10 +149,9 @@ class IotTcpDataRuleActionTest {
                 .params(MapUtil.of("temperature", 25.5))
                 .build();
 
-        // 调用方法
+        // 调用
         String json = JsonUtils.toJsonString(message);
-
-        // 断言结果
+        // 断言：结果
         assertNotNull(json);
         assertTrue(json.contains("\"deviceId\":123"));
         assertTrue(json.contains("\"method\":\"thing.property.report\""));

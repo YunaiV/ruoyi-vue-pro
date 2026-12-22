@@ -144,6 +144,7 @@ public class AiKeenableWebSearchClientTest {
         // 调用，并断言异常：不降级为匿名访问，不返回响应内容
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildClient("keen_bad").search(new AiWebSearchRequest().setQuery(QUERY)));
+        // 断言
         assertTrue(ex.getMessage().contains("status = 401"));
         assertFalse(ex.getMessage().contains("keen_bad"));
         // 断言
@@ -159,6 +160,7 @@ public class AiKeenableWebSearchClientTest {
         // 调用，并断言异常：不返回请求、响应内容
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildClient(null).search(new AiWebSearchRequest().setQuery(QUERY)));
+        // 断言
         assertTrue(ex.getMessage().contains("status = 429, rate limited"));
         assertFalse(ex.getMessage().contains(QUERY));
         assertFalse(ex.getMessage().contains("Rate limit exceeded"));
@@ -175,6 +177,7 @@ public class AiKeenableWebSearchClientTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> client.search(new AiWebSearchRequest().setQuery(QUERY)));
+        // 断言
         assertTrue(ex.getMessage().contains("timeout"));
         assertFalse(ex.getMessage().contains(QUERY));
     }
@@ -187,6 +190,7 @@ public class AiKeenableWebSearchClientTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildClient(null).search(new AiWebSearchRequest().setQuery(QUERY)));
+        // 断言
         assertTrue(ex.getMessage().contains("request failed"));
     }
 
@@ -218,6 +222,7 @@ public class AiKeenableWebSearchClientTest {
 
         // 调用，并断言异常：只返回该网页的 HTTP 状态码
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> buildClient(null).fetch(URL));
+        // 断言
         assertTrue(ex.getMessage().contains("page status = 404"));
         assertFalse(ex.getMessage().contains(URL));
     }
@@ -229,6 +234,7 @@ public class AiKeenableWebSearchClientTest {
 
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> buildClient(null).fetch(URL));
+        // 断言
         assertTrue(ex.getMessage().contains("invalid response"));
     }
 

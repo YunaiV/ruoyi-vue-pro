@@ -50,6 +50,7 @@ public class BpmTaskCandidateFormUserStrategyTest extends BaseMockitoUnitTest {
         // 调用，并断言
         assertEquals(Sets.newLinkedHashSet(1L), strategy.calculateUsersByActivity(null, null, "userId",
                 null, null, processVariables));
+
         // 调用，并断言：表单没有该字段、没有流程变量时，没有审批人
         assertTrue(CollUtil.isEmpty(strategy.calculateUsersByActivity(null, null, "deptId",
                 null, null, processVariables)));

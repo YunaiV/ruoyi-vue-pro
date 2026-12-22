@@ -79,7 +79,6 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> leaveService.createLeave(1L, reqVO));
-
         // 断言
         assertEquals(0, leaveMapper.selectCount());
     }
@@ -157,6 +156,7 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> leaveService.updateLeave(new BpmOALeaveUpdateReqVO()
                 .setId(leave.getId()).setReason("新的原因")), OA_LEAVE_UPDATE_NOT_ALLOWED);
+        // 断言
         assertEquals("原因", leaveMapper.selectById(leave.getId()).getReason());
         verifyNoInteractions(processInstanceApi);
     }
@@ -185,6 +185,7 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> leaveService.updateLeave(
                 new BpmOALeaveUpdateReqVO().setId(leave.getId())
                         .setStartTime(leave.getEndTime().plusDays(1))));
+        // 断言
         assertEquals(GlobalErrorCodeConstants.BAD_REQUEST.getCode(), ex.getCode());
         BpmOALeaveDO dbLeave = leaveMapper.selectById(leave.getId());
         assertEquals(leave.getStartTime(), dbLeave.getStartTime());

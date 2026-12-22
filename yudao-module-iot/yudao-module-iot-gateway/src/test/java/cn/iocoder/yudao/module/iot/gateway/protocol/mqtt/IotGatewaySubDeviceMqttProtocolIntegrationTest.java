@@ -59,11 +59,9 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
 
     private static Vertx vertx;
 
-    // ===================== 序列化器 =====================
-
     private static final IotMessageSerializer SERIALIZER = new IotJsonSerializer();
 
-    // ===================== 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String DEVICE_NAME = "chazuo-it";
@@ -81,8 +79,6 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
         }
     }
 
-    // ===================== 连接认证测试 =====================
-
     /**
      * 子设备认证测试：获取子设备 Token
      */
@@ -90,7 +86,7 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
     public void testAuth() throws Exception {
         // 1. 构建认证信息
         IotDeviceAuthReqDTO authInfo = IotDeviceAuthUtils.getAuthInfo(PRODUCT_KEY, DEVICE_NAME, DEVICE_SECRET);
-        log.info("[testAuth][认证信息: clientId={}, username={}, password={}]",
+        log.info("[testAuth][认证信息: clientId({}), username({}), password({})]",
                 authInfo.getClientId(), authInfo.getUsername(), authInfo.getPassword());
 
         // 2. 创建客户端并连接
@@ -98,13 +94,11 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
         try {
             client.connect(SERVER_PORT, SERVER_HOST)
                     .toCompletionStage().toCompletableFuture().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            log.info("[testAuth][连接成功，客户端 ID: {}]", client.clientId());
+            log.info("[testAuth][连接成功，客户端 ID({})]", client.clientId());
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 子设备属性上报测试 =====================
 
     /**
      * 子设备属性上报测试
@@ -133,13 +127,11 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
             // 3. 发布消息并等待响应
             String topic = String.format("/sys/%s/%s/thing/property/post", PRODUCT_KEY, DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testPropertyPost][响应消息: {}]", response);
+            log.info("[testPropertyPost][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 子设备事件上报测试 =====================
 
     /**
      * 子设备事件上报测试
@@ -172,13 +164,11 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
             // 3. 发布消息并等待响应
             String topic = String.format("/sys/%s/%s/thing/event/post", PRODUCT_KEY, DEVICE_NAME);
             IotDeviceMessage response = publishAndWaitReply(client, topic, request);
-            log.info("[testEventPost][响应消息: {}]", response);
+            log.info("[testEventPost][响应消息({})]", response);
         } finally {
             disconnect(client);
         }
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 创建 MQTT 客户端
@@ -234,7 +224,7 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
         // 1. 设置消息处理器，接收响应
         CompletableFuture<IotDeviceMessage> responseFuture = new CompletableFuture<>();
         client.publishHandler(message -> {
-            log.info("[publishAndWaitReply][收到响应: topic={}, payload={}]",
+            log.info("[publishAndWaitReply][收到响应: topic({}), payload({})]",
                     message.topicName(), message.payload().toString());
             IotDeviceMessage response = SERIALIZER.deserialize(message.payload().getBytes());
             responseFuture.complete(response);
@@ -242,7 +232,7 @@ public class IotGatewaySubDeviceMqttProtocolIntegrationTest {
 
         // 2. 序列化并发布消息
         byte[] payload = SERIALIZER.serialize(request);
-        log.info("[publishAndWaitReply][Serializer: {}, 发送消息: topic={}, payload={}]",
+        log.info("[publishAndWaitReply][Serializer({}), 发送消息: topic({}), payload({})]",
                 SERIALIZER.getType(), topic, new String(payload));
         client.publish(topic, Buffer.buffer(payload), MqttQoS.AT_LEAST_ONCE, false, false)
                 .toCompletionStage().toCompletableFuture().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);

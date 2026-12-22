@@ -125,8 +125,6 @@ public class PermissionServiceTest extends BaseDbUnitTest {
         }
     }
 
-    // ========== 角色-菜单的相关方法  ==========
-
     @Test
     public void testAssignRoleMenu() {
         // 准备参数
@@ -258,8 +256,6 @@ public class PermissionServiceTest extends BaseDbUnitTest {
         // 断言
         assertEquals(asSet(100L, 200L), roleIds);
     }
-
-    // ========== 用户-角色的相关方法  ==========
 
     @Test
     public void testAssignUserRole() {
@@ -413,8 +409,6 @@ public class PermissionServiceTest extends BaseDbUnitTest {
             assertPojoEquals(role01, result.get(0));
         }
     }
-
-    // ========== 用户-部门的相关方法  ==========
 
     @Test
     public void testAssignRoleDataScope() {

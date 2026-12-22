@@ -721,8 +721,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("140.00"), balance);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsLedgerListReqVO buildListReqVO() {
         FmsLedgerListReqVO reqVO = new FmsLedgerListReqVO();
         reqVO.setAccountSetId(1L);

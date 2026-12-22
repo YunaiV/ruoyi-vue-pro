@@ -594,6 +594,7 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertThrows(IllegalStateException.class,
                 () -> closingVoucherService.generateClosingVoucherList(reqVO, 10L));
+        // 断言
         assertEquals(0, closingVoucherMapper.selectListByClosingId(firstClosing.getId()).size());
         assertEquals(0, closingVoucherMapper.selectListByClosingId(secondClosing.getId()).size());
     }
@@ -614,8 +615,6 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> closingVoucherService.generateProfitLossVoucher(reqVO, 10L),
                 CLOSING_NOT_CURRENT_PERIOD);
     }
-
-    // ========== 随机对象 ==========
 
     private FmsClosingSchemeDO.SubjectRule buildSubjectRule(
             Long subjectId, String digest, Integer direction, String amountRatio) {

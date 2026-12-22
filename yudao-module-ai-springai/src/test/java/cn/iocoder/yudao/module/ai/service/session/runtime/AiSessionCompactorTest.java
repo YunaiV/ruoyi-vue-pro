@@ -603,11 +603,11 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         List<AiSessionMessageDO> covered = ImmutableList.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "一问"),
                 buildAskMessage(2L, "先确认", confirm));
 
+        // 调用
         compactor.compact(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID), new AiAgentDO().setId(1L), model, MESSAGE_ID,
                 buildView(covered, buildTurn(3L, "二问", "二答")),
                 new AiSessionCompactor.Plan().setCoveredMessages(covered).setCoveredThroughMessageId(2L),
                 AiSessionCompactionTriggerEnum.AUTO, () -> {}, () -> {});
-
         // 断言：摘要输入只有工具名与用户的决定，不带原始入参与执行结果（摘要正文会下发前端），也不断言工具已执行
         ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).stream(captor.capture());
@@ -694,8 +694,6 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         verify(sessionMessageService).createCompactSummaryMessage(eq(MESSAGE_ID), any(), any());
         verify(sessionMessageService, never()).getCompactSummaryMessageByRequestId(any(), any());
     }
-
-    // ========== 测试数据 ==========
 
     /**
      * 设置摘要输入上限：固定占用（系统指令、已有摘要、提示骨架）之外，留给待整理对话的字符数为 chars

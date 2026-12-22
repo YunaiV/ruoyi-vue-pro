@@ -61,8 +61,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private FileApi fileApi;
 
-    // ========== recognizeAsr ==========
-
     @Test
     public void testRecognizeAsr_success() {
         // mock 方法：按预签名地址下载，识别出文字
@@ -186,8 +184,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(fileApi, asrMapper);
     }
 
-    // ========== getAsrMyPage、getAsrMy ==========
-
     @Test
     public void testGetAsrMyPage() {
         // mock 方法
@@ -227,8 +223,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> asrService.getAsrMy(ASR_ID, USER_ID), ASR_NOT_EXISTS);
     }
 
-    // ========== deleteAsrMy ==========
-
     @Test
     public void testDeleteAsrMy_success() {
         // mock 数据
@@ -250,8 +244,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(asrMapper, never()).deleteById(ASR_ID);
     }
-
-    // ========== 语音识别管理 ==========
 
     @Test
     public void testGetAsrPage() {
@@ -295,8 +287,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(asrMapper, never()).deleteById(ASR_ID);
     }
-
-    // ========== 工具方法 ==========
 
     /**
      * 调用识别：文件服务返回预签名地址，按预签名地址下载出音频

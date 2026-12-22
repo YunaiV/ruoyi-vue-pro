@@ -33,7 +33,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -87,8 +93,6 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
     public void tearDown() {
         deploymentIds.forEach(id -> repositoryService.deleteDeployment(id, true));
     }
-
-    // ========== getApprovalDetail ==========
 
     @Test
     public void testGetApprovalDetail_running() {
@@ -249,7 +253,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 new BpmApprovalDetailReqVO().setProcessDefinitionId("not-exists")), PROCESS_DEFINITION_NOT_EXISTS);
     }
 
-    // ========== getApprovalDetail 表单字段权限 ==========
+    // getApprovalDetail 表单字段权限
 
     @Test // 发起人从“我的流程”进入，待办属于其他审批人：使用发起人节点的权限，可编辑降级为只读
     public void testGetApprovalDetail_formFieldsPermission_startUserWithoutTodo() {
@@ -329,7 +333,8 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         BpmApprovalDetailRespVO otherRespVO = processInstanceQueryService.getApprovalDetail(2L,
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId));
         assertEquals(Map.of("a", "1", "b", "1", "c", "3"), otherRespVO.getFormFieldsPermission());
-        // 调用 + 断言：没有参与的用户 3 不传 taskId，不返回权限
+
+        // 调用，并断言：没有参与的用户 3 不传 taskId，不返回权限
         assertNull(processInstanceQueryService.getApprovalDetail(3L,
                 new BpmApprovalDetailReqVO().setProcessInstanceId(processInstanceId)).getFormFieldsPermission());
     }
@@ -365,8 +370,6 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         assertNull(respVO.getTodoTask());
         assertEquals(Map.of("a", "2", "b", "3", "c", "1"), respVO.getFormFieldsPermission());
     }
-
-    // ========== getProcessInstanceBpmnModelView ==========
 
     @Test
     public void testGetProcessInstanceBpmnModelView_running() {
@@ -416,8 +419,6 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         assertNull(processInstanceQueryService.getProcessInstanceBpmnModelView("not-exists"));
     }
 
-    // ========== getProcessInstancePage ==========
-
     @Test
     public void testGetProcessInstancePage() {
         // 准备参数：用户 1 发起并审批通过；用户 2 发起且审批中，表单 day = 3
@@ -448,7 +449,8 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         reqVO = new BpmProcessInstancePageReqVO();
         reqVO.setFormFieldsParams("{\"day\": 3, \"reason\": \"\"}");
         assertPageIds(List.of(runningId), processInstanceQueryService.getProcessInstancePage(null, reqVO));
-        // 调用 + 断言：分类不匹配时返回空
+
+        // 调用，并断言：分类不匹配时返回空
         reqVO = new BpmProcessInstancePageReqVO();
         reqVO.setCategory("not-exists");
         PageResult<HistoricProcessInstance> pageResult = processInstanceQueryService.getProcessInstancePage(null, reqVO);
@@ -501,14 +503,13 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 调用 + 断言：空条件，不进行筛选
         assertEquals(Set.of(id1, id2, id3, id4, id5, id6), getPageIds("{\"amount\": {\"op\": \"numberRange\", \"value\": [null, null]},"
                 + " \"applyDate\": {\"op\": \"dateRange\", \"value\": null}, \"reason\": {\"op\": \"like\", \"value\": \"\"}, \"day\": null}"));
-        // 调用 + 断言：不支持的查询方式、日期格式
+
+        // 调用，并断言：不支持的查询方式、日期格式
         assertEquals(BAD_REQUEST.getCode(), assertThrows(ServiceException.class,
                 () -> getPage("{\"amount\": {\"op\": \"gt\", \"value\": 1}}", 1, 10)).getCode());
         assertEquals(BAD_REQUEST.getCode(), assertThrows(ServiceException.class,
                 () -> getPage("{\"applyDate\": {\"op\": \"dateRange\", \"value\": [\"2026-01-01 00:00:00\", null]}}", 1, 10)).getCode());
     }
-
-    // ========== getNextApprovalNodeList ==========
 
     @Test
     public void testGetNextApprovalNodeList() {
@@ -526,14 +527,12 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         assertEquals(List.of(1L), nodes.get(0).getCandidateUserIds());
         assertEquals("用户1", nodes.get(0).getCandidateUsers().get(0).getNickname());
 
-        // 调用 + 断言：task2 的下一个节点为结束节点，无需审批
+        // 调用，并断言：task2 的下一个节点为结束节点，无需审批
         approveRunningTask(processInstanceId);
         Task task2 = getRunningTask(processInstanceId);
         assertTrue(processInstanceQueryService.getNextApprovalNodeList(1L,
                 new BpmApprovalDetailReqVO().setTaskId(task2.getId())).isEmpty());
     }
-
-    // ========== 私有方法 ==========
 
     private void deploy(String resource) {
         Deployment deployment = repositoryService.createDeployment().addClasspathResource(resource).deploy();

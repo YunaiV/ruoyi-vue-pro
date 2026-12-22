@@ -39,7 +39,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         IotSceneRuleTriggerTypeEnum result = matcher.getSupportedTriggerType();
-
         // 断言
         assertEquals(IotSceneRuleTriggerTypeEnum.DEVICE_SERVICE_INVOKE, result);
     }
@@ -51,7 +50,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         int result = matcher.getPriority();
-
         // 断言
         assertEquals(40, result);
     }
@@ -63,7 +61,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.isEnabled();
-
         // 断言
         assertTrue(result);
     }
@@ -83,7 +80,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -105,7 +101,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -126,7 +121,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -147,7 +141,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -170,7 +163,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -192,7 +184,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -209,7 +200,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -226,7 +216,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -245,7 +234,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -264,7 +252,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, null);
-
         // 断言
         assertFalse(result);
     }
@@ -286,7 +273,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -304,7 +290,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -322,7 +307,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -349,7 +333,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -370,15 +353,12 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         // 根据实际实现，这里可能需要调整期望结果
         // 如果实现是大小写敏感的，则应该为 false
         assertFalse(result);
     }
 
-
-    // ========== 参数条件匹配测试 ==========
 
     /**
      * 测试无参数条件时的匹配逻辑 - 只要标识符匹配就返回 true
@@ -404,7 +384,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -433,7 +412,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -462,7 +440,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -491,7 +468,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -518,7 +494,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -547,7 +522,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -576,7 +550,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言：只有 operator 没有 value 时，不触发参数条件匹配，标识符匹配即成功
         assertTrue(result);
     }
@@ -605,7 +578,6 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言：只有 value 没有 operator 时，不触发参数条件匹配，标识符匹配即成功
         assertTrue(result);
     }
@@ -634,12 +606,9 @@ public class IotDeviceServiceInvokeTriggerMatcherTest extends IotBaseConditionMa
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 创建服务调用消息

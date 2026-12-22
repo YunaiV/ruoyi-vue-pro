@@ -8,7 +8,14 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicConcatReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicExtendReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicGenerateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicLyricRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicPublicPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUpdateMyReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUpdateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUploadReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.music.AiMusicDO;
@@ -91,8 +98,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
 
     @Mock
     private SunoApi sunoApi;
-
-    // ========== generateMusic ==========
 
     @Test
     public void testGenerateMusic_inspiration() {
@@ -202,8 +207,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         AiMusicDO update = captureUpdateByIdAndStatus(MUSIC_ID, AiMusicStatusEnum.PENDING.getStatus());
         assertEquals("中转服务请求失败，请稍后重试", update.getErrorMessage());
     }
-
-    // ========== extendMusic、concatMusic ==========
 
     @Test
     public void testExtendMusic_success() {
@@ -352,8 +355,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("当前中转不支持该接口（HTTP 404）：/suno/submit/concat", update.getErrorMessage());
     }
 
-    // ========== uploadMusic ==========
-
     @Test
     public void testUploadMusic_success() {
         // mock 方法：下载、交给中转的都是文件服务的预签名地址
@@ -420,8 +421,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         verify(musicMapper, never()).insert(any(AiMusicDO.class));
         verify(sunoApi, never()).uploadAudioUrl(any());
     }
-
-    // ========== 可见性、修改、删除、播放 ==========
 
     @Test
     public void testGetMusicDetail_owner() {
@@ -618,8 +617,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(musicMapper, never()).updatePlayCountIncrById(any());
     }
-
-    // ========== 同步：查询、拆分 ==========
 
     @Test
     public void testFetchMusic_split() {
@@ -939,8 +936,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         verify(musicService).timeoutMusic();
     }
 
-    // ========== 同步：转存、超时 ==========
-
     @Test
     public void testTransferMusic_partialFail() {
         // mock 数据：第 1 首下载失败，第 2 首成功
@@ -1025,8 +1020,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
         verify(musicMapper).selectListByStatusAndCreateTimeLt(any(), timeCaptor.capture());
         assertTrue(timeCaptor.getValue().isBefore(LocalDateTime.now().minusMinutes(AiMusicServiceImpl.TIMEOUT_MINUTES - 1)));
     }
-
-    // ========== 工具方法 ==========
 
     @Test
     public void testParseProgress() {
@@ -1142,8 +1135,6 @@ public class AiMusicServiceImplTest extends BaseMockitoUnitTest {
                 "https://cdn.example.com/" + id + ".png", "https://cdn.example.com/" + id + "-large.png",
                 "", "chirp-v4", new SunoApi.Metadata("pop", "[Verse]", 176.5, errorNode));
     }
-
-    // ========== 实际数据库 ==========
 
     /**
      * 在 H2 中验证 Mapper 的查询条件与条件更新：公开市场过滤、本人分页、按「未拆分」防重复拆分、转存时显式置空封面、播放次数自增、超时只处理未结束的

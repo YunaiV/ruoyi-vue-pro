@@ -73,6 +73,7 @@ public class TongYiTranscriptionModelTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel("qwen3-asr-flash").transcribe(prompt(SpeechMockServer.wav(64))));
+        // 断言
         assertTrue(ex.getMessage().contains("HTTP 400"), ex.getMessage());
         assertTrue(ex.getMessage().contains("InvalidParameter The audio is too long"), ex.getMessage());
     }
