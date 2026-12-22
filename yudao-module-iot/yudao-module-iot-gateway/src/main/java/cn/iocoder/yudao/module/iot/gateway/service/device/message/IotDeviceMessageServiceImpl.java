@@ -190,11 +190,11 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
     private void sendDeviceMessage(IotDeviceMessage message, IotDeviceRespDTO device, String serverId,
                                    IotProtocolTypeEnum protocol) {
         // 1.1 补全消息：接收时刻只取样一次，reportTime 与离线暂存的 spoolTime 一致；
-        //     spoolTime 只由离线暂存赋值，设备、脚本带上的一律清空
+        //     spoolTime 只由离线暂存赋值，topic 只由 biz 的「转发到 Topic」赋值，设备、脚本带上的一律清空
         long now = System.currentTimeMillis();
         message.setId(IotDeviceMessageUtils.generateMessageId()).setReportTime(LocalDateTimeUtil.of(now))
                 .setDeviceId(device.getId()).setTenantId(device.getTenantId()).setServerId(serverId)
-                .setSpoolTime(null);
+                .setSpoolTime(null).setTopic(null);
         // 1.2 特殊：如果设备没有指定 requestId，则使用 messageId
         if (StrUtil.isEmpty(message.getRequestId())) {
             message.setRequestId(message.getId());

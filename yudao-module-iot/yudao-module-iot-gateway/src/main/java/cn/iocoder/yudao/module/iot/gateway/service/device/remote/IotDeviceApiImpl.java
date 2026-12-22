@@ -12,6 +12,8 @@ import cn.iocoder.yudao.module.iot.core.biz.dto.IotModbusDeviceConfigRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigListReqDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaServerConfigRespDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductGetReqDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotSubDeviceRegisterFullReqDTO;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotDeviceRegisterReqDTO;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotDeviceRegisterRespDTO;
@@ -88,6 +90,11 @@ public class IotDeviceApiImpl implements IotDeviceCommonApi {
     @Override
     public CommonResult<IotDeviceRespDTO> getDevice(IotDeviceGetReqDTO getReqDTO) {
         return doPost("/rpc-api/iot/device/get", getReqDTO, new ParameterizedTypeReference<CommonResult<IotDeviceRespDTO>>() { });
+    }
+
+    @Override
+    public CommonResult<IotProductRespDTO> getProduct(IotProductGetReqDTO getReqDTO) {
+        return doPost("/rpc-api/iot/product/get", getReqDTO, new ParameterizedTypeReference<CommonResult<IotProductRespDTO>>() { });
     }
 
     @Override

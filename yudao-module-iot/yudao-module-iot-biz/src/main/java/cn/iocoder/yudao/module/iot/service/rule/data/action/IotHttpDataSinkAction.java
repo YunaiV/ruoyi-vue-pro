@@ -105,15 +105,16 @@ public class IotHttpDataSinkAction implements IotDataRuleAction {
             // 2. 发送请求
             responseEntity = restTemplate.exchange(url, method, requestEntity, String.class);
             if (responseEntity.getStatusCode().is2xxSuccessful()) {
-                log.info("[execute][message({}) config({}) url({}) method({}) requestEntity({}) 请求成功({})]",
-                        message, config, url, method, requestEntity, responseEntity);
+                log.info("[execute][messageId({}) dataSinkId({}) method({}) 请求成功，状态码({})]",
+                        message.getId(), dataSink.getId(), method, responseEntity.getStatusCode());
             } else {
-                log.error("[execute][message({}) config({}) url({}) method({}) requestEntity({}) 请求失败({})]",
-                        message, config, url, method, requestEntity, responseEntity);
+                log.error("[execute][messageId({}) dataSinkId({}) method({}) 请求失败，状态码({})]",
+                        message.getId(), dataSink.getId(), method, responseEntity.getStatusCode());
             }
         } catch (Exception e) {
-            log.error("[execute][message({}) config({}) url({}) method({}) requestEntity({}) 请求异常({})]",
-                    message, config, url, method, requestEntity, responseEntity, e);
+            // 异常信息可能包含 URL 中的凭据或响应内容，只记录异常类型
+            log.error("[execute][messageId({}) dataSinkId({}) method({}) 请求异常，异常类型({})]",
+                    message.getId(), dataSink.getId(), method, e.getClass().getName());
         }
     }
 

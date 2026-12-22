@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.iot.gateway.protocol.udp.handler.downstream;
 
+import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 import cn.iocoder.yudao.module.iot.gateway.protocol.udp.IotUdpProtocol;
 import cn.iocoder.yudao.module.iot.gateway.protocol.udp.handler.upstream.IotUdpUpstreamHandler;
@@ -51,7 +53,14 @@ public class IotUdpDownstreamHandler {
             // 2. 序列化消息
             byte[] serializedData = serializer.serialize(message);
 
-            // 3. 发送到设备
+            // 3.1 情况一：消息转发，不等待发送结果，避免阻塞其它下行消息
+            if (ObjUtil.equals(IotDeviceMessageMethodEnum.MESSAGE_FORWARD.getMethod(), message.getMethod())) {
+                sessionManager.sendToDeviceAsync(message.getDeviceId(), serializedData, socket)
+                        .onSuccess(v -> log.info("[handle][消息转发成功，设备编号({}) 消息编号({}) 数据长度({}) 字节]",
+                                message.getDeviceId(), message.getId(), serializedData.length));
+                return;
+            }
+            // 3.2 情况二：其它消息，发送到设备
             boolean success = sessionManager.sendToDevice(message.getDeviceId(), serializedData, socket);
             if (!success) {
                 throw new RuntimeException("下行消息发送失败");

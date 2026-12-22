@@ -43,7 +43,8 @@ public class IotMqttDataRuleAction extends
 
             // 2.1 检查连接状态，如果断开则踢出缓存并重新创建
             if (!mqttClient.isConnected()) {
-                log.warn("[execute][MQTT 连接已断开，重新创建客户端，服务器({})]", config.getUrl());
+                log.warn("[execute][messageId({}) topic({}) MQTT 连接已断开，重新创建客户端]",
+                        message.getId(), config.getTopic());
                 invalidateProducer(config); // 踢出旧的断连客户端，触发 closeProducer
                 mqttClient = getProducer(config); // 触发 initProducer 创建全新连接
             }
@@ -52,11 +53,11 @@ public class IotMqttDataRuleAction extends
             MqttMessage mqttMessage = new MqttMessage(JsonUtils.toJsonString(message).getBytes(StandardCharsets.UTF_8));
             mqttMessage.setQos(DEFAULT_QOS);
             mqttClient.publish(config.getTopic(), mqttMessage);
-            log.info("[execute][message({}) 发送成功，MQTT 服务器({}) topic({})]",
-                    message.getId(), config.getUrl(), config.getTopic());
+            log.info("[execute][messageId({}) topic({}) 发送成功]", message.getId(), config.getTopic());
         } catch (Exception e) {
-            log.error("[execute][message({}) 发送失败，MQTT 服务器({})]",
-                    message.getId(), config.getUrl(), e);
+            // 异常信息可能包含服务器地址中的凭据，只记录异常类型
+            log.error("[execute][messageId({}) topic({}) 发送失败，异常类型({})]",
+                    message.getId(), config.getTopic(), e.getClass().getName());
             throw e;
         }
     }
@@ -70,8 +71,8 @@ public class IotMqttDataRuleAction extends
 
         // 2. 连接到 MQTT Broker
         mqttClient.connect(buildConnectOptions(config));
-        log.info("[initProducer][MQTT 客户端创建并连接成功，服务器({})，clientId({})]",
-                config.getUrl(), clientId);
+        log.info("[initProducer][MQTT 客户端创建并连接成功，topic({}) clientId({})]",
+                config.getTopic(), clientId);
         return mqttClient;
     }
 

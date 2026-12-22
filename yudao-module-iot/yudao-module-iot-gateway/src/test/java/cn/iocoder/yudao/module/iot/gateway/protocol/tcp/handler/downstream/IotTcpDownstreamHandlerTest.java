@@ -71,6 +71,47 @@ public class IotTcpDownstreamHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testHandle_messageForward() {
+        // mock 方法：普通连接，序列化 + 帧编码成功
+        registerConnection(false);
+        IotDeviceMessage message = buildMessageForwardMessage();
+        when(serializer.serialize(message)).thenReturn(BYTES);
+        when(codec.encode(BYTES)).thenReturn(Buffer.buffer(FRAME));
+
+        // 调用
+        downstreamHandler.handle(message);
+        // 断言：写出 codec 加帧后的数据
+        ArgumentCaptor<Buffer> dataCaptor = ArgumentCaptor.forClass(Buffer.class);
+        verify(socket).write(dataCaptor.capture());
+        assertArrayEquals(FRAME, dataCaptor.getValue().getBytes());
+    }
+
+    @Test
+    public void testHandle_messageForward_rawConnection() {
+        // mock 方法：透传连接
+        registerConnection(true);
+
+        // 调用
+        downstreamHandler.handle(buildMessageForwardMessage());
+        // 断言：忽略，不序列化也不写出
+        verifyNoInteractions(serializer, codec);
+        verify(socket, never()).write(any(Buffer.class));
+    }
+
+    @Test
+    public void testHandle_messageForward_writeQueueFull() {
+        // mock 方法：普通连接，发送缓冲已满
+        registerConnection(false);
+        when(socket.writeQueueFull()).thenReturn(true);
+
+        // 调用
+        downstreamHandler.handle(buildMessageForwardMessage());
+        // 断言：丢弃，不序列化也不写出
+        verifyNoInteractions(serializer, codec);
+        verify(socket, never()).write(any(Buffer.class));
+    }
+
+    @Test
     public void testHandle_notPropertySet() {
         // mock 方法：普通连接
         registerConnection(false);
@@ -188,6 +229,11 @@ public class IotTcpDownstreamHandlerTest extends BaseMockitoUnitTest {
     private static IotDeviceMessage buildPropertySetMessage() {
         return new IotDeviceMessage().setId("m1").setDeviceId(DEVICE_ID)
                 .setMethod(IotDeviceMessageMethodEnum.PROPERTY_SET.getMethod());
+    }
+
+    private static IotDeviceMessage buildMessageForwardMessage() {
+        return new IotDeviceMessage().setId("m1").setDeviceId(DEVICE_ID)
+                .setMethod(IotDeviceMessageMethodEnum.MESSAGE_FORWARD.getMethod());
     }
 
     private static void assertFailed(Future<Void> future, ErrorCode errorCode) {

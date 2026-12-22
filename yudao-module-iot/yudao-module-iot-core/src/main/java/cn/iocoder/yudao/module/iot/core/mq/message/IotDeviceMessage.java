@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.enums.device.IotDeviceStateEnum;
 import cn.iocoder.yudao.module.iot.core.topic.state.IotDeviceStateUpdateReqDTO;
 import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -32,6 +33,11 @@ public class IotDeviceMessage {
      * 其中，%s 就是该"server"(protocol) 的标识
      */
     public static final String MESSAGE_BUS_GATEWAY_DEVICE_MESSAGE_TOPIC = MESSAGE_BUS_DEVICE_MESSAGE_TOPIC + "_%s";
+
+    /**
+     * 【消息总线】「转发到 Topic」的消息 Topic，由 iot-biz 发给 iot-gateway 的内置 MQTT、EMQX 协议进行消费
+     */
+    public static final String MESSAGE_BUS_TOPIC_FORWARD_TOPIC = "iot_topic_forward";
 
     /**
      * 消息编号
@@ -112,6 +118,17 @@ public class IotDeviceMessage {
      * 只由网关可信赋值：设备、数据解析脚本带上的一律清空；批量上报（pack）拆出的子消息，沿用 pack 的值
      */
     private Long spoolTime;
+
+    // ========== MQTT 专属字段 ==========
+
+    /**
+     * 公共 Topic，格式见 {@link IotDeviceMessageUtils#buildBroadcastTopic(Long, String)}
+     *
+     * 只用于数据流转「转发到 Topic」：由 biz 赋值，网关的内置 MQTT、EMQX 协议推送给订阅该 Topic 的设备，推送的内容不带该字段；
+     * 设备、数据解析脚本带上的，网关一律清空
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL) // 为空时不输出，保持其它消息的 JSON 不变
+    private String topic;
 
     // ========== 基础方法：只传递"serialize（序列化）相关字段" ==========
 

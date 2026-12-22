@@ -26,7 +26,10 @@ public enum IotDataSinkTypeEnum implements ArrayValuable<Integer> {
 
     ROCKETMQ(30, "RocketMQ"),
     RABBITMQ(31, "RabbitMQ"),
-    KAFKA(32, "Kafka");
+    KAFKA(32, "Kafka"),
+
+    DEVICE(40, "转发到设备"),
+    TOPIC(41, "转发到 Topic");
 
     /**
      * 类型

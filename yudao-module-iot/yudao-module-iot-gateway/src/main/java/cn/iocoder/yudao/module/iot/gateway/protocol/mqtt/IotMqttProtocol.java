@@ -13,12 +13,14 @@ import cn.iocoder.yudao.module.iot.gateway.config.IotGatewayProperties.ProtocolP
 import cn.iocoder.yudao.module.iot.gateway.protocol.IotProtocol;
 import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.handler.downstream.IotMqttDownstreamHandler;
 import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.handler.downstream.IotMqttDownstreamSubscriber;
+import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.handler.downstream.IotMqttTopicForwardSubscriber;
 import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.handler.upstream.IotMqttAuthHandler;
 import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.handler.upstream.IotMqttRegisterHandler;
+import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.handler.upstream.IotMqttSubscribeHandler;
 import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.handler.upstream.IotMqttUpstreamHandler;
 import cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.manager.IotMqttConnectionManager;
+import cn.iocoder.yudao.module.iot.gateway.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.gateway.service.device.message.IotDeviceMessageService;
-import cn.iocoder.yudao.module.iot.gateway.util.IotMqttTopicUtils;
 import cn.iocoder.yudao.module.iot.gateway.util.IotWorkerTaskQueue;
 import io.netty.handler.codec.mqtt.MqttConnectReturnCode;
 import io.netty.handler.codec.mqtt.MqttQoS;
@@ -27,13 +29,9 @@ import io.vertx.core.net.PemKeyCertOptions;
 import io.vertx.mqtt.MqttEndpoint;
 import io.vertx.mqtt.MqttServer;
 import io.vertx.mqtt.MqttServerOptions;
-import io.vertx.mqtt.MqttTopicSubscription;
 import io.vertx.mqtt.messages.MqttPublishMessage;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * IoT 网关 MQTT 协议：接收设备上行消息
@@ -84,12 +82,17 @@ public class IotMqttProtocol implements IotProtocol {
      * 下行消息订阅者
      */
     private IotMqttDownstreamSubscriber downstreamSubscriber;
+    /**
+     * 「转发到 Topic」消息订阅者
+     */
+    private IotMqttTopicForwardSubscriber topicForwardSubscriber;
 
     private final IotDeviceMessageService deviceMessageService;
 
     private final IotMqttAuthHandler authHandler;
     private final IotMqttRegisterHandler registerHandler;
     private final IotMqttUpstreamHandler upstreamHandler;
+    private final IotMqttSubscribeHandler subscribeHandler;
 
     public IotMqttProtocol(ProtocolProperties properties) {
         IotMqttConfig mqttConfig = properties.getMqtt();
@@ -106,6 +109,7 @@ public class IotMqttProtocol implements IotProtocol {
         this.authHandler = new IotMqttAuthHandler(connectionManager, deviceMessageService, deviceApi, serverId);
         this.registerHandler = new IotMqttRegisterHandler(connectionManager, deviceMessageService);
         this.upstreamHandler = new IotMqttUpstreamHandler(connectionManager, deviceMessageService, serverId);
+        this.subscribeHandler = new IotMqttSubscribeHandler(connectionManager, SpringUtil.getBean(IotDeviceService.class));
     }
 
     @Override
@@ -153,11 +157,14 @@ public class IotMqttProtocol implements IotProtocol {
             log.info("[start][IoT MQTT 协议({}) 启动成功，端口({})，serverId({})]",
                     getId(), properties.getPort(), serverId);
 
-            // 2. 启动下行消息订阅者
+            // 2.1 启动下行消息订阅者
             IotMessageBus messageBus = SpringUtil.getBean(IotMessageBus.class);
             IotMqttDownstreamHandler downstreamHandler = new IotMqttDownstreamHandler(deviceMessageService, connectionManager);
             this.downstreamSubscriber = new IotMqttDownstreamSubscriber(this, downstreamHandler, messageBus);
             this.downstreamSubscriber.start();
+            // 2.2 启动「转发到 Topic」消息订阅者
+            this.topicForwardSubscriber = new IotMqttTopicForwardSubscriber(serverId, connectionManager, messageBus);
+            this.topicForwardSubscriber.start();
         } catch (Exception e) {
             log.error("[start][IoT MQTT 协议({}) 启动失败]", getId(), e);
             stop0();
@@ -177,7 +184,16 @@ public class IotMqttProtocol implements IotProtocol {
      * 停止协议服务：{@link #stop()} 和启动失败的回滚共用，日志前缀统一写 [stop]
      */
     private void stop0() {
-        // 1. 停止下行消息订阅者
+        // 1.1 停止「转发到 Topic」消息订阅者
+        if (topicForwardSubscriber != null) {
+            try {
+                topicForwardSubscriber.stop();
+            } catch (Exception e) {
+                log.error("[stop0][IoT MQTT 协议({}) 转发到 Topic 消息订阅者停止失败]", getId(), e);
+            }
+            topicForwardSubscriber = null;
+        }
+        // 1.2 停止下行消息订阅者
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
@@ -257,28 +273,9 @@ public class IotMqttProtocol implements IotProtocol {
         endpoint.publishReleaseHandler(endpoint::publishComplete);
 
         // 4.1 设置订阅处理器（带 ACL 校验）
-        endpoint.subscribeHandler(subscribe -> {
-            IotMqttConnectionManager.ConnectionInfo connectionInfo = connectionManager.getConnectionInfo(endpoint);
-            List<MqttQoS> grantedQoSLevels = new ArrayList<>();
-            for (MqttTopicSubscription sub : subscribe.topicSubscriptions()) {
-                String topicName = sub.topicName();
-                // 校验主题是否属于当前设备
-                if (connectionInfo != null && IotMqttTopicUtils.isTopicSubscribeAllowed(
-                        topicName, connectionInfo.getProductKey(), connectionInfo.getDeviceName())) {
-                    grantedQoSLevels.add(sub.qualityOfService());
-                    log.debug("[handleEndpoint][订阅成功，客户端 ID({})，主题({})]", clientId, topicName);
-                } else {
-                    log.warn("[handleEndpoint][订阅被拒绝，客户端 ID({})，主题({})]", clientId, topicName);
-                    grantedQoSLevels.add(MqttQoS.FAILURE);
-                }
-            }
-            endpoint.subscribeAcknowledge(subscribe.messageId(), grantedQoSLevels);
-        });
+        endpoint.subscribeHandler(message -> subscribeHandler.handleSubscribe(endpoint, queue, message));
         // 4.2 设置取消订阅处理器
-        endpoint.unsubscribeHandler(unsubscribe -> {
-            log.debug("[handleEndpoint][设备取消订阅，客户端 ID({})，主题({})]", clientId, unsubscribe.topics());
-            endpoint.unsubscribeAcknowledge(unsubscribe.messageId());
-        });
+        endpoint.unsubscribeHandler(message -> subscribeHandler.handleUnsubscribe(endpoint, queue, message));
 
         // 5. 接受连接
         endpoint.accept(false);

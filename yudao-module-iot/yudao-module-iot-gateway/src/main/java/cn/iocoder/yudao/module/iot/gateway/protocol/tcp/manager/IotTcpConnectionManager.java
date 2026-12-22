@@ -111,6 +111,17 @@ public class IotTcpConnectionManager {
     }
 
     /**
+     * 判断设备连接的发送缓冲是否已满：设备接收慢时，待发送的数据会一直占用网关内存
+     *
+     * @param deviceId 设备 ID
+     * @return 是否已满；设备未连接时，返回 false
+     */
+    public boolean isWriteQueueFull(Long deviceId) {
+        NetSocket socket = deviceSocketMap.get(deviceId);
+        return socket != null && socket.writeQueueFull();
+    }
+
+    /**
      * 发送消息到设备
      */
     public boolean sendToDevice(Long deviceId, byte[] data) {

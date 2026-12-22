@@ -13,6 +13,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import java.net.InetSocketAddress;
+import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVICE_OFFLINE_OR_WRITE_FAILED;
 import static org.junit.jupiter.api.Assertions.*;
@@ -125,9 +126,59 @@ public class IotUdpSessionManagerTest extends BaseMockitoUnitTest {
         verify(socket).send(any(Buffer.class), eq(ADDRESS.getPort()), eq(ADDRESS.getHostString()), any());
     }
 
+    @Test
+    public void testRefreshSession_exists() {
+        // mock 方法：会话存在
+        registerSession();
+        InetSocketAddress newAddress = new InetSocketAddress("127.0.0.1", 18094);
+
+        // 调用：设备地址变化
+        sessionManager.refreshSession(DEVICE_ID, buildSessionInfo(DEVICE_ID, newAddress));
+        // 断言
+        assertEquals(newAddress, sessionManager.getSession(DEVICE_ID).getAddress());
+    }
+
+    @Test
+    public void testRefreshSession_notExists() {
+        // 调用：会话不存在（或已过期）
+        sessionManager.refreshSession(DEVICE_ID, buildSessionInfo(DEVICE_ID, ADDRESS));
+        // 断言：重新注册
+        assertEquals(ADDRESS, sessionManager.getSession(DEVICE_ID).getAddress());
+    }
+
+    @Test
+    public void testRefreshSession_maxSessions() {
+        // 准备参数：最多 0 个会话
+        IotUdpSessionManager fullSessionManager = new IotUdpSessionManager(0, 60000L);
+
+        // 调用，并断言：不抛出异常，不影响设备上报
+        assertDoesNotThrow(() -> fullSessionManager.refreshSession(DEVICE_ID, buildSessionInfo(DEVICE_ID, ADDRESS)));
+        assertNull(fullSessionManager.getSession(DEVICE_ID));
+    }
+
+    @Test
+    public void testGetSession_notRefreshExpireTime() throws InterruptedException {
+        // 准备参数：会话 200 毫秒过期
+        IotUdpSessionManager shortSessionManager = new IotUdpSessionManager(10, 200L);
+        shortSessionManager.registerSession(DEVICE_ID, buildSessionInfo(DEVICE_ID, ADDRESS));
+
+        // 调用：期间一直读取会话（例如下发消息）
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(400);
+        while (System.nanoTime() < deadline) {
+            shortSessionManager.getSession(DEVICE_ID);
+            Thread.sleep(20);
+        }
+        // 断言：读取不刷新过期时间
+        assertNull(shortSessionManager.getSession(DEVICE_ID));
+    }
+
     private void registerSession() {
-        sessionManager.registerSession(DEVICE_ID, new IotUdpSessionManager.SessionInfo()
-                .setDeviceId(DEVICE_ID).setProductKey("pk").setDeviceName("dn").setAddress(ADDRESS));
+        sessionManager.registerSession(DEVICE_ID, buildSessionInfo(DEVICE_ID, ADDRESS));
+    }
+
+    private static IotUdpSessionManager.SessionInfo buildSessionInfo(Long deviceId, InetSocketAddress address) {
+        return new IotUdpSessionManager.SessionInfo()
+                .setDeviceId(deviceId).setProductKey("pk").setDeviceName("dn").setAddress(address);
     }
 
     private static void assertFailed(Future<Void> future, ErrorCode errorCode) {

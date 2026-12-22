@@ -43,9 +43,9 @@ public abstract class IotDataRuleCacheableAction<Config, Producer> implements Io
                 Producer producer = notification.getValue();
                 try {
                     closeProducer(producer);
-                    log.info("[PRODUCER_CACHE][配置({}) 对应的 producer 已关闭]", notification.getKey());
+                    log.info("[PRODUCER_CACHE][type({}) 对应的 producer 已关闭]", getType());
                 } catch (Exception e) {
-                    log.error("[PRODUCER_CACHE][配置({}) 对应的 producer 关闭失败]", notification.getKey(), e);
+                    log.error("[PRODUCER_CACHE][type({}) 对应的 producer 关闭失败]", getType(), e);
                 }
             })
             .build(new CacheLoader<Config, Producer>() {
@@ -54,10 +54,12 @@ public abstract class IotDataRuleCacheableAction<Config, Producer> implements Io
                 public Producer load(Config config) throws Exception {
                     try {
                         Producer producer = initProducer(config);
-                        log.info("[PRODUCER_CACHE][配置({}) 对应的 producer 已创建并启动]", config);
+                        log.info("[PRODUCER_CACHE][type({}) 对应的 producer 已创建并启动]", getType());
                         return producer;
                     } catch (Exception e) {
-                        log.error("[PRODUCER_CACHE][配置({}) 对应的 producer 创建启动失败]", config, e);
+                        // 异常信息可能包含连接地址中的凭据，只记录异常类型
+                        log.error("[PRODUCER_CACHE][type({}) 对应的 producer 创建启动失败，异常类型({})]",
+                                getType(), e.getClass().getName());
                         throw e; // 抛出异常，触发缓存加载失败机制
                     }
                 }
@@ -109,7 +111,9 @@ public abstract class IotDataRuleCacheableAction<Config, Producer> implements Io
         try {
             execute(message, (Config) dataSink.getConfig());
         } catch (Exception e) {
-            log.error("[execute][桥梁配置 config({}) 对应的 message({}) 发送异常]", dataSink.getConfig(), message, e);
+            // 异常信息可能包含连接地址中的凭据或消息内容，只记录异常类型
+            log.error("[execute][messageId({}) dataSinkId({}) type({}) 发送异常，异常类型({})]",
+                    message.getId(), dataSink.getId(), getType(), e.getClass().getName());
         }
     }
 

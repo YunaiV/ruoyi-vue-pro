@@ -85,12 +85,13 @@ public class IotWebSocketClient {
             boolean await = connectLatch.await(connectTimeoutMs, TimeUnit.MILLISECONDS);
             if (!await || !connectSuccess.get()) {
                 close();
-                throw new Exception("WebSocket 连接超时或失败，服务器地址: " + serverUrl);
+                throw new Exception("WebSocket 连接超时或失败");
             }
-            log.info("[connect][WebSocket 客户端连接成功，服务器地址({})]", serverUrl);
+            log.info("[connect][WebSocket 客户端连接成功]");
         } catch (Exception e) {
             close();
-            log.error("[connect][WebSocket 客户端连接失败，服务器地址({})]", serverUrl, e);
+            // 异常信息可能包含服务器地址中的凭据，只记录异常类型
+            log.error("[connect][WebSocket 客户端连接失败，异常类型({})]", e.getClass().getName());
             throw e;
         }
     }
@@ -145,7 +146,7 @@ public class IotWebSocketClient {
                 okHttpClient = null;
             }
             connected.set(false);
-            log.info("[close][WebSocket 客户端连接已关闭，服务器地址({})]", serverUrl);
+            log.info("[close][WebSocket 客户端连接已关闭]");
         } catch (Exception e) {
             log.error("[close][关闭 WebSocket 客户端连接异常]", e);
         }
@@ -188,24 +189,24 @@ public class IotWebSocketClient {
             connected.set(true);
             connectSuccess.set(true);
             connectLatch.countDown();
-            log.info("[onOpen][WebSocket 连接已打开，服务器: {}]", serverUrl);
+            log.info("[onOpen][WebSocket 连接已打开]");
         }
 
         @Override
         public void onMessage(WebSocket webSocket, String text) {
-            log.debug("[onMessage][收到消息: {}]", text);
+            log.debug("[onMessage][收到消息，消息长度({})]", text.length());
         }
 
         @Override
         public void onClosing(WebSocket webSocket, int code, String reason) {
             connected.set(false);
-            log.info("[onClosing][WebSocket 正在关闭，code: {}, reason: {}]", code, reason);
+            log.info("[onClosing][WebSocket 正在关闭，code({})]", code);
         }
 
         @Override
         public void onClosed(WebSocket webSocket, int code, String reason) {
             connected.set(false);
-            log.info("[onClosed][WebSocket 已关闭，code: {}, reason: {}]", code, reason);
+            log.info("[onClosed][WebSocket 已关闭，code({})]", code);
         }
 
         @Override

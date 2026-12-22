@@ -327,8 +327,8 @@ public class IotUdpUpstreamHandler {
                         addressKey, deviceInfo.getProductKey(), deviceInfo.getDeviceName());
                 throw invalidParamException("设备不存在");
             }
-            // 2.2 更新会话地址（如有变化）
-            sessionManager.updateSessionAddress(device.getId(), senderAddress);
+            // 2.2 刷新会话：更新地址和过期时间，会话已过期时重新注册
+            sessionManager.refreshSession(device.getId(), buildSessionInfo(senderAddress, device));
             // 2.3 将 body 设置为实际的 params，发送消息到消息总线（失败、含离线暂存失败时，回到 event loop 应答错误）
             message.setParams(params);
             deviceMessageService.sendDeviceMessage(message, device.getProductKey(),
@@ -421,8 +421,8 @@ public class IotUdpUpstreamHandler {
                         addressKey, identity.getProductKey(), identity.getDeviceName());
                 return null;
             }
-            // 2.2 更新会话地址（如有变化）
-            sessionManager.updateSessionAddress(device.getId(), senderAddress);
+            // 2.2 刷新会话：更新地址和过期时间，会话已过期时重新注册
+            sessionManager.refreshSession(device.getId(), buildSessionInfo(senderAddress, device));
             // 2.3 decode 后发送
             return deviceMessageService.sendRawMessage(payload, device.getProductKey(),
                     device.getDeviceName(), serverId, IotProtocolTypeEnum.UDP, receivedNanos);
@@ -449,12 +449,22 @@ public class IotUdpUpstreamHandler {
      * @param clientId 客户端 ID
      */
     private void registerSession(InetSocketAddress address, IotDeviceRespDTO device, String clientId) {
-        IotUdpSessionManager.SessionInfo sessionInfo = new IotUdpSessionManager.SessionInfo()
+        sessionManager.registerSession(device.getId(), buildSessionInfo(address, device));
+    }
+
+    /**
+     * 构建会话信息
+     *
+     * @param address 设备地址
+     * @param device  设备
+     * @return 会话信息
+     */
+    private static IotUdpSessionManager.SessionInfo buildSessionInfo(InetSocketAddress address, IotDeviceRespDTO device) {
+        return new IotUdpSessionManager.SessionInfo()
                 .setDeviceId(device.getId())
                 .setProductKey(device.getProductKey())
                 .setDeviceName(device.getDeviceName())
                 .setAddress(address);
-        sessionManager.registerSession(device.getId(), sessionInfo);
     }
 
     /**

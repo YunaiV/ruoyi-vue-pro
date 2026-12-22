@@ -7,6 +7,8 @@ import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
 import cn.iocoder.yudao.module.iot.gateway.config.IotGatewayProperties.ProtocolProperties;
 import cn.iocoder.yudao.module.iot.gateway.protocol.IotProtocol;
 import cn.iocoder.yudao.module.iot.gateway.protocol.coap.handler.downstream.IotCoapDownstreamSubscriber;
+import cn.iocoder.yudao.module.iot.gateway.protocol.coap.handler.downstream.IotCoapMessageHandler;
+import cn.iocoder.yudao.module.iot.gateway.protocol.coap.handler.downstream.IotCoapMessageResource;
 import cn.iocoder.yudao.module.iot.gateway.protocol.coap.handler.upstream.IotCoapAuthHandler;
 import cn.iocoder.yudao.module.iot.gateway.protocol.coap.handler.upstream.IotCoapAuthResource;
 import cn.iocoder.yudao.module.iot.gateway.protocol.coap.handler.upstream.IotCoapRegisterHandler;
@@ -34,6 +36,7 @@ import java.util.concurrent.TimeUnit;
  * 3. 子设备动态注册：POST /auth/register/sub-device/{productKey}/{deviceName}
  * 4. 属性上报：POST /topic/sys/{productKey}/{deviceName}/thing/property/post
  * 5. 事件上报：POST /topic/sys/{productKey}/{deviceName}/thing/event/post
+ * 6. 接收转发消息：GET /message/{productKey}/{deviceName}，需要带上 Observe 选项
  *
  * @author 芋道源码
  */
@@ -124,6 +127,9 @@ public class IotCoapProtocol implements IotProtocol {
             upstreamHandler = new IotCoapUpstreamHandler(serverId);
             IotCoapUpstreamTopicResource topicResource = new IotCoapUpstreamTopicResource(serverId, upstreamHandler);
             coapServer.add(topicResource);
+            // 2.5 添加 /message 根资源（用于观察转发消息）
+            IotCoapMessageHandler messageHandler = new IotCoapMessageHandler(serverId);
+            coapServer.add(new IotCoapMessageResource(messageHandler));
 
             // 3. 启动服务器
             coapServer.start();
@@ -133,7 +139,7 @@ public class IotCoapProtocol implements IotProtocol {
 
             // 4. 启动下行消息订阅者
             IotMessageBus messageBus = SpringUtil.getBean(IotMessageBus.class);
-            this.downstreamSubscriber = new IotCoapDownstreamSubscriber(this, messageBus);
+            this.downstreamSubscriber = new IotCoapDownstreamSubscriber(this, messageHandler, messageBus);
             this.downstreamSubscriber.start();
         } catch (Exception e) {
             log.error("[start][IoT CoAP 协议({}) 启动失败]", getId(), e);

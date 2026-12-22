@@ -51,8 +51,8 @@ public class IotEmqxUpstreamHandler {
         log.debug("[handle][收到 MQTT 消息, topic({}), payload({})]", mqttMessage.topicName(), mqttMessage.payload());
         String topic = mqttMessage.topicName();
         byte[] payload = mqttMessage.payload().getBytes();
-        // 0. 网关自己发布的透传下发（raw/push）被自己订阅到：直接忽略（回环）
-        if (IotMqttTopicUtils.isRawPushTopic(topic)) {
+        // 0. 网关自己发布的透传下发（raw/push）、消息转发（message/forward）被自己订阅到：直接忽略（回环）
+        if (IotMqttTopicUtils.isRawPushTopic(topic) || IotMqttTopicUtils.isMessageForwardTopic(topic)) {
             return;
         }
         try {

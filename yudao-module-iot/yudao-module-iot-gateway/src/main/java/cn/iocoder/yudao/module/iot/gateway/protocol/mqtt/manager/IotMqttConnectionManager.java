@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.iot.gateway.protocol.mqtt.manager;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import io.netty.handler.codec.mqtt.MqttQoS;
 import io.vertx.core.buffer.Buffer;
@@ -11,6 +13,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -31,6 +34,10 @@ public class IotMqttConnectionManager {
      * 未知地址常量（当获取端点地址失败时使用）
      */
     private static final String UNKNOWN_ADDRESS = "unknown";
+    /**
+     * 每个连接最多订阅的公共 Topic 数量
+     */
+    private static final int MAX_BROADCAST_TOPIC_COUNT = 100;
 
     /**
      * 连接信息映射：MqttEndpoint -> 连接信息
@@ -41,6 +48,11 @@ public class IotMqttConnectionManager {
      * 设备 ID -> MqttEndpoint 的映射
      */
     private final Map<Long, MqttEndpoint> deviceEndpointMap = new ConcurrentHashMap<>();
+
+    /**
+     * 公共 Topic 的订阅关系：Topic -> 订阅的连接 -> 订阅的 QoS
+     */
+    private final Map<String, Map<MqttEndpoint, MqttQoS>> topicSubscriberMap = new ConcurrentHashMap<>();
 
     /**
      * 安全获取 endpoint 地址
@@ -85,7 +97,7 @@ public class IotMqttConnectionManager {
             log.info("[registerConnection][设备已有其他连接，断开旧连接，设备 ID({})，旧连接({})]",
                     deviceId, getEndpointAddress(oldEndpoint));
             // 先清理映射，再关闭连接（避免旧连接处理器干扰）
-            connectionMap.remove(oldEndpoint);
+            removeTopicSubscribers(oldEndpoint, connectionMap.remove(oldEndpoint));
             try {
                 if (oldEndpoint.isConnected()) {
                     oldEndpoint.close();
@@ -112,6 +124,7 @@ public class IotMqttConnectionManager {
         if (connectionInfo == null) {
             return;
         }
+        removeTopicSubscribers(endpoint, connectionInfo);
         Long deviceId = connectionInfo.getDeviceId();
         // 仅当 deviceEndpointMap 中的 endpoint 是当前 endpoint 时才移除，避免误删新连接
         deviceEndpointMap.remove(deviceId, endpoint);
@@ -160,15 +173,30 @@ public class IotMqttConnectionManager {
             log.warn("[sendToDevice][设备离线，无法发送消息，设备 ID({})，主题({})]", deviceId, topic);
             return false;
         }
+        return sendToEndpoint(endpoint, deviceId, topic, payload, qos, retain);
+    }
 
+    /**
+     * 发送消息到设备的指定连接，返回值含义同 {@link #sendToDevice}
+     *
+     * @param endpoint MQTT 连接端点
+     * @param deviceId 设备 ID
+     * @param topic    主题
+     * @param payload  消息内容
+     * @param qos      服务质量
+     * @param retain   是否保留消息
+     * @return 是否已提交发送
+     */
+    public boolean sendToEndpoint(MqttEndpoint endpoint, Long deviceId, String topic, byte[] payload,
+                                  int qos, boolean retain) {
         try {
             endpoint.publish(topic, Buffer.buffer(payload), MqttQoS.valueOf(qos), false, retain)
-                    .onFailure(e -> log.warn("[sendToDevice][发送消息失败，设备 ID({})，主题({})，错误({})]",
+                    .onFailure(e -> log.warn("[sendToEndpoint][发送消息失败，设备 ID({})，主题({})，错误({})]",
                             deviceId, topic, e.getMessage()));
-            log.debug("[sendToDevice][发送消息成功，设备 ID({})，主题({})，QoS({})]", deviceId, topic, qos);
+            log.debug("[sendToEndpoint][发送消息成功，设备 ID({})，主题({})，QoS({})]", deviceId, topic, qos);
             return true;
         } catch (Exception e) {
-            log.error("[sendToDevice][发送消息失败，设备 ID({})，主题({})，错误({})]", deviceId, topic, e.getMessage());
+            log.error("[sendToEndpoint][发送消息失败，设备 ID({})，主题({})，错误({})]", deviceId, topic, e.getMessage());
             return false;
         }
     }
@@ -180,6 +208,114 @@ public class IotMqttConnectionManager {
         return deviceEndpointMap.get(deviceId);
     }
 
+    // ========== 公共 Topic 的订阅、推送 ==========
+
+    /**
+     * 添加公共 Topic 的订阅；重复订阅时，更新 QoS
+     *
+     * @param topic    Topic
+     * @param endpoint MQTT 连接端点
+     * @param qos      订阅的 QoS
+     * @return 是否添加成功；连接已断开，或者订阅数量达到上限时，返回 false
+     */
+    public boolean addTopicSubscriber(String topic, MqttEndpoint endpoint, MqttQoS qos) {
+        // 1. 记录到连接
+        ConnectionInfo connectionInfo = connectionMap.get(endpoint);
+        if (connectionInfo == null) {
+            return false;
+        }
+        Set<String> broadcastTopics = connectionInfo.getBroadcastTopics();
+        if (!broadcastTopics.contains(topic) && broadcastTopics.size() >= MAX_BROADCAST_TOPIC_COUNT) {
+            log.warn("[addTopicSubscriber][设备({}) 订阅的公共 Topic 达到上限({})，Topic({}) 订阅失败]",
+                    connectionInfo.getDeviceId(), MAX_BROADCAST_TOPIC_COUNT, topic);
+            return false;
+        }
+        broadcastTopics.add(topic);
+
+        // 2.1 添加订阅关系
+        topicSubscriberMap.compute(topic, (key, subscribers) -> {
+            if (subscribers == null) {
+                subscribers = new ConcurrentHashMap<>();
+            }
+            subscribers.put(endpoint, qos);
+            return subscribers;
+        });
+        // 2.2 添加期间连接已经断开：移除刚添加的订阅，避免残留
+        if (!connectionMap.containsKey(endpoint)) {
+            removeTopicSubscriber(topic, endpoint);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 移除公共 Topic 的订阅
+     *
+     * @param topic    Topic
+     * @param endpoint MQTT 连接端点
+     */
+    public void removeTopicSubscriber(String topic, MqttEndpoint endpoint) {
+        ConnectionInfo connectionInfo = connectionMap.get(endpoint);
+        if (connectionInfo != null) {
+            connectionInfo.getBroadcastTopics().remove(topic);
+        }
+        topicSubscriberMap.computeIfPresent(topic, (key, subscribers) -> {
+            subscribers.remove(endpoint);
+            return subscribers.isEmpty() ? null : subscribers;
+        });
+    }
+
+    /**
+     * 移除连接的所有公共 Topic 订阅；需要先从 {@link #connectionMap} 移除连接，避免同时添加的订阅残留
+     *
+     * @param endpoint       MQTT 连接端点
+     * @param connectionInfo 移除的连接信息，为空时说明已经处理过
+     */
+    private void removeTopicSubscribers(MqttEndpoint endpoint, ConnectionInfo connectionInfo) {
+        if (connectionInfo == null) {
+            return;
+        }
+        connectionInfo.getBroadcastTopics().forEach(topic -> removeTopicSubscriber(topic, endpoint));
+    }
+
+    /**
+     * 推送消息给订阅公共 Topic 的设备：单个设备推送失败时，不影响其它设备
+     *
+     * @param topic    Topic
+     * @param tenantId Topic 所属的租户编号：只推送给该租户的设备
+     * @param payload  消息内容
+     */
+    public void sendToTopicSubscribers(String topic, Long tenantId, byte[] payload) {
+        Map<MqttEndpoint, MqttQoS> subscribers = topicSubscriberMap.get(topic);
+        if (CollUtil.isEmpty(subscribers)) {
+            log.debug("[sendToTopicSubscribers][Topic({}) 没有设备订阅]", topic);
+            return;
+        }
+        subscribers.forEach((endpoint, qos) -> {
+            // 1. 校验设备的租户
+            ConnectionInfo connectionInfo = connectionMap.get(endpoint);
+            if (connectionInfo == null) {
+                return;
+            }
+            if (ObjUtil.notEqual(connectionInfo.getTenantId(), tenantId)) {
+                log.warn("[sendToTopicSubscribers][设备({}) 和 Topic({}) 不属于同一个租户，不推送]",
+                        connectionInfo.getDeviceId(), topic);
+                return;
+            }
+
+            // 2. 推送消息：平台按 QoS 1 发布，所以实际的 QoS 不超过 1
+            MqttQoS publishQos = qos == MqttQoS.AT_MOST_ONCE ? MqttQoS.AT_MOST_ONCE : MqttQoS.AT_LEAST_ONCE;
+            try {
+                endpoint.publish(topic, Buffer.buffer(payload), publishQos, false, false)
+                        .onFailure(e -> log.warn("[sendToTopicSubscribers][推送失败，设备({}) Topic({}) 错误({})]",
+                                connectionInfo.getDeviceId(), topic, e.getMessage()));
+            } catch (Exception e) {
+                log.warn("[sendToTopicSubscribers][推送失败，设备({}) Topic({}) 错误({})]",
+                        connectionInfo.getDeviceId(), topic, e.getMessage());
+            }
+        });
+    }
+
     /**
      * 关闭所有连接
      */
@@ -188,6 +324,7 @@ public class IotMqttConnectionManager {
         List<MqttEndpoint> endpoints = new ArrayList<>(connectionMap.keySet());
         connectionMap.clear();
         deviceEndpointMap.clear();
+        topicSubscriberMap.clear();
         // 2. 关闭所有连接（closeHandler 中 unregisterConnection 发现 map 为空会安全跳过）
         for (MqttEndpoint endpoint : endpoints) {
             try {
@@ -209,6 +346,10 @@ public class IotMqttConnectionManager {
          */
         private Long deviceId;
         /**
+         * 租户编号
+         */
+        private Long tenantId;
+        /**
          * 产品 Key
          */
         private String productKey;
@@ -221,6 +362,17 @@ public class IotMqttConnectionManager {
          * 连接地址
          */
         private String remoteAddress;
+
+        /**
+         * 能收到「消息转发」主题的订阅：订阅的主题（可能带通配符） -> 订阅的 QoS
+         * <p>
+         * 跟随连接，断开后失效
+         */
+        private final Map<String, MqttQoS> forwardSubscriptions = new ConcurrentHashMap<>();
+        /**
+         * 订阅的公共 Topic；用于限制数量，以及断开时移除订阅
+         */
+        private final Set<String> broadcastTopics = ConcurrentHashMap.newKeySet();
 
     }
 

@@ -40,9 +40,11 @@ public class IotRabbitMQDataRuleAction
             // 2. 发送消息
             channel.basicPublish(config.getExchange(), config.getRoutingKey(), null,
                     JsonUtils.toJsonByte(message));
-            log.info("[execute][message({}) config({}) 发送成功]", message, config);
+            log.info("[execute][messageId({}) exchange({}) routingKey({}) 发送成功]",
+                    message.getId(), config.getExchange(), config.getRoutingKey());
         } catch (Exception e) {
-            log.error("[execute][message({}) config({}) 发送失败]", message, config, e);
+            log.error("[execute][messageId({}) exchange({}) routingKey({}) 发送失败]",
+                    message.getId(), config.getExchange(), config.getRoutingKey(), e);
             throw e;
         }
     }

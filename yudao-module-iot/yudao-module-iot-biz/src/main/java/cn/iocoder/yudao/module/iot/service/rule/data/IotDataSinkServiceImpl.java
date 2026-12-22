@@ -1,26 +1,43 @@
 package cn.iocoder.yudao.module.iot.service.rule.data;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.iot.controller.admin.rule.vo.data.sink.IotDataSinkPageReqVO;
 import cn.iocoder.yudao.module.iot.controller.admin.rule.vo.data.sink.IotDataSinkSaveReqVO;
+import cn.iocoder.yudao.module.iot.core.enums.IotProtocolTypeEnum;
+import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
+import cn.iocoder.yudao.module.iot.dal.dataobject.product.IotProductDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotDataSinkDO;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotAbstractDataSinkConfig;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotDataSinkDeviceConfig;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotDataSinkTopicConfig;
 import cn.iocoder.yudao.module.iot.dal.mysql.rule.IotDataSinkMapper;
 import cn.iocoder.yudao.module.iot.dal.redis.RedisKeyConstants;
+import cn.iocoder.yudao.module.iot.enums.product.IotProductDeviceTypeEnum;
+import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
+import cn.iocoder.yudao.module.iot.service.product.IotProductService;
 import jakarta.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DELETE_FAIL_USED_BY_RULE;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DEVICE_GATEWAY_SUB_NOT_SUPPORTED;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DEVICE_PRODUCT_NOT_MATCH;
+import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_DEVICE_PROTOCOL_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_NAME_EXISTS;
 import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_NOT_EXISTS;
 
@@ -33,17 +50,30 @@ import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DATA_SINK_NOT
 @Validated
 public class IotDataSinkServiceImpl implements IotDataSinkService {
 
+    /**
+     * 「转发到设备」支持的接入协议：网关可以主动下发消息给设备
+     */
+    private static final Set<String> DEVICE_PROTOCOL_TYPES = convertSet(Arrays.asList(
+            IotProtocolTypeEnum.MQTT, IotProtocolTypeEnum.EMQX, IotProtocolTypeEnum.TCP,
+            IotProtocolTypeEnum.WEBSOCKET, IotProtocolTypeEnum.UDP, IotProtocolTypeEnum.COAP), IotProtocolTypeEnum::getType);
+
     @Resource
     private IotDataSinkMapper dataSinkMapper;
 
     @Resource
     @Lazy // 延迟，避免循环依赖报错
     private IotDataRuleService dataRuleService;
+    @Resource
+    private IotProductService productService;
+    @Resource
+    private IotDeviceService deviceService;
 
     @Override
     public Long createDataSink(IotDataSinkSaveReqVO createReqVO) {
         // 校验名称唯一
         validateDataSinkNameUnique(null, createReqVO.getName());
+        // 校验配置
+        validateDataSinkConfig(createReqVO.getConfig());
         // 新增
         IotDataSinkDO dataBridge = BeanUtils.toBean(createReqVO, IotDataSinkDO.class);
         dataSinkMapper.insert(dataBridge);
@@ -51,17 +81,21 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
     }
 
     @Override
+    @CacheEvict(value = RedisKeyConstants.DATA_SINK, key = "#updateReqVO.id")
     public void updateDataSink(IotDataSinkSaveReqVO updateReqVO) {
         // 校验存在
         validateDataSinkExists(updateReqVO.getId());
         // 校验名称唯一
         validateDataSinkNameUnique(updateReqVO.getId(), updateReqVO.getName());
+        // 校验配置
+        validateDataSinkConfig(updateReqVO.getConfig());
         // 更新
         IotDataSinkDO updateObj = BeanUtils.toBean(updateReqVO, IotDataSinkDO.class);
         dataSinkMapper.updateById(updateObj);
     }
 
     @Override
+    @CacheEvict(value = RedisKeyConstants.DATA_SINK, key = "#id")
     public void deleteDataSink(Long id) {
         // 校验存在
         validateDataSinkExists(id);
@@ -107,6 +141,53 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
         if (!dataSink.getId().equals(id)) {
             throw exception(DATA_SINK_NAME_EXISTS);
         }
+    }
+
+    /**
+     * 校验数据目的配置：只有「转发到设备」「转发到 Topic」关联了平台内的数据，需要校验
+     *
+     * @param config 数据目的配置
+     */
+    @VisibleForTesting
+    void validateDataSinkConfig(IotAbstractDataSinkConfig config) {
+        if (config instanceof IotDataSinkDeviceConfig) {
+            validateDeviceConfig((IotDataSinkDeviceConfig) config);
+        } else if (config instanceof IotDataSinkTopicConfig) {
+            validateTopicConfig((IotDataSinkTopicConfig) config);
+        }
+    }
+
+    /**
+     * 校验「转发到设备」的配置
+     *
+     * @param config 数据目的配置
+     */
+    private void validateDeviceConfig(IotDataSinkDeviceConfig config) {
+        // 1.1 校验产品存在
+        IotProductDO product = productService.validateProductExists(config.getProductId());
+        // 1.2 校验接入协议支持主动下发
+        if (!DEVICE_PROTOCOL_TYPES.contains(product.getProtocolType())) {
+            throw exception(DATA_SINK_DEVICE_PROTOCOL_NOT_SUPPORTED, product.getProtocolType());
+        }
+        // 1.3 校验不是网关子设备：子设备通过网关设备接入，没有自己的连接
+        if (IotProductDeviceTypeEnum.isGatewaySub(product.getDeviceType())) {
+            throw exception(DATA_SINK_DEVICE_GATEWAY_SUB_NOT_SUPPORTED);
+        }
+
+        // 2. 校验设备存在，且属于该产品
+        IotDeviceDO device = deviceService.validateDeviceExists(config.getDeviceId());
+        if (ObjUtil.notEqual(device.getProductId(), product.getId())) {
+            throw exception(DATA_SINK_DEVICE_PRODUCT_NOT_MATCH);
+        }
+    }
+
+    /**
+     * 校验「转发到 Topic」的配置
+     *
+     * @param config 数据目的配置
+     */
+    private void validateTopicConfig(IotDataSinkTopicConfig config) {
+        productService.validateProductExists(config.getProductId());
     }
 
     @Override

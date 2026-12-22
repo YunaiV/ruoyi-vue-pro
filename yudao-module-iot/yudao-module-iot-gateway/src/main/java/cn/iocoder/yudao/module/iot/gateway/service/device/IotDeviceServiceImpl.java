@@ -1,11 +1,15 @@
 package cn.iocoder.yudao.module.iot.gateway.service.device;
 
 import cn.hutool.core.lang.Assert;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.iot.core.biz.IotDeviceCommonApi;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotDeviceGetReqDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotDeviceRespDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductGetReqDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductRespDTO;
+import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import jakarta.annotation.Resource;
@@ -65,6 +69,23 @@ public class IotDeviceServiceImpl implements IotDeviceService {
                 }
             });
 
+    /**
+     * 通过 id 查询产品的缓存
+     */
+    private final LoadingCache<Long, IotProductRespDTO> productCaches = buildAsyncReloadingCache(
+            CACHE_EXPIRE,
+            new CacheLoader<Long, IotProductRespDTO>() {
+
+                @Override
+                public IotProductRespDTO load(Long id) {
+                    CommonResult<IotProductRespDTO> result = deviceApi.getProduct(new IotProductGetReqDTO().setId(id));
+                    IotProductRespDTO product = result.getCheckedData();
+                    Assert.notNull(product, "产品({}) 不能为空", id);
+                    return product;
+                }
+
+            });
+
     @Resource
     private IotDeviceCommonApi deviceApi;
 
@@ -76,6 +97,27 @@ public class IotDeviceServiceImpl implements IotDeviceService {
     @Override
     public IotDeviceRespDTO getDeviceFromCache(Long id) {
         return deviceCaches.getUnchecked(id);
+    }
+
+    @Override
+    public boolean isBroadcastTopicSubscribeAllowed(String topic, String productKey, String deviceName) {
+        // 1. 解析 Topic 所属产品的编号：格式不正确时，不允许订阅
+        Long topicProductId = IotDeviceMessageUtils.parseBroadcastTopicProductId(topic);
+        if (topicProductId == null) {
+            return false;
+        }
+
+        // 2. 校验产品和设备属于同一个租户：租户缺失时，不允许订阅
+        try {
+            IotDeviceRespDTO device = getDeviceFromCache(productKey, deviceName);
+            IotProductRespDTO product = productCaches.getUnchecked(topicProductId);
+            return device.getTenantId() != null
+                    && ObjUtil.equal(product.getTenantId(), device.getTenantId());
+        } catch (Exception e) {
+            log.warn("[isBroadcastTopicSubscribeAllowed][设备({}/{}) 订阅 Topic({}) 校验失败，不允许订阅]",
+                    productKey, deviceName, topic, e);
+            return false;
+        }
     }
 
 }

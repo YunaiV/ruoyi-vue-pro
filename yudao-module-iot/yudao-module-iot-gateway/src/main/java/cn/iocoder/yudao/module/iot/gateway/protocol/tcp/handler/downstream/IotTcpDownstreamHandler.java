@@ -41,12 +41,13 @@ public class IotTcpDownstreamHandler {
      */
     public void handle(IotDeviceMessage message) {
         try {
-            // 1.1 检查是否是属性设置消息
+            // 1.1 检查是否是属性设置、消息转发消息
             if (ObjUtil.equals(IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), message.getMethod())) {
                 return;
             }
-            if (ObjUtil.notEqual(IotDeviceMessageMethodEnum.PROPERTY_SET.getMethod(), message.getMethod())) {
-                log.warn("[handle][忽略非属性设置消息({})]", message.getMethod());
+            boolean forward = ObjUtil.equals(IotDeviceMessageMethodEnum.MESSAGE_FORWARD.getMethod(), message.getMethod());
+            if (!forward && ObjUtil.notEqual(IotDeviceMessageMethodEnum.PROPERTY_SET.getMethod(), message.getMethod())) {
+                log.warn("[handle][忽略非属性设置、消息转发消息({})]", message.getMethod());
                 return;
             }
             log.info("[handle][处理下行消息，设备 ID({})，方法({})，消息 ID({})]",
@@ -58,6 +59,19 @@ public class IotTcpDownstreamHandler {
                 log.warn("[handle][连接信息不存在，设备 ID({})，方法({})，消息 ID({})]",
                         message.getDeviceId(), message.getMethod(), message.getId());
                 return;
+            }
+            // 1.3 检查是否可以转发消息
+            if (forward) {
+                if (Boolean.TRUE.equals(connectionInfo.getRawMode())) {
+                    log.warn("[handle][透传连接，设备只能识别自定义的原始字节，忽略消息转发，设备 ID({})，消息 ID({})]",
+                            message.getDeviceId(), message.getId());
+                    return;
+                }
+                if (connectionManager.isWriteQueueFull(message.getDeviceId())) {
+                    log.warn("[handle][发送缓冲已满，丢弃消息转发，设备 ID({})，消息 ID({})]",
+                            message.getDeviceId(), message.getId());
+                    return;
+                }
             }
 
             // 2. 序列化 + 帧编码

@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
 import cn.iocoder.yudao.module.iot.gateway.config.IotGatewayProperties.ProtocolProperties;
 import cn.iocoder.yudao.module.iot.gateway.protocol.IotProtocol;
 import cn.iocoder.yudao.module.iot.gateway.protocol.emqx.handler.downstream.IotEmqxDownstreamSubscriber;
+import cn.iocoder.yudao.module.iot.gateway.protocol.emqx.handler.downstream.IotEmqxTopicForwardSubscriber;
 import cn.iocoder.yudao.module.iot.gateway.protocol.emqx.handler.upstream.IotEmqxAuthEventHandler;
 import cn.iocoder.yudao.module.iot.gateway.protocol.emqx.handler.upstream.IotEmqxUpstreamHandler;
 import cn.iocoder.yudao.module.iot.gateway.util.IotMqttTopicUtils;
@@ -96,6 +97,10 @@ public class IotEmqxProtocol implements IotProtocol {
      * 下行消息订阅者
      */
     private IotEmqxDownstreamSubscriber downstreamSubscriber;
+    /**
+     * 「转发到 Topic」消息订阅者
+     */
+    private IotEmqxTopicForwardSubscriber topicForwardSubscriber;
 
     public IotEmqxProtocol(ProtocolProperties properties) {
         Assert.notNull(properties, "协议实例配置不能为空");
@@ -138,10 +143,13 @@ public class IotEmqxProtocol implements IotProtocol {
             log.info("[start][IoT EMQX 协议({}) 启动成功，hookPort({})，serverId({})]",
                     getId(), properties.getPort(), serverId);
 
-            // 2. 启动下行消息订阅者
+            // 2.1 启动下行消息订阅者
             IotMessageBus messageBus = SpringUtil.getBean(IotMessageBus.class);
             this.downstreamSubscriber = new IotEmqxDownstreamSubscriber(this, messageBus);
             this.downstreamSubscriber.start();
+            // 2.2 启动「转发到 Topic」消息订阅者
+            this.topicForwardSubscriber = new IotEmqxTopicForwardSubscriber(this, messageBus);
+            this.topicForwardSubscriber.start();
         } catch (Exception e) {
             log.error("[start][IoT EMQX 协议({}) 启动失败]", getId(), e);
             // 启动失败时，关闭资源：启动等待被中断时，先清除中断标记保证关闭完整执行，再恢复中断标记
@@ -169,7 +177,16 @@ public class IotEmqxProtocol implements IotProtocol {
      * 停止协议服务：{@link #stop()} 和启动失败的回滚共用，日志前缀统一写 [stop]
      */
     private void stop0() {
-        // 1. 停止下行消息订阅者
+        // 1.1 停止「转发到 Topic」消息订阅者
+        if (topicForwardSubscriber != null) {
+            try {
+                topicForwardSubscriber.stop();
+            } catch (Exception e) {
+                log.error("[stop0][IoT EMQX 协议({}) 转发到 Topic 消息订阅者停止失败]", getId(), e);
+            }
+            topicForwardSubscriber = null;
+        }
+        // 1.2 停止下行消息订阅者
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
@@ -220,7 +237,7 @@ public class IotEmqxProtocol implements IotProtocol {
         // 2. 创建处理器
         IotEmqxAuthEventHandler handler = new IotEmqxAuthEventHandler(serverId, this);
         router.post(IotMqttTopicUtils.MQTT_AUTH_PATH).handler(handler::handleAuth);
-        router.post(IotMqttTopicUtils.MQTT_ACL_PATH).handler(handler::handleAcl);
+        router.post(IotMqttTopicUtils.MQTT_ACL_PATH).blockingHandler(handler::handleAcl, false); // 公共 Topic 需要查询产品，会阻塞
         router.post(IotMqttTopicUtils.MQTT_EVENT_PATH).handler(handler::handleEvent);
 
         // 3. 启动 HTTP Server（支持 HTTPS）

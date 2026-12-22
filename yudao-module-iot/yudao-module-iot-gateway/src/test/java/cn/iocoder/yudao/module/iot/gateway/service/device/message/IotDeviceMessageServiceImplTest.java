@@ -430,20 +430,21 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testSendDeviceMessage_clearForgedRaw() {
-        // 准备参数：设备经标准路径上报，试图伪造 raw、编号、时间、身份
+        // 准备参数：设备经标准路径上报，试图伪造 raw、topic、编号、时间、身份
         LocalDateTime forgedTime = LocalDateTime.of(2000, 1, 1, 0, 0);
         IotDeviceMessage message = IotDeviceMessage.requestOf("thing.property.post", Collections.singletonMap("t", 1))
-                .setId("forged-id").setReportTime(forgedTime).setRaw(RAW)
+                .setId("forged-id").setReportTime(forgedTime).setRaw(RAW).setTopic("/broadcast/1024/alarm")
                 .setDeviceId(999L).setTenantId(999L).setServerId("forged-server");
         // mock 方法
         mockDevice();
 
         // 调用
         deviceMessageService.sendDeviceMessage(message, PRODUCT_KEY, DEVICE_NAME, SERVER_ID);
-        // 断言：raw 被清空；编号、时间、身份由服务端设置
+        // 断言：raw、topic 被清空；编号、时间、身份由服务端设置
         IotDeviceMessage sent = captureSentMessage();
         assertSame(message, sent);
         assertNull(sent.getRaw());
+        assertNull(sent.getTopic());
         assertNotEquals("forged-id", sent.getId());
         assertNotEquals(forgedTime, sent.getReportTime());
         assertEquals(sent.getId(), sent.getRequestId());

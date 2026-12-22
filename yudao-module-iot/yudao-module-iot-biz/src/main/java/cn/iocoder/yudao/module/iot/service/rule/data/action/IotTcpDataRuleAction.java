@@ -73,11 +73,11 @@ public class IotTcpDataRuleAction extends
             // 2.1 发送消息并等待结果
             tcpClient.sendMessage(message);
             // 2.2 记录发送成功日志
-            log.info("[execute][message({}) config({}) 发送成功，TCP 服务器 host({}) port({})]",
-                    message, config, config.getHost(), config.getPort());
+            log.info("[execute][messageId({}) 发送成功，TCP 服务器 host({}) port({})]",
+                    message.getId(), config.getHost(), config.getPort());
         } catch (Exception e) {
-            log.error("[execute][message({}) config({}) 发送失败，TCP 服务器 host({}) port({})]",
-                    message, config, config.getHost(), config.getPort(), e);
+            log.error("[execute][messageId({}) 发送失败，TCP 服务器 host({}) port({})]",
+                    message.getId(), config.getHost(), config.getPort(), e);
             throw e;
         }
     }

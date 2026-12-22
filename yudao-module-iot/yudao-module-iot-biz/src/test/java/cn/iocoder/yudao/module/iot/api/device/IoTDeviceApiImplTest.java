@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigListReqDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaPointRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaServerConfigRespDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductGetReqDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductRespDTO;
 import cn.iocoder.yudao.module.iot.core.enums.opcua.IotOpcUaAuthTypeEnum;
 import cn.iocoder.yudao.module.iot.core.enums.opcua.IotOpcUaCollectModeEnum;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
@@ -160,6 +162,32 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
         assertTrue(result.isSuccess());
         assertFalse(result.getData().getScriptEnabled());
         assertNull(result.getData().getScriptContent());
+    }
+
+    @Test
+    public void testGetProduct_success() {
+        // 准备参数
+        IotProductGetReqDTO reqDTO = new IotProductGetReqDTO().setId(1L);
+        // mock 方法
+        IotProductDO product = IotProductDO.builder().id(1L).productKey("pk").build();
+        product.setTenantId(10L);
+        when(productService.getProductFromCache(eq(1L))).thenReturn(product);
+
+        // 调用
+        CommonResult<IotProductRespDTO> result = deviceApi.getProduct(reqDTO);
+        // 断言
+        assertTrue(result.isSuccess());
+        assertEquals(1L, result.getData().getId());
+        assertEquals(10L, result.getData().getTenantId());
+    }
+
+    @Test
+    public void testGetProduct_notExists() {
+        // mock 方法
+        when(productService.getProductFromCache(eq(1L))).thenReturn(null);
+
+        // 调用，并断言
+        assertNull(deviceApi.getProduct(new IotProductGetReqDTO().setId(1L)).getCheckedData());
     }
 
     @Test

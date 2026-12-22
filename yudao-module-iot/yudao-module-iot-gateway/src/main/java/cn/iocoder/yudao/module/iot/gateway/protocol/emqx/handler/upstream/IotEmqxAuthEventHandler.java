@@ -14,7 +14,9 @@ import cn.iocoder.yudao.module.iot.core.topic.IotDeviceIdentity;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotDeviceRegisterReqDTO;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotDeviceRegisterRespDTO;
 import cn.iocoder.yudao.module.iot.core.util.IotDeviceAuthUtils;
+import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
 import cn.iocoder.yudao.module.iot.gateway.protocol.emqx.IotEmqxProtocol;
+import cn.iocoder.yudao.module.iot.gateway.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.gateway.service.device.message.IotDeviceMessageService;
 import cn.iocoder.yudao.module.iot.gateway.util.IotMqttTopicUtils;
 import io.vertx.core.json.JsonObject;
@@ -75,12 +77,14 @@ public class IotEmqxAuthEventHandler {
 
     private final IotDeviceMessageService deviceMessageService;
     private final IotDeviceCommonApi deviceApi;
+    private final IotDeviceService deviceService;
 
     public IotEmqxAuthEventHandler(String serverId, IotEmqxProtocol protocol) {
         this.serverId = serverId;
         this.protocol = protocol;
         this.deviceMessageService = SpringUtil.getBean(IotDeviceMessageService.class);
         this.deviceApi = SpringUtil.getBean(IotDeviceCommonApi.class);
+        this.deviceService = SpringUtil.getBean(IotDeviceService.class);
     }
 
     // ========== 认证处理 ==========
@@ -230,7 +234,14 @@ public class IotEmqxAuthEventHandler {
                 return;
             }
 
-            // 2. 执行 ACL 校验（透传的 raw/post 发布、raw/push 订阅同样只放行设备自己的 /sys/{productKey}/{deviceName}/ 前缀）
+            // 2.1 订阅公共 Topic：只放行和设备同一个租户的产品
+            if (subscribe && IotDeviceMessageUtils.isBroadcastTopic(topic)) {
+                boolean allowed = deviceService.isBroadcastTopicSubscribeAllowed(topic,
+                        deviceInfo.getProductKey(), deviceInfo.getDeviceName());
+                sendAuthResponse(context, allowed ? RESULT_ALLOW : RESULT_DENY);
+                return;
+            }
+            // 2.2 执行 ACL 校验（透传的 raw/post 发布、raw/push 订阅同样只放行设备自己的 /sys/{productKey}/{deviceName}/ 前缀）
             boolean allowed = subscribe
                     ? IotMqttTopicUtils.isTopicSubscribeAllowed(topic, deviceInfo.getProductKey(), deviceInfo.getDeviceName())
                     : IotMqttTopicUtils.isTopicPublishAllowed(topic, deviceInfo.getProductKey(), deviceInfo.getDeviceName());

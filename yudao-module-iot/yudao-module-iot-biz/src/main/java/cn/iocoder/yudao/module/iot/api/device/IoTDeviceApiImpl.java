@@ -20,6 +20,8 @@ import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaPointRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaServerConfigRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaServerNodeRespDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductGetReqDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotSubDeviceRegisterFullReqDTO;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotDeviceRegisterReqDTO;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotDeviceRegisterRespDTO;
@@ -121,6 +123,14 @@ public class IoTDeviceApiImpl implements IotDeviceCommonApi {
                         .setScriptContent(Boolean.TRUE.equals(product.getScriptEnabled()) ? product.getScriptContent() : null);
             }
         }));
+    }
+
+    @Override
+    @PostMapping(RpcConstants.RPC_API_PREFIX + "/iot/product/get")
+    @PermitAll
+    public CommonResult<IotProductRespDTO> getProduct(@RequestBody IotProductGetReqDTO getReqDTO) {
+        IotProductDO product = productService.getProductFromCache(getReqDTO.getId());
+        return success(BeanUtils.toBean(product, IotProductRespDTO.class));
     }
 
     @Override

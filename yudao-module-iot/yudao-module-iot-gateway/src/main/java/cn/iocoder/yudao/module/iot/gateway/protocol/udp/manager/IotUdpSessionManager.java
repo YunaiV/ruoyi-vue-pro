@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVIC
  * <p>
  * 基于 Guava Cache 实现会话的自动过期清理：
  * 1. 管理设备会话信息（设备 ID -> 地址映射）
- * 2. 自动清理超时会话（expireAfterAccess）
+ * 2. 自动清理超时会话（expireAfterWrite）
  * 3. 限制最大会话数（maximumSize）
  *
  * @author 芋道源码
@@ -32,7 +32,8 @@ public class IotUdpSessionManager {
     /**
      * 设备会话缓存：设备 ID -> 会话信息
      * <p>
-     * 使用 Guava Cache 自动管理过期：expireAfterAccess：每次访问（get/put）自动刷新过期时间
+     * 使用 Guava Cache 自动管理过期：expireAfterWrite：只有设备认证、上报时，才刷新过期时间。
+     * 下发消息不刷新，避免设备已经离线、地址已经失效时，会话因为一直有下发而不过期
      */
     private final Cache<Long, SessionInfo> deviceSessionCache;
 
@@ -42,7 +43,7 @@ public class IotUdpSessionManager {
         this.maxSessions = maxSessions;
         this.deviceSessionCache = CacheBuilder.newBuilder()
                 .maximumSize(maxSessions)
-                .expireAfterAccess(sessionTimeoutMs, TimeUnit.MILLISECONDS)
+                .expireAfterWrite(sessionTimeoutMs, TimeUnit.MILLISECONDS)
                 .build();
     }
 
@@ -53,7 +54,10 @@ public class IotUdpSessionManager {
      * @param sessionInfo 会话信息
      */
     public synchronized void registerSession(Long deviceId, SessionInfo sessionInfo) {
-        // 检查是否为新设备，且会话数已达上限（同步方法确保检查和注册的原子性）
+        // 检查是否为新设备，且会话数已达上限（同步方法确保检查和注册的原子性）；size 会包含已过期的会话，所以先清理
+        if (deviceSessionCache.size() >= maxSessions) {
+            deviceSessionCache.cleanUp();
+        }
         if (deviceSessionCache.getIfPresent(deviceId) == null
                 && deviceSessionCache.size() >= maxSessions) {
             throw new IllegalStateException("会话数已达上限: " + maxSessions);
@@ -67,8 +71,6 @@ public class IotUdpSessionManager {
 
     /**
      * 获取会话信息
-     * <p>
-     * 注意：调用此方法会自动刷新会话的过期时间
      *
      * @param deviceId 设备 ID
      * @return 会话信息，不存在则返回 null
@@ -78,28 +80,31 @@ public class IotUdpSessionManager {
     }
 
     /**
-     * 更新设备会话地址（设备地址变更时调用）
+     * 刷新设备会话（设备每次上报时调用）：更新设备地址，刷新过期时间
      * <p>
-     * 注意：getIfPresent 已自动刷新过期时间，无需重新 put
+     * 会话不存在（或已过期）时重新注册：token 的有效期比会话长，设备不会因为会话过期而重新认证。
+     * 会话数已达上限时只记录日志，此时设备不能接收下行消息，但不影响上报
      *
-     * @param deviceId   设备 ID
-     * @param newAddress 新地址
+     * @param deviceId    设备 ID
+     * @param sessionInfo 会话信息
      */
-    public void updateSessionAddress(Long deviceId, InetSocketAddress newAddress) {
-        // 地址未变化，无需更新
-        SessionInfo sessionInfo = deviceSessionCache.getIfPresent(deviceId);
-        if (sessionInfo == null) {
+    public void refreshSession(Long deviceId, SessionInfo sessionInfo) {
+        // 情况一：会话存在，直接覆盖
+        SessionInfo oldSessionInfo = deviceSessionCache.getIfPresent(deviceId);
+        if (oldSessionInfo != null) {
+            deviceSessionCache.put(deviceId, sessionInfo);
+            if (ObjUtil.notEqual(oldSessionInfo.getAddress(), sessionInfo.getAddress())) {
+                log.debug("[refreshSession][更新设备地址，设备 ID({})，旧地址({})，新地址({})]", deviceId,
+                        buildAddressKey(oldSessionInfo.getAddress()), buildAddressKey(sessionInfo.getAddress()));
+            }
             return;
         }
-        if (ObjUtil.equals(newAddress, sessionInfo.getAddress())) {
-            return;
+        // 情况二：会话不存在，重新注册
+        try {
+            registerSession(deviceId, sessionInfo);
+        } catch (IllegalStateException e) {
+            log.warn("[refreshSession][重新注册会话失败，设备 ID({})，错误({})]", deviceId, e.getMessage());
         }
-
-        // 更新地址
-        String oldAddressKey = buildAddressKey(sessionInfo.getAddress());
-        sessionInfo.setAddress(newAddress);
-        log.debug("[updateSessionAddress][更新设备地址，设备 ID({})，旧地址({})，新地址({})]",
-                deviceId, oldAddressKey, buildAddressKey(newAddress));
     }
 
     /**

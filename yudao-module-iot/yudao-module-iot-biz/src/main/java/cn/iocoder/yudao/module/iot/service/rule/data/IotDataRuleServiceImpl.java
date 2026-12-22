@@ -6,7 +6,6 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.common.util.spring.SpringUtils;
 import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
 import cn.iocoder.yudao.module.iot.controller.admin.rule.vo.data.rule.IotDataRulePageReqVO;
@@ -226,10 +225,12 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
         // 1. 查询所有开启的数据流转规则
         List<IotDataRuleDO> rules = dataRuleMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
         // 2. 内存里过滤匹配的规则
+        IotDeviceDO device = deviceService.getDeviceFromCache(deviceId);
+        Long productId = device != null ? device.getProductId() : null;
         List<IotDataRuleDO> matchedRules = new ArrayList<>();
         for (IotDataRuleDO rule : rules) {
             IotDataRuleDO.SourceConfig found = CollUtil.findOne(rule.getSourceConfigs(),
-                    config -> ObjectUtils.equalsAny(config.getDeviceId(), deviceId, IotDeviceDO.DEVICE_ID_ALL)
+                    config -> isDeviceMatched(config, productId, deviceId)
                             && Objects.equals(config.getMethod(), method)
                             && (StrUtil.isEmpty(config.getIdentifier()) || ObjUtil.equal(config.getIdentifier(), identifier)));
             if (found != null) {
@@ -239,36 +240,53 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
         return matchedRules;
     }
 
+    /**
+     * 判断数据源配置是否匹配设备；「全部设备」只匹配所选产品下的设备，没有选择产品时匹配当前租户的全部设备
+     *
+     * @param config    数据源配置
+     * @param productId 设备所属的产品编号，设备不存在时为空
+     * @param deviceId  设备编号
+     * @return 是否匹配
+     */
+    private boolean isDeviceMatched(IotDataRuleDO.SourceConfig config, Long productId, Long deviceId) {
+        if (IotDeviceDO.DEVICE_ID_ALL.equals(config.getDeviceId())) {
+            return config.getProductId() == null || config.getProductId().equals(productId);
+        }
+        return ObjUtil.equal(config.getDeviceId(), deviceId);
+    }
+
     @Override
     public void executeDataRule(IotDeviceMessage message) {
         try {
             Long deviceId = message.getDeviceId();
             String method = message.getMethod();
-            // 1. 匹配命中的规则
-            List<IotDataRuleDO> matchedRules;
+            // 1. 匹配命中的数据目的，跨规则去重，避免多条规则命中同一数据目的时重复推送
+            Map<Long, Set<String>> sinkPropertiesMap;
             Object identifierForLog;
             if (IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod().equals(method)) {
                 // 属性上报：params 含多个属性 key，每个 key 都可能命中规则
                 Set<String> identifiers = IotDeviceMessageUtils.getPropertyIdentifiers(message);
-                matchedRules = matchPropertyPostDataRules(deviceId, method, identifiers);
+                sinkPropertiesMap = matchPropertyPostDataSinks(deviceId, method, identifiers);
                 identifierForLog = identifiers;
             } else {
                 // 其他消息（事件 / 服务调用 / 状态）：单一 identifier
                 String identifier = IotDeviceMessageUtils.getIdentifier(message);
-                matchedRules = getSelf().getDataRuleListByConditionFromCache(deviceId, method, identifier);
+                sinkPropertiesMap = new LinkedHashMap<>();
+                getSelf().getDataRuleListByConditionFromCache(deviceId, method, identifier)
+                        .forEach(rule -> rule.getSinkIds().forEach(sinkId -> sinkPropertiesMap.put(sinkId, null)));
                 identifierForLog = identifier;
             }
-            if (CollUtil.isEmpty(matchedRules)) {
+            if (CollUtil.isEmpty(sinkPropertiesMap)) {
                 log.debug("[executeDataRule][设备({}) 方法({}) 标识符({}) 没有匹配的数据流转规则]",
                         deviceId, method, identifierForLog);
                 return;
             }
-            log.info("[executeDataRule][设备({}) 方法({}) 标识符({}) 匹配到数据流转规则数量({})]",
-                    deviceId, method, identifierForLog, matchedRules.size());
+            log.info("[executeDataRule][设备({}) 方法({}) 标识符({}) 匹配到数据目的({})]",
+                    deviceId, method, identifierForLog, sinkPropertiesMap.keySet());
 
-            // 2. 跨规则去重 sink，避免多条规则命中同一数据目的时重复推送
-            Set<Long> processedSinkIds = new HashSet<>();
-            matchedRules.forEach(rule -> executeDataRule(message, rule, processedSinkIds));
+            // 2. 逐个数据目的执行；限定了属性时，只转发这些属性
+            sinkPropertiesMap.forEach((sinkId, properties) -> executeDataSink(properties == null ? message
+                    : IotDeviceMessageUtils.copyWithProperties(message, properties), sinkId));
         } catch (Exception e) {
             // 状态事务内，数据访问异常不吞掉，交给事务回滚（见 IotDeviceMessageServiceImpl#handleStateUpdateMessage）
             JdbcUtils.throwIfDataAccessExceptionInTransaction(e);
@@ -277,71 +295,60 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
     }
 
     /**
-     * 匹配属性上报场景下命中的数据流转规则
+     * 匹配属性上报场景下命中的数据目的，以及每个数据目的要转发的属性
      *
-     * 同一规则可能同时匹配「任意属性」与具体 identifier，按 ruleId 去重后返回
+     * 多条规则命中同一数据目的时，属性取并集；只要有一条规则未限定属性，就转发全部属性
      *
      * @param deviceId    设备编号
      * @param method      消息方法
      * @param identifiers 上报消息中包含的属性标识符集合
-     * @return 命中的数据流转规则列表
+     * @return 命中的数据目的；key 为数据目的编号，value 为要转发的属性标识符集合，为 null 时转发原消息
      */
-    private List<IotDataRuleDO> matchPropertyPostDataRules(Long deviceId, String method, Set<String> identifiers) {
-        LinkedHashMap<Long, IotDataRuleDO> matchedRuleMap = new LinkedHashMap<>();
-        // 情况一：先匹配未填 identifier 的「任意属性」规则，默认就匹配
-        collectMatchedRules(matchedRuleMap, deviceId, method, null);
-        // 情况二：再针对每个上报的属性标识符匹配限定具体 identifier 的规则
-        identifiers.forEach(identifier -> collectMatchedRules(matchedRuleMap, deviceId, method, identifier));
-        return new ArrayList<>(matchedRuleMap.values());
+    private Map<Long, Set<String>> matchPropertyPostDataSinks(Long deviceId, String method, Set<String> identifiers) {
+        // 情况一：先匹配未填 identifier 的「全部属性」规则，转发原消息
+        Map<Long, Set<String>> sinkPropertiesMap = new LinkedHashMap<>();
+        List<IotDataRuleDO> allPropertyRules = getSelf().getDataRuleListByConditionFromCache(deviceId, method, null);
+        allPropertyRules.forEach(rule -> rule.getSinkIds().forEach(sinkId -> sinkPropertiesMap.put(sinkId, null)));
+        // 情况二：再针对每个上报的属性标识符，匹配限定具体 identifier 的规则，只转发命中的属性
+        Set<Long> allPropertySinkIds = new HashSet<>(sinkPropertiesMap.keySet());
+        for (String identifier : identifiers) {
+            // 说明：这里也会查询到「全部属性」规则，它的数据目的都在 allPropertySinkIds 里，不会重复处理
+            getSelf().getDataRuleListByConditionFromCache(deviceId, method, identifier).forEach(rule ->
+                    rule.getSinkIds().forEach(sinkId -> {
+                        if (!allPropertySinkIds.contains(sinkId)) {
+                            sinkPropertiesMap.computeIfAbsent(sinkId, key -> new HashSet<>()).add(identifier);
+                        }
+                    }));
+        }
+        return sinkPropertiesMap;
     }
 
     /**
-     * 收集命中的数据流转规则，按规则编号去重
+     * 为指定数据目的执行数据流转
      *
-     * @param matchedRuleMap 已命中的规则，key 为规则编号
-     * @param deviceId       设备编号
-     * @param method         消息方法
-     * @param identifier     标识符
+     * @param message 设备消息
+     * @param sinkId  数据目的编号
      */
-    private void collectMatchedRules(Map<Long, IotDataRuleDO> matchedRuleMap,
-                                     Long deviceId, String method, String identifier) {
-        getSelf().getDataRuleListByConditionFromCache(deviceId, method, identifier)
-                .forEach(rule -> matchedRuleMap.putIfAbsent(rule.getId(), rule));
-    }
-
-    /**
-     * 为指定规则的所有数据目的执行数据流转
-     *
-     * @param message          设备消息
-     * @param rule             数据流转规则
-     * @param processedSinkIds 已处理的数据目的编号集合，跨规则去重，避免同一数据目的被重复推送
-     */
-    private void executeDataRule(IotDeviceMessage message, IotDataRuleDO rule, Set<Long> processedSinkIds) {
-        rule.getSinkIds().forEach(sinkId -> {
-            // 同一消息下，多条规则命中同一数据目的时只推送一次
-            if (!processedSinkIds.add(sinkId)) {
+    private void executeDataSink(IotDeviceMessage message, Long sinkId) {
+        try {
+            // 获取数据目的配置
+            IotDataSinkDO dataSink = dataSinkService.getDataSinkFromCache(sinkId);
+            if (dataSink == null) {
+                log.error("[executeDataSink][消息({}) 对应的数据目的({}) 不存在]", message.getId(), sinkId);
                 return;
             }
-            try {
-                // 获取数据目的配置
-                IotDataSinkDO dataSink = dataSinkService.getDataSinkFromCache(sinkId);
-                if (dataSink == null) {
-                    log.error("[executeDataRule][规则({}) 对应的数据目的({}) 不存在]", rule.getId(), sinkId);
-                    return;
-                }
-                if (CommonStatusEnum.isDisable(dataSink.getStatus())) {
-                    log.info("[executeDataRule][规则({}) 对应的数据目的({}) 状态为禁用]", rule.getId(), sinkId);
-                    return;
-                }
-
-                // 执行数据流转动作
-                executeDataRuleAction(message, dataSink);
-            } catch (Exception e) {
-                // 状态事务内，数据访问异常不吞掉，交给事务回滚
-                JdbcUtils.throwIfDataAccessExceptionInTransaction(e);
-                log.error("[executeDataRule][规则({}) 数据目的({}) 执行异常]", rule.getId(), sinkId, e);
+            if (CommonStatusEnum.isDisable(dataSink.getStatus())) {
+                log.info("[executeDataSink][消息({}) 对应的数据目的({}) 状态为禁用]", message.getId(), sinkId);
+                return;
             }
-        });
+
+            // 执行数据流转动作
+            executeDataRuleAction(message, dataSink);
+        } catch (Exception e) {
+            // 状态事务内，数据访问异常不吞掉，交给事务回滚
+            JdbcUtils.throwIfDataAccessExceptionInTransaction(e);
+            log.error("[executeDataSink][消息({}) 数据目的({}) 执行异常]", message.getId(), sinkId, e);
+        }
     }
 
     /**
