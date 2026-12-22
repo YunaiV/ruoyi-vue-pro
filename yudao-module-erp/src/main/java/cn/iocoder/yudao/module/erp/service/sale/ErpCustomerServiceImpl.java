@@ -116,9 +116,9 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ErpImportRespVO importCustomerList(List<ErpCustomerImportExcelVO> importList, boolean updateSupport) {
+    public ErpImportRespVO importCustomerList(List<ErpCustomerImportExcelVO> importCustomers, boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importList)) {
+        if (CollUtil.isEmpty(importCustomers)) {
             throw exception(ERP_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -126,8 +126,8 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).build();
-        for (int i = 0; i < importList.size(); i++) {
-            ErpCustomerImportExcelVO item = importList.get(i);
+        for (int i = 0; i < importCustomers.size(); i++) {
+            ErpCustomerImportExcelVO item = importCustomers.get(i);
             String name = StrUtil.trimToEmpty(item.getName());
             String key = StrUtil.isNotBlank(name) ? name : "第" + (i + 1) + "行";
             try {

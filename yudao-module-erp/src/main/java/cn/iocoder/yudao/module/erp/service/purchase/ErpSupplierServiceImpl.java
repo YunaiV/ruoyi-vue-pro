@@ -112,9 +112,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> importList, boolean updateSupport) {
+    public ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> importSuppliers, boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importList)) {
+        if (CollUtil.isEmpty(importSuppliers)) {
             throw exception(ERP_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -122,8 +122,8 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).build();
-        for (int i = 0; i < importList.size(); i++) {
-            ErpSupplierImportExcelVO item = importList.get(i);
+        for (int i = 0; i < importSuppliers.size(); i++) {
+            ErpSupplierImportExcelVO item = importSuppliers.get(i);
             String name = StrUtil.trimToEmpty(item.getName());
             String key = StrUtil.isNotBlank(name) ? name : "第" + (i + 1) + "行";
             try {

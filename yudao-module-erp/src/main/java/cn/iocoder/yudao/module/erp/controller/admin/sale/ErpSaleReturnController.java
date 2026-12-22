@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.controller.admin.sale;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.lang.Pair;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -92,7 +93,7 @@ public class ErpSaleReturnController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除销售退货")
+    @Operation(summary = "批量删除销售退货")
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:sale-return:delete')")
     public CommonResult<Boolean> deleteSaleReturn(@RequestParam("ids") List<Long> ids) {
@@ -112,9 +113,11 @@ public class ErpSaleReturnController {
         List<ErpSaleReturnItemDO> saleReturnItemList = saleReturnService.getSaleReturnItemListByReturnId(id);
         Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
                 convertSet(saleReturnItemList, ErpSaleReturnItemDO::getProductId));
+        Map<Pair<Long, Long>, ErpStockDO> stockMap = stockService.getStockMap(
+                convertSet(saleReturnItemList, item -> Pair.of(item.getProductId(), item.getWarehouseId())));
         return success(BeanUtils.toBean(saleReturn, ErpSaleReturnRespVO.class, saleReturnVO ->
                 saleReturnVO.setItems(BeanUtils.toBean(saleReturnItemList, ErpSaleReturnRespVO.Item.class, item -> {
-                    ErpStockDO stock = stockService.getStock(item.getProductId(), item.getWarehouseId());
+                    ErpStockDO stock = stockMap.get(Pair.of(item.getProductId(), item.getWarehouseId()));
                     item.setStockCount(stock != null ? stock.getCount() : BigDecimal.ZERO);
                     MapUtils.findAndThen(productMap, item.getProductId(), product -> item.setProductName(product.getName())
                             .setProductBarCode(product.getBarCode()).setProductUnitName(product.getUnitName()));

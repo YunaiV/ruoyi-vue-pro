@@ -190,6 +190,14 @@ public interface IotDeviceService {
     Long getDeviceCountByGroupId(Long groupId);
 
     /**
+     * 查询指定分组的设备数量 Map
+     *
+     * @param groupIds 分组编号集合
+     * @return key: 分组编号, value: 设备数量；不包含没有设备的分组
+     */
+    Map<Long, Long> getDeviceCountMapByGroupIds(Collection<Long> groupIds);
+
+    /**
      * 导入设备
      *
      * @param importDevices 导入设备列表

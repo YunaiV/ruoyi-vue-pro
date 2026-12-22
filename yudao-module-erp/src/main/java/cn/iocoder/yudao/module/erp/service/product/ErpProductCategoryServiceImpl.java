@@ -189,10 +189,10 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> importList,
+    public ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> importCategories,
                                                      boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importList)) {
+        if (CollUtil.isEmpty(importCategories)) {
             throw exception(ERP_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -200,8 +200,8 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).build();
-        for (int i = 0; i < importList.size(); i++) {
-            ErpProductCategoryImportExcelVO item = importList.get(i);
+        for (int i = 0; i < importCategories.size(); i++) {
+            ErpProductCategoryImportExcelVO item = importCategories.get(i);
             String name = StrUtil.trimToEmpty(item.getName());
             String code = StrUtil.trimToEmpty(item.getCode());
             String parentCode = StrUtil.trimToEmpty(item.getParentCode());

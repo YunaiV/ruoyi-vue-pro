@@ -44,7 +44,7 @@ public class IotOtaFirmwareServiceImpl implements IotOtaFirmwareService {
     @Resource
     private IotOtaTaskMapper otaTaskMapper;
 
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     @Resource
     private IotProductService productService;
 

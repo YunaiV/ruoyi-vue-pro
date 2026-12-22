@@ -1,6 +1,11 @@
 package cn.iocoder.yudao.module.iot.service.device;
 
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
+import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceUpdateGroupReqVO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
@@ -28,6 +33,8 @@ import cn.iocoder.yudao.module.iot.service.rule.scene.IotSceneRuleService;
 import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.IotSceneRuleMatcherManager;
 import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.condition.IotDeviceStateConditionMatcher;
 import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.trigger.IotDeviceStateUpdateTriggerMatcher;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,8 +57,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -69,6 +79,7 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Import({IotDeviceServiceImpl.class, IotDeviceMessageServiceImpl.class, IotDeviceServiceImplTest.CacheConfiguration.class,
+        IotDeviceServiceImplTest.TenantConfiguration.class,
         IotSceneRuleMatcherManager.class, IotDeviceStateUpdateTriggerMatcher.class, IotDeviceStateConditionMatcher.class})
 public class IotDeviceServiceImplTest extends BaseDbUnitTest {
 
@@ -90,6 +101,8 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
     private CacheManager cacheManager;
     @Resource
     private IotSceneRuleMatcherManager sceneRuleMatcherManager;
+    @Resource
+    private TenantLineInnerInterceptor tenantLineInnerInterceptor; // 单测开启懒加载，注入后才会创建并挂载租户拦截器
 
     @MockitoBean
     private IotProductService productService;
@@ -120,6 +133,29 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         @Bean
         public CacheManager cacheManager() {
             return new TransactionAwareCacheManagerProxy(new ConcurrentMapCacheManager());
+        }
+
+    }
+
+    /**
+     * 挂载租户拦截器：只有设置了租户上下文的用例才会带租户条件，不影响其它用例
+     */
+    @Configuration
+    public static class TenantConfiguration {
+
+        @Bean
+        public TenantLineInnerInterceptor tenantLineInnerInterceptor(MybatisPlusInterceptor interceptor) {
+            TenantLineInnerInterceptor inner = new TenantLineInnerInterceptor(
+                    new TenantDatabaseInterceptor(new TenantProperties()) {
+
+                        @Override
+                        public boolean ignoreTable(String tableName) {
+                            return TenantContextHolder.getTenantId() == null || super.ignoreTable(tableName);
+                        }
+
+                    });
+            MyBatisUtils.addInterceptor(interceptor, inner, 0);
+            return inner;
         }
 
     }
@@ -185,6 +221,63 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(SetUtils.asSet(9L), deviceMapper.selectById(otherDevice.getId()).getGroupIds());
         // 断言：校验了分组存在
         verify(deviceGroupService).validateDeviceGroupList(reqVO.getGroupIds());
+    }
+
+    @Test
+    public void testGetDeviceCountMapByGroupIds() {
+        // mock 数据（分组重叠，其中两台的分组相同、存储顺序不同）
+        deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(1L)));
+        deviceMapper.insert(buildDevice().setGroupIds(new LinkedHashSet<>(Arrays.asList(1L, 2L))));
+        deviceMapper.insert(buildDevice().setGroupIds(new LinkedHashSet<>(Arrays.asList(2L, 1L))));
+        // mock 数据（同时属于查询范围外的分组 3）
+        deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(2L, 3L)));
+        // mock 数据（编号包含 1、2，但不是分组 1、2）
+        deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(11L, 12L, 21L)));
+        // mock 数据（没有分组）
+        deviceMapper.insert(buildDevice());
+        deviceMapper.insert(buildDevice().setGroupIds(Collections.emptySet()));
+        // mock 数据（已删除）
+        IotDeviceDO deletedDevice = buildDevice().setGroupIds(SetUtils.asSet(1L, 4L));
+        deviceMapper.insert(deletedDevice);
+        deviceMapper.deleteById(deletedDevice.getId());
+
+        // 调用
+        Map<Long, Long> result = deviceService.getDeviceCountMapByGroupIds(Arrays.asList(1L, 2L, 4L));
+        // 断言：不包含没有设备的分组 4、查询范围外的分组 3
+        assertEquals(2, result.size());
+        assertEquals(3L, result.get(1L));
+        assertEquals(3L, result.get(2L));
+    }
+
+    @Test
+    public void testGetDeviceCountMapByGroupIds_empty() {
+        // 调用
+        Map<Long, Long> result = deviceService.getDeviceCountMapByGroupIds(Collections.emptyList());
+        // 断言
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    public void testGetDeviceCountMapByGroupIds_tenantIsolation() {
+        // mock 数据（租户 1 一台，租户 2 两台）
+        TenantUtils.execute(1L, () -> {
+            deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(1L, 2L)));
+        });
+        TenantUtils.execute(2L, () -> {
+            deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(1L)));
+            deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(2L)));
+        });
+        // 准备参数
+        List<Long> groupIds = Arrays.asList(1L, 2L);
+
+        // 调用
+        Map<Long, Long> result = TenantUtils.execute(1L, () -> {
+            return deviceService.getDeviceCountMapByGroupIds(groupIds);
+        });
+        // 断言：多个分组的 OR 条件，不会带出租户 2 的设备
+        assertEquals(2, result.size());
+        assertEquals(1L, result.get(1L));
+        assertEquals(1L, result.get(2L));
     }
 
     @Test

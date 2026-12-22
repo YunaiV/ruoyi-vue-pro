@@ -96,10 +96,10 @@ public interface ErpProductUnitService {
     /**
      * 导入产品单位
      *
-     * @param list           Excel 数据
+     * @param importUnits Excel 数据
      * @param updateSupport 是否支持更新已存在的单位
      * @return 导入结果
      */
-    ErpImportRespVO importProductUnitList(List<ErpProductUnitImportExcelVO> list, boolean updateSupport);
+    ErpImportRespVO importProductUnitList(List<ErpProductUnitImportExcelVO> importUnits, boolean updateSupport);
 
 }

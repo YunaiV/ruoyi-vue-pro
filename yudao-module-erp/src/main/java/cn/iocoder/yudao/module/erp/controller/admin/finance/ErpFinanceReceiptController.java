@@ -88,7 +88,7 @@ public class ErpFinanceReceiptController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除收款单")
+    @Operation(summary = "批量删除收款单")
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:finance-receipt:delete')")
     public CommonResult<Boolean> deleteFinanceReceipt(@RequestParam("ids") List<Long> ids) {

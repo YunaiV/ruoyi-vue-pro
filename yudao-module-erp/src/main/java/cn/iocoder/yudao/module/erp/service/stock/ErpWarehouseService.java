@@ -122,10 +122,10 @@ public interface ErpWarehouseService {
     /**
      * 导入仓库
      *
-     * @param list           Excel 数据
+     * @param importWarehouses Excel 数据
      * @param updateSupport 是否支持更新已存在的仓库
      * @return 导入结果
      */
-    ErpImportRespVO importWarehouseList(List<ErpWarehouseImportExcelVO> list, boolean updateSupport);
+    ErpImportRespVO importWarehouseList(List<ErpWarehouseImportExcelVO> importWarehouses, boolean updateSupport);
 
 }

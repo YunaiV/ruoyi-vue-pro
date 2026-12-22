@@ -95,10 +95,10 @@ public interface ErpProductCategoryService {
     /**
      * 导入产品分类
      *
-     * @param list           Excel 数据
+     * @param importCategories Excel 数据
      * @param updateSupport 是否支持更新已存在的分类
      * @return 导入结果
      */
-    ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> list, boolean updateSupport);
+    ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> importCategories, boolean updateSupport);
 
 }

@@ -426,6 +426,14 @@ public class IotDeviceServiceImpl implements IotDeviceService {
     }
 
     @Override
+    public Map<Long, Long> getDeviceCountMapByGroupIds(Collection<Long> groupIds) {
+        if (CollUtil.isEmpty(groupIds)) {
+            return Collections.emptyMap();
+        }
+        return deviceMapper.selectDeviceCountMapByGroupIds(groupIds);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class) // 添加事务，异常则回滚所有导入
     public IotDeviceImportRespVO importDeviceList(List<IotDeviceImportExcelVO> importDevices, boolean updateSupport) {
         // 1. 参数校验

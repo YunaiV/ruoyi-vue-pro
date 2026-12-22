@@ -145,9 +145,9 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ErpImportRespVO importWarehouseList(List<ErpWarehouseImportExcelVO> importList, boolean updateSupport) {
+    public ErpImportRespVO importWarehouseList(List<ErpWarehouseImportExcelVO> importWarehouses, boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importList)) {
+        if (CollUtil.isEmpty(importWarehouses)) {
             throw exception(ERP_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -155,8 +155,8 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).build();
-        for (int i = 0; i < importList.size(); i++) {
-            ErpWarehouseImportExcelVO item = importList.get(i);
+        for (int i = 0; i < importWarehouses.size(); i++) {
+            ErpWarehouseImportExcelVO item = importWarehouses.get(i);
             String name = StrUtil.trimToEmpty(item.getName());
             String key = StrUtil.isNotBlank(name) ? name : "第" + (i + 1) + "行";
             try {

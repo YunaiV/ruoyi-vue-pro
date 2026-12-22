@@ -1,17 +1,28 @@
 package cn.iocoder.yudao.module.erp.service.stock;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.lang.Pair;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.stock.ErpStockPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockMapper;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import jakarta.annotation.Resource;
+import org.apache.ibatis.exceptions.TooManyResultsException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE2;
 
@@ -51,6 +62,40 @@ public class ErpStockServiceImpl implements ErpStockService {
     public BigDecimal getStockCount(Long productId) {
         BigDecimal count = stockMapper.selectSumByProductId(productId);
         return count != null ? count : BigDecimal.ZERO;
+    }
+
+    @Override
+    public Map<Pair<Long, Long>, ErpStockDO> getStockMap(Collection<Pair<Long, Long>> productWarehouseIds) {
+        // 1. 批量查询库存
+        Set<Long> productIds = convertSet(productWarehouseIds, Pair::getKey);
+        Set<Long> warehouseIds = convertSet(productWarehouseIds, Pair::getValue);
+        if (CollUtil.isEmpty(productIds) || CollUtil.isEmpty(warehouseIds)) {
+            return Collections.emptyMap();
+        }
+        List<ErpStockDO> stocks = stockMapper.selectListByProductIdsAndWarehouseIds(productIds, warehouseIds);
+
+        // 2. 只保留请求的组合：产品、仓库分别 IN 查询，会查出未请求的组合
+        Map<Pair<Long, Long>, ErpStockDO> stockMap = new HashMap<>();
+        for (ErpStockDO stock : stocks) {
+            Pair<Long, Long> key = Pair.of(stock.getProductId(), stock.getWarehouseId());
+            if (!productWarehouseIds.contains(key)) {
+                continue;
+            }
+            // 库存重复时无法确定正确的数量，和 selectOne 一样抛出异常，不任选其一
+            if (stockMap.put(key, stock) != null) {
+                throw new TooManyResultsException(StrUtil.format("产品({}) 仓库({}) 存在多条库存记录",
+                        stock.getProductId(), stock.getWarehouseId()));
+            }
+        }
+        return stockMap;
+    }
+
+    @Override
+    public Map<Long, BigDecimal> getStockCountMap(Collection<Long> productIds) {
+        if (CollUtil.isEmpty(productIds)) {
+            return Collections.emptyMap();
+        }
+        return stockMapper.selectCountSumMapByProductIds(productIds);
     }
 
     @Override
