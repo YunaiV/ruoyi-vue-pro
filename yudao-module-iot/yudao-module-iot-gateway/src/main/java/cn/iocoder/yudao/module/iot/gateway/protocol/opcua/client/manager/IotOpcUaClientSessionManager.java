@@ -106,7 +106,7 @@ public class IotOpcUaClientSessionManager {
                 rejectedReasons.remove(device.getDeviceId());
                 bindDevice(device);
             } catch (Exception e) {
-                log.error("[applyConfigs][处理设备配置失败, deviceId={}]", device.getDeviceId(), e);
+                log.error("[applyConfigs][处理设备配置失败, deviceId({})]", device.getDeviceId(), e);
             }
         }
         // 2. 已删除的设备
@@ -235,7 +235,7 @@ public class IotOpcUaClientSessionManager {
                 long retryInterval = ObjUtil.defaultIfNull(device.getRetryInterval(), 10000);
                 log.warn("[ensureClient][会话 {} 创建客户端失败，{} ms 后重试: {}]", session.getKey(), retryInterval,
                         ar.cause().getMessage());
-                log.debug("[ensureClient][会话 {} 创建客户端失败]", session.getKey(), ar.cause());
+                log.debug("[ensureClient][会话({}) 创建客户端失败]", session.getKey(), ar.cause());
                 session.setRetryTimerId(vertx.setTimer(retryInterval, id -> {
                     session.setRetryTimerId(null);
                     ensureClient(session);
@@ -261,7 +261,7 @@ public class IotOpcUaClientSessionManager {
                 }
 
             });
-            log.info("[ensureClient][会话 {} 客户端已创建，端点: {}]", session.getKey(),
+            log.info("[ensureClient][会话({}) 客户端已创建，端点({})]", session.getKey(),
                     client.getConfig().getEndpoint().getEndpointUrl());
             connect(session);
         });
@@ -314,7 +314,7 @@ public class IotOpcUaClientSessionManager {
             }
         }
         if (namespaceChanged) {
-            log.warn("[handleSessionActive][会话 {} 的命名空间表已变化，重新解析 NodeId 并重建订阅]", session.getKey());
+            log.warn("[handleSessionActive][会话({}) 的命名空间表已变化，重新解析 NodeId 并重建订阅]", session.getKey());
         }
         session.setActive(true);
         log.info("[handleSessionActive][会话 {} 已激活（第 {} 代），设备 {} 个]", session.getKey(), generation,
@@ -332,7 +332,7 @@ public class IotOpcUaClientSessionManager {
             if (ar.succeeded()) {
                 limits = ar.result();
             } else {
-                log.warn("[handleSessionActive][会话 {} 读取 OperationLimits 失败，使用本地配置]", session.getKey(), ar.cause());
+                log.warn("[handleSessionActive][会话({}) 读取 OperationLimits 失败，使用本地配置]", session.getKey(), ar.cause());
             }
             session.setMaxNodesPerRead(minLimit(config.getMaxNodesPerRead(),
                     limits != null ? limits.maxNodesPerRead() : Optional.empty()));
@@ -366,7 +366,7 @@ public class IotOpcUaClientSessionManager {
         session.setMaxNodesPerRead(null);
         session.setMaxMonitoredItemsPerCall(null);
         session.setMaxNodesPerWrite(null);
-        log.warn("[handleSessionInactive][会话 {} 已失效，等待 Milo 重连]", session.getKey());
+        log.warn("[handleSessionInactive][会话({}) 已失效，等待 Milo 重连]", session.getKey());
         session.getDevices().values().forEach(binding -> stateTracker.offline(binding.getConfig()));
     }
 
@@ -421,7 +421,7 @@ public class IotOpcUaClientSessionManager {
         subscriptionManager.closeSession(session);
         OpcUaClient client = session.getClient();
         session.setClient(null);
-        log.info("[closeSession][会话 {} 已关闭]", session.getKey());
+        log.info("[closeSession][会话({}) 已关闭]", session.getKey());
         // 关闭 Session（同时删除服务端的 Subscription）并断开连接
         return client != null ? client.disconnectAsync() : CompletableFuture.completedFuture(null);
     }

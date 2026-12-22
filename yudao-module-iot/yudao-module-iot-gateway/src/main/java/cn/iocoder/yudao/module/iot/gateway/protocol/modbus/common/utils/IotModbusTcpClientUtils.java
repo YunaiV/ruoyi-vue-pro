@@ -279,7 +279,7 @@ public class IotModbusTcpClientUtils {
                 transaction.execute();
             } catch (ModbusSlaveException e) {
                 // 设备异常响应：不在这里拼异常 PDU，下面用 transaction.getResponse() 的真实异常响应核对身份
-                log.debug("[executeRaw][设备异常响应, slaveId={}, functionCode={}]", slaveId, functionCode);
+                log.debug("[executeRaw][设备异常响应, slaveId({}), functionCode({})]", slaveId, functionCode);
             } catch (ModbusException e) {
                 throw new RuntimeException(String.format("Modbus 透传失败 [slaveId=%d, functionCode=%d]",
                         slaveId, functionCode), e);

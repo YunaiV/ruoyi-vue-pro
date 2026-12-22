@@ -36,6 +36,7 @@ public class OaRegularApplyServiceImpl implements OaRegularApplyService {
 
     @Resource
     private OaRegularApplyMapper regularApplyMapper;
+
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
 

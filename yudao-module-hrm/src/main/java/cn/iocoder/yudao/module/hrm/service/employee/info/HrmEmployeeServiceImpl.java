@@ -171,9 +171,9 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
     private DeptApi deptApi;
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
+
     @Resource
     private ILogRecordService logRecordService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private HrmRecruitChannelService recruitChannelService;
@@ -195,6 +195,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private HrmRecruitCandidateService recruitCandidateService;
+
     @Resource
     private TransactionTemplate transactionTemplate;
 

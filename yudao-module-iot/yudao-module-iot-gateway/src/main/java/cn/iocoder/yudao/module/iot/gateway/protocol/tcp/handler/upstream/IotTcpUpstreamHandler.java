@@ -94,17 +94,17 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
     @SuppressWarnings("DuplicatedCode")
     public void handle(NetSocket socket) {
         String remoteAddress = String.valueOf(socket.remoteAddress());
-        log.debug("[handle][设备连接，地址: {}]", remoteAddress);
+        log.debug("[handle][设备连接，地址({})]", remoteAddress);
 
         // 1. 设置异常和关闭处理器
         // 本连接的 worker 队列：业务消息、透传帧的发送会阻塞，按收到的顺序在 worker 上执行；离线消息排在它们之后
         IotWorkerTaskQueue queue = new IotWorkerTaskQueue(Vertx.currentContext());
         socket.exceptionHandler(ex -> {
-            log.warn("[handle][连接异常，地址: {}]", remoteAddress, ex);
+            log.warn("[handle][连接异常，地址({})]", remoteAddress, ex);
             socket.close();
         });
         socket.closeHandler(v -> {
-            log.debug("[handle][连接关闭，地址: {}]", remoteAddress);
+            log.debug("[handle][连接关闭，地址({})]", remoteAddress);
             cleanupConnection(socket, queue);
         });
 
@@ -113,7 +113,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
             try {
                 processMessage(buffer, socket, queue);
             } catch (Exception e) {
-                log.error("[handle][消息处理失败，地址: {}]", remoteAddress, e);
+                log.error("[handle][消息处理失败，地址({})]", remoteAddress, e);
                 socket.close();
             }
         };
@@ -160,19 +160,19 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
             }
         } catch (ServiceException e) {
             // 业务异常，返回对应的错误码和错误信息
-            log.warn("[processMessage][业务异常，地址: {}，错误: {}]", socket.remoteAddress(), e.getMessage());
+            log.warn("[processMessage][业务异常，地址({})，错误({})]", socket.remoteAddress(), e.getMessage());
             String requestId = message != null ? message.getRequestId() : null;
             String method = message != null ? message.getMethod() : null;
             sendErrorResponse(socket, requestId, method, e.getCode(), e.getMessage());
         } catch (IllegalArgumentException e) {
             // 参数校验失败，返回 400
-            log.warn("[processMessage][参数校验失败，地址: {}，错误: {}]", socket.remoteAddress(), e.getMessage());
+            log.warn("[processMessage][参数校验失败，地址({})，错误({})]", socket.remoteAddress(), e.getMessage());
             String requestId = message != null ? message.getRequestId() : null;
             String method = message != null ? message.getMethod() : null;
             sendErrorResponse(socket, requestId, method, BAD_REQUEST.getCode(), e.getMessage());
         } catch (Exception e) {
             // 其他异常，返回 500，并重新抛出让上层关闭连接
-            log.error("[processMessage][处理消息失败，地址: {}]", socket.remoteAddress(), e);
+            log.error("[processMessage][处理消息失败，地址({})]", socket.remoteAddress(), e);
             String requestId = message != null ? message.getRequestId() : null;
             String method = message != null ? message.getMethod() : null;
             sendErrorResponse(socket, requestId, method,
@@ -214,7 +214,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
         sendOnlineMessage(device);
         // 3.3 发送成功响应
         sendSuccessResponse(socket, message.getRequestId(), AUTH_METHOD, "认证成功");
-        log.info("[handleAuthenticationRequest][认证成功，设备 ID: {}，设备名: {}]", device.getId(), device.getDeviceName());
+        log.info("[handleAuthenticationRequest][认证成功，设备 ID({})，设备名({})]", device.getId(), device.getDeviceName());
     }
 
     /**
@@ -240,7 +240,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
         // 3. 发送成功响应
         sendSuccessResponse(socket, message.getRequestId(),
                 IotDeviceMessageMethodEnum.DEVICE_REGISTER.getMethod(), result.getData());
-        log.info("[handleRegisterRequest][注册成功，地址: {}，设备名: {}]",
+        log.info("[handleRegisterRequest][注册成功，地址({})，设备名({})]",
                 socket.remoteAddress(), params.getDeviceName());
     }
 
@@ -255,7 +255,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
         // 1. 获取认证信息并处理业务消息
         IotTcpConnectionManager.ConnectionInfo connectionInfo = connectionManager.getConnectionInfo(socket);
         if (connectionInfo == null) {
-            log.error("[handleBusinessRequest][无法获取连接信息，地址: {}]", socket.remoteAddress());
+            log.error("[handleBusinessRequest][无法获取连接信息，地址({})]", socket.remoteAddress());
             sendErrorResponse(socket, message.getRequestId(), message.getMethod(),
                     UNAUTHORIZED.getCode(), "设备未认证，无法处理业务消息");
             return;
@@ -268,7 +268,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
             return null;
         }).onComplete(ar -> {
             if (ar.succeeded()) {
-                log.info("[handleBusinessRequest][发送消息到消息总线，地址: {}，消息: {}]", socket.remoteAddress(), message);
+                log.info("[handleBusinessRequest][发送消息到消息总线，地址({})，消息({})]", socket.remoteAddress(), message);
                 return;
             }
             handleBusinessFailure(message, socket, ar.cause());
@@ -284,23 +284,23 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
      */
     private void handleBusinessFailure(IotDeviceMessage message, NetSocket socket, Throwable e) {
         if (e instanceof RejectedExecutionException) { // 队列已满：断开连接，由设备重连
-            log.error("[handleBusinessFailure][业务消息积压，断开连接，地址: {}，错误: {}]", socket.remoteAddress(), e.getMessage());
+            log.error("[handleBusinessFailure][业务消息积压，断开连接，地址({})，错误({})]", socket.remoteAddress(), e.getMessage());
             socket.close();
             return;
         }
         if (e instanceof ServiceException) {
-            log.warn("[handleBusinessFailure][业务异常，地址: {}，错误: {}]", socket.remoteAddress(), e.getMessage());
+            log.warn("[handleBusinessFailure][业务异常，地址({})，错误({})]", socket.remoteAddress(), e.getMessage());
             sendErrorResponse(socket, message.getRequestId(), message.getMethod(),
                     ((ServiceException) e).getCode(), e.getMessage());
             return;
         }
         if (e instanceof IllegalArgumentException) {
-            log.warn("[handleBusinessFailure][参数校验失败，地址: {}，错误: {}]", socket.remoteAddress(), e.getMessage());
+            log.warn("[handleBusinessFailure][参数校验失败，地址({})，错误({})]", socket.remoteAddress(), e.getMessage());
             sendErrorResponse(socket, message.getRequestId(), message.getMethod(), BAD_REQUEST.getCode(), e.getMessage());
             return;
         }
         // 其他异常：返回 500，并断开连接
-        log.error("[handleBusinessFailure][处理消息失败，地址: {}]", socket.remoteAddress(), e);
+        log.error("[handleBusinessFailure][处理消息失败，地址({})]", socket.remoteAddress(), e);
         sendErrorResponse(socket, message.getRequestId(), message.getMethod(),
                 INTERNAL_SERVER_ERROR.getCode(), INTERNAL_SERVER_ERROR.getMsg());
         socket.close();
@@ -321,7 +321,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
         queue.submit(() -> deviceMessageService.sendRawMessage(payload, connectionInfo.getProductKey(),
                 connectionInfo.getDeviceName(), serverId, IotProtocolTypeEnum.TCP, receivedNanos)).onFailure(e -> {
             if (e instanceof RejectedExecutionException) { // 队列已满：断开连接，由设备重连
-                log.error("[handleRawRequest][透传上报积压，断开连接，地址: {}，错误: {}]", socket.remoteAddress(), e.getMessage());
+                log.error("[handleRawRequest][透传上报积压，断开连接，地址({})，错误({})]", socket.remoteAddress(), e.getMessage());
                 socket.close();
                 return;
             }
@@ -394,7 +394,7 @@ public class IotTcpUpstreamHandler implements Handler<NetSocket> {
                         connectionInfo.getProductKey(), connectionInfo.getDeviceName(), serverId);
             }
             return null;
-        }).onFailure(e -> log.error("[cleanupConnection][发送离线消息失败，地址: {}，错误: {}]",
+        }).onFailure(e -> log.error("[cleanupConnection][发送离线消息失败，地址({})，错误({})]",
                 socket.remoteAddress(), e.getMessage()));
     }
 

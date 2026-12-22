@@ -33,6 +33,7 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesDvRepairServiceImpl repairService;
+
     @Resource
     private MesDvSubjectService subjectService;
 

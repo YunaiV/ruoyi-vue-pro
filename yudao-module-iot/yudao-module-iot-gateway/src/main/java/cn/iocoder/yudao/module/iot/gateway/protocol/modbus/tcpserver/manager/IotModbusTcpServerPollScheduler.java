@@ -53,7 +53,7 @@ public class IotModbusTcpServerPollScheduler extends AbstractIotModbusPollSchedu
         // 1.1 从 configCache 获取最新配置
         IotModbusDeviceConfigRespDTO config = configCacheService.getConfig(deviceId);
         if (config == null || CollUtil.isEmpty(config.getPoints())) {
-            log.warn("[pollPoint][设备 {} 没有配置]", deviceId);
+            log.warn("[pollPoint][设备({}) 没有配置]", deviceId);
             return;
         }
         // 1.2 查找点位
@@ -66,7 +66,7 @@ public class IotModbusTcpServerPollScheduler extends AbstractIotModbusPollSchedu
         // 2.1 获取连接
         ConnectionInfo connection = connectionManager.getConnectionInfoByDeviceId(deviceId);
         if (connection == null) {
-            log.debug("[pollPoint][设备 {} 没有连接，跳过轮询]", deviceId);
+            log.debug("[pollPoint][设备({}) 没有连接，跳过轮询]", deviceId);
             return;
         }
         // 2.2 获取 slave ID

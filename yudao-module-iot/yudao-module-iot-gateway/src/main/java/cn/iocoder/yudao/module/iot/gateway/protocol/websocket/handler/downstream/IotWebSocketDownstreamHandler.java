@@ -26,14 +26,14 @@ public class IotWebSocketDownstreamHandler {
      */
     public void handle(IotDeviceMessage message) {
         try {
-            log.info("[handle][处理下行消息，设备 ID: {}，方法: {}，消息 ID: {}]",
+            log.info("[handle][处理下行消息，设备 ID({})，方法({})，消息 ID({})]",
                     message.getDeviceId(), message.getMethod(), message.getId());
 
             // 1. 获取连接信息
             IotWebSocketConnectionManager.ConnectionInfo connectionInfo = connectionManager.getConnectionInfoByDeviceId(
                     message.getDeviceId());
             if (connectionInfo == null) {
-                log.error("[handle][连接信息不存在，设备 ID: {}]", message.getDeviceId());
+                log.error("[handle][连接信息不存在，设备 ID({})]", message.getDeviceId());
                 return;
             }
 
@@ -49,7 +49,7 @@ public class IotWebSocketDownstreamHandler {
             log.info("[handle][下行消息发送成功，设备 ID: {}，方法: {}，消息 ID: {}，数据长度: {} 字节]",
                     message.getDeviceId(), message.getMethod(), message.getId(), bytes.length);
         } catch (Exception e) {
-            log.error("[handle][处理下行消息失败，设备 ID: {}，方法: {}，消息内容: {}]",
+            log.error("[handle][处理下行消息失败，设备 ID({})，方法({})，消息内容({})]",
                     message.getDeviceId(), message.getMethod(), message, e);
         }
     }

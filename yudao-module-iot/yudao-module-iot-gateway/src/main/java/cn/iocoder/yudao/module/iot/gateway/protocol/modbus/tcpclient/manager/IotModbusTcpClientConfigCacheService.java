@@ -91,7 +91,7 @@ public class IotModbusTcpClientConfigCacheService {
 
         // 2. 清理已删除设备的缓存
         for (Long deviceId : removedDeviceIds) {
-            log.info("[cleanupRemovedDevices][清理已删除设备: {}]", deviceId);
+            log.info("[cleanupRemovedDevices][清理已删除设备({})]", deviceId);
             configCache.remove(deviceId);
         }
 

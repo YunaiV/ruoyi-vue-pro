@@ -186,7 +186,7 @@ public abstract class AbstractIotModbusPollScheduler {
             try {
                 submitPollRequest(deviceId, taskKey);
             } catch (Exception e) {
-                log.error("[createPollTimer][轮询任务失败, deviceId={}, taskKey={}]", deviceId, taskKey, e);
+                log.error("[createPollTimer][轮询任务失败, deviceId({}), taskKey({})]", deviceId, taskKey, e);
             }
         });
     }
@@ -209,7 +209,7 @@ public abstract class AbstractIotModbusPollScheduler {
         while (queue.size() >= MAX_QUEUE_SIZE) {
             // 超出上限时，丢弃最旧的请求
             queue.poll();
-            log.warn("[submitPollRequest][设备 {} 请求队列已满({}), 丢弃最旧请求]", deviceId, MAX_QUEUE_SIZE);
+            log.warn("[submitPollRequest][设备({}) 请求队列已满({}), 丢弃最旧请求]", deviceId, MAX_QUEUE_SIZE);
         }
         queue.offer(() -> pollTask(deviceId, taskKey));
 

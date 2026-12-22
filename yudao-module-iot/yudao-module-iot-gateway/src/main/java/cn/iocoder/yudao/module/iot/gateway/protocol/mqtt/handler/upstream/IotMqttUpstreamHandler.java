@@ -68,11 +68,11 @@ public class IotMqttUpstreamHandler extends IotMqttAbstractHandler {
             Assert.equals(deviceName, connectionInfo.getDeviceName(), "设备名称不匹配");
             // 1.4 校验 topic 是否允许发布
             if (!IotMqttTopicUtils.isTopicPublishAllowed(topic, productKey, deviceName)) {
-                log.warn("[handleBusinessRequest][topic 不允许发布，客户端 ID: {}，主题: {}]", clientId, topic);
+                log.warn("[handleBusinessRequest][topic 不允许发布，客户端 ID({})，主题({})]", clientId, topic);
                 return skip(queue);
             }
         } catch (Exception e) {
-            log.error("[handleBusinessRequest][消息校验失败，客户端 ID: {}，主题: {}，错误: {}]",
+            log.error("[handleBusinessRequest][消息校验失败，客户端 ID({})，主题({})，错误({})]",
                     clientId, topic, e.getMessage());
             return skip(queue);
         }
@@ -90,11 +90,11 @@ public class IotMqttUpstreamHandler extends IotMqttAbstractHandler {
             } catch (Exception e) {
                 // 离线暂存失败、被消息总线永久拒绝：消息没有进入消息总线，也没有暂存，不能确认，交给调用方断开连接
                 if (isNotAcknowledged(e)) {
-                    log.error("[handleBusinessRequest][消息未进入消息总线，不确认，客户端 ID: {}，主题: {}，错误: {}]",
+                    log.error("[handleBusinessRequest][消息未进入消息总线，不确认，客户端 ID({})，主题({})，错误({})]",
                             clientId, topic, e.getMessage());
                     throw e;
                 }
-                log.error("[handleBusinessRequest][消息处理异常，客户端 ID: {}，主题: {}，错误: {}]",
+                log.error("[handleBusinessRequest][消息处理异常，客户端 ID({})，主题({})，错误({})]",
                         clientId, topic, e.getMessage(), e);
             }
             return null;
@@ -116,7 +116,7 @@ public class IotMqttUpstreamHandler extends IotMqttAbstractHandler {
         // 1.1 反序列化消息
         IotDeviceMessage message = deviceMessageService.deserializeDeviceMessage(payload, productKey, deviceName);
         if (message == null) {
-            log.warn("[handleStandardRequest][消息解码失败，客户端 ID: {}，主题: {}]", clientId, topic);
+            log.warn("[handleStandardRequest][消息解码失败，客户端 ID({})，主题({})]", clientId, topic);
             return;
         }
         // 1.2 标准化回复消息的 method（MQTT 协议中，设备回复消息的 method 会携带 _reply 后缀）
@@ -124,7 +124,7 @@ public class IotMqttUpstreamHandler extends IotMqttAbstractHandler {
 
         // 2. 处理业务消息
         deviceMessageService.sendDeviceMessage(message, productKey, deviceName, serverId, IotProtocolTypeEnum.MQTT);
-        log.debug("[handleStandardRequest][消息处理成功，客户端 ID: {}，主题: {}]", clientId, topic);
+        log.debug("[handleStandardRequest][消息处理成功，客户端 ID({})，主题({})]", clientId, topic);
     }
 
     /**

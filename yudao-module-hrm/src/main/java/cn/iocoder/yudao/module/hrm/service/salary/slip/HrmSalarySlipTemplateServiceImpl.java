@@ -52,6 +52,7 @@ public class HrmSalarySlipTemplateServiceImpl implements HrmSalarySlipTemplateSe
 
     @Resource
     private HrmSalarySlipTemplateMapper salarySlipTemplateMapper;
+
     @Resource
     private HrmSalaryOptionService salaryOptionService;
 

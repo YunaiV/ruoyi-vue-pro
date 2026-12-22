@@ -125,7 +125,7 @@ public class AiAutomationAgentRunner {
         try {
             sessionMessageService.stopSessionMessageMy(userId, messageId);
         } catch (Exception e) {
-            log.warn("[stopQuietly][停止助手消息({}) 失败：{}]", messageId, e.getMessage());
+            log.warn("[stopQuietly][停止助手消息({}) 失败({})]", messageId, e.getMessage());
         }
     }
 

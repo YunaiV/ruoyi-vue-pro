@@ -90,7 +90,6 @@ public class BpmModelServiceImpl implements BpmModelService {
     private RuntimeService runtimeService;
     @Resource
     private TaskService taskService;
-
     @Resource
     private BpmProcessDefinitionService processDefinitionService;
     @Resource

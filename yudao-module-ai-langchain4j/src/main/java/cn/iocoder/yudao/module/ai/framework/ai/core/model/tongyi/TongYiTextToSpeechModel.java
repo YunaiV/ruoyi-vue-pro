@@ -97,7 +97,7 @@ public class TongYiTextToSpeechModel extends AbstractAiTextToSpeechModel {
             String code = root != null ? StrUtil.emptyToNull(root.path("code").asText(null)) : null;
             // 非 JSON 的错误响应（如网关页面）不放进异常信息
             String message = root != null ? root.path("message").asText("") : "响应不是 JSON";
-            log.warn("[doCall][通义语音合成失败，HTTP {}，code {}，requestId {}]", result.getStatus(), code, requestId);
+            log.warn("[doCall][通义语音合成失败，HTTP({})，code({})，requestId({})]", result.getStatus(), code, requestId);
             throw new IllegalStateException(StrUtil.format("通义语音合成失败（HTTP {}，{}）：{}，request_id={}",
                     result.getStatus(), StrUtil.blankToDefault(code, "-"), AiTextToSpeechUtils.sanitize(message, apiKey),
                     StrUtil.blankToDefault(requestId, "-")));

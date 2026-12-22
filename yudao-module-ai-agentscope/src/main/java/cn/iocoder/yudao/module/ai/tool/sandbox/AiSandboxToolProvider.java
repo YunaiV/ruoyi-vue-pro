@@ -282,7 +282,7 @@ public class AiSandboxToolProvider implements AiToolProvider {
             try {
                 sandbox.setRemoteWindows(AiSandboxSshClient.isWindowsHost(sandbox.getRemoteConfig()));
             } catch (RuntimeException e) {
-                log.warn("[getRemoteWindows][沙箱配置({}) 判断远程主机的系统失败：{}]", sandbox.getSandboxConfigId(), e.getMessage());
+                log.warn("[getRemoteWindows][沙箱配置({}) 判断远程主机的系统失败({})]", sandbox.getSandboxConfigId(), e.getMessage());
             }
         }
         return sandbox.getRemoteWindows();

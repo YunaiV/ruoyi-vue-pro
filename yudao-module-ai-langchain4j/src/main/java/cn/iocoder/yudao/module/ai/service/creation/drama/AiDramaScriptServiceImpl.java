@@ -284,6 +284,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     private AiSkillService skillService;
     @Resource
     private AiSkillFileService skillFileService;
+
     @Resource
     private TransactionTemplate transactionTemplate;
 
@@ -1421,7 +1422,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         try {
             return JsonUtils.parseTree(content.substring(start, end + 1));
         } catch (Exception e) {
-            log.warn("[parseJson][scene({}) 解析失败，内容：{}]", scene, content, e);
+            log.warn("[parseJson][scene({}) 解析失败，内容({})]", scene, content, e);
             throw exception(DRAMA_CHAT_FAIL, scene, "模型返回的内容不是 JSON");
         }
     }

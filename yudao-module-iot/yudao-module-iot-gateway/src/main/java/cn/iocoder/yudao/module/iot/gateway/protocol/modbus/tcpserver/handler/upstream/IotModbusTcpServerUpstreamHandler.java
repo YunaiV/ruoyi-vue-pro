@@ -116,7 +116,7 @@ public class IotModbusTcpServerUpstreamHandler {
         // 1. 异常响应：只尝试匹配透传请求，让它以设备的异常响应收尾（例如 83 02）；
         //    标准轮询的异常响应照旧丢弃，它的待响应请求等到期清理
         if (frame.isException()) {
-            log.warn("[handleFrame][设备异常响应, slaveId={}, FC={}, exceptionCode={}]",
+            log.warn("[handleFrame][设备异常响应, slaveId({}), FC({}), exceptionCode({})]",
                     frame.getSlaveId(), frame.getFunctionCode(), frame.getExceptionCode());
             handlePollingResponse(socket, frame, frameFormat);
             return;
@@ -161,7 +161,7 @@ public class IotModbusTcpServerUpstreamHandler {
             sendCustomResponse(socket, frame, frameFormat, method, BAD_REQUEST.getCode(), e.getMessage());
         } catch (Exception e) {
             // 其他未知异常，返回 500 错误
-            log.error("[handleCustomFrame][解析自定义 FC 数据失败, frame: slaveId={}, FC={}, customData={}]",
+            log.error("[handleCustomFrame][解析自定义 FC 数据失败, frame: slaveId({}), FC({}), customData({})]",
                     frame.getSlaveId(), frame.getFunctionCode(), frame.getCustomData(), e);
             sendCustomResponse(socket, frame, frameFormat, method,
                     INTERNAL_SERVER_ERROR.getCode(), INTERNAL_SERVER_ERROR.getMsg());
@@ -188,7 +188,7 @@ public class IotModbusTcpServerUpstreamHandler {
         CommonResult<Boolean> result = deviceApi.authDevice(request);
         result.checkError();
         if (BooleanUtil.isFalse(result.getData())) {
-            log.warn("[handleAuth][认证失败, clientId={}, username={}]", request.getClientId(), request.getUsername());
+            log.warn("[handleAuth][认证失败, clientId({}), username({})]", request.getClientId(), request.getUsername());
             sendCustomResponse(socket, frame, frameFormat, METHOD_AUTH, BAD_REQUEST.getCode(), "认证失败");
             return;
         }
@@ -201,13 +201,13 @@ public class IotModbusTcpServerUpstreamHandler {
         // 2.4 加载设备 Modbus 配置，无配置则阻断认证
         IotModbusDeviceConfigRespDTO modbusConfig = configCacheService.loadDeviceConfig(device.getId());
         if (modbusConfig == null) {
-            log.warn("[handleAuth][设备 {} 没有 Modbus 点位配置, 拒绝认证]", device.getId());
+            log.warn("[handleAuth][设备({}) 没有 Modbus 点位配置, 拒绝认证]", device.getId());
             sendCustomResponse(socket, frame, frameFormat, METHOD_AUTH, BAD_REQUEST.getCode(), "设备无 Modbus 配置");
             return;
         }
         // 2.5 协议不一致，阻断认证
         if (ObjUtil.notEqual(frameFormat.getFormat(), modbusConfig.getFrameFormat())) {
-            log.warn("[handleAuth][设备 {} frameFormat 不一致, 连接协议={}, 设备配置={}，拒绝认证]",
+            log.warn("[handleAuth][设备({}) frameFormat 不一致, 连接协议({}), 设备配置({})，拒绝认证]",
                     device.getId(), frameFormat.getFormat(), modbusConfig.getFrameFormat());
             sendCustomResponse(socket, frame, frameFormat, METHOD_AUTH, BAD_REQUEST.getCode(),
                     "frameFormat 协议不一致");
@@ -234,7 +234,7 @@ public class IotModbusTcpServerUpstreamHandler {
         // 3.3 发送成功响应
         sendCustomResponse(socket, frame, frameFormat, METHOD_AUTH,
                 GlobalErrorCodeConstants.SUCCESS.getCode(), "success");
-        log.info("[handleAuth][认证成功, clientId={}, deviceId={}]", request.getClientId(), device.getId());
+        log.info("[handleAuth][认证成功, clientId({}), deviceId({})]", request.getClientId(), device.getId());
 
         // 4. 启动轮询
         pollScheduler.updatePolling(modbusConfig);
@@ -269,7 +269,7 @@ public class IotModbusTcpServerUpstreamHandler {
         // 1. 获取连接信息（未认证连接丢弃）
         ConnectionInfo info = connectionManager.getConnectionInfo(socket);
         if (info == null) {
-            log.warn("[handlePollingResponse][未认证连接, 丢弃数据, remoteAddress={}]", socket.remoteAddress());
+            log.warn("[handlePollingResponse][未认证连接, 丢弃数据, remoteAddress({})]", socket.remoteAddress());
             return;
         }
 
@@ -277,7 +277,7 @@ public class IotModbusTcpServerUpstreamHandler {
         PendingRequest request = pendingRequestManager.matchResponse(
                 info.getDeviceId(), frame, frameFormat, info.getChannel());
         if (request == null) {
-            log.debug("[handlePollingResponse][未匹配到 PendingRequest, deviceId={}, FC={}]",
+            log.debug("[handlePollingResponse][未匹配到 PendingRequest, deviceId({}), FC({})]",
                     info.getDeviceId(), frame.getFunctionCode());
             return;
         }
@@ -293,11 +293,11 @@ public class IotModbusTcpServerUpstreamHandler {
             return null;
         }).onFailure(e -> {
             if (e instanceof RejectedExecutionException) {
-                log.warn("[handlePollingResponse][轮询上报积压, 丢弃本次上报, deviceId={}, identifier={}, 错误: {}]",
+                log.warn("[handlePollingResponse][轮询上报积压, 丢弃本次上报, deviceId({}), identifier({}), 错误({})]",
                         info.getDeviceId(), request.getIdentifier(), e.getMessage());
                 return;
             }
-            log.error("[handlePollingResponse][轮询上报失败, deviceId={}, identifier={}]",
+            log.error("[handlePollingResponse][轮询上报失败, deviceId({}), identifier({})]",
                     info.getDeviceId(), request.getIdentifier(), e);
         });
     }
@@ -313,7 +313,7 @@ public class IotModbusTcpServerUpstreamHandler {
         // 1.1 提取寄存器值
         int[] rawValues = IotModbusCommonUtils.extractValues(frame);
         if (rawValues == null) {
-            log.warn("[handlePollingResult][提取寄存器值失败, deviceId={}, identifier={}]",
+            log.warn("[handlePollingResult][提取寄存器值失败, deviceId({}), identifier({})]",
                     info.getDeviceId(), request.getIdentifier());
             return;
         }
@@ -334,7 +334,7 @@ public class IotModbusTcpServerUpstreamHandler {
         // 3. 发送到消息总线：轮询由网关发起，没有设备确认；离线暂存失败时只记日志
         messageService.sendDeviceMessage(message, info.getProductKey(), info.getDeviceName(), serverId,
                 IotProtocolTypeEnum.MODBUS_TCP_SERVER);
-        log.debug("[handlePollingResult][设备={}, 属性={}, 原始值={}, 转换值={}]",
+        log.debug("[handlePollingResult][设备({}), 属性({}), 原始值({}), 转换值({})]",
                 info.getDeviceId(), request.getIdentifier(), rawValues, convertedValue);
     }
 
@@ -361,7 +361,7 @@ public class IotModbusTcpServerUpstreamHandler {
                         info.getProductKey(), info.getDeviceName(), serverId);
             }
             return null;
-        }).onFailure(e -> log.error("[sendOfflineMessage][发送设备下线消息失败, deviceId={}]", info.getDeviceId(), e));
+        }).onFailure(e -> log.error("[sendOfflineMessage][发送设备下线消息失败, deviceId({})]", info.getDeviceId(), e));
     }
 
 }

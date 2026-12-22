@@ -49,8 +49,10 @@ public class HrmAttendanceLeaveServiceImpl implements HrmAttendanceLeaveService 
 
     @Resource
     private HrmAttendanceLeaveMapper attendanceLeaveMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
+
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
 

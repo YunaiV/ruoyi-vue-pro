@@ -123,7 +123,7 @@ public class MiniMaxTextToSpeechModel extends AbstractAiTextToSpeechModel {
             if (root == null) {
                 message = "返回格式不正确";
             }
-            log.warn("[MiniMaxSpeech][合成失败，HTTP {}，status_code {}，traceId {}]", result.getStatus(), code, traceId);
+            log.warn("[doCall][MiniMaxSpeech 合成失败，HTTP({})，status_code({})，traceId({})]", result.getStatus(), code, traceId);
             throw new IllegalStateException(StrUtil.format("MiniMax 语音合成失败（HTTP {}，status_code={}）：{}，trace_id={}",
                     result.getStatus(), code, AiTextToSpeechUtils.sanitize(message, apiKey), StrUtil.blankToDefault(traceId, "-")));
         }

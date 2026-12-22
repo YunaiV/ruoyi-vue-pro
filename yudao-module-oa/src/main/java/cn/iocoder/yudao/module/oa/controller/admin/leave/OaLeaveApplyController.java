@@ -89,7 +89,7 @@ public class OaLeaveApplyController {
         return success(buildLeaveApplyRespVO(application));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接请假申请详情

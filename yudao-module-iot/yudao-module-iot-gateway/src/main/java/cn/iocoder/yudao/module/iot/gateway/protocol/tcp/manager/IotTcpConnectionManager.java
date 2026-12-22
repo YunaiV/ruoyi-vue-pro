@@ -61,7 +61,7 @@ public class IotTcpConnectionManager {
         // 如果设备已有其他连接，先清理旧连接
         NetSocket oldSocket = deviceSocketMap.get(deviceId);
         if (oldSocket != null && oldSocket != socket) {
-            log.info("[registerConnection][设备已有其他连接，断开旧连接，设备 ID: {}，旧连接: {}]",
+            log.info("[registerConnection][设备已有其他连接，断开旧连接，设备 ID({})，旧连接({})]",
                     deviceId, oldSocket.remoteAddress());
             // 先清理映射，再关闭连接
             connectionMap.remove(oldSocket);
@@ -75,7 +75,7 @@ public class IotTcpConnectionManager {
         // 注册新连接
         connectionMap.put(socket, connectionInfo);
         deviceSocketMap.put(deviceId, socket);
-        log.info("[registerConnection][注册设备连接，设备 ID: {}，连接: {}，product key: {}，device name: {}]",
+        log.info("[registerConnection][注册设备连接，设备 ID({})，连接({})，product key({})，device name({})]",
                 deviceId, socket.remoteAddress(), connectionInfo.getProductKey(), connectionInfo.getDeviceName());
     }
 
@@ -92,7 +92,7 @@ public class IotTcpConnectionManager {
         Long deviceId = connectionInfo.getDeviceId();
         // 仅当 deviceSocketMap 中的 socket 是当前 socket 时才移除，避免误删新连接
         deviceSocketMap.remove(deviceId, socket);
-        log.info("[unregisterConnection][注销设备连接，设备 ID: {}，连接: {}]", deviceId, socket.remoteAddress());
+        log.info("[unregisterConnection][注销设备连接，设备 ID({})，连接({})]", deviceId, socket.remoteAddress());
     }
 
     /**
@@ -116,7 +116,7 @@ public class IotTcpConnectionManager {
     public boolean sendToDevice(Long deviceId, byte[] data) {
         NetSocket socket = deviceSocketMap.get(deviceId);
         if (socket == null) {
-            log.warn("[sendToDevice][设备未连接，设备 ID: {}]", deviceId);
+            log.warn("[sendToDevice][设备未连接，设备 ID({})]", deviceId);
             return false;
         }
 
@@ -125,7 +125,7 @@ public class IotTcpConnectionManager {
             log.debug("[sendToDevice][发送消息成功，设备 ID: {}，数据长度: {} 字节]", deviceId, data.length);
             return true;
         } catch (Exception e) {
-            log.error("[sendToDevice][发送消息失败，设备 ID: {}]", deviceId, e);
+            log.error("[sendToDevice][发送消息失败，设备 ID({})]", deviceId, e);
             // 发送失败时清理连接
             unregisterConnection(socket);
             return false;
@@ -152,18 +152,18 @@ public class IotTcpConnectionManager {
      */
     public Future<Void> sendToConnectionAsync(Long deviceId, NetSocket socket, byte[] data) {
         if (socket == null || deviceSocketMap.get(deviceId) != socket) {
-            log.warn("[sendToConnectionAsync][设备未连接或连接已替换，设备 ID: {}]", deviceId);
+            log.warn("[sendToConnectionAsync][设备未连接或连接已替换，设备 ID({})]", deviceId);
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
 
         try {
             return socket.write(Buffer.buffer(data))
                     .recover(e -> {
-                        log.warn("[sendToConnectionAsync][发送消息失败，设备 ID: {}，错误: {}]", deviceId, e.getMessage());
+                        log.warn("[sendToConnectionAsync][发送消息失败，设备 ID({})，错误({})]", deviceId, e.getMessage());
                         return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
                     });
         } catch (Exception e) {
-            log.error("[sendToConnectionAsync][发送消息异常，设备 ID: {}]", deviceId, e);
+            log.error("[sendToConnectionAsync][发送消息异常，设备 ID({})]", deviceId, e);
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
     }

@@ -92,7 +92,7 @@ public class OaSealController {
         return success(new PageResult<>(buildSealRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接印章详情

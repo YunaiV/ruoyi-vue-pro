@@ -112,7 +112,7 @@ public class OaSupplyApplyController {
         return success(new PageResult<>(buildSupplyApplyRespVOList(page.getList()), page.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接用品领用申请详情

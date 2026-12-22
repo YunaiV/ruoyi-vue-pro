@@ -113,7 +113,6 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeDocumentService knowledgeDocumentService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
@@ -121,6 +120,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
     private AiModelService modelService;
     @Resource
     private AiKnowledgeDocumentImageService knowledgeDocumentImageService;
+
     @Resource
     private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
 
@@ -563,7 +563,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         } catch (AiRerankException ex) { // 重排模型调用失败：模型层已记录日志，消息已脱敏
             return degradedRerank(ids, topN, ex.getMessage());
         } catch (Exception ex) { // 模型不存在、已禁用等
-            log.warn("[rerank][modelId({}) 重排失败: {}]", rerankModelId, ex.getMessage());
+            log.warn("[rerank][modelId({}) 重排失败({})]", rerankModelId, ex.getMessage());
             boolean notRerankModel = ex instanceof ServiceException
                     && ObjUtil.equals(((ServiceException) ex).getCode(), MODEL_USE_TYPE_ERROR.getCode());
             return degradedRerank(ids, topN, notRerankModel ? "所选模型不是重排序模型" : "重排失败");

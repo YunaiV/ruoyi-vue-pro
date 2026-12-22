@@ -277,7 +277,7 @@ public class AiA2aClient {
         try {
             client.cancelTask(new CancelTaskParams(taskId), callContext);
         } catch (Exception e) {
-            log.warn("[cancelTaskQuietly][远端任务({}) 取消失败：{}]", taskId, getErrorMessage(e));
+            log.warn("[cancelTaskQuietly][远端任务({}) 取消失败({})]", taskId, getErrorMessage(e));
         } finally {
             if (interrupted) {
                 Thread.currentThread().interrupt();

@@ -103,7 +103,7 @@ public class HrmInsuranceSchemeController {
                 scheme -> scheme.setAreaName(AreaUtils.format(scheme.getAreaId()))));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmInsuranceSchemeRespVO buildSchemeRespVO(HrmInsuranceSchemeDO scheme) {
         if (scheme == null) {

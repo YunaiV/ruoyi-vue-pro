@@ -67,7 +67,6 @@ public class AiToolServiceImpl implements AiToolService {
 
     @Resource
     private AiScriptExecutor scriptExecutor;
-
     @Resource
     private ApplicationContext applicationContext;
 

@@ -82,9 +82,9 @@ public class HrmPerformanceAssessmentServiceImpl implements HrmPerformanceAssess
     private HrmPerformanceAssessmentQuotaScoreMapper assessmentQuotaScoreMapper;
     @Resource
     private HrmPerformanceAssessmentAppealRecordMapper assessmentAppealRecordMapper;
+
     @Resource
     private HrmPerformanceAssessmentActionRecordService assessmentActionRecordService;
-
     @Resource
     private HrmEmployeeService employeeService;
     @Resource

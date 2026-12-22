@@ -44,6 +44,7 @@ public class OaDiscussionVoteServiceImpl implements OaDiscussionVoteService {
     private OaVoteOptionMapper voteOptionMapper;
     @Resource
     private OaVoteRecordMapper voteRecordMapper;
+
     @Resource
     @Lazy
     private OaDiscussionService discussionService;

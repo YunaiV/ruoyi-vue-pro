@@ -78,14 +78,14 @@ public class IotModbusTcpServerConnectionManager {
         // 先检查该设备是否有旧连接，若有且不是同一个 socket，关闭旧 socket
         NetSocket oldSocket = deviceSocketMap.get(info.getDeviceId());
         if (oldSocket != null && oldSocket != socket) {
-            log.info("[registerConnection][设备 {} 存在旧连接, 关闭旧 socket, oldRemote={}, newRemote={}]",
+            log.info("[registerConnection][设备({}) 存在旧连接, 关闭旧 socket, oldRemote({}), newRemote({})]",
                     info.getDeviceId(), oldSocket.remoteAddress(), socket.remoteAddress());
             // 旧 socket 的 closeHandler 之后拿不到 info（提前返回），所以在这里收尾旧通道
             notifyChannelClosed(connectionMap.remove(oldSocket));
             try {
                 oldSocket.close();
             } catch (Exception e) {
-                log.warn("[registerConnection][关闭旧 socket 失败, deviceId={}, oldRemote={}]",
+                log.warn("[registerConnection][关闭旧 socket 失败, deviceId({}), oldRemote({})]",
                         info.getDeviceId(), oldSocket.remoteAddress(), e);
             }
         }
@@ -96,7 +96,7 @@ public class IotModbusTcpServerConnectionManager {
             notifyChannelClosed(previous);
         }
         deviceSocketMap.put(info.getDeviceId(), socket);
-        log.info("[registerConnection][设备 {} 连接已注册, remoteAddress={}]",
+        log.info("[registerConnection][设备({}) 连接已注册, remoteAddress({})]",
                 info.getDeviceId(), socket.remoteAddress());
     }
 
@@ -145,9 +145,9 @@ public class IotModbusTcpServerConnectionManager {
             // 避免新 socket 已注册后旧 socket 关闭时误删新映射
             boolean removed = deviceSocketMap.remove(info.getDeviceId(), socket);
             if (removed) {
-                log.info("[removeConnection][设备 {} 连接已移除]", info.getDeviceId());
+                log.info("[removeConnection][设备({}) 连接已移除]", info.getDeviceId());
             } else {
-                log.info("[removeConnection][设备 {} 旧连接关闭, 新连接仍在线, 跳过清理]", info.getDeviceId());
+                log.info("[removeConnection][设备({}) 旧连接关闭, 新连接仍在线, 跳过清理]", info.getDeviceId());
             }
         }
         return info;
@@ -166,9 +166,9 @@ public class IotModbusTcpServerConnectionManager {
         notifyChannelClosed(connectionMap.remove(socket));
         try {
             socket.close();
-            log.info("[closeConnection][设备 {} 连接已关闭]", deviceId);
+            log.info("[closeConnection][设备({}) 连接已关闭]", deviceId);
         } catch (Exception e) {
-            log.warn("[closeConnection][关闭设备连接失败, deviceId={}, remoteAddress={}]",
+            log.warn("[closeConnection][关闭设备连接失败, deviceId({}), remoteAddress({})]",
                     deviceId, socket.remoteAddress(), e);
         }
     }
@@ -181,7 +181,7 @@ public class IotModbusTcpServerConnectionManager {
     public Future<Void> sendToDevice(Long deviceId, byte[] data) {
         NetSocket socket = deviceSocketMap.get(deviceId);
         if (socket == null) {
-            log.warn("[sendToDevice][设备 {} 没有连接]", deviceId);
+            log.warn("[sendToDevice][设备({}) 没有连接]", deviceId);
             return Future.failedFuture("设备 " + deviceId + " 没有连接");
         }
         return sendToSocket(socket, data);

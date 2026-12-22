@@ -43,7 +43,6 @@ public class ProductCommentServiceImpl implements ProductCommentService {
 
     @Resource
     private ProductSpuService productSpuService;
-
     @Resource
     @Lazy
     private ProductSkuService productSkuService;

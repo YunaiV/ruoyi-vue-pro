@@ -38,7 +38,6 @@ public class BpmProcessInstanceCopyServiceImpl implements BpmProcessInstanceCopy
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private BpmTaskQueryService taskQueryService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private BpmProcessInstanceQueryService processInstanceQueryService;

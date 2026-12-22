@@ -128,7 +128,7 @@ public class OaSealApplyController {
         return success(new PageResult<>(buildSealApplyRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接用印申请详情

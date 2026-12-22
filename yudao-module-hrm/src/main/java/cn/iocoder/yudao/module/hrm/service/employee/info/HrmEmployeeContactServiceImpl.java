@@ -30,6 +30,7 @@ public class HrmEmployeeContactServiceImpl implements HrmEmployeeContactService 
 
     @Resource
     private HrmEmployeeContactMapper contactMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
 

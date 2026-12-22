@@ -88,8 +88,10 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
 
     @Resource
     private AiKnowledgeChunkService knowledgeChunkService;
+
     @Resource
     private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
+
     @Resource
     private AiKnowledgeIndexService knowledgeIndexService;
     @Resource
@@ -97,6 +99,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
+
     @Resource
     private AiKnowledgeDocumentLockRedisDAO documentLockRedisDAO;
 

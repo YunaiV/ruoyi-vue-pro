@@ -37,6 +37,7 @@ public class MesMdAutoCodePartServiceImpl implements MesMdAutoCodePartService {
 
     @Resource
     private MesMdAutoCodePartMapper partMapper;
+
     @Resource
     private MesMdAutoCodeRuleService ruleService;
 

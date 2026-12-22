@@ -116,7 +116,7 @@ public class OaTravelApplyController {
         return success(BeanUtils.toBean(applies, OaTravelApplyRespVO.class));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接出差申请详情

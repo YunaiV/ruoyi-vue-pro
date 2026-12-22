@@ -146,7 +146,7 @@ public class AiKnowledgeChunkSplitter {
     private AiKnowledgeChunkSplitRespBO splitByAuto(AiKnowledgeDocumentDO document, String content) {
         int maxTokens = document.getChunkMaxTokens();
         AiDocumentSplitStrategyEnum strategy = detectDocumentStrategy(content, document.getUrl());
-        log.info("[splitByAuto][自动检测到文档策略: {}]", strategy.getName());
+        log.info("[splitByAuto][自动检测到文档策略({})]", strategy.getName());
         TextSplitter splitter;
         int overlap = 0;
         switch (strategy) {

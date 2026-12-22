@@ -99,9 +99,9 @@ public class IotEmqxAuthEventHandler {
             String clientId = body.getString("clientid");
             String username = body.getString("username");
             String password = body.getString("password");
-            log.debug("[handleAuth][设备认证请求: clientId={}, username={}]", clientId, username);
+            log.debug("[handleAuth][设备认证请求: clientId({}), username({})]", clientId, username);
             if (StrUtil.hasEmpty(clientId, username, password)) {
-                log.info("[handleAuth][认证参数不完整: clientId={}, username={}]", clientId, username);
+                log.info("[handleAuth][认证参数不完整: clientId({}), username({})]", clientId, username);
                 sendAuthResponse(context, RESULT_DENY);
                 return;
             }
@@ -213,7 +213,7 @@ public class IotEmqxAuthEventHandler {
             String username = body.getString("username");
             String topic = body.getString("topic");
             if (StrUtil.hasBlank(username, topic)) {
-                log.info("[handleAcl][ACL 参数不完整: username={}, topic={}]", username, topic);
+                log.info("[handleAcl][ACL 参数不完整: username({}), topic({})]", username, topic);
                 sendAuthResponse(context, RESULT_IGNORE);
                 return;
             }
@@ -471,7 +471,7 @@ public class IotEmqxAuthEventHandler {
 
             // 2. 延迟发布（等待设备连接成功并完成订阅）
             protocol.publishDelayMessage(replyTopic, encodedData, 5000);
-            log.info("[sendRegisterResultMessage][发送注册结果: topic={}]", replyTopic);
+            log.info("[sendRegisterResultMessage][发送注册结果: topic({})]", replyTopic);
         } catch (Exception e) {
             log.error("[sendRegisterResultMessage][发送注册结果失败: {}]", username, e);
         }

@@ -136,7 +136,6 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
     private RuntimeService runtimeService;
     @Resource
     private ManagementService managementService;
-
     @Resource
     private BpmTaskQueryService taskQueryService;
     @Resource

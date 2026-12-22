@@ -75,7 +75,7 @@ public class IotMqttRegisterHandler extends IotMqttAbstractHandler {
             sendSuccessResponse(endpoint, productKey, deviceName, null, method, result.getData());
             log.info("[handleRegister][注册成功，设备: {}.{}，客户端 ID: {}]", productKey, deviceName, clientId);
         } catch (Exception e) {
-            log.warn("[handleRegister][注册失败，客户端 ID: {}，错误: {}]", clientId, e.getMessage());
+            log.warn("[handleRegister][注册失败，客户端 ID({})，错误({})]", clientId, e.getMessage());
             // 接受连接，并发送错误响应
             endpoint.accept(false);
             sendErrorResponse(endpoint, productKey, deviceName, null, method,

@@ -91,7 +91,7 @@ public class IotCoapProtocol implements IotProtocol {
     @Override
     public void start() {
         if (running) {
-            log.warn("[start][IoT CoAP 协议 {} 已经在运行中]", getId());
+            log.warn("[start][IoT CoAP 协议({}) 已经在运行中]", getId());
             return;
         }
 
@@ -128,7 +128,7 @@ public class IotCoapProtocol implements IotProtocol {
             // 3. 启动服务器
             coapServer.start();
             running = true;
-            log.info("[start][IoT CoAP 协议 {} 启动成功，端口：{}，serverId：{}]",
+            log.info("[start][IoT CoAP 协议({}) 启动成功，端口({})，serverId({})]",
                     getId(), properties.getPort(), serverId);
 
             // 4. 启动下行消息订阅者
@@ -136,7 +136,7 @@ public class IotCoapProtocol implements IotProtocol {
             this.downstreamSubscriber = new IotCoapDownstreamSubscriber(this, messageBus);
             this.downstreamSubscriber.start();
         } catch (Exception e) {
-            log.error("[start][IoT CoAP 协议 {} 启动失败]", getId(), e);
+            log.error("[start][IoT CoAP 协议({}) 启动失败]", getId(), e);
             stop0();
             throw e;
         }
@@ -158,9 +158,9 @@ public class IotCoapProtocol implements IotProtocol {
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
-                log.info("[stop][IoT CoAP 协议 {} 下行消息订阅者已停止]", getId());
+                log.info("[stop0][IoT CoAP 协议({}) 下行消息订阅者已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT CoAP 协议 {} 下行消息订阅者停止失败]", getId(), e);
+                log.error("[stop0][IoT CoAP 协议({}) 下行消息订阅者停止失败]", getId(), e);
             }
             downstreamSubscriber = null;
         }
@@ -171,9 +171,9 @@ public class IotCoapProtocol implements IotProtocol {
                 coapServer.stop();
                 coapServer.destroy();
                 coapServer = null;
-                log.info("[stop][IoT CoAP 协议 {} 服务器已停止]", getId());
+                log.info("[stop0][IoT CoAP 协议({}) 服务器已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT CoAP 协议 {} 服务器停止失败]", getId(), e);
+                log.error("[stop0][IoT CoAP 协议({}) 服务器停止失败]", getId(), e);
             }
         }
         // 3. 关闭上行处理器的透传截止计时器
@@ -182,7 +182,7 @@ public class IotCoapProtocol implements IotProtocol {
             upstreamHandler = null;
         }
         running = false;
-        log.info("[stop][IoT CoAP 协议 {} 已停止]", getId());
+        log.info("[stop0][IoT CoAP 协议({}) 已停止]", getId());
     }
 
 }

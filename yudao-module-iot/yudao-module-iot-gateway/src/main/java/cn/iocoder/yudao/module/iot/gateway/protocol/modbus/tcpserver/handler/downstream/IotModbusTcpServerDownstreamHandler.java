@@ -67,7 +67,7 @@ public class IotModbusTcpServerDownstreamHandler {
         }
         if (ObjUtil.notEqual(IotDeviceMessageMethodEnum.PROPERTY_SET.getMethod(), message.getMethod())
                 || IotDeviceMessageUtils.isReplyMessage(message)) {
-            log.debug("[handle][忽略非属性设置消息: {}]", message.getMethod());
+            log.debug("[handle][忽略非属性设置消息({})]", message.getMethod());
             return null;
         }
         // 1.2 校验参数
@@ -82,13 +82,13 @@ public class IotModbusTcpServerDownstreamHandler {
         // 1.3 获取设备配置
         IotModbusDeviceConfigRespDTO config = configCacheService.getConfig(message.getDeviceId());
         if (config == null) {
-            log.warn("[handle][设备 {} 没有 Modbus 配置]", message.getDeviceId());
+            log.warn("[handle][设备({}) 没有 Modbus 配置]", message.getDeviceId());
             return Future.succeededFuture(failAll(propertyMap, results, PROPERTY_SET_DEVICE_NOT_CONFIGURED));
         }
         // 1.4 获取连接（未连接、未认证的连接没有事务通道）
         ConnectionInfo connInfo = connectionManager.getConnectionInfoByDeviceId(message.getDeviceId());
         if (connInfo == null || connInfo.getChannel() == null) {
-            log.warn("[handle][设备 {} 没有连接]", message.getDeviceId());
+            log.warn("[handle][设备({}) 没有连接]", message.getDeviceId());
             return Future.succeededFuture(failAll(propertyMap, results, DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
         IotModbusTcpServerTransactionChannel channel = connInfo.getChannel();
@@ -115,7 +115,7 @@ public class IotModbusTcpServerDownstreamHandler {
                 channel.submitRaw(IotModbusTx.ofServer(channel, pdu, message, checkPoint,
                         (responsePdu, failure) -> promise.tryComplete(toResult(pdu, responsePdu, failure))));
             } catch (RuntimeException e) {
-                log.warn("[handle][设备 {} 属性 {} 无法提交写入]", config.getDeviceId(), identifier, e);
+                log.warn("[handle][设备({}) 属性({}) 无法提交写入]", config.getDeviceId(), identifier, e);
                 results.put(identifier, IotDevicePropertySetResultDTO.failure(DEVICE_OFFLINE_OR_WRITE_FAILED));
                 continue;
             }

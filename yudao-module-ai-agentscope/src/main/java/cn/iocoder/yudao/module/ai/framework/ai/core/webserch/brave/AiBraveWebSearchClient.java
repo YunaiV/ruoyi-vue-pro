@@ -111,7 +111,7 @@ public class AiBraveWebSearchClient implements AiWebSearchClient {
 
     private Mono<? extends Throwable> buildException(ClientResponse response) {
         return response.bodyToMono(String.class).defaultIfEmpty("").map(body -> {
-            log.error("[AiBraveWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.statusCode(), body);
+            log.error("[buildException][AiBraveWebSearchClient 调用失败！状态码({})，响应数据({})]", response.statusCode(), body);
             return new IllegalStateException(String.format("[AiBraveWebSearchClient] 调用失败！status = %s, body = %s",
                     response.statusCode().value(), StrUtil.maxLength(body, 500)));
         });

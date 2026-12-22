@@ -108,7 +108,7 @@ public class IotModbusTcpClientProtocol implements IotProtocol {
     @Override
     public void start() {
         if (running) {
-            log.warn("[start][IoT Modbus TCP Client 协议 {} 已经在运行中]", getId());
+            log.warn("[start][IoT Modbus TCP Client 协议({}) 已经在运行中]", getId());
             return;
         }
 
@@ -122,7 +122,7 @@ public class IotModbusTcpClientProtocol implements IotProtocol {
                     id -> refreshConfig()
             );
             running = true;
-            log.info("[start][IoT Modbus TCP Client 协议 {} 启动成功，serverId={}]", getId(), serverId);
+            log.info("[start][IoT Modbus TCP Client 协议({}) 启动成功，serverId({})]", getId(), serverId);
 
             // 2. 启动下行消息订阅者
             IotMessageBus messageBus = SpringUtil.getBean(IotMessageBus.class);
@@ -132,7 +132,7 @@ public class IotModbusTcpClientProtocol implements IotProtocol {
                     connectionManager, messageBus);
             this.downstreamSubscriber.start();
         } catch (Exception e) {
-            log.error("[start][IoT Modbus TCP Client 协议 {} 启动失败]", getId(), e);
+            log.error("[start][IoT Modbus TCP Client 协议({}) 启动失败]", getId(), e);
             stop0();
             throw e;
         }
@@ -154,9 +154,9 @@ public class IotModbusTcpClientProtocol implements IotProtocol {
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
-                log.info("[stop][IoT Modbus TCP Client 协议 {} 下行消息订阅者已停止]", getId());
+                log.info("[stop0][IoT Modbus TCP Client 协议({}) 下行消息订阅者已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT Modbus TCP Client 协议 {} 下行消息订阅者停止失败]", getId(), e);
+                log.error("[stop0][IoT Modbus TCP Client 协议({}) 下行消息订阅者停止失败]", getId(), e);
             }
             downstreamSubscriber = null;
         }
@@ -175,13 +175,13 @@ public class IotModbusTcpClientProtocol implements IotProtocol {
         if (vertx != null) {
             try {
                 vertx.close().result();
-                log.info("[stop][IoT Modbus TCP Client 协议 {} Vertx 已关闭]", getId());
+                log.info("[stop0][IoT Modbus TCP Client 协议({}) Vertx 已关闭]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT Modbus TCP Client 协议 {} Vertx 关闭失败]", getId(), e);
+                log.error("[stop0][IoT Modbus TCP Client 协议({}) Vertx 关闭失败]", getId(), e);
             }
         }
         running = false;
-        log.info("[stop][IoT Modbus TCP Client 协议 {} 已停止]", getId());
+        log.info("[stop0][IoT Modbus TCP Client 协议({}) 已停止]", getId());
     }
 
     /**
@@ -205,7 +205,7 @@ public class IotModbusTcpClientProtocol implements IotProtocol {
                     // 2.2 更新轮询任务
                     pollScheduler.updatePolling(config);
                 } catch (Exception e) {
-                    log.error("[refreshConfig][处理设备配置失败, deviceId={}]", config.getDeviceId(), e);
+                    log.error("[refreshConfig][处理设备配置失败, deviceId({})]", config.getDeviceId(), e);
                 }
             }
 

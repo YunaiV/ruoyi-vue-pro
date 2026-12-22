@@ -113,7 +113,7 @@ public class IotMqttAuthHandler extends IotMqttAbstractHandler {
         IotDeviceMessage onlineMessage = IotDeviceMessage.buildStateUpdateOnline();
         deviceMessageService.sendDeviceStateMessage(onlineMessage, device.getProductKey(),
                 device.getDeviceName(), serverId);
-        log.info("[sendOnlineMessage][设备上线，设备 ID: {}，设备名称: {}]", device.getId(), device.getDeviceName());
+        log.info("[sendOnlineMessage][设备上线，设备 ID({})，设备名称({})]", device.getId(), device.getDeviceName());
     }
 
 }

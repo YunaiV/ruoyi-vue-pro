@@ -140,7 +140,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             result.setRecipients(convertList(recipients.values(), InternetAddress::toUnicodeString))
                     .setCcs(convertList(cc.values(), InternetAddress::toUnicodeString));
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[getMailMessageCompose][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_ADDRESS_INVALID);
         }
 
@@ -172,7 +172,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             }
             return total;
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[syncMailMessageList][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_SYNC_FAILED);
         }
     }
@@ -269,7 +269,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException | IOException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[getMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_DETAIL_READ_FAILED);
         }
     }
@@ -287,7 +287,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             folder.open(Folder.READ_ONLY);
             return mailMessageClient.getAttachment(mailMessageClient.getMessage(folder, message), part);
         } catch (MessagingException | IOException e) {
-            log.warn("[mail][附件读取失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[getMailMessageAttachment][附件读取失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_ATTACHMENT_READ_FAILED);
         }
     }
@@ -313,7 +313,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[updateMailMessageRead][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_READ_STATUS_FAILED);
         }
     }
@@ -340,7 +340,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[deleteMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_DELETE_UNCONFIRMED);
         }
     }
@@ -373,7 +373,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException e) {
-            log.warn("[mail][远端恢复失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[restoreMailMessage][远端恢复失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_RESTORE_UNCONFIRMED);
         }
     }
@@ -430,7 +430,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             }
             return savedDraft.getId();
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[saveMailMessageDraft][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_DRAFT_SAVE_UNCONFIRMED);
         }
     }
@@ -454,7 +454,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             message = buildOutgoingMessage(account, reqVO, userId, true);
             mailMessageClient.sendMessage(account, message);
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[sendMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_SEND_UNCONFIRMED);
         }
 
@@ -491,7 +491,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             }
             return "服务器已接收邮件，请同步查看已发送";
         } catch (Exception e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[sendMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             return "服务器已接收邮件；副本保存或草稿清理未完成，请在原邮箱核实，勿重发";
         }
     }
@@ -659,7 +659,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (IOException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[buildOutgoingMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_SOURCE_READ_FAILED);
         }
         return message;

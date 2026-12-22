@@ -60,7 +60,7 @@ public class IotUdpSessionManager {
         }
         // 注册会话
         deviceSessionCache.put(deviceId, sessionInfo);
-        log.info("[registerSession][注册设备会话，设备 ID: {}，地址: {}，productKey: {}，deviceName: {}]",
+        log.info("[registerSession][注册设备会话，设备 ID({})，地址({})，productKey({})，deviceName({})]",
                 deviceId, buildAddressKey(sessionInfo.getAddress()),
                 sessionInfo.getProductKey(), sessionInfo.getDeviceName());
     }
@@ -98,7 +98,7 @@ public class IotUdpSessionManager {
         // 更新地址
         String oldAddressKey = buildAddressKey(sessionInfo.getAddress());
         sessionInfo.setAddress(newAddress);
-        log.debug("[updateSessionAddress][更新设备地址，设备 ID: {}，旧地址: {}，新地址: {}]",
+        log.debug("[updateSessionAddress][更新设备地址，设备 ID({})，旧地址({})，新地址({})]",
                 deviceId, oldAddressKey, buildAddressKey(newAddress));
     }
 
@@ -113,7 +113,7 @@ public class IotUdpSessionManager {
     public boolean sendToDevice(Long deviceId, byte[] data, DatagramSocket socket) {
         SessionInfo sessionInfo = deviceSessionCache.getIfPresent(deviceId);
         if (sessionInfo == null || sessionInfo.getAddress() == null) {
-            log.warn("[sendToDevice][设备会话不存在，设备 ID: {}]", deviceId);
+            log.warn("[sendToDevice][设备会话不存在，设备 ID({})]", deviceId);
             return false;
         }
         InetSocketAddress address = sessionInfo.getAddress();
@@ -126,7 +126,7 @@ public class IotUdpSessionManager {
                             deviceId, buildAddressKey(address), data.length);
                     future.complete(true);
                 } else {
-                    log.error("[sendToDevice][发送消息失败，设备 ID: {}，地址: {}]",
+                    log.error("[sendToDevice][发送消息失败，设备 ID({})，地址({})]",
                             deviceId, buildAddressKey(address), result.cause());
                     future.complete(false);
                 }
@@ -135,10 +135,10 @@ public class IotUdpSessionManager {
             return future.get(5, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.warn("[sendToDevice][等待发送结果被中断，设备 ID: {}]", deviceId);
+            log.warn("[sendToDevice][等待发送结果被中断，设备 ID({})]", deviceId);
             return false;
         } catch (Exception e) {
-            log.error("[sendToDevice][发送消息异常，设备 ID: {}]", deviceId, e);
+            log.error("[sendToDevice][发送消息异常，设备 ID({})]", deviceId, e);
             return false;
         }
     }
@@ -157,23 +157,23 @@ public class IotUdpSessionManager {
     public Future<Void> sendToDeviceAsync(Long deviceId, byte[] data, DatagramSocket socket) {
         SessionInfo sessionInfo = deviceSessionCache.getIfPresent(deviceId);
         if (sessionInfo == null || sessionInfo.getAddress() == null) {
-            log.warn("[sendToDeviceAsync][设备会话不存在，设备 ID: {}]", deviceId);
+            log.warn("[sendToDeviceAsync][设备会话不存在，设备 ID({})]", deviceId);
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
         if (socket == null) {
-            log.warn("[sendToDeviceAsync][UDP Socket 不可用，设备 ID: {}]", deviceId);
+            log.warn("[sendToDeviceAsync][UDP Socket 不可用，设备 ID({})]", deviceId);
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
         InetSocketAddress address = sessionInfo.getAddress();
         try {
             return socket.send(Buffer.buffer(data), address.getPort(), address.getHostString())
                     .recover(e -> {
-                        log.warn("[sendToDeviceAsync][发送消息失败，设备 ID: {}，地址: {}，错误: {}]",
+                        log.warn("[sendToDeviceAsync][发送消息失败，设备 ID({})，地址({})，错误({})]",
                                 deviceId, buildAddressKey(address), e.getMessage());
                         return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
                     });
         } catch (Exception e) {
-            log.error("[sendToDeviceAsync][发送消息异常，设备 ID: {}]", deviceId, e);
+            log.error("[sendToDeviceAsync][发送消息异常，设备 ID({})]", deviceId, e);
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
     }

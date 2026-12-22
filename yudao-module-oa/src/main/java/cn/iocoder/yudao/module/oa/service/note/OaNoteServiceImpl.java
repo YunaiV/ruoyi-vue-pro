@@ -46,9 +46,11 @@ public class OaNoteServiceImpl implements OaNoteService {
     private OaNoteMapper noteMapper;
     @Resource
     private OaNoteReceiverMapper noteReceiverMapper;
+
     @Resource
     @Lazy
     private OaNoteCategoryService noteCategoryService;
+
     @Resource
     private AdminUserApi adminUserApi;
 

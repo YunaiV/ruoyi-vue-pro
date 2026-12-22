@@ -112,7 +112,7 @@ public class AiAutomationWorkflowRunner {
         try {
             workflowRunService.stopWorkflowRun(runId);
         } catch (Exception e) {
-            log.warn("[stopQuietly][停止工作流运行({}) 失败：{}]", runId, e.getMessage());
+            log.warn("[stopQuietly][停止工作流运行({}) 失败({})]", runId, e.getMessage());
         }
     }
 

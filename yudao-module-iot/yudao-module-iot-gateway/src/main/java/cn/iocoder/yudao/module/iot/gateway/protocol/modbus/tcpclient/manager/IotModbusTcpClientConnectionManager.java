@@ -240,7 +240,7 @@ public class IotModbusTcpClientConnectionManager {
             messageService.sendDeviceMessage(onlineMessage,
                     config.getProductKey(), config.getDeviceName(), serverId);
         } catch (Exception ex) {
-            log.error("[sendOnlineMessage][发送设备上线消息失败, deviceId={}]", config.getDeviceId(), ex);
+            log.error("[sendOnlineMessage][发送设备上线消息失败, deviceId({})]", config.getDeviceId(), ex);
         }
     }
 
@@ -257,7 +257,7 @@ public class IotModbusTcpClientConnectionManager {
             messageService.sendDeviceMessage(offlineMessage,
                     config.getProductKey(), config.getDeviceName(), serverId);
         } catch (Exception ex) {
-            log.error("[sendOfflineMessage][发送设备下线消息失败, deviceId={}]", deviceId, ex);
+            log.error("[sendOfflineMessage][发送设备下线消息失败, deviceId({})]", deviceId, ex);
         }
     }
 
@@ -281,7 +281,7 @@ public class IotModbusTcpClientConnectionManager {
             if (lock != null && lock.isHeldByCurrentThread()) {
                 lock.unlock();
             }
-            log.info("[closeConnection][关闭 Modbus 连接: {}]", connectionKey);
+            log.info("[closeConnection][关闭 Modbus 连接({})]", connectionKey);
         } catch (Exception e) {
             log.error("[closeConnection][关闭连接失败: {}]", connectionKey, e);
         }

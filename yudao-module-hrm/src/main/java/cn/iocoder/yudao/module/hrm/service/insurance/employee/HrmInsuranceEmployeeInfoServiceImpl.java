@@ -53,6 +53,7 @@ public class HrmInsuranceEmployeeInfoServiceImpl implements HrmInsuranceEmployee
 
     @Resource
     private HrmInsuranceEmployeeInfoMapper insuranceEmployeeInfoMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
     @Resource

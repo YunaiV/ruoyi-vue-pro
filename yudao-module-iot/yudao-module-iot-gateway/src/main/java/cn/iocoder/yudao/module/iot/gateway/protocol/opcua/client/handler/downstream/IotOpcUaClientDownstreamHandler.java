@@ -521,12 +521,12 @@ public class IotOpcUaClientDownstreamHandler {
             log.info("[reply][设备 {} 属性设置({}) 完成，{} 个属性，{} 个失败]", request.getDeviceId(),
                     request.getRequestId(), results.size(), failed);
         } else {
-            log.warn("[reply][设备 {} 属性设置({}) 失败：{}]", request.getDeviceId(), request.getRequestId(), error.getMsg());
+            log.warn("[reply][设备({}) 属性设置({}) 失败({})]", request.getDeviceId(), request.getRequestId(), error.getMsg());
         }
         vertx.executeBlocking(() -> {
             messageService.sendPropertySetReply(request, results, error, serverId);
             return null;
-        }, false).onFailure(e -> log.error("[reply][设备 {} 属性设置({}) 回复失败]", request.getDeviceId(),
+        }, false).onFailure(e -> log.error("[reply][设备({}) 属性设置({}) 回复失败]", request.getDeviceId(),
                 request.getRequestId(), e));
     }
 

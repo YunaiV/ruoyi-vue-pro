@@ -205,7 +205,7 @@ public class PayOrderServiceImpl implements PayOrderService {
             } catch (Exception e) {
                 // 兼容 https://gitee.com/zhijiantianya/yudao-cloud/issues/I8SM9H 场景
                 // 支付宝或微信扫码之后时，由于 PayClient 是直接返回支付成功，而支付也会有回调，导致存在并发更新问题，此时一般是可以 try catch 直接忽略
-                log.warn("[submitOrder][order({}) channel({}) 支付结果({}) 通知时发生异常，可能是并发问题]",
+                log.warn("[submitOrder0][order({}) channel({}) 支付结果({}) 通知时发生异常，可能是并发问题]",
                         order, channel, unifiedOrderResp, e);
             }
             // 如有渠道错误码，则抛出业务异常，提示用户
@@ -813,7 +813,7 @@ public class PayOrderServiceImpl implements PayOrderService {
                 continue;
             }
             if (PayOrderStatusEnum.isSuccess(extension.getStatus())) {
-                log.error("[closeOrder][order({}) extension({}) 已支付，可能是数据不一致；如订单业务已取消，需要人工退款]",
+                log.error("[closeOrder0][order({}) extension({}) 已支付，可能是数据不一致；如订单业务已取消，需要人工退款]",
                         id, extension.getId());
                 return false;
             }
@@ -822,7 +822,7 @@ public class PayOrderServiceImpl implements PayOrderService {
             }
             PayClient<?> client = channelService.getPayClient(extension.getChannelId());
             if (client == null) {
-                log.error("[closeOrder][order({}) extension({}) 渠道({})不存在]",
+                log.error("[closeOrder0][order({}) extension({}) 渠道({})不存在]",
                         id, extension.getId(), extension.getChannelId());
                 return false;
             }
@@ -830,11 +830,11 @@ public class PayOrderServiceImpl implements PayOrderService {
             PayOrderRespDTO respDTO = client.closeOrder(extension.getNo());
             if (PayOrderStatusEnum.isSuccess(respDTO.getStatus())) {
                 notifyOrder(extension.getChannelId(), respDTO);
-                log.error("[closeOrder][order({}) extension({}) 查询发现已支付]", id, extension.getId());
+                log.error("[closeOrder0][order({}) extension({}) 查询发现已支付]", id, extension.getId());
                 return false;
             }
             if (!PayOrderStatusEnum.isClosed(respDTO.getStatus())) {
-                log.warn("[closeOrder][order({}) extension({}) 渠道状态({})，暂不关闭本地支付单]",
+                log.warn("[closeOrder0][order({}) extension({}) 渠道状态({})，暂不关闭本地支付单]",
                         id, extension.getId(), respDTO.getStatus());
                 return false;
             }
@@ -846,23 +846,23 @@ public class PayOrderServiceImpl implements PayOrderService {
                     .setChannelNotifyData(toJsonString(respDTO));
             if (orderExtensionMapper.updateByIdAndStatus(extension.getId(),
                     PayOrderStatusEnum.WAITING.getStatus(), updateObj) == 0) {
-                log.error("[closeOrder][order({}) extension({}) 更新为支付关闭失败]", id, extension.getId());
+                log.error("[closeOrder0][order({}) extension({}) 更新为支付关闭失败]", id, extension.getId());
                 return false;
             }
         }
         // 2. 关单期间有新提交的拓展单（例如说：并发提交支付），暂不关闭支付单，交由下次处理
         if (CollUtil.isNotEmpty(orderExtensionMapper.selectListByOrderIdAndStatus(id,
                 PayOrderStatusEnum.WAITING.getStatus()))) {
-            log.warn("[closeOrder][order({}) 存在新的待支付拓展单，暂不关闭支付单]", id);
+            log.warn("[closeOrder0][order({}) 存在新的待支付拓展单，暂不关闭支付单]", id);
             return false;
         }
         // 3. 所有支付拓展单都关闭后，再关闭支付主单
         if (orderMapper.updateByIdAndStatus(id, PayOrderStatusEnum.WAITING.getStatus(),
                 new PayOrderDO().setStatus(PayOrderStatusEnum.CLOSED.getStatus())) == 0) {
-            log.error("[closeOrder][order({}) 更新为支付关闭失败]", id);
+            log.error("[closeOrder0][order({}) 更新为支付关闭失败]", id);
             return false;
         }
-        log.info("[closeOrder][order({}) 更新为支付关闭成功]", id);
+        log.info("[closeOrder0][order({}) 更新为支付关闭成功]", id);
         return true;
     }
 

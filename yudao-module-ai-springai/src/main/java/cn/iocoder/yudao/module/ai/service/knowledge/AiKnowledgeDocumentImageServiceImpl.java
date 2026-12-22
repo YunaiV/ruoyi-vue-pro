@@ -210,7 +210,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
             image.setOcrText(StrUtil.trim(text)); // 无文字时为空串，表示已识别过
             imageMapper.updateById(new AiKnowledgeDocumentImageDO().setId(image.getId()).setOcrText(image.getOcrText()));
         } catch (Exception ex) {
-            log.warn("[recognizeQuietly][imageId({}) OCR 失败: {}]", image.getId(), ex.getMessage());
+            log.warn("[recognizeQuietly][imageId({}) OCR 失败({})]", image.getId(), ex.getMessage());
         }
     }
 

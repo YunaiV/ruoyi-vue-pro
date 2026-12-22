@@ -42,13 +42,16 @@ public class OaSealApplyServiceImpl implements OaSealApplyService {
 
     @Resource
     private OaSealApplyMapper sealApplyMapper;
+
     @Resource
     @Lazy
     private OaSealService sealService;
+
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
+
     @Resource
     private OaNoRedisDAO noRedisDAO;
 

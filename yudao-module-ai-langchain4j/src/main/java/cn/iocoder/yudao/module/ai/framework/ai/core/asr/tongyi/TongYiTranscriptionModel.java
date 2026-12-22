@@ -95,7 +95,7 @@ public class TongYiTranscriptionModel implements AiTranscriptionModel {
         if (!result.is2xx() || text == null || !text.isTextual()) {
             String message0 = root != null ? StrUtil.format("{} {}", root.path("code").asText(""),
                     root.path("message").asText("")).trim() : "返回格式不正确";
-            log.warn("[TongYiTranscription][识别失败，HTTP {}]", result.getStatus());
+            log.warn("[transcribe][TongYiTranscription 识别失败，HTTP({})]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("阿里云语音识别失败（HTTP {}）：{}",
                     result.getStatus(), AiTextToSpeechUtils.sanitize(message0, apiKey)));
         }

@@ -104,7 +104,7 @@ public class IotAlertTriggerSceneRuleAction implements IotSceneRuleAction {
         String templateCode = resolveTemplateCode(config, typeEnum);
         if (StrUtil.isBlank(templateCode)) { // 为了兼容老的结构
             templateCode = typeEnum.getTemplateCode();
-            log.warn("[sendAlertMessageToUser][配置({}) 用户({}) 接收方式({}) 未配置模板，使用默认模板（{}）]",
+            log.warn("[sendAlertMessageToUser][配置({}) 用户({}) 接收方式({}) 未配置模板，使用默认模板({})]",
                     config.getId(), userId, typeEnum, templateCode);
         }
         try {

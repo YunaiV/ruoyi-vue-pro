@@ -116,7 +116,6 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
     private RuntimeService runtimeService;
     @Resource
     private HistoryService historyService;
-
     @Resource
     private BpmProcessDefinitionService processDefinitionService;
     @Resource

@@ -271,7 +271,7 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
                     .timeout(CLOSE_TIMEOUT)
                     .block();
         } catch (RuntimeException ex) {
-            log.warn("[closeSession][关闭 Parallel MCP 会话失败，error = {}]",
+            log.warn("[closeSession][关闭 Parallel MCP 会话失败，error({})]",
                     Exceptions.unwrap(ex) instanceof TimeoutException ? "timeout" : "request failed");
         }
     }

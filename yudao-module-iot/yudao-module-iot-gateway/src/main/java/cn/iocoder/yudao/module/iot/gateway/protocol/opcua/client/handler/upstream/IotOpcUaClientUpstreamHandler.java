@@ -59,7 +59,7 @@ public class IotOpcUaClientUpstreamHandler {
                 messageService.sendDeviceMessage(message, config.getProductKey(), config.getDeviceName(),
                         serverId, IotProtocolTypeEnum.OPC_UA_CLIENT);
             } catch (Exception e) {
-                log.error("[handlePropertyPost][上报属性失败, deviceId={}, identifiers={}]",
+                log.error("[handlePropertyPost][上报属性失败, deviceId({}), identifiers({})]",
                         config.getDeviceId(), params.keySet(), e);
             }
         }

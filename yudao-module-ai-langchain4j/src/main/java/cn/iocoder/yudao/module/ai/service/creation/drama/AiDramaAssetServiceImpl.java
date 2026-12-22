@@ -154,7 +154,6 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiDramaScriptService scriptService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiMusicService musicService;

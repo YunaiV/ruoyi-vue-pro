@@ -46,7 +46,6 @@ public class HrmRecruitPostServiceImpl implements HrmRecruitPostService {
 
     @Resource
     private HrmRecruitPostTypeService recruitPostTypeService;
-
     @Resource
     private HrmEmployeeService employeeService;
 

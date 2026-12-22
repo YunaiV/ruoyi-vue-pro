@@ -876,7 +876,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
                 throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "请求失败（" + cause.getClass().getSimpleName() + "），"
                         + CREDENTIAL_DETAIL_HIDDEN);
             }
-            log.warn("[execute][HTTP 请求失败：{}]", cause.getMessage());
+            log.warn("[execute][HTTP 请求失败({})]", cause.getMessage());
             throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(StrUtil.blankToDefault(cause.getMessage(), cause.getClass().getSimpleName())));
         } catch (RestClientException ex) {
             // 3.4 响应体无法转换：Content-Type 不是 JSON、JSON 不合法等；附上最内层原因（Spring 5 的信息里有，Spring 6 不再拼接）。
@@ -1096,7 +1096,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         try {
             client.close();
         } catch (IOException ex) {
-            log.debug("[destroy][关闭 HTTP 客户端失败：{}]", ex.getMessage());
+            log.debug("[destroy][关闭 HTTP 客户端失败({})]", ex.getMessage());
         }
         connectionManager.close();
     }

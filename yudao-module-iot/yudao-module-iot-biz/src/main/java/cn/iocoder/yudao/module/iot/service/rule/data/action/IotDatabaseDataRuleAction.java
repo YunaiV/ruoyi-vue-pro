@@ -109,7 +109,7 @@ public class IotDatabaseDataRuleAction extends
         hikariConfig.setIdleTimeout(300000); // 空闲超时 5 分钟
         hikariConfig.setMaxLifetime(600000); // 最大生命周期 10 分钟
         HikariDataSource dataSource = new HikariDataSource(hikariConfig);
-        log.info("[initProducer][数据库连接池创建成功，jdbcUrl: {}]", config.getJdbcUrl());
+        log.info("[initProducer][数据库连接池创建成功，jdbcUrl({})]", config.getJdbcUrl());
         return new JdbcTemplate(dataSource);
     }
 

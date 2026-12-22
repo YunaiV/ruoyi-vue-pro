@@ -181,7 +181,7 @@ public class AiKnowledgeElasticsearchClient {
                 return ANALYZER_IK;
             }
         } catch (Exception ex) {
-            log.warn("[readIndexAnalyzer][读取索引映射失败: {}]", ex.getMessage());
+            log.warn("[readIndexAnalyzer][读取索引映射失败({})]", ex.getMessage());
         }
         return ANALYZER_STANDARD;
     }

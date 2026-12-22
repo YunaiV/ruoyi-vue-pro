@@ -180,7 +180,7 @@ public class AiAgentController {
                 .setName(agent.getName()).setAvatar(agent.getAvatar())));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private AiAgentRespVO buildAgentRespVO(AiAgentDO agent) {
         if (agent == null) {

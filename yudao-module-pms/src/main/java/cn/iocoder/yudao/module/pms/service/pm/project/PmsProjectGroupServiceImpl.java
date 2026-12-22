@@ -48,6 +48,7 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
     private PmsProjectGroupMapper projectGroupMapper;
     @Resource
     private PmsProjectGroupRelationMapper projectGroupRelationMapper;
+
     @Resource
     private PmsProjectMemberService projectMemberService;
 

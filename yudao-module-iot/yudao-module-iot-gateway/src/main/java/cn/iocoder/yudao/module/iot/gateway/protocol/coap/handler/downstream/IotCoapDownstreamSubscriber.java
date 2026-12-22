@@ -21,7 +21,7 @@ public class IotCoapDownstreamSubscriber extends AbstractIotProtocolDownstreamSu
     @Override
     protected void handleMessage(IotDeviceMessage message) {
         // 如需支持，可通过 CoAP Observe 模式实现（设备订阅资源，服务器推送变更）
-        log.warn("[handleMessage][IoT 网关 CoAP 协议暂不支持下行消息，忽略消息：{}]", message);
+        log.warn("[handleMessage][IoT 网关 CoAP 协议暂不支持下行消息，忽略消息({})]", message);
     }
 
 }

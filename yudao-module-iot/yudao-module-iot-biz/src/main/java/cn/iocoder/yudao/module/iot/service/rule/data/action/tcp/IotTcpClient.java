@@ -111,10 +111,10 @@ public class IotTcpClient {
             outputStream.write(messageData.getBytes(StandardCharsets.UTF_8));
             outputStream.write('\n'); // 添加换行符作为消息分隔符
             outputStream.flush();
-            log.debug("[sendMessage][发送消息成功，设备 ID: {}，消息长度: {}]",
+            log.debug("[sendMessage][发送消息成功，设备 ID({})，消息长度({})]",
                     message.getDeviceId(), messageData.length());
         } catch (Exception e) {
-            log.error("[sendMessage][发送消息失败，设备 ID: {}]", message.getDeviceId(), e);
+            log.error("[sendMessage][发送消息失败，设备 ID({})]", message.getDeviceId(), e);
             throw e;
         }
     }

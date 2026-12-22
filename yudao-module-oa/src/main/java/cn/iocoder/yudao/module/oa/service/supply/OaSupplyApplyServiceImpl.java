@@ -53,12 +53,15 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
     private OaSupplyApplyMapper supplyApplyMapper;
     @Resource
     private OaSupplyApplyItemMapper supplyApplyItemMapper;
+
     @Resource
     private OaSupplyItemService supplyItemService;
+
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
+
     @Resource
     private OaNoRedisDAO noRedisDAO;
 

@@ -193,7 +193,7 @@ public class AiDramaProjectController {
         return success(true);
     }
 
-    // ================ 构建 ================
+    // ========== VO 拼装 ==========
 
     private List<AiDramaProjectRespVO> buildProjectList(List<AiDramaProjectDO> list) {
         if (CollUtil.isEmpty(list)) {

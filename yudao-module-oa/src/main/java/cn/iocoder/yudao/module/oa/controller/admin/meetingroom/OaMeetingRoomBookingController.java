@@ -146,7 +146,7 @@ public class OaMeetingRoomBookingController {
         return success(buildMeetingRoomBookingRespVOList(bookings));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接会议室预定详情

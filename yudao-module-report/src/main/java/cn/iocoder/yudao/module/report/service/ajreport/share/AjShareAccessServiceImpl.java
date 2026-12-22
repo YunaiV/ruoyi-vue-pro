@@ -99,6 +99,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Resource
     private AjShareMapper shareMapper;
+
     @Resource
     private AjReportService reportService;
     @Resource

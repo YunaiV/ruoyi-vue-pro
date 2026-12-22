@@ -99,16 +99,20 @@ public class AiSessionServiceImpl implements AiSessionService {
     private AiAgentService agentService;
     @Resource
     private AiModelService modelService;
+
     @Resource
     private YudaoAiProperties aiProperties;
+
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionMessageService sessionMessageService;
+
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionStreamRuntime sessionStreamRuntime;
     @Resource
     private AiSessionEventManager sessionEventManager;
+
     @Resource
     private AiSandboxInstanceService sandboxInstanceService;
 

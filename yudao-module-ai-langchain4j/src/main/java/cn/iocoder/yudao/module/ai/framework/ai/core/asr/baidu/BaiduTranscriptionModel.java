@@ -102,7 +102,7 @@ public class BaiduTranscriptionModel implements AiTranscriptionModel {
                     root.has("err_no") ? root.path("err_no").asText() : root.path("error_code").asText(""),
                     root.has("err_msg") ? root.path("err_msg").asText() : root.path("error_msg").asText("")).trim()
                     : "返回格式不正确";
-            log.warn("[BaiduTranscription][识别失败，HTTP {}]", result.getStatus());
+            log.warn("[transcribe][BaiduTranscription 识别失败，HTTP({})]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("百度语音识别失败（HTTP {}）：{}",
                     result.getStatus(), AiTextToSpeechUtils.sanitize(message, apiKey)));
         }

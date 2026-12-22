@@ -53,8 +53,10 @@ public class HrmSalarySlipServiceImpl implements HrmSalarySlipService {
 
     @Resource
     private HrmSalarySlipMapper salarySlipMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
+
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
 

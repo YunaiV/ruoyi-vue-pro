@@ -1084,7 +1084,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         try (Statement statement = connection.createStatement()) {
             statement.execute(MYSQL_RESET_SELECT_LIMIT_SQL);
         } catch (SQLException ex) {
-            log.warn("[resetMysqlSelectLimit][复原 SQL_SELECT_LIMIT 失败：{}]", ex.getMessage());
+            log.warn("[resetMysqlSelectLimit][复原 SQL_SELECT_LIMIT 失败({})]", ex.getMessage());
         }
     }
 
@@ -1101,13 +1101,13 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                 connection.setAutoCommit(true);
             }
         } catch (SQLException ex) {
-            log.debug("[rollbackAndClose][回滚失败：{}]", ex.getMessage());
+            log.debug("[rollbackAndClose][回滚失败({})]", ex.getMessage());
         }
         // 2. 关闭即归还连接池
         try {
             connection.close();
         } catch (SQLException ex) {
-            log.debug("[rollbackAndClose][关闭连接失败：{}]", ex.getMessage());
+            log.debug("[rollbackAndClose][关闭连接失败({})]", ex.getMessage());
         }
     }
 

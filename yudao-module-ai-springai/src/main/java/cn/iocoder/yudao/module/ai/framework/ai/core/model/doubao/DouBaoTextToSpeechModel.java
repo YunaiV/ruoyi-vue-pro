@@ -150,7 +150,7 @@ public class DouBaoTextToSpeechModel extends AbstractAiTextToSpeechModel {
         try {
             audio = AiTextToSpeechUtils.block(mono, timeout, "豆包语音合成");
         } catch (IllegalStateException ex) {
-            log.warn("[DouBaoSpeech][合成失败，logId {}，clientRequestId {}]", logId[0], clientRequestId);
+            log.warn("[doCall][DouBaoSpeech 合成失败，logId({})，clientRequestId({})]", logId[0], clientRequestId);
             throw new IllegalStateException(StrUtil.format("{}，logid={}，request_id={}", ex.getMessage(),
                     StrUtil.blankToDefault(logId[0], "-"), clientRequestId));
         }
@@ -165,7 +165,7 @@ public class DouBaoTextToSpeechModel extends AbstractAiTextToSpeechModel {
         String code = root != null ? root.path("code").asText("-") : "-";
         // 非 JSON 的错误响应（如网关页面）不放进异常信息
         String message = root != null ? root.path("message").asText("") : "响应不是 JSON";
-        log.warn("[DouBaoSpeech][HTTP {}，code {}，logId {}，clientRequestId {}]", status, code, logId, clientRequestId);
+        log.warn("[buildHttpException][DouBaoSpeech HTTP({})，code({})，logId({})，clientRequestId({})]", status, code, logId, clientRequestId);
         return new IllegalStateException(StrUtil.format("豆包语音合成失败（HTTP {}，code={}）：{}",
                 status, code, AiTextToSpeechUtils.sanitize(message, apiKey)));
     }

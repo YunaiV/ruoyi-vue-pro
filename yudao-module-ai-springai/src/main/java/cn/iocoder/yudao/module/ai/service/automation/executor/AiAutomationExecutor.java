@@ -321,7 +321,7 @@ public class AiAutomationExecutor implements SmartLifecycle {
         try {
             channelService.sendChannelMessage(automation.getNotifyChannelId(), automation.getUserId(), title, content);
         } catch (Exception e) {
-            log.warn("[notifyChannel][定时任务({}) 推送到渠道({}) 失败：{}]", automation.getId(),
+            log.warn("[notifyChannel][定时任务({}) 推送到渠道({}) 失败({})]", automation.getId(),
                     automation.getNotifyChannelId(), e.getMessage());
             String notice = "通知推送失败：" + AiCommonUtils.getErrorMessage(e);
             updateObj.setOutputSummary(StrUtil.isEmpty(updateObj.getOutputSummary()) ? notice

@@ -248,7 +248,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
                     AiSandboxSshClient.quotePowerShell(root)))
                     : "chmod -R u+w -- " + quote(root) + " 2>/dev/null; rm -rf -- " + quote(root));
         } catch (RuntimeException e) {
-            log.warn("[close][远程临时目录({}) 清理失败：{}]", root, e.getMessage());
+            log.warn("[close][远程临时目录({}) 清理失败({})]", root, e.getMessage());
         }
     }
 

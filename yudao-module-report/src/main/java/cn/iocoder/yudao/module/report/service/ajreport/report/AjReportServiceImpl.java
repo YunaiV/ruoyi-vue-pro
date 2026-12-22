@@ -74,7 +74,6 @@ public class AjReportServiceImpl implements AjReportService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AjShareService shareService;
-
     @Resource
     private SecurityFrameworkService securityFrameworkService;
 

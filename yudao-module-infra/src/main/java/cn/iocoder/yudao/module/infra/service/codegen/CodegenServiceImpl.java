@@ -63,7 +63,6 @@ public class CodegenServiceImpl implements CodegenService {
     private CodegenBuilder codegenBuilder;
     @Resource
     private CodegenEngine codegenEngine;
-
     @Resource
     private CodegenProperties codegenProperties;
 

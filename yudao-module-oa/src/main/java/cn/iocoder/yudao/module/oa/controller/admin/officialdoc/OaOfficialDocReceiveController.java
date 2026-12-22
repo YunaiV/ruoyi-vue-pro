@@ -128,7 +128,7 @@ public class OaOfficialDocReceiveController {
         return success(buildOfficialDocReceiveRespVO(receive));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接收文详情及关联发文信息

@@ -25,6 +25,7 @@ public class OaMailProviderServiceImpl implements OaMailProviderService {
 
     @Resource
     private OaMailProviderMapper mailProviderMapper;
+
     @Resource
     @Lazy
     private OaMailAccountService mailAccountService;

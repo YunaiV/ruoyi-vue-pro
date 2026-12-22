@@ -87,10 +87,10 @@ public class IotWebSocketClient {
                 close();
                 throw new Exception("WebSocket 连接超时或失败，服务器地址: " + serverUrl);
             }
-            log.info("[connect][WebSocket 客户端连接成功，服务器地址: {}]", serverUrl);
+            log.info("[connect][WebSocket 客户端连接成功，服务器地址({})]", serverUrl);
         } catch (Exception e) {
             close();
-            log.error("[connect][WebSocket 客户端连接失败，服务器地址: {}]", serverUrl, e);
+            log.error("[connect][WebSocket 客户端连接失败，服务器地址({})]", serverUrl, e);
             throw e;
         }
     }
@@ -120,10 +120,10 @@ public class IotWebSocketClient {
             if (!success) {
                 throw new Exception("WebSocket 发送消息失败，消息队列已满或连接已关闭");
             }
-            log.debug("[sendMessage][发送消息成功，设备 ID: {}，消息长度: {}]",
+            log.debug("[sendMessage][发送消息成功，设备 ID({})，消息长度({})]",
                     message.getDeviceId(), messageData.length());
         } catch (Exception e) {
-            log.error("[sendMessage][发送消息失败，设备 ID: {}]", message.getDeviceId(), e);
+            log.error("[sendMessage][发送消息失败，设备 ID({})]", message.getDeviceId(), e);
             throw e;
         }
     }
@@ -145,7 +145,7 @@ public class IotWebSocketClient {
                 okHttpClient = null;
             }
             connected.set(false);
-            log.info("[close][WebSocket 客户端连接已关闭，服务器地址: {}]", serverUrl);
+            log.info("[close][WebSocket 客户端连接已关闭，服务器地址({})]", serverUrl);
         } catch (Exception e) {
             log.error("[close][关闭 WebSocket 客户端连接异常]", e);
         }

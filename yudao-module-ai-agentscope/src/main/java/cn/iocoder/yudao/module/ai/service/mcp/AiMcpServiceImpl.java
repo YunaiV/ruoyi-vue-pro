@@ -137,8 +137,10 @@ public class AiMcpServiceImpl implements AiMcpService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+
     @Resource
     private YudaoAiProperties aiProperties;
+
     @Resource
     private SecurityFrameworkService securityFrameworkService;
 

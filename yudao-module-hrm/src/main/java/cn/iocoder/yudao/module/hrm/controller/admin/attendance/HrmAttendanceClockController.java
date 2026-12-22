@@ -142,7 +142,7 @@ public class HrmAttendanceClockController {
         ExcelUtils.write(response, "打卡记录.xls", "数据", HrmAttendanceClockRespVO.class, list);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmAttendanceClockShiftRespVO buildAttendanceClockShiftRespVO(
             HrmAttendanceClockShiftReqVO reqVO, HrmAttendanceGroupDO.Shift shift) {

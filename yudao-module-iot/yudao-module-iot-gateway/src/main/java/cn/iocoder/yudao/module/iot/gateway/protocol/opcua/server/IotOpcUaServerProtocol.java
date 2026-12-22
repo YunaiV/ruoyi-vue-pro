@@ -139,7 +139,7 @@ public class IotOpcUaServerProtocol implements IotProtocol {
     @Override
     public synchronized void start() {
         if (running) {
-            log.warn("[start][IoT OPC UA Server 协议 {} 已经在运行中]", getId());
+            log.warn("[start][IoT OPC UA Server 协议({}) 已经在运行中]", getId());
             return;
         }
         try {
@@ -172,7 +172,7 @@ public class IotOpcUaServerProtocol implements IotProtocol {
             log.info("[start][IoT OPC UA Server 协议 {} 启动成功，端点: opc.tcp://{}:{}{}，serverId={}]", getId(),
                     serverConfig.getHostname(), properties.getPort(), normalizeBasePath(serverConfig.getPath()), serverId);
         } catch (Exception e) {
-            log.error("[start][IoT OPC UA Server 协议 {} 启动失败]", getId(), e);
+            log.error("[start][IoT OPC UA Server 协议({}) 启动失败]", getId(), e);
             stop0();
             throw e instanceof RuntimeException ? (RuntimeException) e : new IllegalStateException(e);
         }
@@ -195,7 +195,7 @@ public class IotOpcUaServerProtocol implements IotProtocol {
             try {
                 messageBus.unregister(subscriber);
             } catch (Exception e) {
-                log.warn("[stop0][IoT OPC UA Server 协议 {} 取消订阅失败]", getId(), e);
+                log.warn("[stop0][IoT OPC UA Server 协议({}) 取消订阅失败]", getId(), e);
             }
             subscriber = null;
         }
@@ -207,19 +207,19 @@ public class IotOpcUaServerProtocol implements IotProtocol {
             try {
                 namespace.shutdown();
             } catch (Exception e) {
-                log.warn("[stop0][IoT OPC UA Server 协议 {} 关闭命名空间失败]", getId(), e);
+                log.warn("[stop0][IoT OPC UA Server 协议({}) 关闭命名空间失败]", getId(), e);
             }
         }
         if (server != null) {
             try {
                 server.shutdown().get(STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
             } catch (Exception e) {
-                log.warn("[stop0][IoT OPC UA Server 协议 {} 关闭 Server 未完成]", getId(), e);
+                log.warn("[stop0][IoT OPC UA Server 协议({}) 关闭 Server 未完成]", getId(), e);
             }
         }
         certificateManager.close();
         identityValidator.clearSessions();
-        log.info("[stop0][IoT OPC UA Server 协议 {} 已停止]", getId());
+        log.info("[stop0][IoT OPC UA Server 协议({}) 已停止]", getId());
     }
 
     /**

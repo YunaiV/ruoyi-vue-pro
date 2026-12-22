@@ -114,7 +114,7 @@ public class OaOfficialDocSendController {
         return success(buildOfficialDocSendRespVO(send));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接公文发文详情

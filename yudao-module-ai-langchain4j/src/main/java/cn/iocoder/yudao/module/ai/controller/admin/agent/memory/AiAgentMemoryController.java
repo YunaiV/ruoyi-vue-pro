@@ -121,7 +121,7 @@ public class AiAgentMemoryController {
         return success(new PageResult<>(buildMemoryRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private AiAgentMemoryRespVO buildMemoryRespVO(AiAgentMemoryDO memory) {
         if (memory == null) {

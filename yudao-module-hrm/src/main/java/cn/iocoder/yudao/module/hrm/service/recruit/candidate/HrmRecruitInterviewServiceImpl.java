@@ -63,10 +63,12 @@ public class HrmRecruitInterviewServiceImpl implements HrmRecruitInterviewServic
 
     @Resource
     private HrmRecruitInterviewMapper recruitInterviewMapper;
+
     @Resource
     private HrmRecruitCandidateService recruitCandidateService;
     @Resource
     private HrmEmployeeService employeeService;
+
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
 

@@ -174,10 +174,10 @@ public class IotRabbitMQMessageBus implements IotMessageBus {
                 boolean requeue = !message.getMessageProperties().isRedelivered()
                         && ExceptionUtil.isCausedBy(ex, ConfirmException.class);
                 if (requeue) {
-                    log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 确认发送失败，重新入队]",
+                    log.error("[register][topic({}/{}) message({}) 消费者({}) 确认发送失败，重新入队]",
                             subscriber.getTopic(), subscriber.getGroup(), message, subscriber.getClass().getName(), ex);
                 } else {
-                    log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 处理异常]",
+                    log.error("[register][topic({}/{}) message({}) 消费者({}) 处理异常]",
                             subscriber.getTopic(), subscriber.getGroup(), message, subscriber.getClass().getName(), ex);
                 }
                 channel.basicNack(message.getMessageProperties().getDeliveryTag(), false, requeue);

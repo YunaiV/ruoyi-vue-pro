@@ -133,10 +133,10 @@ public class IotSceneRuleTimerHandler {
                     trigger.getCronExpression(),
                     IotSceneRuleJob.buildJobDataMap(sceneRule.getId())
             );
-            log.info("[registerSingleTimerTrigger][场景规则({}) 定时触发器注册成功，CRON: {}]",
+            log.info("[registerSingleTimerTrigger][场景规则({}) 定时触发器注册成功，CRON({})]",
                     sceneRule.getId(), trigger.getCronExpression());
         } catch (SchedulerException e) {
-            log.error("[registerSingleTimerTrigger][场景规则({}) 定时触发器注册失败，CRON: {}]",
+            log.error("[registerSingleTimerTrigger][场景规则({}) 定时触发器注册失败，CRON({})]",
                     sceneRule.getId(), trigger.getCronExpression(), e);
         }
     }

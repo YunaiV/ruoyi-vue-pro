@@ -139,10 +139,12 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
+
     @Resource
     private AiKnowledgeParseCache knowledgeParseCache;
     @Resource
     private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
+
     @Resource
     private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
@@ -152,12 +154,11 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     private AiKnowledgeDocumentService knowledgeDocumentService;
     @Resource
     private AiModelService modelService;
+
     @Resource
     private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
-
     @Resource
     private TokenCountEstimator tokenCountEstimator;
-
     @Resource
     private YudaoAiProperties aiProperties;
 
@@ -185,7 +186,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         try {
             checkDocling();
         } catch (Exception ex) {
-            log.warn("[refreshDoclingStatus][刷新 Docling 状态失败: {}]", ex.getMessage());
+            log.warn("[refreshDoclingStatus][刷新 Docling 状态失败({})]", ex.getMessage());
         }
     }
 

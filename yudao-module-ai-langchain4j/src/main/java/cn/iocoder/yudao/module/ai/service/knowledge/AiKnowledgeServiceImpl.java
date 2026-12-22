@@ -53,8 +53,10 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     private AiModelService modelService;
     @Resource
     private AiKnowledgeDocumentService knowledgeDocumentService;
+
     @Resource
     private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
+
     @Resource
     private AiKnowledgeIndexService knowledgeIndexService;
     @Resource

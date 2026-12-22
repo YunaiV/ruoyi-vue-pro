@@ -185,19 +185,19 @@ public class IotUdpUpstreamHandler {
             }
         } catch (ServiceException e) {
             // 业务异常，返回对应的错误码和错误信息
-            log.warn("[processMessage][业务异常，来源: {}，requestId: {}，method: {}，错误: {}]",
+            log.warn("[processMessage][业务异常，来源({})，requestId({})，method({})，错误({})]",
                     addressKey, message.getRequestId(), message.getMethod(), e.getMessage());
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     e.getCode(), e.getMessage());
         } catch (IllegalArgumentException e) {
             // 参数校验失败，返回 400
-            log.warn("[processMessage][参数校验失败，来源: {}，requestId: {}，method: {}，错误: {}]",
+            log.warn("[processMessage][参数校验失败，来源({})，requestId({})，method({})，错误({})]",
                     addressKey, message.getRequestId(), message.getMethod(), e.getMessage());
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     BAD_REQUEST.getCode(), e.getMessage());
         } catch (Exception e) {
             // 其他异常，返回 500
-            log.error("[processMessage][处理消息失败，来源: {}，requestId: {}，method: {}]",
+            log.error("[processMessage][处理消息失败，来源({})，requestId({})，method({})]",
                     addressKey, message.getRequestId(), message.getMethod(), e);
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     INTERNAL_SERVER_ERROR.getCode(), INTERNAL_SERVER_ERROR.getMsg());
@@ -245,7 +245,7 @@ public class IotUdpUpstreamHandler {
         // 4.3 发送成功响应（包含 token）
         sendSuccessResponse(socket, senderAddress, message.getRequestId(), AUTH_METHOD,
                 MapUtil.of("token", token));
-        log.info("[handleAuthenticationRequest][认证成功，设备 ID: {}，设备名: {}，来源: {}]",
+        log.info("[handleAuthenticationRequest][认证成功，设备 ID({})，设备名({})，来源({})]",
                 device.getId(), device.getDeviceName(), sessionManager.buildAddressKey(senderAddress));
     }
 
@@ -274,7 +274,7 @@ public class IotUdpUpstreamHandler {
         // 3. 发送成功响应
         sendSuccessResponse(socket, senderAddress, message.getRequestId(),
                 IotDeviceMessageMethodEnum.DEVICE_REGISTER.getMethod(), result.getData());
-        log.info("[handleRegisterRequest][注册成功，来源: {}，设备名: {}]",
+        log.info("[handleRegisterRequest][注册成功，来源({})，设备名({})]",
                 sessionManager.buildAddressKey(senderAddress), params.getDeviceName());
     }
 
@@ -302,7 +302,7 @@ public class IotUdpUpstreamHandler {
             body = paramsMap.get(PARAM_KEY_BODY);
         }
         if (StrUtil.isBlank(token)) {
-            log.warn("[handleBusinessRequest][缺少 token，来源: {}]", addressKey);
+            log.warn("[handleBusinessRequest][缺少 token，来源({})]", addressKey);
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     UNAUTHORIZED.getCode(), "请先进行认证");
             return;
@@ -310,7 +310,7 @@ public class IotUdpUpstreamHandler {
         // 1.2 验证 token，获取设备信息
         IotDeviceIdentity deviceInfo = deviceTokenService.verifyToken(token);
         if (deviceInfo == null) {
-            log.warn("[handleBusinessRequest][token 无效或已过期，来源: {}]", addressKey);
+            log.warn("[handleBusinessRequest][token 无效或已过期，来源({})]", addressKey);
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     UNAUTHORIZED.getCode(), "token 无效或已过期");
             return;
@@ -323,7 +323,7 @@ public class IotUdpUpstreamHandler {
             IotDeviceRespDTO device = deviceService.getDeviceFromCache(deviceInfo.getProductKey(),
                     deviceInfo.getDeviceName());
             if (device == null) {
-                log.warn("[handleBusinessRequest][设备不存在，来源: {}，productKey: {}，deviceName: {}]",
+                log.warn("[handleBusinessRequest][设备不存在，来源({})，productKey({})，deviceName({})]",
                         addressKey, deviceInfo.getProductKey(), deviceInfo.getDeviceName());
                 throw invalidParamException("设备不存在");
             }
@@ -333,7 +333,7 @@ public class IotUdpUpstreamHandler {
             message.setParams(params);
             deviceMessageService.sendDeviceMessage(message, device.getProductKey(),
                     device.getDeviceName(), serverId, IotProtocolTypeEnum.UDP);
-            log.debug("[handleBusinessRequest][业务消息处理成功，设备 ID: {}，方法: {}，来源: {}]",
+            log.debug("[handleBusinessRequest][业务消息处理成功，设备 ID({})，方法({})，来源({})]",
                     device.getId(), message.getMethod(), addressKey);
             return null;
         }).onFailure(e -> handleBusinessFailure(message, senderAddress, socket, e));
@@ -351,26 +351,26 @@ public class IotUdpUpstreamHandler {
                                        DatagramSocket socket, Throwable e) {
         String addressKey = sessionManager.buildAddressKey(senderAddress);
         if (e instanceof RejectedExecutionException) { // 队列已满：丢弃，应答稍后重试
-            log.warn("[handleBusinessFailure][业务消息积压，丢弃，来源: {}，错误: {}]", addressKey, e.getMessage());
+            log.warn("[handleBusinessFailure][业务消息积压，丢弃，来源({})，错误({})]", addressKey, e.getMessage());
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     TOO_MANY_REQUESTS.getCode(), TOO_MANY_REQUESTS.getMsg());
             return;
         }
         if (e instanceof ServiceException) {
-            log.warn("[handleBusinessFailure][业务异常，来源: {}，requestId: {}，method: {}，错误: {}]",
+            log.warn("[handleBusinessFailure][业务异常，来源({})，requestId({})，method({})，错误({})]",
                     addressKey, message.getRequestId(), message.getMethod(), e.getMessage());
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     ((ServiceException) e).getCode(), e.getMessage());
             return;
         }
         if (e instanceof IllegalArgumentException) {
-            log.warn("[handleBusinessFailure][参数校验失败，来源: {}，requestId: {}，method: {}，错误: {}]",
+            log.warn("[handleBusinessFailure][参数校验失败，来源({})，requestId({})，method({})，错误({})]",
                     addressKey, message.getRequestId(), message.getMethod(), e.getMessage());
             sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                     BAD_REQUEST.getCode(), e.getMessage());
             return;
         }
-        log.error("[handleBusinessFailure][处理消息失败，来源: {}，requestId: {}，method: {}]",
+        log.error("[handleBusinessFailure][处理消息失败，来源({})，requestId({})，method({})]",
                 addressKey, message.getRequestId(), message.getMethod(), e);
         sendErrorResponse(socket, senderAddress, message.getRequestId(), message.getMethod(),
                 INTERNAL_SERVER_ERROR.getCode(), INTERNAL_SERVER_ERROR.getMsg());
@@ -392,7 +392,7 @@ public class IotUdpUpstreamHandler {
         try {
             packet = decodeRawPacket(data);
         } catch (IllegalArgumentException e) {
-            log.warn("[handleRawRequest][透传报文格式不正确，来源: {}，错误: {}]", addressKey, e.getMessage());
+            log.warn("[handleRawRequest][透传报文格式不正确，来源({})，错误({})]", addressKey, e.getMessage());
             return;
         }
         // 1.2 验证 token，获取设备信息
@@ -400,11 +400,11 @@ public class IotUdpUpstreamHandler {
         try {
             deviceInfo = deviceTokenService.verifyToken(packet.getToken());
         } catch (Exception e) {
-            log.warn("[handleRawRequest][token 无效或已过期，来源: {}，错误: {}]", addressKey, e.getMessage());
+            log.warn("[handleRawRequest][token 无效或已过期，来源({})，错误({})]", addressKey, e.getMessage());
             return;
         }
         if (deviceInfo == null) {
-            log.warn("[handleRawRequest][token 无效或已过期，来源: {}]", addressKey);
+            log.warn("[handleRawRequest][token 无效或已过期，来源({})]", addressKey);
             return;
         }
         // 2. 获取设备、更新会话地址、按产品的数据解析脚本 decode 后发送：会阻塞，交给 worker 执行（UDP 本身不保证顺序，包之间并行）
@@ -417,7 +417,7 @@ public class IotUdpUpstreamHandler {
             IotDeviceRespDTO device = deviceService.getDeviceFromCache(identity.getProductKey(),
                     identity.getDeviceName());
             if (device == null) {
-                log.warn("[handleRawRequest][设备不存在，来源: {}，productKey: {}，deviceName: {}]",
+                log.warn("[handleRawRequest][设备不存在，来源({})，productKey({})，deviceName({})]",
                         addressKey, identity.getProductKey(), identity.getDeviceName());
                 return null;
             }
@@ -513,12 +513,12 @@ public class IotUdpUpstreamHandler {
             byte[] serializedData = serializer.serialize(responseMessage);
             socket.send(Buffer.buffer(serializedData), address.getPort(), address.getHostString(), result -> {
                 if (result.failed()) {
-                    log.error("[writeResponse][发送响应失败，地址: {}]",
+                    log.error("[writeResponse][发送响应失败，地址({})]",
                             sessionManager.buildAddressKey(address), result.cause());
                 }
             });
         } catch (Exception e) {
-            log.error("[writeResponse][发送响应异常，地址: {}]",
+            log.error("[writeResponse][发送响应异常，地址({})]",
                     sessionManager.buildAddressKey(address), e);
         }
     }

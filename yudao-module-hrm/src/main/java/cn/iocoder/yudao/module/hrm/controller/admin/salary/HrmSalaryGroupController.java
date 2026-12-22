@@ -107,7 +107,7 @@ public class HrmSalaryGroupController {
                         .setName(salaryGroup.getName()).setTaxRuleId(salaryGroup.getTaxRuleId())));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmSalaryGroupRespVO buildSalaryGroupRespVO(HrmSalaryGroupDO group) {
         if (group == null) {

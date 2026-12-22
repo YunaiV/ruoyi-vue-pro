@@ -90,7 +90,7 @@ public class DeepSeekTranscriptionModel implements AiTranscriptionModel {
         JsonNode root = AiTextToSpeechUtils.parseJson(result.getBody());
         if (!result.is2xx() || root == null || !root.path("text").isTextual()) {
             String message = root != null ? root.path("error").path("message").asText("") : "返回格式不正确";
-            log.warn("[DeepSeekTranscription][识别失败，HTTP {}]", result.getStatus());
+            log.warn("[transcribe][DeepSeekTranscription 识别失败，HTTP({})]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("DeepSeek 语音识别失败（HTTP {}）：{}",
                     result.getStatus(), AiTextToSpeechUtils.sanitize(message, apiKey)));
         }

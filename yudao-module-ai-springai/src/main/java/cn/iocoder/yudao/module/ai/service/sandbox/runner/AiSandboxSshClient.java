@@ -432,7 +432,7 @@ public class AiSandboxSshClient implements AutoCloseable {
         try {
             execute(command);
         } catch (RuntimeException e) {
-            log.warn("[executeQuietly][host({}) 清理命令执行失败：{}]", config.getHost(), e.getMessage());
+            log.warn("[executeQuietly][host({}) 清理命令执行失败({})]", config.getHost(), e.getMessage());
         }
     }
 

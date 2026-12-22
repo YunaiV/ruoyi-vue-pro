@@ -87,7 +87,7 @@ public class OaVehicleController {
         return success(new PageResult<>(buildVehicleRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接车辆详情

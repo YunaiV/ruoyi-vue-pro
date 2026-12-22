@@ -88,7 +88,7 @@ public class OaRegularApplyController {
         return success(buildRegularApplyRespVO(application));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接转正申请详情

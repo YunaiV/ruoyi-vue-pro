@@ -417,7 +417,7 @@ public class IotModbusCommonUtils {
     private static Number parseRawValue(int[] rawValues, String rawDataType, String byteOrder) {
         IotModbusRawDataTypeEnum dataTypeEnum = IotModbusRawDataTypeEnum.getByType(rawDataType);
         if (dataTypeEnum == null) {
-            log.warn("[parseRawValue][不支持的数据类型: {}]", rawDataType);
+            log.warn("[parseRawValue][不支持的数据类型({})]", rawDataType);
             return rawValues[0];
         }
         switch (dataTypeEnum) {
@@ -436,7 +436,7 @@ public class IotModbusCommonUtils {
             case DOUBLE:
                 return parseDouble(rawValues, byteOrder);
             default:
-                log.warn("[parseRawValue][不支持的数据类型: {}]", rawDataType);
+                log.warn("[parseRawValue][不支持的数据类型({})]", rawDataType);
                 return rawValues[0];
         }
     }
@@ -670,7 +670,7 @@ public class IotModbusCommonUtils {
             case FC_READ_INPUT_REGISTERS:
                 return extractRegisterValues(pdu);
             default:
-                log.warn("[extractValues][不支持的功能码: {}]", functionCode);
+                log.warn("[extractValues][不支持的功能码({})]", functionCode);
                 return null;
         }
     }

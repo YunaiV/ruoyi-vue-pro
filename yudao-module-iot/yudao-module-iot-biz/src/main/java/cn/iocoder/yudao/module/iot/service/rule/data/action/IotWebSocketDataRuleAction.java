@@ -62,7 +62,7 @@ public class IotWebSocketDataRuleAction extends
         );
         // 2.2 连接服务器
         webSocketClient.connect();
-        log.info("[initProducer][WebSocket 客户端创建并连接成功，服务器: {}，数据格式: {}]",
+        log.info("[initProducer][WebSocket 客户端创建并连接成功，服务器({})，数据格式({})]",
                 config.getServerUrl(), config.getDataFormat());
         return webSocketClient;
     }
@@ -115,7 +115,7 @@ public class IotWebSocketDataRuleAction extends
             }
             // 双重检查：获取锁后再次检查连接状态，避免重复连接
             if (!webSocketClient.isConnected()) {
-                log.warn("[reconnectWithLock][WebSocket 连接已断开，尝试重新连接，服务器: {}]", config.getServerUrl());
+                log.warn("[reconnectWithLock][WebSocket 连接已断开，尝试重新连接，服务器({})]", config.getServerUrl());
                 webSocketClient.connect();
             }
         } catch (InterruptedException e) {

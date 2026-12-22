@@ -148,11 +148,11 @@ public class BaiduTextToSpeechModel extends AbstractAiTextToSpeechModel {
         if (root != null && root.isObject()) {
             String code = root.path("code").asText("-");
             String sn = root.path("sn").asText("-");
-            log.warn("[BaiduSpeech][合成失败，HTTP {}，code {}，sn {}]", result.getStatus(), code, sn);
+            log.warn("[buildException][BaiduSpeech 合成失败，HTTP({})，code({})，sn({})]", result.getStatus(), code, sn);
             return new IllegalStateException(StrUtil.format("百度语音合成失败（HTTP {}，code={}）：{}，sn={}",
                     result.getStatus(), code, AiTextToSpeechUtils.sanitize(root.path("message").asText(""), apiKey), sn));
         }
-        log.warn("[BaiduSpeech][合成失败，HTTP {}，Content-Type {}]", result.getStatus(), type);
+        log.warn("[buildException][BaiduSpeech 合成失败，HTTP({})，Content-Type({})]", result.getStatus(), type);
         return new IllegalStateException(StrUtil.format("百度语音合成失败（HTTP {}）：返回类型({})不是预期的音频",
                 result.getStatus(), StrUtil.blankToDefault(type, "-")));
     }

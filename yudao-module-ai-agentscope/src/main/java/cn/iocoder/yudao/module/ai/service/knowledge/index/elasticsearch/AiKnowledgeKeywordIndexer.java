@@ -217,7 +217,7 @@ public class AiKnowledgeKeywordIndexer {
             return true;
         } catch (Exception ex) {
             // 3. 失败：下次写入前重新确认索引，并把库置为失败，等待重建
-            log.warn("[doIndexChunks][knowledgeId({}) 写入全文索引失败: {}]", knowledge.getId(), ex.getMessage());
+            log.warn("[doIndexChunks][knowledgeId({}) 写入全文索引失败({})]", knowledge.getId(), ex.getMessage());
             getClient().resetIndexReady();
             markUnavailable();
             updateIndexStatus(knowledge.getId(), AiKnowledgeSearchIndexStatusEnum.FAILED);
@@ -325,7 +325,7 @@ public class AiKnowledgeKeywordIndexer {
                     buildClause("term", "knowledge_id", knowledgeId),
                     buildClause("terms", "chunk_id", chunkIds))));
         } catch (Exception ex) {
-            log.warn("[doDeleteChunks][knowledgeId({}) 删除全文索引失败: {}]", knowledgeId, ex.getMessage());
+            log.warn("[doDeleteChunks][knowledgeId({}) 删除全文索引失败({})]", knowledgeId, ex.getMessage());
             markUnavailable();
             updateIndexStatus(knowledgeId, AiKnowledgeSearchIndexStatusEnum.FAILED);
         } finally {
@@ -350,7 +350,7 @@ public class AiKnowledgeKeywordIndexer {
                 getClient().deleteByQuery(buildBoolFilterQuery(Collections.singletonList(
                         buildClause("term", "knowledge_id", knowledgeId))));
             } catch (Exception ex) {
-                log.warn("[deleteKnowledge][knowledgeId({}) 删除全文索引失败: {}]", knowledgeId, ex.getMessage());
+                log.warn("[deleteKnowledge][knowledgeId({}) 删除全文索引失败({})]", knowledgeId, ex.getMessage());
                 markUnavailable();
             } finally {
                 lock.unlock();
@@ -391,7 +391,7 @@ public class AiKnowledgeKeywordIndexer {
             }
             return result;
         } catch (ElasticsearchException ex) {
-            log.warn("[search][knowledgeId({}) 全文检索失败: {}]", knowledge.getId(), ex.getMessage());
+            log.warn("[search][knowledgeId({}) 全文检索失败({})]", knowledge.getId(), ex.getMessage());
             markUnavailable();
             throw exception(KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
         }
@@ -561,7 +561,7 @@ public class AiKnowledgeKeywordIndexer {
         try {
             knowledgeMapper.updateById(new AiKnowledgeDO().setId(knowledgeId).setSearchIndexStatus(status.getValue()));
         } catch (Exception ex) {
-            log.warn("[updateIndexStatus][knowledgeId({}) 更新索引状态失败: {}]", knowledgeId, ex.getMessage());
+            log.warn("[updateIndexStatus][knowledgeId({}) 更新索引状态失败({})]", knowledgeId, ex.getMessage());
         }
     }
 

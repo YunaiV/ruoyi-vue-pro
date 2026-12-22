@@ -72,7 +72,6 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     private HistoryService historyService;
     @Resource
     private ManagementService managementService;
-
     @Resource
     private BpmProcessDefinitionService bpmProcessDefinitionService;
     @Resource

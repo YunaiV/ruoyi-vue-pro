@@ -70,6 +70,7 @@ public class HrmAttendanceGroupServiceImpl implements HrmAttendanceGroupService 
 
     @Resource
     private DeptApi deptApi;
+
     @Resource
     private HrmAttendanceHolidayService attendanceHolidayService;
 

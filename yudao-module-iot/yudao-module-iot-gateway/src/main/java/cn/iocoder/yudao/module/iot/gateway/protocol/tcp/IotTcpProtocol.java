@@ -110,7 +110,7 @@ public class IotTcpProtocol implements IotProtocol {
     @Override
     public void start() {
         if (running) {
-            log.warn("[start][IoT TCP 协议 {} 已经在运行中]", getId());
+            log.warn("[start][IoT TCP 协议({}) 已经在运行中]", getId());
             return;
         }
 
@@ -144,7 +144,7 @@ public class IotTcpProtocol implements IotProtocol {
         try {
             tcpServer.listen().result();
             running = true;
-            log.info("[start][IoT TCP 协议 {} 启动成功，端口：{}，serverId：{}]",
+            log.info("[start][IoT TCP 协议({}) 启动成功，端口({})，serverId({})]",
                     getId(), properties.getPort(), serverId);
 
             // 2. 启动下行消息订阅者
@@ -153,7 +153,7 @@ public class IotTcpProtocol implements IotProtocol {
             this.downstreamSubscriber = new IotTcpDownstreamSubscriber(this, downstreamHandler, messageBus);
             this.downstreamSubscriber.start();
         } catch (Exception e) {
-            log.error("[start][IoT TCP 协议 {} 启动失败]", getId(), e);
+            log.error("[start][IoT TCP 协议({}) 启动失败]", getId(), e);
             stop0();
             throw e;
         }
@@ -175,9 +175,9 @@ public class IotTcpProtocol implements IotProtocol {
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
-                log.info("[stop][IoT TCP 协议 {} 下行消息订阅者已停止]", getId());
+                log.info("[stop0][IoT TCP 协议({}) 下行消息订阅者已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT TCP 协议 {} 下行消息订阅者停止失败]", getId(), e);
+                log.error("[stop0][IoT TCP 协议({}) 下行消息订阅者停止失败]", getId(), e);
             }
             downstreamSubscriber = null;
         }
@@ -188,9 +188,9 @@ public class IotTcpProtocol implements IotProtocol {
         if (tcpServer != null) {
             try {
                 tcpServer.close().result();
-                log.info("[stop][IoT TCP 协议 {} 服务器已停止]", getId());
+                log.info("[stop0][IoT TCP 协议({}) 服务器已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT TCP 协议 {} 服务器停止失败]", getId(), e);
+                log.error("[stop0][IoT TCP 协议({}) 服务器停止失败]", getId(), e);
             }
             tcpServer = null;
         }
@@ -198,14 +198,14 @@ public class IotTcpProtocol implements IotProtocol {
         if (vertx != null) {
             try {
                 vertx.close().result();
-                log.info("[stop][IoT TCP 协议 {} Vertx 已关闭]", getId());
+                log.info("[stop0][IoT TCP 协议({}) Vertx 已关闭]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT TCP 协议 {} Vertx 关闭失败]", getId(), e);
+                log.error("[stop0][IoT TCP 协议({}) Vertx 关闭失败]", getId(), e);
             }
             vertx = null;
         }
         running = false;
-        log.info("[stop][IoT TCP 协议 {} 已停止]", getId());
+        log.info("[stop0][IoT TCP 协议({}) 已停止]", getId());
     }
 
 }

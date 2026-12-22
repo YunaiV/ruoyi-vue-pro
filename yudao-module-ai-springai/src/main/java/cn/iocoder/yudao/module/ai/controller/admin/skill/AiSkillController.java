@@ -185,7 +185,7 @@ public class AiSkillController {
         return success(true);
     }
 
-    // ========== 拼接 VO ==========
+    // ========== VO 拼装 ==========
 
     private PageResult<AiSkillRespVO> buildSkillPage(PageResult<AiSkillDO> pageResult, Long userId) {
         if (CollUtil.isEmpty(pageResult.getList())) {

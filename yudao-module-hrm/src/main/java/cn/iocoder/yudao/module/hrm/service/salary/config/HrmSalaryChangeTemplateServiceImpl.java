@@ -37,6 +37,7 @@ public class HrmSalaryChangeTemplateServiceImpl implements HrmSalaryChangeTempla
 
     @Resource
     private HrmSalaryChangeTemplateMapper salaryChangeTemplateMapper;
+
     @Resource
     private HrmSalaryOptionService salaryOptionService;
 

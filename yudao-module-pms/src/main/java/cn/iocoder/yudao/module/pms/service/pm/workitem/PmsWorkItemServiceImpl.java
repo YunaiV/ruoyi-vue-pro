@@ -95,9 +95,9 @@ public class PmsWorkItemServiceImpl implements PmsWorkItemService {
 
     @Resource
     private PmsWorkItemMapper workItemMapper;
-
     @Resource
     private PmsWorkItemMemberMapper workItemMemberMapper;
+
     @Lazy // 延迟加载，避免循环依赖
     @Resource
     private PmsWorkItemCommentService workItemCommentService;

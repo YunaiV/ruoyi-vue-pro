@@ -109,7 +109,7 @@ public class HrmAttendanceGroupController {
                 group -> new HrmAttendanceGroupRespVO().setId(group.getId()).setName(group.getName())));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmAttendanceGroupRespVO buildAttendanceGroupRespVO(HrmAttendanceGroupDO group) {
         if (group == null) {

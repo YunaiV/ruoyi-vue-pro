@@ -88,7 +88,7 @@ public class OaResignApplyController {
         return success(buildResignApplyRespVO(application));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接离职申请详情

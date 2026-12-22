@@ -71,8 +71,10 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
 
     @Resource
     private AdminUserApi adminUserApi;
+
     @Resource
     private OaNoRedisDAO noRedisDAO;
+
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
     @Resource

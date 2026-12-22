@@ -43,7 +43,7 @@ public class AiA2aNacosCardResolver {
             try {
                 aiService.shutdown();
             } catch (Exception e) {
-                log.warn("[getAgentCard][Nacos 客户端关闭失败：{}]", e.getMessage());
+                log.warn("[getAgentCard][Nacos 客户端关闭失败({})]", e.getMessage());
             }
         }
     }

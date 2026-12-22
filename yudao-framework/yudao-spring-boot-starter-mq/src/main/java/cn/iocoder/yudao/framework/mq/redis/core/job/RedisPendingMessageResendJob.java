@@ -86,7 +86,7 @@ public class RedisPendingMessageResendJob {
             // 每个消费者的 pending 队列消息数量
             Map<String, Long> pendingMessagesPerConsumer = pendingMessagesSummary.getPendingMessagesPerConsumer();
             pendingMessagesPerConsumer.forEach((consumerName, pendingMessageCount) -> {
-                log.info("[processPendingMessage][消费者({}) 消息数量({})]", consumerName, pendingMessageCount);
+                log.info("[execute][消费者({}) 消息数量({})]", consumerName, pendingMessageCount);
                 // 每个消费者的 pending消息的详情信息，分批扫描：https://github.com/YunaiV/ruoyi-vue-pro/issues/1271
                 PendingMessages pendingMessages = ops.pending(listener.getStreamKey(), Consumer.from(listener.getGroup(), consumerName),
                         Range.unbounded(), Math.min(pendingMessageCount, PENDING_BATCH_SIZE));
@@ -106,7 +106,7 @@ public class RedisPendingMessageResendJob {
                         // 消息体已不存在（例如被 RedisStreamMessageCleanupJob 裁剪），无法重新投递，直接 ack 避免 pending 永久滞留
                         redisTemplate.getRedisTemplate().opsForStream().acknowledge(listener.getStreamKey(),
                                 listener.getGroup(), pendingMessage.getId());
-                        log.warn("[processPendingMessage][消息({}) 的消息体已不存在，无法重新投递，直接 ack]",
+                        log.warn("[execute][消息({}) 的消息体已不存在，无法重新投递，直接 ack]",
                                 pendingMessage.getIdAsString());
                         return;
                     }
@@ -116,7 +116,7 @@ public class RedisPendingMessageResendJob {
                             .withStreamKey(listener.getStreamKey()));
                     // ack 消息消费完成
                     redisTemplate.getRedisTemplate().opsForStream().acknowledge(listener.getGroup(), records.get(0));
-                    log.info("[processPendingMessage][消息({})重新投递成功]", records.get(0).getId());
+                    log.info("[execute][消息({})重新投递成功]", records.get(0).getId());
                 });
             });
         });

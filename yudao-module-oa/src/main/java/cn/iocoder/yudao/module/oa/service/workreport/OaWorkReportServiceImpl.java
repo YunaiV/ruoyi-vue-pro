@@ -64,6 +64,7 @@ public class OaWorkReportServiceImpl implements OaWorkReportService {
 
     @Resource
     private OaWorkReportMapper workReportMapper;
+
     @Resource
     private OaNoRedisDAO noRedisDAO;
 

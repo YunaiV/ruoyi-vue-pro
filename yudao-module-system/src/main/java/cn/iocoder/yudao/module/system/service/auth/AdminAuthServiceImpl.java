@@ -79,6 +79,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
 
     @Resource
     private Validator validator;
+
     @Resource
     private CaptchaService captchaService;
 

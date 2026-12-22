@@ -64,6 +64,7 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
     private HrmInsuranceSchemeMapper insuranceSchemeMapper;
     @Resource
     private HrmInsuranceSchemeProjectMapper insuranceSchemeProjectMapper;
+
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private HrmInsuranceEmployeeInfoService insuranceEmployeeInfoService;

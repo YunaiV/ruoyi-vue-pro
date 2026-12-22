@@ -62,6 +62,7 @@ public class HrmAttendanceClockServiceImpl implements HrmAttendanceClockService 
 
     @Resource
     private HrmAttendanceClockMapper attendanceClockMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
     @Resource

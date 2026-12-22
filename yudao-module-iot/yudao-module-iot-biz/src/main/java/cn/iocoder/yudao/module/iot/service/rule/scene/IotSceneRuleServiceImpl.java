@@ -320,7 +320,7 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
     private boolean evaluateTimerCondition(IotSceneRuleDO scene, IotSceneRuleDO.TriggerCondition condition) {
         try {
             boolean result = timerConditionEvaluator.evaluate(condition);
-            log.debug("[evaluateTimerCondition][规则场景({}) 条件类型({}) 评估结果: {}]",
+            log.debug("[evaluateTimerCondition][规则场景({}) 条件类型({}) 评估结果({})]",
                     scene.getId(), condition.getType(), result);
             return result;
         } catch (Exception e) {

@@ -361,7 +361,7 @@ public class HrmEmployeeController {
         }));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmEmployeeRespVO buildEmployeeRespVO(HrmEmployeeDO employee) {
         if (employee == null) {

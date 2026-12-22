@@ -152,7 +152,7 @@ public class IotOpcUaClientProtocol implements IotProtocol {
     @Override
     public void start() {
         if (running) {
-            log.warn("[start][IoT OPC UA Client 协议 {} 已经在运行中]", getId());
+            log.warn("[start][IoT OPC UA Client 协议({}) 已经在运行中]", getId());
             return;
         }
 
@@ -167,7 +167,7 @@ public class IotOpcUaClientProtocol implements IotProtocol {
                 refreshConfig();
                 configRefreshTimerId = vertx.setPeriodic(refreshInterval, id -> refreshConfig());
             });
-            log.info("[start][IoT OPC UA Client 协议 {} 启动成功，serverId={}]", getId(), serverId);
+            log.info("[start][IoT OPC UA Client 协议({}) 启动成功，serverId({})]", getId(), serverId);
 
             // 3. 启动下行消息订阅者（只处理属性设置）
             if (messageBus != null) {
@@ -175,7 +175,7 @@ public class IotOpcUaClientProtocol implements IotProtocol {
                 this.downstreamSubscriber.start();
             }
         } catch (Exception e) {
-            log.error("[start][IoT OPC UA Client 协议 {} 启动失败]", getId(), e);
+            log.error("[start][IoT OPC UA Client 协议({}) 启动失败]", getId(), e);
             stop0();
             throw e;
         }
@@ -197,9 +197,9 @@ public class IotOpcUaClientProtocol implements IotProtocol {
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
-                log.info("[stop][IoT OPC UA Client 协议 {} 下行消息订阅者已停止]", getId());
+                log.info("[stop0][IoT OPC UA Client 协议({}) 下行消息订阅者已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT OPC UA Client 协议 {} 下行消息订阅者停止失败]", getId(), e);
+                log.error("[stop0][IoT OPC UA Client 协议({}) 下行消息订阅者停止失败]", getId(), e);
             }
             downstreamSubscriber = null;
         }
@@ -218,7 +218,7 @@ public class IotOpcUaClientProtocol implements IotProtocol {
             });
             closing.get(STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).get(STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (Exception e) {
-            log.warn("[stop][IoT OPC UA Client 协议 {} 关闭会话未完成]", getId(), e);
+            log.warn("[stop0][IoT OPC UA Client 协议({}) 关闭会话未完成]", getId(), e);
         }
         // 3. 关闭信任列表
         securityFactory.close();
@@ -226,11 +226,11 @@ public class IotOpcUaClientProtocol implements IotProtocol {
         // 4. 关闭 Vert.x 实例
         try {
             vertx.close().toCompletionStage().toCompletableFuture().get(STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
-            log.info("[stop][IoT OPC UA Client 协议 {} Vertx 已关闭]", getId());
+            log.info("[stop0][IoT OPC UA Client 协议({}) Vertx 已关闭]", getId());
         } catch (Exception e) {
-            log.error("[stop][IoT OPC UA Client 协议 {} Vertx 关闭失败]", getId(), e);
+            log.error("[stop0][IoT OPC UA Client 协议({}) Vertx 关闭失败]", getId(), e);
         }
-        log.info("[stop][IoT OPC UA Client 协议 {} 已停止]", getId());
+        log.info("[stop0][IoT OPC UA Client 协议({}) 已停止]", getId());
     }
 
     /**

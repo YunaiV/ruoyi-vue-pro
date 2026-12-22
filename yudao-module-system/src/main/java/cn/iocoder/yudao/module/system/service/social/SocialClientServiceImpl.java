@@ -129,6 +129,7 @@ public class SocialClientServiceImpl implements SocialClientService {
 
     @Resource
     private WxMpService wxMpService;
+
     @Resource
     private WxMpProperties wxMpProperties;
     @Resource
@@ -155,6 +156,7 @@ public class SocialClientServiceImpl implements SocialClientService {
 
     @Resource
     private WxMaService wxMaService;
+
     @Resource
     private WxMaProperties wxMaProperties;
     /**

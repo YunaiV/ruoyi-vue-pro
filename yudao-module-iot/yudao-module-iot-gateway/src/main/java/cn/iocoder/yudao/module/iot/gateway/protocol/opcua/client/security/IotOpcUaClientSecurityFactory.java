@@ -140,7 +140,7 @@ public class IotOpcUaClientSecurityFactory {
             this.trustListManager = FileBasedTrustListManager.createAndInitialize(pkiDir);
             this.certificateValidator = new DefaultClientCertificateValidator(trustListManager,
                     FileBasedCertificateQuarantine.create(pkiDir.resolve("rejected")));
-            log.info("[initialize][OPC UA 客户端证书已加载，PKI 目录: {}，应用 URI: {}]", pkiDir, applicationUri);
+            log.info("[initialize][OPC UA 客户端证书已加载，PKI 目录({})，应用 URI({})]", pkiDir, applicationUri);
         } catch (Exception e) {
             close();
             throw exception(OPC_UA_SECURITY_INIT_FAILED, e.getMessage());
@@ -217,7 +217,7 @@ public class IotOpcUaClientSecurityFactory {
         this.certificate = cert;
         this.certificateChain = new X509Certificate[]{cert};
         this.applicationUri = uri;
-        log.info("[loadOrCreateKeyStore][已生成 OPC UA 客户端证书: {}]", file);
+        log.info("[loadOrCreateKeyStore][已生成 OPC UA 客户端证书({})]", file);
     }
 
     /**

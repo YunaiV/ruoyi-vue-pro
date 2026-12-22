@@ -202,7 +202,7 @@ public class HrmPerformancePlanController {
                 .setLevelName(entry.getKey()).setCount(entry.getValue())));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmPerformancePlanRespVO buildPlanRespVO(HrmPerformancePlanDO plan) {
         return plan == null ? null : CollUtil.getFirst(buildPlanRespVOList(Collections.singletonList(plan)));

@@ -371,7 +371,7 @@ public class OaMailMessageClientImpl implements OaMailMessageClient {
             }
             return false;
         } catch (IOException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[hasAttachment][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw new MessagingException("无法读取附件结构");
         }
     }
@@ -624,7 +624,7 @@ public class OaMailMessageClientImpl implements OaMailMessageClient {
             }
             return store;
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[openImapStore][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             try {
                 store.close();
             } catch (MessagingException ignored) {
@@ -664,7 +664,7 @@ public class OaMailMessageClientImpl implements OaMailMessageClient {
             }
             return true;
         } catch (Exception e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[testConnection][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             // 不向前端返回可能包含账号、连接参数或凭据的底层异常
             return false;
         }

@@ -126,7 +126,7 @@ public class IotRocketMQMessageBus implements IotMessageBus {
                     byte[] body = messageExt.getBody();
                     subscriber.onMessage(JsonUtils.parseObject(body, type));
                 } catch (Exception ex) {
-                    log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 处理异常]",
+                    log.error("[register][topic({}/{}) message({}) 消费者({}) 处理异常]",
                             subscriber.getTopic(), subscriber.getGroup(), messageExt, subscriber.getClass().getName(), ex);
                     return ConsumeConcurrentlyStatus.RECONSUME_LATER;
                 }

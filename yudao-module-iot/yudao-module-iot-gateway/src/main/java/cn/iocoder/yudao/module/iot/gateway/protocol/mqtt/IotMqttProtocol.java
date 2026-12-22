@@ -121,7 +121,7 @@ public class IotMqttProtocol implements IotProtocol {
     @Override
     public void start() {
         if (running) {
-            log.warn("[start][IoT MQTT 协议 {} 已经在运行中]", getId());
+            log.warn("[start][IoT MQTT 协议({}) 已经在运行中]", getId());
             return;
         }
 
@@ -150,7 +150,7 @@ public class IotMqttProtocol implements IotProtocol {
         try {
             mqttServer.listen().result();
             running = true;
-            log.info("[start][IoT MQTT 协议 {} 启动成功，端口：{}，serverId：{}]",
+            log.info("[start][IoT MQTT 协议({}) 启动成功，端口({})，serverId({})]",
                     getId(), properties.getPort(), serverId);
 
             // 2. 启动下行消息订阅者
@@ -159,7 +159,7 @@ public class IotMqttProtocol implements IotProtocol {
             this.downstreamSubscriber = new IotMqttDownstreamSubscriber(this, downstreamHandler, messageBus);
             this.downstreamSubscriber.start();
         } catch (Exception e) {
-            log.error("[start][IoT MQTT 协议 {} 启动失败]", getId(), e);
+            log.error("[start][IoT MQTT 协议({}) 启动失败]", getId(), e);
             stop0();
             throw e;
         }
@@ -181,9 +181,9 @@ public class IotMqttProtocol implements IotProtocol {
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
-                log.info("[stop][IoT MQTT 协议 {} 下行消息订阅者已停止]", getId());
+                log.info("[stop0][IoT MQTT 协议({}) 下行消息订阅者已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT MQTT 协议 {} 下行消息订阅者停止失败]", getId(), e);
+                log.error("[stop0][IoT MQTT 协议({}) 下行消息订阅者停止失败]", getId(), e);
             }
             downstreamSubscriber = null;
         }
@@ -194,9 +194,9 @@ public class IotMqttProtocol implements IotProtocol {
         if (mqttServer != null) {
             try {
                 mqttServer.close().result();
-                log.info("[stop][IoT MQTT 协议 {} 服务器已停止]", getId());
+                log.info("[stop0][IoT MQTT 协议({}) 服务器已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT MQTT 协议 {} 服务器停止失败]", getId(), e);
+                log.error("[stop0][IoT MQTT 协议({}) 服务器停止失败]", getId(), e);
             }
             mqttServer = null;
         }
@@ -204,14 +204,14 @@ public class IotMqttProtocol implements IotProtocol {
         if (vertx != null) {
             try {
                 vertx.close().result();
-                log.info("[stop][IoT MQTT 协议 {} Vertx 已关闭]", getId());
+                log.info("[stop0][IoT MQTT 协议({}) Vertx 已关闭]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT MQTT 协议 {} Vertx 关闭失败]", getId(), e);
+                log.error("[stop0][IoT MQTT 协议({}) Vertx 关闭失败]", getId(), e);
             }
             vertx = null;
         }
         running = false;
-        log.info("[stop][IoT MQTT 协议 {} 已停止]", getId());
+        log.info("[stop0][IoT MQTT 协议({}) 已停止]", getId());
     }
 
     // ======================================= MQTT 连接处理 ======================================
@@ -239,17 +239,17 @@ public class IotMqttProtocol implements IotProtocol {
         // 2.1 设置异常和关闭处理器
         IotWorkerTaskQueue queue = new IotWorkerTaskQueue(vertx.getOrCreateContext()); // 本连接的 worker 队列：阻塞的消息处理按收到的顺序执行，不同连接之间并行
         endpoint.exceptionHandler(ex -> {
-            log.warn("[handleEndpoint][连接异常，客户端 ID: {}，地址: {}，异常: {}]",
+            log.warn("[handleEndpoint][连接异常，客户端 ID({})，地址({})，异常({})]",
                     clientId, connectionManager.getEndpointAddress(endpoint), ex.getMessage());
             endpoint.close();
         });
         endpoint.closeHandler(v -> cleanupConnection(endpoint, queue)); // 处理底层连接关闭（网络中断、异常等）
         endpoint.disconnectHandler(v -> { // 处理 MQTT DISCONNECT 报文
-            log.debug("[handleEndpoint][设备断开连接，客户端 ID: {}]", clientId);
+            log.debug("[handleEndpoint][设备断开连接，客户端 ID({})]", clientId);
             cleanupConnection(endpoint, queue);
         });
         // 2.2 设置心跳处理器
-        endpoint.pingHandler(v -> log.debug("[handleEndpoint][收到客户端心跳，客户端 ID: {}]", clientId));
+        endpoint.pingHandler(v -> log.debug("[handleEndpoint][收到客户端心跳，客户端 ID({})]", clientId));
 
         // 3.1 设置消息处理器
         endpoint.publishHandler(message -> processMessage(endpoint, queue, message));
@@ -266,9 +266,9 @@ public class IotMqttProtocol implements IotProtocol {
                 if (connectionInfo != null && IotMqttTopicUtils.isTopicSubscribeAllowed(
                         topicName, connectionInfo.getProductKey(), connectionInfo.getDeviceName())) {
                     grantedQoSLevels.add(sub.qualityOfService());
-                    log.debug("[handleEndpoint][订阅成功，客户端 ID: {}，主题: {}]", clientId, topicName);
+                    log.debug("[handleEndpoint][订阅成功，客户端 ID({})，主题({})]", clientId, topicName);
                 } else {
-                    log.warn("[handleEndpoint][订阅被拒绝，客户端 ID: {}，主题: {}]", clientId, topicName);
+                    log.warn("[handleEndpoint][订阅被拒绝，客户端 ID({})，主题({})]", clientId, topicName);
                     grantedQoSLevels.add(MqttQoS.FAILURE);
                 }
             }
@@ -276,7 +276,7 @@ public class IotMqttProtocol implements IotProtocol {
         });
         // 4.2 设置取消订阅处理器
         endpoint.unsubscribeHandler(unsubscribe -> {
-            log.debug("[handleEndpoint][设备取消订阅，客户端 ID: {}，主题: {}]", clientId, unsubscribe.topics());
+            log.debug("[handleEndpoint][设备取消订阅，客户端 ID({})，主题({})]", clientId, unsubscribe.topics());
             endpoint.unsubscribeAcknowledge(unsubscribe.messageId());
         });
 
@@ -298,7 +298,7 @@ public class IotMqttProtocol implements IotProtocol {
         byte[] payload = message.payload().getBytes();
         upstreamHandler.handleBusinessRequest(endpoint, queue, topic, payload).onComplete(ar -> {
             if (ar.failed()) { // 队列已满或已关闭、离线暂存失败、被消息总线永久拒绝：不确认，断开连接
-                log.error("[processMessage][消息处理失败，断开连接，客户端 ID: {}，地址: {}，错误: {}]",
+                log.error("[processMessage][消息处理失败，断开连接，客户端 ID({})，地址({})，错误({})]",
                         clientId, connectionManager.getEndpointAddress(endpoint), ar.cause().getMessage());
                 endpoint.close();
                 return;
@@ -346,7 +346,7 @@ public class IotMqttProtocol implements IotProtocol {
         // 2. 发送设备离线消息：排在本连接已收到的消息之后；执行时设备已在新连接上线，则不再发送
         queue.submitLast(() -> {
             if (connectionManager.getDeviceEndpoint(connectionInfo.getDeviceId()) != null) {
-                log.info("[cleanupConnection][设备已在新连接上线，不发送离线消息，设备 ID: {}]", connectionInfo.getDeviceId());
+                log.info("[cleanupConnection][设备已在新连接上线，不发送离线消息，设备 ID({})]", connectionInfo.getDeviceId());
                 return null;
             }
             IotDeviceMessage offlineMessage = IotDeviceMessage.buildStateOffline();
@@ -358,7 +358,7 @@ public class IotMqttProtocol implements IotProtocol {
                         connectionInfo.getProductKey(), connectionInfo.getDeviceName(), serverId);
             }
             return null;
-        }).onFailure(e -> log.error("[cleanupConnection][清理连接失败，客户端 ID: {}，错误: {}]",
+        }).onFailure(e -> log.error("[cleanupConnection][清理连接失败，客户端 ID({})，错误({})]",
                 endpoint.clientIdentifier(), e.getMessage()));
     }
 

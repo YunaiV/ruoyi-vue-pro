@@ -100,7 +100,7 @@ public class OaMeetingRoomController {
                 .setManagerName(room.getManagerName())), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 构建会议室响应

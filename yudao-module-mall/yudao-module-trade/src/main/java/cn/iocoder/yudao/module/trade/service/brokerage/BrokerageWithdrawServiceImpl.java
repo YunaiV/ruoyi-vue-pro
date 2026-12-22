@@ -74,7 +74,6 @@ public class BrokerageWithdrawServiceImpl implements BrokerageWithdrawService {
 
     @Resource
     private Validator validator;
-
     @Resource
     private TradeOrderProperties tradeOrderProperties;
 

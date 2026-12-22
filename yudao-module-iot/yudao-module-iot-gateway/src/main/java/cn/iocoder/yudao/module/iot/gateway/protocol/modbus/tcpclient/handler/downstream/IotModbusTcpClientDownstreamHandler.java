@@ -59,7 +59,7 @@ public class IotModbusTcpClientDownstreamHandler {
         }
         if (ObjUtil.notEqual(IotDeviceMessageMethodEnum.PROPERTY_SET.getMethod(), message.getMethod())
                 || IotDeviceMessageUtils.isReplyMessage(message)) {
-            log.warn("[handle][忽略非属性设置消息: {}]", message.getMethod());
+            log.warn("[handle][忽略非属性设置消息({})]", message.getMethod());
             return null;
         }
         // 1.2 校验参数
@@ -74,14 +74,14 @@ public class IotModbusTcpClientDownstreamHandler {
         // 1.3 获取设备配置
         IotModbusDeviceConfigRespDTO config = configCacheService.getConfig(message.getDeviceId());
         if (config == null) {
-            log.warn("[handle][设备 {} 没有 Modbus 配置]", message.getDeviceId());
+            log.warn("[handle][设备({}) 没有 Modbus 配置]", message.getDeviceId());
             return Future.succeededFuture(failAll(propertyMap, results, PROPERTY_SET_DEVICE_NOT_CONFIGURED));
         }
         // 1.4 获取连接和 slave ID
         IotModbusTcpClientConnectionManager.ModbusConnection connection = connectionManager.getConnection(config.getDeviceId());
         Integer slaveId = connection != null ? connectionManager.getSlaveId(config.getDeviceId()) : null;
         if (slaveId == null) {
-            log.warn("[handle][设备 {} 没有连接或 slaveId]", config.getDeviceId());
+            log.warn("[handle][设备({}) 没有连接或 slaveId]", config.getDeviceId());
             return Future.succeededFuture(failAll(propertyMap, results, DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
 
@@ -97,17 +97,17 @@ public class IotModbusTcpClientDownstreamHandler {
                 results.put(identifier, e.result);
                 continue;
             } catch (RuntimeException e) { // 例如连接的 Context 已关闭，提交被同步拒绝
-                log.warn("[handle][设备 {} 属性 {} 无法提交写入]", config.getDeviceId(), identifier, e);
+                log.warn("[handle][设备({}) 属性({}) 无法提交写入]", config.getDeviceId(), identifier, e);
                 results.put(identifier, IotDevicePropertySetResultDTO.failure(DEVICE_OFFLINE_OR_WRITE_FAILED));
                 continue;
             }
             futures.add(write.transform(ar -> {
                 if (ar.succeeded()) {
-                    log.info("[handle][写入成功, deviceId={}, identifier={}, value={}]", config.getDeviceId(),
+                    log.info("[handle][写入成功, deviceId({}), identifier({}), value({})]", config.getDeviceId(),
                             identifier, entry.getValue());
                     results.put(identifier, IotDevicePropertySetResultDTO.success());
                 } else {
-                    log.error("[handle][写入失败, deviceId={}, identifier={}]", config.getDeviceId(), identifier, ar.cause());
+                    log.error("[handle][写入失败, deviceId({}), identifier({})]", config.getDeviceId(), identifier, ar.cause());
                     results.put(identifier, toWriteFailure(ar.cause()));
                 }
                 return Future.succeededFuture();

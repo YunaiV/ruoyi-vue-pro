@@ -174,6 +174,8 @@ public class AiPptController {
         ServletUtils.writeAttachment(response, ppt.getTitle() + "." + format, content);
     }
 
+    // ========== VO 拼装 ==========
+
     private AiPptRespVO buildPptDetail(AiPptDO ppt) {
         if (ppt == null) {
             return null;

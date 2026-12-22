@@ -70,7 +70,6 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Resource
     private PasswordEncoder passwordEncoder;
-
     @Resource
     private MemberUserProducer memberUserProducer;
 

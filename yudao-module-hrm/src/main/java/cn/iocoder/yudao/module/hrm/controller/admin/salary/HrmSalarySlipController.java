@@ -98,7 +98,7 @@ public class HrmSalarySlipController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmSalarySlipRespVO buildSalarySlipRespVO(HrmSalarySlipDO salarySlip) {
         if (salarySlip == null) {

@@ -121,7 +121,7 @@ public class HrmPerformanceAssessmentTemplateController {
         return success(BeanUtils.toBean(templates, HrmPerformanceAssessmentTemplateRespVO.class));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmPerformanceAssessmentTemplateRespVO buildAssessmentTemplateRespVO(
             HrmPerformanceAssessmentTemplateDO template) {

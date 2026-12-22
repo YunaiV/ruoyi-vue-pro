@@ -61,6 +61,7 @@ public class AiToolServiceImpl implements AiToolService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+
     @Resource
     private AiScriptExecutor scriptExecutor;
     @Resource

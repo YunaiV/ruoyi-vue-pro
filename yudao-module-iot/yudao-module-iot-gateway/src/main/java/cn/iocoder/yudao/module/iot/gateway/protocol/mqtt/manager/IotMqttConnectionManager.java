@@ -82,7 +82,7 @@ public class IotMqttConnectionManager {
         // 如果设备已有其他连接，先清理旧连接
         MqttEndpoint oldEndpoint = deviceEndpointMap.get(deviceId);
         if (oldEndpoint != null && oldEndpoint != endpoint) {
-            log.info("[registerConnection][设备已有其他连接，断开旧连接，设备 ID: {}，旧连接: {}]",
+            log.info("[registerConnection][设备已有其他连接，断开旧连接，设备 ID({})，旧连接({})]",
                     deviceId, getEndpointAddress(oldEndpoint));
             // 先清理映射，再关闭连接（避免旧连接处理器干扰）
             connectionMap.remove(oldEndpoint);
@@ -98,7 +98,7 @@ public class IotMqttConnectionManager {
         // 注册新连接
         connectionMap.put(endpoint, connectionInfo);
         deviceEndpointMap.put(deviceId, endpoint);
-        log.info("[registerConnection][注册设备连接，设备 ID: {}，连接: {}，productKey: {}，deviceName: {}]",
+        log.info("[registerConnection][注册设备连接，设备 ID({})，连接({})，productKey({})，deviceName({})]",
                 deviceId, getEndpointAddress(endpoint), connectionInfo.getProductKey(), connectionInfo.getDeviceName());
     }
 
@@ -115,7 +115,7 @@ public class IotMqttConnectionManager {
         Long deviceId = connectionInfo.getDeviceId();
         // 仅当 deviceEndpointMap 中的 endpoint 是当前 endpoint 时才移除，避免误删新连接
         deviceEndpointMap.remove(deviceId, endpoint);
-        log.info("[unregisterConnection][注销设备连接，设备 ID: {}，连接: {}]", deviceId, getEndpointAddress(endpoint));
+        log.info("[unregisterConnection][注销设备连接，设备 ID({})，连接({})]", deviceId, getEndpointAddress(endpoint));
     }
 
     /**
@@ -157,18 +157,18 @@ public class IotMqttConnectionManager {
     public boolean sendToDevice(Long deviceId, String topic, byte[] payload, int qos, boolean retain) {
         MqttEndpoint endpoint = deviceEndpointMap.get(deviceId);
         if (endpoint == null) {
-            log.warn("[sendToDevice][设备离线，无法发送消息，设备 ID: {}，主题: {}]", deviceId, topic);
+            log.warn("[sendToDevice][设备离线，无法发送消息，设备 ID({})，主题({})]", deviceId, topic);
             return false;
         }
 
         try {
             endpoint.publish(topic, Buffer.buffer(payload), MqttQoS.valueOf(qos), false, retain)
-                    .onFailure(e -> log.warn("[sendToDevice][发送消息失败，设备 ID: {}，主题: {}，错误: {}]",
+                    .onFailure(e -> log.warn("[sendToDevice][发送消息失败，设备 ID({})，主题({})，错误({})]",
                             deviceId, topic, e.getMessage()));
-            log.debug("[sendToDevice][发送消息成功，设备 ID: {}，主题: {}，QoS: {}]", deviceId, topic, qos);
+            log.debug("[sendToDevice][发送消息成功，设备 ID({})，主题({})，QoS({})]", deviceId, topic, qos);
             return true;
         } catch (Exception e) {
-            log.error("[sendToDevice][发送消息失败，设备 ID: {}，主题: {}，错误: {}]", deviceId, topic, e.getMessage());
+            log.error("[sendToDevice][发送消息失败，设备 ID({})，主题({})，错误({})]", deviceId, topic, e.getMessage());
             return false;
         }
     }

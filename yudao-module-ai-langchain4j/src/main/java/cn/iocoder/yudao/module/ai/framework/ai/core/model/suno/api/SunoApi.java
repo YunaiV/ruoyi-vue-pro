@@ -242,7 +242,7 @@ public class SunoApi {
             try {
                 clips.add(JsonUtils.parseObject(normalizeClip((ObjectNode) node).toString(), Clip.class));
             } catch (Exception e) {
-                log.warn("[suno-api][parseClips][task({}) 歌曲格式不正确，跳过]", taskId, e);
+                log.warn("[parseClips][suno-api task({}) 歌曲格式不正确，跳过]", taskId, e);
             }
         }
         return clips;

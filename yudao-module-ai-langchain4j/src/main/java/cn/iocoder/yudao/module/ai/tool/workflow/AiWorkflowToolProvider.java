@@ -281,7 +281,7 @@ public class AiWorkflowToolProvider implements AiToolProvider {
             workflowRunService.stopWorkflowRun(runId);
             return true;
         } catch (Exception e) {
-            log.warn("[stopRunQuietly][停止工作流运行({}) 失败：{}]", runId, e.getMessage());
+            log.warn("[stopRunQuietly][停止工作流运行({}) 失败({})]", runId, e.getMessage());
             return false;
         }
     }

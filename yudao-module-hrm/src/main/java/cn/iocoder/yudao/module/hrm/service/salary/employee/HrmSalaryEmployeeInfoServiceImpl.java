@@ -89,8 +89,10 @@ public class HrmSalaryEmployeeInfoServiceImpl implements HrmSalaryEmployeeInfoSe
 
     @Resource
     private HrmSalaryOptionService salaryOptionService;
+
     @Resource
     private HrmSalaryEmployeeInfoMapper salaryEmployeeInfoMapper;
+
     @Resource
     private HrmSalaryChangeRecordService salaryChangeRecordService;
     @Resource

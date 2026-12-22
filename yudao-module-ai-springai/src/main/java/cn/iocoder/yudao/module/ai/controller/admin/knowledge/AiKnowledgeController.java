@@ -169,7 +169,7 @@ public class AiKnowledgeController {
         return success(true);
     }
 
-    // ========== 拼接 VO ==========
+    // ========== VO 拼装 ==========
 
     private PageResult<AiKnowledgeRespVO> buildKnowledgePage(PageResult<AiKnowledgeDO> pageResult, boolean console) {
         if (CollUtil.isEmpty(pageResult.getList())) {

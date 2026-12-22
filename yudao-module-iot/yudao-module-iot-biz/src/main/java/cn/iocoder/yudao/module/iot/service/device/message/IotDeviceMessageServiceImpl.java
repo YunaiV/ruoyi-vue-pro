@@ -118,7 +118,6 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
 
     @Resource
     private IotDeviceMessageDAO deviceMessageDAO;
-
     @Resource
     private IotDeviceMessageProducer deviceMessageProducer;
 

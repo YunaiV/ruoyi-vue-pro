@@ -34,6 +34,7 @@ public class HrmEmployeeContractServiceImpl implements HrmEmployeeContractServic
 
     @Resource
     private HrmEmployeeContractMapper contractMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
 

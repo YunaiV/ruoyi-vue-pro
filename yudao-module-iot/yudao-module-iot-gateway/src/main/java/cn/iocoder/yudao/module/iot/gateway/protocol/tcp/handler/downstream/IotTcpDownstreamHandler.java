@@ -46,16 +46,16 @@ public class IotTcpDownstreamHandler {
                 return;
             }
             if (ObjUtil.notEqual(IotDeviceMessageMethodEnum.PROPERTY_SET.getMethod(), message.getMethod())) {
-                log.warn("[handle][忽略非属性设置消息: {}]", message.getMethod());
+                log.warn("[handle][忽略非属性设置消息({})]", message.getMethod());
                 return;
             }
-            log.info("[handle][处理下行消息，设备 ID: {}，方法: {}，消息 ID: {}]",
+            log.info("[handle][处理下行消息，设备 ID({})，方法({})，消息 ID({})]",
                     message.getDeviceId(), message.getMethod(), message.getId());
             // 1.2 检查设备连接
             IotTcpConnectionManager.ConnectionInfo connectionInfo = connectionManager.getConnectionInfoByDeviceId(
                     message.getDeviceId());
             if (connectionInfo == null) {
-                log.warn("[handle][连接信息不存在，设备 ID: {}，方法: {}，消息 ID: {}]",
+                log.warn("[handle][连接信息不存在，设备 ID({})，方法({})，消息 ID({})]",
                         message.getDeviceId(), message.getMethod(), message.getId());
                 return;
             }
@@ -72,7 +72,7 @@ public class IotTcpDownstreamHandler {
             log.info("[handle][下行消息发送成功，设备 ID: {}，方法: {}，消息 ID: {}，数据长度: {} 字节]",
                     message.getDeviceId(), message.getMethod(), message.getId(), frameData.length());
         } catch (Exception e) {
-            log.error("[handle][处理下行消息失败，设备 ID: {}，方法: {}，消息内容: {}]",
+            log.error("[handle][处理下行消息失败，设备 ID({})，方法({})，消息内容({})]",
                     message.getDeviceId(), message.getMethod(), message, e);
         }
     }
@@ -91,12 +91,12 @@ public class IotTcpDownstreamHandler {
         NetSocket socket = connectionManager.getSocketByDeviceId(message.getDeviceId());
         IotTcpConnectionManager.ConnectionInfo connectionInfo = socket != null ? connectionManager.getConnectionInfo(socket) : null;
         if (connectionInfo == null) {
-            log.warn("[handleRawMessage][连接信息不存在，设备 ID: {}，方法: {}，消息 ID: {}]",
+            log.warn("[handleRawMessage][连接信息不存在，设备 ID({})，方法({})，消息 ID({})]",
                     message.getDeviceId(), message.getMethod(), message.getId());
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
         if (!Boolean.TRUE.equals(connectionInfo.getRawMode())) {
-            log.warn("[handleRawMessage][非透传连接，不支持透传下发，设备 ID: {}，方法: {}，消息 ID: {}]",
+            log.warn("[handleRawMessage][非透传连接，不支持透传下发，设备 ID({})，方法({})，消息 ID({})]",
                     message.getDeviceId(), message.getMethod(), message.getId());
             return Future.failedFuture(exception(RAW_NOT_SUPPORTED));
         }

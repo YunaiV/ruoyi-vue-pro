@@ -243,7 +243,7 @@ public class IotOpcUaClientPollScheduler {
         session.getUpstreamQueue().submit(() -> {
             upstreamHandler.handlePropertyPost(config, properties);
             return null;
-        }).onFailure(e -> log.warn("[handleReadResult][设备 {} 属性上报无法提交，丢弃]", deviceId, e));
+        }).onFailure(e -> log.warn("[handleReadResult][设备({}) 属性上报无法提交，丢弃]", deviceId, e));
     }
 
     /**
