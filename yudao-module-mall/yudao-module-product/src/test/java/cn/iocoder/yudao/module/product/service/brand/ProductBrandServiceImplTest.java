@@ -18,6 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.bui
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.product.enums.ErrorCodeConstants.BRAND_NAME_EXISTS;
@@ -41,7 +42,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateBrand_success() {
         // 准备参数
-        ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class);
+        ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class, o -> o.setStatus(randomCommonStatus()));
 
         // 调用
         Long brandId = brandService.createBrand(reqVO);
@@ -73,6 +74,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
         brandMapper.insert(dbBrand);// @Sql: 先插入出一条存在的数据
         // 准备参数
         ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
             o.setId(dbBrand.getId()); // 设置更新的 ID
         });
 
@@ -86,7 +88,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateBrand_notExists() {
         // 准备参数
-        ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class);
+        ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class, o -> o.setStatus(randomCommonStatus()));
 
         // 调用，并断言异常
         assertServiceException(() -> brandService.updateBrand(reqVO), BRAND_NOT_EXISTS);

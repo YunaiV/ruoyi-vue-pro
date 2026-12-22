@@ -18,6 +18,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.product.dal.dataobject.category.ProductCategoryDO.PARENT_ID_NULL;
@@ -59,6 +60,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         productCategoryMapper.insert(parentCategory);
         // 准备参数
         ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
             o.setId(null);
             o.setParentId(parentCategory.getId());
         });
@@ -87,6 +89,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         productCategoryMapper.insert(childCategory);
         // 准备参数：以二级分类为父分类
         ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
             o.setId(null);
             o.setParentId(childCategory.getId());
         });
@@ -110,6 +113,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         productCategoryMapper.insert(parentCategory);
         // 准备参数
         ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
             o.setId(dbCategory.getId()); // 设置更新的 ID
             o.setParentId(parentCategory.getId());
         });
@@ -124,7 +128,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateCategory_notExists() {
         // 准备参数
-        ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class);
+        ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class, o -> o.setStatus(randomCommonStatus()));
 
         // 调用，并断言异常
         assertServiceException(() -> productCategoryService.updateCategory(reqVO), CATEGORY_NOT_EXISTS);
@@ -137,6 +141,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         productCategoryMapper.insert(dbCategory);
         // 准备参数：父分类设为自身
         ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
             o.setId(dbCategory.getId());
             o.setParentId(dbCategory.getId());
         });

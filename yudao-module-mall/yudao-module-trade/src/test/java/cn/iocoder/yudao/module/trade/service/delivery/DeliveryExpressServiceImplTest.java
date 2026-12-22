@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.*;
@@ -40,6 +41,7 @@ public class DeliveryExpressServiceImplTest extends BaseDbUnitTest {
         DeliveryExpressDO dbExpress = insertExpress();
         // 准备参数：传入已有记录的编号，新增时应被忽略
         DeliveryExpressSaveReqVO reqVO = randomPojo(DeliveryExpressSaveReqVO.class, o -> o.setId(dbExpress.getId()));
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用
         Long id = deliveryExpressService.createDeliveryExpress(reqVO);
@@ -58,6 +60,7 @@ public class DeliveryExpressServiceImplTest extends BaseDbUnitTest {
         // 准备参数：编码已被使用
         DeliveryExpressSaveReqVO reqVO = randomPojo(DeliveryExpressSaveReqVO.class, o -> o.setId(null)
                 .setCode(dbExpress.getCode()));
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用，并断言异常
         assertServiceException(() -> deliveryExpressService.createDeliveryExpress(reqVO), EXPRESS_CODE_DUPLICATE);
@@ -71,6 +74,7 @@ public class DeliveryExpressServiceImplTest extends BaseDbUnitTest {
         DeliveryExpressDO dbExpress = insertExpress();
         // 准备参数
         DeliveryExpressSaveReqVO reqVO = randomPojo(DeliveryExpressSaveReqVO.class, o -> o.setId(dbExpress.getId()));
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用
         deliveryExpressService.updateDeliveryExpress(reqVO);
@@ -85,6 +89,7 @@ public class DeliveryExpressServiceImplTest extends BaseDbUnitTest {
         // 准备参数：保持自身编码，修改其它字段
         DeliveryExpressSaveReqVO reqVO = randomPojo(DeliveryExpressSaveReqVO.class, o -> o.setId(dbExpress.getId())
                 .setCode(dbExpress.getCode()));
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用
         deliveryExpressService.updateDeliveryExpress(reqVO);
@@ -100,6 +105,7 @@ public class DeliveryExpressServiceImplTest extends BaseDbUnitTest {
         // 准备参数：改成其它快递公司的编码
         DeliveryExpressSaveReqVO reqVO = randomPojo(DeliveryExpressSaveReqVO.class, o -> o.setId(dbExpress.getId())
                 .setCode(otherExpress.getCode()));
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用，并断言异常
         assertServiceException(() -> deliveryExpressService.updateDeliveryExpress(reqVO), EXPRESS_CODE_DUPLICATE);
@@ -113,6 +119,7 @@ public class DeliveryExpressServiceImplTest extends BaseDbUnitTest {
         DeliveryExpressDO dbExpress = insertExpress();
         // 准备参数
         DeliveryExpressSaveReqVO reqVO = randomPojo(DeliveryExpressSaveReqVO.class, o -> o.setId(null));
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用，并断言异常
         assertServiceException(() -> deliveryExpressService.updateDeliveryExpress(reqVO),
@@ -126,6 +133,7 @@ public class DeliveryExpressServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         DeliveryExpressSaveReqVO reqVO = randomPojo(DeliveryExpressSaveReqVO.class,
                 o -> o.setId(randomLongId()));
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用，并断言异常
         assertServiceException(() -> deliveryExpressService.updateDeliveryExpress(reqVO), EXPRESS_NOT_EXISTS);

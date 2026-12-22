@@ -415,6 +415,7 @@ public class IotDeviceModbusPointServiceImplTest extends BaseDbUnitTest {
     @SafeVarargs
     private static IotDeviceModbusPointSaveReqVO randomSaveReqVO(Consumer<IotDeviceModbusPointSaveReqVO>... consumers) {
         Consumer<IotDeviceModbusPointSaveReqVO> consumer = (o) -> {
+            o.setStatus(randomCommonStatus());
             o.setFunctionCode(IotModbusFunctionCodeEnum.READ_HOLDING_REGISTERS.getCode());
             o.setRegisterCount(1);
             o.setBitIndex(RandomUtil.randomInt(0, 16));

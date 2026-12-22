@@ -18,6 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.bui
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.ARTICLE_CATEGORY_DELETE_FAIL_HAVE_ARTICLES;
@@ -49,6 +50,7 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         ArticleCategorySaveReqVO reqVO = randomPojo(ArticleCategorySaveReqVO.class,
                 o -> o.setId(Long.MAX_VALUE)); // 创建时传入的编号应被忽略
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用
         Long articleCategoryId = articleCategoryService.createArticleCategory(reqVO);
@@ -67,6 +69,7 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
         articleCategoryMapper.insert(dbArticleCategory);// @Sql: 先插入出一条存在的数据
         // 准备参数
         ArticleCategorySaveReqVO reqVO = randomPojo(ArticleCategorySaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
             o.setId(dbArticleCategory.getId()); // 设置更新的 ID
         });
 
@@ -81,6 +84,7 @@ public class ArticleCategoryServiceImplTest extends BaseDbUnitTest {
     public void testUpdateArticleCategory_notExists() {
         // 准备参数
         ArticleCategorySaveReqVO reqVO = randomPojo(ArticleCategorySaveReqVO.class);
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用，并断言异常
         assertServiceException(() -> articleCategoryService.updateArticleCategory(reqVO), ARTICLE_CATEGORY_NOT_EXISTS);

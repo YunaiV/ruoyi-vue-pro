@@ -19,6 +19,7 @@ import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.bui
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.ARTICLE_CATEGORY_NOT_EXISTS;
@@ -48,6 +49,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
     public void testCreateArticle_success() {
         // 准备参数
         ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class, o -> o.setId(Long.MAX_VALUE)); // 创建时传入的编号应被忽略
+        reqVO.setStatus(randomCommonStatus());
         // mock 方法（文章分类存在）
         when(articleCategoryService.getArticleCategory(eq(reqVO.getCategoryId())))
                 .thenReturn(randomPojo(ArticleCategoryDO.class, o -> o.setId(reqVO.getCategoryId())));
@@ -67,6 +69,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
     public void testCreateArticle_categoryNotExists() {
         // 准备参数
         ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class);
+        reqVO.setStatus(randomCommonStatus());
         // mock 方法（文章分类不存在）
         when(articleCategoryService.getArticleCategory(eq(reqVO.getCategoryId()))).thenReturn(null);
 
@@ -83,6 +86,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         articleMapper.insert(dbArticle);// @Sql: 先插入出一条存在的数据
         // 准备参数
         ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
             o.setId(dbArticle.getId()); // 设置更新的 ID
         });
         // mock 方法（文章分类存在）
@@ -100,6 +104,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
     public void testUpdateArticle_notExists() {
         // 准备参数
         ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class);
+        reqVO.setStatus(randomCommonStatus());
 
         // 调用，并断言异常
         assertServiceException(() -> articleService.updateArticle(reqVO), ARTICLE_NOT_EXISTS);
@@ -112,6 +117,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         articleMapper.insert(dbArticle);
         // 准备参数
         ArticleSaveReqVO reqVO = randomPojo(ArticleSaveReqVO.class, o -> o.setId(dbArticle.getId()));
+        reqVO.setStatus(randomCommonStatus());
         // mock 方法（文章分类不存在）
         when(articleCategoryService.getArticleCategory(eq(reqVO.getCategoryId()))).thenReturn(null);
 

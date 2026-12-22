@@ -39,7 +39,8 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
     @Test
     public void testCreateUserGroup_success() {
         // 准备参数
-        BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class);
+        BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class,
+                o -> o.setStatus(RandomUtils.randomCommonStatus()));
 
         // 调用
         Long userGroupId = userGroupService.createUserGroup(reqVO);
@@ -58,6 +59,7 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
         // 准备参数
         BpmUserGroupSaveReqVO reqVO = RandomUtils.randomPojo(BpmUserGroupSaveReqVO.class, o -> {
             o.setId(dbUserGroup.getId()); // 设置更新的 ID
+            o.setStatus(RandomUtils.randomCommonStatus());
         });
 
         // 调用

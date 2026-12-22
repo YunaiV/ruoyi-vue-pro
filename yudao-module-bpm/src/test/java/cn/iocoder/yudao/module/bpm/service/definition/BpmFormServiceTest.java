@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.FORM_FIELD_REPEAT;
@@ -45,6 +46,7 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
         BpmFormSaveReqVO reqVO = randomPojo(BpmFormSaveReqVO.class, o -> {
             o.setConf("{}");
             o.setFields(randomFields());
+            o.setStatus(randomCommonStatus());
         });
 
         // 调用
@@ -148,6 +150,7 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
             o.setId(dbForm.getId()); // 设置更新的 ID
             o.setConf("{'yudao': 'yuanma'}");
             o.setFields(randomFields());
+            o.setStatus(randomCommonStatus());
         });
 
         // 调用
@@ -227,6 +230,7 @@ public class BpmFormServiceTest extends BaseDbUnitTest {
     private static BpmFormSaveReqVO buildFormSaveReqVO(String... fields) {
         BpmFormSaveReqVO reqVO = randomPojo(BpmFormSaveReqVO.class, o -> o.setConf("{}"));
         reqVO.setFields(List.of(fields));
+        reqVO.setStatus(randomCommonStatus());
         return reqVO;
     }
 
