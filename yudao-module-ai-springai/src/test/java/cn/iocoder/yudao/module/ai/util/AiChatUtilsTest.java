@@ -2,9 +2,11 @@ package cn.iocoder.yudao.module.ai.util;
 
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.ai.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.grok.GrokChatModel;
+import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.dashscope.common.DashScopeException;
 import com.anthropic.models.messages.OutputConfig;
@@ -601,6 +603,58 @@ public class AiChatUtilsTest {
             builder.part(part);
         }
         return new ChatResponse(ImmutableList.of(new Generation(builder.build())));
+    }
+
+    // ========== buildToolContext / buildCommonToolContext：为 null 的项不写入 ==========
+
+    @Test
+    public void testBuildToolContext_tenantDisabled() {
+        // 准备参数：关闭多租户时租户编号为 null
+        AiToolContext toolContext = AiToolContext.builder().userId(1L).build();
+
+        // 调用
+        Map<String, Object> context = AiChatUtils.buildToolContext(toolContext);
+        // 断言：不写入 null 的租户编号，AI 工具上下文照常写入
+        assertFalse(context.containsKey(AiChatUtils.TOOL_CONTEXT_TENANT_ID));
+        assertSame(toolContext, context.get(AiToolContext.TOOL_CONTEXT_KEY));
+        // 断言：DeepSeek 的 ChatOptions 复制工具上下文时不再因 null 值失败
+        DeepSeekChatOptions options = (DeepSeekChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.DEEPSEEK,
+                "deepseek-chat", 0.7, 1024, null, context, false);
+        assertSame(toolContext, options.getToolContext().get(AiToolContext.TOOL_CONTEXT_KEY));
+    }
+
+    @Test
+    public void testBuildToolContext_tenantEnabled() {
+        // 准备参数
+        AiToolContext toolContext = AiToolContext.builder().tenantId(1L).userId(1L).build();
+
+        // 调用
+        Map<String, Object> context = AiChatUtils.buildToolContext(toolContext);
+        // 断言：开启多租户时租户编号照常写入
+        assertEquals(1L, context.get(AiChatUtils.TOOL_CONTEXT_TENANT_ID));
+        assertSame(toolContext, context.get(AiToolContext.TOOL_CONTEXT_KEY));
+    }
+
+    @Test
+    public void testBuildCommonToolContext() {
+        try {
+            // 调用：没有租户、没有登录用户
+            TenantContextHolder.clear();
+            Map<String, Object> empty = AiChatUtils.buildCommonToolContext();
+            // 断言：两项都不写入，DeepSeek 的 ChatOptions 可以正常构建
+            assertTrue(empty.isEmpty());
+            assertNotNull(AiChatUtils.buildChatOptions(AiPlatformEnum.DEEPSEEK, "deepseek-chat", 0.7, 1024,
+                    null, empty, false));
+
+            // 调用：有租户
+            TenantContextHolder.setTenantId(1L);
+            Map<String, Object> context = AiChatUtils.buildCommonToolContext();
+            // 断言：租户编号照常写入
+            assertEquals(1L, context.get(AiChatUtils.TOOL_CONTEXT_TENANT_ID));
+            assertFalse(context.containsKey(AiChatUtils.TOOL_CONTEXT_LOGIN_USER));
+        } finally {
+            TenantContextHolder.clear();
+        }
     }
 
     // ========== isContextLengthExceeded：只认各平台结构化返回的精确错误码 ==========

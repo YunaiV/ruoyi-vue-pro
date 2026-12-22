@@ -1536,9 +1536,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 5. 模型参数：思考参数随本次请求的 ChatOptions 发送；供应商请求 Header 的 {session} 占位符替换为会话编号
         Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
         ChatModel chatModel = modelService.getChatModel(model.getId(), sessionId);
-        Map<String, Object> toolContextMap = new HashMap<>();
-        toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
-        toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
+        Map<String, Object> toolContextMap = AiChatUtils.buildToolContext(toolContext);
         ChatOptions chatOptions = AiChatUtils.buildChatOptions(platform,
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
                 maxTokens,
@@ -2689,9 +2687,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (callback == null) {
             output = StrUtil.format(TOOL_CONFIRM_UNAVAILABLE_RESULT, ask.getToolName());
         } else {
-            Map<String, Object> toolContextMap = new HashMap<>();
-            toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
-            toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
+            Map<String, Object> toolContextMap = AiChatUtils.buildToolContext(toolContext);
             toolContext.getApprovedToolName().set(ask.getToolName());
             // 请求确认的时间：执行目标（Agent 绑定、MCP 配置）在这之后有变化时，工具不执行，见 AiMcpToolProvider
             toolContext.getApprovedConfirmTime().set(getConfirmStartTime(message.getParts()));
