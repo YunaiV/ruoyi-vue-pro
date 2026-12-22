@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.statistics.controller.admin.trade;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.statistics.controller.admin.common.vo.DataComparisonRespVO;
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.util.List;
 
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
 @Tag(name = "管理后台 - 交易统计")
@@ -93,6 +95,7 @@ public class TradeStatisticsController {
     @GetMapping("/export-excel")
     @Operation(summary = "导出交易状况明细 Excel")
     @PreAuthorize("@ss.hasPermission('statistics:trade:export')")
+    @ApiAccessLog(operateType = EXPORT)
     public void exportTradeStatisticsExcel(@Valid TradeTrendReqVO reqVO, HttpServletResponse response) throws IOException {
         List<TradeStatisticsDO> list = tradeStatisticsService.getTradeStatisticsList(ArrayUtil.get(reqVO.getTimes(), 0),
                 ArrayUtil.get(reqVO.getTimes(), 1));

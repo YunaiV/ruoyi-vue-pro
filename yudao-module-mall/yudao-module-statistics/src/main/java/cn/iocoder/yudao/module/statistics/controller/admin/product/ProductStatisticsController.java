@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.statistics.controller.admin.product;
 
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.pojo.SortablePageParam;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -63,6 +65,7 @@ public class ProductStatisticsController {
     @GetMapping("/export-excel")
     @Operation(summary = "导出商品统计明细 Excel（日期维度）")
     @PreAuthorize("@ss.hasPermission('statistics:product:export')")
+    @ApiAccessLog(operateType = EXPORT)
     public void exportProductStatisticsExcel(@Valid ProductStatisticsReqVO reqVO, HttpServletResponse response) throws IOException {
         List<ProductStatisticsDO> list = productStatisticsService.getProductStatisticsList(reqVO);
         // 导出 Excel

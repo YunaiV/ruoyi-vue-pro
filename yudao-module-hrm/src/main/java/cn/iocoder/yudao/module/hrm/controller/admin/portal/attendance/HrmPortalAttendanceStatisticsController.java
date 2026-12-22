@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.hrm.controller.admin.portal.attendance;
 
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.statistics.HrmAttendanceDailyDetailRespVO;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.YearMonth;
 
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -60,6 +62,7 @@ public class HrmPortalAttendanceStatisticsController {
             @Parameter(name = "month", description = "月份", required = true, example = "8")
     })
     @PreAuthorize("@ss.hasPermission('hrm:portal:query')")
+    @ApiAccessLog(operateType = EXPORT)
     public void exportAttendanceMonthDetailExcel(
             @RequestParam("year") Integer year, @RequestParam("month") Integer month,
             HttpServletResponse response) throws Exception {
