@@ -31,7 +31,7 @@ public class PmsKnowledgeDocumentCommentRespVO {
     @Schema(description = "回复对象昵称", example = "源码")
     private String replyUserName;
 
-    @Schema(description = "评论内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "评论内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "文档内容很清楚")
     private String content;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

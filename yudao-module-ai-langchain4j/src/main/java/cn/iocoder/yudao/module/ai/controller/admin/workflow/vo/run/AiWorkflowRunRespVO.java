@@ -35,7 +35,7 @@ public class AiWorkflowRunRespVO {
     @Schema(description = "结束节点输出，仅成功时有值；分页不返回")
     private Map<String, Object> outputs;
 
-    @Schema(description = "失败原因")
+    @Schema(description = "失败原因", example = "执行超时（60 秒）")
     private String errorMessage;
 
     @Schema(description = "开始时间", requiredMode = Schema.RequiredMode.REQUIRED)

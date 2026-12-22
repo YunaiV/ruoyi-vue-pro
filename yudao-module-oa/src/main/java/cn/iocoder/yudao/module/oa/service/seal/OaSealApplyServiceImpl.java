@@ -7,15 +7,20 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
-import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.seal.*;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.OaSealApplyPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.OaSealApplySaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealApplyDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.seal.OaSealApplyMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
-import cn.iocoder.yudao.module.oa.enums.seal.*;
+import cn.iocoder.yudao.module.oa.enums.seal.OaSealApplyTypeEnum;
+import cn.iocoder.yudao.module.oa.enums.seal.OaSealUseModeEnum;
+import cn.iocoder.yudao.module.oa.enums.seal.OaSealUseStatusEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,7 +186,8 @@ public class OaSealApplyServiceImpl implements OaSealApplyService {
      *
      * @param apply 待提交的申请
      */
-    private void validateTimeConflict(OaSealApplyDO apply) {
+    @VisibleForTesting
+    void validateTimeConflict(OaSealApplyDO apply) {
         // 1. 现场用印及未填写完整借用时间的申请不检查时段冲突
         if (ObjUtil.notEqual(apply.getMode(), OaSealUseModeEnum.BORROW.getMode())
                 || apply.getExpectedUseTime() == null || apply.getExpectedReturnTime() == null) {
@@ -203,7 +209,8 @@ public class OaSealApplyServiceImpl implements OaSealApplyService {
      * @param id 申请编号
      * @return 用印申请
      */
-    private OaSealApplyDO validateSealApplyExists(Long id) {
+    @VisibleForTesting
+    OaSealApplyDO validateSealApplyExists(Long id) {
         OaSealApplyDO apply = sealApplyMapper.selectById(id);
         if (apply == null) {
             throw exception(SEAL_APPLY_NOT_EXISTS);
@@ -217,7 +224,8 @@ public class OaSealApplyServiceImpl implements OaSealApplyService {
      * @param apply 用印申请
      * @param userId 申请人
      */
-    private void validateOwner(OaSealApplyDO apply, Long userId) {
+    @VisibleForTesting
+    void validateOwner(OaSealApplyDO apply, Long userId) {
         if (ObjUtil.notEqual(apply.getUserId(), userId)) {
             throw exception(SEAL_APPLY_NOT_OWNER);
         }
@@ -228,7 +236,8 @@ public class OaSealApplyServiceImpl implements OaSealApplyService {
      *
      * @param apply 用印申请
      */
-    private void validateDraft(OaSealApplyDO apply) {
+    @VisibleForTesting
+    void validateDraft(OaSealApplyDO apply) {
         if (ObjUtil.notEqual(apply.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus())) {
             throw exception(SEAL_APPLY_STATUS_INVALID);
         }

@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.ai.service.sandbox.runner.AiSandboxRunnerShell;
 import cn.iocoder.yudao.module.ai.service.sandbox.runner.AiSandboxSshClient;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
@@ -161,7 +162,8 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      * @param id 编号
      * @return 沙箱配置
      */
-    private AiSandboxConfigDO validateSandboxConfigExists(Long id) {
+    @VisibleForTesting
+    AiSandboxConfigDO validateSandboxConfigExists(Long id) {
         AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
         if (config == null) {
             throw exception(SANDBOX_CONFIG_NOT_EXISTS);
@@ -409,7 +411,8 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      *
      * @param config 由请求构建的配置；编号新增时为 null
      */
-    private void validateSandboxConfig(AiSandboxConfigDO config) {
+    @VisibleForTesting
+    void validateSandboxConfig(AiSandboxConfigDO config) {
         // 1. 字段：执行后端、工作目录根、远程认证凭据
         validateSandboxConfigFields(config);
         // 2. 名称唯一
@@ -432,7 +435,8 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      *
      * @param config 由请求构建的配置
      */
-    private void validateSandboxConfigFields(AiSandboxConfigDO config) {
+    @VisibleForTesting
+    void validateSandboxConfigFields(AiSandboxConfigDO config) {
         // 1. 执行后端：已接入；Runner 需要部署配置显式开启
         validateBackendType(config);
         // 2.1 工作目录根：按当前宿主机的文件系统规则，须是绝对路径、规范化后不变；
@@ -464,7 +468,8 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      *
      * @param config 沙箱配置
      */
-    private void validateBackendType(AiSandboxConfigDO config) {
+    @VisibleForTesting
+    void validateBackendType(AiSandboxConfigDO config) {
         if (AiSandboxBackendTypeEnum.valueOf(config.getBackendType()) == null) {
             throw exception(SANDBOX_CONFIG_BACKEND_UNSUPPORTED, config.getBackendType());
         }
@@ -478,7 +483,8 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      *
      * @param backendConfig 由请求构建的远程连接
      */
-    private static void validateRemoteCredential(AiSandboxConfigDO.BackendConfig backendConfig) {
+    @VisibleForTesting
+    static void validateRemoteCredential(AiSandboxConfigDO.BackendConfig backendConfig) {
         boolean password = AiSandboxSshAuthTypeEnum.isPassword(backendConfig.getAuthType());
         if (StrUtil.isEmpty(password ? backendConfig.getPassword() : backendConfig.getPrivateKey())) {
             throw exception(SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, password ? "登录密码" : "私钥");
@@ -490,7 +496,8 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      *
      * @param config 沙箱配置
      */
-    private void validateSandboxConfigEnable(AiSandboxConfigDO config) {
+    @VisibleForTesting
+    void validateSandboxConfigEnable(AiSandboxConfigDO config) {
         validateBackendType(config);
         if (CollUtil.isEmpty(config.getUserIds())) {
             throw exception(SANDBOX_CONFIG_USER_REQUIRED);

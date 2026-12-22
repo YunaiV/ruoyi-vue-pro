@@ -23,7 +23,7 @@ public class FmsVoucherExportRespVO {
     @ExcelProperty("凭证字")
     private String voucherWordName;
 
-    @Schema(description = "凭证号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "凭证号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("凭证号")
     private Integer voucherNumber;
 
@@ -35,7 +35,7 @@ public class FmsVoucherExportRespVO {
     @ExcelProperty("科目代码")
     private String subjectCode;
 
-    @Schema(description = "科目名称", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "科目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "库存现金")
     @ExcelProperty("科目名称")
     private String subjectName;
 

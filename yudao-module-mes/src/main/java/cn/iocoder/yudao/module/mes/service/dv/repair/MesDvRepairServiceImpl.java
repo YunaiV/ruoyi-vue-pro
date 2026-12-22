@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.dv.repair.MesDvRepairMapper;
 import cn.iocoder.yudao.module.mes.enums.dv.MesDvRepairStatusEnum;
 import cn.iocoder.yudao.module.mes.service.dv.machinery.MesDvMachineryService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -76,7 +77,8 @@ public class MesDvRepairServiceImpl implements MesDvRepairService {
     /**
      * 校验保存时的关联数据
      */
-    private void validateSaveData(MesDvRepairSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateSaveData(MesDvRepairSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验设备存在
@@ -86,7 +88,8 @@ public class MesDvRepairServiceImpl implements MesDvRepairService {
     /**
      * 校验维修工单编码唯一；编码为空时不校验
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         if (code == null) {
             return;
         }

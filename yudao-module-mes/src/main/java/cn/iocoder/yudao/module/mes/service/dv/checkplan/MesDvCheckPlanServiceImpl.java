@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.dv.checkplan.MesDvCheckPlanDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.dv.checkplan.MesDvCheckPlanMapper;
 import cn.iocoder.yudao.module.mes.enums.dv.MesDvCheckPlanStatusEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -170,7 +171,8 @@ public class MesDvCheckPlanServiceImpl implements MesDvCheckPlanService {
     /**
      * 校验点检保养方案编码唯一
      */
-    private void validateCheckPlanCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCheckPlanCodeUnique(Long id, String code) {
         MesDvCheckPlanDO plan = checkPlanMapper.selectByCode(code);
         if (plan == null) {
             return;

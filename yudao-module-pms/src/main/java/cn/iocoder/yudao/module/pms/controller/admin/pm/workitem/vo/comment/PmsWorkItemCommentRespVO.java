@@ -31,7 +31,7 @@ public class PmsWorkItemCommentRespVO {
     @Schema(description = "回复对象姓名", example = "源码")
     private String replyUserName;
 
-    @Schema(description = "评论内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "评论内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "已处理")
     private String content;
 
     @Schema(description = "回复列表")

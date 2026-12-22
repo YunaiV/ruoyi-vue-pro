@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -170,7 +171,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
      *
      * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
      */
-    private List<ErpSaleOrderItemDO> validateSaleOrderItems(List<ErpSaleOrderSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpSaleOrderItemDO> validateSaleOrderItems(List<ErpSaleOrderSaveReqVO.Item> list) {
         // 1. 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpSaleOrderSaveReqVO.Item::getProductId));
@@ -280,7 +282,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
      * @param id 编号
      * @return 销售订单
      */
-    private ErpSaleOrderDO validateSaleOrderExists(Long id) {
+    @VisibleForTesting
+    ErpSaleOrderDO validateSaleOrderExists(Long id) {
         ErpSaleOrderDO saleOrder = saleOrderMapper.selectById(id);
         if (saleOrder == null) {
             throw exception(SALE_ORDER_NOT_EXISTS);

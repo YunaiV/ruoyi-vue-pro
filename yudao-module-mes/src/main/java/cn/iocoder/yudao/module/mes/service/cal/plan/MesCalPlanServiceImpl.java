@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.mes.enums.cal.MesCalShiftTypeEnum;
 import cn.iocoder.yudao.module.mes.service.cal.team.MesCalTeamShiftService;
 import cn.hutool.core.util.ObjUtil;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -160,7 +161,8 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
     /**
      * 校验排班计划存在
      */
-    private MesCalPlanDO validatePlanExists(Long id) {
+    @VisibleForTesting
+    MesCalPlanDO validatePlanExists(Long id) {
         MesCalPlanDO plan = planMapper.selectById(id);
         if (plan == null) {
             throw exception(CAL_PLAN_NOT_EXISTS);
@@ -171,7 +173,8 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
     /**
      * 校验排班计划编码唯一
      */
-    private void validatePlanCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validatePlanCodeUnique(Long id, String code) {
         MesCalPlanDO plan = planMapper.selectByCode(code);
         if (plan == null) {
             return;
@@ -186,7 +189,8 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
      *
      * 排班只会使用轮班方式所需数量的班组，多出的班组不会参与轮休或替班，因此要求数量一致，避免被静默忽略 https://t.zsxq.com/XdcRW
      */
-    private void validateTeamCountForConfirm(Long planId, Integer shiftType) {
+    @VisibleForTesting
+    void validateTeamCountForConfirm(Long planId, Integer shiftType) {
         Long teamCount = planTeamService.getPlanTeamCountByPlanId(planId);
         MesCalShiftTypeEnum shiftTypeEnum = MesCalShiftTypeEnum.valueOf(shiftType);
         if (teamCount == null || teamCount != shiftTypeEnum.getRequiredTeamCount()) {

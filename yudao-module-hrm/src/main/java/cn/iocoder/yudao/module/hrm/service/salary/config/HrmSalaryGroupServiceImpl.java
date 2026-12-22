@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.hrm.dal.mysql.salary.config.HrmSalaryGroupMapper;
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -190,7 +191,8 @@ public class HrmSalaryGroupServiceImpl implements HrmSalaryGroupService {
         return null;
     }
 
-    private HrmSalaryGroupDO validateSalaryGroupForCreateOrUpdate(Long id, HrmSalaryGroupSaveReqVO reqVO) {
+    @VisibleForTesting
+    HrmSalaryGroupDO validateSalaryGroupForCreateOrUpdate(Long id, HrmSalaryGroupSaveReqVO reqVO) {
         // 1. 校验薪资组是否存在
         HrmSalaryGroupDO salaryGroup = id != null ? validateSalaryGroupExists(id) : null;
         // 2. 校验薪资组名称唯一
@@ -202,7 +204,8 @@ public class HrmSalaryGroupServiceImpl implements HrmSalaryGroupService {
         return salaryGroup;
     }
 
-    private HrmSalaryGroupDO validateSalaryGroupExists(Long id) {
+    @VisibleForTesting
+    HrmSalaryGroupDO validateSalaryGroupExists(Long id) {
         HrmSalaryGroupDO salaryGroup = salaryGroupMapper.selectById(id);
         if (salaryGroup == null) {
             throw exception(SALARY_GROUP_NOT_EXISTS);
@@ -210,14 +213,16 @@ public class HrmSalaryGroupServiceImpl implements HrmSalaryGroupService {
         return salaryGroup;
     }
 
-    private void validateSalaryGroupNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateSalaryGroupNameUnique(Long id, String name) {
         HrmSalaryGroupDO salaryGroup = salaryGroupMapper.selectByName(name);
         if (salaryGroup != null && ObjUtil.notEqual(salaryGroup.getId(), id)) {
             throw exception(SALARY_GROUP_NAME_DUPLICATE);
         }
     }
 
-    private void validateSalaryGroupScope(Long id, Collection<Long> deptIds, Collection<Long> employeeIds) {
+    @VisibleForTesting
+    void validateSalaryGroupScope(Long id, Collection<Long> deptIds, Collection<Long> employeeIds) {
         // 1. 校验适用部门及其上下级部门未归属其他薪资组
         Set<Long> selectedDeptIds = CollUtil.isEmpty(deptIds)
                 ? Collections.emptySet() : new HashSet<>(deptIds);

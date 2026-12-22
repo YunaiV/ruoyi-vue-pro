@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.creation.mindmap;
 
+import com.google.common.annotations.VisibleForTesting;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
@@ -140,7 +141,8 @@ public class AiMindMapServiceImpl implements AiMindMapService {
      * @param modelId 模型编号
      * @return 模型
      */
-    private AiModelDO validateChatModel(Long modelId) {
+    @VisibleForTesting
+    AiModelDO validateChatModel(Long modelId) {
         AiModelDO model = modalService.validateModel(modelId);
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
             throw exception(MODEL_USE_TYPE_ERROR);
@@ -212,7 +214,8 @@ public class AiMindMapServiceImpl implements AiMindMapService {
     /**
      * 校验思维导图存在
      */
-    private void validateMindMapExists(Long id) {
+    @VisibleForTesting
+    void validateMindMapExists(Long id) {
         if (mindMapMapper.selectById(id) == null) {
             throw exception(MIND_MAP_NOT_EXISTS);
         }

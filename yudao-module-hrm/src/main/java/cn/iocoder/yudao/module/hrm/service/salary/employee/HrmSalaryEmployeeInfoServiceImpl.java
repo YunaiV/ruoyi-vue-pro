@@ -32,6 +32,7 @@ import cn.iocoder.yudao.module.hrm.enums.salary.config.HrmSalaryOptionTypeEnum;
 import cn.iocoder.yudao.module.hrm.enums.salary.employee.HrmSalaryChangeRecordStatusEnum;
 import cn.iocoder.yudao.module.hrm.enums.salary.employee.HrmSalaryChangeRecordTypeEnum;
 import cn.iocoder.yudao.module.hrm.enums.salary.employee.HrmSalaryEmployeeInfoChangeTypeEnum;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -519,7 +520,8 @@ public class HrmSalaryEmployeeInfoServiceImpl implements HrmSalaryEmployeeInfoSe
      * @param reqVO 薪资信息修改参数
      * @return 原定薪、调薪记录；新增时返回 {@code null}
      */
-    private HrmSalaryChangeRecordDO validateEditableChangeRecord(HrmSalaryEmployeeInfoUpdateReqVO reqVO) {
+    @VisibleForTesting
+    HrmSalaryChangeRecordDO validateEditableChangeRecord(HrmSalaryEmployeeInfoUpdateReqVO reqVO) {
         if (reqVO.getId() == null) {
             return null;
         }
@@ -541,7 +543,8 @@ public class HrmSalaryEmployeeInfoServiceImpl implements HrmSalaryEmployeeInfoSe
      *
      * @param effectTime 生效时间
      */
-    private void validateSalaryAdjustmentEffectTime(LocalDateTime effectTime) {
+    @VisibleForTesting
+    void validateSalaryAdjustmentEffectTime(LocalDateTime effectTime) {
         if (effectTime == null) {
             throw exception(SALARY_CHANGE_EFFECT_DATE_INVALID);
         }
@@ -656,13 +659,15 @@ public class HrmSalaryEmployeeInfoServiceImpl implements HrmSalaryEmployeeInfoSe
                 .build();
     }
 
-    private void validateImportRows(List<Map<Integer, String>> rows) {
+    @VisibleForTesting
+    void validateImportRows(List<Map<Integer, String>> rows) {
         if (CollUtil.isEmpty(rows)) {
             throw exception(SALARY_IMPORT_LIST_IS_EMPTY);
         }
     }
 
-    private HrmEmployeeDO validateImportEmployee(String jobNumber) {
+    @VisibleForTesting
+    HrmEmployeeDO validateImportEmployee(String jobNumber) {
         if (StrUtil.isBlank(jobNumber)) {
             throw new IllegalArgumentException("请填写工号");
         }
@@ -739,7 +744,8 @@ public class HrmSalaryEmployeeInfoServiceImpl implements HrmSalaryEmployeeInfoSe
                 }, option -> option.getCode() != null);
     }
 
-    private void validateSalaryOptionValue(BigDecimal value) {
+    @VisibleForTesting
+    void validateSalaryOptionValue(BigDecimal value) {
         if (value.signum() < 0 || Math.max(value.stripTrailingZeros().scale(), 0) > 2) {
             throw exception(SALARY_DATA_ILLEGAL);
         }

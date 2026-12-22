@@ -33,7 +33,7 @@ public class HrmSalaryMonthRecordRespVO {
     @Schema(description = "员工数量")
     private Integer employeeCount;
 
-    @Schema(description = "应发工资")
+    @Schema(description = "应发工资", example = "10000")
     private BigDecimal expectedPaySalary;
 
     @Schema(description = "个人社保金额")
@@ -45,7 +45,7 @@ public class HrmSalaryMonthRecordRespVO {
     @Schema(description = "个人所得税")
     private BigDecimal personalTax;
 
-    @Schema(description = "实发工资")
+    @Schema(description = "实发工资", example = "8500")
     private BigDecimal realPaySalary;
 
     @Schema(description = "公司社保金额")
@@ -54,7 +54,7 @@ public class HrmSalaryMonthRecordRespVO {
     @Schema(description = "公司公积金金额")
     private BigDecimal corporateProvidentFundAmount;
 
-    @Schema(description = "核算状态")
+    @Schema(description = "核算状态", example = "1")
     private Integer status;
 
     @Schema(description = "薪资项表头")

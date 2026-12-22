@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.md.client.MesMdClientMapper;
 import cn.iocoder.yudao.module.mes.enums.wm.BarcodeBizTypeEnum;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -75,7 +76,8 @@ public class MesMdClientServiceImpl implements MesMdClientService {
     /**
      * 校验客户的保存数据：编码、名称、简称唯一
      */
-    private void validateClientSaveData(MesMdClientSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateClientSaveData(MesMdClientSaveReqVO reqVO) {
         // 校验编码唯一
         validateClientCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验名称唯一
@@ -113,7 +115,8 @@ public class MesMdClientServiceImpl implements MesMdClientService {
     /**
      * 校验客户编码唯一
      */
-    private void validateClientCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateClientCodeUnique(Long id, String code) {
         MesMdClientDO client = clientMapper.selectByCode(code);
         if (client == null) {
             return;
@@ -126,7 +129,8 @@ public class MesMdClientServiceImpl implements MesMdClientService {
     /**
      * 校验客户名称唯一
      */
-    private void validateClientNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateClientNameUnique(Long id, String name) {
         MesMdClientDO client = clientMapper.selectByName(name);
         if (client == null) {
             return;
@@ -139,7 +143,8 @@ public class MesMdClientServiceImpl implements MesMdClientService {
     /**
      * 校验客户简称唯一；简称为空时不校验
      */
-    private void validateClientNicknameUnique(Long id, String nickname) {
+    @VisibleForTesting
+    void validateClientNicknameUnique(Long id, String nickname) {
         if (StrUtil.isEmpty(nickname)) {
             return;
         }

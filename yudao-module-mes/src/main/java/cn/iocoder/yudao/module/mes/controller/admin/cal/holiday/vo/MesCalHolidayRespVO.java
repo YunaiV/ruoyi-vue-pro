@@ -15,7 +15,7 @@ public class MesCalHolidayRespVO {
     @Schema(description = "日期")
     private LocalDateTime day;
 
-    @Schema(description = "日期类型")
+    @Schema(description = "日期类型", example = "2")
     private Integer type;
 
     @Schema(description = "备注")

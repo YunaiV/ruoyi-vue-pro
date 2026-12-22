@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.ai.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai.service.sandbox.docker.AiSandboxDockerException;
 import cn.iocoder.yudao.module.ai.util.AiSandboxWorkspaceUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RedissonClient;
 import org.springframework.context.annotation.Lazy;
@@ -239,7 +240,8 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * @param agent   Agent，须已绑定沙箱配置
      * @return 沙箱配置
      */
-    private AiSandboxConfigDO validateSandboxConfig(AiSessionDO session, AiAgentDO agent) {
+    @VisibleForTesting
+    AiSandboxConfigDO validateSandboxConfig(AiSessionDO session, AiAgentDO agent) {
         // 1. Agent 已改配：会话保留原配置与实例，不悄悄迁移
         if (session.getSandboxConfigId() != null && ObjUtil.notEqual(session.getSandboxConfigId(), agent.getSandboxConfigId())) {
             throw exception(SANDBOX_UNAVAILABLE, "Agent 的沙箱配置已变更，本会话仍属于原沙箱配置，请新建会话后再使用沙箱");
@@ -475,7 +477,8 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * 校验实例目录：目录已清理、当前节点访问不到时不可用；只有尚未成功初始化（「初始化」）的实例才补建目录。
      * 实例所在的工作目录根须仍是部署基准下直属的真实目录，避免挂载到基准之外
      */
-    private Path validateWorkspace(AiSandboxInstanceDO instance, boolean shared) {
+    @VisibleForTesting
+    Path validateWorkspace(AiSandboxInstanceDO instance, boolean shared) {
         // 1. 目录已清理（会话删除后的目录清理）
         if (instance.getWorkspacePath() == null) {
             throw exception(SANDBOX_UNAVAILABLE, "工作区不可用：会话目录已清理");

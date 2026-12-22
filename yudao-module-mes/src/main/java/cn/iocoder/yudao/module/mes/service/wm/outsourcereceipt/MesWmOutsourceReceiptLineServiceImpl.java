@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.bo.MesWmBatchGenerateReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -121,7 +122,8 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
     /**
      * 校验外协入库单行存在
      */
-    private void validateOutsourceReceiptLineExists(Long id) {
+    @VisibleForTesting
+    void validateOutsourceReceiptLineExists(Long id) {
         if (lineMapper.selectById(id) == null) {
             throw exception(WM_OUTSOURCE_RECEIPT_LINE_NOT_EXISTS);
         }

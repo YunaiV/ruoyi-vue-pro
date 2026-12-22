@@ -6,19 +6,23 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.room.*;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.room.OaMeetingRoomPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.room.OaMeetingRoomSaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.OaMeetingRoomDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.meetingroom.OaMeetingRoomMapper;
 import cn.iocoder.yudao.module.oa.enums.DictTypeConstants;
-import cn.iocoder.yudao.module.oa.enums.meetingroom.*;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomBookingScopeEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -126,7 +130,8 @@ public class OaMeetingRoomServiceImpl implements OaMeetingRoomService {
      *
      * @param reqVO 会议室配置
      */
-    private void validateMeetingRoom(OaMeetingRoomSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateMeetingRoom(OaMeetingRoomSaveReqVO reqVO) {
         // 1. 校验负责人有效
         adminUserApi.validateUser(reqVO.getManagerUserId());
         // 2. 校验设备字典值

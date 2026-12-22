@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -67,7 +68,8 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
      *
      * @param id 编号
      */
-    private void validateSupplierExists(Long id) {
+    @VisibleForTesting
+    void validateSupplierExists(Long id) {
         if (supplierMapper.selectById(id) == null) {
             throw exception(SUPPLIER_NOT_EXISTS);
         }

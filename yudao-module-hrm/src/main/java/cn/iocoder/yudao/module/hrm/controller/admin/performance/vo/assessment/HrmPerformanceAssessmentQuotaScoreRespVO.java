@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 @Data
 public class HrmPerformanceAssessmentQuotaScoreRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "员工评分阶段编号")

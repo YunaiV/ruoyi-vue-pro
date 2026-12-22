@@ -1,9 +1,12 @@
 package cn.iocoder.yudao.module.oa.dal.dataobject.supply;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.oa.enums.supply.*;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyUseTypeEnum;
 import cn.iocoder.yudao.module.oa.enums.DictTypeConstants;
-import com.baomidou.mybatisplus.annotation.*;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;

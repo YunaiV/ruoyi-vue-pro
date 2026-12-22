@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.ai.hook.AiAgentHook;
 import cn.iocoder.yudao.module.ai.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -129,7 +130,8 @@ public class AiHookServiceImpl implements AiHookService {
      * @param id Hook 编号
      * @return Hook
      */
-    private AiHookDO validateHookExists(Long id) {
+    @VisibleForTesting
+    AiHookDO validateHookExists(Long id) {
         AiHookDO hook = id != null ? hookMapper.selectById(id) : null;
         if (hook == null) {
             throw exception(HOOK_NOT_EXISTS);
@@ -142,7 +144,8 @@ public class AiHookServiceImpl implements AiHookService {
      *
      * @param id Hook 编号
      */
-    private void validateCustomHookExists(Long id) {
+    @VisibleForTesting
+    void validateCustomHookExists(Long id) {
         AiHookDO hook = validateHookExists(id);
         if (AiScriptTypeEnum.isBean(hook.getType())) {
             throw exception(HOOK_BUILTIN_READ_ONLY);
@@ -156,7 +159,8 @@ public class AiHookServiceImpl implements AiHookService {
      * @param id   Hook 编号；新建时为空
      * @param name Hook 名称
      */
-    private void validateHookNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateHookNameUnique(Long id, String name) {
         if (anyMatch(builtinHooks, builtinHook -> AopUtils.getTargetClass(builtinHook).getSimpleName().equals(name))) {
             throw exception(HOOK_NAME_DUPLICATE, name);
         }
@@ -169,7 +173,8 @@ public class AiHookServiceImpl implements AiHookService {
     /**
      * 校验 Groovy 脚本：可以编译，并且类实现了 {@link AiAgentHook}
      */
-    private void validateScript(String scriptCode) {
+    @VisibleForTesting
+    void validateScript(String scriptCode) {
         Class<?> clazz = groovyScriptExecutor.compile(scriptCode);
         if (!AiAgentHook.class.isAssignableFrom(clazz)) {
             throw exception(HOOK_SCRIPT_INVALID);

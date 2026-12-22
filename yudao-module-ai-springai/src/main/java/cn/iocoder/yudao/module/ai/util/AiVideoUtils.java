@@ -25,7 +25,11 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.video.veo.VertexVeoVideoApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.video.veo.VertexVeoVideoRequest;
 
 import java.io.ByteArrayInputStream;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * AI 视频的工具类：输入文件、服务商路由、客户端

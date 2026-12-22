@@ -19,6 +19,7 @@ import com.github.houbb.sensitive.word.support.allow.WordAllows;
 import com.github.houbb.sensitive.word.support.result.WordResultHandlers;
 import com.github.houbb.sensitive.word.support.resultcondition.WordResultConditions;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -115,7 +116,8 @@ public class AiSensitiveWordConfigServiceImpl implements AiSensitiveWordConfigSe
      * @param id 配置编号
      * @return 敏感词配置
      */
-    private AiSensitiveWordConfigDO validateSensitiveWordConfigExists(Long id) {
+    @VisibleForTesting
+    AiSensitiveWordConfigDO validateSensitiveWordConfigExists(Long id) {
         AiSensitiveWordConfigDO config = id != null ? sensitiveWordConfigMapper.selectById(id) : null;
         if (config == null) {
             throw exception(SENSITIVE_WORD_CONFIG_NOT_EXISTS);
@@ -129,7 +131,8 @@ public class AiSensitiveWordConfigServiceImpl implements AiSensitiveWordConfigSe
      * @param id   配置编号；新建时为空
      * @param name 配置名称
      */
-    private void validateSensitiveWordConfigNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateSensitiveWordConfigNameUnique(Long id, String name) {
         AiSensitiveWordConfigDO config = sensitiveWordConfigMapper.selectByName(name);
         if (config != null && ObjUtil.notEqual(config.getId(), id)) {
             throw exception(SENSITIVE_WORD_CONFIG_NAME_DUPLICATE, name);

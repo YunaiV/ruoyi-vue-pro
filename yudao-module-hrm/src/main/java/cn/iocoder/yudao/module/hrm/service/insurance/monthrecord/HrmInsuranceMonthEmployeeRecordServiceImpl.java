@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.hrm.service.insurance.config.HrmInsuranceSchemeSe
 import cn.iocoder.yudao.module.hrm.service.insurance.employee.HrmInsuranceEmployeeInfoService;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -335,7 +336,8 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
         return convertMap(list, HrmInsuranceMonthEmployeeRecordDO::getEmployeeId);
     }
 
-    private HrmInsuranceMonthEmployeeRecordDO validateMonthEmployeeRecordExists(Long id) {
+    @VisibleForTesting
+    HrmInsuranceMonthEmployeeRecordDO validateMonthEmployeeRecordExists(Long id) {
         HrmInsuranceMonthEmployeeRecordDO employeeRecord = monthEmployeeRecordMapper.selectById(id);
         if (employeeRecord == null) {
             throw exception(INSURANCE_MONTH_EMP_RECORD_NOT_EXISTS);
@@ -343,7 +345,8 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
         return employeeRecord;
     }
 
-    private HrmInsuranceMonthEmployeeRecordDO validateMonthEmployeeRecordEditable(Long id) {
+    @VisibleForTesting
+    HrmInsuranceMonthEmployeeRecordDO validateMonthEmployeeRecordEditable(Long id) {
         // 1. 校验员工月记录存在
         HrmInsuranceMonthEmployeeRecordDO employeeRecord = validateMonthEmployeeRecordExists(id);
         // 2. 校验月表可编辑

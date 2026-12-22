@@ -11,19 +11,19 @@ import java.util.List;
 @Data
 public class HrmPerformanceAssessmentRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "绩效计划编号")
+    @Schema(description = "绩效计划编号", example = "1024")
     private Long planId;
 
-    @Schema(description = "绩效计划名称")
+    @Schema(description = "绩效计划名称", example = "2026 年第三季度绩效计划")
     private String name;
 
-    @Schema(description = "考核周期类型")
+    @Schema(description = "考核周期类型", example = "1")
     private Integer cycleType;
 
-    @Schema(description = "考核周期")
+    @Schema(description = "考核周期", example = "2026-08")
     private String cycle;
 
     @Schema(description = "开始日期")
@@ -38,40 +38,40 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "员工编号")
     private Long employeeId;
 
-    @Schema(description = "员工姓名")
+    @Schema(description = "员工姓名", example = "张三")
     private String employeeName;
 
-    @Schema(description = "工号")
+    @Schema(description = "工号", example = "HRM001")
     private String jobNumber;
 
     @Schema(description = "手机号")
     private String mobile;
 
-    @Schema(description = "部门编号")
+    @Schema(description = "部门编号", example = "100")
     private Long deptId;
 
-    @Schema(description = "部门名称")
+    @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "职位名称")
+    @Schema(description = "职位名称", example = "Java 工程师")
     private String postName;
 
-    @Schema(description = "聘用形式")
+    @Schema(description = "聘用形式", example = "1")
     private Integer employeeType;
 
-    @Schema(description = "员工状态")
+    @Schema(description = "员工状态", example = "1")
     private Integer employeeStatus;
 
     @Schema(description = "当前处理人")
     private String currentHandlerName;
 
-    @Schema(description = "考核状态")
+    @Schema(description = "考核状态", example = "1")
     private Integer status;
 
     @Schema(description = "激活状态")
     private Integer processStatus;
 
-    @Schema(description = "阶段状态")
+    @Schema(description = "阶段状态", example = "2")
     private Integer stageType;
 
     @Schema(description = "阶段排序")
@@ -80,10 +80,10 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "得分")
     private BigDecimal score;
 
-    @Schema(description = "结果等级")
+    @Schema(description = "结果等级", example = "A")
     private String resultLevel;
 
-    @Schema(description = "绩效系数")
+    @Schema(description = "绩效系数", example = "1.2")
     private BigDecimal coefficient;
 
     @Schema(description = "目标确认员工姓名")
@@ -134,7 +134,7 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "申诉提交时间")
     private LocalDateTime appealSubmitTime;
 
-    @Schema(description = "申诉状态")
+    @Schema(description = "申诉状态", example = "1")
     private Integer appealStatus;
 
     @Schema(description = "申诉处理时间")

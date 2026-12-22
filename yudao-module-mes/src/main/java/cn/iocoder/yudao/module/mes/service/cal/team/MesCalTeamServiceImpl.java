@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.cal.team.vo.MesCalTeamSaveRe
 import cn.iocoder.yudao.module.mes.dal.dataobject.cal.team.MesCalTeamDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.cal.team.MesCalTeamMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,7 +113,8 @@ public class MesCalTeamServiceImpl implements MesCalTeamService {
     /**
      * 校验班组编码唯一
      */
-    private void validateTeamCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateTeamCodeUnique(Long id, String code) {
         MesCalTeamDO team = teamMapper.selectByCode(code);
         if (team == null) {
             return;

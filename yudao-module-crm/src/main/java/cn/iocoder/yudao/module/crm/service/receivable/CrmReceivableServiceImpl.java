@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.crm.service.contract.CrmContractService;
 import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -35,7 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.*;
@@ -119,7 +124,8 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
      *
      * @param reqVO 新增/更新请求 VO
      */
-    private void validateReceivablePriceExceedsLimit(CrmReceivableSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateReceivablePriceExceedsLimit(CrmReceivableSaveReqVO reqVO) {
         // 1. 计算剩余可回款金额，不包括 reqVO 自身
         CrmContractDO contract = contractService.validateContract(reqVO.getContractId());
         List<CrmReceivableDO> receivables = receivableMapper.selectListByContractIdAndAuditStatuses(reqVO.getContractId(),
@@ -140,7 +146,8 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
      *
      * @param reqVO 新增/更新请求 VO
      */
-    private void validateRelationDataExists(CrmReceivableSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateRelationDataExists(CrmReceivableSaveReqVO reqVO) {
         if (reqVO.getOwnerUserId() != null) {
             adminUserApi.validateUser(reqVO.getOwnerUserId()); // 校验负责人存在
         }
@@ -280,7 +287,8 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
      * @param id 回款编号
      * @return 回款
      */
-    private CrmReceivableDO validateReceivableExists(Long id) {
+    @VisibleForTesting
+    CrmReceivableDO validateReceivableExists(Long id) {
         CrmReceivableDO receivable = receivableMapper.selectById(id);
         if (receivable == null) {
             throw exception(RECEIVABLE_NOT_EXISTS);

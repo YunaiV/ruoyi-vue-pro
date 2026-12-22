@@ -26,7 +26,7 @@ public class HrmSalaryChangeRecordRespVO {
     @Schema(description = "员工编号")
     private Long employeeId;
 
-    @Schema(description = "记录类型")
+    @Schema(description = "记录类型", example = "1")
     private Integer recordType;
 
     @ExcelProperty(value = "记录类型", index = 2)
@@ -35,7 +35,7 @@ public class HrmSalaryChangeRecordRespVO {
 
     @ExcelProperty(value = "调整原因", index = 3, converter = DictConvert.class)
     @DictFormat(DictTypeConstants.HRM_SALARY_CHANGE_REASON)
-    @Schema(description = "调整原因")
+    @Schema(description = "调整原因", example = "1")
     private Integer changeReason;
 
     @ExcelProperty(value = "生效日期", index = 4)

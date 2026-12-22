@@ -21,16 +21,16 @@ public class HrmAttendanceDailyDetailRespVO {
     @Schema(description = "员工姓名")
     private String employeeName;
 
-    @Schema(description = "工号")
+    @Schema(description = "工号", example = "HRM001")
     private String jobNumber;
 
-    @Schema(description = "部门编号")
+    @Schema(description = "部门编号", example = "100")
     private Long deptId;
 
-    @Schema(description = "部门名称")
+    @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "职位名称")
+    @Schema(description = "职位名称", example = "Java 工程师")
     private String postName;
 
     @ExcelProperty(value = "日期", index = 0)

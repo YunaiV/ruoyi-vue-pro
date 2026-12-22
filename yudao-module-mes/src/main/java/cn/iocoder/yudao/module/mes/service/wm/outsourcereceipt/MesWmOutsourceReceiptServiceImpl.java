@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -278,7 +279,8 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
     /**
      * 校验外协入库单存在
      */
-    private MesWmOutsourceReceiptDO validateOutsourceReceiptExists(Long id) {
+    @VisibleForTesting
+    MesWmOutsourceReceiptDO validateOutsourceReceiptExists(Long id) {
         MesWmOutsourceReceiptDO receipt = outsourceReceiptMapper.selectById(id);
         if (receipt == null) {
             throw exception(WM_OUTSOURCE_RECEIPT_NOT_EXISTS);
@@ -303,7 +305,8 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
     /**
      * 校验外协入库单存在且为草稿状态
      */
-    private MesWmOutsourceReceiptDO validateOutsourceReceiptExistsAndDraft(Long id) {
+    @VisibleForTesting
+    MesWmOutsourceReceiptDO validateOutsourceReceiptExistsAndDraft(Long id) {
         MesWmOutsourceReceiptDO receipt = validateOutsourceReceiptExists(id);
         if (ObjUtil.notEqual(MesWmOutsourceReceiptStatusEnum.PREPARE.getStatus(), receipt.getStatus())) {
             throw exception(WM_OUTSOURCE_RECEIPT_STATUS_NOT_PREPARE);
@@ -314,7 +317,8 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
     /**
      * 校验外协入库单的保存数据：编码唯一，供应商存在且启用；关联工单时，工单已确认
      */
-    private void validateOutsourceReceiptSaveData(Long id, MesWmOutsourceReceiptSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateOutsourceReceiptSaveData(Long id, MesWmOutsourceReceiptSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(id, reqVO.getCode());
         // 校验供应商存在
@@ -328,7 +332,8 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
     /**
      * 校验外协入库单编码唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmOutsourceReceiptDO receipt = outsourceReceiptMapper.selectByCode(code);
         if (receipt == null) {
             return;

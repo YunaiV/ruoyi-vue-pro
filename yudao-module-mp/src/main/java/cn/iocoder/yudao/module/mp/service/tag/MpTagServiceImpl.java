@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.mp.dal.dataobject.tag.MpTagDO;
 import cn.iocoder.yudao.module.mp.dal.mysql.tag.MpTagMapper;
 import cn.iocoder.yudao.module.mp.framework.mp.core.MpServiceFactory;
 import cn.iocoder.yudao.module.mp.service.account.MpAccountService;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.error.WxErrorException;
 import me.chanjar.weixin.mp.api.WxMpService;
@@ -109,7 +110,8 @@ public class MpTagServiceImpl implements MpTagService {
      * @param id 编号
      * @return 公众号标签
      */
-    private MpTagDO validateTagExists(Long id) {
+    @VisibleForTesting
+    MpTagDO validateTagExists(Long id) {
         MpTagDO tag = mpTagMapper.selectById(id);
         if (tag == null) {
             throw exception(TAG_NOT_EXISTS);

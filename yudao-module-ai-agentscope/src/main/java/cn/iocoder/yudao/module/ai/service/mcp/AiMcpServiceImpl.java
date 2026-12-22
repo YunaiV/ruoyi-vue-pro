@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiMcpUtils;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.RemovalListener;
@@ -52,7 +53,16 @@ import org.springframework.validation.annotation.Validated;
 
 import java.net.URI;
 import java.time.Duration;
-import java.util.*;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
@@ -274,7 +284,8 @@ public class AiMcpServiceImpl implements AiMcpService {
     /**
      * 校验 MCP 存在，且由该用户创建
      */
-    private AiMcpDO validateMcpEditable(Long id, Long userId) {
+    @VisibleForTesting
+    AiMcpDO validateMcpEditable(Long id, Long userId) {
         AiMcpDO mcp = validateMcpExists(id);
         if (userId == null || ObjUtil.notEqual(mcp.getUserId(), userId)) {
             throw exception(MCP_NOT_OWNER);
@@ -314,7 +325,8 @@ public class AiMcpServiceImpl implements AiMcpService {
     /**
      * 逐个校验 MCP 存在且满足条件；不满足时抛出资源不可用
      */
-    private void validateMcpList(Collection<Long> ids, Predicate<AiMcpDO> predicate) {
+    @VisibleForTesting
+    void validateMcpList(Collection<Long> ids, Predicate<AiMcpDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -368,7 +380,8 @@ public class AiMcpServiceImpl implements AiMcpService {
     /**
      * 校验名称不为空白：VO 只校验非空，全是空格的名称在列表、Agent 绑定里无法辨认
      */
-    private static void validateMcpName(String name) {
+    @VisibleForTesting
+    static void validateMcpName(String name) {
         if (StrUtil.isBlank(name)) {
             throw invalidParamException("名称不能为空");
         }
@@ -377,7 +390,8 @@ public class AiMcpServiceImpl implements AiMcpService {
     /**
      * 校验 MCP 存在
      */
-    private AiMcpDO validateMcpExists(Long id) {
+    @VisibleForTesting
+    AiMcpDO validateMcpExists(Long id) {
         AiMcpDO mcp = mcpMapper.selectById(id);
         if (mcp == null) {
             throw exception(MCP_NOT_EXISTS);
@@ -473,7 +487,8 @@ public class AiMcpServiceImpl implements AiMcpService {
      * @param allowedTools 允许的工具
      * @return 服务端返回的工具快照
      */
-    private List<AiMcpDO.Tool> validateAllowedToolsByConnect(AiMcpDO mcp, List<String> allowedTools) {
+    @VisibleForTesting
+    List<AiMcpDO.Tool> validateAllowedToolsByConnect(AiMcpDO mcp, List<String> allowedTools) {
         // 1. 按当前连接配置实时测试：连不通时拒绝保存
         AiMcpConnectRespVO result = testConnect(mcp);
         if (!Boolean.TRUE.equals(result.getConnectable())) {
@@ -499,7 +514,8 @@ public class AiMcpServiceImpl implements AiMcpService {
      * @param confirmTools 需确认的工具
      * @param allowedTools 允许的工具
      */
-    private static void validateConfirmTools(List<String> confirmTools, List<String> allowedTools) {
+    @VisibleForTesting
+    static void validateConfirmTools(List<String> confirmTools, List<String> allowedTools) {
         for (String tool : CollUtil.emptyIfNull(confirmTools)) {
             if (!CollUtil.contains(allowedTools, tool)) {
                 throw exception(MCP_CONFIRM_TOOL_INVALID, tool);
@@ -531,7 +547,8 @@ public class AiMcpServiceImpl implements AiMcpService {
     /**
      * 校验允许的工具都来自最近一次测试连接发现的工具快照
      */
-    private static void validateAllowedTools(List<String> allowedTools, List<AiMcpDO.Tool> snapshot) {
+    @VisibleForTesting
+    static void validateAllowedTools(List<String> allowedTools, List<AiMcpDO.Tool> snapshot) {
         Set<String> names = convertSet(CollUtil.emptyIfNull(snapshot), AiMcpDO.Tool::getName);
         for (String tool : allowedTools) {
             if (!names.contains(tool)) {

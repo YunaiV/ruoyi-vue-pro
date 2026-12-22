@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.pms.service.kb.content.PmsKnowledgeContentPermiss
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Maps;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -183,7 +184,8 @@ public class PmsKnowledgeDocumentShareServiceImpl implements PmsKnowledgeDocumen
      * @param documentId 文档编号
      * @return 文档
      */
-    private PmsKnowledgeDocumentDO validateDocumentExists(Long documentId) {
+    @VisibleForTesting
+    PmsKnowledgeDocumentDO validateDocumentExists(Long documentId) {
         PmsKnowledgeDocumentDO document = documentMapper.selectById(documentId);
         if (document == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(),
                 document.getStatus())) {
@@ -198,7 +200,8 @@ public class PmsKnowledgeDocumentShareServiceImpl implements PmsKnowledgeDocumen
      * @param documentId 文档编号
      * @return 开启中的分享
      */
-    private PmsKnowledgeDocumentShareDO validateActiveShare(Long documentId) {
+    @VisibleForTesting
+    PmsKnowledgeDocumentShareDO validateActiveShare(Long documentId) {
         PmsKnowledgeDocumentShareDO share = getActiveDocumentShare(documentId);
         if (share == null) {
             throw exception(KNOWLEDGE_DOCUMENT_SHARE_INVALID);

@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStock
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.stocktaking.task.MesWmStockTakingTaskResultDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.stocktaking.task.MesWmStockTakingTaskResultMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -132,7 +133,8 @@ public class MesWmStockTakingTaskResultServiceImpl implements MesWmStockTakingTa
      * @param id 盘点结果编号
      * @return 盘点结果
      */
-    private MesWmStockTakingTaskResultDO validateStockTakingTaskResultExists(Long id) {
+    @VisibleForTesting
+    MesWmStockTakingTaskResultDO validateStockTakingTaskResultExists(Long id) {
         MesWmStockTakingTaskResultDO result = stockTakingTaskResultMapper.selectById(id);
         if (result == null) {
             throw exception(WM_STOCK_TAKING_TASK_RESULT_NOT_EXISTS);

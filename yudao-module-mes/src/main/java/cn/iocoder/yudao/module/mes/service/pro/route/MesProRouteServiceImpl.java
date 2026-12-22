@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.md.item.MesMdItemDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.route.MesProRouteMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -117,7 +118,8 @@ public class MesProRouteServiceImpl implements MesProRouteService {
     /**
      * 校验工艺路线编码唯一
      */
-    private void validateRouteCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateRouteCodeUnique(Long id, String code) {
         MesProRouteDO route = routeMapper.selectByCode(code);
         if (route == null) {
             return;
@@ -130,7 +132,8 @@ public class MesProRouteServiceImpl implements MesProRouteService {
     /**
      * 启用工艺路线时的校验
      */
-    private void validateRouteEnable(Long routeId) {
+    @VisibleForTesting
+    void validateRouteEnable(Long routeId) {
         // 1. 必须有工序
         List<MesProRouteProcessDO> processList = routeProcessService.getRouteProcessListByRouteId(routeId);
         if (CollUtil.isEmpty(processList)) {

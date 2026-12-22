@@ -19,7 +19,7 @@ public class AjReportRespVO {
     @Schema(description = "报表编码", example = "sales_screen")
     private String code;
 
-    @Schema(description = "分组")
+    @Schema(description = "分组", example = "销售")
     private String groupName;
 
     @Schema(description = "报表类型，参见 AjReportTypeEnum 枚举", example = "screen")

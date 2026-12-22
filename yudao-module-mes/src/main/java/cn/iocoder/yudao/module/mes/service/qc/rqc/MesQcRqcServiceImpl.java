@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.mes.service.wm.returnsales.MesWmReturnSalesLineSe
 import cn.iocoder.yudao.module.mes.util.MesQcDefectUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -120,7 +121,8 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     /**
      * 校验退货检验单的保存数据：编码唯一，物料、检测人员存在
      */
-    private void validateRqcSaveData(MesQcRqcSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateRqcSaveData(MesQcRqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateRqcCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验物料、检测人员存在
@@ -221,7 +223,8 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
      * @param id 退货检验单 ID
      * @return 退货检验单
      */
-    private MesQcRqcDO validateRqcStatusPrepare(Long id) {
+    @VisibleForTesting
+    MesQcRqcDO validateRqcStatusPrepare(Long id) {
         MesQcRqcDO rqc = validateRqcExists(id);
         if (ObjUtil.notEqual(rqc.getStatus(), MesQcStatusEnum.DRAFT.getStatus())) {
             throw exception(QC_RQC_NOT_PREPARE);
@@ -232,7 +235,8 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     /**
      * 校验退货检验单（RQC）编码唯一
      */
-    private void validateRqcCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateRqcCodeUnique(Long id, String code) {
         MesQcRqcDO rqc = rqcMapper.selectByCode(code);
         if (rqc == null) {
             return;
@@ -250,7 +254,8 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     /**
      * 根据来源单据类型 + 来源单据 ID，推导来源单据编码
      */
-    private String validateAndGetSourceDocCode(Integer sourceDocType, Long sourceDocId) {
+    @VisibleForTesting
+    String validateAndGetSourceDocCode(Integer sourceDocType, Long sourceDocId) {
         if (sourceDocType == null || sourceDocId == null) {
             return null;
         }

@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class IotDevicePropertyRespVO {
 
-    @Schema(description = "属性标识符", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "属性标识符", requiredMode = Schema.RequiredMode.REQUIRED, example = "temperature")
     private String identifier;
 
     @Schema(description = "属性值", requiredMode = Schema.RequiredMode.REQUIRED)

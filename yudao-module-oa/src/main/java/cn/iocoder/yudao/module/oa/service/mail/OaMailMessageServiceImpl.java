@@ -8,16 +8,28 @@ import cn.iocoder.yudao.module.oa.enums.mail.OaMailFolderTypeEnum;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailFolderKeyEnum;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailComposeModeEnum;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailCapabilityEnum;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import cn.hutool.core.lang.Pair;
 import org.springframework.validation.annotation.Validated;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.mail.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.mail.*;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailFolderRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageComposeRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessagePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailAccountDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailFolderDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailMessageMapper;
 import jakarta.annotation.Resource;
-import jakarta.mail.*;
+import jakarta.mail.Flags;
+import jakarta.mail.Folder;
+import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Store;
+import jakarta.mail.UIDFolder;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.search.HeaderTerm;
@@ -33,7 +45,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -535,7 +553,8 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
      * @param userId 当前用户编号
      * @return 邮件索引
      */
-    private OaMailMessageDO validateMessage(Long id, Long userId) {
+    @VisibleForTesting
+    OaMailMessageDO validateMessage(Long id, Long userId) {
         OaMailMessageDO message = mailMessageMapper.selectById(id);
         if (message == null) {
             throw exception(MAIL_MESSAGE_NOT_EXISTS);
@@ -552,7 +571,8 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
      * @param message 邮件索引
      * @return 邮件文件夹
      */
-    private OaMailFolderDO validateFolder(OaMailMessageDO message) {
+    @VisibleForTesting
+    OaMailFolderDO validateFolder(OaMailMessageDO message) {
         return mailFolderService.validateMailFolder(message.getFolderId(), message.getAccountId());
     }
 
@@ -575,7 +595,8 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
      * @param userId 当前用户编号
      * @return 原草稿索引，未指定草稿编号时返回 null
      */
-    private OaMailMessageDO validateDraft(OaMailMessageSaveReqVO reqVO, Long userId) {
+    @VisibleForTesting
+    OaMailMessageDO validateDraft(OaMailMessageSaveReqVO reqVO, Long userId) {
         if (reqVO.getDraftId() == null) {
             return null;
         }

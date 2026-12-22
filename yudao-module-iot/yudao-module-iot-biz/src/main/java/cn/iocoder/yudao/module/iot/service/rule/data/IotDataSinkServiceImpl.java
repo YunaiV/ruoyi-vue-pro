@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotDataSinkDO;
 import cn.iocoder.yudao.module.iot.dal.mysql.rule.IotDataSinkMapper;
 import cn.iocoder.yudao.module.iot.dal.redis.RedisKeyConstants;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -77,7 +78,8 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
      *
      * @param id 数据目的编号
      */
-    private void validateDataSinkExists(Long id) {
+    @VisibleForTesting
+    void validateDataSinkExists(Long id) {
         if (dataSinkMapper.selectById(id) == null) {
             throw exception(DATA_SINK_NOT_EXISTS);
         }
@@ -89,7 +91,8 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
      * @param id   数据目的编号（用于更新时排除自身）
      * @param name 数据目的名称
      */
-    private void validateDataSinkNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateDataSinkNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
         }

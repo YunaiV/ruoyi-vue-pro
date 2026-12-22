@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpCustomerMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -71,7 +72,8 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
      *
      * @param id 编号
      */
-    private void validateCustomerExists(Long id) {
+    @VisibleForTesting
+    void validateCustomerExists(Long id) {
         if (customerMapper.selectById(id) == null) {
             throw exception(CUSTOMER_NOT_EXISTS);
         }

@@ -35,6 +35,7 @@ import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -186,7 +187,8 @@ public class IotProductServiceImpl implements IotProductService {
      *
      * @param product 产品
      */
-    private void validateProductStatus(IotProductDO product) {
+    @VisibleForTesting
+    void validateProductStatus(IotProductDO product) {
         if (Objects.equals(product.getStatus(), IotProductStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PRODUCT_STATUS_NOT_DELETE);
         }
@@ -300,7 +302,8 @@ public class IotProductServiceImpl implements IotProductService {
      *
      * @param content 脚本内容
      */
-    private void validateProductScriptLength(String content) {
+    @VisibleForTesting
+    void validateProductScriptLength(String content) {
         if (StrUtil.utf8Bytes(content).length > SCRIPT_MAX_BYTES) {
             throw exception(PRODUCT_SCRIPT_TOO_LONG, SCRIPT_MAX_BYTES);
         }
@@ -311,7 +314,8 @@ public class IotProductServiceImpl implements IotProductService {
      *
      * @param content 脚本内容
      */
-    private void validateProductScript(String content) {
+    @VisibleForTesting
+    void validateProductScript(String content) {
         validateProductScriptLength(content);
         // 空字符串表示清空
         if (StrUtil.isEmpty(content)) {

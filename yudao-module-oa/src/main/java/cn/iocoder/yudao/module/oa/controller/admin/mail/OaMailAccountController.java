@@ -5,7 +5,8 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.account.*;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.account.OaMailAccountRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.account.OaMailAccountSaveReqVO;
 import cn.iocoder.yudao.module.oa.service.mail.OaMailAccountService;
 import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailAccountDO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -18,12 +19,20 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import cn.hutool.core.util.StrUtil;
+import java.util.Locale;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
@@ -67,10 +76,10 @@ public class OaMailAccountController {
         });
 
         // 2. 补充已配置邮箱的启用用户
-        Set<String> mails = convertSet(result, account -> account.getMail().toLowerCase(java.util.Locale.ROOT));
+        Set<String> mails = convertSet(result, account -> account.getMail().toLowerCase(Locale.ROOT));
         List<AdminUserRespDTO> systemUsers = adminUserApi.getUserListByStatus(CommonStatusEnum.ENABLE.getStatus());
         for (AdminUserRespDTO user : systemUsers) {
-            if (StrUtil.isNotBlank(user.getEmail()) && mails.add(user.getEmail().toLowerCase(java.util.Locale.ROOT))) {
+            if (StrUtil.isNotBlank(user.getEmail()) && mails.add(user.getEmail().toLowerCase(Locale.ROOT))) {
                 result.add(new OaMailAccountRespVO().setMail(user.getEmail()).setUserName(user.getNickname()));
             }
         }

@@ -12,19 +12,19 @@ import java.util.Map;
 @Data
 public class HrmPerformancePlanRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "绩效计划名称")
+    @Schema(description = "绩效计划名称", example = "2026 年第三季度绩效计划")
     private String name;
 
-    @Schema(description = "考核周期类型")
+    @Schema(description = "考核周期类型", example = "1")
     private Integer cycleType;
 
-    @Schema(description = "考核周期")
+    @Schema(description = "考核周期", example = "2026-08")
     private String cycle;
 
-    @Schema(description = "季度")
+    @Schema(description = "季度", example = "3")
     private Integer quarter;
 
     @Schema(description = "开始日期")
@@ -33,28 +33,28 @@ public class HrmPerformancePlanRespVO {
     @Schema(description = "结束日期")
     private LocalDateTime endTime;
 
-    @Schema(description = "考核说明")
+    @Schema(description = "考核说明", example = "2026 年第三季度绩效考核")
     private String description;
 
     @Schema(description = "考评范围列表")
     private List<Scope> scopes;
 
-    @Schema(description = "考核模板编号")
+    @Schema(description = "考核模板编号", example = "1024")
     private Long assessmentTemplateId;
 
     @Schema(description = "考核配置快照")
     private AssessmentConfig assessmentConfig;
 
-    @Schema(description = "结果模板编号")
+    @Schema(description = "结果模板编号", example = "1024")
     private Long resultTemplateId;
 
     @Schema(description = "结果配置快照")
     private ResultConfig resultConfig;
 
-    @Schema(description = "指标设置类型")
+    @Schema(description = "指标设置类型", example = "1")
     private Integer quotaSettingType;
 
-    @Schema(description = "是否需要目标确认")
+    @Schema(description = "是否需要目标确认", example = "true")
     private Boolean targetConfirmation;
 
     @Schema(description = "目标确认节点")
@@ -63,37 +63,37 @@ public class HrmPerformancePlanRespVO {
     @Schema(description = "评分阶段列表")
     private List<ReviewStage> reviewStages;
 
-    @Schema(description = "是否需要结果审核")
+    @Schema(description = "是否需要结果审核", example = "true")
     private Boolean resultAudit;
 
     @Schema(description = "结果审核节点列表")
     private List<HandlerStage> resultAuditStages;
 
-    @Schema(description = "是否需要结果确认")
+    @Schema(description = "是否需要结果确认", example = "true")
     private Boolean resultConfirmation;
 
     @Schema(description = "申诉处理节点列表")
     private List<HandlerStage> appealStages;
 
-    @Schema(description = "申诉超期天数")
+    @Schema(description = "申诉超期天数", example = "3")
     private Integer appealTimeoutDays;
 
-    @Schema(description = "申诉超期处理方式")
+    @Schema(description = "申诉超期处理方式", example = "1")
     private Integer appealTimeoutAction;
 
-    @Schema(description = "是否同步薪资")
+    @Schema(description = "是否同步薪资", example = "false")
     private Boolean syncToSalary;
 
-    @Schema(description = "计薪月份")
+    @Schema(description = "计薪月份", example = "2026-09")
     private String paidForMonth;
 
     @Schema(description = "各阶段员工数量")
     private Map<Integer, Long> stageCountMap;
 
-    @Schema(description = "阶段状态")
+    @Schema(description = "阶段状态", example = "2")
     private Integer stageType;
 
-    @Schema(description = "绩效计划状态")
+    @Schema(description = "绩效计划状态", example = "1")
     private Integer status;
 
     @Schema(description = "当前操作阶段")

@@ -33,7 +33,7 @@ public class HrmEmployeeQuitInfoRespVO {
     @Schema(description = "备注")
     private String remark;
 
-    @Schema(description = "离职前员工状态")
+    @Schema(description = "离职前员工状态", example = "1")
     private Integer oldEmployeeStatus;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

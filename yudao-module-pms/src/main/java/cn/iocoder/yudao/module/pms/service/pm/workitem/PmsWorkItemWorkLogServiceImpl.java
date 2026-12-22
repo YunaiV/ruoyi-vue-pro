@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.pms.dal.mysql.pm.workitem.PmsWorkItemWorkLogMappe
 import cn.iocoder.yudao.module.pms.service.pm.iteration.PmsIterationService;
 import cn.iocoder.yudao.module.pms.service.pm.project.PmsProjectMemberService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -226,7 +227,8 @@ public class PmsWorkItemWorkLogServiceImpl implements PmsWorkItemWorkLogService 
      * @param id 工时记录编号
      * @return 工时记录
      */
-    private PmsWorkItemWorkLogDO validateWorkLogExists(Long id) {
+    @VisibleForTesting
+    PmsWorkItemWorkLogDO validateWorkLogExists(Long id) {
         PmsWorkItemWorkLogDO workLog = workLogMapper.selectById(id);
         if (workLog == null) {
             throw exception(WORK_ITEM_WORK_LOG_NOT_EXISTS);

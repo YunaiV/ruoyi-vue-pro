@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo03.normal.Demo03CourseNo
 import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo03.normal.Demo03GradeNormalMapper;
 import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo03.normal.Demo03StudentNormalMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -94,14 +95,16 @@ public class Demo03StudentNormalServiceImpl implements Demo03StudentNormalServic
         deleteDemo03GradeByStudentIds(ids);
     }
 
-    private void validateDemo03StudentExists(List<Long> ids) {
+    @VisibleForTesting
+    void validateDemo03StudentExists(List<Long> ids) {
         List<Demo03StudentDO> list = demo03StudentNormalMapper.selectByIds(ids);
         if (CollUtil.isEmpty(list) || list.size() != ids.size()) {
             throw exception(DEMO03_STUDENT_NOT_EXISTS);
         }
     }
 
-    private void validateDemo03StudentExists(Long id) {
+    @VisibleForTesting
+    void validateDemo03StudentExists(Long id) {
         if (demo03StudentNormalMapper.selectById(id) == null) {
             throw exception(DEMO03_STUDENT_NOT_EXISTS);
         }

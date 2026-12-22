@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.dv.repair.MesDvRepairLineDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.dv.repair.MesDvRepairLineMapper;
 import cn.iocoder.yudao.module.mes.service.dv.subject.MesDvSubjectService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -79,7 +80,8 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
     /**
      * 校验维修工单行的关联数据：维修工单存在；填了项目时，项目存在且启用
      */
-    private void validateRepairLineRelation(MesDvRepairLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateRepairLineRelation(MesDvRepairLineSaveReqVO reqVO) {
         // 校验维修工单是否存在
         repairService.validateRepairExists(reqVO.getRepairId());
         // 校验点检保养项目是否存在（可选）
@@ -91,7 +93,8 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
     /**
      * 校验维修工单行存在
      */
-    private void validateRepairLineExists(Long id) {
+    @VisibleForTesting
+    void validateRepairLineExists(Long id) {
         if (repairLineMapper.selectById(id) == null) {
             throw exception(DV_REPAIR_LINE_NOT_EXISTS);
         }

@@ -177,7 +177,8 @@ public class AiPptServiceImpl implements AiPptService {
      * @param modelId 模型编号
      * @return 模型
      */
-    private AiModelDO validateImageModel(Long modelId) {
+    @VisibleForTesting
+    AiModelDO validateImageModel(Long modelId) {
         AiModelDO model = modelService.validateModel(modelId);
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.IMAGE.getType())
                 || !IMAGE_PLATFORMS.contains(model.getPlatform())) {
@@ -560,7 +561,8 @@ public class AiPptServiceImpl implements AiPptService {
     /**
      * 校验 PPT 中存在指定序号的页
      */
-    private static AiPptDO.Slide validateSlideExists(AiPptDO ppt, Integer index) {
+    @VisibleForTesting
+    static AiPptDO.Slide validateSlideExists(AiPptDO ppt, Integer index) {
         AiPptDO.Slide slide = findFirst(ppt.getSlides(), item -> ObjUtil.equals(item.getIndex(), index));
         if (slide == null) {
             throw exception(PPT_SLIDE_NOT_EXISTS, index);
@@ -571,7 +573,8 @@ public class AiPptServiceImpl implements AiPptService {
     /**
      * 校验 PPT 不在生成中
      */
-    private static void validatePptNotInProgress(AiPptDO ppt) {
+    @VisibleForTesting
+    static void validatePptNotInProgress(AiPptDO ppt) {
         if (ObjUtil.equals(ppt.getStatus(), AiPptStatusEnum.IN_PROGRESS.getStatus())) {
             throw exception(PPT_STATUS_IN_PROGRESS);
         }
@@ -632,7 +635,8 @@ public class AiPptServiceImpl implements AiPptService {
     /**
      * 校验 PPT 存在，且属于该用户；不属于时同样按不存在处理
      */
-    private AiPptDO validateMyPptExists(Long id, Long userId) {
+    @VisibleForTesting
+    AiPptDO validateMyPptExists(Long id, Long userId) {
         AiPptDO ppt = validatePptExists(id);
         if (ObjUtil.notEqual(ppt.getUserId(), userId)) {
             throw exception(PPT_NOT_EXISTS);

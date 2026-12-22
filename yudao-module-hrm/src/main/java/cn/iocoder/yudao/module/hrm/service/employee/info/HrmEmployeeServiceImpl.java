@@ -63,6 +63,7 @@ import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.ILogRecordService;
 import com.mzt.logapi.service.impl.DiffParseFunction;
@@ -1141,7 +1142,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
                 BeanUtils.toBean(employee, HrmPortalEmployeeUpdateReqVO.class));
     }
 
-    private HrmEmployeeDO validateEmployeeForCreateOrUpdate(Long id, HrmEmployeeSaveReqVO reqVO) {
+    @VisibleForTesting
+    HrmEmployeeDO validateEmployeeForCreateOrUpdate(Long id, HrmEmployeeSaveReqVO reqVO) {
         // 1. 校验员工档案是否存在
         HrmEmployeeDO employee = id != null ? validateEmployeeExists(id) : null;
         // 2. 校验工号、后台用户和手机号的唯一性
@@ -1162,7 +1164,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         return employee;
     }
 
-    private void validatePositionChange(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType,
+    @VisibleForTesting
+    void validatePositionChange(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType,
                                         Long newDeptId, Long newLeaderEmployeeId) {
         // 1. 校验员工处于在职状态
         validateEmployeeInService(employee, changeType);
@@ -1170,13 +1173,15 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         validateDeptAndLeader(employee.getId(), newDeptId, newLeaderEmployeeId);
     }
 
-    private void validateEmployeeInService(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType) {
+    @VisibleForTesting
+    void validateEmployeeInService(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType) {
         if (!HrmEmployeeEntryStatusEnum.ACTIVE_STATUSES.contains(employee.getEntryStatus())) {
             throw exception(EMPLOYEE_CHANGE_STATUS_INVALID, changeType.getName());
         }
     }
 
-    private void validateDeptAndLeader(Long employeeId, Long deptId, Long leaderEmployeeId) {
+    @VisibleForTesting
+    void validateDeptAndLeader(Long employeeId, Long deptId, Long leaderEmployeeId) {
         // 1. 校验部门是否存在
         if (deptId != null) {
             deptApi.validateDeptList(Collections.singleton(deptId));
@@ -1196,7 +1201,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         }
     }
 
-    private void validateEmployeeUnique(Long id, HrmEmployeeSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateEmployeeUnique(Long id, HrmEmployeeSaveReqVO reqVO) {
         // 1. 校验工号唯一
         validateJobNumberUnique(id, reqVO.getJobNumber());
         // 2. 校验后台用户唯一
@@ -1205,7 +1211,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         validateMobileUnique(id, reqVO.getMobile());
     }
 
-    private void validateJobNumberUnique(Long id, String jobNumber) {
+    @VisibleForTesting
+    void validateJobNumberUnique(Long id, String jobNumber) {
         if (StrUtil.isBlank(jobNumber)) {
             return;
         }
@@ -1218,7 +1225,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         }
     }
 
-    private void validateUserUnique(Long id, Long userId) {
+    @VisibleForTesting
+    void validateUserUnique(Long id, Long userId) {
         if (userId == null) {
             return;
         }
@@ -1231,7 +1239,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         }
     }
 
-    private void validateMobileUnique(Long id, String mobile) {
+    @VisibleForTesting
+    void validateMobileUnique(Long id, String mobile) {
         if (StrUtil.isBlank(mobile)) {
             return;
         }
@@ -1313,7 +1322,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
      * @param importEmployee 导入员工
      * @param schemeId 社保方案编号
      */
-    private void validateImportedEmployeeResources(HrmEmployeeImportExcelVO importEmployee, Long schemeId) {
+    @VisibleForTesting
+    void validateImportedEmployeeResources(HrmEmployeeImportExcelVO importEmployee, Long schemeId) {
         HrmEmployeeSalaryCardSaveReqVO salaryCard = buildImportedSalaryCard(0L, importEmployee);
         if (salaryCard != null) {
             ValidationUtils.validate(salaryCard);

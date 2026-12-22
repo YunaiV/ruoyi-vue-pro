@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.pro.process.vo.content.MesPr
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.process.MesProProcessContentDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.process.MesProProcessContentMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -63,7 +64,8 @@ public class MesProProcessContentServiceImpl implements MesProProcessContentServ
     /**
      * 校验工序内容存在
      */
-    private void validateProcessContentExists(Long id) {
+    @VisibleForTesting
+    void validateProcessContentExists(Long id) {
         if (processContentMapper.selectById(id) == null) {
             throw exception(PRO_PROCESS_CONTENT_NOT_EXISTS);
         }

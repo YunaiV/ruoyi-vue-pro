@@ -1,10 +1,16 @@
 package cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.oa.enums.supply.*;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyCategoryEnum;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyManageTypeEnum;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;

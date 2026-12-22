@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -164,7 +165,8 @@ public class MesWmMiscReceiptServiceImpl implements MesWmMiscReceiptService {
     /**
      * 校验杂项入库单编码唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmMiscReceiptDO receipt = miscReceiptMapper.selectByCode(code);
         if (receipt == null) {
             return;
@@ -177,7 +179,8 @@ public class MesWmMiscReceiptServiceImpl implements MesWmMiscReceiptService {
     /**
      * 校验杂项入库单存在，且为草稿状态
      */
-    private MesWmMiscReceiptDO validateMiscReceiptExistsAndPrepare(Long id) {
+    @VisibleForTesting
+    MesWmMiscReceiptDO validateMiscReceiptExistsAndPrepare(Long id) {
         MesWmMiscReceiptDO receipt = validateMiscReceiptExists(id);
         if (ObjUtil.notEqual(MesWmMiscReceiptStatusEnum.PREPARE.getStatus(), receipt.getStatus())) {
             throw exception(WM_MISC_RECEIPT_STATUS_NOT_PREPARE);

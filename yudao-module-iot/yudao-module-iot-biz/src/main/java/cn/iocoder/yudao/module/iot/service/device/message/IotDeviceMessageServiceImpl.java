@@ -47,6 +47,7 @@ import cn.iocoder.yudao.module.iot.service.rule.data.IotDataRuleService;
 import cn.iocoder.yudao.module.iot.service.rule.scene.IotSceneRuleService;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Async;
@@ -221,7 +222,8 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
      * @param device  设备信息
      * @return raw.push 请求的载荷；其它消息返回 null
      */
-    private byte[] validateRawMessage(IotDeviceMessage message, IotDeviceDO device) {
+    @VisibleForTesting
+    byte[] validateRawMessage(IotDeviceMessage message, IotDeviceDO device) {
         // 1.1 raw.post 只能由网关创建
         if (IotDeviceMessageMethodEnum.RAW_POST.getMethod().equals(message.getMethod())) {
             throw exception(DEVICE_MESSAGE_RAW_METHOD_RESERVED);
@@ -265,7 +267,8 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
      * @param message 消息（下行）
      * @param device  设备信息
      */
-    private void validateDownstreamMessage(IotDeviceMessage message, IotDeviceDO device) {
+    @VisibleForTesting
+    void validateDownstreamMessage(IotDeviceMessage message, IotDeviceDO device) {
         if (IotDeviceMessageUtils.isReplyMessage(message)) {
             return;
         }
@@ -305,7 +308,8 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
      * @param device  设备信息
      * @return 请求的属性：属性标识符 → 物模型
      */
-    private Map<String, IotThingModelDO> validatePropertySetWritable(IotDeviceMessage message, IotDeviceDO device) {
+    @VisibleForTesting
+    Map<String, IotThingModelDO> validatePropertySetWritable(IotDeviceMessage message, IotDeviceDO device) {
         // 1. 校验参数：属性标识符 → 属性值，不能为空
         if (!(message.getParams() instanceof Map) || MapUtil.isEmpty((Map<?, ?>) message.getParams())) {
             throw exception(DEVICE_MESSAGE_PROPERTY_SET_PARAMS_INVALID);

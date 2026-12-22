@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.dal.mysql.reimbursement.OaReimbursementMapper;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -132,7 +133,8 @@ public class OaReimbursementServiceImpl implements OaReimbursementService {
      * @param userId 当前用户编号
      * @return 本人的未提交申请
      */
-    private OaReimbursementDO validateReimbursementEditable(Long id, Long userId) {
+    @VisibleForTesting
+    OaReimbursementDO validateReimbursementEditable(Long id, Long userId) {
         // 1. 查询申请
         OaReimbursementDO reimbursement = reimbursementMapper.selectById(id);
         if (reimbursement == null) {
@@ -155,7 +157,8 @@ public class OaReimbursementServiceImpl implements OaReimbursementService {
      * @param id 申请编号
      * @return 申请
      */
-    private OaReimbursementDO validateReimbursementExists(Long id) {
+    @VisibleForTesting
+    OaReimbursementDO validateReimbursementExists(Long id) {
         OaReimbursementDO reimbursement = reimbursementMapper.selectById(id);
         if (reimbursement == null) {
             throw exception(APPLY_NOT_EXISTS);

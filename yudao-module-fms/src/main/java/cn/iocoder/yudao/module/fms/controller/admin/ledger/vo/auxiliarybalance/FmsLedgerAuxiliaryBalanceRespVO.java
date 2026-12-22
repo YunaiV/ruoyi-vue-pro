@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @ExcelIgnoreUnannotated
 public class FmsLedgerAuxiliaryBalanceRespVO {
 
-    @Schema(description = "辅助核算项目编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "辅助核算项目编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long auxiliaryItemId;
 
     @Schema(description = "编码", requiredMode = Schema.RequiredMode.REQUIRED)

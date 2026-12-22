@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -144,7 +145,8 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
      *
      * 产品单位取产品当前的单位，合计金额由后端按单价、数量计算
      */
-    private List<ErpStockOutItemDO> validateStockOutItems(List<ErpStockOutSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpStockOutItemDO> validateStockOutItems(List<ErpStockOutSaveReqVO.Item> list) {
         // 1.1 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpStockOutSaveReqVO.Item::getProductId));
@@ -208,7 +210,8 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
      * @param id 编号
      * @return 其它出库单
      */
-    private ErpStockOutDO validateStockOutExists(Long id) {
+    @VisibleForTesting
+    ErpStockOutDO validateStockOutExists(Long id) {
         ErpStockOutDO stockOut = stockOutMapper.selectById(id);
         if (stockOut == null) {
             throw exception(STOCK_OUT_NOT_EXISTS);

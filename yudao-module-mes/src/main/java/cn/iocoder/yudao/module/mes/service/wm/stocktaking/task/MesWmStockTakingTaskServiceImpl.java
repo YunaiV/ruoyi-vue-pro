@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockSe
 import cn.iocoder.yudao.module.mes.service.wm.stocktaking.plan.MesWmStockTakingPlanService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -216,7 +217,8 @@ public class MesWmStockTakingTaskServiceImpl implements MesWmStockTakingTaskServ
     /**
      * 校验盘点任务编码唯一
      */
-    private void validateStockTakingTaskCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateStockTakingTaskCodeUnique(Long id, String code) {
         MesWmStockTakingTaskDO task = stockTakingTaskMapper.selectByCode(code);
         if (task == null) {
             return;

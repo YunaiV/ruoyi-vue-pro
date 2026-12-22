@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.report.controller.admin.goview.vo.project.GoViewP
 import cn.iocoder.yudao.module.report.controller.admin.goview.vo.project.GoViewProjectUpdateReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.goview.GoViewProjectDO;
 import cn.iocoder.yudao.module.report.dal.mysql.goview.GoViewProjectMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -60,7 +61,8 @@ public class GoViewProjectServiceImpl implements GoViewProjectService {
      *
      * @param id 项目编号
      */
-    private void validateProjectExists(Long id) {
+    @VisibleForTesting
+    void validateProjectExists(Long id) {
         if (goViewProjectMapper.selectById(id) == null) {
             throw exception(GO_VIEW_PROJECT_NOT_EXISTS);
         }

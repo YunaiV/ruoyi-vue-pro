@@ -94,7 +94,8 @@ public class TenantPackageServiceImpl implements TenantPackageService {
      * @param id 租户套餐编号
      * @return 租户套餐
      */
-    private TenantPackageDO validateTenantPackageExists(Long id) {
+    @VisibleForTesting
+    TenantPackageDO validateTenantPackageExists(Long id) {
         TenantPackageDO tenantPackage = tenantPackageMapper.selectById(id);
         if (tenantPackage == null) {
             throw exception(TENANT_PACKAGE_NOT_EXISTS);
@@ -107,7 +108,8 @@ public class TenantPackageServiceImpl implements TenantPackageService {
      *
      * @param id 租户套餐编号
      */
-    private void validateTenantUsed(Long id) {
+    @VisibleForTesting
+    void validateTenantUsed(Long id) {
         if (tenantService.getTenantCountByPackageId(id) > 0) {
             throw exception(TENANT_PACKAGE_USED);
         }

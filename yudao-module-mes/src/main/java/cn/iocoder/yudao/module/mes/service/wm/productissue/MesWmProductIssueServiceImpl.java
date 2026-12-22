@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.warehouse.MesWmWarehouseAre
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.warehouse.MesWmWarehouseDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.warehouse.MesWmWarehouseLocationDO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -262,7 +263,8 @@ public class MesWmProductIssueServiceImpl implements MesWmProductIssueService {
     /**
      * 校验编码唯一性
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmProductIssueDO issue = issueMapper.selectByCode(code);
         if (issue == null) {
             return;
@@ -275,7 +277,8 @@ public class MesWmProductIssueServiceImpl implements MesWmProductIssueService {
     /**
      * 校验保存时的关联数据
      */
-    private void validateProductIssueSaveData(MesWmProductIssueSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateProductIssueSaveData(MesWmProductIssueSaveReqVO reqVO) {
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
         workOrderService.validateWorkOrderConfirmed(reqVO.getWorkOrderId());
         if (reqVO.getWorkstationId() != null) {

@@ -24,13 +24,21 @@ import cn.iocoder.yudao.module.iot.service.product.IotProductService;
 import cn.iocoder.yudao.module.iot.service.rule.data.action.IotDataRuleAction;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -104,7 +112,8 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
      *
      * @param id 数据流转规则编号
      */
-    private void validateDataRuleExists(Long id) {
+    @VisibleForTesting
+    void validateDataRuleExists(Long id) {
         if (dataRuleMapper.selectById(id) == null) {
             throw exception(DATA_RULE_NOT_EXISTS);
         }
@@ -116,7 +125,8 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
      * @param id   数据流转规则编号（用于更新时排除自身）
      * @param name 数据流转规则名称
      */
-    private void validateDataRuleNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateDataRuleNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
         }
@@ -138,7 +148,8 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
      *
      * @param reqVO 数据流转规则保存请求VO
      */
-    private void validateDataRuleConfig(IotDataRuleSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateDataRuleConfig(IotDataRuleSaveReqVO reqVO) {
         // 1. 校验数据源配置
         validateSourceConfigs(reqVO.getSourceConfigs());
         // 2. 校验数据目的
@@ -150,7 +161,8 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
      *
      * @param sourceConfigs 数据源配置列表
      */
-    private void validateSourceConfigs(List<IotDataRuleDO.SourceConfig> sourceConfigs) {
+    @VisibleForTesting
+    void validateSourceConfigs(List<IotDataRuleDO.SourceConfig> sourceConfigs) {
         // 1. 校验产品
         productService.validateProductList(
                 convertSet(sourceConfigs, IotDataRuleDO.SourceConfig::getProductId));
@@ -168,7 +180,8 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
      *
      * @param sourceConfigs 数据源配置列表
      */
-    private void validateThingModelsExist(List<IotDataRuleDO.SourceConfig> sourceConfigs) {
+    @VisibleForTesting
+    void validateThingModelsExist(List<IotDataRuleDO.SourceConfig> sourceConfigs) {
         Map<Long, Set<String>> productIdIdentifiers = new HashMap<>();
         for (IotDataRuleDO.SourceConfig config : sourceConfigs) {
             if (StrUtil.isEmpty(config.getIdentifier())) {

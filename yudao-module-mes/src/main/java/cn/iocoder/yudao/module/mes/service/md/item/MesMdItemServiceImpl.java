@@ -23,12 +23,19 @@ import cn.iocoder.yudao.module.mes.service.md.unitmeasure.MesMdUnitMeasureServic
 import cn.iocoder.yudao.module.mes.service.md.autocode.MesMdAutoCodeRecordService;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -97,7 +104,8 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     /**
      * 校验物料的保存数据：编码、名称唯一，物料分类存在且是叶子分类，计量单位存在
      */
-    private void validateItemSaveData(MesMdItemSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateItemSaveData(MesMdItemSaveReqVO reqVO) {
         // 校验物料编码的唯一性
         validateItemCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验物料名称的唯一性
@@ -169,7 +177,8 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     /**
      * 校验物料产品编码唯一
      */
-    private void validateItemCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateItemCodeUnique(Long id, String code) {
         MesMdItemDO item = itemMapper.selectByCode(code);
         if (item == null) {
             return;
@@ -182,7 +191,8 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     /**
      * 校验物料产品名称唯一
      */
-    private void validateItemNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateItemNameUnique(Long id, String name) {
         MesMdItemDO item = itemMapper.selectByName(name);
         if (item == null) {
             return;
@@ -195,7 +205,8 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     /**
      * 校验物料分类存在，且是叶子分类（没有子分类）
      */
-    private void validateItemTypeExists(Long itemTypeId) {
+    @VisibleForTesting
+    void validateItemTypeExists(Long itemTypeId) {
         if (itemTypeService.getItemType(itemTypeId) == null) {
             throw exception(MD_ITEM_TYPE_NOT_EXISTS);
         }
@@ -209,7 +220,8 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     /**
      * 校验计量单位存在
      */
-    private void validateUnitMeasureExists(Long unitMeasureId) {
+    @VisibleForTesting
+    void validateUnitMeasureExists(Long unitMeasureId) {
         if (unitMeasureService.getUnitMeasure(unitMeasureId) == null) {
             throw exception(MD_UNIT_MEASURE_NOT_EXISTS);
         }
@@ -228,7 +240,8 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     /**
      * 如果启用了批次管理且状态为开启，校验批次属性配置是否存在且至少一个属性为 true
      */
-    private void validateBatchConfigExists(Long itemId) {
+    @VisibleForTesting
+    void validateBatchConfigExists(Long itemId) {
         MesMdItemBatchConfigDO config = itemBatchConfigService.getItemBatchConfigByItemId(itemId);
         if (config == null) {
             throw exception(MD_ITEM_BATCH_CONFIG_NOT_EXISTS);

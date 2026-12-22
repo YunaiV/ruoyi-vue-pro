@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.md.workstation.MesMdWorkshopMapper;
 import cn.iocoder.yudao.module.mes.enums.wm.BarcodeBizTypeEnum;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -88,7 +89,8 @@ public class MesMdWorkshopServiceImpl implements MesMdWorkshopService {
     /**
      * 校验车间存在
      */
-    private void validateWorkshopExists(Long id) {
+    @VisibleForTesting
+    void validateWorkshopExists(Long id) {
         if (workshopMapper.selectById(id) == null) {
             throw exception(MD_WORKSHOP_NOT_EXISTS);
         }
@@ -97,7 +99,8 @@ public class MesMdWorkshopServiceImpl implements MesMdWorkshopService {
     /**
      * 校验车间编码唯一
      */
-    private void validateWorkshopCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateWorkshopCodeUnique(Long id, String code) {
         MesMdWorkshopDO workshop = workshopMapper.selectByCode(code);
         if (workshop == null) {
             return;
@@ -110,7 +113,8 @@ public class MesMdWorkshopServiceImpl implements MesMdWorkshopService {
     /**
      * 校验车间名称唯一
      */
-    private void validateWorkshopNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateWorkshopNameUnique(Long id, String name) {
         MesMdWorkshopDO workshop = workshopMapper.selectByName(name);
         if (workshop == null) {
             return;

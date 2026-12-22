@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaServic
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -242,7 +243,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
     /**
      * 校验产品收货单存在
      */
-    private MesWmProductReceiptDO validateProductReceiptExists(Long id) {
+    @VisibleForTesting
+    MesWmProductReceiptDO validateProductReceiptExists(Long id) {
         MesWmProductReceiptDO receipt = productReceiptMapper.selectById(id);
         if (receipt == null) {
             throw exception(WM_PRODUCT_RECPT_NOT_EXISTS);
@@ -253,7 +255,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
     /**
      * 校验产品收货单存在且为草稿状态
      */
-    private MesWmProductReceiptDO validateProductReceiptExistsAndDraft(Long id) {
+    @VisibleForTesting
+    MesWmProductReceiptDO validateProductReceiptExistsAndDraft(Long id) {
         MesWmProductReceiptDO receipt = validateProductReceiptExists(id);
         if (ObjUtil.notEqual(MesWmProductReceiptStatusEnum.PREPARE.getStatus(), receipt.getStatus())) {
             throw exception(WM_PRODUCT_RECPT_STATUS_NOT_PREPARE);
@@ -265,7 +268,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
      *
      * @return 工单对象（可能为 null）
      */
-    private MesProWorkOrderDO validateProductReceiptSaveData(MesWmProductReceiptSaveReqVO reqVO) {
+    @VisibleForTesting
+    MesProWorkOrderDO validateProductReceiptSaveData(MesWmProductReceiptSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验工单存在
@@ -276,7 +280,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
     /**
      * 校验产品收货单编码唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmProductReceiptDO receipt = productReceiptMapper.selectByCode(code);
         if (receipt == null) {
             return;

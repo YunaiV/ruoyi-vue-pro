@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.mes.service.wm.productproduce.MesWmProductProduce
 import cn.iocoder.yudao.module.mes.util.MesQcDefectUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -150,7 +151,8 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
      *
      * 编码唯一；工作站、检测人员存在；工单已确认且产品一致；工序与工作站一致；指定任务时，任务未结束且与检验单的工单、工作站、工序、产品一致
      */
-    private MesMdWorkstationDO validateIpqcSaveData(MesQcIpqcSaveReqVO reqVO) {
+    @VisibleForTesting
+    MesMdWorkstationDO validateIpqcSaveData(MesQcIpqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateIpqcCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验工位、检测人员存在
@@ -175,7 +177,8 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
     /**
      * 校验生产任务与检验单一致：同一工单、同一工作站、同一工序、同一产品
      */
-    private void validateTaskRelation(MesProTaskDO task, MesMdWorkstationDO workstation,
+    @VisibleForTesting
+    void validateTaskRelation(MesProTaskDO task, MesMdWorkstationDO workstation,
                                       MesProWorkOrderDO workOrder, MesQcIpqcSaveReqVO reqVO) {
         if (ObjUtil.notEqual(task.getWorkOrderId(), workOrder.getId())) {
             throw exception(PRO_TASK_WORK_ORDER_MISMATCH);
@@ -270,7 +273,8 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
      * @param id 过程检验单 ID
      * @return 过程检验单
      */
-    private MesQcIpqcDO validateIpqcStatusPrepare(Long id) {
+    @VisibleForTesting
+    MesQcIpqcDO validateIpqcStatusPrepare(Long id) {
         MesQcIpqcDO ipqc = validateIpqcExists(id);
         if (ObjUtil.notEqual(ipqc.getStatus(), MesQcStatusEnum.DRAFT.getStatus())) {
             throw exception(QC_IPQC_NOT_PREPARE);
@@ -281,7 +285,8 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
     /**
      * 校验过程检验单（IPQC）编码唯一
      */
-    private void validateIpqcCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateIpqcCodeUnique(Long id, String code) {
         MesQcIpqcDO ipqc = ipqcMapper.selectByCode(code);
         if (ipqc == null) {
             return;
@@ -296,7 +301,8 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
      *
      * 目前只支持生产报工：来源行必填，必须是该报工的产出行，且为待检验状态；其它来源类型直接报错
      */
-    private String validateAndGetSourceDocCode(Integer sourceDocType, Long sourceDocId, Long sourceLineId) {
+    @VisibleForTesting
+    String validateAndGetSourceDocCode(Integer sourceDocType, Long sourceDocId, Long sourceLineId) {
         if (sourceDocType == null || sourceDocId == null) {
             return null;
         }

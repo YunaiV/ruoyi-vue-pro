@@ -5,16 +5,21 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.supply.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.supply.*;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.OaSupplyItemPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.OaSupplyItemSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.OaSupplyItemStockInReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyItemDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.supply.OaSupplyItemMapper;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
@@ -126,7 +131,8 @@ public class OaSupplyItemServiceImpl implements OaSupplyItemService {
      * @return 办公用品
      */
     @SuppressWarnings("UnusedReturnValue")
-    private OaSupplyItemDO validateSupplyItemExists(Long id) {
+    @VisibleForTesting
+    OaSupplyItemDO validateSupplyItemExists(Long id) {
         OaSupplyItemDO item = supplyItemMapper.selectById(id);
         if (item == null) {
             throw exception(SUPPLY_ITEM_NOT_EXISTS);
@@ -140,7 +146,8 @@ public class OaSupplyItemServiceImpl implements OaSupplyItemService {
      * @param id 物品编号
      * @param no 物品编码
      */
-    private void validateSupplyItemNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateSupplyItemNoUnique(Long id, String no) {
         if (StrUtil.isBlank(no)) {
             return;
         }

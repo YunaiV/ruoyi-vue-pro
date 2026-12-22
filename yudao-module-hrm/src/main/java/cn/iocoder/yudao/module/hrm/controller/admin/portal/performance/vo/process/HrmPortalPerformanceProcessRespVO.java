@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class HrmPortalPerformanceProcessRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "下一运行阶段编号")

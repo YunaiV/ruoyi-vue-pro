@@ -7,7 +7,13 @@ import cn.iocoder.yudao.module.ai.enums.creation.ppt.AiPptModeEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.ppt.AiPptSourceEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Schema(description = "管理后台 - AI PPT 生成 Request VO")

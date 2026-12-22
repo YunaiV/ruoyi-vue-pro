@@ -160,7 +160,8 @@ public class MpAccountServiceImpl implements MpAccountService {
      * @param id 编号
      * @return 公众号账号
      */
-    private MpAccountDO validateAccountExists(Long id) {
+    @VisibleForTesting
+    MpAccountDO validateAccountExists(Long id) {
         MpAccountDO account = mpAccountMapper.selectById(id);
         if (account == null) {
             throw exception(ACCOUNT_NOT_EXISTS);

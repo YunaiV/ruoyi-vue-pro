@@ -12,7 +12,7 @@ public class AjShareRespVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "分享编码")
+    @Schema(description = "分享编码", example = "aB3dE5gH")
     private String code;
 
     @Schema(description = "有效天数，0 表示永久；参见 report_aj_share_valid_days 数据字典")

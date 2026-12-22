@@ -2,7 +2,11 @@ package cn.iocoder.yudao.module.ai.controller.admin.skill;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.file.*;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.file.AiSkillFileContentReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.file.AiSkillFileCreateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.file.AiSkillFileMoveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.file.AiSkillFileRenameReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.file.AiSkillFileRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai.enums.AiPermissionConstants;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillFileService;
@@ -15,7 +19,14 @@ import jakarta.validation.Valid;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 

@@ -32,7 +32,7 @@ public class PmsWorkItemRespVO {
     @ExcelProperty("标题")
     private String name;
 
-    @Schema(description = "工作项描述")
+    @Schema(description = "工作项描述", example = "实现账号密码登录")
     @ExcelProperty("描述")
     private String description;
 
@@ -63,7 +63,7 @@ public class PmsWorkItemRespVO {
     @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "生命周期状态，参见 PmsWorkItemLifecycleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "生命周期状态，参见 PmsWorkItemLifecycleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer lifecycleStatus;
 
     @Schema(description = "归档时间")

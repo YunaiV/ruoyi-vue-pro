@@ -19,7 +19,7 @@ public class AjDataSetRespVO {
     @Schema(description = "数据集名称", example = "订单列表")
     private String name;
 
-    @Schema(description = "数据集描述")
+    @Schema(description = "数据集描述", example = "按状态查询订单")
     private String description;
 
     @Schema(description = "数据集类型，参见 AjDataSetTypeEnum 枚举", example = "sql")

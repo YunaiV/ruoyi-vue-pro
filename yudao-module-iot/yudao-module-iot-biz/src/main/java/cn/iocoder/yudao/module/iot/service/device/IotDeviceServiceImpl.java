@@ -13,7 +13,12 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.*;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceAuthInfoRespVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceImportExcelVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceImportRespVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDevicePageReqVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceSaveReqVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceUpdateGroupReqVO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotDeviceAuthReqDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotSubDeviceRegisterFullReqDTO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
@@ -41,6 +46,7 @@ import cn.iocoder.yudao.module.iot.service.device.shadow.IotDeviceShadowService;
 import cn.iocoder.yudao.module.iot.service.product.IotProductService;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -54,7 +60,15 @@ import javax.annotation.Nullable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -131,7 +145,8 @@ public class IotDeviceServiceImpl implements IotDeviceService {
      * @param gatewayId  网关设备编号，可为空
      * @param product    产品
      */
-    private void validateCreateDeviceParam(String productKey, String deviceName,
+    @VisibleForTesting
+    void validateCreateDeviceParam(String productKey, String deviceName,
                                            Long gatewayId, IotProductDO product) {
         // 校验设备名称在同一产品下是否唯一
         TenantUtils.executeIgnore(() -> {
@@ -152,7 +167,8 @@ public class IotDeviceServiceImpl implements IotDeviceService {
      * @param serialNumber 设备序列号
      * @param excludeId 排除的设备编号（用于更新时排除自身）
      */
-    private void validateSerialNumberUnique(String serialNumber, Long excludeId) {
+    @VisibleForTesting
+    void validateSerialNumberUnique(String serialNumber, Long excludeId) {
         if (StrUtil.isBlank(serialNumber)) {
             return;
         }
@@ -298,7 +314,8 @@ public class IotDeviceServiceImpl implements IotDeviceService {
      *
      * @param id 设备 ID
      */
-    private void validateGatewayDeviceExists(Long id) {
+    @VisibleForTesting
+    void validateGatewayDeviceExists(Long id) {
         IotDeviceDO device = deviceMapper.selectById(id);
         if (device == null) {
             throw exception(DEVICE_GATEWAY_NOT_EXISTS);
@@ -646,7 +663,8 @@ public class IotDeviceServiceImpl implements IotDeviceService {
      * @param device    子设备
      * @param gatewayId 网关设备编号
      */
-    private void validateSubDeviceCanBind(IotDeviceDO device, Long gatewayId) {
+    @VisibleForTesting
+    void validateSubDeviceCanBind(IotDeviceDO device, Long gatewayId) {
         if (!IotProductDeviceTypeEnum.isGatewaySub(device.getDeviceType())) {
             throw exception(DEVICE_NOT_GATEWAY_SUB, device.getProductKey(), device.getDeviceName());
         }

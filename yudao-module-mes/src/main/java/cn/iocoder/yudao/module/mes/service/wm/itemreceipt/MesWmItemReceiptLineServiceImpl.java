@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.mes.service.wm.arrivalnotice.MesWmArrivalNoticeLi
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.bo.MesWmBatchGenerateReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,7 +89,8 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
     /**
      * 校验采购入库单行的保存数据：关联的到货通知单行有效
      */
-    private void validateItemReceiptLineSaveData(MesWmItemReceiptDO receipt, MesWmItemReceiptLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateItemReceiptLineSaveData(MesWmItemReceiptDO receipt, MesWmItemReceiptLineSaveReqVO reqVO) {
         // 校验关联到货通知单行
         validateArrivalNoticeLine(receipt, reqVO.getArrivalNoticeLineId());
     }
@@ -142,7 +144,8 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
      * @param receipt 入库单
      * @param arrivalNoticeLineId 到货通知单行编号
      */
-    private void validateArrivalNoticeLine(MesWmItemReceiptDO receipt, Long arrivalNoticeLineId) {
+    @VisibleForTesting
+    void validateArrivalNoticeLine(MesWmItemReceiptDO receipt, Long arrivalNoticeLineId) {
         // 情况一：如果入库单关联了到货通知单，则必须关联到货通知单行
         if (receipt.getNoticeId() != null) {
             if (arrivalNoticeLineId == null) {
@@ -162,7 +165,8 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
     /**
      * 校验采购入库单行存在
      */
-    private MesWmItemReceiptLineDO validateItemReceiptLineExists(Long id) {
+    @VisibleForTesting
+    MesWmItemReceiptLineDO validateItemReceiptLineExists(Long id) {
         MesWmItemReceiptLineDO line = itemReceiptLineMapper.selectById(id);
         if (line == null) {
             throw exception(WM_ITEM_RECEIPT_LINE_NOT_EXISTS);

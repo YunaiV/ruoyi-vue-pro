@@ -11,7 +11,7 @@ import java.util.List;
 @Data
 public class HrmPortalSalarySlipRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "工资条记录编号")

@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.dal.mysql.resign.OaResignApplyMapper;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -114,7 +115,8 @@ public class OaResignApplyServiceImpl implements OaResignApplyService {
      * @param userId 当前用户编号
      * @return 本人的未提交申请
      */
-    private OaResignApplyDO validateResignApplyEditable(Long id, Long userId) {
+    @VisibleForTesting
+    OaResignApplyDO validateResignApplyEditable(Long id, Long userId) {
         // 1. 查询申请
         OaResignApplyDO resignApply = resignApplyMapper.selectById(id);
         if (resignApply == null) {
@@ -138,7 +140,8 @@ public class OaResignApplyServiceImpl implements OaResignApplyService {
      * @return 申请
      */
     @SuppressWarnings("UnusedReturnValue")
-    private OaResignApplyDO validateResignApplyExists(Long id) {
+    @VisibleForTesting
+    OaResignApplyDO validateResignApplyExists(Long id) {
         OaResignApplyDO resignApply = resignApplyMapper.selectById(id);
         if (resignApply == null) {
             throw exception(APPLY_NOT_EXISTS);

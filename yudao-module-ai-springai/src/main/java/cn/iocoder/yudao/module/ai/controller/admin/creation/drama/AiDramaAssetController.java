@@ -1,12 +1,16 @@
 package cn.iocoder.yudao.module.ai.controller.admin.creation.drama;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.*;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.*;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.character.*;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.location.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.AiDramaImageGenerateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioCreateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioGenerateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioMusicReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioUpdateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.character.AiDramaAppearanceSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.character.AiDramaCharacterSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.location.AiDramaLocationSaveReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.motion.AiDramaMotionReferenceCreateReqVO;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.visualAsset.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.visualAsset.AiDramaVisualAssetSaveReqVO;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaAssetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,7 +19,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;

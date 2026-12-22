@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.barcode.vo.config.MesWmBa
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.barcode.MesWmBarcodeConfigDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.barcode.MesWmBarcodeConfigMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -75,7 +76,8 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
     /**
      * 校验条码配置存在
      */
-    private MesWmBarcodeConfigDO validateBarcodeConfigExists(Long id) {
+    @VisibleForTesting
+    MesWmBarcodeConfigDO validateBarcodeConfigExists(Long id) {
         MesWmBarcodeConfigDO config = barcodeConfigMapper.selectById(id);
         if (config == null) {
             throw exception(WM_BARCODE_CONFIG_NOT_EXISTS);
@@ -86,7 +88,8 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
     /**
      * 校验业务类型唯一：一种业务类型只能有一条条码配置
      */
-    private void validateBarcodeConfigBizTypeUnique(Long id, Integer bizType) {
+    @VisibleForTesting
+    void validateBarcodeConfigBizTypeUnique(Long id, Integer bizType) {
         MesWmBarcodeConfigDO config = barcodeConfigMapper.selectByBizType(bizType);
         if (config == null) {
             return;

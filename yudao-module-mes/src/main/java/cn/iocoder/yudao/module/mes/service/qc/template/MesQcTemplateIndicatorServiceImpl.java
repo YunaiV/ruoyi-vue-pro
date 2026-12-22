@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.qc.template.vo.indicator.Mes
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.template.MesQcTemplateIndicatorDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.qc.template.MesQcTemplateIndicatorMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -64,7 +65,8 @@ public class MesQcTemplateIndicatorServiceImpl implements MesQcTemplateIndicator
     /**
      * 校验质检方案-检测指标项存在
      */
-    private void validateTemplateIndicatorExists(Long id) {
+    @VisibleForTesting
+    void validateTemplateIndicatorExists(Long id) {
         if (templateIndicatorMapper.selectById(id) == null) {
             throw exception(QC_TEMPLATE_INDICATOR_NOT_EXISTS);
         }

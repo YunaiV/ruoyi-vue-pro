@@ -25,7 +25,7 @@ public class HrmPortalSalarySlipOptionRespVO {
     @Schema(description = "备注")
     private String remark;
 
-    @Schema(description = "排序")
+    @Schema(description = "排序", example = "1")
     private Integer sort;
 
     @Schema(description = "子工资条项")

@@ -2,7 +2,12 @@ package cn.iocoder.yudao.module.ai.service.creation.drama;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaComposeReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectMyPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectPublicPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectUpdatePublicReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task.AiDramaTaskPageReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;

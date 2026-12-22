@@ -25,7 +25,7 @@ public class MesProRouteProductRespVO {
     @Schema(description = "产品物料名称")
     private String itemName;
 
-    @Schema(description = "规格型号")
+    @Schema(description = "规格型号", example = "100x200mm")
     private String specification;
 
     @Schema(description = "单位名称")

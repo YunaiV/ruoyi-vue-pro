@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.ai.dal.mysql.channel.AiChannelMapper;
 import cn.iocoder.yudao.module.ai.service.channel.sender.AiChannelSendResult;
 import cn.iocoder.yudao.module.ai.service.channel.sender.AiChannelSender;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -111,7 +112,8 @@ public class AiChannelServiceImpl implements AiChannelService {
      * @param id 渠道编号
      * @return 消息渠道
      */
-    private AiChannelDO validateChannelExists(Long id) {
+    @VisibleForTesting
+    AiChannelDO validateChannelExists(Long id) {
         AiChannelDO channel = id != null ? channelMapper.selectById(id) : null;
         if (channel == null) {
             throw exception(CHANNEL_NOT_EXISTS);
@@ -126,7 +128,8 @@ public class AiChannelServiceImpl implements AiChannelService {
      * @param userId 用户编号
      * @return 消息渠道
      */
-    private AiChannelDO validateChannelOwner(Long id, Long userId) {
+    @VisibleForTesting
+    AiChannelDO validateChannelOwner(Long id, Long userId) {
         AiChannelDO channel = validateChannelExists(id);
         if (ObjUtil.notEqual(channel.getUserId(), userId)) {
             throw exception(CHANNEL_NOT_OWNER);
@@ -141,7 +144,8 @@ public class AiChannelServiceImpl implements AiChannelService {
      * @param userId 用户编号
      * @param name   渠道名称
      */
-    private void validateChannelNameUnique(Long id, Long userId, String name) {
+    @VisibleForTesting
+    void validateChannelNameUnique(Long id, Long userId, String name) {
         AiChannelDO channel = channelMapper.selectByUserIdAndName(userId, name);
         if (channel != null && ObjUtil.notEqual(channel.getId(), id)) {
             throw exception(CHANNEL_NAME_DUPLICATE, name);
@@ -164,7 +168,8 @@ public class AiChannelServiceImpl implements AiChannelService {
      * @param type 渠道类型
      * @return 发送器
      */
-    private AiChannelSender validateChannelSenderExists(Integer type) {
+    @VisibleForTesting
+    AiChannelSender validateChannelSenderExists(Integer type) {
         AiChannelSender sender = getChannelSender(type);
         if (sender == null) {
             throw exception(CHANNEL_CONFIG_INVALID, "不支持的渠道类型");
@@ -178,7 +183,8 @@ public class AiChannelServiceImpl implements AiChannelService {
      * @param channel 渠道
      * @return 发送器
      */
-    private AiChannelSender validateChannelSenderAndConfig(AiChannelDO channel) {
+    @VisibleForTesting
+    AiChannelSender validateChannelSenderAndConfig(AiChannelDO channel) {
         AiChannelSender sender = validateChannelSenderExists(channel.getType());
         if (!sender.getConfigClass().isInstance(channel.getConfig())) {
             throw exception(CHANNEL_CONFIG_INVALID, "凭证配置与渠道类型不匹配");

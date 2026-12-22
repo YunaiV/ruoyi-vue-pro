@@ -3,7 +3,11 @@ package cn.iocoder.yudao.framework.sse.core.sender.rabbitmq;
 import cn.iocoder.yudao.framework.sse.core.message.SseMessage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.core.ExchangeTypes;
-import org.springframework.amqp.rabbit.annotation.*;
+import org.springframework.amqp.rabbit.annotation.Exchange;
+import org.springframework.amqp.rabbit.annotation.Queue;
+import org.springframework.amqp.rabbit.annotation.QueueBinding;
+import org.springframework.amqp.rabbit.annotation.RabbitHandler;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
 
 /**
  * {@link SseMessage} 的 RabbitMQ 广播消息的消费者，投递到本节点的 SSE 连接

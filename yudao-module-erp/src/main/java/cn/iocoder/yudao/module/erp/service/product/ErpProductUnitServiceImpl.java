@@ -103,7 +103,8 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
      *
      * @param id 编号
      */
-    private void validateProductUnitExists(Long id) {
+    @VisibleForTesting
+    void validateProductUnitExists(Long id) {
         if (productUnitMapper.selectById(id) == null) {
             throw exception(PRODUCT_UNIT_NOT_EXISTS);
         }

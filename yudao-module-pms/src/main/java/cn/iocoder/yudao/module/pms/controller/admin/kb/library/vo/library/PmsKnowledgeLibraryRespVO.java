@@ -15,7 +15,7 @@ public class PmsKnowledgeLibraryRespVO {
     @Schema(description = "知识库名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "产品知识库")
     private String name;
 
-    @Schema(description = "知识库简介")
+    @Schema(description = "知识库简介", example = "沉淀产品文档")
     private String description;
 
     @Schema(description = "是否公开", requiredMode = Schema.RequiredMode.REQUIRED)

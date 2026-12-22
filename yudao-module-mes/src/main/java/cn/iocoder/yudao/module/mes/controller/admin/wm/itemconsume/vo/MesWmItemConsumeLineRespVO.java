@@ -16,13 +16,13 @@ public class MesWmItemConsumeLineRespVO {
     @Schema(description = "消耗记录编号", requiredMode = Schema.RequiredMode.REQUIRED)
     private Long consumeId;
 
-    @Schema(description = "物料编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "物料编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long itemId;
 
     @Schema(description = "消耗数量", requiredMode = Schema.RequiredMode.REQUIRED)
     private BigDecimal quantity;
 
-    @Schema(description = "批次编号")
+    @Schema(description = "批次编号", example = "1")
     private Long batchId;
 
     @Schema(description = "批次号")
@@ -45,7 +45,7 @@ public class MesWmItemConsumeLineRespVO {
     @Schema(description = "规格型号")
     private String specification;
 
-    @Schema(description = "单位")
+    @Schema(description = "单位", example = "个")
     private String unitName;
 
 }

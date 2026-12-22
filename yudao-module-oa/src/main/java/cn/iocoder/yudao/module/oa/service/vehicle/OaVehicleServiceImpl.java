@@ -3,11 +3,13 @@ package cn.iocoder.yudao.module.oa.service.vehicle;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.vehicle.vo.*;
+import cn.iocoder.yudao.module.oa.controller.admin.vehicle.vo.OaVehiclePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.vehicle.vo.OaVehicleSaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.vehicle.OaVehicleDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.vehicle.OaVehicleMapper;
 import jakarta.annotation.Resource;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.validation.annotation.Validated;
@@ -99,7 +101,8 @@ public class OaVehicleServiceImpl implements OaVehicleService {
      * @param id 当前编号，新增时为空
      * @param no 业务编号
      */
-    private void validateVehicleNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateVehicleNoUnique(Long id, String no) {
         OaVehicleDO vehicle = vehicleMapper.selectByNo(no);
         if (vehicle != null && ObjUtil.notEqual(vehicle.getId(), id)) {
             throw exception(VEHICLE_NO_DUPLICATE);

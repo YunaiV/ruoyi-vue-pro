@@ -39,7 +39,7 @@ public class GanttDataRespVO {
     @Schema(description = "产品名称")
     private String product;
 
-    @Schema(description = "排产数量")
+    @Schema(description = "排产数量", example = "100.00")
     private BigDecimal quantity;
 
     @Schema(description = "完成进度（0~1）")

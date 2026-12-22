@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.pms.dal.mysql.kb.library.PmsKnowledgeGroupMapper;
 import cn.iocoder.yudao.module.pms.dal.mysql.kb.library.PmsKnowledgeGroupRelationMapper;
 import cn.iocoder.yudao.module.pms.enums.kb.library.PmsKnowledgeGroupTypeEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -266,7 +267,8 @@ public class PmsKnowledgeGroupServiceImpl implements PmsKnowledgeGroupService {
      * @param userId 后台用户编号
      * @return 分组
      */
-    private PmsKnowledgeGroupDO validateKnowledgeGroupExists(Long id, Long userId) {
+    @VisibleForTesting
+    PmsKnowledgeGroupDO validateKnowledgeGroupExists(Long id, Long userId) {
         PmsKnowledgeGroupDO group = groupMapper.selectByIdAndUserId(id, userId);
         if (group == null) {
             throw exception(KNOWLEDGE_GROUP_NOT_EXISTS);
@@ -281,7 +283,8 @@ public class PmsKnowledgeGroupServiceImpl implements PmsKnowledgeGroupService {
      * @param name 分组名称
      * @param excludeId 需要排除的分组编号，新增时为空
      */
-    private void validateKnowledgeGroupNameUnique(Long userId, String name, Long excludeId) {
+    @VisibleForTesting
+    void validateKnowledgeGroupNameUnique(Long userId, String name, Long excludeId) {
         PmsKnowledgeGroupDO group = groupMapper.selectByUserIdAndName(userId, name, excludeId);
         if (group != null) {
             throw exception(KNOWLEDGE_GROUP_NAME_DUPLICATE);

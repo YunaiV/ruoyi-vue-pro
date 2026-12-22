@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.oa.service.mail;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.mail.*;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailFolderRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageComposeRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessagePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
 
 import java.util.List;
 import cn.hutool.core.lang.Pair;

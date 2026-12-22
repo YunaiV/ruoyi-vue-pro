@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.regular.OaRegularApplyDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.regular.OaRegularApplyMapper;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -111,7 +112,8 @@ public class OaRegularApplyServiceImpl implements OaRegularApplyService {
      * @param userId 当前用户编号
      * @return 本人的未提交申请
      */
-    private OaRegularApplyDO validateRegularApplyEditable(Long id, Long userId) {
+    @VisibleForTesting
+    OaRegularApplyDO validateRegularApplyEditable(Long id, Long userId) {
         // 1. 查询申请
         OaRegularApplyDO regularApply = regularApplyMapper.selectById(id);
         if (regularApply == null) {
@@ -134,7 +136,8 @@ public class OaRegularApplyServiceImpl implements OaRegularApplyService {
      * @param id 申请编号
      * @return 申请
      */
-    private OaRegularApplyDO validateRegularApplyExists(Long id) {
+    @VisibleForTesting
+    OaRegularApplyDO validateRegularApplyExists(Long id) {
         OaRegularApplyDO regularApply = regularApplyMapper.selectById(id);
         if (regularApply == null) {
             throw exception(APPLY_NOT_EXISTS);

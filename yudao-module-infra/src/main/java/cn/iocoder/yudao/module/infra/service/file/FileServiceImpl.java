@@ -214,7 +214,8 @@ public class FileServiceImpl implements FileService {
      * @param type 文件内容探测的类型
      * @param name 文件名
      */
-    private void validateContentType(String type, String name) {
+    @VisibleForTesting
+    void validateContentType(String type, String name) {
         String nameType = StrUtil.isNotEmpty(FileUtil.extName(name)) ? validateFileType(name) : null;
         if (!isAllowedFileType(type, name)
                 // 图片、二进制文件（例如说 .bin 固件）：内容识别的类型，必须与后缀一致
@@ -346,7 +347,8 @@ public class FileServiceImpl implements FileService {
      * @param name 文件名
      * @return 文件类型
      */
-    private String validateFileType(String name) {
+    @VisibleForTesting
+    String validateFileType(String name) {
         String type = FileTypeUtils.getMineType(name);
         if (!isAllowedFileType(type, name)) {
             throw exception(FILE_TYPE_NOT_ALLOWED);
@@ -434,7 +436,8 @@ public class FileServiceImpl implements FileService {
      * @param id 文件编号
      * @return 文件
      */
-    private FileDO validateFileExists(Long id) {
+    @VisibleForTesting
+    FileDO validateFileExists(Long id) {
         FileDO fileDO = fileMapper.selectById(id);
         if (fileDO == null) {
             throw exception(FILE_NOT_EXISTS);

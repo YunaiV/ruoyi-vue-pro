@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 @Data
 public class HrmPerformanceAssessmentQuotaRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "员工绩效考核编号")
@@ -27,7 +27,7 @@ public class HrmPerformanceAssessmentQuotaRespVO {
     @Schema(description = "维度名称")
     private String dimensionName;
 
-    @Schema(description = "指标名称")
+    @Schema(description = "指标名称", example = "销售目标达成率")
     private String name;
 
     @Schema(description = "指标说明")
@@ -39,7 +39,7 @@ public class HrmPerformanceAssessmentQuotaRespVO {
     @Schema(description = "维度权重")
     private BigDecimal dimensionWeight;
 
-    @Schema(description = "指标权重")
+    @Schema(description = "指标权重", example = "50")
     private BigDecimal weight;
 
     @Schema(description = "分数类型")

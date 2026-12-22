@@ -42,6 +42,7 @@ import cn.iocoder.yudao.module.hrm.enums.performance.config.HrmPerformanceUpperL
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.hrm.util.HrmPerformanceUtils;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -918,7 +919,8 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         return HrmPerformanceUtils.calculateCompletionRateScore(targetValue, actualValue, maximumScore);
     }
 
-    private void validateQuotaTargetValues(List<HrmPerformanceAssessmentQuotaDO> quotas) {
+    @VisibleForTesting
+    void validateQuotaTargetValues(List<HrmPerformanceAssessmentQuotaDO> quotas) {
         for (HrmPerformanceAssessmentQuotaDO quota : quotas) {
             if (HrmPerformanceQuotaScoreTypeEnum.isCompletionRate(quota.getScoreType())
                     && HrmPerformanceUtils.parseTargetValue(quota.getTargetValue()) == null) {
@@ -934,7 +936,8 @@ public class HrmPerformanceAssessmentReviewServiceImpl
                 : ObjUtil.defaultIfNull(quota.getFinalScore(), quota.getReviewerScore());
     }
 
-    private void validateReviewScore(BigDecimal score, BigDecimal maximumScore) {
+    @VisibleForTesting
+    void validateReviewScore(BigDecimal score, BigDecimal maximumScore) {
         if (score == null || score.signum() < 0
                 || (maximumScore != null && score.compareTo(maximumScore) > 0)) {
             throw exception(PERFORMANCE_DATA_ILLEGAL);
@@ -1011,20 +1014,23 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         return lowerOk && upperOk;
     }
 
-    private void validateStage(HrmPerformanceAssessmentDO assessment, Integer expectedStage) {
+    @VisibleForTesting
+    void validateStage(HrmPerformanceAssessmentDO assessment, Integer expectedStage) {
         if (ObjUtil.notEqual(assessment.getStageType(), expectedStage)) {
             throw exception(PERFORMANCE_STAGE_ACTION_INVALID);
         }
     }
 
-    private void validateReviewStage(HrmPerformanceAssessmentDO assessment) {
+    @VisibleForTesting
+    void validateReviewStage(HrmPerformanceAssessmentDO assessment) {
         if (!HrmPerformanceStageTypeEnum.REVIEW_TYPES.contains(assessment.getStageType())) {
             throw exception(PERFORMANCE_STAGE_ACTION_INVALID);
         }
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    private HrmEmployeeDO validateOwnAssessment(Long userId, HrmPerformanceAssessmentDO assessment) {
+    @VisibleForTesting
+    HrmEmployeeDO validateOwnAssessment(Long userId, HrmPerformanceAssessmentDO assessment) {
         HrmEmployeeDO employee = employeeService.getEmployee(assessment.getEmployeeId());
         if (employee == null) {
             throw exception(PERFORMANCE_ASSESSMENT_NOT_EXISTS);
@@ -1047,19 +1053,22 @@ public class HrmPerformanceAssessmentReviewServiceImpl
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    private HrmPerformancePlanDO validatePlanRunning(HrmPerformanceAssessmentDO assessment) {
+    @VisibleForTesting
+    HrmPerformancePlanDO validatePlanRunning(HrmPerformanceAssessmentDO assessment) {
         HrmPerformancePlanDO plan = validatePerformancePlanExists(assessment.getPlanId());
         return validatePlanRunning(plan);
     }
 
-    private HrmPerformancePlanDO validatePlanRunning(HrmPerformancePlanDO plan) {
+    @VisibleForTesting
+    HrmPerformancePlanDO validatePlanRunning(HrmPerformancePlanDO plan) {
         if (ObjUtil.notEqual(plan.getStatus(), HrmPerformancePlanStatusEnum.RUNNING.getStatus())) {
             throw exception(PERFORMANCE_STAGE_ACTION_INVALID);
         }
         return plan;
     }
 
-    private void validateCustomQuota(HrmPortalPerformanceQuotaSaveReqVO request,
+    @VisibleForTesting
+    void validateCustomQuota(HrmPortalPerformanceQuotaSaveReqVO request,
                                      HrmPerformanceAssessmentDimensionDO dimension) {
         if (dimension == null || ObjUtil.notEqual(Boolean.TRUE, dimension.getAllowEdit())
                 || request.getDimensionId() == null
@@ -1072,7 +1081,8 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         }
     }
 
-    private void validateDimensionQuotaList(
+    @VisibleForTesting
+    void validateDimensionQuotaList(
             List<HrmPerformanceAssessmentDimensionDO> dimensions,
             Map<Long, List<HrmPerformanceAssessmentQuotaDO>> quotaMap) {
         for (HrmPerformanceAssessmentDimensionDO dimension : dimensions) {
@@ -1091,7 +1101,8 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         }
     }
 
-    private HrmPerformanceAssessmentDO validatePerformanceAssessmentExists(Long id) {
+    @VisibleForTesting
+    HrmPerformanceAssessmentDO validatePerformanceAssessmentExists(Long id) {
         HrmPerformanceAssessmentDO assessment = assessmentMapper.selectById(id);
         if (assessment == null) {
             throw exception(PERFORMANCE_ASSESSMENT_NOT_EXISTS);
@@ -1099,7 +1110,8 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         return assessment;
     }
 
-    private HrmPerformanceAssessmentDO validatePerformanceAssessmentExistsForUpdate(Long id) {
+    @VisibleForTesting
+    HrmPerformanceAssessmentDO validatePerformanceAssessmentExistsForUpdate(Long id) {
         HrmPerformanceAssessmentDO assessment = assessmentMapper.selectOneForUpdate(
                 HrmPerformanceAssessmentDO::getId, id);
         if (assessment == null) {

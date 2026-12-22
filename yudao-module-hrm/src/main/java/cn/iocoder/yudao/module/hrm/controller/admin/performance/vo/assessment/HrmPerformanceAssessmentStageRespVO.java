@@ -11,7 +11,7 @@ import java.util.List;
 @Data
 public class HrmPerformanceAssessmentStageRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "员工绩效考核编号")
@@ -56,7 +56,7 @@ public class HrmPerformanceAssessmentStageRespVO {
     @Schema(description = "得分")
     private BigDecimal score;
 
-    @Schema(description = "结果等级")
+    @Schema(description = "结果等级", example = "A")
     private String resultLevel;
 
     @Schema(description = "说明")

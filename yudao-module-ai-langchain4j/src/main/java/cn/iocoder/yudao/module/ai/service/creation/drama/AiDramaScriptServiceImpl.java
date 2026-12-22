@@ -20,12 +20,26 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDr
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDramaScriptPolishReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDramaScriptUpdateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardImportReqVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.*;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaLocationDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaScriptMapper;
-import cn.iocoder.yudao.module.ai.enums.creation.drama.*;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaCharacterRoleLevelEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaChatTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaProjectStatusEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaSceneTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaScriptCreationModeEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaScriptSourceEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStyleEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaVisualAssetKindEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.service.creation.drama.bo.AiDramaStoryboardPlanRespBO;
@@ -61,7 +75,16 @@ import reactor.core.scheduler.Schedulers;
 import java.io.BufferedReader;
 import java.io.StringReader;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -752,7 +775,8 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
      *
      * @return 当前剧本；生成剧本时为空
      */
-    private AiDramaScriptDO validateChatPrecondition(AiDramaChatTypeEnum type, AiDramaProjectDO project, String note) {
+    @VisibleForTesting
+    AiDramaScriptDO validateChatPrecondition(AiDramaChatTypeEnum type, AiDramaProjectDO project, String note) {
         // 1. 生成剧本：无前置条件
         if (type == AiDramaChatTypeEnum.SCRIPT_GENERATE) {
             return null;
@@ -780,7 +804,8 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     /**
      * 校验剧本的分镜没有镜头视频在生成中：拆分分镜会替换它们
      */
-    private void validateStoryboardNotRunning(Long projectId, Long scriptId) {
+    @VisibleForTesting
+    void validateStoryboardNotRunning(Long projectId, Long scriptId) {
         List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardList(projectId);
         if (CollUtil.contains(storyboards, storyboard ->
                 ObjUtil.equals(storyboard.getScriptId(), scriptId) && AiDramaStatusEnum.isRunning(storyboard.getVideoStatus()))) {
@@ -1278,7 +1303,8 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     /**
      * 校验项目的当前剧本存在，且有正文
      */
-    private AiDramaScriptDO validateScriptExists(Long projectId) {
+    @VisibleForTesting
+    AiDramaScriptDO validateScriptExists(Long projectId) {
         AiDramaScriptDO script = scriptMapper.selectLatestByProjectId(projectId);
         if (script == null || StrUtil.isBlank(script.getContent())) {
             throw exception(DRAMA_SCRIPT_NOT_EXISTS);
@@ -1336,7 +1362,8 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     /**
      * 校验对话模型：未指定时使用默认的对话模型
      */
-    private AiModelDO validateChatModel(Long modelId) {
+    @VisibleForTesting
+    AiModelDO validateChatModel(Long modelId) {
         if (modelId == null) {
             return modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType());
         }

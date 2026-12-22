@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperti
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -222,7 +223,8 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     /**
      * 校验匿名大屏取数：访问令牌对应一个有效的大屏分享，数据集必须是这张大屏登记过的（保存设计时由组件推导）
      */
-    private void validateDashboardDataAccess(String accessToken, AjDashboardGetDataReqVO reqVO) {
+    @VisibleForTesting
+    void validateDashboardDataAccess(String accessToken, AjDashboardGetDataReqVO reqVO) {
         // 1. 校验访问令牌
         AjReportDO report = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
         // 2. 校验数据集：用校验令牌时读到的那一行的登记，不再按编码另查
@@ -459,7 +461,8 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     /**
      * 校验分享所属的租户可用：不存在、禁用、过期，统一抛「链接已失效」
      */
-    private Long validateShareTenant(Long tenantId) {
+    @VisibleForTesting
+    Long validateShareTenant(Long tenantId) {
         if (tenantId == null) {
             throw exception(AJ_SHARE_LINK_INVALID);
         }

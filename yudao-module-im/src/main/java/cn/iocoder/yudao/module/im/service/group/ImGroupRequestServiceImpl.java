@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.im.service.websocket.notification.group.GroupRequ
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
@@ -33,7 +34,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -361,7 +367,8 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
     /**
      * 校验申请可被「当前用户」处理：申请存在 + 未处理 + 操作人是群主 / 管理员
      */
-    private ImGroupRequestDO validateRequestForHandle(Long userId, Long requestId) {
+    @VisibleForTesting
+    ImGroupRequestDO validateRequestForHandle(Long userId, Long requestId) {
         ImGroupRequestDO request = groupRequestMapper.selectById(requestId);
         if (request == null) {
             throw exception(GROUP_REQUEST_NOT_EXISTS);

@@ -11,10 +11,10 @@ import java.util.List;
 @Data
 public class FmsVoucherRespVO {
 
-    @Schema(description = "凭证编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "凭证编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "账套编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "账套编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long accountSetId;
 
     @Schema(description = "凭证字编号", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -23,7 +23,7 @@ public class FmsVoucherRespVO {
     @Schema(description = "凭证字", requiredMode = Schema.RequiredMode.REQUIRED)
     private String voucherWordName;
 
-    @Schema(description = "凭证号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "凭证号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer voucherNumber;
 
     @Schema(description = "凭证日期", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -50,7 +50,7 @@ public class FmsVoucherRespVO {
     @Schema(description = "是否为结账生成凭证", requiredMode = Schema.RequiredMode.REQUIRED)
     private Boolean closingGenerated;
 
-    @Schema(description = "制单人后台用户编号")
+    @Schema(description = "制单人后台用户编号", example = "1")
     private Long creatorUserId;
 
     @Schema(description = "制单人名称")

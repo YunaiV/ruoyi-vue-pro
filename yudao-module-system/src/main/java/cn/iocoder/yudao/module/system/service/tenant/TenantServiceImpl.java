@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.system.service.tenant.handler.TenantMenuHandler;
 import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -168,7 +169,8 @@ public class TenantServiceImpl implements TenantService {
      * @param name 租户名
      * @param id   修改时传当前租户编号；新增时为 null
      */
-    private void validateTenantNameDuplicate(String name, Long id) {
+    @VisibleForTesting
+    void validateTenantNameDuplicate(String name, Long id) {
         TenantDO tenant = tenantMapper.selectByName(name);
         if (tenant == null) {
             return;
@@ -188,7 +190,8 @@ public class TenantServiceImpl implements TenantService {
      * @param websites 域名列表
      * @param excludeId 修改时传当前租户编号，排除其自身；新增时为 null
      */
-    private void validateTenantWebsiteDuplicate(List<String> websites, Long excludeId) {
+    @VisibleForTesting
+    void validateTenantWebsiteDuplicate(List<String> websites, Long excludeId) {
         if (CollUtil.isEmpty(websites)) {
             return;
         }
@@ -252,7 +255,8 @@ public class TenantServiceImpl implements TenantService {
      * @param id 租户编号
      * @return 租户
      */
-    private TenantDO validateUpdateTenant(Long id) {
+    @VisibleForTesting
+    TenantDO validateUpdateTenant(Long id) {
         TenantDO tenant = tenantMapper.selectById(id);
         if (tenant == null) {
             throw exception(TENANT_NOT_EXISTS);

@@ -27,7 +27,7 @@ public class PmsKnowledgeInteractionItemRespVO {
     @Schema(description = "对象名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "产品说明")
     private String name;
 
-    @Schema(description = "知识库简介")
+    @Schema(description = "知识库简介", example = "沉淀产品文档")
     private String description;
 
     @Schema(description = "文件夹编号", example = "1024")
@@ -39,7 +39,7 @@ public class PmsKnowledgeInteractionItemRespVO {
     @Schema(description = "文件类型", example = "pdf")
     private String fileType;
 
-    @Schema(description = "文件大小，单位：字节")
+    @Schema(description = "文件大小，单位：字节", example = "102400")
     private Long fileSize;
 
     @Schema(description = "对象更新时间")

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.crm.controller.admin.product.vo.category.CrmProdu
 import cn.iocoder.yudao.module.crm.controller.admin.product.vo.category.CrmProductCategoryListReqVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.product.CrmProductCategoryDO;
 import cn.iocoder.yudao.module.crm.dal.mysql.product.CrmProductCategoryMapper;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -77,7 +78,8 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
      * @param id 产品分类编号
      * @return 产品分类
      */
-    private CrmProductCategoryDO validateProductCategoryExists(Long id) {
+    @VisibleForTesting
+    CrmProductCategoryDO validateProductCategoryExists(Long id) {
         CrmProductCategoryDO productCategory = productCategoryMapper.selectById(id);
         if (productCategory == null) {
             throw exception(PRODUCT_CATEGORY_NOT_EXISTS);
@@ -90,7 +92,8 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
      *
      * @param id 父分类编号
      */
-    private void validateParentProductCategory(Long id) {
+    @VisibleForTesting
+    void validateParentProductCategory(Long id) {
         // 如果是根分类，无需验证
         if (ObjUtil.equals(id, PARENT_ID_NULL)) {
             return;
@@ -113,7 +116,8 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
      * @param parentId 父分类编号
      * @param name     分类名称
      */
-    private void validateProductCategoryNameUnique(Long id, Long parentId, String name) {
+    @VisibleForTesting
+    void validateProductCategoryNameUnique(Long id, Long parentId, String name) {
         CrmProductCategoryDO category = productCategoryMapper.selectByParentIdAndName(parentId, name);
         if (category == null
                 || category.getId().equals(id)) {

@@ -9,10 +9,10 @@ import java.time.LocalDateTime;
 @Data
 public class HrmSalarySlipSendRecordRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "工资表编号")
+    @Schema(description = "工资表编号", example = "1024")
     private Long monthRecordId;
 
     @Schema(description = "计薪人数")
@@ -24,10 +24,10 @@ public class HrmSalarySlipSendRecordRespVO {
     @Schema(description = "已读人数")
     private Integer readCount;
 
-    @Schema(description = "年份")
+    @Schema(description = "年份", example = "2026")
     private Integer year;
 
-    @Schema(description = "月份")
+    @Schema(description = "月份", example = "7")
     private Integer month;
 
     @Schema(description = "创建人编号")

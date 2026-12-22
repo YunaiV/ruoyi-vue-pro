@@ -13,16 +13,16 @@ public class AiKnowledgeDocumentProcessRespVO {
     @Schema(description = "处理状态，参见 AiKnowledgeProcessStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer processStatus;
 
-    @Schema(description = "处理失败消息")
+    @Schema(description = "处理失败消息", example = "文档加载失败!")
     private String processErrorMessage;
 
-    @Schema(description = "最近一次处理耗时，毫秒")
+    @Schema(description = "最近一次处理耗时，毫秒", example = "1500")
     private Long processDuration;
 
-    @Schema(description = "分段数")
+    @Schema(description = "分段数", example = "10")
     private Integer chunkCount;
 
-    @Schema(description = "图片数")
+    @Schema(description = "图片数", example = "2")
     private Integer imageCount;
 
 }

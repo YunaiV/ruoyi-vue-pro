@@ -12,7 +12,13 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.business.vo.business.CrmBusinessTransferReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.contact.vo.CrmContactTransferReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.contract.vo.contract.CrmContractTransferReqVO;
-import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.*;
+import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerImportExcelVO;
+import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerImportReqVO;
+import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerImportRespVO;
+import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerLockReqVO;
+import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerPageReqVO;
+import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerSaveReqVO;
+import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerTransferReqVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.business.CrmBusinessDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.contact.CrmContactDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.contract.CrmContractDO;
@@ -35,6 +41,7 @@ import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqB
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -46,7 +53,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -561,7 +573,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      *
      * @param importCustomer 导入的客户
      */
-    private void validateCustomerForCreate(CrmCustomerImportExcelVO importCustomer) {
+    @VisibleForTesting
+    void validateCustomerForCreate(CrmCustomerImportExcelVO importCustomer) {
         // 校验客户名称不能为空
         if (StrUtil.isEmptyIfStr(importCustomer.getName())) {
             throw exception(CUSTOMER_CREATE_NAME_NOT_NULL);
@@ -573,7 +586,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      *
      * @param id 客户编号
      */
-    private void validateCustomerReference(Long id) {
+    @VisibleForTesting
+    void validateCustomerReference(Long id) {
         if (contactService.getContactCountByCustomerId(id) > 0) {
             throw exception(CUSTOMER_DELETE_FAIL_HAVE_REFERENCE, CrmBizTypeEnum.CRM_CONTACT.getName());
         }
@@ -601,7 +615,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      * @param customer 客户
      * @param pool     是否放入公海；true - 放入公海，要求有负责人；false - 领取、分配，要求没有负责人
      */
-    private void validateCustomerOwnerExists(CrmCustomerDO customer, Boolean pool) {
+    @VisibleForTesting
+    void validateCustomerOwnerExists(CrmCustomerDO customer, Boolean pool) {
         if (customer == null) { // 防御一下
             throw exception(CUSTOMER_NOT_EXISTS);
         }
@@ -621,7 +636,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      * @param id 客户编号
      * @return 客户
      */
-    private CrmCustomerDO validateCustomerExists(Long id) {
+    @VisibleForTesting
+    CrmCustomerDO validateCustomerExists(Long id) {
         CrmCustomerDO customerDO = customerMapper.selectById(id);
         if (customerDO == null) {
             throw exception(CUSTOMER_NOT_EXISTS);
@@ -635,7 +651,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      * @param customer 客户
      * @param pool     是否放入公海，决定锁定时的错误提示
      */
-    private void validateCustomerIsLocked(CrmCustomerDO customer, Boolean pool) {
+    @VisibleForTesting
+    void validateCustomerIsLocked(CrmCustomerDO customer, Boolean pool) {
         if (customer.getLockStatus()) {
             throw exception(pool ? CUSTOMER_LOCKED_PUT_POOL_FAIL : CUSTOMER_LOCKED, customer.getName());
         }
@@ -646,7 +663,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      *
      * @param customer 客户
      */
-    private void validateCustomerDeal(CrmCustomerDO customer) {
+    @VisibleForTesting
+    void validateCustomerDeal(CrmCustomerDO customer) {
         if (customer.getDealStatus()) {
             throw exception(CUSTOMER_ALREADY_DEAL);
         }
@@ -658,7 +676,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      * @param userId   用户编号
      * @param newCount 附加数量
      */
-    private void validateCustomerExceedOwnerLimit(Long userId, int newCount) {
+    @VisibleForTesting
+    void validateCustomerExceedOwnerLimit(Long userId, int newCount) {
         List<CrmCustomerLimitConfigDO> limitConfigs = customerLimitConfigService.getCustomerLimitConfigListByTypeAndUserId(
                 CUSTOMER_OWNER_LIMIT.getType(), userId);
         if (CollUtil.isEmpty(limitConfigs)) {
@@ -679,7 +698,8 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
      *
      * @param userId 用户编号
      */
-    private void validateCustomerExceedLockLimit(Long userId) {
+    @VisibleForTesting
+    void validateCustomerExceedLockLimit(Long userId) {
         List<CrmCustomerLimitConfigDO> limitConfigs = customerLimitConfigService.getCustomerLimitConfigListByTypeAndUserId(
                 CUSTOMER_LOCK_LIMIT.getType(), userId);
         if (CollUtil.isEmpty(limitConfigs)) {

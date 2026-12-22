@@ -44,6 +44,7 @@ import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -1216,7 +1217,8 @@ public class HrmPerformanceAssessmentProcessServiceImpl
      * @param stageId 阶段编号
      * @return 待处理阶段
      */
-    private HrmPerformanceAssessmentStageDO validatePendingStage(
+    @VisibleForTesting
+    HrmPerformanceAssessmentStageDO validatePendingStage(
             Long assessmentId, Integer type, Long stageId) {
         // 1. 查询指定类型的员工绩效考核阶段
         List<HrmPerformanceAssessmentStageDO> stages =
@@ -1241,7 +1243,8 @@ public class HrmPerformanceAssessmentProcessServiceImpl
         return lockedStage;
     }
 
-    private void validateStageHandler(Long userId, HrmPerformanceAssessmentStageDO stage) {
+    @VisibleForTesting
+    void validateStageHandler(Long userId, HrmPerformanceAssessmentStageDO stage) {
         if (!isStageHandler(userId, stage)) {
             throw exception(PERFORMANCE_STAGE_NO_PERMISSION);
         }
@@ -1259,7 +1262,8 @@ public class HrmPerformanceAssessmentProcessServiceImpl
      * @param assessmentId 员工绩效考核编号
      * @param reviewStageIds 评分阶段编号列表
      */
-    private void validateReviewStageIds(Long assessmentId, List<Long> reviewStageIds) {
+    @VisibleForTesting
+    void validateReviewStageIds(Long assessmentId, List<Long> reviewStageIds) {
         // 1. 校验评分阶段编号列表非空
         if (CollUtil.isEmpty(reviewStageIds)) {
             throw exception(PERFORMANCE_DATA_ILLEGAL);
@@ -1354,7 +1358,8 @@ public class HrmPerformanceAssessmentProcessServiceImpl
         return waitingAssessmentIds.containsAll(assessmentIds);
     }
 
-    private void validateConfirmValue(Integer pass, boolean allowReject) {
+    @VisibleForTesting
+    void validateConfirmValue(Integer pass, boolean allowReject) {
         if (Objects.equals(pass, HrmPerformanceConfirmationResultEnum.PASS.getResult())) {
             return;
         }
@@ -1364,13 +1369,15 @@ public class HrmPerformanceAssessmentProcessServiceImpl
         throw exception(PERFORMANCE_DATA_ILLEGAL);
     }
 
-    private void validateStageType(HrmPerformanceAssessmentDO assessment, Integer expectedType) {
+    @VisibleForTesting
+    void validateStageType(HrmPerformanceAssessmentDO assessment, Integer expectedType) {
         if (ObjUtil.notEqual(assessment.getStageType(), expectedType)) {
             throw exception(PERFORMANCE_STAGE_ACTION_INVALID);
         }
     }
 
-    private HrmPerformancePlanDO validatePlanRunning(HrmPerformanceAssessmentDO assessment) {
+    @VisibleForTesting
+    HrmPerformancePlanDO validatePlanRunning(HrmPerformanceAssessmentDO assessment) {
         HrmPerformancePlanDO plan = validatePerformancePlanExists(assessment.getPlanId());
         if (ObjUtil.notEqual(plan.getStatus(), HrmPerformancePlanStatusEnum.RUNNING.getStatus())) {
             throw exception(PERFORMANCE_STAGE_ACTION_INVALID);
@@ -1382,7 +1389,8 @@ public class HrmPerformanceAssessmentProcessServiceImpl
         return planService.validatePerformancePlanExists(id);
     }
 
-    private HrmPerformanceAssessmentDO validatePerformanceAssessmentExists(Long id) {
+    @VisibleForTesting
+    HrmPerformanceAssessmentDO validatePerformanceAssessmentExists(Long id) {
         HrmPerformanceAssessmentDO assessment = assessmentMapper.selectById(id);
         if (assessment == null) {
             throw exception(PERFORMANCE_ASSESSMENT_NOT_EXISTS);
@@ -1391,7 +1399,8 @@ public class HrmPerformanceAssessmentProcessServiceImpl
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    private HrmEmployeeDO validateOwnAssessment(Long userId, HrmPerformanceAssessmentDO assessment) {
+    @VisibleForTesting
+    HrmEmployeeDO validateOwnAssessment(Long userId, HrmPerformanceAssessmentDO assessment) {
         HrmEmployeeDO employee = employeeService.getEmployee(assessment.getEmployeeId());
         if (employee == null || ObjUtil.notEqual(employee.getUserId(), userId)) {
             throw exception(PERFORMANCE_ASSESSMENT_NOT_EXISTS);

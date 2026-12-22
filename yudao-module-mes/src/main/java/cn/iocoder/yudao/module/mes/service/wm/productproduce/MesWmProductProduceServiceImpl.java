@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaServic
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -221,7 +222,8 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
     /**
      * 校验生产入库单存在且为准备中状态
      */
-    private MesWmProductProduceDO validateProductProduceExistsAndPrepare(Long id) {
+    @VisibleForTesting
+    MesWmProductProduceDO validateProductProduceExistsAndPrepare(Long id) {
         MesWmProductProduceDO produce = validateProductProduceExists(id);
         if (ObjUtil.notEqual(produce.getStatus(), MesWmProductProduceStatusEnum.PREPARE.getStatus())) {
             throw exception(WM_PRODUCT_PRODUCE_STATUS_INVALID);

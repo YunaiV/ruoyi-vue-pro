@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.transcription.AudioTranscriptionPrompt;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
@@ -123,7 +124,8 @@ public class AiAsrServiceImpl implements AiAsrService {
     /**
      * 校验识别记录存在，且属于该用户；不属于时同样按不存在处理
      */
-    private AiAsrDO validateAsrMyExists(Long id, Long userId) {
+    @VisibleForTesting
+    AiAsrDO validateAsrMyExists(Long id, Long userId) {
         AiAsrDO asr = asrMapper.selectById(id);
         if (asr == null || ObjUtil.notEqual(asr.getUserId(), userId)) {
             throw exception(ASR_NOT_EXISTS);
@@ -154,7 +156,8 @@ public class AiAsrServiceImpl implements AiAsrService {
     /**
      * 校验识别记录存在
      */
-    private void validateAsrExists(Long id) {
+    @VisibleForTesting
+    void validateAsrExists(Long id) {
         if (asrMapper.selectById(id) == null) {
             throw exception(ASR_NOT_EXISTS);
         }

@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiKnowledgeUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -215,7 +216,8 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     /**
      * 开启图片文字识别（且提取图片）时，必须选择启用的 OCR 模型
      */
-    private void validateOcrModel(AiKnowledgeDO.ParseConfig parseConfig, Long ocrModelId) {
+    @VisibleForTesting
+    void validateOcrModel(AiKnowledgeDO.ParseConfig parseConfig, Long ocrModelId) {
         if (!Boolean.TRUE.equals(parseConfig.getImageOcrEnabled()) || Boolean.FALSE.equals(parseConfig.getImageExtractEnabled())) {
             return;
         }
@@ -231,6 +233,7 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     /**
      * 检索配置校验：候选数不得小于 Top K
      */
+    @VisibleForTesting
     static void validateSearchConfig(AiKnowledgeDO.SearchConfig config) {
         if (config.getTopK() != null && config.getRecallCandidateCount() != null
                 && config.getRecallCandidateCount() < config.getTopK()) {
@@ -320,7 +323,8 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     /**
      * 逐个校验知识库存在且满足条件；不满足时抛出资源不可用
      */
-    private void validateKnowledgeList(Collection<Long> ids, Predicate<AiKnowledgeDO> predicate) {
+    @VisibleForTesting
+    void validateKnowledgeList(Collection<Long> ids, Predicate<AiKnowledgeDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }

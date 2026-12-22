@@ -17,10 +17,10 @@ public class HrmInsuranceMonthEmployeeRecordRespVO {
     @Schema(description = "社保表编号")
     private Long monthRecordId;
 
-    @Schema(description = "员工编号")
+    @Schema(description = "员工编号", example = "1024")
     private Long employeeId;
 
-    @Schema(description = "员工姓名")
+    @Schema(description = "员工姓名", example = "张三")
     private String employeeName;
 
     @Schema(description = "工号")
@@ -56,16 +56,16 @@ public class HrmInsuranceMonthEmployeeRecordRespVO {
     @Schema(description = "入职时间")
     private LocalDateTime entryTime;
 
-    @Schema(description = "社保方案编号")
+    @Schema(description = "社保方案编号", example = "1024")
     private Long schemeId;
 
     @Schema(description = "社保方案")
     private String schemeName;
 
-    @Schema(description = "参保地区")
+    @Schema(description = "参保地区", example = "广东省 深圳市")
     private String areaName;
 
-    @Schema(description = "参保地区编号")
+    @Schema(description = "参保地区编号", example = "440300")
     private Integer areaId;
 
     @Schema(description = "户籍类型")
@@ -80,10 +80,10 @@ public class HrmInsuranceMonthEmployeeRecordRespVO {
     @Schema(description = "个人公积金号")
     private String accumulationFundNumber;
 
-    @Schema(description = "年份")
+    @Schema(description = "年份", example = "2026")
     private Integer year;
 
-    @Schema(description = "月份")
+    @Schema(description = "月份", example = "7")
     private Integer month;
 
     @Schema(description = "个人社保")
@@ -98,7 +98,7 @@ public class HrmInsuranceMonthEmployeeRecordRespVO {
     @Schema(description = "公司公积金")
     private BigDecimal corporateProvidentFundAmount;
 
-    @Schema(description = "参保状态")
+    @Schema(description = "参保状态", example = "1")
     private Integer status;
 
     @Schema(description = "社保项目列表")

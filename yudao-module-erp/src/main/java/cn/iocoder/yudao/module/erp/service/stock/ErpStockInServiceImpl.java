@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpSupplierService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -144,7 +145,8 @@ public class ErpStockInServiceImpl implements ErpStockInService {
      *
      * 产品单位取产品当前的单位，合计金额由后端按单价、数量计算
      */
-    private List<ErpStockInItemDO> validateStockInItems(List<ErpStockInSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpStockInItemDO> validateStockInItems(List<ErpStockInSaveReqVO.Item> list) {
         // 1.1 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpStockInSaveReqVO.Item::getProductId));
@@ -209,7 +211,8 @@ public class ErpStockInServiceImpl implements ErpStockInService {
      * @param id 编号
      * @return 其它入库单
      */
-    private ErpStockInDO validateStockInExists(Long id) {
+    @VisibleForTesting
+    ErpStockInDO validateStockInExists(Long id) {
         ErpStockInDO stockIn = stockInMapper.selectById(id);
         if (stockIn == null) {
             throw exception(STOCK_IN_NOT_EXISTS);

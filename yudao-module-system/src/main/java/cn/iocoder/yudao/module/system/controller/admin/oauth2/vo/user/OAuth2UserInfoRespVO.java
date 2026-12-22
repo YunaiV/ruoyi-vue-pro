@@ -36,11 +36,13 @@ public class OAuth2UserInfoRespVO {
     /**
      * 所在部门
      */
+    @Schema(description = "所在部门")
     private Dept dept;
 
     /**
      * 所属岗位数组
      */
+    @Schema(description = "所属岗位数组")
     private List<Post> posts;
 
     @Schema(description = "部门")

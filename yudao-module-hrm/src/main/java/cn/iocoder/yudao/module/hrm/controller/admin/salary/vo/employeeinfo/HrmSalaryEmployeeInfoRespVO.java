@@ -27,30 +27,30 @@ public class HrmSalaryEmployeeInfoRespVO {
     private Long employeeId;
 
     @ExcelProperty(value = "员工姓名", index = 2)
-    @Schema(description = "员工姓名")
+    @Schema(description = "员工姓名", example = "张三")
     private String employeeName;
 
     @ExcelProperty(value = "工号", index = 3)
-    @Schema(description = "工号")
+    @Schema(description = "工号", example = "HRM001")
     private String jobNumber;
 
     @Schema(description = "手机号")
     private String mobile;
 
     @ExcelProperty(value = "部门编号", index = 4)
-    @Schema(description = "部门编号")
+    @Schema(description = "部门编号", example = "100")
     private Long deptId;
 
-    @Schema(description = "部门名称")
+    @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "岗位名称")
+    @Schema(description = "岗位名称", example = "Java 工程师")
     private String postName;
 
-    @Schema(description = "入职状态")
+    @Schema(description = "入职状态", example = "1")
     private Integer entryStatus;
 
-    @Schema(description = "员工状态")
+    @Schema(description = "员工状态", example = "1")
     private Integer status;
 
     @Schema(description = "入职时间")
@@ -61,7 +61,7 @@ public class HrmSalaryEmployeeInfoRespVO {
 
     @ExcelProperty(value = "调整原因", index = 6, converter = DictConvert.class)
     @DictFormat(DictTypeConstants.HRM_SALARY_CHANGE_REASON)
-    @Schema(description = "调整原因")
+    @Schema(description = "调整原因", example = "1")
     private Integer changeReason;
 
     @ExcelProperty(value = "生效日期", index = 7)

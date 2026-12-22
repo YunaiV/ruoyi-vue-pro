@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.im.dal.dataobject.sensitiveword.ImSensitiveWordDO
 import cn.iocoder.yudao.module.im.dal.mysql.sensitiveword.ImSensitiveWordMapper;
 import com.github.houbb.sensitive.word.bs.SensitiveWordBs;
 import com.github.houbb.sensitive.word.support.allow.WordAllows;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.util.concurrent.Futures;
@@ -223,7 +224,8 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
     /**
      * 校验敏感词存在
      */
-    private void validateSensitiveWordExists(Long id) {
+    @VisibleForTesting
+    void validateSensitiveWordExists(Long id) {
         if (sensitiveWordMapper.selectById(id) == null) {
             throw exception(SENSITIVE_WORD_NOT_EXISTS);
         }
@@ -232,7 +234,8 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
     /**
      * 校验敏感词唯一（修改时排除自身）
      */
-    private void validateSensitiveWordUnique(Long id, String word) {
+    @VisibleForTesting
+    void validateSensitiveWordUnique(Long id, String word) {
         ImSensitiveWordDO sensitiveWord = sensitiveWordMapper.selectByWord(word);
         if (sensitiveWord == null) {
             return;

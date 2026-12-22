@@ -11,16 +11,16 @@ import java.util.Map;
 @Data
 public class HrmSalaryPayrollReadinessRespVO {
 
-    @Schema(description = "工资表编号")
+    @Schema(description = "工资表编号", example = "1024")
     private Long monthRecordId;
 
-    @Schema(description = "标题")
+    @Schema(description = "标题", example = "2026 年 7 月工资表")
     private String title;
 
-    @Schema(description = "年份")
+    @Schema(description = "年份", example = "2026")
     private Integer year;
 
-    @Schema(description = "月份")
+    @Schema(description = "月份", example = "7")
     private Integer month;
 
     @Schema(description = "开始日期")

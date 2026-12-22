@@ -25,16 +25,16 @@ public class FmsInitialBalanceRespVO {
     @Schema(description = "上级科目编号", example = "1024")
     private Long parentId;
 
-    @Schema(description = "科目类型，参见 FmsSubjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "科目类型，参见 FmsSubjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "余额方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "余额方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer balanceDirection;
 
     @Schema(description = "是否启用数量核算", requiredMode = Schema.RequiredMode.REQUIRED)
     private Boolean quantityAccounting;
 
-    @Schema(description = "数量单位")
+    @Schema(description = "数量单位", example = "件")
     private String quantityUnit;
 
     @Schema(description = "是否启用辅助核算", requiredMode = Schema.RequiredMode.REQUIRED)

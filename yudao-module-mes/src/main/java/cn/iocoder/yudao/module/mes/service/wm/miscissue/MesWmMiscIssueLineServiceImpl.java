@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.wm.miscissue.MesWmMiscIssueLineMapp
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -120,7 +121,8 @@ public class MesWmMiscIssueLineServiceImpl implements MesWmMiscIssueLineService 
     /**
      * 校验杂项出库单行存在，并返回该行
      */
-    private MesWmMiscIssueLineDO validateAndGetMiscIssueLine(Long id) {
+    @VisibleForTesting
+    MesWmMiscIssueLineDO validateAndGetMiscIssueLine(Long id) {
         MesWmMiscIssueLineDO line = miscIssueLineMapper.selectById(id);
         if (line == null) {
             throw exception(WM_MISC_ISSUE_LINE_NOT_EXISTS);
@@ -131,7 +133,8 @@ public class MesWmMiscIssueLineServiceImpl implements MesWmMiscIssueLineService 
     /**
      * 校验杂项出库单行的保存数据：出库单可编辑，物料存在且启用，仓库、库区、库位关系正确
      */
-    private void validateMiscIssueLineSaveData(Long issueId, MesWmMiscIssueLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateMiscIssueLineSaveData(Long issueId, MesWmMiscIssueLineSaveReqVO reqVO) {
         // 校验父单据存在且为可编辑状态
         miscIssueService.validateMiscIssueEditable(issueId);
         // 校验物料存在

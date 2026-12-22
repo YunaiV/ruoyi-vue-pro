@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.mes.service.qc.oqc.MesQcOqcService;
 import cn.iocoder.yudao.module.mes.service.qc.rqc.MesQcRqcLineService;
 import cn.iocoder.yudao.module.mes.service.qc.rqc.MesQcRqcService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -126,7 +127,8 @@ public class MesQcDefectRecordServiceImpl implements MesQcDefectRecordService {
     /**
      * 按质检类型校验质检单及其行存在；不支持的质检类型直接报错
      */
-    private void validateQcAndLineExists(Integer qcType, Long qcId, Long lineId) {
+    @VisibleForTesting
+    void validateQcAndLineExists(Integer qcType, Long qcId, Long lineId) {
         if (Objects.equals(qcType, MesQcTypeEnum.IQC.getType())) {
             iqcService.validateIqcExists(qcId);
             iqcLineService.validateIqcLineExists(lineId);
@@ -147,7 +149,8 @@ public class MesQcDefectRecordServiceImpl implements MesQcDefectRecordService {
     /**
      * 校验质检缺陷记录存在
      */
-    private MesQcDefectRecordDO validateDefectRecordExists(Long id) {
+    @VisibleForTesting
+    MesQcDefectRecordDO validateDefectRecordExists(Long id) {
         MesQcDefectRecordDO record = defectRecordMapper.selectById(id);
         if (record == null) {
             throw exception(QC_DEFECT_RECORD_NOT_EXISTS);

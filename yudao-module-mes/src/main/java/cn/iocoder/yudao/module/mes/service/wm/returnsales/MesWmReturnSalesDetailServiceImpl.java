@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -113,7 +114,8 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
     /**
      * 校验销售退货明细存在
      */
-    private MesWmReturnSalesDetailDO validateReturnSalesDetailExists(Long id) {
+    @VisibleForTesting
+    MesWmReturnSalesDetailDO validateReturnSalesDetailExists(Long id) {
         MesWmReturnSalesDetailDO detail = returnSalesDetailMapper.selectById(id);
         if (detail == null) {
             throw exception(WM_RETURN_SALES_DETAIL_NOT_EXISTS);
@@ -124,7 +126,8 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
     /**
      * 校验退货单为待上架状态（明细操作仅允许在待上架状态）
      */
-    private void validateReturnSalesStatusApproved(Long returnId) {
+    @VisibleForTesting
+    void validateReturnSalesStatusApproved(Long returnId) {
         MesWmReturnSalesDO returnSales = returnSalesService.validateReturnSalesExists(returnId);
         if (ObjUtil.notEqual(MesWmReturnSalesStatusEnum.APPROVED.getStatus(), returnSales.getStatus())) {
             throw exception(WM_RETURN_SALES_STATUS_NOT_APPROVED);
@@ -134,7 +137,8 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
     /**
      * 校验保存时的关联数据
      */
-    private void validateReturnSalesDetailSaveData(MesWmReturnSalesDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateReturnSalesDetailSaveData(MesWmReturnSalesDetailSaveReqVO reqVO) {
         // 校验父数据存在
         MesWmReturnSalesLineDO line = returnSalesLineService.validateReturnSalesLineExists(reqVO.getLineId());
         // 校验退货单为待上架状态
@@ -159,7 +163,8 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
      * @param excludeDetailId 排除的明细 ID（更新时排除自身，新增时传 null）
      * @param line            退货单行
      */
-    private void validateDetailQuantityNotExceed(Long lineId, BigDecimal newQuantity,
+    @VisibleForTesting
+    void validateDetailQuantityNotExceed(Long lineId, BigDecimal newQuantity,
                                                   Long excludeDetailId, MesWmReturnSalesLineDO line) {
         // 计算已有明细总数量（排除自身）
         List<MesWmReturnSalesDetailDO> details = returnSalesDetailMapper.selectListByLineId(lineId);

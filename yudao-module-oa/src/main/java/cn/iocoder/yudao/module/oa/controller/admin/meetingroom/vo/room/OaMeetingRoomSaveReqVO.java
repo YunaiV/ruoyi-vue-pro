@@ -1,9 +1,14 @@
 package cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.room;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.oa.enums.meetingroom.*;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomBookingScopeEnum;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomStatusEnum;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.util.List;

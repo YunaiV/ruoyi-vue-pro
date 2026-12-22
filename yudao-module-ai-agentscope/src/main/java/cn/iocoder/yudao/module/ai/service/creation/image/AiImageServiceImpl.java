@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.creation.image;
 
+import com.google.common.annotations.VisibleForTesting;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.Model;
@@ -50,7 +51,11 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -355,7 +360,8 @@ public class AiImageServiceImpl implements AiImageService {
     /**
      * 校验绘图记录存在
      */
-    private AiImageDO validateImageExists(Long id) {
+    @VisibleForTesting
+    AiImageDO validateImageExists(Long id) {
         AiImageDO image = imageMapper.selectById(id);
         if (image == null) {
             throw exception(IMAGE_NOT_EXISTS);
@@ -366,7 +372,8 @@ public class AiImageServiceImpl implements AiImageService {
     /**
      * 校验绘图记录存在，且属于该用户；不属于时同样按不存在处理
      */
-    private AiImageDO validateImageMy(Long id, Long userId) {
+    @VisibleForTesting
+    AiImageDO validateImageMy(Long id, Long userId) {
         AiImageDO image = validateImageExists(id);
         if (ObjUtil.notEqual(image.getUserId(), userId)) {
             throw exception(IMAGE_NOT_EXISTS);
@@ -424,7 +431,8 @@ public class AiImageServiceImpl implements AiImageService {
     /**
      * 校验并返回 Midjourney 生成图片的模式枚举
      */
-    private static AiImageModeEnum validateMidjourneyImagineMode(Integer mode) {
+    @VisibleForTesting
+    static AiImageModeEnum validateMidjourneyImagineMode(Integer mode) {
         if (ObjUtil.equals(mode, AiImageModeEnum.MIDJOURNEY_IMAGINE.getMode())) {
             return AiImageModeEnum.MIDJOURNEY_IMAGINE;
         }
@@ -554,7 +562,8 @@ public class AiImageServiceImpl implements AiImageService {
     /**
      * 校验模型可用，且属于 Midjourney 平台
      */
-    private AiModelDO validateMidjourneyModel(Long modelId) {
+    @VisibleForTesting
+    AiModelDO validateMidjourneyModel(Long modelId) {
         AiModelDO model = modelService.validateModel(modelId);
         if (ObjUtil.notEqual(model.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
             throw exception(IMAGE_MODEL_NOT_SUPPORTED, model.getName(), "不是 Midjourney 模型");
@@ -565,7 +574,8 @@ public class AiImageServiceImpl implements AiImageService {
     /**
      * 校验 Midjourney 的源图：属于该用户、已成功，且有上游任务编号
      */
-    private AiImageDO validateMidjourneySource(Long id, Long userId) {
+    @VisibleForTesting
+    AiImageDO validateMidjourneySource(Long id, Long userId) {
         AiImageDO source = validateImageMy(id, userId);
         if (ObjUtil.notEqual(source.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())
                 || ObjUtil.notEqual(source.getStatus(), AiImageStatusEnum.SUCCESS.getStatus())

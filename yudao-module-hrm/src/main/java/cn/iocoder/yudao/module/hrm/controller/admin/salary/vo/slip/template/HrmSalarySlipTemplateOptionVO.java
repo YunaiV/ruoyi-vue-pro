@@ -17,7 +17,7 @@ public class HrmSalarySlipTemplateOptionVO {
     @Schema(description = "薪资工资条模板选项类型")
     private Integer type;
 
-    @Schema(description = "编码")
+    @Schema(description = "编码", example = "10101")
     private Integer code;
 
     @Schema(description = "备注")

@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.JSONReader;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.PostConstruct;
@@ -177,7 +178,8 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
      * @param id 数据源编号
      * @return 数据源
      */
-    private AjDataSourceDO validateDataSourceExists(Long id) {
+    @VisibleForTesting
+    AjDataSourceDO validateDataSourceExists(Long id) {
         AjDataSourceDO dataSource = dataSourceMapper.selectById(id);
         if (dataSource == null) {
             throw exception(AJ_DATA_SOURCE_NOT_EXISTS);
@@ -190,7 +192,8 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
      *
      * @param code 数据源编码
      */
-    private void validateCodeUnique(String code) {
+    @VisibleForTesting
+    void validateCodeUnique(String code) {
         if (dataSourceMapper.selectByCode(code) != null) {
             throw exception(AJ_DATA_SOURCE_CODE_DUPLICATE);
         }
@@ -202,7 +205,8 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
      * @param value 数据源类型
      * @return 数据源类型枚举
      */
-    private static AjDataSourceTypeEnum validateType(String value) {
+    @VisibleForTesting
+    static AjDataSourceTypeEnum validateType(String value) {
         AjDataSourceTypeEnum type = AjDataSourceTypeEnum.of(value);
         if (type == null) {
             throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, value);
@@ -213,7 +217,8 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     /**
      * 校验类型在宿主字典里是否启用：字典为空或缺少该值，都按未启用处理
      */
-    private AjDataSourceTypeEnum validateTypeEnabled(AjDataSourceTypeEnum type) {
+    @VisibleForTesting
+    AjDataSourceTypeEnum validateTypeEnabled(AjDataSourceTypeEnum type) {
         List<DictDataRespDTO> dictDataList = dictDataApi.getDictDataList(AJ_DATA_SOURCE_TYPE);
         Map<AjDataSourceTypeEnum, String> enabledTypes = buildEnabledTypes(dictDataList);
         if (!enabledTypes.containsKey(type)) {

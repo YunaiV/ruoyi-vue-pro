@@ -22,7 +22,7 @@ public class Demo03StudentNormalRespVO {
     @ExcelProperty("名字")
     private String name;
 
-    @Schema(description = "性别", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "性别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "性别", converter = DictConvert.class)
     @DictFormat("system_user_sex") // TODO 代码优化：建议设置到对应的 DictTypeConstants 枚举类中
     private Integer sex;

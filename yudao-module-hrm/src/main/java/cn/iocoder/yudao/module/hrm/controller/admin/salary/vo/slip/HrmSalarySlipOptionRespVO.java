@@ -16,10 +16,10 @@ public class HrmSalarySlipOptionRespVO {
     @Schema(description = "薪资工资条选项类型")
     private Integer type;
 
-    @Schema(description = "编码")
+    @Schema(description = "编码", example = "10101")
     private Integer code;
 
-    @Schema(description = "值")
+    @Schema(description = "值", example = "10000.00")
     private BigDecimal value;
 
     @Schema(description = "备注")

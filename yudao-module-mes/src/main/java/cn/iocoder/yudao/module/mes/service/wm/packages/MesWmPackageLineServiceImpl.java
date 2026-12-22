@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.wm.packages.MesWmPackageLineMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -97,7 +98,8 @@ public class MesWmPackageLineServiceImpl implements MesWmPackageLineService {
     /**
      * 校验保存时的关联数据
      */
-    private void validateLineSaveData(MesWmPackageLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateLineSaveData(MesWmPackageLineSaveReqVO reqVO) {
         // 校验装箱单状态为草稿
         packageService.validatePackageStatusDraft(reqVO.getPackageId());
         // 校验产品物料存在
@@ -109,7 +111,8 @@ public class MesWmPackageLineServiceImpl implements MesWmPackageLineService {
     /**
      * 校验装箱明细存在
      */
-    private MesWmPackageLineDO validatePackageLineExists(Long id) {
+    @VisibleForTesting
+    MesWmPackageLineDO validatePackageLineExists(Long id) {
         MesWmPackageLineDO line = packageLineMapper.selectById(id);
         if (line == null) {
             throw exception(WM_PACKAGE_LINE_NOT_EXISTS);

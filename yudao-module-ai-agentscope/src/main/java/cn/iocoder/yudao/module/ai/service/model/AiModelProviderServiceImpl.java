@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.service.model;
 
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
+import com.google.common.annotations.VisibleForTesting;
 import io.agentscope.core.model.transport.HttpTransportException;
 import io.agentscope.core.model.ModelHttpException;
 import io.agentscope.core.model.Model;
@@ -148,7 +149,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
      * @param updateObj       变更后的供应商，请求 Header 已规范化
      * @param platformChanged 平台是否变化
      */
-    private void validateModelListMatchPlatform(AiModelProviderDO provider, AiModelProviderDO updateObj,
+    @VisibleForTesting
+    void validateModelListMatchPlatform(AiModelProviderDO provider, AiModelProviderDO updateObj,
                                                 boolean platformChanged) {
         // 1. 平台、连接配置都没有变化，或没有配置思考的模型：不复核
         if (!platformChanged && ObjUtil.equals(provider.getUrl(), updateObj.getUrl())
@@ -196,7 +198,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     /**
      * 校验模型供应商存在
      */
-    private AiModelProviderDO validateModelProviderExists(Long id) {
+    @VisibleForTesting
+    AiModelProviderDO validateModelProviderExists(Long id) {
         AiModelProviderDO provider = modelProviderMapper.selectById(id);
         if (provider == null) {
             throw exception(MODEL_PROVIDER_NOT_EXISTS);
@@ -336,7 +339,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     /**
      * 校验模型供应商存在，且配置了 API 地址
      */
-    private AiModelProviderDO validateModelProviderWithUrl(Long id) {
+    @VisibleForTesting
+    AiModelProviderDO validateModelProviderWithUrl(Long id) {
         AiModelProviderDO provider = validateModelProviderExists(id);
         if (StrUtil.isBlank(provider.getUrl())) {
             throw exception(MODEL_PROVIDER_URL_EMPTY);

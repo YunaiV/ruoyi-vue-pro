@@ -16,7 +16,7 @@ public class Demo03StudentErpPageReqVO extends PageParam {
     @Schema(description = "名字", example = "芋艿")
     private String name;
 
-    @Schema(description = "性别")
+    @Schema(description = "性别", example = "1")
     private Integer sex;
 
     @Schema(description = "简介", example = "随便")

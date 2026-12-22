@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.im.dal.dataobject.message.content.QuoteMessage;
 import cn.iocoder.yudao.module.im.dal.dataobject.message.content.RecallMessage;
 import cn.iocoder.yudao.module.im.util.ImMessageUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Async;
@@ -43,7 +44,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -436,7 +444,8 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
      * @param messageId 消息编号
      * @return 群聊消息
      */
-    private ImGroupMessageDO validateGroupMessageExists(Long messageId) {
+    @VisibleForTesting
+    ImGroupMessageDO validateGroupMessageExists(Long messageId) {
         ImGroupMessageDO message = groupMessageMapper.selectById(messageId);
         if (message == null) {
             throw exception(MESSAGE_NOT_EXISTS);
@@ -534,7 +543,8 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
     /**
      * 禁言状态校验：全群禁言 → 成员禁言；群主 / 管理员豁免全群禁言
      */
-    private void validateMuteStatus(ImGroupDO group, ImGroupMemberDO senderMember) {
+    @VisibleForTesting
+    void validateMuteStatus(ImGroupDO group, ImGroupMemberDO senderMember) {
         boolean isOwnerOrAdmin = ImGroupMemberRoleEnum.isOwnerOrAdmin(senderMember.getRole());
         // 1. 全群禁言：群主 / 管理员豁免
         if (Boolean.TRUE.equals(group.getMutedAll()) && !isOwnerOrAdmin) {

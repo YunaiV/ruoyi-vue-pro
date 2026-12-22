@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.discussion.OaDiscussionLikeDO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.discussion.OaDiscussionReplyDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.discussion.OaDiscussionLikeMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.annotation.Transactional;
@@ -96,7 +97,8 @@ public class OaDiscussionLikeServiceImpl implements OaDiscussionLikeService {
      * @param discussionId 讨论编号
      * @param replyId 回复编号
      */
-    private void validateLikeTargetExists(Long discussionId, Long replyId) {
+    @VisibleForTesting
+    void validateLikeTargetExists(Long discussionId, Long replyId) {
         if (discussionId != null) {
             discussionService.validateDiscussionExists(discussionId);
         } else {

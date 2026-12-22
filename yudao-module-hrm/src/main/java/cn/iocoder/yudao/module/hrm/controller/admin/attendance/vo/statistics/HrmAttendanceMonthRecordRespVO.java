@@ -22,17 +22,17 @@ public class HrmAttendanceMonthRecordRespVO {
     private String employeeName;
 
     @ExcelProperty(value = "工号", index = 2)
-    @Schema(description = "工号")
+    @Schema(description = "工号", example = "HRM001")
     private String jobNumber;
 
-    @Schema(description = "部门编号")
+    @Schema(description = "部门编号", example = "100")
     private Long deptId;
 
     @ExcelProperty(value = "部门", index = 3)
-    @Schema(description = "部门名称")
+    @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "职位名称")
+    @Schema(description = "职位名称", example = "Java 工程师")
     @ExcelProperty(value = "岗位", index = 4)
     private String postName;
 
@@ -49,11 +49,11 @@ public class HrmAttendanceMonthRecordRespVO {
     private String workCity;
 
     @ExcelProperty(value = "年份", index = 5)
-    @Schema(description = "年份")
+    @Schema(description = "年份", example = "2026")
     private Integer year;
 
     @ExcelProperty(value = "月份", index = 6)
-    @Schema(description = "月份")
+    @Schema(description = "月份", example = "7")
     private Integer month;
 
     @ExcelProperty(value = "应出勤天数", index = 7)
@@ -120,7 +120,7 @@ public class HrmAttendanceMonthRecordRespVO {
     @Schema(description = "考勤扣款合计")
     private BigDecimal attendanceDeductAmount;
 
-    @Schema(description = "是否全勤")
+    @Schema(description = "是否全勤", example = "true")
     private Boolean fullAttendance;
 
 }

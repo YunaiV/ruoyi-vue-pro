@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.cal.plan.MesCalPlanTeamDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.cal.plan.MesCalPlanTeamMapper;
 import cn.iocoder.yudao.module.mes.service.cal.team.MesCalTeamService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -62,7 +63,8 @@ public class MesCalPlanTeamServiceImpl implements MesCalPlanTeamService {
     /**
      * 校验计划班组关联存在
      */
-    private MesCalPlanTeamDO validatePlanTeamExists(Long id) {
+    @VisibleForTesting
+    MesCalPlanTeamDO validatePlanTeamExists(Long id) {
         MesCalPlanTeamDO planTeam = planTeamMapper.selectById(id);
         if (planTeam == null) {
             throw exception(CAL_PLAN_TEAM_NOT_EXISTS);
@@ -73,7 +75,8 @@ public class MesCalPlanTeamServiceImpl implements MesCalPlanTeamService {
     /**
      * 校验班组没有重复加入同一个排班计划
      */
-    private void validatePlanTeamDuplicate(Long planId, Long teamId) {
+    @VisibleForTesting
+    void validatePlanTeamDuplicate(Long planId, Long teamId) {
         MesCalPlanTeamDO planTeam = planTeamMapper.selectByPlanIdAndTeamId(planId, teamId);
         if (planTeam != null) {
             throw exception(CAL_PLAN_TEAM_DUPLICATE);

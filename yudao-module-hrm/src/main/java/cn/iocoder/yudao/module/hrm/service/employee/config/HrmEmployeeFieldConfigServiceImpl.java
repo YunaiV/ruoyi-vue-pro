@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.hrm.enums.employee.config.HrmEmployeeCreateFieldE
 import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeEntryStatusEnum;
 import cn.iocoder.yudao.module.hrm.service.config.HrmConfigService;
 import cn.iocoder.yudao.module.hrm.enums.config.HrmConfigTypeEnum;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -196,7 +197,8 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
         throw exception(EMPLOYEE_FIELD_CONFIG_INVALID, "entryStatus");
     }
 
-    private Map<String, HrmEmployeeFieldConfigSaveReqVO> validateFieldConfigList(
+    @VisibleForTesting
+    Map<String, HrmEmployeeFieldConfigSaveReqVO> validateFieldConfigList(
             List<HrmEmployeeFieldConfigSaveReqVO> fieldConfigs) {
         Map<String, HrmEmployeeFieldConfigSaveReqVO> fieldConfigMap = new LinkedHashMap<>();
         for (HrmEmployeeFieldConfigSaveReqVO fieldConfig : fieldConfigs) {

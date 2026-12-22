@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.mp.dal.dataobject.user.MpUserDO;
 import cn.iocoder.yudao.module.mp.dal.mysql.user.MpUserMapper;
 import cn.iocoder.yudao.module.mp.framework.mp.core.MpServiceFactory;
 import cn.iocoder.yudao.module.mp.service.account.MpAccountService;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.error.WxErrorException;
 import me.chanjar.weixin.mp.api.WxMpService;
@@ -204,7 +205,8 @@ public class MpUserServiceImpl implements MpUserService {
      * @param id 编号
      * @return 公众号粉丝
      */
-    private MpUserDO validateUserExists(Long id) {
+    @VisibleForTesting
+    MpUserDO validateUserExists(Long id) {
         MpUserDO user = mpUserMapper.selectById(id);
         if (user == null) {
             throw exception(USER_NOT_EXISTS);

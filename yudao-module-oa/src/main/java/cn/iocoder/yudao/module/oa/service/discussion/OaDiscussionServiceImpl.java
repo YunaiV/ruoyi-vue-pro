@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.enums.discussion.OaDiscussionTypeEnum;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.annotation.Transactional;
@@ -146,7 +147,8 @@ public class OaDiscussionServiceImpl implements OaDiscussionService {
      * @param userId 当前用户编号
      * @return 讨论
      */
-    private OaDiscussionDO validateDiscussionOwner(Long id, Long userId) {
+    @VisibleForTesting
+    OaDiscussionDO validateDiscussionOwner(Long id, Long userId) {
         OaDiscussionDO discussion = validateDiscussionExists(id);
         if (ObjectUtil.notEqual(discussion.getUserId(), userId)) {
             throw exception(DISCUSSION_ACCESS_DENIED);
@@ -161,7 +163,8 @@ public class OaDiscussionServiceImpl implements OaDiscussionService {
      * @param userId 当前用户编号
      * @return 讨论
      */
-    private OaDiscussionDO validateDiscussionDeletable(Long id, Long userId) {
+    @VisibleForTesting
+    OaDiscussionDO validateDiscussionDeletable(Long id, Long userId) {
         OaDiscussionDO discussion = validateDiscussionExists(id);
         if (ObjectUtil.notEqual(discussion.getUserId(), userId) && !isSuperAdmin(userId)) {
             throw exception(DISCUSSION_ACCESS_DENIED);

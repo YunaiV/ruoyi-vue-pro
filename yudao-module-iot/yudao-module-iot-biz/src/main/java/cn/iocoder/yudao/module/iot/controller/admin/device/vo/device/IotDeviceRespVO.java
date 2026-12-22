@@ -47,7 +47,7 @@ public class IotDeviceRespVO {
     @Schema(description = "产品名称", example = "温湿度传感器")
     private String productName; // 只有部分接口返回，例如 getDeviceLocationList
 
-    @Schema(description = "产品标识", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "产品标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "1de24640dfe")
     @ExcelProperty("产品 Key")
     private String productKey;
 

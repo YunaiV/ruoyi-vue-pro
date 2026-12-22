@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.pro.route.MesProRouteProductBomMapp
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdProductBomService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -76,7 +77,8 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
     /**
      * 校验工艺路线产品 BOM 存在
      */
-    private void validateRouteProductBomExists(Long id) {
+    @VisibleForTesting
+    void validateRouteProductBomExists(Long id) {
         if (routeProductBomMapper.selectById(id) == null) {
             throw exception(PRO_ROUTE_PRODUCT_BOM_NOT_EXISTS);
         }
@@ -88,7 +90,8 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
      * @param id    记录编号（新增时为 null）
      * @param reqVO 保存请求
      */
-    private void validateRouteProductBomSaveData(Long id, MesProRouteProductBomSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateRouteProductBomSaveData(Long id, MesProRouteProductBomSaveReqVO reqVO) {
         // 校验已启用的工艺路线，不允许操作
         routeService.validateRouteNotEnable(reqVO.getRouteId());
         // 校验唯一性
@@ -100,7 +103,8 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
     /**
      * 校验「物料 + 工序 + 产品」唯一
      */
-    private void validateBomUnique(Long id, Long itemId, Long processId, Long productId) {
+    @VisibleForTesting
+    void validateBomUnique(Long id, Long itemId, Long processId, Long productId) {
         MesProRouteProductBomDO existing = routeProductBomMapper.selectByUnique(itemId, processId, productId);
         if (existing == null) {
             return;
@@ -113,7 +117,8 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
     /**
      * 校验物料存在，且属于产品的 BOM
      */
-    private void validateBomItemBelongsToProduct(Long productId, Long itemId) {
+    @VisibleForTesting
+    void validateBomItemBelongsToProduct(Long productId, Long itemId) {
         itemService.validateItemExists(itemId);
         if (!CollUtil.anyMatch(productBomService.getProductBomListByItemId(productId),
                 productBom -> ObjUtil.equal(productBom.getBomItemId(), itemId))) {

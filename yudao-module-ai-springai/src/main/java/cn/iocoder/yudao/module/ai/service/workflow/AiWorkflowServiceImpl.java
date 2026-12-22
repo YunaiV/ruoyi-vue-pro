@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphError;
 import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowRunGraphValidator;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -286,7 +287,8 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
     /**
      * 逐个校验工作流存在且满足条件；不满足时抛出资源不可用
      */
-    private void validateWorkflowList(Collection<Long> ids, Predicate<AiWorkflowDO> predicate) {
+    @VisibleForTesting
+    void validateWorkflowList(Collection<Long> ids, Predicate<AiWorkflowDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -302,7 +304,8 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
     /**
      * 校验工作流标识唯一；标识为空时不校验
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         if (StrUtil.isBlank(code)) {
             return;
         }
@@ -322,7 +325,8 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
      * 保存前校验工作流图：必须是 JSON 对象；空图草稿不校验，允许先保存基本信息；其它只做结构校验（节点、边），允许保存未完成的图。
      * 拓扑与节点配置由 validate 接口与执行前的完整校验负责
      */
-    private void validateGraphStructure(String graph) {
+    @VisibleForTesting
+    void validateGraphStructure(String graph) {
         List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validateStructure(graph);
         if (CollUtil.isNotEmpty(errors)) {
             throw exception(WORKFLOW_GRAPH_INVALID, errors.get(0).getMessage());
@@ -511,7 +515,8 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
      * @param id 版本编号
      * @return 版本
      */
-    private AiWorkflowVersionDO validateWorkflowVersionExists(Long id) {
+    @VisibleForTesting
+    AiWorkflowVersionDO validateWorkflowVersionExists(Long id) {
         AiWorkflowVersionDO version = id != null ? workflowVersionMapper.selectById(id) : null;
         if (version == null) {
             throw exception(WORKFLOW_VERSION_NOT_EXISTS);

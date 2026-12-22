@@ -15,10 +15,10 @@ public class FmsVoucherTemplateRespVO {
     @Schema(description = "账套编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long accountSetId;
 
-    @Schema(description = "模板名称", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "模板名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "办公用品采购")
     private String name;
 
-    @Schema(description = "分类编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long categoryId;
 
     @Schema(description = "分类名称", requiredMode = Schema.RequiredMode.REQUIRED)

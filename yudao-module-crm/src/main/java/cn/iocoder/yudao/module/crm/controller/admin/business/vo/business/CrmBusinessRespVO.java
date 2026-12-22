@@ -80,7 +80,7 @@ public class CrmBusinessRespVO {
     @ExcelProperty("产品总金额")
     private BigDecimal totalProductPrice;
 
-    @Schema(description = "整单折扣")
+    @Schema(description = "整单折扣", example = "55.00")
     @ExcelProperty("整单折扣")
     private BigDecimal discountPercent;
 

@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyManageTypeEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -125,7 +126,8 @@ public class OaSupplyIssueServiceImpl implements OaSupplyIssueService {
      * @param id 明细编号
      * @return 领用明细
      */
-    private OaSupplyApplyItemDO validateSupplyApplyItemExists(Long id) {
+    @VisibleForTesting
+    OaSupplyApplyItemDO validateSupplyApplyItemExists(Long id) {
         OaSupplyApplyItemDO item = supplyApplyItemMapper.selectById(id);
         if (item == null) {
             throw exception(SUPPLY_ISSUE_NOT_EXISTS);

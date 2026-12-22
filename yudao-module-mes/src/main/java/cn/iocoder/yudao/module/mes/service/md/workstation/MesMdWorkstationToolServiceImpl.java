@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.md.workstation.MesMdWorkstatio
 import cn.iocoder.yudao.module.mes.dal.mysql.md.workstation.MesMdWorkstationToolMapper;
 import cn.iocoder.yudao.module.mes.service.tm.tool.MesTmToolTypeService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -56,7 +57,8 @@ public class MesMdWorkstationToolServiceImpl implements MesMdWorkstationToolServ
     /**
      * 校验工装夹具资源的保存数据：工具类型存在，且同一工作站下工具类型不重复
      */
-    private void validateWorkstationToolSaveData(Long id, MesMdWorkstationToolSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateWorkstationToolSaveData(Long id, MesMdWorkstationToolSaveReqVO reqVO) {
         // 校验工具类型是否存在
         toolTypeService.validateToolTypeExists(reqVO.getToolTypeId());
         // 校验同一工作站下工具类型不重复（排除自身）
@@ -79,7 +81,8 @@ public class MesMdWorkstationToolServiceImpl implements MesMdWorkstationToolServ
     /**
      * 校验工装夹具资源存在
      */
-    private void validateWorkstationToolExists(Long id) {
+    @VisibleForTesting
+    void validateWorkstationToolExists(Long id) {
         if (workstationToolMapper.selectById(id) == null) {
             throw exception(MD_WORKSTATION_TOOL_NOT_EXISTS);
         }

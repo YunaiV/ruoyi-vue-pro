@@ -17,6 +17,7 @@ public class OAuth2OpenAuthorizeInfoRespVO {
     /**
      * 客户端
      */
+    @Schema(description = "客户端")
     private Client client;
 
     @Schema(description = "scope 的选中信息,使用 List 保证有序性，Key 是 scope，Value 为是否选中", requiredMode = Schema.RequiredMode.REQUIRED)

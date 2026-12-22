@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.crm.enums.performance.CrmPerformanceConfigObjectT
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -95,7 +96,8 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
      * @param id 编号
      * @return 业绩目标配置
      */
-    private CrmPerformanceConfigDO validatePerformanceConfigExists(Long id) {
+    @VisibleForTesting
+    CrmPerformanceConfigDO validatePerformanceConfigExists(Long id) {
         CrmPerformanceConfigDO performanceConfig = performanceConfigMapper.selectById(id);
         if (performanceConfig == null) {
             throw exception(PERFORMANCE_CONFIG_NOT_EXISTS);
@@ -109,7 +111,8 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
      * @param id    编号；新增时为空
      * @param reqVO 新增/修改请求 VO
      */
-    private void validatePerformanceConfigUnique(Long id, CrmPerformanceConfigSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validatePerformanceConfigUnique(Long id, CrmPerformanceConfigSaveReqVO reqVO) {
         CrmPerformanceConfigDO performanceConfig = performanceConfigMapper.selectByObjectIdAndObjectTypeAndYearAndBizType(
                 reqVO.getObjectId(), reqVO.getObjectType(), reqVO.getYear(), reqVO.getBizType());
         if (performanceConfig == null || ObjUtil.equals(performanceConfig.getId(), id)) {
@@ -124,7 +127,8 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
      * @param objectType 目标对象类型
      * @param objectId   目标对象编号
      */
-    private void validatePerformanceConfigObject(Integer objectType, Long objectId) {
+    @VisibleForTesting
+    void validatePerformanceConfigObject(Integer objectType, Long objectId) {
         // 情况一：部门
         if (ObjUtil.equals(objectType, CrmPerformanceConfigObjectTypeEnum.DEPT.getObjectType())) {
             deptApi.validateDeptList(singleton(objectId));

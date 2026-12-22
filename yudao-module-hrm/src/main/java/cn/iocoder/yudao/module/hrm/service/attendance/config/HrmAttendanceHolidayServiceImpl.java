@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.holiday.HrmAtt
 import cn.iocoder.yudao.module.hrm.dal.dataobject.attendance.config.HrmAttendanceHolidayDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.attendance.config.HrmAttendanceHolidayMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -96,13 +97,15 @@ public class HrmAttendanceHolidayServiceImpl implements HrmAttendanceHolidayServ
         return attendanceHolidayMapper.selectPage(pageReqVO);
     }
 
-    private void validateAttendanceHolidayExists(Long id) {
+    @VisibleForTesting
+    void validateAttendanceHolidayExists(Long id) {
         if (attendanceHolidayMapper.selectById(id) == null) {
             throw exception(ATTENDANCE_HOLIDAY_NOT_EXISTS);
         }
     }
 
-    private void validateAttendanceHolidayDateUnique(Long id, LocalDateTime date) {
+    @VisibleForTesting
+    void validateAttendanceHolidayDateUnique(Long id, LocalDateTime date) {
         HrmAttendanceHolidayDO holiday = attendanceHolidayMapper.selectByDate(date);
         if (holiday != null && ObjUtil.notEqual(holiday.getId(), id)) {
             throw exception(ATTENDANCE_HOLIDAY_DATE_DUPLICATE);

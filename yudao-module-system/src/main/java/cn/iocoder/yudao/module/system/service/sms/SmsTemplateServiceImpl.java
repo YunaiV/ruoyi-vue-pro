@@ -112,7 +112,8 @@ public class SmsTemplateServiceImpl implements SmsTemplateService {
      *
      * @param id 短信模板编号
      */
-    private void validateSmsTemplateExists(Long id) {
+    @VisibleForTesting
+    void validateSmsTemplateExists(Long id) {
         if (smsTemplateMapper.selectById(id) == null) {
             throw exception(SMS_TEMPLATE_NOT_EXISTS);
         }

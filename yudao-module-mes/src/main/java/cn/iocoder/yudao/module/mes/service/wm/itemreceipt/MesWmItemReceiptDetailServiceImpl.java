@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaServic
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -87,7 +88,8 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
      *
      * 入库单可编辑；行属于该入库单且物料一致；批次管理的物料必须有批次；仓库、库区、库位关系正确；库位混放规则通过
      */
-    private void validateItemReceiptDetailSaveData(MesWmItemReceiptDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateItemReceiptDetailSaveData(MesWmItemReceiptDetailSaveReqVO reqVO) {
         // 校验父单据存在且为可编辑状态
         itemReceiptService.validateItemReceiptEditable(reqVO.getReceiptId());
         // 上架明细沿用入库单行的物料和批次，避免客户端漏传或传错批次。
@@ -152,7 +154,8 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
     /**
      * 校验采购入库明细存在
      */
-    private MesWmItemReceiptDetailDO validateItemReceiptDetailExists(Long id) {
+    @VisibleForTesting
+    MesWmItemReceiptDetailDO validateItemReceiptDetailExists(Long id) {
         MesWmItemReceiptDetailDO detail = itemReceiptDetailMapper.selectById(id);
         if (detail == null) {
             throw exception(WM_ITEM_RECEIPT_DETAIL_NOT_EXISTS);
@@ -165,7 +168,8 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
      *
      * @param lineId 行编号
      */
-    private void validateDetailQuantityNotExceed(Long lineId) {
+    @VisibleForTesting
+    void validateDetailQuantityNotExceed(Long lineId) {
         MesWmItemReceiptLineDO line = itemReceiptLineService.getItemReceiptLine(lineId);
         if (line == null || line.getReceivedQuantity() == null) {
             return;

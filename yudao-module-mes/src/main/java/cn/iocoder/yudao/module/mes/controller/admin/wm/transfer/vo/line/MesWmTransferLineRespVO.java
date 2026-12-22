@@ -26,7 +26,7 @@ public class MesWmTransferLineRespVO {
     private String itemName;
     @Schema(description = "规格型号")
     private String specification;
-    @Schema(description = "单位名称")
+    @Schema(description = "单位名称", example = "个")
     private String unitMeasureName;
 
     @Schema(description = "转移数量", example = "100")

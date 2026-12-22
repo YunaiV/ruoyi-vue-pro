@@ -28,10 +28,10 @@ public class AiToolRespVO {
     @Schema(description = "工具类型，参见 AiScriptTypeEnum 枚举", example = "3")
     private Integer type;
 
-    @Schema(description = "入参 JSON Schema")
+    @Schema(description = "入参 JSON Schema", example = "{\"type\":\"object\",\"properties\":{\"orderNo\":{\"type\":\"string\"}}}")
     private String inputSchema;
 
-    @Schema(description = "出参 JSON Schema")
+    @Schema(description = "出参 JSON Schema", example = "{\"type\":\"object\"}")
     private String outputSchema;
 
     @Schema(description = "Spring Bean 名称", example = "weatherQueryToolCallback")

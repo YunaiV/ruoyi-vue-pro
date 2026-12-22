@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import jakarta.annotation.Resource;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiTextToSpeechModel;
@@ -173,6 +174,7 @@ public class AiModelServiceImpl implements AiModelService {
      *
      * 会话按「上下文窗口 - 本轮的输出预留」计算每轮的输入预算，按输出上限约束单条回复；导入远程模型时共用
      */
+    @VisibleForTesting
     static void validateChatTokenLimit(AiModelDO model) {
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
             return;
@@ -189,7 +191,8 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 校验模型的平台与所属供应商的平台一致：运行时客户端按供应商平台创建，参数按模型平台构建，不一致会请求错误的平台
      */
-    private static void validatePlatformMatchProvider(AiPlatformEnum platform, AiModelProviderDO provider) {
+    @VisibleForTesting
+    static void validatePlatformMatchProvider(AiPlatformEnum platform, AiModelProviderDO provider) {
         if (ObjUtil.notEqual(platform.getPlatform(), provider.getPlatform())) {
             throw exception(MODEL_PLATFORM_NOT_MATCH_PROVIDER, platform.getPlatform(), provider.getPlatform());
         }
@@ -247,7 +250,8 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 校验模型存在
      */
-    private AiModelDO validateModelExists(Long id) {
+    @VisibleForTesting
+    AiModelDO validateModelExists(Long id) {
         AiModelDO model = modelMapper.selectById(id);
         if (model == null) {
             throw exception(MODEL_NOT_EXISTS);
@@ -298,7 +302,8 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 校验模型可用，并一并返回其供应商：同一调用链只查询一次模型、一次供应商
      */
-    private ModelWithProvider validateModelWithProvider(Long id) {
+    @VisibleForTesting
+    ModelWithProvider validateModelWithProvider(Long id) {
         AiModelDO model = validateModelExists(id);
         if (CommonStatusEnum.isDisable(model.getStatus())) {
             throw exception(MODEL_DISABLE);
@@ -499,7 +504,8 @@ public class AiModelServiceImpl implements AiModelService {
      *
      * 客户端按模型供应商的平台创建，而绘图参数按模型的平台构建，两者不一致时会请求错误的平台
      */
-    private static AiPlatformEnum validateImagePlatform(AiModelDO model, AiModelProviderDO provider) {
+    @VisibleForTesting
+    static AiPlatformEnum validateImagePlatform(AiModelDO model, AiModelProviderDO provider) {
         if (ObjUtil.notEqual(model.getPlatform(), provider.getPlatform())) {
             throw exception(IMAGE_MODEL_PLATFORM_MISMATCH, model.getPlatform(), provider.getPlatform());
         }

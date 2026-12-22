@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.pms.dal.mysql.pm.project.PmsProjectGroupMapper;
 import cn.iocoder.yudao.module.pms.dal.mysql.pm.project.PmsProjectGroupRelationMapper;
 import cn.iocoder.yudao.module.pms.enums.pm.project.PmsProjectGroupTypeEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -254,7 +255,8 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
      * @param userId 后台用户编号
      * @return 项目分组
      */
-    private PmsProjectGroupDO validateProjectGroupExists(Long id, Long userId) {
+    @VisibleForTesting
+    PmsProjectGroupDO validateProjectGroupExists(Long id, Long userId) {
         PmsProjectGroupDO group = projectGroupMapper.selectByIdAndUserId(id, userId);
         if (group == null) {
             throw exception(PROJECT_GROUP_NOT_EXISTS);
@@ -269,7 +271,8 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
      * @param name 分组名称
      * @param excludeId 排除的项目分组编号
      */
-    private void validateProjectGroupNameUnique(Long userId, String name, Long excludeId) {
+    @VisibleForTesting
+    void validateProjectGroupNameUnique(Long userId, String name, Long excludeId) {
         PmsProjectGroupDO group = projectGroupMapper.selectByUserIdAndName(userId, name, excludeId);
         if (group != null) {
             throw exception(PROJECT_GROUP_NAME_DUPLICATE);

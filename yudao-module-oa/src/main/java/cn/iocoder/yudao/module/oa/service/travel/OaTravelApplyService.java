@@ -2,7 +2,9 @@ package cn.iocoder.yudao.module.oa.service.travel;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import jakarta.validation.Valid;
-import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.*;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.OaTravelApplyPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.OaTravelApplySaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.OaTravelApplySubmitReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.travel.OaTravelApplyDO;
 import java.time.LocalDateTime;
 import java.util.Collection;

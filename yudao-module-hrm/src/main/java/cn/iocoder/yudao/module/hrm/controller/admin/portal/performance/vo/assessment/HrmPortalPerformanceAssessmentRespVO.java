@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Data
 public class HrmPortalPerformanceAssessmentRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "绩效计划编号")
@@ -43,7 +43,7 @@ public class HrmPortalPerformanceAssessmentRespVO {
     @Schema(description = "结果审核意见")
     private String resultAuditReason;
 
-    @Schema(description = "申诉原因")
+    @Schema(description = "申诉原因", example = "实际完成结果与评分依据不一致")
     private String appealReason;
 
     @Schema(description = "申诉状态")

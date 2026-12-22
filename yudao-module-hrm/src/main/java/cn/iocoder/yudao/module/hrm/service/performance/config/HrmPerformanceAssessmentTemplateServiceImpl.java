@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.hrm.dal.mysql.performance.config.HrmPerformanceAs
 import cn.iocoder.yudao.module.hrm.enums.performance.plan.HrmPerformanceQuotaScoreTypeEnum;
 import cn.iocoder.yudao.module.hrm.util.HrmPerformanceUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -148,7 +149,8 @@ public class HrmPerformanceAssessmentTemplateServiceImpl implements HrmPerforman
         return template;
     }
 
-    private void validateAssessmentTemplateNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateAssessmentTemplateNameUnique(Long id, String name) {
         HrmPerformanceAssessmentTemplateDO template = assessmentTemplateMapper.selectByName(name);
         if (template != null && ObjectUtil.notEqual(template.getId(), id)) {
             throw exception(PERFORMANCE_ASSESSMENT_TEMPLATE_NAME_DUPLICATE);
