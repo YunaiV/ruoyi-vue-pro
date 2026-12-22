@@ -17,7 +17,7 @@ public class SunoApiTests {
     private final SunoApi sunoApi = new SunoApi("https://api.example.com", "sk-xxx");
 
     @Test // 灵感模式
-    @Disabled
+    @Disabled("需要可用的 New API 中转地址与密钥，手动执行")
     public void testSubmitMusic_inspiration() {
         // 准备参数
         SunoApi.MusicRequest request = new SunoApi.MusicRequest("一首关于夏日海边的轻快流行歌",
@@ -30,7 +30,7 @@ public class SunoApiTests {
     }
 
     @Test // 自定义模式
-    @Disabled
+    @Disabled("需要可用的 New API 中转地址与密钥，手动执行")
     public void testSubmitMusic_custom() {
         // 准备参数
         SunoApi.MusicRequest request = new SunoApi.MusicRequest(null,
@@ -44,7 +44,7 @@ public class SunoApiTests {
     }
 
     @Test // 续写
-    @Disabled
+    @Disabled("需要可用的 New API 中转地址与密钥，以及真实的任务和歌曲编号，手动执行")
     public void testSubmitMusic_extend() {
         // 准备参数
         SunoApi.MusicRequest request = new SunoApi.MusicRequest(null,
@@ -58,21 +58,21 @@ public class SunoApiTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要支持拼接接口的中转地址与密钥，以及真实的歌曲编号，手动执行")
     public void testSubmitConcat() {
         String taskId = sunoApi.submitConcat("clip-id");
         System.out.println(taskId);
     }
 
     @Test
-    @Disabled
+    @Disabled("需要支持上传接口的中转地址与密钥，以及中转可访问的音频地址，手动执行")
     public void testUploadAudioUrl() {
         String taskId = sunoApi.uploadAudioUrl("https://example.com/demo.mp3");
         System.out.println(taskId);
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 New API 中转地址与密钥，以及真实的任务编号，手动执行")
     public void testFetchTasks() {
         List<SunoApi.Task> tasks = sunoApi.fetchTasks(ImmutableList.of("task-id"));
         System.out.println(tasks);

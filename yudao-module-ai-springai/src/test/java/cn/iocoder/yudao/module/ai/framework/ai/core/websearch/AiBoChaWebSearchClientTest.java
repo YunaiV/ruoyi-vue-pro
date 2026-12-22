@@ -19,7 +19,7 @@ public class AiBoChaWebSearchClientTest {
             "sk-40500e52840f4d24b956d0b1d80d9abe");
 
     @Test
-    @Disabled
+    @Disabled("需要可用的博查 API 密钥并访问外网，手动执行")
     public void testSearch() {
         AiWebSearchRequest request = new AiWebSearchRequest()
                 .setQuery("阿里巴巴")
@@ -29,7 +29,7 @@ public class AiBoChaWebSearchClientTest {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的博查 API 密钥并访问外网，手动执行")
     public void testFetch() {
         AiWebFetchResponse response = webSearchClient.fetch("https://www.iocoder.cn");
         System.out.println(JsonUtils.toJsonPrettyString(response));

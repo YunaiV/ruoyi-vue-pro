@@ -78,7 +78,7 @@ public class AiSandboxConfigDO extends TenantBaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；新增默认关闭
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**

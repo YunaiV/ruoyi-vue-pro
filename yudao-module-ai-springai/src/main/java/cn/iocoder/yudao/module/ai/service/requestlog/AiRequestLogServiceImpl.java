@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -142,7 +143,7 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
     public void createRequestLogAsync(AiRequestLogCreateReqDTO createReqDTO) {
         // 结束时间在后台开始写入时记录，耗时可能包含线程池排队时间
         try {
-            createRequestLog(createReqDTO);
+            getSelf().createRequestLog(createReqDTO);
         } catch (Exception ex) {
             log.error("[createRequestLogAsync][requestId({}) 记录请求日志失败]", createReqDTO.getRequestId(), ex);
         }
@@ -324,6 +325,15 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
                 target.put(key, value instanceof Map ? new LinkedHashMap<>((Map<String, Object>) value) : value);
             }
         });
+    }
+
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
+    private AiRequestLogServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
     }
 
 }

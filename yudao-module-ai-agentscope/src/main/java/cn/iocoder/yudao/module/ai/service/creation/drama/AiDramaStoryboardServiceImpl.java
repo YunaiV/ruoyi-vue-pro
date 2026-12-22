@@ -284,8 +284,8 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
     }
 
     @Override
-    public void updateStoryboardList(List<AiDramaStoryboardDO> updateList) {
-        storyboardMapper.updateBatch(updateList);
+    public void updateStoryboardList(List<AiDramaStoryboardDO> storyboards) {
+        storyboardMapper.updateBatch(storyboards);
     }
 
     @Override

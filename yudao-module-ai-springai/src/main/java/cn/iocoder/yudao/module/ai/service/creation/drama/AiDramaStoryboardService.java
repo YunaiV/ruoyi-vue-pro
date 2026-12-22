@@ -133,9 +133,9 @@ public interface AiDramaStoryboardService {
     /**
      * 批量更新分镜：按各自的编号逐条更新，不增删；用于摄影规则、表演指导、关键帧规划的生成结果
      *
-     * @param updateList 更新的分镜，需要有编号
+     * @param storyboards 更新的分镜，需要有编号
      */
-    void updateStoryboardList(List<AiDramaStoryboardDO> updateList);
+    void updateStoryboardList(List<AiDramaStoryboardDO> storyboards);
 
     /**
      * 生成镜头视频：同步提交服务商，之后由 Job 查询结果

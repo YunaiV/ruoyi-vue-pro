@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.JdbcUtils;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgePageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgeSaveReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgeUpdateSearchConfigReqVO;
@@ -75,6 +76,7 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateKnowledgeMy(AiKnowledgeSaveReqVO updateReqVO, Long userId) {
         // 1. 校验：本人的库；配置合法
         AiKnowledgeDO oldKnowledge = validateKnowledgeOwned(updateReqVO.getId(), userId);
@@ -85,16 +87,19 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         knowledgeMapper.updateNullableFields(updateObj);
 
         // 3. 更换向量模型：重建所有向量（含全文索引）；检索模式切换到含全文：重建全文索引
+        // 特殊：事务提交后再触发，避免异步线程读到旧配置，或回滚后仍然重建
         boolean embeddingChanged = ObjUtil.notEqual(oldKnowledge.getEmbeddingModelId(), updateObj.getEmbeddingModelId());
         if (embeddingChanged) {
-            knowledgeIndexService.reindexKnowledgeChunkByKnowledgeIdAsync(updateObj.getId(), oldKnowledge.getEmbeddingModelId());
+            JdbcUtils.executeAfterCommit(() -> knowledgeIndexService.reindexKnowledgeChunkByKnowledgeIdAsync(
+                    updateObj.getId(), oldKnowledge.getEmbeddingModelId()));
         } else if (ObjUtil.notEqual(oldKnowledge.getRetrievalMode(), updateObj.getRetrievalMode())
                 && !AiKnowledgeRetrievalModeEnum.VECTOR.getValue().equals(updateObj.getRetrievalMode())) {
-            knowledgeIndexService.rebuildKnowledgeKeywordIndexAsync(updateObj.getId());
+            JdbcUtils.executeAfterCommit(() -> knowledgeIndexService.rebuildKnowledgeKeywordIndexAsync(updateObj.getId()));
         }
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateKnowledgeSearchConfigMy(AiKnowledgeUpdateSearchConfigReqVO reqVO, Long userId) {
         // 1.1 校验是本人的库
         AiKnowledgeDO knowledge = validateKnowledgeOwned(reqVO.getId(), userId);

@@ -673,10 +673,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyModal_actionThenModal() throws IOException {
-        // mock 数据
+        // 准备参数
         String maskUrl = startImageServer() + "/mask.png";
+        // mock 方法：来源图片存在；先执行 Inpaint 按钮，再用返回的任务编号提交蒙版
         when(imageMapper.selectById(IMAGE_ID)).thenReturn(buildSourceImage(USER_ID));
-        // mock 方法：先执行 Inpaint 按钮，再用返回的任务编号提交蒙版
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
         when(midjourneyApi.action(any(MidjourneyApi.ActionRequest.class))).thenReturn(
                 new MidjourneyApi.SubmitResponse("21", "窗口等待", null, "task-modal"));
@@ -738,9 +738,8 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_groupByApiKey() {
-        // mock 数据：两个 API 密钥，相同的任务编号
+        // mock 方法：两个 API 密钥，相同的任务编号；两个中转返回不同的结果
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-same"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-same"));
-        // mock 方法：两个中转返回不同的结果
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
         when(midjourneyApi.getTaskList(ImmutableSet.of("task-same"))).thenReturn(Collections.singletonList(
                 buildNotify("task-same", "IN_PROGRESS", "45%", null)));
@@ -762,9 +761,8 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_apiKeyFail() {
-        // mock 数据
-        mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-b"));
         // mock 方法：PROVIDER_ID 的中转不可用
+        mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-b"));
         AiModelProviderDO provider = new AiModelProviderDO().setId(PROVIDER_ID);
         when(modelProviderService.validateModelProvider(PROVIDER_ID)).thenReturn(provider);
         when(modelService.getMidjourneyApi(provider)).thenReturn(midjourneyApi);
@@ -805,7 +803,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_successTransfer() throws IOException {
-        // mock 数据
+        // mock 方法
         String imageUrl = startImageServer() + "/mj.png";
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-a"));
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);

@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * AI Agent DO
+ * AI Agent DO：Agent 的归属、模型参数、能力挂载与运行配置
  *
  * @author 芋道源码
  */

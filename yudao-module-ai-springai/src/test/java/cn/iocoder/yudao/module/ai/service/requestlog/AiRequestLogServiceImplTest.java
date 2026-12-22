@@ -22,6 +22,8 @@ import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -42,6 +44,24 @@ public class AiRequestLogServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private AiRequestLogMapper requestLogMapper;
+
+    @Resource
+    private PlatformTransactionManager transactionManager;
+
+    @Test
+    public void testCreateRequestLogAsync_outerTransactionRollback() {
+        // 准备参数
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-async-transaction")
+                .setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
+
+        // 调用：单测没有开启 @EnableAsync，在调用方线程执行；调用方事务最终回滚
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            requestLogService.createRequestLogAsync(createReqDTO);
+            status.setRollbackOnly();
+        });
+        // 断言：经代理调用 createRequestLog，日志在独立事务中提交，不随调用方回滚
+        assertNotNull(requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-async-transaction"));
+    }
 
     @Test
     public void testCreateRequestLog_agentAndSession() {
