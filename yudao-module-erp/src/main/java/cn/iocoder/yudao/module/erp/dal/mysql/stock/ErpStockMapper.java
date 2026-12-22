@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.erp.dal.mysql.stock;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.stock.ErpStockPageReqVO;
@@ -72,7 +72,7 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
         if (CollUtil.isEmpty(result)) {
             return BigDecimal.ZERO;
         }
-        return BigDecimal.valueOf(MapUtil.getDouble(result.get(0), "sum_count", 0D));
+        return MapUtils.getBigDecimal(result.get(0), "sum_count", BigDecimal.ZERO);
     }
 
 }

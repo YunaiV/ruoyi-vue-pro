@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentImportRespVO;
@@ -84,6 +85,9 @@ public class AjDocumentWordHandler implements AjDocumentHandler {
 
     @Resource
     private AjDataSetService dataSetService;
+
+    @Resource
+    private FileApi fileApi;
 
     @Resource
     private AjReportProperties properties;
@@ -245,9 +249,9 @@ public class AjDocumentWordHandler implements AjDocumentHandler {
     /**
      * 把填好数据的快照写成 docx，文件名为报表编码；插入的图片除嵌入的外，只读宿主文件服务登记过的文件（同 Excel 导出）
      */
-    private static AjDocumentExportRespBO export(Expanded expanded) {
+    private AjDocumentExportRespBO export(Expanded expanded) {
         try {
-            byte[] docx = AjWordDocxWriter.write(expanded.getSnapshot(), url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES));
+            byte[] docx = AjWordDocxWriter.write(expanded.getSnapshot(), url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES));
             return new AjDocumentExportRespBO(expanded.getReport().getCode() + ".docx", docx, ContentTypeEnum.DOCX.getType());
         } catch (ServiceException ex) {
             throw ex;
@@ -262,7 +266,7 @@ public class AjDocumentWordHandler implements AjDocumentHandler {
     private AjDocumentExportRespBO print(Expanded expanded) {
         try {
             String fontPath = properties.getExcel() != null ? properties.getExcel().getPdfFontPath() : null;
-            byte[] pdf = AjWordPdfWriter.write(expanded.getSnapshot(), url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES),
+            byte[] pdf = AjWordPdfWriter.write(expanded.getSnapshot(), url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES),
                     fontPath, fontFinder);
             return new AjDocumentExportRespBO(expanded.getReport().getCode() + ".pdf", pdf, ContentTypeEnum.PDF.getType());
         } catch (ServiceException ex) {

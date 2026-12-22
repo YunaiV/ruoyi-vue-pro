@@ -12,6 +12,7 @@ import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportViewScopeEnum;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetSaveReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.AjDocumentController;
@@ -218,6 +219,8 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
     private AjDataSetService dataSetService;
     @MockitoBean
     private DictDataApi dictDataApi;
+    @MockitoBean
+    private FileApi fileApi;
     @MockitoBean
     private SecurityFrameworkService securityFrameworkService;
     @MockitoBean
@@ -2742,6 +2745,8 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
             assertEquals(6, ((org.apache.poi.xssf.usermodel.XSSFPicture) shapes.get(0)).getClientAnchor().getRow1());
             assertEquals("张三", wb.getSheetAt(0).getRow(2).getCell(1).getStringCellValue());
         }
+        // 断言：外部地址只交给文件服务判断，大小上限为 Excel 内容上限
+        verify(fileApi).getFileContentByUrl("http://127.0.0.1:1/x.png", 16_777_215L);
 
         // 准备参数：使用系统字体导出 PDF
         AjPdfSystemFontFinder finder = requireSystemFont();
@@ -2841,6 +2846,8 @@ public class AjDocumentExcelTest extends BaseDbUnitTest {
         private AjDataSourceService dataSourceService;
         @MockitoBean
         private DictDataApi dictDataApi;
+        @MockitoBean
+        private FileApi fileApi;
 
         @BeforeEach
         public void setUp() throws SQLException {

@@ -85,11 +85,11 @@ public class ErpFinancePaymentServiceImplIntegrationTest extends BaseDbAndRedisU
 
     @Test
     public void testDeleteFinancePaymentList_success() {
-        // mock 数据：采购入库 100 在两张已审核的付款单里各有一笔付款，合计 30.5
+        // mock 数据：采购入库 100 在两张已审核的付款单里各有一笔付款，合计 90071992547409.930001，超出 double 能精确表示的位数
         ErpFinancePaymentDO approvePayment1 = insertPayment(ErpAuditStatus.APPROVE);
         ErpFinancePaymentDO approvePayment2 = insertPayment(ErpAuditStatus.APPROVE);
-        insertItem(approvePayment1.getId(), PURCHASE_IN, 100L, "10.5");
-        insertItem(approvePayment2.getId(), PURCHASE_IN, 100L, "20");
+        insertItem(approvePayment1.getId(), PURCHASE_IN, 100L, "90071992547400.93");
+        insertItem(approvePayment2.getId(), PURCHASE_IN, 100L, "9.000001");
         // mock 数据：业务类型不同、业务编号不同、已删除的付款项，不参与汇总
         insertItem(approvePayment1.getId(), PURCHASE_RETURN, 100L, "-5");
         insertItem(approvePayment1.getId(), PURCHASE_IN, 101L, "100");
@@ -106,11 +106,11 @@ public class ErpFinancePaymentServiceImplIntegrationTest extends BaseDbAndRedisU
         assertNull(financePaymentMapper.selectById(payment.getId()));
         assertNull(financePaymentItemMapper.selectById(purchaseInItem.getId()));
         assertNull(financePaymentItemMapper.selectById(purchaseReturnItem.getId()));
-        // 断言：采购入库 100 按剩下的付款项重新汇总
+        // 断言：采购入库 100 按剩下的付款项重新汇总，不丢失精度
         verify(purchaseInService).updatePurchaseInPaymentPrice(eq(100L),
-                argThat(price -> new BigDecimal("30.5").compareTo(price) == 0));
-        // 断言：采购退货 200 没有剩下的付款项，汇总结果是 0，不是空
-        verify(purchaseReturnService).updatePurchaseReturnRefundPrice(eq(200L), argThat(price -> price.signum() == 0));
+                argThat(price -> new BigDecimal("90071992547409.930001").compareTo(price) == 0));
+        // 断言：采购退货 200 没有剩下的付款项，SUM 为空时汇总结果是 ZERO
+        verify(purchaseReturnService).updatePurchaseReturnRefundPrice(200L, BigDecimal.ZERO);
     }
 
     private ErpFinancePaymentDO insertPayment(ErpAuditStatus status) {

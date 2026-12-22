@@ -31,7 +31,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardFitModeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -48,7 +47,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.AdditionalAnswers;
-import org.mockito.MockedStatic;
 import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -135,14 +133,8 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private PermissionApi permissionApi;
 
-    /**
-     * 图片下载：静态方法，按测试用例打桩
-     */
-    private MockedStatic<AjDashboardImageUtils> imageUtilsMock;
-
     @BeforeEach
     public void setUp() {
-        imageUtilsMock = mockStatic(AjDashboardImageUtils.class);
         // 原来隐含「后台不受限」的取数用例，需要显式有大屏设计权限；没有设计权限的用例自己改成 false
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_DESIGN)).thenReturn(true);
         // 登录取数必须带报表编码：取数用例默认用这张大屏报表（还没有保存过设计）
@@ -151,7 +143,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
     @AfterEach
     public void tearDown() {
-        imageUtilsMock.close();
         SecurityContextHolder.clearContext();
     }
 
@@ -1566,9 +1557,9 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 + "{\"type\":\"widget-image\",\"value\":{\"setup\":{\"imageAdress\":\"" + EVIL_URL + "\"}},\"options\":{}},"
                 + "{\"type\":\"widget-barchart\",\"value\":{\"setup\":{},\"data\":{\"dataType\":\"dynamicData\",\"setCode\":\"s1\"}},\"options\":{}}]}");
         save(object);
-        imageUtilsMock.when(() -> AjDashboardImageUtils.read(eq(BG_URL + "?sign=1"), anyLong())).thenReturn(PNG);
-        imageUtilsMock.when(() -> AjDashboardImageUtils.read(eq(WIDGET_URL), anyLong())).thenReturn(PNG);
-        // 其他地址（EVIL_URL）读取器不认，返回 null
+        when(fileApi.getFileContentByUrl(eq(BG_URL), anyLong())).thenReturn(PNG); // 背景图地址的查询串在读取前去掉
+        when(fileApi.getFileContentByUrl(eq(WIDGET_URL), anyLong())).thenReturn(PNG);
+        // 其他地址（EVIL_URL）文件服务没有登记，返回 null
     }
 
     private static Map<String, byte[]> readZip(byte[] zip) throws IOException {
@@ -1634,8 +1625,8 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 + "\"dataSetParams\":[{\"name\":\"p\",\"required\":false,\"validationScript\":\"x\",\"sort\":1}],"
                 + "\"dataSetTransforms\":[]}]", new String(entries.get(top + "/dataset.json"), "UTF-8"));
         verify(dataSetService).exportDataSetDefinitionList(new LinkedHashSet<>(Collections.singletonList("s1")));
-        // 导出的地址都经读取器判断；外部地址交给读取器判断后被跳过（读取器是唯一的读取入口，没有别的下载路径）
-        imageUtilsMock.verify(() -> AjDashboardImageUtils.read(eq(EVIL_URL), anyLong()));
+        // 导出的地址都经文件服务判断；外部地址交给文件服务判断后被跳过（文件服务是唯一的读取入口，没有别的下载路径）
+        verify(fileApi).getFileContentByUrl(eq(EVIL_URL), anyLong());
         // 下载次数加一
         assertEquals(1L, reportMapper.selectMetaByCode("scr").getDownloadCount());
     }
@@ -1697,7 +1688,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> dashboardService.exportDashboard("none", 3), AJ_DASHBOARD_EXPORT_TYPE_INVALID, 3);
         // 断言：没有读数据集和图片，下载次数没有增加
         verify(dataSetService, never()).exportDataSetDefinitionList(any());
-        imageUtilsMock.verify(() -> AjDashboardImageUtils.read(anyString(), anyLong()), never());
+        verify(fileApi, never()).getFileContentByUrl(anyString(), anyLong());
         assertEquals(0L, reportMapper.selectMetaByCode("scr").getDownloadCount());
     }
 
@@ -1716,7 +1707,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 AJ_DASHBOARD_EXPORT_PERMISSION_DENIED, AJ_DATA_SET_QUERY);
         // 断言：没有读数据集和图片，下载次数没有增加
         verify(dataSetService, never()).exportDataSetDefinitionList(any());
-        imageUtilsMock.verify(() -> AjDashboardImageUtils.read(anyString(), anyLong()), never());
+        verify(fileApi, never()).getFileContentByUrl(anyString(), anyLong());
         assertEquals(0L, reportMapper.selectMetaByCode("scr").getDownloadCount());
     }
 
@@ -1726,7 +1717,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         prepareDesignedDashboard("scr");
         // mock 方法
         // 读到的内容不是图片：跳过，保留原地址
-        imageUtilsMock.when(() -> AjDashboardImageUtils.read(eq(WIDGET_URL), anyLong())).thenReturn(utf8("<svg onload=alert(1)></svg>"));
+        when(fileApi.getFileContentByUrl(eq(WIDGET_URL), anyLong())).thenReturn(utf8("<svg onload=alert(1)></svg>"));
 
         // 调用
         Map<String, byte[]> entries = readZip(dashboardService.exportDashboard("scr", 0));
@@ -1752,7 +1743,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 + "\"widgets\":[" + widgets + "]}"));
         // mock 方法：每张图片都读到 20 MiB
         byte[] big = Arrays.copyOf(PNG, 20 * 1024 * 1024);
-        imageUtilsMock.when(() -> AjDashboardImageUtils.read(startsWith("http://files.test/big"), anyLong())).thenReturn(big);
+        when(fileApi.getFileContentByUrl(startsWith("http://files.test/big"), anyLong())).thenReturn(big);
         // 准备参数：记录导出前的临时目录
         Set<String> tmpDirsBefore = exportTmpDirs();
 
@@ -2122,7 +2113,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
                 + "{\"name\":\"image2\",\"value\":\"/ajreport/slider/default-2.svg\"}]}}]}");
         save(object);
         // mock 方法：图片读取
-        imageUtilsMock.when(() -> AjDashboardImageUtils.read(eq(WIDGET_URL), anyLong())).thenReturn(PNG);
+        when(fileApi.getFileContentByUrl(eq(WIDGET_URL), anyLong())).thenReturn(PNG);
 
         // 调用：导出
         byte[] zip = dashboardService.exportDashboard("sld", 0);

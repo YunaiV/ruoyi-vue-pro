@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.product.service.spu;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
@@ -18,6 +19,7 @@ import cn.iocoder.yudao.module.product.dal.mysql.spu.ProductSpuMapper;
 import cn.iocoder.yudao.module.product.enums.spu.ProductSpuStatusEnum;
 import cn.iocoder.yudao.module.product.service.brand.ProductBrandService;
 import cn.iocoder.yudao.module.product.service.category.ProductCategoryService;
+import cn.iocoder.yudao.module.product.service.history.ProductBrowseHistoryService;
 import cn.iocoder.yudao.module.product.service.sku.ProductSkuService;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Maps;
@@ -58,6 +60,8 @@ public class ProductSpuServiceImpl implements ProductSpuService {
     private ProductBrandService brandService;
     @Resource
     private ProductCategoryService categoryService;
+    @Resource
+    private ProductBrowseHistoryService productBrowseHistoryService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -162,6 +166,15 @@ public class ProductSpuServiceImpl implements ProductSpuService {
     @Override
     public void updateSpuBrowseCountIncr(Long id, int incrCount) {
         productSpuMapper.updateBrowseCountIncr(id, incrCount);
+    }
+
+    @Override
+    public void recordSpuBrowse(Long userId, Long id) {
+        // 1. 增加浏览量。通过代理对象调用，保证 @Async 生效
+        getSelf().updateSpuBrowseCountIncr(id, 1);
+
+        // 2. 保存浏览记录。未登录时，由 createBrowseHistory 忽略
+        productBrowseHistoryService.createBrowseHistory(userId, id);
     }
 
     @Override
@@ -289,6 +302,15 @@ public class ProductSpuServiceImpl implements ProductSpuService {
     @Override
     public Long getSpuCountByCategoryId(Long categoryId) {
         return productSpuMapper.selectCount(ProductSpuDO::getCategoryId, categoryId);
+    }
+
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
+    private ProductSpuServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
     }
 
 }

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.dal.mysql.finance;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.map.MapUtil;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptItemDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -38,7 +38,7 @@ public interface ErpFinanceReceiptItemMapper extends BaseMapperX<ErpFinanceRecei
         if (CollUtil.isEmpty(result)) {
             return BigDecimal.ZERO;
         }
-        return BigDecimal.valueOf(MapUtil.getDouble(result.get(0), "receipt_price_sum", 0D));
+        return MapUtils.getBigDecimal(result.get(0), "receipt_price_sum", BigDecimal.ZERO);
     }
 
 }

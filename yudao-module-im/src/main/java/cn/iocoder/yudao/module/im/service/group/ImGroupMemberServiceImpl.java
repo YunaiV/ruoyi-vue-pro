@@ -115,11 +115,13 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     }
 
     @Override
+    @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
     public ImGroupMemberDO addGroupMember(Long groupId, Long userId) {
         return addGroupMember(groupId, userId, ImGroupMemberRoleEnum.NORMAL.getRole(), null, null);
     }
 
     @Override
+    @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
     public ImGroupMemberDO addGroupMember(Long groupId, Long userId, Integer role) {
         return addGroupMember(groupId, userId, role, null, null);
     }
@@ -163,6 +165,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     }
 
     @Override
+    @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
     public void addGroupMemberList(Long groupId, Collection<Long> userIds) {
         addGroupMemberList(groupId, userIds, null, null);
     }

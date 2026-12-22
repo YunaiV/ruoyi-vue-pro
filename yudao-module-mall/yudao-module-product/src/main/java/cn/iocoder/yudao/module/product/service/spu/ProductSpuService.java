@@ -153,4 +153,12 @@ public interface ProductSpuService {
     @Async
     void updateSpuBrowseCountIncr(Long id, int incrCount);
 
+    /**
+     * 记录商品 SPU 浏览：增加浏览量，并保存用户的浏览记录
+     *
+     * @param userId 用户编号，未登录时为空，只增加浏览量
+     * @param id     商品 SPU 编号
+     */
+    void recordSpuBrowse(Long userId, Long id);
+
 }

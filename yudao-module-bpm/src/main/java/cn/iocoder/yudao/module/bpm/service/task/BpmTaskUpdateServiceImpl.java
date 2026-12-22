@@ -1984,7 +1984,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                 .processInstanceId(processInstanceId)
                 .activityId(taskDefineKey).list();
         activityInstances.forEach(activityInstance -> FlowableUtils.execute(activityInstance.getTenantId(),
-                () -> moveTaskToEnd(activityInstance.getCalledProcessInstanceId(), BpmReasonEnum.TIMEOUT_APPROVE.getReason())));
+                () -> getSelf().moveTaskToEnd(activityInstance.getCalledProcessInstanceId(), BpmReasonEnum.TIMEOUT_APPROVE.getReason())));
     }
 
     @Override

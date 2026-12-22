@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.util;
 
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 
@@ -23,17 +22,18 @@ public final class AjDashboardImageUtils {
     /**
      * 读取宿主文件服务里的图片
      *
+     * @param fileApi  宿主文件服务，由调用方注入后传入
      * @param url      大屏配置里引用的图片地址
      * @param maxBytes 文件大小上限
      * @return 文件内容；地址不属于宿主文件服务、文件不存在、超过大小上限或读取存储失败时返回 null，调用方保留原地址。
      *         查询文件记录失败时异常继续抛出
      */
-    public static byte[] read(String url, long maxBytes) {
+    public static byte[] read(FileApi fileApi, String url, long maxBytes) {
         String normalized = normalize(url);
         if (normalized == null) {
             return null;
         }
-        return SpringUtil.getBean(FileApi.class).getFileContentByUrl(normalized, maxBytes);
+        return fileApi.getFileContentByUrl(normalized, maxBytes);
     }
 
     /**

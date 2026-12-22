@@ -14,6 +14,7 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportViewScopeEnum;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportSaveReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.AjShareAccessController;
@@ -165,6 +166,8 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
     private AjDataSetService dataSetService;
     @MockitoBean
     private DictDataApi dictDataApi;
+    @MockitoBean
+    private FileApi fileApi;
     @MockitoBean
     private SecurityFrameworkService securityFrameworkService;
     @MockitoBean
@@ -1123,6 +1126,8 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         @MockitoBean
         private DictDataApi dictDataApi;
         @MockitoBean
+        private FileApi fileApi;
+        @MockitoBean
         private SecurityFrameworkService securityFrameworkService;
         @MockitoBean
         private AdminUserApi adminUserApi;
@@ -1265,6 +1270,8 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         private AjDataSetService dataSetService;
         @MockitoBean
         private DictDataApi dictDataApi;
+        @MockitoBean
+        private FileApi fileApi;
         @MockitoBean
         private AjDashboardService dashboardService;
         @MockitoBean

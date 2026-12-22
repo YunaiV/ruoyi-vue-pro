@@ -46,9 +46,9 @@ public class ErpStockServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetStockCount() {
-        // mock 数据：产品 1000 分布在两个仓库
-        insertStock(1000L, 1L, "3");
-        insertStock(1000L, 2L, "4.5");
+        // mock 数据：产品 1000 分布在两个仓库，合计的有效位数超过 double 的精度
+        insertStock(1000L, 1L, "123456789012345678.000001");
+        insertStock(1000L, 2L, "0.000002");
         // mock 数据：其它产品、已删除的库存，不计入
         insertStock(2000L, 1L, "100");
         ErpStockDO deletedStock = insertStock(1000L, 3L, "1000");
@@ -57,7 +57,7 @@ public class ErpStockServiceImplTest extends BaseDbUnitTest {
         // 调用
         BigDecimal count = stockService.getStockCount(1000L);
         // 断言
-        assertEquals(0, new BigDecimal("7.5").compareTo(count));
+        assertEquals(0, new BigDecimal("123456789012345678.000003").compareTo(count));
     }
 
     @Test

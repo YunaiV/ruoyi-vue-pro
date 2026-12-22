@@ -8,9 +8,11 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.plan.HrmPerformancePlanPageReqVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.performance.plan.HrmPerformancePlanDO;
+import cn.iocoder.yudao.module.hrm.enums.performance.plan.HrmPerformancePlanStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -52,6 +54,15 @@ public interface HrmPerformancePlanMapper extends BaseMapperX<HrmPerformancePlan
                 .set(HrmPerformancePlanDO::getStageType, stageType)
                 .set(HrmPerformancePlanDO::getOperationType, operationType)
                 .eq(HrmPerformancePlanDO::getId, id));
+    }
+
+    @SuppressWarnings("UnusedReturnValue")
+    default int updateTerminatedById(Long id, LocalDateTime terminateTime) {
+        return update(new HrmPerformancePlanDO().setStatus(HrmPerformancePlanStatusEnum.TERMINATED.getStatus())
+                        .setTerminateTime(terminateTime),
+                new LambdaUpdateWrapper<HrmPerformancePlanDO>()
+                        .set(HrmPerformancePlanDO::getOperationType, null)
+                        .eq(HrmPerformancePlanDO::getId, id));
     }
 
     static QueryWrapperX<HrmPerformancePlanDO> buildQueryWrapper(HrmPerformancePlanPageReqVO reqVO) {

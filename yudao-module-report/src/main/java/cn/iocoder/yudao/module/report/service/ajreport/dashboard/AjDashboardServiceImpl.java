@@ -691,7 +691,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             return address;
         }
         return exported.computeIfAbsent(address, key -> {
-            byte[] content = AjDashboardImageUtils.read(key, MAX_ENTRY_BYTES);
+            byte[] content = AjDashboardImageUtils.read(fileApi, key, MAX_ENTRY_BYTES);
             String ext = detectImageExt(content);
             if (ext == null || totalBytes.get() + content.length > MAX_TOTAL_BYTES) {
                 return key;

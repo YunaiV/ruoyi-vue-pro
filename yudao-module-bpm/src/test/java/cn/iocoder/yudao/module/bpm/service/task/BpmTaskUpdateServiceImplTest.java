@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.bpm.service.task;
 
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskApproveReqVO;
@@ -42,6 +43,8 @@ import org.flowable.bpmn.model.UserTask;
 import org.flowable.engine.HistoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
+import org.flowable.engine.runtime.ActivityInstance;
+import org.flowable.engine.runtime.ActivityInstanceQuery;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
 import org.flowable.task.api.TaskQuery;
@@ -63,6 +66,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.*;
@@ -112,7 +116,7 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
     private ProcessInstance processInstance;
 
     /**
-     * 自身代理对象，用于验证 getSelf() 发起的自动审批、自动拒绝、转办
+     * 自身代理对象，用于验证 getSelf() 发起的自动审批、自动拒绝、转办、结束超时子流程
      */
     @Mock
     private BpmTaskUpdateServiceImpl selfService;
@@ -737,6 +741,33 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
                 BpmUserTaskTimeoutHandlerTypeEnum.REMINDER.getType());
         // 断言
         verifyNoInteractions(messageService);
+    }
+
+    @Test
+    public void testProcessChildProcessTimeout_success() {
+        // 准备参数：子流程活动属于租户 2
+        ActivityInstance activityInstance = mock(ActivityInstance.class);
+        when(activityInstance.getTenantId()).thenReturn("2");
+        when(activityInstance.getCalledProcessInstanceId()).thenReturn("child-process-instance-1");
+        // mock 方法（子流程活动）
+        ActivityInstanceQuery activityInstanceQuery = mock(ActivityInstanceQuery.class);
+        when(runtimeService.createActivityInstanceQuery()).thenReturn(activityInstanceQuery);
+        when(activityInstanceQuery.processInstanceId("process-instance-1")).thenReturn(activityInstanceQuery);
+        when(activityInstanceQuery.activityId("child1")).thenReturn(activityInstanceQuery);
+        when(activityInstanceQuery.list()).thenReturn(List.of(activityInstance));
+        // mock 方法：记录结束子流程时的租户
+        AtomicReference<Long> tenantIdInCallback = new AtomicReference<>();
+        doAnswer(invocation -> {
+            tenantIdInCallback.set(TenantContextHolder.getTenantId());
+            return null;
+        }).when(selfService).moveTaskToEnd(anyString(), anyString());
+
+        // 调用
+        taskService.processChildProcessTimeout("process-instance-1", "child1");
+        // 断言：通过代理对象结束子流程，使 moveTaskToEnd 的 @DataPermission 生效
+        verify(selfService).moveTaskToEnd("child-process-instance-1", BpmReasonEnum.TIMEOUT_APPROVE.getReason());
+        // 断言：在子流程活动所属的租户下执行
+        assertEquals(2L, tenantIdInCallback.get());
     }
 
     private static TaskEntityImpl buildTaskEntity(String id, String parentTaskId) {

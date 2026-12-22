@@ -361,9 +361,7 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         HrmEmployeeDO operator = employeeService.getEmployeeByUserId(userId);
         performanceAssessmentService.terminatePerformanceAssessmentListByPlanId(
                 id, operator == null ? null : operator.getId());
-        performancePlanMapper.updateById(new HrmPerformancePlanDO().setId(id)
-                .setStatus(HrmPerformancePlanStatusEnum.TERMINATED.getStatus())
-                .setOperationType(null).setTerminateTime(LocalDateTime.now()));
+        performancePlanMapper.updateTerminatedById(id, LocalDateTime.now());
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("performancePlan", plan);

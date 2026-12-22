@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentImportRespVO;
@@ -78,6 +79,9 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
 
     @Resource
     private AjDataSetService dataSetService;
+
+    @Resource
+    private FileApi fileApi;
 
     @Resource
     private AjReportProperties properties;
@@ -269,7 +273,7 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
     private byte[] writePdf(AjReportDO report, JSONObject snapshot, boolean publicOutput) {
         try {
             String fontPath = properties.getExcel() != null ? properties.getExcel().getPdfFontPath() : null;
-            return AjPdfWriter.write(snapshot, url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES),
+            return AjPdfWriter.write(snapshot, url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES),
                     fontPath, fontFinder, publicOutput);
         } catch (ServiceException ex) {
             throw ex;

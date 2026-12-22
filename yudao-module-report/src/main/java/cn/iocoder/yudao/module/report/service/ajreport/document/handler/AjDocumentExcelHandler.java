@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentImportRespVO;
@@ -118,6 +119,8 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
 
     @Resource
     private DictDataApi dictDataApi;
+    @Resource
+    private FileApi fileApi;
 
     /**
      * 系统中文字体探测，可替换（测试用）
@@ -338,7 +341,7 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
             // 2. Word：工作簿同 PDF，另写入插入的图片（读取同 xlsx），再把第一个工作表写成表格，见类注释的差异 10
             if (exportType == AjExcelExportTypeEnum.WORD) {
                 try (XSSFWorkbook workbook = AjXlsExportUtil.buildDocxWorkbook(expanded.getSheets(),
-                        url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES))) {
+                        url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES))) {
                     return new AjDocumentExportRespBO(fileName + ".docx", AjXlsDocxWriter.write(workbook), ContentTypeEnum.DOCX.getType());
                 }
             }
@@ -365,7 +368,7 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
             return out.toByteArray();
         }
         // 2. 有公式、图片、图表、富文本的模板：在内存里建整本工作簿写出，延迟生成的单元格建到哪一行才生成
-        return AjXlsExportUtil.toXlsxBytes(expanded.getSheets(), url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES));
+        return AjXlsExportUtil.toXlsxBytes(expanded.getSheets(), url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES));
     }
 
     /**

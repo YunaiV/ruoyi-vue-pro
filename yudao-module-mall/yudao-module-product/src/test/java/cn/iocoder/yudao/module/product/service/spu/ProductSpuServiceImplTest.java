@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.product.service.spu;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -14,6 +15,7 @@ import cn.iocoder.yudao.module.product.dal.mysql.spu.ProductSpuMapper;
 import cn.iocoder.yudao.module.product.enums.spu.ProductSpuStatusEnum;
 import cn.iocoder.yudao.module.product.service.brand.ProductBrandServiceImpl;
 import cn.iocoder.yudao.module.product.service.category.ProductCategoryServiceImpl;
+import cn.iocoder.yudao.module.product.service.history.ProductBrowseHistoryService;
 import cn.iocoder.yudao.module.product.service.property.ProductPropertyService;
 import cn.iocoder.yudao.module.product.service.property.ProductPropertyValueService;
 import cn.iocoder.yudao.module.product.service.sku.ProductSkuServiceImpl;
@@ -24,6 +26,8 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -77,6 +81,8 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
     private ProductCategoryServiceImpl categoryService;
     @MockitoBean
     private ProductBrandServiceImpl brandService;
+    @MockitoBean
+    private ProductBrowseHistoryService productBrowseHistoryService;
     @MockitoBean
     private ProductPropertyService productPropertyService;
     @MockitoBean
@@ -362,6 +368,56 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(productSpuService.getSpu(1L).getStock(), 30);
         assertEquals(productSpuService.getSpu(2L).getStock(), 10);
+    }
+
+    @Test
+    public void testRecordSpuBrowse_anonymous() {
+        // mock 数据
+        productSpuMapper.insert(randomSpuDO(o -> o.setId(1L).setBrowseCount(10)));
+
+        // 调用
+        productSpuService.recordSpuBrowse(null, 1L);
+        // 断言：未登录也增加浏览量
+        assertEquals(11, productSpuMapper.selectById(1L).getBrowseCount());
+        // 断言：用户编号按空值传递，由浏览记录 Service 忽略
+        verify(productBrowseHistoryService).createBrowseHistory(isNull(), eq(1L));
+    }
+
+    @Test
+    public void testRecordSpuBrowse_login() {
+        // 准备参数
+        Long userId = generateId();
+        // mock 数据
+        productSpuMapper.insert(randomSpuDO(o -> o.setId(1L).setBrowseCount(10)));
+        productSpuMapper.insert(randomSpuDO(o -> o.setId(2L).setBrowseCount(20)));
+
+        // 调用
+        productSpuService.recordSpuBrowse(userId, 1L);
+        // 断言：只增加当前商品的浏览量
+        assertEquals(11, productSpuMapper.selectById(1L).getBrowseCount());
+        assertEquals(20, productSpuMapper.selectById(2L).getBrowseCount());
+        // 断言：保存浏览记录
+        verify(productBrowseHistoryService).createBrowseHistory(eq(userId), eq(1L));
+    }
+
+    @Test
+    public void testRecordSpuBrowse_selfProxyAndOrder() {
+        // 准备参数
+        Long userId = generateId();
+        Long spuId = generateId();
+        ProductSpuServiceImpl self = mock(ProductSpuServiceImpl.class);
+
+        try (MockedStatic<SpringUtil> springUtilMock = mockStatic(SpringUtil.class)) {
+            // mock 方法（自身的代理对象）
+            springUtilMock.when(() -> SpringUtil.getBean(ProductSpuServiceImpl.class)).thenReturn(self);
+
+            // 调用
+            productSpuService.recordSpuBrowse(userId, spuId);
+        }
+        // 断言：先通过代理对象增加浏览量，再保存浏览记录
+        InOrder inOrder = inOrder(self, productBrowseHistoryService);
+        inOrder.verify(self).updateSpuBrowseCountIncr(eq(spuId), eq(1));
+        inOrder.verify(productBrowseHistoryService).createBrowseHistory(eq(userId), eq(spuId));
     }
 
     /**

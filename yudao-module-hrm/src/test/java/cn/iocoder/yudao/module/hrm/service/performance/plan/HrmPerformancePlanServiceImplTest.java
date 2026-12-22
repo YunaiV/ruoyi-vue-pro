@@ -463,6 +463,8 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待终止计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
+        plan.setStageType(HrmPerformanceStageTypeEnum.EXECUTING.getType())
+                .setOperationType(HrmPerformancePlanOperationTypeEnum.START_SCORING.getType());
         planMapper.insert(plan);
 
         // 调用
@@ -470,6 +472,7 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(HrmPerformancePlanStatusEnum.TERMINATED.getStatus(), updatedPlan.getStatus());
+        assertEquals(HrmPerformanceStageTypeEnum.EXECUTING.getType(), updatedPlan.getStageType());
         assertNull(updatedPlan.getOperationType());
         assertNotNull(updatedPlan.getTerminateTime());
         verify(assessmentService).terminatePerformanceAssessmentListByPlanId(plan.getId(), null);
