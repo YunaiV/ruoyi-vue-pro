@@ -1333,10 +1333,11 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportDashboard_closedReportWithoutDesignPermission_notExists() {
-        // mock 数据：已设计的大屏，随后关闭；用户没有大屏设计权限
+        // mock 数据：已设计的大屏，随后关闭
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
         save(sampleObject("scr"));
         reportMapper.updateById(new AjReportDO().setId(report.getId()).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // mock 方法：用户没有大屏设计权限
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_DESIGN)).thenReturn(false);
 
         // 调用，并断言异常：登录导出同详情，关闭的大屏按不存在；不计下载次数
@@ -1425,6 +1426,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     public void testGetChartData_withDesignPermission_anyDataSet() {
         // mock 数据：从未保存设计的大屏（没有数据集登记），有设计权限（setUp）
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
+        // mock 方法：数据集取数时记下是否仅限声明的参数
         List<Boolean> declaredOnly = new ArrayList<>();
         when(dataSetService.getDataSetDataPage(eq("any_set"), any())).thenAnswer(invocation -> {
             declaredOnly.add(AjShareSecurityUtils.isDeclaredParamsOnly());
@@ -1434,6 +1436,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
             declaredOnly.add(AjShareSecurityUtils.isDeclaredParamsOnly());
             return new PageResult<>(Arrays.asList(row("v", 1)), 1L);
         });
+        // 准备参数
         AjDashboardGetDataReqVO list = chartReqOf("scr", "widget-barchart", "any_set");
         list.setContextData(Collections.<String, Object>singletonMap("undeclared", 1));
         AjDashboardGetDataReqVO page = chartReqOf("scr", "widget-table", "any_set");
@@ -1460,10 +1463,12 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetChartData_withoutDesignPermission() {
-        // mock 数据：保存大屏（登记 s1），没有设计权限
+        // mock 方法：没有设计权限
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_DESIGN)).thenReturn(false);
+        // mock 数据：保存大屏（登记 s1）
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
         save(sampleObject("scr"));
+        // mock 方法：数据集取数
         List<String> flags = new ArrayList<>(); // 取数时：仅限声明的参数，是否匿名分享
         when(dataSetService.getDataSetDataPage(eq("s1"), any())).thenAnswer(invocation -> {
             flags.add(AjShareSecurityUtils.isDeclaredParamsOnly() + "," + AjShareSecurityUtils.isShareExecution());
@@ -1521,8 +1526,10 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         save(sampleObject("scr"));
         reportMapper.updateById(new AjReportDO().setId(report.getId()).setViewScope(AjReportViewScopeEnum.ASSIGN.getScope())
                 .setViewUserIds(Arrays.asList(100L)));
+        // mock 方法：数据集返回一行
         mockData("s1", row("v", 1));
         when(dataSetService.getDataSetDataPageWithTotal(eq("s1"), any())).thenReturn(new PageResult<>(Arrays.asList(row("v", 1)), 1L));
+        // 准备参数
         AjDashboardGetDataReqVO list = chartReqOf("scr", "widget-barchart", "s1");
         AjDashboardGetDataReqVO page = chartReqOf("scr", "widget-table", "s1");
 
@@ -1980,11 +1987,13 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testImportDashboard_dataSetImportFailed_noImageUploaded() {
-        // mock 数据：带图片和数据集定义的完整包，登记目标报表
+        // mock 数据：已设计的大屏，登记目标报表
         prepareDesignedDashboard("scr");
         insertReport(reportMapper, "copy", SCREEN);
+        // mock 方法：导出时带数据集定义，有数据集查询权限
         when(dataSetService.exportDataSetDefinitionList(any())).thenReturn(Collections.singletonList(sampleDefinition()));
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_QUERY)).thenReturn(true);
+        // 准备参数：带图片和数据集定义的完整包
         byte[] zip = dashboardService.exportDashboard("scr", 2);
         // mock 方法：权限通过；导入数据集定义时，引用的数据源在当前租户不存在
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)).thenReturn(true);

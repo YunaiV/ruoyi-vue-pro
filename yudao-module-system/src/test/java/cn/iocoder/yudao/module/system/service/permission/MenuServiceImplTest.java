@@ -79,6 +79,7 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
             o.setParentId(parentId);
             o.setName("testSonName");
             o.setType(MenuTypeEnum.MENU.getType());
+            o.setStatus(CommonStatusEnum.DISABLE.getStatus());
         }).setId(null); // 防止 id 被赋值
 
         // 调用
@@ -99,6 +100,7 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
             o.setName("testSonName"); // 修改名字
             o.setParentId(sonMenuDO.getParentId());
             o.setType(MenuTypeEnum.MENU.getType());
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
 
         // 调用

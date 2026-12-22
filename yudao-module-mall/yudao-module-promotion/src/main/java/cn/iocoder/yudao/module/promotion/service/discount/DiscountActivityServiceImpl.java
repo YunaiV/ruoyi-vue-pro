@@ -179,6 +179,7 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void closeDiscountActivity(Long id) {
         // 校验存在
         DiscountActivityDO activity = validateDiscountActivityExists(id);
@@ -194,6 +195,7 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteDiscountActivity(Long id) {
         // 校验存在
         DiscountActivityDO activity = validateDiscountActivityExists(id);

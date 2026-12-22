@@ -28,8 +28,7 @@ public interface ImFacePackItemMapper extends BaseMapperX<ImFacePackItemDO> {
     }
 
     default Long selectCountByPackId(Long packId) {
-        return selectCount(new LambdaQueryWrapperX<ImFacePackItemDO>()
-                .eq(ImFacePackItemDO::getPackId, packId));
+        return selectCount(ImFacePackItemDO::getPackId, packId);
     }
 
     default Long selectCountByPackIds(Collection<Long> packIds) {

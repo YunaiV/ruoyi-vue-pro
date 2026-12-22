@@ -21,6 +21,7 @@ import jakarta.annotation.Resource;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
@@ -77,6 +78,7 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long createDemoOrder(Long userId, PayDemoOrderCreateReqVO createReqVO) {
         // 1.1 获得商品
         Object[] spu = spuNames.get(createReqVO.getSpuId());

@@ -13,9 +13,11 @@ import cn.iocoder.yudao.module.crm.dal.mysql.permission.CrmPermissionMapper;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.common.CrmSceneTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.permission.CrmPermissionLevelEnum;
+import cn.iocoder.yudao.module.crm.util.CrmPermissionUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
+import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -156,6 +158,30 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         PageResult<CrmCustomerDO> pageResult = customerMapper.selectPage(reqVO, LOGIN_USER_ID);
         // 断言：没有下属时，不返回任何结果
         assertEquals(0, pageResult.getTotal());
+    }
+
+    /**
+     * 现有 Service 查询都使用默认主表别名，无法覆盖自定义别名，所以直接构造连表查询验证
+     */
+    @Test
+    public void testSelectJoinList_customAlias() {
+        // mock 数据：我负责的客户（同时有只读权限）；别人负责、我是只读成员的客户；别人负责、我不在团队的客户
+        CrmCustomerDO ownCustomer = insertCustomer(LOGIN_USER_ID);
+        insertPermission(ownCustomer.getId(), LOGIN_USER_ID, CrmPermissionLevelEnum.READ);
+        CrmCustomerDO involvedCustomer = insertCustomer(OTHER_USER_ID);
+        insertPermission(involvedCustomer.getId(), LOGIN_USER_ID, CrmPermissionLevelEnum.READ);
+        insertCustomer(OTHER_USER_ID);
+        // 准备参数
+        MPJLambdaWrapper<CrmCustomerDO> query = new MPJLambdaWrapper<>(CrmCustomerDO.class, "customer");
+        query.selectAll(CrmCustomerDO.class);
+        CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
+                CrmCustomerDO::getId, LOGIN_USER_ID, CrmSceneTypeEnum.INVOLVED.getType());
+
+        // 调用
+        List<CrmCustomerDO> list = customerMapper.selectJoinList(CrmCustomerDO.class, query);
+        // 断言：负责人条件使用自定义别名，只返回我参与、但不是我负责的
+        assertEquals(1, list.size());
+        assertEquals(involvedCustomer.getId(), list.get(0).getId());
     }
 
     @Test

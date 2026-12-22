@@ -40,6 +40,8 @@ import java.util.stream.Stream;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -265,6 +267,25 @@ public class PayWalletRechargeServiceImplTest extends BaseMockitoUnitTest {
                 WALLET_RECHARGE_NOT_FOUND);
         // 断言
         assertNoRefundWalletRechargeSideEffect();
+    }
+
+    @Test
+    public void testRefundWalletRecharge_walletNotFound() {
+        // mock 方法：已支付、未退款的充值记录；钱包不存在
+        mockRefundableRecharge(true, null);
+        when(payWalletService.getWallet(WALLET_ID)).thenReturn(null);
+
+        // 调用，并断言异常
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> walletRechargeService.refundWalletRecharge(RECHARGE_ID, USER_IP));
+        // 断言：提示中带充值记录的钱包编号
+        assertEquals("用户钱包(" + WALLET_ID + ") 不存在", ex.getMessage());
+        // 断言：不冻结余额、不创建退款单、不回写充值记录
+        verify(walletRechargeMapper).selectOneForUpdate(any(SFunction.class), eq(RECHARGE_ID));
+        verifyNoMoreInteractions(walletRechargeMapper);
+        verify(payWalletService).getWallet(WALLET_ID);
+        verifyNoMoreInteractions(payWalletService);
+        verifyNoInteractions(payRefundApi);
     }
 
     @Test

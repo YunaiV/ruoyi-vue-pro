@@ -217,7 +217,7 @@ public class OaNoteServiceImpl implements OaNoteService {
 
         // 2.1 删除笔记接收人
         Collection<Long> noteIds = convertSet(notes, OaNoteDO::getId);
-        noteReceiverMapper.deleteByNoteIds(noteIds);
+        noteReceiverMapper.deleteListByNoteIds(noteIds);
         // 2.2 删除笔记
         noteMapper.deleteByIds(noteIds);
     }

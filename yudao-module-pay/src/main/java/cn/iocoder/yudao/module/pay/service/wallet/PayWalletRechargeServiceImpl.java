@@ -338,7 +338,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         }
         // 校验钱包余额是否足够
         PayWalletDO wallet = payWalletService.getWallet(walletRecharge.getWalletId());
-        Assert.notNull(wallet, "用户钱包({}) 不存在", wallet.getId());
+        Assert.notNull(wallet, "用户钱包({}) 不存在", walletRecharge.getWalletId());
         if (wallet.getBalance() < walletRecharge.getTotalPrice()) {
             throw exception(WALLET_RECHARGE_REFUND_BALANCE_NOT_ENOUGH);
         }

@@ -11,7 +11,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * banner DO
+ * 营销 Banner DO：商城首页、营销活动页展示的图片与跳转链接
  *
  * @author xia
  */

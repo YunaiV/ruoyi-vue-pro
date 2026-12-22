@@ -97,8 +97,8 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     }
 
     @VisibleForTesting
-    void validateNameUnique(List<MemberLevelDO> list, Long id, String name) {
-        for (MemberLevelDO levelDO : list) {
+    void validateNameUnique(List<MemberLevelDO> levels, Long id, String name) {
+        for (MemberLevelDO levelDO : levels) {
             if (ObjUtil.notEqual(levelDO.getName(), name)) {
                 continue;
             }
@@ -109,8 +109,8 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     }
 
     @VisibleForTesting
-    void validateLevelUnique(List<MemberLevelDO> list, Long id, Integer level) {
-        for (MemberLevelDO levelDO : list) {
+    void validateLevelUnique(List<MemberLevelDO> levels, Long id, Integer level) {
+        for (MemberLevelDO levelDO : levels) {
             if (ObjUtil.notEqual(levelDO.getLevel(), level)) {
                 continue;
             }
@@ -121,8 +121,8 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     }
 
     @VisibleForTesting
-    void validateExperienceOutRange(List<MemberLevelDO> list, Long id, Integer level, Integer experience) {
-        for (MemberLevelDO levelDO : list) {
+    void validateExperienceOutRange(List<MemberLevelDO> levels, Long id, Integer level, Integer experience) {
+        for (MemberLevelDO levelDO : levels) {
             if (ObjUtil.equals(levelDO.getId(), id)) {
                 continue;
             }

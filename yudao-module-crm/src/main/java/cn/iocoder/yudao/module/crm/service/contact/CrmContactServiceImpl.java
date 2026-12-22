@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.crm.service.contact;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.contact.vo.CrmContactBusinessReqVO;
@@ -220,7 +221,7 @@ public class CrmContactServiceImpl implements CrmContactService {
 
         // 2. 记录操作日志
         for (CrmContactDO contact : contacts) {
-            receiveContactLog(contact, ownerUserId);
+            getSelf().receiveContactLog(contact, ownerUserId);
         }
     }
 
@@ -325,6 +326,15 @@ public class CrmContactServiceImpl implements CrmContactService {
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CUSTOMER, bizId = "#customerId", level = CrmPermissionLevelEnum.READ)
     public List<CrmContactDO> getContactListByCustomerId(Long customerId) {
         return contactMapper.selectListByCustomerId(customerId);
+    }
+
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
+    private CrmContactServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
     }
 
 }

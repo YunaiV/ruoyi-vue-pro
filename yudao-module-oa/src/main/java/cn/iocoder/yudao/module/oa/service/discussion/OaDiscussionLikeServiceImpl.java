@@ -88,7 +88,7 @@ public class OaDiscussionLikeServiceImpl implements OaDiscussionLikeService {
         if (CollUtil.isEmpty(replyIds)) {
             return;
         }
-        discussionLikeMapper.deleteByReplyIds(replyIds);
+        discussionLikeMapper.deleteListByReplyIds(replyIds);
     }
 
     /**

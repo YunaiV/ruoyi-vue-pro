@@ -156,16 +156,16 @@ public class MenuServiceImpl implements MenuService {
     }
 
     @Override
-    public List<MenuDO> filterDisableMenus(List<MenuDO> menuList) {
-        if (CollUtil.isEmpty(menuList)){
+    public List<MenuDO> filterDisableMenus(List<MenuDO> menus) {
+        if (CollUtil.isEmpty(menus)){
             return Collections.emptyList();
         }
-        Map<Long, MenuDO> menuMap = convertMap(menuList, MenuDO::getId);
+        Map<Long, MenuDO> menuMap = convertMap(menus, MenuDO::getId);
 
         // 遍历 menu 菜单，查找不是禁用的菜单，添加到 enabledMenus 结果
         List<MenuDO> enabledMenus = new ArrayList<>();
         Set<Long> disabledMenuCache = new HashSet<>(); // 存下递归搜索过被禁用的菜单，防止重复的搜索
-        for (MenuDO menu : menuList) {
+        for (MenuDO menu : menus) {
             if (isMenuDisabled(menu, menuMap, disabledMenuCache)) {
                 continue;
             }

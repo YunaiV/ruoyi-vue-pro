@@ -29,7 +29,7 @@ public interface OaFileFavoriteMapper extends BaseMapperX<OaFileFavoriteDO> {
         return selectOne(OaFileFavoriteDO::getUserId, userId, OaFileFavoriteDO::getNodeId, nodeId);
     }
 
-    default void deleteByNodeIds(Collection<Long> nodeIds) {
+    default void deleteListByNodeIds(Collection<Long> nodeIds) {
         delete(new LambdaQueryWrapperX<OaFileFavoriteDO>().in(OaFileFavoriteDO::getNodeId, nodeIds));
     }
 

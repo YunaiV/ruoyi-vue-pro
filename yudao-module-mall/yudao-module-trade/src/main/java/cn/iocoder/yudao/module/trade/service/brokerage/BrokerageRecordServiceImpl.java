@@ -85,12 +85,12 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void addBrokerage(Long userId, Long brokerageUserId, BrokerageRecordBizTypeEnum bizType,
-                             List<BrokerageAddReqBO> list) {
+                             List<BrokerageAddReqBO> addReqBOs) {
         TradeConfigDO memberConfig = tradeConfigService.getTradeConfig();
         // 0 未启用分销功能
         if (memberConfig == null || !BooleanUtil.isTrue(memberConfig.getBrokerageEnabled())) {
             log.error("[addBrokerage][增加佣金失败：brokerageEnabled 未配置，userId({}) brokerageUserId({}) bizType({}) list({})]",
-                    userId, brokerageUserId, bizType, list);
+                    userId, brokerageUserId, bizType, addReqBOs);
             return;
         }
 
@@ -100,7 +100,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
             return;
         }
         // 1.2 计算一级分佣
-        addBrokerage(firstUser, list, memberConfig.getBrokerageFrozenDays(), memberConfig.getBrokerageFirstPercent(),
+        addBrokerage(firstUser, addReqBOs, memberConfig.getBrokerageFrozenDays(), memberConfig.getBrokerageFirstPercent(),
                 bizType, 1);
 
         // 2.1 获得二级推广员
@@ -112,7 +112,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
             return;
         }
         // 2.2 计算二级分佣
-        addBrokerage(secondUser, list, memberConfig.getBrokerageFrozenDays(), memberConfig.getBrokerageSecondPercent(),
+        addBrokerage(secondUser, addReqBOs, memberConfig.getBrokerageFrozenDays(), memberConfig.getBrokerageSecondPercent(),
                 bizType, 2);
     }
 

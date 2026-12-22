@@ -359,7 +359,7 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
     public void testUpdateSpuStock() {
         // 准备参数
         Map<Long, Integer> stockIncrCounts = MapUtil.builder(1L, 10).put(2L, -20).build();
-        // mock 方法（数据）
+        // mock 数据
         productSpuMapper.insert(randomSpuDO(o -> o.setId(1L).setStock(20)));
         productSpuMapper.insert(randomSpuDO(o -> o.setId(2L).setStock(30)));
 

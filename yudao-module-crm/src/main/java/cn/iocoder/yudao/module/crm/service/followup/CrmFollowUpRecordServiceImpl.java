@@ -98,11 +98,11 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
     }
 
     @Override
-    public void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> list) {
-        if (CollUtil.isEmpty(list)) {
+    public void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> createReqBOs) {
+        if (CollUtil.isEmpty(createReqBOs)) {
             return;
         }
-        followUpRecordMapper.insertBatch(BeanUtils.toBean(list, CrmFollowUpRecordDO.class));
+        followUpRecordMapper.insertBatch(BeanUtils.toBean(createReqBOs, CrmFollowUpRecordDO.class));
     }
 
     @Override

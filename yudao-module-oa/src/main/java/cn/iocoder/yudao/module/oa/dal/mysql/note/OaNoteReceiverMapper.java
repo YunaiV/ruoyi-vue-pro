@@ -42,7 +42,7 @@ public interface OaNoteReceiverMapper extends BaseMapperX<OaNoteReceiverDO> {
         delete(OaNoteReceiverDO::getNoteId, noteId);
     }
 
-    default void deleteByNoteIds(Collection<Long> noteIds) {
+    default void deleteListByNoteIds(Collection<Long> noteIds) {
         delete(new LambdaQueryWrapperX<OaNoteReceiverDO>().in(OaNoteReceiverDO::getNoteId, noteIds));
     }
 

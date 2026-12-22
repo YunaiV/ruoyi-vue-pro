@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.promotion.enums.common.PromotionDiscountTypeEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
@@ -30,7 +31,9 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.DISCOUNT_ACTIVITY_NOT_EXISTS;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 /**
@@ -46,7 +49,7 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private DiscountActivityMapper discountActivityMapper;
-    @Resource
+    @MockitoSpyBean // 真实读写 H2，同时模拟更新、删除商品失败
     private DiscountProductMapper discountProductMapper;
 
     @MockitoBean
@@ -183,6 +186,32 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCloseDiscountActivity_productUpdateFails() {
+        // mock 数据（活动）
+        DiscountActivityDO dbDiscountActivity = randomPojo(DiscountActivityDO.class,
+                o -> o.setId(null).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        discountActivityMapper.insert(dbDiscountActivity);
+        // mock 数据（商品）
+        DiscountProductDO dbDiscountProduct = randomPojo(DiscountProductDO.class, o -> o.setId(null)
+                .setActivityId(dbDiscountActivity.getId()).setActivityStatus(CommonStatusEnum.ENABLE.getStatus()));
+        discountProductMapper.insert(dbDiscountProduct);
+        // 准备参数
+        Long id = dbDiscountActivity.getId();
+        // mock 方法（商品真实更新后抛出异常）
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw new IllegalStateException("更新活动商品失败");
+        }).when(discountProductMapper).updateListByActivityId(any(DiscountProductDO.class));
+
+        // 调用，并断言异常
+        assertThrows(IllegalStateException.class, () -> discountActivityService.closeDiscountActivity(id));
+        // 断言：活动和商品的状态都已回滚
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(), discountActivityMapper.selectById(id).getStatus());
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(),
+                discountProductMapper.selectById(dbDiscountProduct.getId()).getActivityStatus());
+    }
+
+    @Test
     public void testUpdateDiscountActivity_notExists() {
         // 准备参数
         DiscountActivitySaveReqVO reqVO = randomPojo(DiscountActivitySaveReqVO.class);
@@ -213,6 +242,31 @@ public class DiscountActivityServiceImplTest extends BaseDbUnitTest {
         // 断言：本活动的商品被删除，其它活动的商品保留
         assertNull(discountProductMapper.selectById(dbDiscountProduct.getId()));
         assertNotNull(discountProductMapper.selectById(otherDiscountProduct.getId()));
+    }
+
+    @Test
+    public void testDeleteDiscountActivity_productDeleteFails() {
+        // mock 数据（活动）
+        DiscountActivityDO dbDiscountActivity = randomPojo(DiscountActivityDO.class,
+                o -> o.setId(null).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        discountActivityMapper.insert(dbDiscountActivity);
+        // mock 数据（商品）
+        DiscountProductDO dbDiscountProduct = randomPojo(DiscountProductDO.class, o -> o.setId(null)
+                .setActivityId(dbDiscountActivity.getId()));
+        discountProductMapper.insert(dbDiscountProduct);
+        // 准备参数
+        Long id = dbDiscountActivity.getId();
+        // mock 方法（商品真实删除后抛出异常）
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw new IllegalStateException("删除活动商品失败");
+        }).when(discountProductMapper).deleteListByActivityId(eq(id));
+
+        // 调用，并断言异常
+        assertThrows(IllegalStateException.class, () -> discountActivityService.deleteDiscountActivity(id));
+        // 断言：活动和商品的删除都已回滚
+        assertNotNull(discountActivityMapper.selectById(id));
+        assertNotNull(discountProductMapper.selectById(dbDiscountProduct.getId()));
     }
 
     @Test

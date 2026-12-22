@@ -69,7 +69,7 @@ public class AjDataSetDO extends BaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；关闭的数据集不出现在精简列表里
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**

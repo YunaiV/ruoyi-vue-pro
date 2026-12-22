@@ -135,7 +135,7 @@ public class AjDataSourceDO extends BaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；关闭的数据源不出现在精简列表里
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**

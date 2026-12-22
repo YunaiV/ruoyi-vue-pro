@@ -56,7 +56,7 @@ public class ProductCategoryDO extends BaseDO {
      */
     private Integer sort;
     /**
-     * 开启状态
+     * 状态
      *
      * 枚举 {@link CommonStatusEnum}
      */

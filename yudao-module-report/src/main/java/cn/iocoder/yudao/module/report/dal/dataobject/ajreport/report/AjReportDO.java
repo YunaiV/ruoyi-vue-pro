@@ -77,7 +77,7 @@ public class AjReportDO extends BaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；关闭后分享链接不可访问
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**
