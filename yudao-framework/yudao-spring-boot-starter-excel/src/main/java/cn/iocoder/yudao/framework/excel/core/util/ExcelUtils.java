@@ -1,15 +1,22 @@
 package cn.iocoder.yudao.framework.excel.core.util;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
+import cn.iocoder.yudao.framework.excel.core.annotations.ExcelColumnSelect;
 import cn.iocoder.yudao.framework.excel.core.handler.ColumnWidthMatchStyleStrategy;
 import cn.iocoder.yudao.framework.excel.core.handler.SelectSheetWriteHandler;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.fesod.sheet.ExcelReader;
 import org.apache.fesod.sheet.FesodSheet;
 import org.apache.fesod.sheet.context.AnalysisContext;
 import org.apache.fesod.sheet.converters.Converter;
 import org.apache.fesod.sheet.converters.longconverter.LongStringConverter;
 import org.apache.fesod.sheet.enums.CellDataTypeEnum;
+import org.apache.fesod.sheet.event.SyncReadListener;
+import org.apache.fesod.sheet.read.builder.ExcelReaderBuilder;
 import org.apache.fesod.sheet.read.listener.ReadListener;
+import org.apache.fesod.sheet.read.metadata.ReadSheet;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -18,6 +25,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
  * Excel 工具类
@@ -89,15 +98,17 @@ public class ExcelUtils {
         response.setContentType("application/vnd.ms-excel;charset=UTF-8");
     }
 
+    @SuppressWarnings("unchecked")
     public static <T> List<T> read(MultipartFile file, Class<T> head) throws IOException {
         if (file == null || file.isEmpty()) {
             return Collections.emptyList();
         }
         // 参考 https://t.zsxq.com/zM77F 帖子，增加 try 处理，兼容 windows 场景
         try (InputStream inputStream = file.getInputStream()) {
-            return FesodSheet.read(inputStream, head, null)
-                    .autoCloseStream(false) // 不要自动关闭，交给 Servlet 自己处理
-                    .doReadAllSync();
+            SyncReadListener listener = new SyncReadListener();
+            doReadAll(FesodSheet.read(inputStream, head, listener)
+                    .autoCloseStream(false)); // 不要自动关闭，交给 Servlet 自己处理
+            return (List<T>) listener.getList();
         }
     }
 
@@ -118,7 +129,7 @@ public class ExcelUtils {
         }
         List<T> rows = new ArrayList<>(Math.min(maxRowCount, 1024));
         try (InputStream inputStream = file.getInputStream()) {
-            FesodSheet.read(inputStream, head, new ReadListener<T>() {
+            doReadAll(FesodSheet.read(inputStream, head, new ReadListener<T>() {
 
                 @Override
                 public void invoke(T data, AnalysisContext context) {
@@ -135,9 +146,29 @@ public class ExcelUtils {
                     return rows.size() < maxRowCount;
                 }
 
-            }).autoCloseStream(false).doReadAll();
+            }).autoCloseStream(false));
         }
         return rows;
+    }
+
+    /**
+     * 读取全部 sheet，跳过 {@link SelectSheetWriteHandler} 生成的下拉数据源 sheet
+     *
+     * 参考 https://t.zsxq.com/A5A0i 帖子：导入模板使用 {@link ExcelColumnSelect} 下拉时，
+     * 如果一起读取「字典sheet」，下拉选项会被解析成大量全空对象
+     *
+     * @param builder Excel 读取构建器
+     */
+    private static void doReadAll(ExcelReaderBuilder builder) {
+        try (ExcelReader excelReader = builder.build()) {
+            // 只按编号读取：Fesod 按名称匹配时会 trim，「 字典sheet」这类业务 sheet 会再次匹配到「字典sheet」
+            List<ReadSheet> sheets = convertList(excelReader.excelExecutor().sheetList(),
+                    sheet -> new ReadSheet(sheet.getSheetNo()),
+                    sheet -> ObjUtil.notEqual(sheet.getSheetName(), SelectSheetWriteHandler.DICT_SHEET_NAME));
+            if (CollUtil.isNotEmpty(sheets)) {
+                excelReader.read(sheets);
+            }
+        }
     }
 
     /**

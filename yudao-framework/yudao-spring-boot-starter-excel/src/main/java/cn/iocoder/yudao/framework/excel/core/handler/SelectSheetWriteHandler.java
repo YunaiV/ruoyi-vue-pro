@@ -55,7 +55,10 @@ public class SelectSheetWriteHandler implements SheetWriteHandler {
      */
     public static final int LAST_ROW = 2000;
 
-    private static final String DICT_SHEET_NAME = "字典sheet";
+    /**
+     * 下拉数据源的 sheet 名，导入时需要跳过
+     */
+    public static final String DICT_SHEET_NAME = "字典sheet";
 
     /**
      * key: 列 value: 下拉数据源
