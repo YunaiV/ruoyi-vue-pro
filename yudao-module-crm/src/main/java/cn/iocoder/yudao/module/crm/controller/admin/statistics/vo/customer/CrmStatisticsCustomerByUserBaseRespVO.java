@@ -8,6 +8,7 @@ import lombok.Data;
  *
  * 目的：可以统一拼接子 VO 的 ownerUserId、ownerUserName 属性
  */
+@Schema(description = "管理后台 - CRM 用户客户统计 Base Response VO")
 @Data
 public class CrmStatisticsCustomerByUserBaseRespVO {
 

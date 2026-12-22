@@ -9,7 +9,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.session.vo.workspace.AiSessio
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import jakarta.validation.Valid;
 import org.springframework.web.multipart.MultipartFile;
@@ -230,7 +230,7 @@ public interface AiSessionService {
      * @param session 会话
      * @return 链路位置
      */
-    AiSessionSubAgentChainBO getSubAgentChain(AiSessionDO session);
+    AiSessionSubAgentChainRespBO getSubAgentChain(AiSessionDO session);
 
     /**
      * 新增子会话：锁定父会话与发起调用的 assistant 消息 → 插入只读子会话 → 插入提问与 assistant 占位

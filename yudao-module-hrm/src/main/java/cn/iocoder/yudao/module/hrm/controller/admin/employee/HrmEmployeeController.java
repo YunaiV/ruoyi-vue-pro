@@ -270,7 +270,7 @@ public class HrmEmployeeController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得员工精简列表", description = "用于员工选择器回显已选员工")
     @Parameter(name = "ids", description = "员工编号列表", required = true, example = "[1024]")
-    public CommonResult<List<HrmEmployeeRespVO>> getEmployeeSimpleList(
+    public CommonResult<List<HrmEmployeeRespVO>> getSimpleEmployeeList(
             @RequestParam("ids") @NotEmpty List<Long> ids) {
         return success(buildEmployeeSimpleRespVOList(employeeService.getEmployeeListByIds(ids)));
     }
@@ -279,7 +279,7 @@ public class HrmEmployeeController {
     @Operation(summary = "导出员工档案")
     @PreAuthorize("@ss.hasPermission('hrm:employee:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportEmployee(@Validated HrmEmployeePageReqVO exportReqVO,
+    public void exportEmployeeExcel(@Validated HrmEmployeePageReqVO exportReqVO,
                                HttpServletResponse response) throws IOException {
         exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<HrmEmployeeRespVO> list = buildEmployeeExportRespVOList(employeeService.getEmployeeList(

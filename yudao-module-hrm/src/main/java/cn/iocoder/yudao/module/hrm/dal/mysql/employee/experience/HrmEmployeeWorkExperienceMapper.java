@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * HRM 员工工作经历 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmEmployeeWorkExperienceMapper extends BaseMapperX<HrmEmployeeWorkExperienceDO> {
 

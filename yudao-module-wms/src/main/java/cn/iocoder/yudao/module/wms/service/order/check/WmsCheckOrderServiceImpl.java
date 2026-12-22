@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
 import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryCheckReqBO;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -150,7 +151,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      *
      * @param reqVO 盘库单保存信息
      */
-    private void validateCheckOrderSaveData(WmsCheckOrderSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCheckOrderSaveData(WmsCheckOrderSaveReqVO reqVO) {
         // 校验盘库单号唯一
         validateCheckOrderNoUnique(reqVO.getId(), reqVO.getNo());
         // 校验仓库存在
@@ -163,7 +165,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param id 盘库单编号，新增时为空
      * @param no 盘库单号
      */
-    private void validateCheckOrderNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateCheckOrderNoUnique(Long id, String no) {
         WmsCheckOrderDO order = checkOrderMapper.selectByNo(no);
         if (order == null) {
             return;
@@ -223,7 +226,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param id 盘库单编号
      * @return 盘库单
      */
-    private WmsCheckOrderDO validateCheckOrderExists(Long id) {
+    @VisibleForTesting
+    WmsCheckOrderDO validateCheckOrderExists(Long id) {
         WmsCheckOrderDO order = id == null ? null : checkOrderMapper.selectById(id);
         if (order == null) {
             throw exception(CHECK_ORDER_NOT_EXISTS);
@@ -237,7 +241,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param id 盘库单编号
      * @return 盘库单
      */
-    private WmsCheckOrderDO validateCheckOrderPrepare(Long id) {
+    @VisibleForTesting
+    WmsCheckOrderDO validateCheckOrderPrepare(Long id) {
         WmsCheckOrderDO order = validateCheckOrderExists(id);
         if (ObjUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
             throw exception(CHECK_ORDER_STATUS_NOT_PREPARE);

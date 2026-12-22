@@ -16,6 +16,9 @@ public enum ConfigTypeEnum {
      */
     CUSTOM(2);
 
+    /**
+     * 类型
+     */
     private final Integer type;
 
 }

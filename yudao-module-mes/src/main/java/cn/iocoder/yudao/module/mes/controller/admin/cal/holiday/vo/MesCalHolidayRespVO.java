@@ -18,7 +18,7 @@ public class MesCalHolidayRespVO {
     @Schema(description = "日期类型", example = "2")
     private Integer type;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

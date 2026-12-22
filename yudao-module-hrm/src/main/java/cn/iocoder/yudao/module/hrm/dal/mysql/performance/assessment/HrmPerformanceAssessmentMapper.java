@@ -25,6 +25,11 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
+/**
+ * HRM 员工绩效考核 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformanceAssessmentMapper extends BaseMapperX<HrmPerformanceAssessmentDO> {
 

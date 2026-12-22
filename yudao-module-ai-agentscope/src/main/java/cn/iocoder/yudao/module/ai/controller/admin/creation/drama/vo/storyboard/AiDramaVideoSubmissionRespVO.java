@@ -19,7 +19,7 @@ public class AiDramaVideoSubmissionRespVO {
     @Schema(description = "分镜编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long storyboardId;
 
-    @Schema(description = "参数哈希", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "参数哈希", requiredMode = Schema.RequiredMode.REQUIRED, example = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     private String parametersHash;
 
     @Schema(description = "视频模型编号", example = "1")

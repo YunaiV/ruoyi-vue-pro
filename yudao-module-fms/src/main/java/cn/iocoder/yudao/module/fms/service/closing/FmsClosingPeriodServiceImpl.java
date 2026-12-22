@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.fms.service.report.FmsBalanceSheetServiceImpl;
 import cn.iocoder.yudao.module.fms.service.report.FmsIncomeStatementService;
 import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
 import cn.iocoder.yudao.module.fms.util.FmsClosingUtils;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -488,7 +489,8 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
      * @param userId 用户编号
      * @return 当前会计期间
      */
-    private YearMonth validateCloseTargetPeriod(Long accountSetId, String month, Long userId) {
+    @VisibleForTesting
+    YearMonth validateCloseTargetPeriod(Long accountSetId, String month, Long userId) {
         FmsAccountSetDO accountSet = accountSetService.validateAccountSetWritePermission(accountSetId, userId);
         accountSetService.lockAccountSet(accountSetId);
         if (ObjUtil.notEqual(accountSet.getInitialized(), true) || accountSet.getStartTime() == null) {

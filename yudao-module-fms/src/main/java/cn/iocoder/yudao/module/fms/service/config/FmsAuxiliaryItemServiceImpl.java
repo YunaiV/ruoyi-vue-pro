@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.fms.enums.config.FmsAuxiliaryTypeEnum;
 import cn.iocoder.yudao.module.fms.service.config.FmsAccountSetService;
 import cn.iocoder.yudao.module.fms.service.config.FmsInitialBalanceService;
 import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
+import com.google.common.annotations.VisibleForTesting;
 import cn.iocoder.yudao.module.fms.service.config.FmsVoucherTemplateService;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -305,7 +306,8 @@ public class FmsAuxiliaryItemServiceImpl implements FmsAuxiliaryItemService {
     /**
      * 校验辅助核算项目存在且属于指定账套
      */
-    private FmsAuxiliaryItemDO validateAuxiliaryItemExists(Long accountSetId, Long id) {
+    @VisibleForTesting
+    FmsAuxiliaryItemDO validateAuxiliaryItemExists(Long accountSetId, Long id) {
         FmsAuxiliaryItemDO auxiliaryItem = auxiliaryItemMapper.selectById(id);
         if (auxiliaryItem == null || ObjUtil.notEqual(auxiliaryItem.getAccountSetId(), accountSetId)) {
             throw exception(AUXILIARY_ITEM_NOT_EXISTS);
@@ -316,14 +318,16 @@ public class FmsAuxiliaryItemServiceImpl implements FmsAuxiliaryItemService {
     /**
      * 校验辅助核算类别存在且属于指定账套
      */
-    private void validateAuxiliaryType(Long accountSetId, Long auxiliaryTypeId) {
+    @VisibleForTesting
+    void validateAuxiliaryType(Long accountSetId, Long auxiliaryTypeId) {
         auxiliaryTypeService.validateAuxiliaryTypeList(accountSetId, Collections.singletonList(auxiliaryTypeId));
     }
 
     /**
      * 校验同一账套、同一类别下项目编码唯一，id 为空表示新增
      */
-    private void validateAuxiliaryItemCodeUnique(Long id, Long accountSetId, Long auxiliaryTypeId, String code) {
+    @VisibleForTesting
+    void validateAuxiliaryItemCodeUnique(Long id, Long accountSetId, Long auxiliaryTypeId, String code) {
         FmsAuxiliaryItemDO auxiliaryItem = auxiliaryItemMapper
                 .selectByAccountSetIdAndAuxiliaryTypeIdAndCode(accountSetId, auxiliaryTypeId, code);
         if (auxiliaryItem != null && ObjUtil.notEqual(auxiliaryItem.getId(), id)) {

@@ -18,7 +18,7 @@ public class HrmEmployeeFileRespVO {
     @Schema(description = "附件类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "11")
     private Integer type;
 
-    @Schema(description = "附件地址", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "附件地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/hrm/contract.pdf")
     private String url;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

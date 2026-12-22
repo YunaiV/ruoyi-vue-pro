@@ -137,12 +137,11 @@ public class AiMcpServiceImpl implements AiMcpService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
     @Resource
     private YudaoAiProperties aiProperties;
-
-    @Resource
-    private SecurityFrameworkService securityFrameworkService;
 
     /**
      * 列举工具失败的 MCP：MCP 编号 → 跳过截止时刻（毫秒）；期间会话直接跳过该服务，避免每轮都等待超时

@@ -82,8 +82,8 @@ public class KeFuConversationController {
     @PreAuthorize("@ss.hasPermission('promotion:kefu-conversation:query')")
     public CommonResult<List<KeFuConversationRespVO>> getConversationList() {
         // 查询会话列表
-        List<KeFuConversationRespVO> respList = BeanUtils.toBean(conversationService.getKefuConversationList(),
-                KeFuConversationRespVO.class);
+        List<KeFuConversationDO> conversations = conversationService.getKefuConversationList();
+        List<KeFuConversationRespVO> respList = BeanUtils.toBean(conversations, KeFuConversationRespVO.class);
 
         // 拼接数据
         Map<Long, MemberUserRespDTO> userMap = memberUserApi.getUserMap(convertSet(respList, KeFuConversationRespVO::getUserId));

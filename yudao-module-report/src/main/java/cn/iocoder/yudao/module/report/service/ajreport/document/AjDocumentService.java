@@ -9,7 +9,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjRepo
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportPageReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportSaveReqVO;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -119,7 +119,7 @@ public interface AjDocumentService {
      * @param reqVO 报表编码、查询参数、导出格式
      * @return 导出的文件
      */
-    AjDocumentExportBO exportDocument(AjDocumentPreviewReqVO reqVO);
+    AjDocumentExportRespBO exportDocument(AjDocumentPreviewReqVO reqVO);
 
     /**
      * 打印数据报表：把填好数据的内容排版成浏览器里直接打开的 PDF；目前只有 Word 报表支持
@@ -127,7 +127,7 @@ public interface AjDocumentService {
      * @param reqVO 报表编码、查询参数
      * @return 打印用的 PDF 文件
      */
-    AjDocumentExportBO printDocument(AjDocumentPreviewReqVO reqVO);
+    AjDocumentExportRespBO printDocument(AjDocumentPreviewReqVO reqVO);
 
     // ========== 匿名分享 ==========
 
@@ -159,7 +159,7 @@ public interface AjDocumentService {
      * @param exportType 导出的文件格式；只导出本格式的类型可不传
      * @return 导出的文件
      */
-    AjDocumentExportBO exportDocumentForShare(Long reportId, String type, String setParam, String exportType);
+    AjDocumentExportRespBO exportDocumentForShare(Long reportId, String type, String setParam, String exportType);
 
     /**
      * 匿名分享打印数据报表：同 {@link #printDocument(AjDocumentPreviewReqVO)}，按匿名取数
@@ -169,6 +169,6 @@ public interface AjDocumentService {
      * @param setParam 查询参数，可为空
      * @return 打印用的 PDF 文件
      */
-    AjDocumentExportBO printDocumentForShare(Long reportId, String type, String setParam);
+    AjDocumentExportRespBO printDocumentForShare(Long reportId, String type, String setParam);
 
 }

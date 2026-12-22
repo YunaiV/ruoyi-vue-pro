@@ -271,10 +271,10 @@ public class AiKnowledgeDoclingClient {
                 validateReply(poll);
                 JsonNode status = JsonUtils.parseTree(poll.body);
                 String taskStatus = status.path("task_status").asText("");
-                if ("success".equalsIgnoreCase(taskStatus) || "partial_success".equalsIgnoreCase(taskStatus)) {
+                if (StrUtil.equalsIgnoreCase("success", taskStatus) || StrUtil.equalsIgnoreCase("partial_success", taskStatus)) {
                     break;
                 }
-                if ("failure".equalsIgnoreCase(taskStatus)) {
+                if (StrUtil.equalsIgnoreCase("failure", taskStatus)) {
                     throw new DoclingException(AiKnowledgeDoclingFailureTypeEnum.TASK_FAILED, "解析任务失败"
                             + buildFailureDetail(status));
                 }
@@ -285,7 +285,7 @@ public class AiKnowledgeDoclingClient {
             validateReply(result);
             JsonNode root = JsonUtils.parseTree(result.body);
             String resultStatus = root.path("status").asText("");
-            if ("failure".equalsIgnoreCase(resultStatus)) {
+            if (StrUtil.equalsIgnoreCase("failure", resultStatus)) {
                 throw new DoclingException(AiKnowledgeDoclingFailureTypeEnum.TASK_FAILED, "解析失败" + buildFailureDetail(root));
             }
             return root;

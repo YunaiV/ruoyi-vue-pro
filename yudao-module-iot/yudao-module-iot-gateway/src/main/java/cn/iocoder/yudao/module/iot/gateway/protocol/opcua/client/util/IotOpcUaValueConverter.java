@@ -229,7 +229,7 @@ public class IotOpcUaValueConverter {
         }
         if (value instanceof String) {
             String str = StrUtil.trim((String) value);
-            if ("true".equalsIgnoreCase(str) || "false".equalsIgnoreCase(str)) {
+            if (StrUtil.equalsIgnoreCase("true", str) || StrUtil.equalsIgnoreCase("false", str)) {
                 return Boolean.parseBoolean(str);
             }
         }

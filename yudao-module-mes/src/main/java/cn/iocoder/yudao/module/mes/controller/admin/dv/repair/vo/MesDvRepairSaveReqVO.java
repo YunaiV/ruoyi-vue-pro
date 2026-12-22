@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.dv.repair.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.dv.MesDvRepairResultEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -37,6 +39,7 @@ public class MesDvRepairSaveReqVO {
     private LocalDateTime confirmDate;
 
     @Schema(description = "维修结果，参见 MesDvRepairResultEnum 枚举", example = "1")
+    @InEnum(MesDvRepairResultEnum.class)
     private Integer result;
 
     @Schema(description = "维修人用户编号", example = "1")

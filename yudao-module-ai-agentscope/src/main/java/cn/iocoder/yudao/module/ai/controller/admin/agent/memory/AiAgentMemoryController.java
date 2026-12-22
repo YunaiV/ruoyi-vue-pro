@@ -58,7 +58,8 @@ public class AiAgentMemoryController {
     @Operation(summary = "获得【我的】长期记忆", description = "不存在时返回空")
     @Parameter(name = "agentId", description = "Agent 编号", required = true, example = "1")
     public CommonResult<AiAgentMemoryRespVO> getMemoryMy(@RequestParam("agentId") Long agentId) {
-        return success(BeanUtils.toBean(memoryService.getMemoryMy(getLoginUserId(), agentId), AiAgentMemoryRespVO.class));
+        AiAgentMemoryDO memory = memoryService.getMemoryMy(getLoginUserId(), agentId);
+        return success(BeanUtils.toBean(memory, AiAgentMemoryRespVO.class));
     }
 
     @PutMapping("/update-my")

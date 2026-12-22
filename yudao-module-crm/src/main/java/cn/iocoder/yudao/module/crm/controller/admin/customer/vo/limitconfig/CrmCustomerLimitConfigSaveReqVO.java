@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.crm.controller.admin.customer.vo.limitconfig;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.crm.enums.customer.CrmCustomerLimitConfigTypeEnum;
 import cn.iocoder.yudao.module.crm.framework.operatelog.core.SysAdminUserParseFunction;
 import cn.iocoder.yudao.module.crm.framework.operatelog.core.SysDeptParseFunction;
 import com.mzt.logapi.starter.annotation.DiffLogField;
@@ -19,6 +21,7 @@ public class CrmCustomerLimitConfigSaveReqVO {
     @Schema(description = "规则类型，参见 CrmCustomerLimitConfigTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "规则类型不能为空")
     @DiffLogField(name = "规则类型")
+    @InEnum(CrmCustomerLimitConfigTypeEnum.class)
     private Integer type;
 
     @Schema(description = "规则适用人群")
@@ -34,7 +37,7 @@ public class CrmCustomerLimitConfigSaveReqVO {
     @DiffLogField(name = "数量上限")
     private Integer maxCount;
 
-    @Schema(description = "成交客户是否占有拥有客户数(当 type = 1 时)")
+    @Schema(description = "成交客户是否占有拥有客户数(当 type = 1 时)", example = "true")
     @DiffLogField(name = "成交客户是否占有拥有客户数")
     private Boolean dealCountEnabled;
 

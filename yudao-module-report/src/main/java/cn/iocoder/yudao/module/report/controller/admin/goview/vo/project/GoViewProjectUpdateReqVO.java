@@ -22,7 +22,7 @@ public class GoViewProjectUpdateReqVO {
     @InEnum(value = CommonStatusEnum.class, message = "发布状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "报表内容") // JSON 格式
+    @Schema(description = "报表内容", example = "{}") // JSON 格式
     private String content;
 
     @Schema(description = "预览图片 URL", example = "https://www.iocoder.cn")

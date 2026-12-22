@@ -32,7 +32,7 @@ public class KeFuMessageRespVO {
     @Schema(description = "消息类型，参见 KeFuMessageContentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer contentType;
 
-    @Schema(description = "消息", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "消息", requiredMode = Schema.RequiredMode.REQUIRED, example = "你好")
     private String content;
 
     @Schema(description = "是否已读", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")

@@ -101,7 +101,7 @@ public class HrmSalaryGroupController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得薪资组精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:salary:group:query')")
-    public CommonResult<List<HrmSalaryGroupRespVO>> getSalaryGroupSimpleList() {
+    public CommonResult<List<HrmSalaryGroupRespVO>> getSimpleSalaryGroupList() {
         return success(convertList(salaryGroupService.getSalaryGroupList(),
                 salaryGroup -> new HrmSalaryGroupRespVO().setId(salaryGroup.getId())
                         .setName(salaryGroup.getName()).setTaxRuleId(salaryGroup.getTaxRuleId())));

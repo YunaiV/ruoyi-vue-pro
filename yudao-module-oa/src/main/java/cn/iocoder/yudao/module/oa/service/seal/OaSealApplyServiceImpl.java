@@ -44,16 +44,16 @@ public class OaSealApplyServiceImpl implements OaSealApplyService {
     private OaSealApplyMapper sealApplyMapper;
 
     @Resource
-    @Lazy
+    private OaNoRedisDAO noRedisDAO;
+
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
     private OaSealService sealService;
 
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
-
-    @Resource
-    private OaNoRedisDAO noRedisDAO;
 
     @Override
     @Transactional(rollbackFor = Exception.class)

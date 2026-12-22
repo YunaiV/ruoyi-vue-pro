@@ -921,7 +921,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
             }
             try {
                 for (MediaType mediaType : MediaType.parseMediaTypes(entry.getValue())) {
-                    if ("text".equalsIgnoreCase(mediaType.getType()) && mediaType.getQualityValue() > 0) {
+                    if (StrUtil.equalsIgnoreCase("text", mediaType.getType()) && mediaType.getQualityValue() > 0) {
                         return true;
                     }
                 }

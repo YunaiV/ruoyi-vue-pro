@@ -34,7 +34,7 @@ public class IotDataSinkSaveReqVO {
     @InEnum(IotDataSinkTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "数据目的配置")
+    @Schema(description = "数据目的配置", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "数据目的配置不能为空")
     @Valid
     private IotAbstractDataSinkConfig config;

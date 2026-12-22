@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.trade.controller.app.order.vo;
 
-import cn.iocoder.yudao.module.trade.controller.app.base.property.AppProductPropertyValueDetailRespVO;
+import cn.iocoder.yudao.module.trade.controller.app.base.vo.property.AppProductPropertyValueDetailRespVO;
 import cn.iocoder.yudao.module.trade.service.price.bo.TradePriceCalculateRespBO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -40,6 +40,7 @@ public class AppTradeOrderSettlementRespVO {
      *
      * 只对应 {@link TradePriceCalculateRespBO.Price#items} 商品匹配的活动
      */
+    @Schema(description = "营销活动数组")
     private List<TradePriceCalculateRespBO.Promotion> promotions;
 
     @Schema(description = "购物项")
@@ -119,7 +120,7 @@ public class AppTradeOrderSettlementRespVO {
         @Schema(description = "手机号", requiredMode = Schema.RequiredMode.REQUIRED, example = "15601691300")
         private String mobile;
 
-        @Schema(description = "地区编号", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "地区编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "310107")
         private Long areaId;
         @Schema(description = "地区名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "上海上海市普陀区")
         private String areaName;

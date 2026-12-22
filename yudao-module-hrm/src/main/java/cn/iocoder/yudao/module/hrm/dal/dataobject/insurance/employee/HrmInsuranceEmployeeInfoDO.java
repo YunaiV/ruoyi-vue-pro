@@ -26,6 +26,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class HrmInsuranceEmployeeInfoDO extends BaseDO {
 
+    /**
+     * 编号
+     */
     @TableId
     private Long id;
     /**

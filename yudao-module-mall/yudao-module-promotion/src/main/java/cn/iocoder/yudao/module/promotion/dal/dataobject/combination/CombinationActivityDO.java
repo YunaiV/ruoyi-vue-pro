@@ -37,7 +37,7 @@ public class CombinationActivityDO extends BaseDO {
     /**
      * 商品 SPU 编号
      *
-     * 关联 ProductSpuDO 的 id
+     * 关联 {@link cn.iocoder.yudao.module.product.dal.dataobject.spu.ProductSpuDO#getId()}
      */
     private Long spuId;
     /**

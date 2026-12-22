@@ -195,7 +195,7 @@ public class PmsWorkItemController {
     @GetMapping("/export-excel")
     @Operation(summary = "导出工作项 Excel")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:export')")
-    public void exportWorkItemList(@Valid PmsWorkItemPageReqVO pageReqVO,
+    public void exportWorkItemExcel(@Valid PmsWorkItemPageReqVO pageReqVO,
                                     HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<PmsWorkItemDO> list = workItemService.getWorkItemList(pageReqVO, getLoginUserId());
@@ -206,7 +206,7 @@ public class PmsWorkItemController {
     @GetMapping("/get-import-template")
     @Operation(summary = "下载工作项导入模板")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:import')")
-    public void getWorkItemImportTemplate(HttpServletResponse response) throws IOException {
+    public void importTemplate(HttpServletResponse response) throws IOException {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime deadline = now.plusDays(3);
         PmsWorkItemImportExcelVO example = PmsWorkItemImportExcelVO.builder()
@@ -227,7 +227,7 @@ public class PmsWorkItemController {
             @Parameter(name = "file", description = "Excel 文件", required = true)
     })
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:import')")
-    public CommonResult<PmsWorkItemImportRespVO> importWorkItemList(
+    public CommonResult<PmsWorkItemImportRespVO> importExcel(
             @RequestParam("projectId") Long projectId,
             @RequestParam("type") Integer workItemType,
             @RequestParam("file") MultipartFile file) throws Exception {

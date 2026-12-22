@@ -25,8 +25,32 @@ import java.util.List;
  *
  * @author 芋道源码
  */
+@Schema(description = "管理后台 - 流程模型元信息 VO")
 @Data
 public class BpmModelMetaInfoVO {
+
+    /**
+     * BPMN XML 的 Swagger 示例，取自 simple-approve.bpmn20.xml
+     *
+     * 流程 id、name 与模型 key、name 的示例保持一致，部署时要求流程 id 等于模型 key
+     */
+    public static final String BPMN_XML_EXAMPLE = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            + "<definitions"
+            + " xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\""
+            + " xmlns:flowable=\"http://flowable.org/bpmn\""
+            + " targetNamespace=\"http://www.yudao.iocoder.cn/bpm\">"
+            + "<process id=\"process_yudao\" name=\"芋道\" isExecutable=\"true\">"
+            + "<startEvent id=\"start\"/>"
+            + "<sequenceFlow id=\"flow-start\" sourceRef=\"start\" targetRef=\"approve\"/>"
+            + "<userTask id=\"approve\" name=\"审批\" flowable:assignee=\"${startUserId}\">"
+            + "<extensionElements>"
+            + "<flowable:candidateStrategy>36</flowable:candidateStrategy>"
+            + "</extensionElements>"
+            + "</userTask>"
+            + "<sequenceFlow id=\"flow-end\" sourceRef=\"approve\" targetRef=\"end\"/>"
+            + "<endEvent id=\"end\"/>"
+            + "</process>"
+            + "</definitions>";
 
     @Schema(description = "流程图标", example = "https://www.iocoder.cn/yudao.jpg")
     @URL(message = "流程图标格式不正确")

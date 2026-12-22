@@ -138,7 +138,8 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
         // 更新活动
         CombinationActivityDO updateObj = CombinationActivityConvert.INSTANCE.convert(updateReqVO);
         combinationActivityMapper.updateById(updateObj);
-        // 更新商品
+        // 更新商品（商品明细沿用活动的原状态）
+        updateObj.setStatus(activityDO.getStatus());
         updateCombinationProductList(updateObj, updateReqVO.getProducts());
     }
 

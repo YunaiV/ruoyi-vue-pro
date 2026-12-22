@@ -1788,14 +1788,14 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                             Integer assignStartUserHandlerType = BpmnModelUtils.parseAssignStartUserHandlerType(userTaskElement);
 
                             // 情况一：自动跳过
-                            if (ObjectUtils.equalsAny(assignStartUserHandlerType,
+                            if (ObjUtil.equals(assignStartUserHandlerType,
                                     BpmUserTaskAssignStartUserHandlerTypeEnum.SKIP.getType())) {
                                 getSelf().approveTaskInternal(Long.valueOf(task.getAssignee()), new BpmTaskApproveReqVO().setId(task.getId())
                                         .setReason(BpmReasonEnum.ASSIGN_START_USER_APPROVE_WHEN_SKIP.getReason()));
                                 return;
                             }
                             // 情况二：转交给部门负责人审批
-                            if (ObjectUtils.equalsAny(assignStartUserHandlerType,
+                            if (ObjUtil.equals(assignStartUserHandlerType,
                                     BpmUserTaskAssignStartUserHandlerTypeEnum.TRANSFER_DEPT_LEADER.getType())) {
                                 AdminUserRespDTO startUser = adminUserApi.getUser(Long.valueOf(processInstance.getStartUserId()));
                                 Assert.notNull(startUser, "提交人({})信息为空", processInstance.getStartUserId());

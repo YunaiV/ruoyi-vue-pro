@@ -34,11 +34,11 @@ public class MpMessageSendReqVO {
     private String content;
 
     @Schema(description = "媒体 ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "qqc_2Fot30Jse-HDoZmo5RrUDijz2nGUkP")
-    @NotEmpty(message = "消息内容不能为空", groups = {ImageMessageGroup.class, VoiceMessageGroup.class, VideoMessageGroup.class})
+    @NotEmpty(message = "媒体 ID 不能为空", groups = {ImageMessageGroup.class, VoiceMessageGroup.class, VideoMessageGroup.class})
     private String mediaId;
 
     @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "没有标题")
-    @NotEmpty(message = "消息内容不能为空", groups = VideoMessageGroup.class)
+    @NotEmpty(message = "标题不能为空", groups = VideoMessageGroup.class)
     private String title;
 
     @Schema(description = "描述", requiredMode = Schema.RequiredMode.REQUIRED, example = "你猜")

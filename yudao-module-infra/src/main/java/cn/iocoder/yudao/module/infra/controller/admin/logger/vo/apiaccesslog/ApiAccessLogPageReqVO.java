@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.infra.controller.admin.logger.vo.apiaccesslog;
 
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,6 +19,7 @@ public class ApiAccessLogPageReqVO extends PageParam {
     private Long userId;
 
     @Schema(description = "用户类型，参见 UserTypeEnum 枚举", example = "2")
+    @InEnum(UserTypeEnum.class)
     private Integer userType;
 
     @Schema(description = "应用名", example = "dashboard")

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.dv.MesDvMachineryStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -29,6 +31,7 @@ public class MesDvMachineryPageReqVO extends PageParam {
     private Long workshopId;
 
     @Schema(description = "设备状态，参见 MesDvMachineryStatusEnum 枚举", example = "1")
+    @InEnum(MesDvMachineryStatusEnum.class)
     private Integer status;
 
 }

@@ -54,10 +54,10 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
     private AiModelService modelService;
 
     @Resource
-    private YudaoAiProperties aiProperties;
+    private FileApi fileApi;
 
     @Resource
-    private FileApi fileApi;
+    private YudaoAiProperties aiProperties;
 
     @Override
     public List<AiKnowledgeDocumentImageDO> saveKnowledgeDocumentImageList(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,

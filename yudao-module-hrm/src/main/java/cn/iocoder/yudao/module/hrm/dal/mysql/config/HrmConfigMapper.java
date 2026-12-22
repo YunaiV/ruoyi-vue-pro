@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * HRM 通用业务配置 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmConfigMapper extends BaseMapperX<HrmConfigDO> {
 

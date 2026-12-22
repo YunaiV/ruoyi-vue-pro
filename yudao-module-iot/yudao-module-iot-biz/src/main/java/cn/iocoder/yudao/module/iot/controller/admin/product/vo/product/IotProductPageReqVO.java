@@ -11,7 +11,7 @@ public class IotProductPageReqVO extends PageParam {
     @Schema(description = "产品名称", example = "李四")
     private String name;
 
-    @Schema(description = "产品标识")
+    @Schema(description = "产品标识", example = "12345abc")
     private String productKey;
 
 }

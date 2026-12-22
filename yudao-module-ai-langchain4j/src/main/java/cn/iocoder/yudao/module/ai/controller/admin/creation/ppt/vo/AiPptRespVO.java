@@ -114,7 +114,8 @@ public class AiPptRespVO {
                 example = "https://www.iocoder.cn/ppt/1.png")
         private String url;
 
-        @Schema(description = "实际发给绘图模型的完整提示词", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "实际发给绘图模型的完整提示词", requiredMode = Schema.RequiredMode.REQUIRED,
+                example = "极简商务风，16:9 幻灯片，左侧大标题文字「市场规模与增速」，右侧为逐年上升的柱状图插画")
         private String prompt;
 
         @Schema(description = "生成时间", requiredMode = Schema.RequiredMode.REQUIRED)

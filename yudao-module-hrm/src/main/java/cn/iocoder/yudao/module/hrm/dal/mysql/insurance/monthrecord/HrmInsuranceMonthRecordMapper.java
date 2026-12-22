@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * HRM 月度社保表 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmInsuranceMonthRecordMapper extends BaseMapperX<HrmInsuranceMonthRecordDO> {
 

@@ -51,6 +51,7 @@ import java.util.regex.Pattern;
  * @see <a href="https://doc.newapi.pro/api/suno-music/">New API · Suno 音乐接口</a>
  * @see <a href="https://apimax.ai/zh/docs/suno-submit-music">apimax · Suno 音乐生成</a>
  * @see <a href="https://github.com/QuantumNous/new-api-plugins/blob/main/plugins/tasks/sunoapi/1.1.0/plugin.js">New API 官方 SunoAPI 插件</a>
+ *
  * @author xiaoxin
  */
 @Slf4j

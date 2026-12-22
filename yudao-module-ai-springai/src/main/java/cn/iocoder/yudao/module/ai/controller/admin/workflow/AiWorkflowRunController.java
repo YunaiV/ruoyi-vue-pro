@@ -108,7 +108,8 @@ public class AiWorkflowRunController {
     public CommonResult<AiWorkflowRunRespVO> getWorkflowRun(@RequestParam("id") Long id) {
         AiWorkflowRunDO run = validateWorkflowRunAccessible(id);
         AiWorkflowRunRespVO respVO = buildWorkflowRunList(Collections.singletonList(run)).get(0);
-        respVO.setNodes(BeanUtils.toBean(workflowRunService.getWorkflowNodeRunSummaryList(id), AiWorkflowRunRespVO.Node.class));
+        List<AiWorkflowNodeRunDO> nodeRuns = workflowRunService.getWorkflowNodeRunSummaryList(id);
+        respVO.setNodes(BeanUtils.toBean(nodeRuns, AiWorkflowRunRespVO.Node.class));
         return success(respVO);
     }
 

@@ -82,7 +82,7 @@ public class IotDataSinkController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询数据目的精简列表", description = "主要用于前端的下拉选项")
-    public CommonResult<List<IotDataSinkRespVO>> getDataSinkSimpleList() {
+    public CommonResult<List<IotDataSinkRespVO>> getSimpleDataSinkList() {
         List<IotDataSinkDO> list = dataSinkService.getDataSinkListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, sink -> // 只返回 id、name 字段
                 new IotDataSinkRespVO().setId(sink.getId()).setName(sink.getName())));

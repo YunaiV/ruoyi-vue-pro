@@ -33,7 +33,7 @@ public class ErpPurchaseOrderRespVO {
     @ExcelProperty("供应商名称")
     private String supplierName;
 
-    @Schema(description = "结算账户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "311.89")
+    @Schema(description = "结算账户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @ExcelProperty("结算账户编号")
     private Long accountId;
 
@@ -83,7 +83,7 @@ public class ErpPurchaseOrderRespVO {
     @Schema(description = "订单项列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Item> items;
 
-    @Schema(description = "产品信息", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "产品信息", requiredMode = Schema.RequiredMode.REQUIRED, example = "笔记本，鼠标")
     @ExcelProperty("产品信息")
     private String productNames;
 

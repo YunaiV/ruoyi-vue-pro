@@ -67,7 +67,7 @@ public class MpTagController {
     @Operation(summary = "查询公众号标签")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:tag:query')")
-    public CommonResult<MpTagRespVO> get(@RequestParam("id") Long id) {
+    public CommonResult<MpTagRespVO> getTag(@RequestParam("id") Long id) {
         MpTagDO tag = mpTagService.getTag(id);
         return success(BeanUtils.toBean(tag, MpTagRespVO.class));
     }

@@ -109,13 +109,12 @@ public class AiSkillServiceImpl implements AiSkillService {
     private AiSkillFileService skillFileService;
     @Resource
     private AiModelService modelService;
-
-    @Resource
-    private TransactionTemplate transactionTemplate;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+
+    @Resource
+    private TransactionTemplate transactionTemplate;
 
     // ========== 我的 ==========
 

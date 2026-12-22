@@ -9,7 +9,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
-import cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo.GanttDataRespVO;
+import cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo.MesProGanttDataRespVO;
 import cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo.MesProTaskPageReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo.MesProTaskRespVO;
 import cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo.MesProTaskSaveReqVO;
@@ -135,7 +135,7 @@ public class MesProTaskController {
     @GetMapping("/gantt-list")
     @Operation(summary = "查询甘特图任务列表", description = "后端组装工单=project + 任务=task 列表")
     @PreAuthorize("@ss.hasPermission('mes:pro-task:query')")
-    public CommonResult<List<GanttDataRespVO>> listGanttTaskList(@Valid MesProWorkOrderPageReqVO reqVO) {
+    public CommonResult<List<MesProGanttDataRespVO>> listGanttTaskList(@Valid MesProWorkOrderPageReqVO reqVO) {
         // 1.1 查询匹配的工单（不分页）
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<MesProWorkOrderDO> workOrders = workOrderService.getWorkOrderPage(reqVO).getList();
@@ -159,12 +159,12 @@ public class MesProTaskController {
         Map<Long, MesProProcessDO> processMap = processService.getProcessMap(
                 convertSet(allTasks, MesProTaskDO::getProcessId));
         // 2.2 组装甘特图数据
-        List<GanttDataRespVO> ganttData = new ArrayList<>();
+        List<MesProGanttDataRespVO> ganttData = new ArrayList<>();
         for (MesProWorkOrderDO workOrder : workOrders) {
             // 2.2.a 工单 -> project 行
             MesMdItemDO item = itemMap.get(workOrder.getProductId());
             String productName = item != null ? item.getName() : "";
-            GanttDataRespVO woData = new GanttDataRespVO()
+            MesProGanttDataRespVO woData = new MesProGanttDataRespVO()
                     .setId(MesBizTypeConstants.PRO_WORKORDER + "_" + workOrder.getId())
                     .setOriginalId(workOrder.getId())
                     .setType(MesBizTypeConstants.PRO_WORKORDER)
@@ -184,7 +184,7 @@ public class MesProTaskController {
                 MesMdWorkstationDO ws = workstationMap.get(task.getWorkstationId());
                 MesProProcessDO proc = processMap.get(task.getProcessId());
                 MesMdItemDO taskItem = itemMap.get(task.getItemId());
-                GanttDataRespVO tData = new GanttDataRespVO()
+                MesProGanttDataRespVO tData = new MesProGanttDataRespVO()
                         .setId(MesBizTypeConstants.PRO_TASK + "_" + task.getId())
                         .setOriginalId(task.getId())
                         .setType(MesBizTypeConstants.PRO_TASK)

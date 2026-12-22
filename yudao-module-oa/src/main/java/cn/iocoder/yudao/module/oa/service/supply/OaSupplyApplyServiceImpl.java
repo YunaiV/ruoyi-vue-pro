@@ -55,15 +55,15 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
     private OaSupplyApplyItemMapper supplyApplyItemMapper;
 
     @Resource
+    private OaNoRedisDAO noRedisDAO;
+
+    @Resource
     private OaSupplyItemService supplyItemService;
 
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
-
-    @Resource
-    private OaNoRedisDAO noRedisDAO;
 
     @Override
     public Long getUnreturnedSupplyItemCount(Long itemId) {

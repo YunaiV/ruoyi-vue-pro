@@ -58,12 +58,12 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 public class AiWriteServiceImpl implements AiWriteService {
 
     @Resource
+    private AiWriteMapper writeMapper;
+
+    @Resource
     private AiModelService modalService;
     @Resource
     private AiRequestLogService requestLogService;
-
-    @Resource
-    private AiWriteMapper writeMapper;
 
     @Override
     public Flux<CommonResult<AiWriteGenerateRespVO>> generateWriteContent(AiWriteGenerateReqVO generateReqVO,

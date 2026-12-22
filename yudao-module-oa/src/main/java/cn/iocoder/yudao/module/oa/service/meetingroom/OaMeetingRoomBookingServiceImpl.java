@@ -66,15 +66,14 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
     private OaMeetingRoomBookingMapper meetingRoomBookingMapper;
 
     @Resource
+    private OaNoRedisDAO noRedisDAO;
+
+    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private OaMeetingRoomService meetingRoomService;
 
     @Resource
     private AdminUserApi adminUserApi;
-
-    @Resource
-    private OaNoRedisDAO noRedisDAO;
-
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
     @Resource

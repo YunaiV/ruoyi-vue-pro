@@ -27,9 +27,9 @@ import java.time.Duration;
  * - initProducer(Config) - 初始化特定类型的生产者实例
  * - closeProducer(Producer) - 关闭生产者实例并释放资源
  *
+ * @author HUIHUI
  * @param <Config>   配置信息类型，用于初始化生产者
  * @param <Producer> 生产者类型，负责将数据发送到目标系统
- * @author HUIHUI
  */
 @Slf4j
 public abstract class IotDataRuleCacheableAction<Config, Producer> implements IotDataRuleAction {

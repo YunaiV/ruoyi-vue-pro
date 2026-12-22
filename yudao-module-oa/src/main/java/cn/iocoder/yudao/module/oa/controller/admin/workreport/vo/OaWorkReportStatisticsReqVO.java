@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class OaWorkReportStatisticsReqVO {
 
-    @Schema(description = "汇报类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "汇报类型，参见 OaWorkReportTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "汇报类型不能为空")
     @InEnum(value = OaWorkReportTypeEnum.class, message = "汇报类型必须是 {value}")
     private Integer type;

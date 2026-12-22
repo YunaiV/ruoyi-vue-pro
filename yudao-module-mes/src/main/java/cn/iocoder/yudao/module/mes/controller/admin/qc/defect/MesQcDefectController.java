@@ -86,7 +86,7 @@ public class MesQcDefectController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询缺陷类型精简列表", description = "主要用于前端的下拉选项")
-    public CommonResult<List<MesQcDefectRespVO>> getDefectSimpleList() {
+    public CommonResult<List<MesQcDefectRespVO>> getSimpleDefectList() {
         List<MesQcDefectDO> list = defectService.getDefectList();
         return success(BeanUtils.toBean(list, MesQcDefectRespVO.class));
     }

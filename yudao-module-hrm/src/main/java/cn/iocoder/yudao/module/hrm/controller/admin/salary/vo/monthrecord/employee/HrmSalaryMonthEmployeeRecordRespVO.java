@@ -35,31 +35,31 @@ public class HrmSalaryMonthEmployeeRecordRespVO {
     @Schema(description = "部门编号", example = "100")
     private Long deptId;
 
-    @Schema(description = "部门")
+    @Schema(description = "部门", example = "研发部门")
     private String deptName;
 
-    @Schema(description = "职位名称")
+    @Schema(description = "职位名称", example = "Java 工程师")
     private String postName;
 
-    @Schema(description = "计薪出勤天数")
+    @Schema(description = "计薪出勤天数", example = "21.5")
     private BigDecimal actualWorkDay;
 
-    @Schema(description = "应出勤天数")
+    @Schema(description = "应出勤天数", example = "22")
     private BigDecimal needWorkDay;
 
     @Schema(description = "应发工资", example = "10000")
     private BigDecimal expectedPaySalary;
 
-    @Schema(description = "应税工资")
+    @Schema(description = "应税工资", example = "7000.00")
     private BigDecimal taxableSalary;
 
-    @Schema(description = "个人所得税")
+    @Schema(description = "个人所得税", example = "300.00")
     private BigDecimal personalTax;
 
     @Schema(description = "实发工资", example = "8500")
     private BigDecimal realPaySalary;
 
-    @Schema(description = "绩效系数")
+    @Schema(description = "绩效系数", example = "1.00")
     private BigDecimal performanceCoefficient;
 
     @Schema(description = "薪资项值列表")

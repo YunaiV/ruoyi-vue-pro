@@ -12,13 +12,13 @@ public class HrmPortalInsuranceProjectRespVO {
     @Schema(description = "社保项目编号", example = "1024")
     private Long schemeProjectId;
 
-    @Schema(description = "员工端社保项目类型")
+    @Schema(description = "员工端社保项目类型，参见 HrmInsuranceProjectTypeEnum 枚举", example = "1")
     private Integer type;
 
-    @Schema(description = "社保项目名称")
+    @Schema(description = "社保项目名称", example = "养老保险")
     private String name;
 
-    @Schema(description = "默认缴纳金额")
+    @Schema(description = "默认缴纳金额", example = "500.00")
     private BigDecimal baseAmount;
 
     @Schema(description = "公司缴纳比例", example = "16.00")

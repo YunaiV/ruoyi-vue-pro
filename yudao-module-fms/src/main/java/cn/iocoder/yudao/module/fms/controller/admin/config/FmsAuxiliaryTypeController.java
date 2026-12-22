@@ -74,14 +74,14 @@ public class FmsAuxiliaryTypeController {
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:query')")
     public CommonResult<List<FmsAuxiliaryTypeRespVO>> getAuxiliaryTypeList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
-        return success(BeanUtils.toBean(auxiliaryTypeService.getAuxiliaryTypeList(
-                accountSetId, getLoginUserId()), FmsAuxiliaryTypeRespVO.class));
+        List<FmsAuxiliaryTypeDO> auxiliaryTypes = auxiliaryTypeService.getAuxiliaryTypeList(accountSetId, getLoginUserId());
+        return success(BeanUtils.toBean(auxiliaryTypes, FmsAuxiliaryTypeRespVO.class));
     }
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询辅助核算类别精简列表", description = "主要用于前端的下拉选项")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
-    public CommonResult<List<FmsAuxiliaryTypeRespVO>> getAuxiliaryTypeSimpleList(
+    public CommonResult<List<FmsAuxiliaryTypeRespVO>> getSimpleAuxiliaryTypeList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
         List<FmsAuxiliaryTypeDO> list = auxiliaryTypeService.getAuxiliaryTypeList(
                 accountSetId, getLoginUserId());

@@ -7,8 +7,8 @@ import cn.iocoder.yudao.module.product.api.property.dto.ProductPropertyValueDeta
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.AfterSaleDetailRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.AfterSalePageItemRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.log.AfterSaleLogRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.base.member.user.MemberUserRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.base.product.property.ProductPropertyValueDetailRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.base.vo.member.user.MemberUserRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.base.vo.product.property.ProductPropertyValueDetailRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderItemRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderRespVO;
 import cn.iocoder.yudao.module.trade.controller.app.aftersale.vo.AppAfterSaleCreateReqVO;

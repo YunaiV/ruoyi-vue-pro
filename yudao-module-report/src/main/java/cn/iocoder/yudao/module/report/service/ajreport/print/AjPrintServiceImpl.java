@@ -212,7 +212,8 @@ public class AjPrintServiceImpl implements AjPrintService {
 
     @Override
     public PageResult<AjReportRespVO> getPrintPage(AjReportPageReqVO pageReqVO) {
-        return BeanUtils.toBean(reportMapper.selectPage(pageReqVO, AjReportTypeEnum.PRINT_TYPES), AjReportRespVO.class);
+        PageResult<AjReportDO> pageResult = reportMapper.selectPage(pageReqVO, AjReportTypeEnum.PRINT_TYPES);
+        return BeanUtils.toBean(pageResult, AjReportRespVO.class);
     }
 
     @Override

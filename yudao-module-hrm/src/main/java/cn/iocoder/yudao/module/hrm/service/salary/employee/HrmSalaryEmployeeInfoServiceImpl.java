@@ -88,11 +88,10 @@ import static cn.iocoder.yudao.module.hrm.util.HrmExcelUtils.parseDate;
 public class HrmSalaryEmployeeInfoServiceImpl implements HrmSalaryEmployeeInfoService {
 
     @Resource
-    private HrmSalaryOptionService salaryOptionService;
-
-    @Resource
     private HrmSalaryEmployeeInfoMapper salaryEmployeeInfoMapper;
 
+    @Resource
+    private HrmSalaryOptionService salaryOptionService;
     @Resource
     private HrmSalaryChangeRecordService salaryChangeRecordService;
     @Resource

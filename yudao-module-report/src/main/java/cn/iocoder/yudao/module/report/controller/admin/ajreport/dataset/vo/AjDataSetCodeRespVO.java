@@ -27,19 +27,19 @@ public class AjDataSetCodeRespVO {
     @Data
     public static class Param {
 
-        @Schema(description = "参数名")
+        @Schema(description = "参数名", example = "orderNo")
         private String name;
 
-        @Schema(description = "参数描述")
+        @Schema(description = "参数描述", example = "订单号")
         private String description;
 
-        @Schema(description = "参数类型")
+        @Schema(description = "参数类型", example = "string")
         private String type;
 
-        @Schema(description = "示例值")
+        @Schema(description = "示例值", example = "10001")
         private String sampleValue;
 
-        @Schema(description = "是否必填")
+        @Schema(description = "是否必填", example = "true")
         private Boolean required;
 
     }

@@ -25,7 +25,7 @@ public class PayOrderDetailsRespVO extends PayOrderRespVO {
         @Schema(description = "支付订单号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
         private String no;
 
-        @Schema(description = "支付异步通知的内容")
+        @Schema(description = "支付异步通知的内容", example = "{\"status\":10,\"outTradeNo\":\"1024\",\"channelOrderNo\":\"4096\",\"channelUserId\":\"2048\"}")
         private String channelNotifyData;
 
     }

@@ -109,7 +109,7 @@ public class AiMcpController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用 MCP 精简列表", description = "当前用户可绑定的 MCP：启用，且已公开或属于自己；工具只包含允许的工具")
-    public CommonResult<List<AiMcpRespVO>> getMcpSimpleList() {
+    public CommonResult<List<AiMcpRespVO>> getSimpleMcpList() {
         List<AiMcpDO> list = mcpService.getUsableMcpList(getLoginUserId());
         return success(convertList(list, mcp -> new AiMcpRespVO().setId(mcp.getId()).setName(mcp.getName())
                 .setDescription(mcp.getDescription()).setTransport(mcp.getTransport())

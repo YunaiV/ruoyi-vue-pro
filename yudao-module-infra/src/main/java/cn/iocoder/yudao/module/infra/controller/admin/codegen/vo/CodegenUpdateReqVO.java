@@ -13,10 +13,12 @@ import java.util.List;
 @Data
 public class CodegenUpdateReqVO {
 
+    @Schema(description = "表定义", requiredMode = Schema.RequiredMode.REQUIRED)
     @Valid // 校验内嵌的字段
     @NotNull(message = "表定义不能为空")
     private CodegenTableSaveReqVO table;
 
+    @Schema(description = "字段定义数组", requiredMode = Schema.RequiredMode.REQUIRED)
     @Valid // 校验内嵌的字段
     @NotNull(message = "字段定义不能为空")
     private List<CodegenColumnSaveReqVO> columns;

@@ -29,7 +29,7 @@ public class FmsReportItemRespVO {
     @Schema(description = "是否可编辑", example = "true")
     private Boolean editable;
 
-    @Schema(description = "公式")
+    @Schema(description = "公式", example = "[{\"operator\":\"+\",\"rules\":0,\"subjectNumber\":\"1001\"}]")
     private String formula;
 
     @Schema(description = "期初金额", example = "100.00")

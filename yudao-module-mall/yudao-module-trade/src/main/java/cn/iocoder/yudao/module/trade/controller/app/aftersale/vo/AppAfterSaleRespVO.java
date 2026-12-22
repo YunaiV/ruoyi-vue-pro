@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.trade.controller.app.aftersale.vo;
 
-import cn.iocoder.yudao.module.trade.controller.app.base.property.AppProductPropertyValueDetailRespVO;
+import cn.iocoder.yudao.module.trade.controller.app.base.vo.property.AppProductPropertyValueDetailRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -80,7 +80,7 @@ public class AppAfterSaleRespVO {
      *
      * 注意，只有审批不通过才会填写
      */
-    @Schema(description = "审批备注")
+    @Schema(description = "审批备注", example = "不香")
     private String auditReason;
 
     // ========== 退款相关 ==========

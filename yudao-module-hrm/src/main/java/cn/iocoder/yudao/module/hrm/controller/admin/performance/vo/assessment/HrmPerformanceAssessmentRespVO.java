@@ -32,10 +32,10 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "结束日期")
     private LocalDateTime endTime;
 
-    @Schema(description = "单项评分上限")
+    @Schema(description = "单项评分上限", example = "100")
     private BigDecimal upperLimitScore;
 
-    @Schema(description = "员工编号")
+    @Schema(description = "员工编号", example = "1024")
     private Long employeeId;
 
     @Schema(description = "员工姓名", example = "张三")
@@ -44,7 +44,7 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "工号", example = "HRM001")
     private String jobNumber;
 
-    @Schema(description = "手机号")
+    @Schema(description = "手机号", example = "15601691300")
     private String mobile;
 
     @Schema(description = "部门编号", example = "100")
@@ -62,13 +62,13 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "员工状态", example = "1")
     private Integer employeeStatus;
 
-    @Schema(description = "当前处理人")
+    @Schema(description = "当前处理人", example = "芋道")
     private String currentHandlerName;
 
     @Schema(description = "考核状态", example = "1")
     private Integer status;
 
-    @Schema(description = "激活状态")
+    @Schema(description = "激活状态", example = "1")
     private Integer processStatus;
 
     @Schema(description = "阶段状态", example = "2")
@@ -77,7 +77,7 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "阶段排序", example = "1")
     private Integer stageSort;
 
-    @Schema(description = "得分")
+    @Schema(description = "得分", example = "90")
     private BigDecimal score;
 
     @Schema(description = "结果等级", example = "A")
@@ -86,13 +86,13 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "绩效系数", example = "1.2")
     private BigDecimal coefficient;
 
-    @Schema(description = "目标确认员工姓名")
+    @Schema(description = "目标确认员工姓名", example = "芋道")
     private String targetConfirmationEmployeeName;
 
-    @Schema(description = "目标确认结果")
+    @Schema(description = "目标确认结果", example = "0")
     private Integer targetConfirmationResult;
 
-    @Schema(description = "目标确认意见")
+    @Schema(description = "目标确认意见", example = "目标合理")
     private String targetConfirmationComment;
 
     @Schema(description = "目标确认时间")
@@ -107,19 +107,19 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "评分人说明", example = "目标完成情况良好")
     private String reviewerComment;
 
-    @Schema(description = "结果说明")
+    @Schema(description = "结果说明", example = "表现良好")
     private String resultComment;
 
     @Schema(description = "结果确认时间")
     private LocalDateTime resultConfirmationTime;
 
-    @Schema(description = "结果审核状态")
+    @Schema(description = "结果审核状态", example = "1")
     private Integer resultAuditStatus;
 
     @Schema(description = "结果审核时间")
     private LocalDateTime resultAuditTime;
 
-    @Schema(description = "结果审核意见")
+    @Schema(description = "结果审核意见", example = "同意")
     private String resultAuditReason;
 
     @Schema(description = "申诉原因", example = "实际完成结果与评分依据不一致")
@@ -140,7 +140,7 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "申诉处理时间")
     private LocalDateTime appealTime;
 
-    @Schema(description = "申诉处理意见")
+    @Schema(description = "申诉处理意见", example = "维持原评分")
     private String appealComment;
 
     @Schema(description = "归档时间")

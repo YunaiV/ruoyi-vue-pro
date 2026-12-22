@@ -21,12 +21,12 @@
         SELECT wait_wal_table('product_property_${productId}')
     </select>
 
-    <select id="selectColumnList" resultType="java.util.Map">
+    <select id="selectColumnList" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         SELECT "column", type, designated
         FROM table_columns('product_property_${productId}')
     </select>
 
-    <select id="selectTable" resultType="java.util.Map">
+    <select id="selectTable" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         SELECT walEnabled, dedup
         FROM tables()
         WHERE table_name = 'product_property_${productId}'

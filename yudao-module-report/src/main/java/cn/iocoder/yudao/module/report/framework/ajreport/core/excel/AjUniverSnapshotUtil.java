@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
+import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONException;
@@ -269,7 +270,7 @@ public final class AjUniverSnapshotUtil {
         if ("@".equals(fa) || (type != null && type == VALUE_TYPE_FORCE_STRING)) {
             return "s";
         }
-        if (fa == null || fa.isEmpty() || "General".equalsIgnoreCase(fa)) {
+        if (fa == null || fa.isEmpty() || StrUtil.equalsIgnoreCase("General", fa)) {
             return "g";
         }
         return isDatePattern(fa) ? "d" : "n";
@@ -368,7 +369,7 @@ public final class AjUniverSnapshotUtil {
         if (value instanceof Number) {
             return ((Number) value).intValue() == 1;
         }
-        return value != null && ("1".equals(value.toString().trim()) || "true".equalsIgnoreCase(value.toString().trim()));
+        return value != null && ("1".equals(value.toString().trim()) || StrUtil.equalsIgnoreCase("true", value.toString().trim()));
     }
 
     /**

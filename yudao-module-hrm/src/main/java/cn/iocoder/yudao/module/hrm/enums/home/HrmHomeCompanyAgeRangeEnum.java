@@ -26,8 +26,17 @@ public enum HrmHomeCompanyAgeRangeEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmHomeCompanyAgeRangeEnum::getType).toArray(Integer[]::new);
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
+    /**
+     * 最大司龄天数（含）
+     */
     private final Long maximumDays;
 
     @Override

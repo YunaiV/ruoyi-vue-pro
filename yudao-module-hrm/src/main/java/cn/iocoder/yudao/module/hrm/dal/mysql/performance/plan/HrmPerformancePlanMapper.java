@@ -14,6 +14,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 绩效考核计划 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformancePlanMapper extends BaseMapperX<HrmPerformancePlanDO> {
 

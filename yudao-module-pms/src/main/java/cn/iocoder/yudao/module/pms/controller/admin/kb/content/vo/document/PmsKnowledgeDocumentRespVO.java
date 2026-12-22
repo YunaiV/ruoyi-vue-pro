@@ -37,13 +37,13 @@ public class PmsKnowledgeDocumentRespVO {
     @Schema(description = "文档标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "产品说明")
     private String title;
 
-    @Schema(description = "正文摘要")
+    @Schema(description = "正文摘要", example = "需求说明：支持手机号登录")
     private String contentSummary;
 
-    @Schema(description = "文档内容或文件地址")
+    @Schema(description = "文档内容或文件地址", example = "## 需求说明\n支持手机号登录")
     private String content;
 
-    @Schema(description = "文件预览地址（下载权限不足时仍可用于在线预览）")
+    @Schema(description = "文件预览地址（下载权限不足时仍可用于在线预览）", example = "https://www.iocoder.cn/pms/doc.pdf")
     private String previewUrl;
 
     @Schema(description = "文档类型，参见 PmsKnowledgeDocumentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
@@ -92,7 +92,7 @@ public class PmsKnowledgeDocumentRespVO {
         @Schema(description = "用户昵称", example = "芋道")
         private String nickname;
 
-        @Schema(description = "用户头像")
+        @Schema(description = "用户头像", example = "https://www.iocoder.cn/xx.png")
         private String avatar;
 
     }

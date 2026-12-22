@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.mes.controller.admin.wm.miscreceipt;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
@@ -116,7 +117,7 @@ public class MesWmMiscReceiptController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportMiscReceiptExcel(@Valid MesWmMiscReceiptPageReqVO pageReqVO,
                                        HttpServletResponse response) throws IOException {
-        pageReqVO.setPageSize(Integer.MAX_VALUE);
+        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<MesWmMiscReceiptDO> list = miscReceiptService.getMiscReceiptPage(pageReqVO).getList();
         ExcelUtils.write(response, "杂项入库单.xls", "数据", MesWmMiscReceiptRespVO.class,
                 BeanUtils.toBean(list, MesWmMiscReceiptRespVO.class));

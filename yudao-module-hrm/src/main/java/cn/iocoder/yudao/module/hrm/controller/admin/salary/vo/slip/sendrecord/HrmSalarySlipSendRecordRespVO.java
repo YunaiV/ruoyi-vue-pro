@@ -30,10 +30,10 @@ public class HrmSalarySlipSendRecordRespVO {
     @Schema(description = "月份", example = "7")
     private Integer month;
 
-    @Schema(description = "创建人编号")
+    @Schema(description = "创建人编号", example = "1")
     private String creator;
 
-    @Schema(description = "创建人姓名")
+    @Schema(description = "创建人姓名", example = "芋道")
     private String creatorName;
 
     @Schema(description = "创建时间")

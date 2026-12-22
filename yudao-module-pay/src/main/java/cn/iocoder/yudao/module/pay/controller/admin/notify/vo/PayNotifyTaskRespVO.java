@@ -32,7 +32,7 @@ public class PayNotifyTaskRespVO {
     @Schema(description = "商户转账编号", example = "26697")
     private String merchantTransferId;
 
-    @Schema(description = "通知状态，参见 PayNotifyStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "通知状态，参见 PayNotifyStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Byte status;
 
     @Schema(description = "下一次通知时间", requiredMode = Schema.RequiredMode.REQUIRED)

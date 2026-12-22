@@ -916,7 +916,7 @@ public final class AjPdfWriter {
             // 2. 非底图页的背景色
             if (!excludeBase && !basePage) {
                 float[] background = color(pageMeta.getString("backgroundColor"));
-                if (background != null && !"#ffffff".equalsIgnoreCase(pageMeta.getString("backgroundColor"))) {
+                if (background != null && !StrUtil.equalsIgnoreCase("#ffffff", pageMeta.getString("backgroundColor"))) {
                     cs.setNonStrokingColor(background[0], background[1], background[2]);
                     cs.addRect(mediaBox.getLowerLeftX(), mediaBox.getLowerLeftY(), mediaBox.getWidth(), mediaBox.getHeight());
                     cs.fill();

@@ -31,13 +31,12 @@ import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
 public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetailService {
 
     @Resource
+    private MesWmItemReceiptDetailMapper itemReceiptDetailMapper;
+
+    @Resource
     private MesMdItemService itemService;
     @Resource
     private MesWmBatchService batchService;
-
-    @Resource
-    private MesWmItemReceiptDetailMapper itemReceiptDetailMapper;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesWmItemReceiptService itemReceiptService;

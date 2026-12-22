@@ -38,7 +38,7 @@ public class OaOfficialDocReceiveSaveReqVO {
     @InDict(type = DictTypeConstants.OFFICIAL_DOC_URGENCY_LEVEL, message = "紧急程度必须是 {value}")
     private Integer urgencyLevel;
 
-    @Schema(description = "收文类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "收文类型，参见 OaOfficialDocReceiveTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "收文类型不能为空")
     @InEnum(value = OaOfficialDocReceiveTypeEnum.class, message = "收文类型必须是 {value}")
     private Integer receiveType;

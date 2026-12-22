@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.sandbox.AiSandboxInstanceDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
-import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceBO;
+import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceRespBO;
 
 import java.nio.file.Path;
 import java.util.Collection;
@@ -79,7 +79,7 @@ public interface AiSandboxInstanceService {
      * @throws cn.iocoder.yudao.framework.common.exception.ServiceException
      *         工作目录不可用（Agent 没有开启沙箱、无权、目录已清理或当前节点访问不到等）
      */
-    AiSandboxWorkspaceBO getSessionWorkspace(AiSessionDO session, AiAgentDO agent, boolean create);
+    AiSandboxWorkspaceRespBO getSessionWorkspace(AiSessionDO session, AiAgentDO agent, boolean create);
 
     /**
      * 把工作目录里新建的目录、文件交给容器用户，沙箱里的命令才能改写；JVM 不是以 root 运行时容器用户与 JVM 相同，不需要处理。

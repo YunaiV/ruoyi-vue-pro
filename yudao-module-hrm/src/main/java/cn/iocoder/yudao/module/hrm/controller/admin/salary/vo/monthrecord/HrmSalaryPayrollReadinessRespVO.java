@@ -29,7 +29,7 @@ public class HrmSalaryPayrollReadinessRespVO {
     @Schema(description = "结束日期")
     private LocalDateTime endTime;
 
-    @Schema(description = "社保年月")
+    @Schema(description = "社保年月", example = "2026-07")
     private String socialSecurityYearMonth;
 
     @Schema(description = "计薪员工人数", example = "10")
@@ -59,28 +59,28 @@ public class HrmSalaryPayrollReadinessRespVO {
     @Data
     public static class Employee {
 
-        @Schema(description = "员工编号")
+        @Schema(description = "员工编号", example = "1024")
         private Long employeeId;
 
-        @Schema(description = "员工姓名")
+        @Schema(description = "员工姓名", example = "张三")
         private String employeeName;
 
-        @Schema(description = "工号")
+        @Schema(description = "工号", example = "HRM001")
         private String jobNumber;
 
-        @Schema(description = "部门编号")
+        @Schema(description = "部门编号", example = "100")
         private Long deptId;
 
-        @Schema(description = "部门名称")
+        @Schema(description = "部门名称", example = "研发部")
         private String deptName;
 
-        @Schema(description = "职位名称")
+        @Schema(description = "职位名称", example = "Java 工程师")
         private String postName;
 
-        @Schema(description = "入职状态")
+        @Schema(description = "入职状态", example = "1")
         private Integer entryStatus;
 
-        @Schema(description = "员工状态")
+        @Schema(description = "员工状态", example = "1")
         private Integer status;
 
         @Schema(description = "入职时间")

@@ -21,7 +21,7 @@ public class HrmPortalPerformanceHandleStageReqVO {
     @NotNull(message = "运行阶段不能为空")
     private Long stageId;
 
-    @Schema(description = "是否通过", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "是否通过，参见 HrmPerformanceConfirmationResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "处理结果不能为空")
     @InEnum(value = HrmPerformanceConfirmationResultEnum.class, message = "处理结果必须是 {value}")
     private Integer pass;

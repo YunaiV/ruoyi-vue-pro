@@ -22,7 +22,7 @@ public class HrmHomeCalendarItemRespVO {
     @Schema(description = "事项类型名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "备忘")
     private String typeName;
 
-    @Schema(description = "事项内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "事项内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道 入职周年")
     private String content;
 
     @Schema(description = "关联业务编号", example = "1024")

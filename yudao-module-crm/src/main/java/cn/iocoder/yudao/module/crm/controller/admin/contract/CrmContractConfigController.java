@@ -32,7 +32,7 @@ public class CrmContractConfigController {
     @GetMapping("/get")
     @Operation(summary = "查询合同配置")
     @PreAuthorize("@ss.hasPermission('crm:contract-config:query')")
-    public CommonResult<CrmContractConfigRespVO> getCustomerPoolConfig() {
+    public CommonResult<CrmContractConfigRespVO> getContractConfig() {
         CrmContractConfigDO config = contractConfigService.getContractConfig();
         return success(BeanUtils.toBean(config, CrmContractConfigRespVO.class));
     }

@@ -60,7 +60,7 @@ public class BpmSimpleModelNodeVO {
     @InEnum(BpmTaskCandidateStrategyEnum.class)
     private Integer candidateStrategy; // 用于审批，抄送节点
 
-    @Schema(description = "候选人参数")
+    @Schema(description = "候选人参数", example = "1,2")
     private String candidateParam; // 用于审批，抄送节点
 
     @Schema(description = "审批节点类型，参见 BpmUserTaskApproveTypeEnum 枚举", example = "1")
@@ -298,6 +298,7 @@ public class BpmSimpleModelNodeVO {
         /**
          * 条件组
          */
+        @Schema(description = "条件组")
         private ConditionGroups conditionGroups;
     }
 
@@ -396,12 +397,14 @@ public class BpmSimpleModelNodeVO {
         /**
          * http 请求触发器设置
          */
+        @Schema(description = "http 请求触发器设置")
         @Valid
         private HttpRequestTriggerSetting httpRequestSetting;
 
         /**
          * 流程表单触发器设置
          */
+        @Schema(description = "流程表单触发器设置")
         private List<FormTriggerSetting> formSettings;
 
         @Schema(description = "http 请求触发器设置", example = "{}")

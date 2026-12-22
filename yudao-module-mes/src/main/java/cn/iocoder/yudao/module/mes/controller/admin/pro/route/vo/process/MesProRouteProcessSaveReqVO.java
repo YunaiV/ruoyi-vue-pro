@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.pro.route.vo.process;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesProLinkTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -24,6 +26,7 @@ public class MesProRouteProcessSaveReqVO {
     private Integer sort;
 
     @Schema(description = "与下一道工序关系，参见 MesProLinkTypeEnum 枚举", example = "0")
+    @InEnum(MesProLinkTypeEnum.class)
     private Integer linkType;
 
     @Schema(description = "准备时间（分钟）", example = "10")
@@ -41,7 +44,7 @@ public class MesProRouteProcessSaveReqVO {
     @Schema(description = "是否质检工序", example = "false")
     private Boolean checkFlag;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

@@ -19,7 +19,7 @@ public class ImGroupRequestApplyReqVO {
     @Size(max = 255, message = "申请理由最多 255 个字符")
     private String applyContent;
 
-    @Schema(description = "加入来源", example = "1")
+    @Schema(description = "加入来源，参见 ImGroupAddSourceEnum 枚举", example = "1")
     @InEnum(ImGroupAddSourceEnum.class)
     private Integer addSource;
 

@@ -120,7 +120,7 @@ public class MesDvMachineryController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询设备精简列表", description = "主要用于前端的下拉选项")
     @PreAuthorize("@ss.hasPermission('mes:dv-machinery:query')")
-    public CommonResult<List<MesDvMachineryRespVO>> getMachinerySimpleList() {
+    public CommonResult<List<MesDvMachineryRespVO>> getSimpleMachineryList() {
         List<MesDvMachineryDO> list = machineryService.getMachineryList();
         return success(BeanUtils.toBean(list, MesDvMachineryRespVO.class));
     }

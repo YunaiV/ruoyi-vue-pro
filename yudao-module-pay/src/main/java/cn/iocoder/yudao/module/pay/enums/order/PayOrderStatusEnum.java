@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -31,9 +32,11 @@ public enum PayOrderStatusEnum implements ArrayValuable<Integer> {
      */
     private final String name;
 
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(PayOrderStatusEnum::getStatus).toArray(Integer[]::new);
+
     @Override
     public Integer[] array() {
-        return new Integer[0];
+        return ARRAYS;
     }
 
     /**

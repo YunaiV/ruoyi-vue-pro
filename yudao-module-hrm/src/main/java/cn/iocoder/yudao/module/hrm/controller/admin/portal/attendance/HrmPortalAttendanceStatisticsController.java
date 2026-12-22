@@ -60,7 +60,7 @@ public class HrmPortalAttendanceStatisticsController {
             @Parameter(name = "month", description = "月份", required = true, example = "8")
     })
     @PreAuthorize("@ss.hasPermission('hrm:portal:query')")
-    public void exportAttendanceMonthDetail(
+    public void exportAttendanceMonthDetailExcel(
             @RequestParam("year") Integer year, @RequestParam("month") Integer month,
             HttpServletResponse response) throws Exception {
         HrmEmployeeDO employee = employeeService.validateEmployeeBySelf(getLoginUserId());

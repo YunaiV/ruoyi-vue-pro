@@ -44,7 +44,7 @@ public class ApiErrorLogRespVO {
     @ExcelProperty("请求地址")
     private String requestUrl;
 
-    @Schema(description = "请求参数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "请求参数", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"query\":{\"id\":\"1024\"},\"body\":null}")
     @ExcelProperty("请求参数")
     private String requestParams;
 
@@ -60,35 +60,35 @@ public class ApiErrorLogRespVO {
     @ExcelProperty("异常发生时间")
     private LocalDateTime exceptionTime;
 
-    @Schema(description = "异常名", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常名", requiredMode = Schema.RequiredMode.REQUIRED, example = "java.lang.NullPointerException")
     @ExcelProperty("异常名")
     private String exceptionName;
 
-    @Schema(description = "异常导致的消息", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常导致的消息", requiredMode = Schema.RequiredMode.REQUIRED, example = "NullPointerException: null")
     @ExcelProperty("异常导致的消息")
     private String exceptionMessage;
 
-    @Schema(description = "异常导致的根消息", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常导致的根消息", requiredMode = Schema.RequiredMode.REQUIRED, example = "NullPointerException: null")
     @ExcelProperty("异常导致的根消息")
     private String exceptionRootCauseMessage;
 
-    @Schema(description = "异常的栈轨迹", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常的栈轨迹", requiredMode = Schema.RequiredMode.REQUIRED, example = "java.lang.NullPointerException\n\tat cn.iocoder.yudao.module.system.service.user.AdminUserServiceImpl.getUser(AdminUserServiceImpl.java:100)")
     @ExcelProperty("异常的栈轨迹")
     private String exceptionStackTrace;
 
-    @Schema(description = "异常发生的类全名", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常发生的类全名", requiredMode = Schema.RequiredMode.REQUIRED, example = "cn.iocoder.yudao.module.system.service.user.AdminUserServiceImpl")
     @ExcelProperty("异常发生的类全名")
     private String exceptionClassName;
 
-    @Schema(description = "异常发生的类文件", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常发生的类文件", requiredMode = Schema.RequiredMode.REQUIRED, example = "AdminUserServiceImpl.java")
     @ExcelProperty("异常发生的类文件")
     private String exceptionFileName;
 
-    @Schema(description = "异常发生的方法名", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常发生的方法名", requiredMode = Schema.RequiredMode.REQUIRED, example = "getUser")
     @ExcelProperty("异常发生的方法名")
     private String exceptionMethodName;
 
-    @Schema(description = "异常发生的方法所在行", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异常发生的方法所在行", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     @ExcelProperty("异常发生的方法所在行")
     private Integer exceptionLineNumber;
 

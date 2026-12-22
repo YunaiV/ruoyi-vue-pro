@@ -139,12 +139,6 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
-
-    @Resource
-    private AiKnowledgeParseCache knowledgeParseCache;
-    @Resource
-    private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
-
     @Resource
     private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
@@ -155,6 +149,10 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     @Resource
     private AiModelService modelService;
 
+    @Resource
+    private AiKnowledgeParseCache knowledgeParseCache;
+    @Resource
+    private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
     @Resource
     private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
     @Resource

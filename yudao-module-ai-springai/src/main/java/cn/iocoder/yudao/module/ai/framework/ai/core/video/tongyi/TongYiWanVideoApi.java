@@ -25,6 +25,7 @@ import java.util.Map;
  * @see <a href="https://help.aliyun.com/zh/model-studio/legacy-wan-text-to-video-api-reference">万相文生视频（2.1 ~ 2.6）</a>
  * @see <a href="https://help.aliyun.com/zh/model-studio/image-to-video-api-reference">万相图生视频-基于首帧（2.1 ~ 2.6）</a>
  * @see <a href="https://help.aliyun.com/zh/model-studio/image-to-video-general-api-reference">万相图生视频-通用（2.7）</a>
+ *
  * @author 芋道源码
  */
 public class TongYiWanVideoApi {

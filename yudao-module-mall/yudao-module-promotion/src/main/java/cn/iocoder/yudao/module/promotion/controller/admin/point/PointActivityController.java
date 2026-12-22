@@ -137,8 +137,9 @@ public class PointActivityController {
         result.forEach(activity -> {
             // 设置 product 信息
             PointProductDO minProduct = getMinObject(productsMap.get(activity.getId()), PointProductDO::getPoint);
-            assert minProduct != null;
-            activity.setPoint(minProduct.getPoint()).setPrice(minProduct.getPrice());
+            if (minProduct != null) {
+                activity.setPoint(minProduct.getPoint()).setPrice(minProduct.getPrice());
+            }
             findAndThen(spuMap, activity.getSpuId(),
                     spu -> activity.setSpuName(spu.getName()).setPicUrl(spu.getPicUrl()).setMarketPrice(spu.getMarketPrice()));
         });

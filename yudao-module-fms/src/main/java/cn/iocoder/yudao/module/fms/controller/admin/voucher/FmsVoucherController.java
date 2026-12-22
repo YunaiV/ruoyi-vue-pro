@@ -233,7 +233,7 @@ public class FmsVoucherController {
     @Operation(summary = "下载凭证导入模板")
     @PreAuthorize("@ss.hasPermission('fms:voucher:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void getVoucherImportTemplate(@RequestParam("accountSetId") @NotNull Long accountSetId,
+    public void importTemplate(@RequestParam("accountSetId") @NotNull Long accountSetId,
                                          HttpServletResponse response) throws IOException {
         FmsVoucherImportTemplateVO templateData = voucherService.getVoucherImportTemplateData(accountSetId, getLoginUserId());
         ServletUtils.writeAttachment(response, "凭证导入模板.xlsx", FmsVoucherImportExcelHelper.writeTemplate(templateData));
@@ -247,7 +247,7 @@ public class FmsVoucherController {
     })
     @PreAuthorize("@ss.hasPermission('fms:voucher:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.IMPORT)
-    public CommonResult<FmsVoucherImportRespVO> importVoucher(@RequestParam("accountSetId") @NotNull Long accountSetId,
+    public CommonResult<FmsVoucherImportRespVO> importExcel(@RequestParam("accountSetId") @NotNull Long accountSetId,
                                                               @RequestParam("file") MultipartFile file) throws IOException {
         FmsVoucherImportTemplateVO templateData = voucherService.getVoucherImportTemplateData(accountSetId, getLoginUserId());
         // 1. 解析导入文件

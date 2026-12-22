@@ -115,7 +115,7 @@ public class HrmPerformanceAssessmentTemplateController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得绩效考核模板精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:performance:assessment-template:query')")
-    public CommonResult<List<HrmPerformanceAssessmentTemplateRespVO>> getPerformanceAssessmentTemplateSimpleList() {
+    public CommonResult<List<HrmPerformanceAssessmentTemplateRespVO>> getSimplePerformanceAssessmentTemplateList() {
         List<HrmPerformanceAssessmentTemplateDO> templates = assessmentTemplateService
                 .getPerformanceAssessmentTemplateListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(BeanUtils.toBean(templates, HrmPerformanceAssessmentTemplateRespVO.class));

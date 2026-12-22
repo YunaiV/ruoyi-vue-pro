@@ -129,7 +129,8 @@ public class ProductSpuServiceImpl implements ProductSpuService {
      *
      * @param id 商品分类编号
      */
-    private void validateCategory(Long id) {
+    @VisibleForTesting
+    void validateCategory(Long id) {
         categoryService.validateCategory(id);
         // 校验层级
         if (categoryService.getCategoryLevel(id) < CATEGORY_LEVEL) {

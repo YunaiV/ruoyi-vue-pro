@@ -184,14 +184,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     private SecurityFrameworkService securityFrameworkService;
 
     @Resource
-    private AjScriptExecutor scriptExecutor;
-    @Resource
-    private AjDataSetResultCache dataSetResultCache;
-
-    @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private PermissionApi permissionApi;
+
+    @Resource
+    private AjScriptExecutor scriptExecutor;
+    @Resource
+    private AjDataSetResultCache dataSetResultCache;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -327,10 +327,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         AjDataSetDO source = validateDataSetExists(copyReqVO.getId());
         validateCodeUnique(copyReqVO.getCode());
         // 1.2 校验脚本权限：被复制的数据集含脚本时，复制等于新增一份脚本，需要脚本权限
-        List<AjDataSetSaveReqVO.Param> params = BeanUtils.toBean(dataSetParamMapper.selectListBySetCode(source.getCode()),
-                AjDataSetSaveReqVO.Param.class);
-        List<AjDataSetSaveReqVO.Transform> transforms = BeanUtils.toBean(dataSetTransformMapper.selectListBySetCode(source.getCode()),
-                AjDataSetSaveReqVO.Transform.class);
+        List<AjDataSetParamDO> sourceParams = dataSetParamMapper.selectListBySetCode(source.getCode());
+        List<AjDataSetSaveReqVO.Param> params = BeanUtils.toBean(sourceParams, AjDataSetSaveReqVO.Param.class);
+        List<AjDataSetTransformDO> sourceTransforms = dataSetTransformMapper.selectListBySetCode(source.getCode());
+        List<AjDataSetSaveReqVO.Transform> transforms = BeanUtils.toBean(sourceTransforms, AjDataSetSaveReqVO.Transform.class);
         if (containsScript(params, transforms)) {
             requireScriptPermission();
         }
@@ -402,8 +402,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
     }
 
-    // ==================== 子表（数据集参数） ====================
-
     /**
      * 新增数据集参数：编号不采用提交的值（复制、导入时来自其它数据集）
      */
@@ -469,8 +467,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
         return list;
     }
-
-    // ==================== 子表（数据集转换） ====================
 
     /**
      * 新增数据集转换：编号不采用提交的值（复制、导入时来自其它数据集）
@@ -862,8 +858,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
 
         // 2. 取数
-        List<AjDataSetSaveReqVO.Param> params = BeanUtils.toBean(dataSetParamMapper.selectListBySetCode(setCode), AjDataSetSaveReqVO.Param.class);
-        List<AjDataSetSaveReqVO.Transform> transforms = BeanUtils.toBean(dataSetTransformMapper.selectListBySetCode(setCode), AjDataSetSaveReqVO.Transform.class);
+        List<AjDataSetParamDO> dataSetParams = dataSetParamMapper.selectListBySetCode(setCode);
+        List<AjDataSetSaveReqVO.Param> params = BeanUtils.toBean(dataSetParams, AjDataSetSaveReqVO.Param.class);
+        List<AjDataSetTransformDO> dataSetTransforms = dataSetTransformMapper.selectListBySetCode(setCode);
+        List<AjDataSetSaveReqVO.Transform> transforms = BeanUtils.toBean(dataSetTransforms, AjDataSetSaveReqVO.Transform.class);
         // 复制一份：参数校验会改写参数值（JS 返回替换值），不改动调用方传入的 Map；
         // 调用方没传参数时按空参数处理（同源 contextData.getOrDefault(参数名, "")），JS 校验返回的替换值才能用于参数替换
         Map<String, Object> context = contextData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contextData);
@@ -1273,7 +1271,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             Object value = mapping.get(key);
             if (value instanceof String) {
                 String text = (String) value;
-                if (text.isEmpty() || "null".equalsIgnoreCase(text)) {
+                if (text.isEmpty() || StrUtil.equalsIgnoreCase("null", text)) {
                     return null;
                 }
                 return JSON.parseObject(text, JSONReader.Feature.AllowUnQuotedFieldNames);
@@ -1306,11 +1304,12 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             if (dataSet == null) { // 不存在的编码跳过
                 continue;
             }
-            definitions.add(BeanUtils.toBean(dataSet, AjDataSetDefinitionBO.class)
-                    .setDataSetParams(BeanUtils.toBean(dataSetParamMapper.selectListBySetCode(dataSet.getCode()),
-                            AjDataSetDefinitionBO.Param.class))
-                    .setDataSetTransforms(BeanUtils.toBean(dataSetTransformMapper.selectListBySetCode(dataSet.getCode()),
-                            AjDataSetDefinitionBO.Transform.class)));
+            AjDataSetDefinitionBO definition = BeanUtils.toBean(dataSet, AjDataSetDefinitionBO.class);
+            List<AjDataSetParamDO> dataSetParams = dataSetParamMapper.selectListBySetCode(dataSet.getCode());
+            definition.setDataSetParams(BeanUtils.toBean(dataSetParams, AjDataSetDefinitionBO.Param.class));
+            List<AjDataSetTransformDO> dataSetTransforms = dataSetTransformMapper.selectListBySetCode(dataSet.getCode());
+            definition.setDataSetTransforms(BeanUtils.toBean(dataSetTransforms, AjDataSetDefinitionBO.Transform.class));
+            definitions.add(definition);
         }
         return definitions;
     }

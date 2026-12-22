@@ -21,6 +21,7 @@ import java.util.Map;
  * @param name        工具名
  * @param description 工具描述
  * @param inputSchema 入参的 JSON Schema，JSON 字符串
+ *
  * @author 芋道源码
  */
 @Value

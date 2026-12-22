@@ -23,7 +23,13 @@ public enum HrmAttendanceLateEarlyDeductMethodEnum implements ArrayValuable<Inte
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmAttendanceLateEarlyDeductMethodEnum::getMethod).toArray(Integer[]::new);
 
+    /**
+     * 方式
+     */
     private final Integer method;
+    /**
+     * 名字
+     */
     private final String name;
 
     @Override

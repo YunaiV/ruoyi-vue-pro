@@ -32,6 +32,7 @@ import java.util.regex.Pattern;
  * 4. 凭证格式为 SecretId|SecretKey；关闭 OkHttp 的连接失败重试，失败不自动重试
  *
  * @see <a href="https://cloud.tencent.com/document/api/1093/35646">一句话识别</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.brand.WmsItemBran
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.brand.WmsItemBrandSaveReqVO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.item.WmsItemBrandDO;
 import cn.iocoder.yudao.module.wms.dal.mysql.md.item.WmsItemBrandMapper;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -64,7 +65,8 @@ public class WmsItemBrandServiceImpl implements WmsItemBrandService {
      * @param id 主键，新增时为空
      * @param reqVO 商品品牌保存信息
      */
-    private void validateBrandSaveData(Long id, WmsItemBrandSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateBrandSaveData(Long id, WmsItemBrandSaveReqVO reqVO) {
         validateBrandCodeUnique(id, reqVO.getCode());
         validateBrandNameUnique(id, reqVO.getName());
     }
@@ -75,7 +77,8 @@ public class WmsItemBrandServiceImpl implements WmsItemBrandService {
      * @param id 主键，新增时为空
      * @param code 品牌编号
      */
-    private void validateBrandCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateBrandCodeUnique(Long id, String code) {
         WmsItemBrandDO brand = brandMapper.selectByCode(code);
         if (brand == null) {
             return;
@@ -92,7 +95,8 @@ public class WmsItemBrandServiceImpl implements WmsItemBrandService {
      * @param id 主键，新增时为空
      * @param name 品牌名称
      */
-    private void validateBrandNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateBrandNameUnique(Long id, String name) {
         WmsItemBrandDO brand = brandMapper.selectByName(name);
         if (brand == null) {
             return;

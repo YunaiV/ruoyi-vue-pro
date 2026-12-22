@@ -90,7 +90,8 @@ public class FileController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('infra:file:query')")
     public CommonResult<FileRespVO> getFile(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(fileService.getFile(id), FileRespVO.class));
+        FileDO file = fileService.getFile(id);
+        return success(BeanUtils.toBean(file, FileRespVO.class));
     }
 
     @DeleteMapping("/delete")

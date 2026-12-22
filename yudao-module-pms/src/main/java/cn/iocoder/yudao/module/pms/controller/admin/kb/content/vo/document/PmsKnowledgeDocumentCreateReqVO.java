@@ -36,7 +36,7 @@ public class PmsKnowledgeDocumentCreateReqVO {
     @InEnum(PmsKnowledgeDocumentTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "文档内容或文件地址")
+    @Schema(description = "文档内容或文件地址", example = "## 需求说明\n支持手机号登录")
     private String content;
 
     @Schema(description = "文件类型", example = "pdf")

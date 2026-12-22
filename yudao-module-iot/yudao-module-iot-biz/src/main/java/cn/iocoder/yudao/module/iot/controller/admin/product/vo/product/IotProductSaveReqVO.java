@@ -59,7 +59,7 @@ public class IotProductSaveReqVO {
     @NotEmpty(message = "序列化类型不能为空")
     private String serializeType;
 
-    @Schema(description = "是否开启动态注册", example = "false")
+    @Schema(description = "是否开启动态注册", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @NotNull(message = "是否开启动态注册不能为空")
     private Boolean registerEnabled;
 

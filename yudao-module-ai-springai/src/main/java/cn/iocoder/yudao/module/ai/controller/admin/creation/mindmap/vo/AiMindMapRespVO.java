@@ -18,7 +18,7 @@ public class AiMindMapRespVO {
     @Schema(description = "生成内容提示", requiredMode = Schema.RequiredMode.REQUIRED, example = "Java 学习路线")
     private String prompt;
 
-    @Schema(description = "生成的思维导图内容")
+    @Schema(description = "生成的思维导图内容", example = "# Java 学习路线\n## 基础语法\n## 集合框架")
     private String generatedContent;
 
     @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "DEEPSEEK")
@@ -27,7 +27,7 @@ public class AiMindMapRespVO {
     @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")
     private String model;
 
-    @Schema(description = "错误信息")
+    @Schema(description = "错误信息", example = "服务商审核未通过")
     private String errorMessage;
 
     @Schema(description = "请求编号（本地 UUID）", example = "0b4f6c0e-7d3c-4f0e-9a3c-1f2a3b4c5d6e")

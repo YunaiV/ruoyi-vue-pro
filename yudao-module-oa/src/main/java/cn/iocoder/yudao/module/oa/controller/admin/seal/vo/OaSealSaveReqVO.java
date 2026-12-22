@@ -41,7 +41,7 @@ public class OaSealSaveReqVO {
     @NotNull(message = "保管部门编号不能为空")
     private Long keeperDeptId;
 
-    @Schema(description = "印章状态", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "印章状态，参见 OaSealStatusEnum 枚举", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "印章状态不能为空")
     @InEnum(value = OaSealStatusEnum.class, message = "印章状态必须是 {value}")
     private Integer status;

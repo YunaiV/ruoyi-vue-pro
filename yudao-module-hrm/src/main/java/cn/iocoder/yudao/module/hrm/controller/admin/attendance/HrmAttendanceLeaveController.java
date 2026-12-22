@@ -74,7 +74,7 @@ public class HrmAttendanceLeaveController {
     @Operation(summary = "导出请假")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:leave:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportAttendanceLeave(@Validated HrmAttendanceLeavePageReqVO exportReqVO,
+    public void exportAttendanceLeaveExcel(@Validated HrmAttendanceLeavePageReqVO exportReqVO,
                                       HttpServletResponse response) throws IOException {
         exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<HrmAttendanceLeaveRespVO> list = buildAttendanceLeaveRespVOList(

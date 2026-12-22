@@ -73,15 +73,14 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private SocialUserService socialUserService;
     @Resource
     private MemberService memberService;
+    @Resource
+    private CaptchaService captchaService;
 
     @Resource
     private SmsCodeApi smsCodeApi;
 
     @Resource
     private Validator validator;
-
-    @Resource
-    private CaptchaService captchaService;
 
     /**
      * 验证码的开关，默认为 true

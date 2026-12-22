@@ -104,7 +104,7 @@ public class HrmAttendanceGroupController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得考勤组精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:group:query')")
-    public CommonResult<List<HrmAttendanceGroupRespVO>> getAttendanceGroupSimpleList() {
+    public CommonResult<List<HrmAttendanceGroupRespVO>> getSimpleAttendanceGroupList() {
         return success(convertList(attendanceGroupService.getAttendanceGroupList(),
                 group -> new HrmAttendanceGroupRespVO().setId(group.getId()).setName(group.getName())));
     }

@@ -132,7 +132,7 @@ public class AiKnowledgeController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用知识库的精简列表", description = "当前用户可绑定的知识库：启用，且已公开或属于自己")
-    public CommonResult<List<AiKnowledgeRespVO>> getKnowledgeSimpleList() {
+    public CommonResult<List<AiKnowledgeRespVO>> getSimpleKnowledgeList() {
         List<AiKnowledgeDO> list = knowledgeService.getUsableKnowledgeList(getLoginUserId());
         return success(convertList(list, knowledge -> new AiKnowledgeRespVO().setId(knowledge.getId()).setName(knowledge.getName())
                 .setDescription(knowledge.getDescription()).setAvatar(knowledge.getAvatar())

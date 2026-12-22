@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDr
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDramaScriptUpdateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardImportReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardRespVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaChatTypeEnum;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaScriptService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,7 +55,8 @@ public class AiDramaScriptController {
     @Operation(summary = "获得【我的】项目的剧本版本列表", description = "新的在前，第一条为当前剧本；只读查看，不支持回滚")
     @Parameter(name = "projectId", required = true, description = "项目编号", example = "1024")
     public CommonResult<List<AiDramaScriptRespVO>> getScriptList(@RequestParam("projectId") Long projectId) {
-        return success(BeanUtils.toBean(scriptService.getScriptListMy(getLoginUserId(), projectId), AiDramaScriptRespVO.class));
+        List<AiDramaScriptDO> scripts = scriptService.getScriptListMy(getLoginUserId(), projectId);
+        return success(BeanUtils.toBean(scripts, AiDramaScriptRespVO.class));
     }
 
     @PostMapping("/generate")

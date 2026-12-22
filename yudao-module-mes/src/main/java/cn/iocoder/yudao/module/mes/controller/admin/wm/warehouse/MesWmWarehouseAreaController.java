@@ -96,7 +96,7 @@ public class MesWmWarehouseAreaController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询库位精简列表", description = "可按库区过滤")
-    public CommonResult<List<MesWmWarehouseAreaRespVO>> getWarehouseAreaSimpleList(
+    public CommonResult<List<MesWmWarehouseAreaRespVO>> getSimpleWarehouseAreaList(
             @Parameter(name = "locationId", description = "库区编号") @RequestParam(value = "locationId", required = false) Long locationId) {
         List<MesWmWarehouseAreaDO> list = areaService.getWarehouseAreaListByLocationId(locationId);
         return success(buildWarehouseAreaRespVOList(list));

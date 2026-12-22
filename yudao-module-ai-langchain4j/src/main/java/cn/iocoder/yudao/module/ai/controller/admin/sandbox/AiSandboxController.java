@@ -133,7 +133,7 @@ public class AiSandboxController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得沙箱配置精简列表（控制台）", description = "控制台筛选使用：同租户全部配置，含已停用的")
     @PreAuthorize("@ss.hasPermission('ai:sandbox:query')")
-    public CommonResult<List<AiSandboxConfigRespVO>> getSandboxConfigSimpleList() {
+    public CommonResult<List<AiSandboxConfigRespVO>> getSimpleSandboxConfigList() {
         return success(convertList(sandboxConfigService.getSandboxConfigList(), config -> new AiSandboxConfigRespVO()
                 .setId(config.getId()).setName(config.getName()).setBackendType(config.getBackendType()).setStatus(config.getStatus())));
     }

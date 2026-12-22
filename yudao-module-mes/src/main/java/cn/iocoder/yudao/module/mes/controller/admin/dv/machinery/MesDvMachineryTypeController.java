@@ -81,7 +81,7 @@ public class MesDvMachineryTypeController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询设备类型精简列表", description = "只包含被开启的类型，主要用于前端的下拉选项")
-    public CommonResult<List<MesDvMachineryTypeRespVO>> getMachineryTypeSimpleList() {
+    public CommonResult<List<MesDvMachineryTypeRespVO>> getSimpleMachineryTypeList() {
         List<MesDvMachineryTypeDO> list = machineryTypeService.getMachineryTypeList(
                 new MesDvMachineryTypeListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
         return success(convertList(list, machineryType -> new MesDvMachineryTypeRespVO()

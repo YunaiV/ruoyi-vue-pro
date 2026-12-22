@@ -31,15 +31,15 @@ public class HrmAttendanceClockPageReqVO extends PageParam {
     @Schema(hidden = true)
     private Collection<Long> employeeIds;
 
-    @Schema(description = "考勤打卡类型", example = "1")
+    @Schema(description = "考勤打卡类型，参见 HrmAttendanceClockTypeEnum 枚举", example = "1")
     @InEnum(value = HrmAttendanceClockTypeEnum.class, message = "打卡类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "考勤打卡状态", example = "1")
+    @Schema(description = "考勤打卡状态，参见 HrmAttendanceClockStatusEnum 枚举", example = "1")
     @InEnum(value = HrmAttendanceClockStatusEnum.class, message = "打卡状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "来源类型数组", example = "[1, 2]")
+    @Schema(description = "来源类型数组，参见 HrmAttendanceClockSourceEnum 枚举", example = "[1, 2]")
     @InEnum(value = HrmAttendanceClockSourceEnum.class, message = "打卡来源必须是 {value}")
     private List<Integer> sourceTypes;
 

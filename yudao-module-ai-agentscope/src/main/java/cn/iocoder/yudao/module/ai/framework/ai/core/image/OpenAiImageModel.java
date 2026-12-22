@@ -9,6 +9,7 @@ import java.util.Map;
  * OpenAI 协议的绘图模型：{@code POST {baseUrl}/images/generations}
  *
  * @see <a href="https://platform.openai.com/docs/api-reference/images/create">OpenAI 图片生成</a>
+ *
  * @author 芋道源码
  */
 public class OpenAiImageModel extends AbstractAiImageModel {

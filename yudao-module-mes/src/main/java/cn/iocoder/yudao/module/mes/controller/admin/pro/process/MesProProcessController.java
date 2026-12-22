@@ -88,7 +88,7 @@ public class MesProProcessController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询生产工序精简列表", description = "只包含被开启的工序，主要用于前端的下拉选项")
-    public CommonResult<List<MesProProcessRespVO>> getProcessSimpleList() {
+    public CommonResult<List<MesProProcessRespVO>> getSimpleProcessList() {
         List<MesProProcessDO> list = processService.getProcessListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, process -> new MesProProcessRespVO()
                 .setId(process.getId()).setName(process.getName()).setCode(process.getCode())

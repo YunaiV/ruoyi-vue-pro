@@ -35,12 +35,12 @@ public class HrmEmployeeQuitReqVO {
     @NotNull(message = "薪资结算时间不能为空")
     private LocalDateTime salarySettlementTime;
 
-    @Schema(description = "离职类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "离职类型，参见 HrmEmployeeQuitTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "离职类型不能为空")
     @InEnum(value = HrmEmployeeQuitTypeEnum.class, message = "离职类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "离职原因", example = "1")
+    @Schema(description = "离职原因，参见 HrmEmployeeQuitReasonEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeQuitReasonEnum.class, message = "离职原因必须是 {value}")
     private Integer reason;
 

@@ -48,14 +48,14 @@ public class ProductStatisticsController {
     @GetMapping("/analyse")
     @Operation(summary = "查询商品统计分析")
     @PreAuthorize("@ss.hasPermission('statistics:product:query')")
-    public CommonResult<DataComparisonRespVO<ProductStatisticsRespVO>> getProductStatisticsAnalyse(ProductStatisticsReqVO reqVO) {
+    public CommonResult<DataComparisonRespVO<ProductStatisticsRespVO>> getProductStatisticsAnalyse(@Valid ProductStatisticsReqVO reqVO) {
         return success(productStatisticsService.getProductStatisticsAnalyse(reqVO));
     }
 
     @GetMapping("/list")
     @Operation(summary = "查询商品统计明细（日期维度）")
     @PreAuthorize("@ss.hasPermission('statistics:product:query')")
-    public CommonResult<List<ProductStatisticsRespVO>> getProductStatisticsList(ProductStatisticsReqVO reqVO) {
+    public CommonResult<List<ProductStatisticsRespVO>> getProductStatisticsList(@Valid ProductStatisticsReqVO reqVO) {
         List<ProductStatisticsDO> list = productStatisticsService.getProductStatisticsList(reqVO);
         return success(BeanUtils.toBean(list, ProductStatisticsRespVO.class));
     }
@@ -63,7 +63,7 @@ public class ProductStatisticsController {
     @GetMapping("/export-excel")
     @Operation(summary = "导出商品统计明细 Excel（日期维度）")
     @PreAuthorize("@ss.hasPermission('statistics:product:export')")
-    public void exportProductStatisticsExcel(ProductStatisticsReqVO reqVO, HttpServletResponse response) throws IOException {
+    public void exportProductStatisticsExcel(@Valid ProductStatisticsReqVO reqVO, HttpServletResponse response) throws IOException {
         List<ProductStatisticsDO> list = productStatisticsService.getProductStatisticsList(reqVO);
         // 导出 Excel
         List<ProductStatisticsRespVO> voList = BeanUtils.toBean(list, ProductStatisticsRespVO.class);

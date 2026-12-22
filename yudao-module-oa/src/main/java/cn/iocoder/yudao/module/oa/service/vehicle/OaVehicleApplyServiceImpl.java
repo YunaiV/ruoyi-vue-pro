@@ -42,10 +42,10 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaVehicleApplyServiceImpl implements OaVehicleApplyService {
 
     @Resource
-    private OaNoRedisDAO noRedisDAO;
+    private OaVehicleApplyMapper vehicleApplyMapper;
 
     @Resource
-    private OaVehicleApplyMapper vehicleApplyMapper;
+    private OaNoRedisDAO noRedisDAO;
 
     @Resource
     private OaVehicleService vehicleService;

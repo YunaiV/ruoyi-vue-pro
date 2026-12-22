@@ -87,7 +87,7 @@ public class WmsItemBrandController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询商品品牌精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:item-brand:query')")
-    public CommonResult<List<WmsItemBrandRespVO>> getItemBrandSimpleList() {
+    public CommonResult<List<WmsItemBrandRespVO>> getSimpleItemBrandList() {
         List<WmsItemBrandDO> list = brandService.getItemBrandList();
         return success(BeanUtils.toBean(list, WmsItemBrandRespVO.class));
     }

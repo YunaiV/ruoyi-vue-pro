@@ -37,12 +37,12 @@ public class OaSupplyItemSaveReqVO {
     @Size(max = 64, message = "物品编码长度不能超过 {max} 个字符")
     private String no;
 
-    @Schema(description = "类别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "类别，参见 OaSupplyCategoryEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "类别不能为空")
     @InEnum(value = OaSupplyCategoryEnum.class, message = "类别必须是 {value}")
     private Integer category;
 
-    @Schema(description = "管理类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "管理类型，参见 OaSupplyManageTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "管理类型不能为空")
     @InEnum(value = OaSupplyManageTypeEnum.class, message = "管理类型必须是 {value}")
     private Integer manageType;
@@ -74,7 +74,7 @@ public class OaSupplyItemSaveReqVO {
     @Size(max = 2048, message = "物品图片长度不能超过 {max} 个字符")
     private String picUrl;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;

@@ -64,7 +64,6 @@ public class BpmTaskCandidateInvoker {
      */
     public void validateBpmnConfig(byte[] bpmnBytes) {
         BpmnModel bpmnModel = BpmnModelUtils.getBpmnModel(bpmnBytes);
-        assert bpmnModel != null;
         List<UserTask> userTaskList = BpmnModelUtils.getBpmnModelElements(bpmnModel, UserTask.class);
         // 遍历所有的 UserTask，校验审批人配置
         userTaskList.forEach(userTask -> {

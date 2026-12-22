@@ -28,6 +28,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @Tag(name = "管理后台 - 权限")
 @RestController
 @RequestMapping("/system/permission")
+@Validated
 public class PermissionController {
 
     @Resource

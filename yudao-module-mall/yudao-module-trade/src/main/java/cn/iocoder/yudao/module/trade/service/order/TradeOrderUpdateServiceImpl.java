@@ -508,8 +508,9 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
      * @param id 交易订单编号
      * @return 交易订单
      */
+    @VisibleForTesting
     @NotNull
-    private TradeOrderDO validateOrderExists(Long id) {
+    TradeOrderDO validateOrderExists(Long id) {
         // 校验订单是否存在
         TradeOrderDO order = tradeOrderMapper.selectById(id);
         if (order == null) {

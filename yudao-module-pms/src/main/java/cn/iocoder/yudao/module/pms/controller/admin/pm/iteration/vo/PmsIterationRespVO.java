@@ -36,7 +36,7 @@ public class PmsIterationRespVO {
     @Schema(description = "迭代目标", example = "完成核心流程")
     private String target;
 
-    @Schema(description = "迭代描述")
+    @Schema(description = "迭代描述", example = "完成登录模块开发")
     private String description;
 
     @Schema(description = "完成时间")

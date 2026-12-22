@@ -102,7 +102,7 @@ public class MesProRouteController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询工艺路线精简列表", description = "只包含被开启的工艺路线，主要用于前端的下拉选项")
-    public CommonResult<List<MesProRouteRespVO>> getRouteSimpleList() {
+    public CommonResult<List<MesProRouteRespVO>> getSimpleRouteList() {
         List<MesProRouteDO> list = routeService.getRouteListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, route -> new MesProRouteRespVO()
                 .setId(route.getId()).setName(route.getName()).setCode(route.getCode())));

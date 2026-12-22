@@ -95,7 +95,7 @@ public class AiModelProviderController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得模型供应商精简列表", description = "包含禁用的供应商；只返回展示字段，不返回密钥、地址、请求头")
-    public CommonResult<List<AiModelProviderRespVO>> getModelProviderSimpleList() {
+    public CommonResult<List<AiModelProviderRespVO>> getSimpleModelProviderList() {
         List<AiModelProviderDO> list = modelProviderService.getModelProviderList();
         return success(convertList(list, provider -> new AiModelProviderRespVO().setId(provider.getId())
                 .setName(provider.getName()).setPlatform(provider.getPlatform())

@@ -22,6 +22,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 员工绩效考核阶段 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformanceAssessmentStageMapper
         extends BaseMapperX<HrmPerformanceAssessmentStageDO> {

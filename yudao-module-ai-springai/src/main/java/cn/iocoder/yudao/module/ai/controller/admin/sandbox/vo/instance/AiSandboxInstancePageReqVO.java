@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai.controller.admin.sandbox.vo.instance;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.ai.enums.sandbox.AiSandboxInstanceStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -12,6 +14,7 @@ public class AiSandboxInstancePageReqVO extends PageParam {
     private Long sandboxConfigId;
 
     @Schema(description = "状态，参见 AiSandboxInstanceStatusEnum 枚举", example = "2")
+    @InEnum(AiSandboxInstanceStatusEnum.class)
     private Integer status;
 
 }

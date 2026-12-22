@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.product.controller.admin.category.vo;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,7 +22,7 @@ public class ProductCategorySaveReqVO {
     @NotBlank(message = "分类名称不能为空")
     private String name;
 
-    @Schema(description = "移动端分类图", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "移动端分类图", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/xx.png")
     @NotBlank(message = "移动端分类图不能为空")
     private String picUrl;
 
@@ -29,6 +31,7 @@ public class ProductCategorySaveReqVO {
 
     @Schema(description = "开启状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "开启状态不能为空")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
     @Schema(description = "分类描述", example = "描述")

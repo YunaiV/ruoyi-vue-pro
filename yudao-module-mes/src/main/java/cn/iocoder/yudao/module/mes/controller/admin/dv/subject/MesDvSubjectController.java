@@ -87,7 +87,7 @@ public class MesDvSubjectController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询点检保养项目精简列表", description = "主要用于前端的下拉选项")
     @PreAuthorize("@ss.hasPermission('mes:dv-subject:query')")
-    public CommonResult<List<MesDvSubjectRespVO>> getSubjectSimpleList() {
+    public CommonResult<List<MesDvSubjectRespVO>> getSimpleSubjectList() {
         List<MesDvSubjectDO> list = subjectService.getSubjectList();
         return success(BeanUtils.toBean(list, MesDvSubjectRespVO.class));
     }

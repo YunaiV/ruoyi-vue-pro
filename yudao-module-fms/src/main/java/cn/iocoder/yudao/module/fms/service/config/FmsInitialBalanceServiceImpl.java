@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.fms.dal.mysql.config.FmsInitialBalanceMapper;
 import cn.iocoder.yudao.module.fms.enums.common.FmsDebitCreditDirectionEnum;
 import cn.iocoder.yudao.module.fms.enums.config.FmsSubjectTypeEnum;
 import cn.iocoder.yudao.module.fms.service.closing.FmsClosingPeriodService;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -351,7 +352,8 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     /**
      * 校验账套未结账，结账后初始余额不允许修改或导入
      */
-    private void validateAccountSetEditable(FmsAccountSetDO accountSet) {
+    @VisibleForTesting
+    void validateAccountSetEditable(FmsAccountSetDO accountSet) {
         if (ObjUtil.notEqual(closingPeriodService.getCurrentMonth(accountSet.getId(),
                 accountSet.getStartTime()), YearMonth.from(accountSet.getStartTime()))) {
             throw exception(INITIAL_BALANCE_PERIOD_CLOSED);
@@ -361,7 +363,8 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     /**
      * 校验科目余额：科目必须存在且为末级，损益类科目的年初余额必须为 0
      */
-    private void validateSaveBalance(FmsSubjectDO subject, Set<Long> parentIds,
+    @VisibleForTesting
+    void validateSaveBalance(FmsSubjectDO subject, Set<Long> parentIds,
             FmsInitialBalanceSaveReqVO.Balance reqVO) {
         if (subject == null) {
             throw exception(SUBJECT_NOT_EXISTS);
@@ -607,7 +610,8 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     /**
      * 校验导入行的科目：编码必填且存在、是末级科目、余额方向与科目一致，数量和金额不能为负
      */
-    private void validateImportSubject(FmsInitialBalanceExcelVO row, FmsSubjectDO subject,
+    @VisibleForTesting
+    void validateImportSubject(FmsInitialBalanceExcelVO row, FmsSubjectDO subject,
             Set<Long> parentIds) {
         if (StrUtil.isBlank(row.getSubjectCode())) {
             throw importRowException(row, "科目编码不能为空");
@@ -630,7 +634,8 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     /**
      * 校验导入行的数量和金额不小于 0
      */
-    private void validateAmounts(FmsInitialBalanceExcelVO row) {
+    @VisibleForTesting
+    void validateAmounts(FmsInitialBalanceExcelVO row) {
         List<BigDecimal> amounts = Arrays.asList(row.getOpeningQuantity(), row.getOpeningAmount(),
                 row.getYearDebitQuantity(), row.getYearDebitAmount(), row.getYearCreditQuantity(),
                 row.getYearCreditAmount(), row.getProfitLossQuantity(), row.getProfitLossAmount());
@@ -756,7 +761,8 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     /**
      * 校验损益类科目的年初余额为 0
      */
-    private void validateProfitLossBalance(FmsSubjectDO subject, BigDecimal yearOpeningAmount) {
+    @VisibleForTesting
+    void validateProfitLossBalance(FmsSubjectDO subject, BigDecimal yearOpeningAmount) {
         if (ObjUtil.equal(subject.getType(), FmsSubjectTypeEnum.PROFIT_LOSS.getType())
                 && NumberUtils.zeroIfNull(yearOpeningAmount).signum() != 0) {
             throw exception(INITIAL_BALANCE_PROFIT_LOSS_YEAR_OPENING_INVALID);

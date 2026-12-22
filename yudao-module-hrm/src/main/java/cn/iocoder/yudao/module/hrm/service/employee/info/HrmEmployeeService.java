@@ -90,6 +90,7 @@ public interface HrmEmployeeService {
      * 应用一条员工异动记录
      *
      * @param changeRecord 异动记录
+     * @return 是否实际生效；已生效、未到生效时间或员工不在职时返回 false
      */
     boolean applyEmployeeChange(HrmEmployeeChangeRecordDO changeRecord);
 
@@ -105,6 +106,7 @@ public interface HrmEmployeeService {
      * 应用一名员工的到期转正
      *
      * @param employeeId 员工编号
+     * @return 是否实际转正；员工不在职、非试用期或未到转正时间时返回 false
      */
     boolean applyEmployeeRegular(Long employeeId);
 

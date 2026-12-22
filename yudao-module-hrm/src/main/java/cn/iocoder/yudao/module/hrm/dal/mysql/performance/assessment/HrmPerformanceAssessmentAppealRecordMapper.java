@@ -9,6 +9,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * HRM 员工绩效考核申诉记录 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformanceAssessmentAppealRecordMapper
         extends BaseMapperX<HrmPerformanceAssessmentAppealRecordDO> {

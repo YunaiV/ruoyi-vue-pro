@@ -70,6 +70,7 @@ public class AppProductSpuDetailRespVO {
         /**
          * 商品属性数组
          */
+        @Schema(description = "商品属性数组")
         private List<AppProductPropertyValueDetailRespVO> properties;
 
         @Schema(description = "销售价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

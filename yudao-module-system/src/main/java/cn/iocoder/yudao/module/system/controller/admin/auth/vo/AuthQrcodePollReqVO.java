@@ -15,7 +15,7 @@ import lombok.ToString;
 @Data
 public class AuthQrcodePollReqVO extends AuthQrcodeConfirmReqVO {
 
-    @Schema(description = "生成二维码时获得的领取凭证", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "生成二维码时获得的领取凭证", requiredMode = Schema.RequiredMode.REQUIRED, example = "3f2b1c0d9e8a4b7c6d5e4f3a2b1c0d9e")
     @NotEmpty(message = "领取凭证不能为空")
     @Pattern(regexp = "[a-f0-9]{32}", message = "领取凭证格式不正确")
     @ToString.Exclude

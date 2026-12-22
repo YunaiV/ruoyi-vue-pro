@@ -48,7 +48,8 @@ public class MpUserController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:user:query')")
     public CommonResult<MpUserRespVO> getUser(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(mpUserService.getUser(id), MpUserRespVO.class));
+        MpUserDO user = mpUserService.getUser(id);
+        return success(BeanUtils.toBean(user, MpUserRespVO.class));
     }
 
     @PutMapping("/update")

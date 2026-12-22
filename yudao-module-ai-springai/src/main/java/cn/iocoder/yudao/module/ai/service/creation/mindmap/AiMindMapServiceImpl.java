@@ -73,12 +73,12 @@ public class AiMindMapServiceImpl implements AiMindMapService {
             + "除此之外不要任何解释性语句。\n";
 
     @Resource
+    private AiMindMapMapper mindMapMapper;
+
+    @Resource
     private AiModelService modalService;
     @Resource
     private AiRequestLogService requestLogService;
-
-    @Resource
-    private AiMindMapMapper mindMapMapper;
 
     @Override
     public Flux<CommonResult<AiMindMapGenerateRespVO>> generateMindMap(AiMindMapGenerateReqVO generateReqVO,

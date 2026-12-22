@@ -34,7 +34,7 @@ public class CrmContactRespVO {
     @ExcelProperty(value = "最后跟进时间", order = 6)
     private LocalDateTime contactLastTime;
 
-    @Schema(description = "最后跟进内容")
+    @Schema(description = "最后跟进内容", example = "吃饭、睡觉、打逗逗")
     @ExcelProperty(value = "最后跟进内容", order = 6)
     private String contactLastContent;
 
@@ -42,12 +42,12 @@ public class CrmContactRespVO {
     @ExcelProperty(value = "下次联系时间", order = 6)
     private LocalDateTime contactNextTime;
 
-    @Schema(description = "负责人编号")
+    @Schema(description = "负责人编号", example = "14334")
     private Long ownerUserId;
     @Schema(description = "负责人名字", example = "芋道源码")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
-    @Schema(description = "负责人部门")
+    @Schema(description = "负责人部门", example = "研发部门")
     @ExcelProperty("负责人部门")
     private String ownerUserDeptName;
 
@@ -77,7 +77,7 @@ public class CrmContactRespVO {
     @ExcelProperty(value = "地区", order = 5)
     private String areaName;
 
-    @Schema(description = "地址")
+    @Schema(description = "地址", example = "人民路 88 号")
     @ExcelProperty(value = "地址", order = 5)
     private String detailAddress;
 
@@ -86,12 +86,12 @@ public class CrmContactRespVO {
     @DictFormat(cn.iocoder.yudao.module.system.enums.DictTypeConstants.USER_SEX)
     private Integer sex;
 
-    @Schema(description = "是否关键决策人")
+    @Schema(description = "是否关键决策人", example = "true")
     @ExcelProperty(value = "是否关键决策人", converter = DictConvert.class, order = 3)
     @DictFormat(DictTypeConstants.BOOLEAN_STRING)
     private Boolean master;
 
-    @Schema(description = "职位")
+    @Schema(description = "职位", example = "采购经理")
     @ExcelProperty(value = "职位", order = 3)
     private String post;
 

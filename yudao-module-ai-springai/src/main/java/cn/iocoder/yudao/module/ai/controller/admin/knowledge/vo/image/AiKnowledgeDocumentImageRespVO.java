@@ -37,10 +37,10 @@ public class AiKnowledgeDocumentImageRespVO {
     @Schema(description = "关联的图片检索分段编号", example = "4096")
     private Long chunkId;
 
-    @Schema(description = "OCR 识别文本")
+    @Schema(description = "OCR 识别文本", example = "发票金额：100.00 元")
     private String ocrText;
 
-    @Schema(description = "图片临时访问地址（私有存储为预签名地址，有时效）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "图片临时访问地址（私有存储为预签名地址，有时效）", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/ai/knowledge/1.png")
     private String url;
 
 }

@@ -75,7 +75,7 @@ public class IotDeviceRespVO {
     @ExcelProperty("设备激活时间")
     private LocalDateTime activeTime;
 
-    @Schema(description = "设备密钥，用于设备认证")
+    @Schema(description = "设备密钥，用于设备认证", example = "1a2b3c4d5e6f7890abcdef1234567890")
     @ExcelProperty("设备密钥")
     private String deviceSecret;
 

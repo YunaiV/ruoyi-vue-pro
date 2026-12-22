@@ -71,7 +71,7 @@ public class FmsSubjectRespVO {
     @ExcelProperty(value = "数量", index = 5)
     private String quantityUnit;
 
-    @Schema(description = "是否现金及现金等价物", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否现金及现金等价物", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @ExcelProperty(value = "是否现金项", index = 6, converter = DictConvert.class)
     @DictFormat(BOOLEAN_STRING)
     private Boolean cash;

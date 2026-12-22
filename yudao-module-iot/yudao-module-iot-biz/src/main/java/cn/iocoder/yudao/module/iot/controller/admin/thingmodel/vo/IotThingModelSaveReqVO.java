@@ -18,7 +18,7 @@ public class IotThingModelSaveReqVO {
     @Schema(description = "编号", example = "1")
     private Long id;
 
-    @Schema(description = "产品ID", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "产品ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "产品ID不能为空")
     private Long productId;
 

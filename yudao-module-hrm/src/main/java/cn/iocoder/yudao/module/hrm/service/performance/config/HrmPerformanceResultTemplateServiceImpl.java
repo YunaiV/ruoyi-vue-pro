@@ -37,7 +37,7 @@ public class HrmPerformanceResultTemplateServiceImpl implements HrmPerformanceRe
     private HrmPerformanceResultTemplateMapper resultTemplateMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private HrmPerformancePlanService performancePlanService;
 
     @Override

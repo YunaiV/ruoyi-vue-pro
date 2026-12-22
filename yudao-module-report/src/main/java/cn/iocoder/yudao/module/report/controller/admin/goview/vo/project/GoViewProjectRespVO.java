@@ -18,7 +18,7 @@ public class GoViewProjectRespVO {
     @Schema(description = "发布状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "报表内容") // JSON 格式
+    @Schema(description = "报表内容", example = "{}") // JSON 格式
     private String content;
 
     @Schema(description = "预览图片 URL", example = "https://www.iocoder.cn")

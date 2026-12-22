@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.trade.controller.app.cart.vo;
 
-import cn.iocoder.yudao.module.trade.controller.app.base.sku.AppProductSkuBaseRespVO;
-import cn.iocoder.yudao.module.trade.controller.app.base.spu.AppProductSpuBaseRespVO;
+import cn.iocoder.yudao.module.trade.controller.app.base.vo.sku.AppProductSkuBaseRespVO;
+import cn.iocoder.yudao.module.trade.controller.app.base.vo.spu.AppProductSpuBaseRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -39,10 +39,12 @@ public class AppCartListRespVO {
         /**
          * 商品 SPU
          */
+        @Schema(description = "商品 SPU")
         private AppProductSpuBaseRespVO spu;
         /**
          * 商品 SKU
          */
+        @Schema(description = "商品 SKU")
         private AppProductSkuBaseRespVO sku;
 
     }

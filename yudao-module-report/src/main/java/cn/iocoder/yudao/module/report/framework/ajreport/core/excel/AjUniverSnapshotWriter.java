@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
+import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -361,7 +362,7 @@ public final class AjUniverSnapshotWriter {
         }
         String type = ct == null || ct.get("t") == null ? "" : ct.get("t").toString();
         if (raw instanceof Boolean || "b".equals(type)) {
-            draft.cell.put("v", isTrue(raw) || "TRUE".equalsIgnoreCase(raw.toString()) ? 1 : 0);
+            draft.cell.put("v", isTrue(raw) || StrUtil.equalsIgnoreCase("TRUE", raw.toString()) ? 1 : 0);
             draft.cell.put("t", VALUE_TYPE_BOOLEAN);
         } else if ("s".equals(type)) { // 字符串：数字也是文本，像数字的记成强制文本
             String text = raw instanceof Number ? plain((Number) raw) : raw.toString();
@@ -484,7 +485,7 @@ public final class AjUniverSnapshotWriter {
         // 3. 数字格式：常规不写
         JSONObject ct = object(v.get(KEY_CELL_TYPE));
         Object fa = ct == null ? null : ct.get("fa");
-        if (fa instanceof String && !((String) fa).isEmpty() && !"General".equalsIgnoreCase((String) fa)) {
+        if (fa instanceof String && !((String) fa).isEmpty() && !StrUtil.equalsIgnoreCase("General", (String) fa)) {
             style.put("n", new JSONObject().fluentPut("pattern", fa));
         }
         return style;

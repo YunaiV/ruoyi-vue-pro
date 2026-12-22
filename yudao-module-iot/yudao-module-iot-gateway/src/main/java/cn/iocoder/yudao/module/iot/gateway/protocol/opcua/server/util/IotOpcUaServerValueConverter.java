@@ -169,10 +169,10 @@ public class IotOpcUaServerValueConverter {
             return (Boolean) value;
         }
         String text = StrUtil.trim(String.valueOf(value));
-        if ("true".equalsIgnoreCase(text) || "1".equals(text)) {
+        if (StrUtil.equalsIgnoreCase("true", text) || "1".equals(text)) {
             return true;
         }
-        if ("false".equalsIgnoreCase(text) || "0".equals(text)) {
+        if (StrUtil.equalsIgnoreCase("false", text) || "0".equals(text)) {
             return false;
         }
         return null;

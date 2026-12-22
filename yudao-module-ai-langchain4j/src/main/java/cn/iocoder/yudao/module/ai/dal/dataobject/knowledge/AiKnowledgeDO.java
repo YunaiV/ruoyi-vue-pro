@@ -68,7 +68,7 @@ public class AiKnowledgeDO extends TenantBaseDO {
     /**
      * 创建用户编号
      *
-     * 关联 AdminUserDO 的 id 字段；创建时取登录用户
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}；创建时取登录用户
      */
     private Long userId;
     /**

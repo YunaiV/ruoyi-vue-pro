@@ -322,7 +322,7 @@ public class AiKnowledgeDoclingResultParser {
         double right = Math.max(bbox.get("l").asDouble(), bbox.get("r").asDouble());
         double top = bbox.get("t").asDouble();
         double bottom = bbox.get("b").asDouble();
-        if ("BOTTOMLEFT".equalsIgnoreCase(bbox.path("coord_origin").asText(""))) {
+        if (StrUtil.equalsIgnoreCase("BOTTOMLEFT", bbox.path("coord_origin").asText(""))) {
             top = pageHeight - top;
             bottom = pageHeight - bottom;
         }

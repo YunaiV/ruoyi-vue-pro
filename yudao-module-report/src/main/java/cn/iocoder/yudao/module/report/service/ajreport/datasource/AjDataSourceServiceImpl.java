@@ -68,6 +68,9 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
      * 数据源执行器，按 family 索引；由 {@link #init()} 构建
      */
     private final Map<AjDataSourceTypeEnum.Family, AjDataSourceExecutor> executorMap = new EnumMap<>(AjDataSourceTypeEnum.Family.class);
+    @Resource
+    private DictDataApi dictDataApi;
+
     /**
      * 关系型连接池：修改、删除数据源后销毁
      */
@@ -78,9 +81,6 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
      */
     @Resource
     private AjDataSetResultCache dataSetResultCache;
-
-    @Resource
-    private DictDataApi dictDataApi;
 
     /**
      * 按数据源族登记执行器；同一族出现两个执行器时启动失败
@@ -344,7 +344,8 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     /**
      * 校验连接配置：必填项、请求方式、请求头 JSON；MongoDB 的连接地址、Redis 的端口等格式，规则见各执行器
      */
-    private void validateConfig(AjDataSourceTypeEnum type, JSONObject config) {
+    @VisibleForTesting
+    void validateConfig(AjDataSourceTypeEnum type, JSONObject config) {
         getExecutor(type).validateConfig(type, config);
     }
 

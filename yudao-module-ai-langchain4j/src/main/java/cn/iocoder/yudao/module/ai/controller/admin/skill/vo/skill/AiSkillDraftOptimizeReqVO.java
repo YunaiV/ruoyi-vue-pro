@@ -18,7 +18,7 @@ public class AiSkillDraftOptimizeReqVO {
     @Size(max = 2000, message = "优化方向长度不能超过 2000 个字符")
     private String requirement;
 
-    @Schema(description = "编辑器中的当前 SKILL.md 内容（含未保存的修改）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "编辑器中的当前 SKILL.md 内容（含未保存的修改）", requiredMode = Schema.RequiredMode.REQUIRED, example = "---\nname: order-analysis\ndescription: 订单统计口径与报表格式\n---\n\n# 订单统计\n")
     @NotBlank(message = "当前 SKILL.md 内容不能为空")
     @Size(max = 262144, message = "当前内容过长")
     private String content;

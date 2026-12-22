@@ -30,19 +30,19 @@ import static java.util.Collections.singleton;
 public class OaSealServiceImpl implements OaSealService {
 
     @Resource
+    private OaSealMapper sealMapper;
+
+    @Resource
     private OaNoRedisDAO noRedisDAO;
 
     @Resource
-    private OaSealMapper sealMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private OaSealApplyService sealApplyService;
 
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private DeptApi deptApi;
-
-    @Resource
-    @Lazy // 延迟，避免循环依赖报错
-    private OaSealApplyService sealApplyService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)

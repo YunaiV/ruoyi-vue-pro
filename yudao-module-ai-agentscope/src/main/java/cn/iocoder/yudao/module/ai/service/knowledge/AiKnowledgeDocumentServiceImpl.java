@@ -87,11 +87,10 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     private AiKnowledgeDocumentMapper documentMapper;
 
     @Resource
-    private AiKnowledgeChunkService knowledgeChunkService;
+    private AiKnowledgeDocumentLockRedisDAO documentLockRedisDAO;
 
     @Resource
-    private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
-
+    private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
     private AiKnowledgeIndexService knowledgeIndexService;
     @Resource
@@ -101,8 +100,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     private AiKnowledgeService knowledgeService;
 
     @Resource
-    private AiKnowledgeDocumentLockRedisDAO documentLockRedisDAO;
-
+    private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
     @Resource
     private YudaoAiProperties aiProperties;
 

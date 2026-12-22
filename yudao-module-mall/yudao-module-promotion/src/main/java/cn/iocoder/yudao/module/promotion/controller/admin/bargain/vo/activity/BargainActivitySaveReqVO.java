@@ -20,7 +20,7 @@ public class BargainActivitySaveReqVO {
     @NotNull(message = "砍价名称不能为空")
     private String name;
 
-    @Schema(description = "商品 SPU 编号", example = "1")
+    @Schema(description = "商品 SPU 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "砍价商品不能为空")
     private Long spuId;
 

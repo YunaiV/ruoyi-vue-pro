@@ -21,7 +21,7 @@ public class IotProductScriptUpdateReqVO {
     @NotNull(message = "产品编号不能为空")
     private Long id;
 
-    @Schema(description = "数据解析脚本（JS ES5）；空字符串表示清空，仅在停用时允许")
+    @Schema(description = "数据解析脚本（JS ES5）；空字符串表示清空，仅在停用时允许", example = "function decode(ctx) { return {method: 'thing.property.post', params: {sum: ctx.bytes[0] + ctx.bytes[1] + ctx.bytes[2], hex: ctx.hex}}; }")
     private String scriptContent;
 
     @Schema(description = "是否启用数据解析脚本", example = "true")

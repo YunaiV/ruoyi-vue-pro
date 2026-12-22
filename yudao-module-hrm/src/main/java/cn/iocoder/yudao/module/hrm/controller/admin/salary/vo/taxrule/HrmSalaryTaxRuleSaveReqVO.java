@@ -31,7 +31,7 @@ public class HrmSalaryTaxRuleSaveReqVO {
     @Size(max = 64, message = "计税规则名称长度不能超过 64 个字符")
     private String name;
 
-    @Schema(description = "计税类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "计税类型，参见 HrmSalaryTaxTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "计税类型不能为空")
     @InEnum(value = HrmSalaryTaxTypeEnum.class, message = "计税类型必须是 {value}")
     private Integer type;
@@ -50,7 +50,7 @@ public class HrmSalaryTaxRuleSaveReqVO {
     @Max(value = 4, message = "小数位数不能大于 4")
     private Integer decimalScale;
 
-    @Schema(description = "计税周期类型", example = "1")
+    @Schema(description = "计税周期类型，参见 HrmSalaryTaxCycleTypeEnum 枚举", example = "1")
     @InEnum(value = HrmSalaryTaxCycleTypeEnum.class, message = "计税周期类型必须是 {value}")
     private Integer cycleType;
 

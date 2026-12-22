@@ -63,7 +63,7 @@ public class ErpStockCheckRespVO {
     @Schema(description = "盘点项列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Item> items;
 
-    @Schema(description = "产品信息", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "产品信息", requiredMode = Schema.RequiredMode.REQUIRED, example = "笔记本，鼠标")
     @ExcelProperty("产品信息")
     private String productNames;
 

@@ -1,14 +1,17 @@
 package cn.iocoder.yudao.module.infra.enums.codegen;
 
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Arrays;
 
 /**
  * 代码生成器的字段 HTML 展示枚举
  */
 @AllArgsConstructor
 @Getter
-public enum CodegenColumnHtmlTypeEnum {
+public enum CodegenColumnHtmlTypeEnum implements ArrayValuable<String> {
 
     INPUT("input"), // 文本框
     TEXTAREA("textarea"), // 文本域
@@ -21,9 +24,16 @@ public enum CodegenColumnHtmlTypeEnum {
     EDITOR("editor"), // 富文本控件
     ;
 
+    public static final String[] ARRAYS = Arrays.stream(values()).map(CodegenColumnHtmlTypeEnum::getType).toArray(String[]::new);
+
     /**
      * 类型
      */
     private final String type;
+
+    @Override
+    public String[] array() {
+        return ARRAYS;
+    }
 
 }

@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.pro.route.vo.product;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesTimeUnitTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -28,9 +30,10 @@ public class MesProRouteProductSaveReqVO {
     private BigDecimal productionTime;
 
     @Schema(description = "时间单位，参见 MesTimeUnitTypeEnum 枚举", example = "MINUTE")
+    @InEnum(MesTimeUnitTypeEnum.class)
     private String timeUnitType;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

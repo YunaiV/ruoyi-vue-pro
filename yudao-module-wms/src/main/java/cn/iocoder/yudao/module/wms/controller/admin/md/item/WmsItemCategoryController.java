@@ -80,7 +80,7 @@ public class WmsItemCategoryController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询商品分类精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:item-category:query')")
-    public CommonResult<List<WmsItemCategoryRespVO>> getItemCategorySimpleList() {
+    public CommonResult<List<WmsItemCategoryRespVO>> getSimpleItemCategoryList() {
         List<WmsItemCategoryDO> list = categoryService.getItemCategoryList(new WmsItemCategoryListReqVO());
         return success(BeanUtils.toBean(list, WmsItemCategoryRespVO.class));
     }

@@ -10,6 +10,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * HRM 招聘面试记录 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmRecruitInterviewMapper extends BaseMapperX<HrmRecruitInterviewDO> {
 

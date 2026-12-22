@@ -56,15 +56,14 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 public class AiToolServiceImpl implements AiToolService {
 
     @Resource
-    private YudaoAiProperties aiProperties;
-
-    @Resource
     private AiToolMapper toolMapper;
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
 
+    @Resource
+    private YudaoAiProperties aiProperties;
     @Resource
     private AiScriptExecutor scriptExecutor;
     @Resource

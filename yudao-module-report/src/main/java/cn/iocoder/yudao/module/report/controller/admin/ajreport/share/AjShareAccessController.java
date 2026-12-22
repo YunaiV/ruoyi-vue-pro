@@ -21,7 +21,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.service.ajreport.document.AjDocumentService;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 import cn.iocoder.yudao.module.report.service.ajreport.print.AjPrintService;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessService;
 import com.alibaba.fastjson2.JSONObject;
@@ -115,7 +115,7 @@ public class AjShareAccessController {
     @Operation(summary = "匿名查询 AJ 大屏单个图层的数据", description = "数据集必须是该大屏已保存组件引用的数据集")
     public CommonResult<List<Map<String, Object>>> getDashboardData(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
-            @RequestBody AjDashboardGetDataReqVO reqVO) {
+            @Valid @RequestBody AjDashboardGetDataReqVO reqVO) {
         // 1. 按访问令牌定位分享所属的租户
         Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
         // 2. 切换到该租户，完整校验令牌后取数
@@ -129,7 +129,7 @@ public class AjShareAccessController {
             description = "只支持表格组件；数据集必须是该大屏已保存组件引用的数据集；contextData 带 pageNo、pageSize")
     public CommonResult<PageResult<Map<String, Object>>> getDashboardDataPage(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
-            @RequestBody AjDashboardGetDataReqVO reqVO) {
+            @Valid @RequestBody AjDashboardGetDataReqVO reqVO) {
         // 1. 按访问令牌定位分享所属的租户
         Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
         // 2. 切换到该租户，完整校验令牌后分页取数
@@ -181,7 +181,7 @@ public class AjShareAccessController {
         // 1. 按访问令牌定位分享所属的租户
         Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
         // 2. 切换到该租户，完整校验令牌后导出
-        AjDocumentExportBO file = TenantUtils.execute(tenantId, () -> {
+        AjDocumentExportRespBO file = TenantUtils.execute(tenantId, () -> {
             AjReportDO report = shareAccessService.validateDocumentAccess(accessToken);
             return documentService.exportDocumentForShare(report.getId(), report.getType(), setParam, exportType);
         });
@@ -197,7 +197,7 @@ public class AjShareAccessController {
         // 1. 按访问令牌定位分享所属的租户
         Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
         // 2. 切换到该租户，完整校验令牌后排版 PDF
-        AjDocumentExportBO file = TenantUtils.execute(tenantId, () -> {
+        AjDocumentExportRespBO file = TenantUtils.execute(tenantId, () -> {
             AjReportDO report = shareAccessService.validateDocumentAccess(accessToken);
             return documentService.printDocumentForShare(report.getId(), report.getType(), setParam);
         });

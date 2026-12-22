@@ -18,7 +18,7 @@ public class PayWalletRespVO {
     @Schema(description = "用户类型，参见 UserTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer userType;
 
-    @Schema(description = "余额，单位分", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "余额，单位分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer balance;
 
     @Schema(description = "累计支出，单位分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1000")

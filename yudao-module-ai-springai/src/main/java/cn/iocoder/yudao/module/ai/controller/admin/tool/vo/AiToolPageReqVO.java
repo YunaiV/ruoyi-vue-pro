@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.ai.controller.admin.tool.vo;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.ai.enums.common.AiScriptTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -15,9 +18,11 @@ public class AiToolPageReqVO extends PageParam {
     private String category;
 
     @Schema(description = "工具类型，参见 AiScriptTypeEnum 枚举", example = "3")
+    @InEnum(AiScriptTypeEnum.class)
     private Integer type;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
     @Schema(description = "是否公开", example = "true")

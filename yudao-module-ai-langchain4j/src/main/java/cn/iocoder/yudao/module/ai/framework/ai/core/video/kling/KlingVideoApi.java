@@ -37,6 +37,7 @@ import java.util.Map;
  * @see <a href="https://kling.ai/document-api/api/video/2-6/text-to-video">Kling 2.6 文生视频</a>
  * @see <a href="https://kling.ai/document-api/api/video/2-6/image-to-video">Kling 2.6 图生视频</a>
  * @see <a href="https://kling.ai/document-api/api/get-started/error-codes">错误码</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

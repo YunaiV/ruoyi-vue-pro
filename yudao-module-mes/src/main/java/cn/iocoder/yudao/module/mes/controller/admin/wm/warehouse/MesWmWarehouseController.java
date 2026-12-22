@@ -80,7 +80,7 @@ public class MesWmWarehouseController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询仓库精简列表", description = "主要用于前端下拉")
-    public CommonResult<List<MesWmWarehouseRespVO>> getWarehouseSimpleList() {
+    public CommonResult<List<MesWmWarehouseRespVO>> getSimpleWarehouseList() {
         List<MesWmWarehouseDO> list = warehouseService.getWarehouseList();
         return success(BeanUtils.toBean(list, MesWmWarehouseRespVO.class));
     }

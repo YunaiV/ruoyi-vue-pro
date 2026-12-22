@@ -21,7 +21,7 @@ public class AjDashboardDesignReqVO {
     private String reportCode;
 
     @Schema(description = "设计内容：设计器生成的 {dashboard, widgets} JSON 串，原样保存，读设计时原样放在 AjDashboardDesignRespVO 的 content 里",
-            requiredMode = Schema.RequiredMode.REQUIRED)
+            requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"dashboard\":{},\"widgets\":[]}")
     @NotBlank(message = "设计内容不能为空")
     private String content;
 

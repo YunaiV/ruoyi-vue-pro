@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.qc.rqc.vo;
 
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.qc.MesQcCheckResultEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
@@ -76,6 +78,7 @@ public class MesQcRqcSaveReqVO {
     // ========== 检验 ==========
 
     @Schema(description = "检测结果，参见 MesQcCheckResultEnum 枚举", example = "1")
+    @InEnum(MesQcCheckResultEnum.class)
     private Integer checkResult;
 
     @Schema(description = "检测日期", requiredMode = Schema.RequiredMode.REQUIRED)

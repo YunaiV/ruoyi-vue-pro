@@ -27,9 +27,12 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaAudioDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaLocationDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaMotionReferenceDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaAssetService;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaProjectService;
@@ -249,22 +252,25 @@ public class AiDramaProjectController {
                 .setComposeStale(composeStaleReason != null).setComposeStaleReason(composeStaleReason);
 
         // 2. 拼接
-        return new AiDramaProjectDetailRespVO()
+        AiDramaProjectDetailRespVO respVO = new AiDramaProjectDetailRespVO()
                 .setProject(projectVO)
                 .setScript(BeanUtils.toBean(script, AiDramaScriptRespVO.class))
                 .setCharacters(BeanUtils.toBean(characters, AiDramaCharacterRespVO.class, character -> character
                         .setAppearances(BeanUtils.toBean(appearanceMap.getOrDefault(character.getId(), Collections.emptyList()),
                                 AiDramaAppearanceRespVO.class))
                         .setAudios(BeanUtils.toBean(audioMap.getOrDefault(character.getId(), Collections.emptyList()),
-                                AiDramaAudioRespVO.class))))
-                .setLocations(BeanUtils.toBean(assetService.getLocationList(project.getId()), AiDramaLocationRespVO.class))
-                .setVisualAssets(BeanUtils.toBean(assetService.getVisualAssetList(project.getId()), AiDramaVisualAssetRespVO.class))
-                .setAudios(BeanUtils.toBean(filterList(assetService.getAudioList(project.getId()), audio ->
-                        audio.getCharacterId() == null), AiDramaAudioRespVO.class))
-                .setMotionReferences(BeanUtils.toBean(assetService.getMotionReferenceList(project.getId()),
-                        AiDramaMotionReferenceRespVO.class))
-                .setStoryboards(BeanUtils.toBean(filterList(storyboards,
-                        storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)), AiDramaStoryboardRespVO.class));
+                                AiDramaAudioRespVO.class))));
+        List<AiDramaLocationDO> locations = assetService.getLocationList(project.getId());
+        respVO.setLocations(BeanUtils.toBean(locations, AiDramaLocationRespVO.class));
+        List<AiDramaVisualAssetDO> visualAssets = assetService.getVisualAssetList(project.getId());
+        respVO.setVisualAssets(BeanUtils.toBean(visualAssets, AiDramaVisualAssetRespVO.class));
+        List<AiDramaAudioDO> audios = assetService.getAudioList(project.getId());
+        respVO.setAudios(BeanUtils.toBean(filterList(audios, audio ->
+                audio.getCharacterId() == null), AiDramaAudioRespVO.class));
+        List<AiDramaMotionReferenceDO> motionReferences = assetService.getMotionReferenceList(project.getId());
+        respVO.setMotionReferences(BeanUtils.toBean(motionReferences, AiDramaMotionReferenceRespVO.class));
+        return respVO.setStoryboards(BeanUtils.toBean(filterList(storyboards,
+                storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)), AiDramaStoryboardRespVO.class));
     }
 
     private static String getSelectedUrl(List<String> imageUrls, Integer selectedIndex) {

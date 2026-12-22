@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.member.enums;
 
 import cn.hutool.core.util.EnumUtil;
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -13,7 +15,7 @@ import java.util.Objects;
  */
 @Getter
 @AllArgsConstructor
-public enum MemberExperienceBizTypeEnum {
+public enum MemberExperienceBizTypeEnum implements ArrayValuable<Integer> {
 
     /**
      * 管理员调整、邀请新用户、下单、退单、签到、抽奖
@@ -26,6 +28,8 @@ public enum MemberExperienceBizTypeEnum {
     ORDER_GIVE_CANCEL(12, "下单奖励（整单取消）", "取消订单获得 {} 经验", false), // ORDER_GIVE 的取消
     ORDER_GIVE_CANCEL_ITEM(13, "下单奖励（单个退款）", "退款订单获得 {} 经验", false), // ORDER_GIVE 的取消
     ;
+
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(MemberExperienceBizTypeEnum::getType).toArray(Integer[]::new);
 
     /**
      * 业务类型
@@ -45,6 +49,11 @@ public enum MemberExperienceBizTypeEnum {
      * false 表示扣减：增加会员经验时，传入的正数会被转成负数
      */
     private final boolean add;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
 
     public static MemberExperienceBizTypeEnum getByType(Integer type) {
         return EnumUtil.getBy(MemberExperienceBizTypeEnum.class,

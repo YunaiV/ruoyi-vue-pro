@@ -536,7 +536,7 @@ public class IotOpcUaClientSecurityFactory {
         }
         try {
             URI uri = new URI(endpointUrl);
-            if (!"opc.tcp".equalsIgnoreCase(uri.getScheme()) || StrUtil.isEmpty(uri.getHost())
+            if (!StrUtil.equalsIgnoreCase("opc.tcp", uri.getScheme()) || StrUtil.isEmpty(uri.getHost())
                     || uri.getUserInfo() != null || uri.getPort() == 0 || uri.getPort() > 65535
                     || uri.getRawQuery() != null || uri.getRawFragment() != null) {
                 return null;

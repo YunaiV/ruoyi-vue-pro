@@ -43,7 +43,7 @@ public class ProductCommentDO extends BaseDO {
     /**
      * 评价人的用户编号
      *
-     * 关联 MemberUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}
      */
     private Long userId;
     /**
@@ -145,7 +145,7 @@ public class ProductCommentDO extends BaseDO {
     private Boolean replyStatus;
     /**
      * 回复管理员编号
-     * 关联 AdminUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long replyUserId;
     /**

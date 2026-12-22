@@ -73,6 +73,7 @@ public interface AiKnowledgeService {
      * 校验知识库是否存在
      *
      * @param id 记录编号
+     * @return 知识库
      */
     AiKnowledgeDO validateKnowledgeExists(Long id);
 

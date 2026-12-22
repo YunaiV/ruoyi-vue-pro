@@ -42,7 +42,7 @@ public class HrmSalaryMonthRecordRespVO {
     @Schema(description = "个人公积金金额", example = "700.00")
     private BigDecimal personalProvidentFundAmount;
 
-    @Schema(description = "个人所得税")
+    @Schema(description = "个人所得税", example = "300.00")
     private BigDecimal personalTax;
 
     @Schema(description = "实发工资", example = "8500")
@@ -54,7 +54,7 @@ public class HrmSalaryMonthRecordRespVO {
     @Schema(description = "公司公积金金额", example = "700.00")
     private BigDecimal corporateProvidentFundAmount;
 
-    @Schema(description = "核算状态", example = "1")
+    @Schema(description = "核算状态", example = "11")
     private Integer status;
 
     @Schema(description = "薪资项表头")

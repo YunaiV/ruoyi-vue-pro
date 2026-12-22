@@ -105,7 +105,7 @@ public class ErpWarehouseController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询仓库精简列表", description = "只包含被开启的仓库，主要用于前端的下拉选项")
-    public CommonResult<List<ErpWarehouseRespVO>> getWarehouseSimpleList() {
+    public CommonResult<List<ErpWarehouseRespVO>> getSimpleWarehouseList() {
         List<ErpWarehouseDO> list = warehouseService.getWarehouseListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, warehouse -> new ErpWarehouseRespVO().setId(warehouse.getId())
                 .setName(warehouse.getName()).setDefaultStatus(warehouse.getDefaultStatus())));

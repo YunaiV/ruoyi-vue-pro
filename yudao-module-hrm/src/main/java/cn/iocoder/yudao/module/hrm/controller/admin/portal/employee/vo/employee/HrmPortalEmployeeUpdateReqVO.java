@@ -37,7 +37,7 @@ public class HrmPortalEmployeeUpdateReqVO {
     @Size(max = 64, message = "民族不能超过 64 个字符")
     private String nation;
 
-    @Schema(description = "证件类型", example = "1")
+    @Schema(description = "证件类型，参见 HrmEmployeeIdTypeEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeIdTypeEnum.class, message = "证件类型必须是 {value}")
     private Integer idType;
 
@@ -65,7 +65,7 @@ public class HrmPortalEmployeeUpdateReqVO {
     @Size(max = 255, message = "户籍地址不能超过 255 个字符")
     private String address;
 
-    @Schema(description = "最高学历", example = "8")
+    @Schema(description = "最高学历，参见 HrmEmployeeEducationEnum 枚举", example = "8")
     @InEnum(value = HrmEmployeeEducationEnum.class, message = "最高学历必须是 {value}")
     private Integer highestEducation;
 

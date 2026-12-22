@@ -88,7 +88,7 @@ public class WmsMerchantController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询往来企业精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:merchant:query')")
-    public CommonResult<List<WmsMerchantRespVO>> getMerchantSimpleList(@Valid WmsMerchantListReqVO listReqVO) {
+    public CommonResult<List<WmsMerchantRespVO>> getSimpleMerchantList(@Valid WmsMerchantListReqVO listReqVO) {
         List<WmsMerchantDO> list = merchantService.getMerchantList(listReqVO);
         return success(BeanUtils.toBean(list, WmsMerchantRespVO.class));
     }

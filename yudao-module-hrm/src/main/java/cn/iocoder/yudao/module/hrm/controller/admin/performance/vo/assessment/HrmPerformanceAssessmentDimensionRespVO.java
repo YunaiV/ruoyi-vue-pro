@@ -30,7 +30,7 @@ public class HrmPerformanceAssessmentDimensionRespVO {
     @Schema(description = "是否允许编辑", example = "true")
     private Boolean allowEdit;
 
-    @Schema(description = "排序")
+    @Schema(description = "排序", example = "1")
     private Integer sort;
 
 }

@@ -19,7 +19,7 @@ public class PmsKnowledgeDocumentShareRespVO {
     @Schema(description = "内部分享成员用户编号列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Long> shareUserIds;
 
-    @Schema(description = "外部查看令牌", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "外部查看令牌", requiredMode = Schema.RequiredMode.REQUIRED, example = "9f3c2a1b4d5e6f708192a3b4c5d6e7f8")
     private String token;
 
     @Schema(description = "分享状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

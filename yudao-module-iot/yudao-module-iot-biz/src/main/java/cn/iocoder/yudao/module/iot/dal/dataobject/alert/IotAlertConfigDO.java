@@ -84,19 +84,19 @@ public class IotAlertConfigDO extends BaseDO {
     /**
      * 短信模板编号
      *
-     * 关联 SmsTemplateDO 的 code 属性
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.sms.SmsTemplateDO#getCode()}
      */
     private String smsTemplateCode;
     /**
      * 邮件模板编号
      *
-     * 关联 MailTemplateDO 的 code 属性
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.mail.MailTemplateDO#getCode()}
      */
     private String mailTemplateCode;
     /**
      * 站内信模板编号
      *
-     * 关联 NotifyTemplateDO 的 code 属性
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.notify.NotifyTemplateDO#getCode()}
      */
     private String notifyTemplateCode;
 }

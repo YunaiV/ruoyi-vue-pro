@@ -1041,7 +1041,8 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         return employee;
     }
 
-    private HrmPerformancePlanDO validatePerformancePlanExists(Long id) {
+    @VisibleForTesting
+    HrmPerformancePlanDO validatePerformancePlanExists(Long id) {
         return planService.validatePerformancePlanExists(id);
     }
 

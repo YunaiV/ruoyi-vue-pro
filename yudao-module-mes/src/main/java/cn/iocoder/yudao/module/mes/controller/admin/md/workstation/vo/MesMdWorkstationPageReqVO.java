@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.md.workstation.vo;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -21,6 +23,7 @@ public class MesMdWorkstationPageReqVO extends PageParam {
     private Long processId;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
 }

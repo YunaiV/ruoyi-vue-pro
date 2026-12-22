@@ -44,7 +44,7 @@ public class TradeOrderLogDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 AdminUserDO 的 id 字段、或者 MemberUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}、或者 {@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}
      */
     private Long userId;
     /**

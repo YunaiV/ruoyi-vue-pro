@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.crm.service.product;
 
-import cn.iocoder.yudao.module.crm.controller.admin.product.vo.category.CrmProductCategoryCreateReqVO;
+import cn.iocoder.yudao.module.crm.controller.admin.product.vo.category.CrmProductCategorySaveReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.product.vo.category.CrmProductCategoryListReqVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.product.CrmProductCategoryDO;
 import jakarta.validation.Valid;
@@ -24,14 +24,14 @@ public interface CrmProductCategoryService {
      * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createProductCategory(@Valid CrmProductCategoryCreateReqVO createReqVO);
+    Long createProductCategory(@Valid CrmProductCategorySaveReqVO createReqVO);
 
     /**
      * 更新产品分类
      *
      * @param updateReqVO 更新信息
      */
-    void updateProductCategory(@Valid CrmProductCategoryCreateReqVO updateReqVO);
+    void updateProductCategory(@Valid CrmProductCategorySaveReqVO updateReqVO);
 
     /**
      * 删除产品分类

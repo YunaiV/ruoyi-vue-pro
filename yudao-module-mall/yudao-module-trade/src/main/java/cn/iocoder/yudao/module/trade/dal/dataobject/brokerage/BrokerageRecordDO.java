@@ -34,7 +34,7 @@ public class BrokerageRecordDO extends BaseDO {
     /**
      * 用户编号
      * <p>
-     * 关联 MemberUserDO.id
+     * 关联 {@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}
      */
     private Long userId;
     /**
@@ -91,7 +91,7 @@ public class BrokerageRecordDO extends BaseDO {
     /**
      * 来源用户编号
      * <p>
-     * 关联 MemberUserDO.id 字段，被推广用户的编号
+     * 关联 {@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}，被推广用户的编号
      */
     private Long sourceUserId;
 

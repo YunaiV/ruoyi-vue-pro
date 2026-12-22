@@ -115,7 +115,7 @@ public class HrmPerformanceResultTemplateController {
     @Operation(summary = "获得绩效结果模板精简列表")
     @Parameter(name = "status", description = "状态", example = "0")
     @PreAuthorize("@ss.hasPermission('hrm:performance:result-template:query')")
-    public CommonResult<List<HrmPerformanceResultTemplateRespVO>> getPerformanceResultTemplateSimpleList(
+    public CommonResult<List<HrmPerformanceResultTemplateRespVO>> getSimplePerformanceResultTemplateList(
             @RequestParam(value = "status", required = false) Integer status) {
         List<HrmPerformanceResultTemplateDO> templates =
                 resultTemplateService.getPerformanceResultTemplateList(status);

@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.mes.controller.admin.qc.oqc.vo;
 
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.qc.MesQcCheckResultEnum;
+import cn.iocoder.yudao.module.mes.enums.qc.MesQcSourceDocTypeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
@@ -30,6 +33,7 @@ public class MesQcOqcSaveReqVO {
     // ========== 来源单据 ==========
 
     @Schema(description = "来源单据类型，参见 MesQcSourceDocTypeEnum 枚举", example = "118")
+    @InEnum(MesQcSourceDocTypeEnum.class)
     private Integer sourceDocType;
 
     @Schema(description = "来源单据 ID", example = "200")
@@ -78,6 +82,7 @@ public class MesQcOqcSaveReqVO {
     // ========== 检验 ==========
 
     @Schema(description = "检测结果，参见 MesQcCheckResultEnum 枚举", example = "1")
+    @InEnum(MesQcCheckResultEnum.class)
     private Integer checkResult;
 
     @Schema(description = "出货日期", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.member.controller.admin.level.vo.experience;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.member.enums.MemberExperienceBizTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -20,6 +22,7 @@ public class MemberExperienceRecordPageReqVO extends PageParam {
     private String bizId;
 
     @Schema(description = "业务类型，参见 MemberExperienceBizTypeEnum 枚举", example = "1")
+    @InEnum(MemberExperienceBizTypeEnum.class)
     private Integer bizType;
 
     @Schema(description = "标题", example = "增加经验")

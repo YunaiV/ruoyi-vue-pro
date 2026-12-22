@@ -46,7 +46,7 @@ public class OaDiscussionVoteServiceImpl implements OaDiscussionVoteService {
     private OaVoteRecordMapper voteRecordMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private OaDiscussionService discussionService;
 
     @Override

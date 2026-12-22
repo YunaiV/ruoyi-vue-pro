@@ -51,9 +51,6 @@ import static cn.iocoder.yudao.module.oa.enums.MessageTemplateConstants.SCHEDULE
 public class OaScheduleServiceImpl implements OaScheduleService {
 
     @Resource
-    private OaProperties properties;
-
-    @Resource
     private OaScheduleMapper scheduleMapper;
     @Resource
     private OaScheduleParticipantMapper scheduleParticipantMapper;
@@ -62,6 +59,9 @@ public class OaScheduleServiceImpl implements OaScheduleService {
     private AdminUserApi adminUserApi;
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
+
+    @Resource
+    private OaProperties properties;
 
     @Override
     @Transactional(rollbackFor = Exception.class)

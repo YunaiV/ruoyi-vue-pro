@@ -63,7 +63,7 @@ public class CrmPermissionController {
 
     @PostMapping("/create")
     @Operation(summary = "新增数据权限")
-    public CommonResult<Boolean> create(@Valid @RequestBody CrmPermissionSaveReqVO reqVO) {
+    public CommonResult<Boolean> createPermission(@Valid @RequestBody CrmPermissionSaveReqVO reqVO) {
         permissionService.createPermission(reqVO, getLoginUserId());
         return success(true);
     }

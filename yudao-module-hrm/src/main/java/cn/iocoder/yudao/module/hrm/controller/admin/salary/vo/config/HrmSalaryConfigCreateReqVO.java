@@ -18,7 +18,7 @@ public class HrmSalaryConfigCreateReqVO {
     @Max(value = 31, message = "计薪周期开始日必须在 1 到 31 之间")
     private Integer cycleStartDay;
 
-    @Schema(description = "社保对应月份类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "社保对应月份类型，参见 HrmSalarySocialSecurityMonthTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "社保对应月份类型不能为空")
     @InEnum(value = HrmSalarySocialSecurityMonthTypeEnum.class, message = "社保对应月份类型必须是 {value}")
     private Integer socialSecurityMonthType;

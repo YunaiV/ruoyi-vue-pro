@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.wms.enums.md.WmsMerchantTypeEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.service.order.receipt.WmsReceiptOrderService;
 import cn.iocoder.yudao.module.wms.service.order.shipment.WmsShipmentOrderService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -72,7 +73,8 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
      * @param id 主键，新增时为空
      * @param reqVO 往来企业保存信息
      */
-    private void validateMerchantSaveData(Long id, WmsMerchantSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateMerchantSaveData(Long id, WmsMerchantSaveReqVO reqVO) {
         // 校验 code 唯一
         validateMerchantCodeUnique(id, reqVO.getCode());
         // 校验 name 唯一
@@ -85,7 +87,8 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
      * @param id 主键，新增时为空
      * @param code 往来企业编号
      */
-    private void validateMerchantCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateMerchantCodeUnique(Long id, String code) {
         WmsMerchantDO merchant = merchantMapper.selectByCode(code);
         if (merchant == null) {
             return;
@@ -101,7 +104,8 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
      * @param id 主键，新增时为空
      * @param name 往来企业名称
      */
-    private void validateMerchantNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateMerchantNameUnique(Long id, String name) {
         WmsMerchantDO merchant = merchantMapper.selectByName(name);
         if (merchant == null) {
             return;
@@ -127,7 +131,8 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
      *
      * @param id 往来企业编号
      */
-    private void validateMerchantUnused(Long id) {
+    @VisibleForTesting
+    void validateMerchantUnused(Long id) {
         if (receiptOrderService.getReceiptOrderCountByMerchantId(id) > 0) {
             throw exception(MERCHANT_HAS_ORDER, WmsOrderTypeEnum.RECEIPT.getName());
         }

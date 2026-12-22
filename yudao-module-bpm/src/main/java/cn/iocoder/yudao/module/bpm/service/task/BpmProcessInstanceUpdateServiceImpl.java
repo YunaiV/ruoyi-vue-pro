@@ -68,11 +68,10 @@ import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.*;
 public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUpdateService {
 
     @Resource
-    private RuntimeService runtimeService;
-
-    @Resource
     private BpmProcessIdRedisDAO processIdRedisDAO;
 
+    @Resource
+    private RuntimeService runtimeService;
     @Resource
     private BpmProcessDefinitionService processDefinitionService;
     @Resource

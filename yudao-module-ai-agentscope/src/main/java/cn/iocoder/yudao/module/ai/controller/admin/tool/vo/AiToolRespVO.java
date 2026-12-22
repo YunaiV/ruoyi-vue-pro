@@ -37,7 +37,7 @@ public class AiToolRespVO {
     @Schema(description = "Spring Bean 名称", example = "weatherQueryToolCallback")
     private String beanName;
 
-    @Schema(description = "脚本代码；只有所有者能回显")
+    @Schema(description = "脚本代码；只有所有者能回显", example = "function main(input) { return { result: input.a + input.b } }")
     private String scriptCode;
 
     @Schema(description = "调用前是否需要用户确认", example = "false")

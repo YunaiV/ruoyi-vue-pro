@@ -23,7 +23,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordDocxWri
 import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordPdfWriter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordSnapshotFiller;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
@@ -122,7 +122,7 @@ public class AjDocumentWordHandler implements AjDocumentHandler {
     }
 
     @Override
-    public AjDocumentExportBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share) {
+    public AjDocumentExportRespBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share) {
         // 导出 docx：内容同预览；Word 报表只导出 docx，导出类型不传或传 word
         if (exportType != null && ObjUtil.notEqual(exportType, AjExcelExportTypeEnum.WORD.getType())) {
             throw exception(AJ_DOCUMENT_EXPORT_TYPE_UNSUPPORTED, exportType);
@@ -131,7 +131,7 @@ public class AjDocumentWordHandler implements AjDocumentHandler {
     }
 
     @Override
-    public AjDocumentExportBO print(AjReportDO report, String setParam, boolean restricted, boolean share) {
+    public AjDocumentExportRespBO print(AjReportDO report, String setParam, boolean restricted, boolean share) {
         return print(expand(report, setParam, restricted, share));
     }
 
@@ -245,10 +245,10 @@ public class AjDocumentWordHandler implements AjDocumentHandler {
     /**
      * 把填好数据的快照写成 docx，文件名为报表编码；插入的图片除嵌入的外，只读宿主文件服务登记过的文件（同 Excel 导出）
      */
-    private static AjDocumentExportBO export(Expanded expanded) {
+    private static AjDocumentExportRespBO export(Expanded expanded) {
         try {
             byte[] docx = AjWordDocxWriter.write(expanded.getSnapshot(), url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES));
-            return new AjDocumentExportBO(expanded.getReport().getCode() + ".docx", docx, ContentTypeEnum.DOCX.getType());
+            return new AjDocumentExportRespBO(expanded.getReport().getCode() + ".docx", docx, ContentTypeEnum.DOCX.getType());
         } catch (ServiceException ex) {
             throw ex;
         } catch (IOException | RuntimeException ex) {
@@ -259,12 +259,12 @@ public class AjDocumentWordHandler implements AjDocumentHandler {
     /**
      * 把填好数据的快照排版成 PDF，文件名为报表编码；图片读取同 docx 导出；找不到中文字体时报错（同 Excel 导出 PDF）
      */
-    private AjDocumentExportBO print(Expanded expanded) {
+    private AjDocumentExportRespBO print(Expanded expanded) {
         try {
             String fontPath = properties.getExcel() != null ? properties.getExcel().getPdfFontPath() : null;
             byte[] pdf = AjWordPdfWriter.write(expanded.getSnapshot(), url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES),
                     fontPath, fontFinder);
-            return new AjDocumentExportBO(expanded.getReport().getCode() + ".pdf", pdf, ContentTypeEnum.PDF.getType());
+            return new AjDocumentExportRespBO(expanded.getReport().getCode() + ".pdf", pdf, ContentTypeEnum.PDF.getType());
         } catch (ServiceException ex) {
             throw ex;
         } catch (IOException | RuntimeException ex) {

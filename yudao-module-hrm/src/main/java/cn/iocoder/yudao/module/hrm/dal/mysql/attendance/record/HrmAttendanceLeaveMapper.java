@@ -13,6 +13,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * HRM 考勤请假 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmAttendanceLeaveMapper extends BaseMapperX<HrmAttendanceLeaveDO> {
 

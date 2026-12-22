@@ -63,6 +63,7 @@ import java.util.Map;
  * @see <a href="https://docs.volcengine.com/docs/zh/jimeng-ai/action-imitation-20-interface-documentation.md">动作模仿 2.0</a>
  * @see <a href="https://docs.volcengine.com/docs/zh/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation.md">视频生成 3.0 Pro（下线中）</a>
  * @see <a href="https://docs.volcengine.com/docs/AIGCAIzhongtaigongyongwendang/api-key-usage-guide?lang=zh">API Key 调用方式</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

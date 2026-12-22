@@ -52,10 +52,10 @@ import static java.util.Collections.emptyList;
 public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionService {
 
     @Resource
-    private RepositoryService repositoryService;
+    private BpmProcessDefinitionInfoMapper processDefinitionMapper;
 
     @Resource
-    private BpmProcessDefinitionInfoMapper processDefinitionMapper;
+    private RepositoryService repositoryService;
 
     @Resource
     private AdminUserApi adminUserApi;

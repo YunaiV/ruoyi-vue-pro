@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
  * 3. 失败不自动重试，也不降级到其它模型
  *
  * @see <a href="https://platform.minimax.cn/docs/api-reference/speech-t2a-http">MiniMax 同步语音合成 HTTP</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

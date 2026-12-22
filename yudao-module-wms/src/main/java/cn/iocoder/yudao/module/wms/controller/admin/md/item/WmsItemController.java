@@ -106,7 +106,7 @@ public class WmsItemController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询商品精简列表")
     @PreAuthorize("@ss.hasPermission('wms:item:query')")
-    public CommonResult<List<WmsItemRespVO>> getItemSimpleList(@Valid WmsItemListReqVO listReqVO) {
+    public CommonResult<List<WmsItemRespVO>> getSimpleItemList(@Valid WmsItemListReqVO listReqVO) {
         List<WmsItemDO> list = itemService.getItemList(listReqVO);
         return success(buildItemRespVOList(list));
     }

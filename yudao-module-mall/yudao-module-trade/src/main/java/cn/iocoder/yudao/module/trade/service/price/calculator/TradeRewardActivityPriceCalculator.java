@@ -149,7 +149,6 @@ public class TradeRewardActivityPriceCalculator implements TradePriceCalculator 
         // 1. 计算数量和价格
         Integer count = TradePriceCalculatorHelper.calculateTotalCount(orderItems);
         Integer price = TradePriceCalculatorHelper.calculateTotalPayPrice(orderItems);
-        assert count != null && price != null;
 
         // 2. 倒序找一个最大优惠的规则
         for (int i = rewardActivity.getRules().size() - 1; i >= 0; i--) {

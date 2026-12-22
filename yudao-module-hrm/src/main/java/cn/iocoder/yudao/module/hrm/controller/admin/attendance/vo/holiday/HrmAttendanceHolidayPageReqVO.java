@@ -20,7 +20,7 @@ public class HrmAttendanceHolidayPageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] date;
 
-    @Schema(description = "节假日类型", example = "1")
+    @Schema(description = "节假日类型，参见 HrmAttendanceHolidayTypeEnum 枚举", example = "1")
     @InEnum(value = HrmAttendanceHolidayTypeEnum.class, message = "节假日类型必须是 {value}")
     private Integer type;
 

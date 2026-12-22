@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
  * 小程序订单确认收货提醒 Request DTO
  *
  * @see <a href="https://developers.weixin.qq.com/miniprogram/dev/platform-capabilities/business-capabilities/order-shipping/order-shipping.html">发货信息管理服务</a>
+ *
  * @author 芋道源码
  */
 @Data

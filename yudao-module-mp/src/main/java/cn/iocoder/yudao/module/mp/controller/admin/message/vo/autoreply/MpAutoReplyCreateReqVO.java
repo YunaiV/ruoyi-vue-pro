@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.mp.controller.admin.message.vo.autoreply;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.mp.dal.dataobject.message.MpMessageDO;
+import cn.iocoder.yudao.module.mp.enums.message.MpAutoReplyMatchEnum;
 import cn.iocoder.yudao.module.mp.enums.message.MpAutoReplyTypeEnum;
 import cn.iocoder.yudao.module.mp.framework.mp.core.util.MpUtils.ImageMessageGroup;
 import cn.iocoder.yudao.module.mp.framework.mp.core.util.MpUtils.MusicMessageGroup;
@@ -10,6 +12,7 @@ import cn.iocoder.yudao.module.mp.framework.mp.core.util.MpUtils.TextMessageGrou
 import cn.iocoder.yudao.module.mp.framework.mp.core.util.MpUtils.VideoMessageGroup;
 import cn.iocoder.yudao.module.mp.framework.mp.core.util.MpUtils.ViewLimitedButtonGroup;
 import cn.iocoder.yudao.module.mp.framework.mp.core.util.MpUtils.VoiceMessageGroup;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.hibernate.validator.constraints.URL;
@@ -24,8 +27,9 @@ import java.util.List;
 @Data
 public class MpAutoReplyCreateReqVO {
 
-    @Schema(description = "回复类型，参见 MpAutoReplyTypeEnum 枚举", example = "1")
+    @Schema(description = "回复类型，参见 MpAutoReplyTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "回复类型不能为空")
+    @InEnum(MpAutoReplyTypeEnum.class)
     private Integer type;
 
     // ==================== 请求消息 ====================
@@ -33,6 +37,7 @@ public class MpAutoReplyCreateReqVO {
     @Schema(description = "请求的关键字 当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "关键字")
     private String requestKeyword;
     @Schema(description = "请求的匹配方式，参见 MpAutoReplyMatchEnum 枚举；当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "1")
+    @InEnum(MpAutoReplyMatchEnum.class)
     private Integer requestMatch;
 
     @Schema(description = "请求的消息类型 当 type 为 MpAutoReplyTypeEnum#MESSAGE 时，必填", example = "text")
@@ -40,7 +45,7 @@ public class MpAutoReplyCreateReqVO {
 
     // ==================== 响应消息 ====================
 
-    @Schema(description = "回复的消息类型，参见 WxConsts.XmlMsgType 枚举", example = "text")
+    @Schema(description = "回复的消息类型，参见 WxConsts.XmlMsgType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "text")
     @NotEmpty(message = "回复的消息类型不能为空")
     private String responseMessageType;
 
@@ -92,8 +97,8 @@ public class MpAutoReplyCreateReqVO {
     private Long accountId;
 
     // ==================== 组合校验 ====================
-    // 兼容：三个校验方法沿用原有写法，不加 @JsonIgnore。它们已作为 requestKeywordValid 等属性出现在公开的 OpenAPI 模型里，
-    // 加上会改变已发布的 schema。type 与枚举常量的比较恒不相等、校验恒通过，是待确认的存量问题，这里不改
+    // 兼容：isRequestKeywordValid 不加 @JsonIgnore，它已作为 requestKeywordValid 属性出现在已发布的 OpenAPI 模型里，
+    // 加上会改变 schema。type 与枚举常量的比较恒不相等、校验恒通过，是待确认的存量问题，这里不改
 
     @AssertTrue(message = "请求的关键字不能为空")
     public boolean isRequestKeywordValid() {
@@ -102,12 +107,14 @@ public class MpAutoReplyCreateReqVO {
     }
 
     @AssertTrue(message = "请求的关键字的匹配不能为空")
+    @JsonIgnore
     public boolean isRequestMatchValid() {
         return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.KEYWORD)
                 || requestMatch != null;
     }
 
     @AssertTrue(message = "请求的消息类型不能为空")
+    @JsonIgnore
     public boolean isRequestMessageTypeValid() {
         return ObjectUtil.notEqual(type, MpAutoReplyTypeEnum.MESSAGE)
                 || requestMessageType != null;

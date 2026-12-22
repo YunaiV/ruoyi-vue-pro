@@ -60,9 +60,6 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaFileNodeServiceImpl implements OaFileNodeService {
 
     @Resource
-    private OaProperties properties;
-
-    @Resource
     private OaFileNodeMapper fileNodeMapper;
 
     @Resource
@@ -76,6 +73,9 @@ public class OaFileNodeServiceImpl implements OaFileNodeService {
     private FileApi fileApi;
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private OaProperties properties;
 
     @Override
     public OaFileStorageRespVO getFileStorage(Long userId) {

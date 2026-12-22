@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo;
 
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.log.AfterSaleLogRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.base.member.user.MemberUserRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.base.vo.member.user.MemberUserRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderItemRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;

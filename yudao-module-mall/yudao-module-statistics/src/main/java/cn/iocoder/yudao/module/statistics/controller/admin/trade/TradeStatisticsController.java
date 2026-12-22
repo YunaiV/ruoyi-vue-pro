@@ -76,7 +76,7 @@ public class TradeStatisticsController {
     @GetMapping("/analyse")
     @Operation(summary = "查询交易状况统计")
     @PreAuthorize("@ss.hasPermission('statistics:trade:query')")
-    public CommonResult<DataComparisonRespVO<TradeTrendSummaryRespVO>> getTradeStatisticsAnalyse(TradeTrendReqVO reqVO) {
+    public CommonResult<DataComparisonRespVO<TradeTrendSummaryRespVO>> getTradeStatisticsAnalyse(@Valid TradeTrendReqVO reqVO) {
         return success(tradeStatisticsService.getTradeStatisticsAnalyse(ArrayUtil.get(reqVO.getTimes(), 0),
                 ArrayUtil.get(reqVO.getTimes(), 1)));
     }
@@ -84,7 +84,7 @@ public class TradeStatisticsController {
     @GetMapping("/list")
     @Operation(summary = "查询交易状况明细")
     @PreAuthorize("@ss.hasPermission('statistics:trade:query')")
-    public CommonResult<List<TradeTrendSummaryRespVO>> getTradeStatisticsList(TradeTrendReqVO reqVO) {
+    public CommonResult<List<TradeTrendSummaryRespVO>> getTradeStatisticsList(@Valid TradeTrendReqVO reqVO) {
         List<TradeStatisticsDO> list = tradeStatisticsService.getTradeStatisticsList(ArrayUtil.get(reqVO.getTimes(), 0),
                 ArrayUtil.get(reqVO.getTimes(), 1));
         return success(TradeStatisticsConvert.INSTANCE.convertList(list));
@@ -93,7 +93,7 @@ public class TradeStatisticsController {
     @GetMapping("/export-excel")
     @Operation(summary = "导出交易状况明细 Excel")
     @PreAuthorize("@ss.hasPermission('statistics:trade:export')")
-    public void exportTradeStatisticsExcel(TradeTrendReqVO reqVO, HttpServletResponse response) throws IOException {
+    public void exportTradeStatisticsExcel(@Valid TradeTrendReqVO reqVO, HttpServletResponse response) throws IOException {
         List<TradeStatisticsDO> list = tradeStatisticsService.getTradeStatisticsList(ArrayUtil.get(reqVO.getTimes(), 0),
                 ArrayUtil.get(reqVO.getTimes(), 1));
         // 导出 Excel

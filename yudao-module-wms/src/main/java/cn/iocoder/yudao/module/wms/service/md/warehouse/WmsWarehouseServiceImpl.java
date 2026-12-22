@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.wms.service.order.check.WmsCheckOrderService;
 import cn.iocoder.yudao.module.wms.service.order.movement.WmsMovementOrderService;
 import cn.iocoder.yudao.module.wms.service.order.receipt.WmsReceiptOrderService;
 import cn.iocoder.yudao.module.wms.service.order.shipment.WmsShipmentOrderService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -82,7 +83,8 @@ public class WmsWarehouseServiceImpl implements WmsWarehouseService {
      *
      * @param reqVO 仓库保存信息
      */
-    private void validateWarehouseSaveData(WmsWarehouseSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateWarehouseSaveData(WmsWarehouseSaveReqVO reqVO) {
         validateWarehouseNameUnique(reqVO.getId(), reqVO.getName());
         validateWarehouseCodeUnique(reqVO.getId(), reqVO.getCode());
     }
@@ -93,7 +95,8 @@ public class WmsWarehouseServiceImpl implements WmsWarehouseService {
      * @param id 主键，新增时为空
      * @param name 仓库名称
      */
-    private void validateWarehouseNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateWarehouseNameUnique(Long id, String name) {
         WmsWarehouseDO warehouse = warehouseMapper.selectByName(name);
         if (warehouse == null) {
             return;
@@ -109,7 +112,8 @@ public class WmsWarehouseServiceImpl implements WmsWarehouseService {
      * @param id 主键，新增时为空
      * @param code 仓库编号
      */
-    private void validateWarehouseCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateWarehouseCodeUnique(Long id, String code) {
         WmsWarehouseDO warehouse = warehouseMapper.selectByCode(code);
         if (warehouse == null) {
             return;
@@ -135,7 +139,8 @@ public class WmsWarehouseServiceImpl implements WmsWarehouseService {
      *
      * @param id 仓库编号
      */
-    private void validateWarehouseUnused(Long id) {
+    @VisibleForTesting
+    void validateWarehouseUnused(Long id) {
         if (inventoryService.getInventoryCountByWarehouseId(id) > 0) {
             throw exception(WAREHOUSE_HAS_INVENTORY);
         }

@@ -21,7 +21,7 @@ public class AiDramaAudioCreateReqVO {
     @Schema(description = "角色编号：角色样音必填，其它为空", example = "1")
     private Long characterId;
 
-    @Schema(description = "类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "类型，参见 AiDramaAudioTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "类型不能为空")
     @InEnum(AiDramaAudioTypeEnum.class)
     private Integer type;

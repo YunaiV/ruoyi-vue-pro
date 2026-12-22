@@ -28,10 +28,10 @@ public class ImGroupMessageManagerRespVO {
     @Schema(description = "发送人昵称", example = "张三")
     private String senderNickname;
 
-    @Schema(description = "消息类型，参见 ImContentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "消息类型，参见 ImContentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "101")
     private Integer type;
 
-    @Schema(description = "消息内容（JSON 格式）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "消息内容（JSON 格式）", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"content\":\"你好\"}")
     private String content;
 
     @Schema(description = "消息状态，参见 ImMessageStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")

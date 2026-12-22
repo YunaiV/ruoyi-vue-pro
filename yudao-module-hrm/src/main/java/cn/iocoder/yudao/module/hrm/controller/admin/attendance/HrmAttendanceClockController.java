@@ -134,7 +134,7 @@ public class HrmAttendanceClockController {
     @Operation(summary = "导出打卡记录")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:clock:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportAttendanceClock(@Validated HrmAttendanceClockPageReqVO exportReqVO,
+    public void exportAttendanceClockExcel(@Validated HrmAttendanceClockPageReqVO exportReqVO,
                                       HttpServletResponse response) throws IOException {
         exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<HrmAttendanceClockRespVO> list = buildAttendanceClockRespVOList(

@@ -36,10 +36,10 @@ public class IotDeviceShadowPropertyRespVO {
     @Schema(description = "上报值")
     private Object reportedValue;
 
-    @Schema(description = "期望更新时间（epoch 秒）")
+    @Schema(description = "期望更新时间（epoch 秒）", example = "1735660800")
     private Long desiredTime;
 
-    @Schema(description = "上报更新时间（epoch 秒）")
+    @Schema(description = "上报更新时间（epoch 秒）", example = "1735660800")
     private Long reportedTime;
 
 }

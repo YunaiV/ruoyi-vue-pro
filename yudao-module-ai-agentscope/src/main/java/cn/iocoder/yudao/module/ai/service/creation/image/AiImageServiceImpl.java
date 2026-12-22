@@ -90,12 +90,12 @@ public class AiImageServiceImpl implements AiImageService {
     static final MidjourneyApi.ModalProtocolEnum MIDJOURNEY_MODAL_PROTOCOL = MidjourneyApi.ModalProtocolEnum.ACTION_THEN_MODAL;
 
     @Resource
+    private AiImageMapper imageMapper;
+
+    @Resource
     private AiModelService modelService;
     @Resource
     private AiModelProviderService modelProviderService;
-
-    @Resource
-    private AiImageMapper imageMapper;
 
     @Resource
     private FileApi fileApi;

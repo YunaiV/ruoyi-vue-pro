@@ -155,7 +155,8 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
             updateObj.setTotalStock(updateObj.getStock());
         }
         seckillActivityMapper.updateById(updateObj);
-        // 2.2 更新商品
+        // 2.2 更新商品（商品明细沿用活动的原状态）
+        updateObj.setStatus(activity.getStatus());
         updateSeckillProductList(updateObj, updateReqVO.getProducts());
     }
 

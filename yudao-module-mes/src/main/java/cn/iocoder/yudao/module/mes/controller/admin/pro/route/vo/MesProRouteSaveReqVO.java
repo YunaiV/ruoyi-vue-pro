@@ -19,10 +19,10 @@ public class MesProRouteSaveReqVO {
     @NotBlank(message = "工艺路线名称不能为空")
     private String name;
 
-    @Schema(description = "工艺路线说明")
+    @Schema(description = "工艺路线说明", example = "电机装配标准工艺路线")
     private String description;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

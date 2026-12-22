@@ -20,7 +20,7 @@ public class HrmSalaryGroupRespVO {
     @Schema(description = "月计薪标准", example = "21.75")
     private BigDecimal salaryStandard;
 
-    @Schema(description = "转正、调薪月规则")
+    @Schema(description = "转正、调薪月规则", example = "按转正/调薪前后的工资混合计算")
     private String changeRule;
 
     @Schema(description = "计税规则编号", example = "1024")

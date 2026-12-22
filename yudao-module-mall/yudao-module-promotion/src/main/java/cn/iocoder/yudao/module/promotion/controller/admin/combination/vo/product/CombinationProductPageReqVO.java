@@ -22,7 +22,7 @@ public class CombinationProductPageReqVO extends PageParam {
     @Schema(description = "商品 SKU 编号", example = "31675")
     private Long skuId;
 
-    @Schema(description = "拼团商品状态，参见 CommonStatusEnum 枚举", example = "2")
+    @Schema(description = "拼团商品状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer activityStatus;
 
     @Schema(description = "活动开始时间点")

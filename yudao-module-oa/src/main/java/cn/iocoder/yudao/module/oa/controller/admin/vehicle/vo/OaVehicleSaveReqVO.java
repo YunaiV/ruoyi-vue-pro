@@ -74,7 +74,7 @@ public class OaVehicleSaveReqVO {
     @NotNull(message = "显示顺序不能为空")
     private Integer sort;
 
-    @Schema(description = "车辆状态", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "车辆状态，参见 OaVehicleStatusEnum 枚举", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "车辆状态不能为空")
     @InEnum(value = OaVehicleStatusEnum.class, message = "车辆状态必须是 {value}")
     private Integer status;

@@ -26,7 +26,6 @@ import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance.BpmApproval
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRespVO;
 import cn.iocoder.yudao.module.bpm.convert.task.BpmProcessInstanceConvert;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
-import cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmFieldPermissionEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmModelTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmSimpleModelNodeTypeEnum;
@@ -307,7 +306,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         if (reqVO.getProcessInstanceId() != null) {
             historicProcessInstance = getHistoricProcessInstance(reqVO.getProcessInstanceId());
             if (historicProcessInstance == null) {
-                throw exception(ErrorCodeConstants.PROCESS_INSTANCE_NOT_EXISTS);
+                throw exception(PROCESS_INSTANCE_NOT_EXISTS);
             }
             startUserId = Long.valueOf(historicProcessInstance.getStartUserId());
             processInstanceStatus = FlowableUtils.getProcessInstanceStatus(historicProcessInstance);
@@ -328,7 +327,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
                 historicProcessInstance != null ? historicProcessInstance.getProcessDefinitionId()
                         : reqVO.getProcessDefinitionId());
         if (processDefinition == null) {
-            throw exception(ErrorCodeConstants.PROCESS_DEFINITION_NOT_EXISTS);
+            throw exception(PROCESS_DEFINITION_NOT_EXISTS);
         }
         BpmProcessDefinitionInfoDO processDefinitionInfo = processDefinitionService
                 .getProcessDefinitionInfo(processDefinition.getId());
@@ -394,7 +393,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         }
         HistoricProcessInstance historicProcessInstance = getHistoricProcessInstance(task.getProcessInstanceId());
         if (historicProcessInstance == null) {
-            throw exception(ErrorCodeConstants.PROCESS_INSTANCE_NOT_EXISTS);
+            throw exception(PROCESS_INSTANCE_NOT_EXISTS);
         }
         // 1.3 校验BpmnModel
         BpmnModel bpmnModel = processDefinitionService.getProcessDefinitionBpmnModel(task.getProcessDefinitionId());

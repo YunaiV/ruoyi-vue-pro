@@ -25,13 +25,13 @@ public class AjReportRespVO {
     @Schema(description = "报表类型，参见 AjReportTypeEnum 枚举", example = "screen")
     private String type;
 
-    @Schema(description = "缩略图，宿主文件服务返回的完整地址")
+    @Schema(description = "缩略图，宿主文件服务返回的完整地址", example = "https://www.iocoder.cn/xx.png")
     private String picUrl;
 
-    @Schema(description = "报表描述")
+    @Schema(description = "报表描述", example = "销售数据大屏")
     private String description;
 
-    @Schema(description = "报表作者")
+    @Schema(description = "报表作者", example = "admin")
     private String author;
 
     @Schema(description = "下载次数", example = "0")

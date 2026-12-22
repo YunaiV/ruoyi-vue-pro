@@ -12,6 +12,8 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardVoiceRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaVideoSubmissionResolveReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaVideoSubmissionRespVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVideoSubmissionDO;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaStoryboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -67,16 +69,16 @@ public class AiDramaStoryboardController {
     @Operation(summary = "获得分镜", description = "包括历史剧本版本的分镜；不存在时为空")
     @Parameter(name = "id", required = true, description = "分镜编号", example = "1024")
     public CommonResult<AiDramaStoryboardRespVO> getStoryboard(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(storyboardService.getStoryboardMy(getLoginUserId(), id),
-                AiDramaStoryboardRespVO.class));
+        AiDramaStoryboardDO storyboard = storyboardService.getStoryboardMy(getLoginUserId(), id);
+        return success(BeanUtils.toBean(storyboard, AiDramaStoryboardRespVO.class));
     }
 
     @GetMapping("/list")
     @Operation(summary = "获得剧本版本的分镜列表", description = "用于只读查看历史剧本版本的镜头")
     @Parameter(name = "scriptId", required = true, description = "剧本编号", example = "1024")
     public CommonResult<List<AiDramaStoryboardRespVO>> getStoryboardList(@RequestParam("scriptId") Long scriptId) {
-        return success(BeanUtils.toBean(storyboardService.getStoryboardListByScriptIdMy(getLoginUserId(), scriptId),
-                AiDramaStoryboardRespVO.class));
+        List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardListByScriptIdMy(getLoginUserId(), scriptId);
+        return success(BeanUtils.toBean(storyboards, AiDramaStoryboardRespVO.class));
     }
 
     @PostMapping("/generate-video")
@@ -150,8 +152,8 @@ public class AiDramaStoryboardController {
     @Operation(summary = "获得镜头视频的提交记录", description = "新的在前")
     @Parameter(name = "storyboardId", required = true, description = "分镜编号", example = "1024")
     public CommonResult<List<AiDramaVideoSubmissionRespVO>> getVideoSubmissionList(@RequestParam("storyboardId") Long storyboardId) {
-        return success(BeanUtils.toBean(storyboardService.getVideoSubmissionListMy(getLoginUserId(), storyboardId),
-                AiDramaVideoSubmissionRespVO.class));
+        List<AiDramaVideoSubmissionDO> submissions = storyboardService.getVideoSubmissionListMy(getLoginUserId(), storyboardId);
+        return success(BeanUtils.toBean(submissions, AiDramaVideoSubmissionRespVO.class));
     }
 
     @PutMapping("/video-submission/resolve")

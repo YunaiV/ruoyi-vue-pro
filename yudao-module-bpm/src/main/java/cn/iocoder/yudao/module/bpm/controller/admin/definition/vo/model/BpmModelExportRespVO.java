@@ -21,7 +21,7 @@ public class BpmModelExportRespVO extends BpmModelMetaInfoVO {
     private String category;
 
     @Schema(description = "BPMN XML，流程类型为 BPMN 时导出",
-            example = "<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\"><process id=\"process_yudao\" /></definitions>")
+            example = BPMN_XML_EXAMPLE)
     private String bpmnXml;
 
     @Schema(description = "仿钉钉流程设计模型对象，流程类型为 SIMPLE 时导出")

@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AjShareVerifyRespVO {
 
-    @Schema(description = "访问令牌，后续请求放在请求头 Aj-Share-Token")
+    @Schema(description = "访问令牌，后续请求放在请求头 Aj-Share-Token", example = "example-header.example-payload.example-signature")
     private String accessToken;
 
     @Schema(description = "访问令牌有效秒数", example = "900")

@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessagePageReqVO;
-import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessageRespPairVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessagePairRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessageRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessageSendReqVO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
@@ -64,7 +64,7 @@ public class IotDeviceMessageController {
     @GetMapping("/pair-page")
     @Operation(summary = "查询设备消息对分页")
     @PreAuthorize("@ss.hasPermission('iot:device:message-query')")
-    public CommonResult<PageResult<IotDeviceMessageRespPairVO>> getDeviceMessagePairPage(
+    public CommonResult<PageResult<IotDeviceMessagePairRespVO>> getDeviceMessagePairPage(
             @Valid IotDeviceMessagePageReqVO pageReqVO) {
         // 1.1 先按照条件，查询 request 的消息（非 reply）
         pageReqVO.setReply(false);
@@ -79,10 +79,10 @@ public class IotDeviceMessageController {
         Map<String, IotDeviceMessageDO> replyMessages = convertMap(replyMessageList, IotDeviceMessageDO::getRequestId);
 
         // 2. 组装结果
-        List<IotDeviceMessageRespPairVO> pairMessages = convertList(requestMessagePageResult.getList(),
+        List<IotDeviceMessagePairRespVO> pairMessages = convertList(requestMessagePageResult.getList(),
                 requestMessage -> {
             IotDeviceMessageDO replyMessage = replyMessages.get(requestMessage.getRequestId());
-            return new IotDeviceMessageRespPairVO()
+            return new IotDeviceMessagePairRespVO()
                     .setRequest(BeanUtils.toBean(requestMessage, IotDeviceMessageRespVO.class))
                     .setReply(BeanUtils.toBean(replyMessage, IotDeviceMessageRespVO.class));
         });

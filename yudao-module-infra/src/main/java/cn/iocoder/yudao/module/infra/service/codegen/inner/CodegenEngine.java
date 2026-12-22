@@ -785,7 +785,7 @@ public class CodegenEngine {
      * @return 是否使用短横线
      */
     private static boolean isFrontKebabCase(Integer frontType) {
-        return !ObjectUtils.equalsAny(frontType, CodegenFrontTypeEnum.VUE2_ELEMENT_UI.getType(),
+        return ObjectUtils.notEqualsAny(frontType, CodegenFrontTypeEnum.VUE2_ELEMENT_UI.getType(),
                 CodegenFrontTypeEnum.VUE3_VBEN2_ANTD_SCHEMA.getType());
     }
 

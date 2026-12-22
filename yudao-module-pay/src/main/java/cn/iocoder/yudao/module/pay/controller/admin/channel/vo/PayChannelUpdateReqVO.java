@@ -32,7 +32,8 @@ public class PayChannelUpdateReqVO {
     @NotNull(message = "应用编号不能为空")
     private Long appId;
 
-    @Schema(description = "渠道配置的json字符串")
+    @Schema(description = "渠道配置的json字符串", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"serverUrl\":\"https://openapi-sandbox.dl.alipaydev.com/gateway.do\",\"appId\":\"2021000000000000\",\"signType\":\"RSA2\",\"mode\":1,\"privateKey\":\"EXAMPLE_PRIVATE_KEY\",\"alipayPublicKey\":\"EXAMPLE_ALIPAY_PUBLIC_KEY\"}")
     @NotBlank(message = "渠道配置不能为空")
     private String config;
 

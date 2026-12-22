@@ -18,7 +18,7 @@ public class OaDiscussionPageReqVO extends SortablePageParam {
     @Schema(description = "标题", example = "产品方案讨论")
     private String title;
 
-    @Schema(description = "讨论类型", example = "1")
+    @Schema(description = "讨论类型，参见 OaDiscussionTypeEnum 枚举", example = "1")
     @InEnum(value = OaDiscussionTypeEnum.class, message = "讨论类型必须是 {value}")
     private Integer type;
 

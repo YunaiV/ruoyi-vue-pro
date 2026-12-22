@@ -15,7 +15,7 @@ public class FmsClosingOverviewRespVO {
     @Schema(description = "是否已结账", example = "true")
     private Boolean closed;
 
-    @Schema(description = "是否要求凭证审核")
+    @Schema(description = "是否要求凭证审核", example = "true")
     private Boolean voucherReviewRequired;
 
     @Schema(description = "未审核凭证数量", example = "2")
@@ -36,10 +36,10 @@ public class FmsClosingOverviewRespVO {
     @Schema(description = "初始余额是否试算平衡", example = "true")
     private Boolean initialBalanceBalanced;
 
-    @Schema(description = "凭证编号是否连续")
+    @Schema(description = "凭证编号是否连续", example = "true")
     private Boolean voucherNumberContinuous;
 
-    @Schema(description = "需要结转损益时是否已生成凭证")
+    @Schema(description = "需要结转损益时是否已生成凭证", example = "true")
     private Boolean profitLossVoucherGenerated;
 
     @Schema(description = "利润表勾稽是否平衡", example = "true")

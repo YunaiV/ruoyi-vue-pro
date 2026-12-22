@@ -249,7 +249,7 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
             URI uri = URI.create(value);
             String scheme = uri.getScheme();
             return StrUtil.isNotBlank(uri.getHost())
-                    && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme));
+                    && (StrUtil.equalsIgnoreCase("http", scheme) || StrUtil.equalsIgnoreCase("https", scheme));
         } catch (IllegalArgumentException e) {
             return false;
         }

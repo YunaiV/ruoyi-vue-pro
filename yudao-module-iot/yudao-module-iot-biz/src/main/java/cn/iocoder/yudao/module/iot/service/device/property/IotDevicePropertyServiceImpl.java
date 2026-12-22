@@ -50,6 +50,13 @@ import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_PROPER
 public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
 
     @Resource
+    private DevicePropertyRedisDAO deviceDataRedisDAO;
+    @Resource
+    private DeviceReportTimeRedisDAO deviceReportTimeRedisDAO;
+    @Resource
+    private DeviceServerIdRedisDAO deviceServerIdRedisDAO;
+
+    @Resource
     private IotThingModelService thingModelService;
     @Resource
     @Lazy  // 延迟加载，解决循环依赖
@@ -57,13 +64,6 @@ public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
     @Resource
     @Lazy  // 延迟加载，解决循环依赖
     private IotDeviceService deviceService;
-
-    @Resource
-    private DevicePropertyRedisDAO deviceDataRedisDAO;
-    @Resource
-    private DeviceReportTimeRedisDAO deviceReportTimeRedisDAO;
-    @Resource
-    private DeviceServerIdRedisDAO deviceServerIdRedisDAO;
 
     @Resource
     private IotDevicePropertyDAO devicePropertyDAO;

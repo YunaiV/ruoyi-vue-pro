@@ -95,10 +95,10 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     private AiAgentService agentService;
 
     @Resource
-    private AiSandboxDockerClient dockerClient;
+    private AdminUserApi adminUserApi;
 
     @Resource
-    private AdminUserApi adminUserApi;
+    private AiSandboxDockerClient dockerClient;
 
     @Override
     public Long createSandboxConfig(AiSandboxConfigSaveReqVO createReqVO) {

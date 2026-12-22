@@ -21,6 +21,9 @@ public enum NotifyTemplateTypeEnum {
      */
     NOTIFICATION_MESSAGE(1);
 
+    /**
+     * 类型
+     */
     private final Integer type;
 
 }

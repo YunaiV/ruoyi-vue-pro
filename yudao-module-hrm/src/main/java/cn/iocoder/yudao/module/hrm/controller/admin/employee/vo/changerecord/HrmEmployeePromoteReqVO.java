@@ -19,7 +19,7 @@ public class HrmEmployeePromoteReqVO {
     @NotNull(message = "员工编号不能为空")
     private Long employeeId;
 
-    @Schema(description = "异动原因", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "异动原因，参见 HrmEmployeeChangeReasonEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "异动原因不能为空")
     @InEnum(value = HrmEmployeeChangeReasonEnum.class, message = "异动原因必须是 {value}")
     private Integer reason;

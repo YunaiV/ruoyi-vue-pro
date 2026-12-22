@@ -170,7 +170,7 @@ public class CrmCustomerController {
 
     @GetMapping(value = "/simple-list")
     @Operation(summary = "查询客户精简列表", description = "只包含有读权限的客户，主要用于前端的下拉选项")
-    public CommonResult<List<CrmCustomerRespVO>> getCustomerSimpleList() {
+    public CommonResult<List<CrmCustomerRespVO>> getSimpleCustomerList() {
         CrmCustomerPageReqVO pageReqVO = new CrmCustomerPageReqVO();
         pageReqVO.setPageSize(PAGE_SIZE_NONE); // 不分页
         List<CrmCustomerDO> list = customerService.getCustomerPage(pageReqVO, getLoginUserId()).getList();

@@ -56,7 +56,7 @@ public class MesWmStockTakingTaskDO extends BaseDO {
     /**
      * 盘点人编号
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
 

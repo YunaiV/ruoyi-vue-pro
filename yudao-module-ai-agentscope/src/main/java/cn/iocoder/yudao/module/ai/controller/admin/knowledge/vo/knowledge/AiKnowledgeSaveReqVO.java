@@ -48,12 +48,12 @@ public class AiKnowledgeSaveReqVO {
     @Schema(description = "图片文字识别（OCR）模型编号", example = "3")
     private Long ocrModelId;
 
-    @Schema(description = "检索模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
+    @Schema(description = "检索模式，参见 AiKnowledgeRetrievalModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
     @NotBlank(message = "检索模式不能为空")
     @InEnum(AiKnowledgeRetrievalModeEnum.class)
     private String retrievalMode;
 
-    @Schema(description = "是否启用", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "是否启用不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

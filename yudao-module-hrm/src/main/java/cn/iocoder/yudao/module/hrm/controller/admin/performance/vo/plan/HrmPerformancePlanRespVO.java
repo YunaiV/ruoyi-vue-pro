@@ -96,16 +96,16 @@ public class HrmPerformancePlanRespVO {
     @Schema(description = "绩效计划状态", example = "1")
     private Integer status;
 
-    @Schema(description = "当前操作阶段")
+    @Schema(description = "当前操作阶段", example = "1")
     private Integer operationType;
 
     @Schema(description = "终止时间")
     private LocalDateTime terminateTime;
 
-    @Schema(description = "考核模板名称")
+    @Schema(description = "考核模板名称", example = "季度考核模板")
     private String assessmentTemplateName;
 
-    @Schema(description = "结果模板名称")
+    @Schema(description = "结果模板名称", example = "五级评定模板")
     private String resultTemplateName;
 
     @Schema(description = "员工数量", example = "10")

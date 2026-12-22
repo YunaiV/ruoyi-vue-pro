@@ -35,7 +35,7 @@ public class BrokerageUserDO extends BaseDO {
     /**
      * 推广员编号
      * <p>
-     * 关联 MemberUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}
      */
     private Long bindUserId;
     /**

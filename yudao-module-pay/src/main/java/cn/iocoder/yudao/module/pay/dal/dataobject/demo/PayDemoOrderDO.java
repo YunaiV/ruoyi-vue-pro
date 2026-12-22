@@ -67,7 +67,7 @@ public class PayDemoOrderDO extends BaseDO {
     /**
      * 支付渠道
      *
-     * 对应 PayChannelEnum 枚举
+     * 枚举 {@link cn.iocoder.yudao.module.pay.enums.PayChannelEnum}
      */
     private String payChannelCode;
 

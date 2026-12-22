@@ -16,7 +16,7 @@ public class PmsKnowledgeLibraryMemberRespVO {
     @Schema(description = "用户姓名", example = "芋道源码")
     private String nickname;
 
-    @Schema(description = "用户头像")
+    @Schema(description = "用户头像", example = "https://www.iocoder.cn/xx.png")
     private String avatar;
 
     @Schema(description = "部门编号", example = "100")
@@ -28,7 +28,7 @@ public class PmsKnowledgeLibraryMemberRespVO {
     @Schema(description = "父部门编号", example = "1024")
     private Long parentDeptId;
 
-    @Schema(description = "父部门名称")
+    @Schema(description = "父部门名称", example = "芋道源码")
     private String parentDeptName;
 
     @Schema(description = "成员等级，参见 PmsKnowledgeLibraryMemberLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")

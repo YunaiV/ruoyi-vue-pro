@@ -19,7 +19,7 @@ public class FmsVoucherExportRespVO {
     @DateTimeFormat("yyyy-MM-dd")
     private LocalDateTime voucherTime;
 
-    @Schema(description = "凭证字", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "凭证字", requiredMode = Schema.RequiredMode.REQUIRED, example = "记")
     @ExcelProperty("凭证字")
     private String voucherWordName;
 
@@ -27,11 +27,11 @@ public class FmsVoucherExportRespVO {
     @ExcelProperty("凭证号")
     private Integer voucherNumber;
 
-    @Schema(description = "摘要", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "摘要", requiredMode = Schema.RequiredMode.REQUIRED, example = "支付办公用品款")
     @ExcelProperty("摘要")
     private String digest;
 
-    @Schema(description = "科目代码", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "科目代码", requiredMode = Schema.RequiredMode.REQUIRED, example = "1001")
     @ExcelProperty("科目代码")
     private String subjectCode;
 
@@ -39,23 +39,23 @@ public class FmsVoucherExportRespVO {
     @ExcelProperty("科目名称")
     private String subjectName;
 
-    @Schema(description = "借方金额", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "借方金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "205.00")
     @ExcelProperty("借方金额")
     private BigDecimal debitAmount;
 
-    @Schema(description = "贷方金额", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "贷方金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "205.00")
     @ExcelProperty("贷方金额")
     private BigDecimal creditAmount;
 
-    @Schema(description = "附件数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "附件数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty("附件数")
     private Integer attachmentCount;
 
-    @Schema(description = "制单人")
+    @Schema(description = "制单人", example = "芋道")
     @ExcelProperty("制单人")
     private String creatorUserName;
 
-    @Schema(description = "审核人")
+    @Schema(description = "审核人", example = "芋道")
     @ExcelProperty("审核人")
     private String reviewerUserName;
 

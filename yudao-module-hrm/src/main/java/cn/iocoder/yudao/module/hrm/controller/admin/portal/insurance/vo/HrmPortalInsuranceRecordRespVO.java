@@ -17,7 +17,7 @@ public class HrmPortalInsuranceRecordRespVO {
     @Schema(description = "月度社保记录编号", example = "1024")
     private Long monthRecordId;
 
-    @Schema(description = "员工编号")
+    @Schema(description = "员工编号", example = "1024")
     private Long employeeId;
 
     @Schema(description = "社保方案编号", example = "1024")
@@ -26,16 +26,16 @@ public class HrmPortalInsuranceRecordRespVO {
     @Schema(description = "社保方案名称", example = "深圳标准社保方案")
     private String schemeName;
 
-    @Schema(description = "社保方案类型")
+    @Schema(description = "社保方案类型，参见 HrmInsuranceSchemeTypeEnum 枚举", example = "1")
     private Integer schemeType;
 
-    @Schema(description = "参保城市")
+    @Schema(description = "参保城市", example = "上海")
     private String schemeCity;
 
-    @Schema(description = "年份")
+    @Schema(description = "年份", example = "2026")
     private Integer year;
 
-    @Schema(description = "月份")
+    @Schema(description = "月份", example = "7")
     private Integer month;
 
     @Schema(description = "个人社保金额", example = "800.00")
@@ -50,7 +50,7 @@ public class HrmPortalInsuranceRecordRespVO {
     @Schema(description = "公司公积金金额", example = "700.00")
     private BigDecimal corporateProvidentFundAmount;
 
-    @Schema(description = "员工端社保记录状态")
+    @Schema(description = "员工端社保记录状态，参见 HrmInsuranceEmployeeStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "创建时间")

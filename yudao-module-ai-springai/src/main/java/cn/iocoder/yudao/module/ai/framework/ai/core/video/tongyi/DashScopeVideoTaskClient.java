@@ -62,6 +62,7 @@ import java.util.Collections;
  *
  * @see <a href="https://help.aliyun.com/zh/model-studio/happyhorse-text-to-video-api-reference">HappyHorse 文生视频</a>
  * @see <a href="https://help.aliyun.com/zh/model-studio/text-to-video-api-reference">万相文生视频</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

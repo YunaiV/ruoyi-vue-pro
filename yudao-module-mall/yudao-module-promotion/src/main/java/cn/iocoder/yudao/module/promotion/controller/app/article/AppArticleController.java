@@ -43,15 +43,16 @@ public class AppArticleController {
     public CommonResult<List<AppArticleRespVO>> getArticleList(
             @RequestParam(value = "recommendHot", required = false) Boolean recommendHot,
             @RequestParam(value = "recommendBanner", required = false) Boolean recommendBanner) {
-        return success(BeanUtils.toBean(
-                articleService.getArticleListByRecommend(recommendHot, recommendBanner), AppArticleRespVO.class));
+        List<ArticleDO> articles = articleService.getArticleListByRecommend(recommendHot, recommendBanner);
+        return success(BeanUtils.toBean(articles, AppArticleRespVO.class));
     }
 
     @GetMapping("/page")
     @Operation(summary = "查询文章分页")
     @PermitAll
     public CommonResult<PageResult<AppArticleRespVO>> getArticlePage(AppArticlePageReqVO pageReqVO) {
-        return success(BeanUtils.toBean(articleService.getArticlePage(pageReqVO), AppArticleRespVO.class));
+        PageResult<ArticleDO> pageResult = articleService.getArticlePage(pageReqVO);
+        return success(BeanUtils.toBean(pageResult, AppArticleRespVO.class));
     }
 
     @GetMapping("/get")

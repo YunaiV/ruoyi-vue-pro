@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.qc.pendinginspect.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.qc.MesQcTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -12,6 +14,7 @@ public class MesQcPendingInspectPageReqVO extends PageParam {
     private String sourceDocCode;
 
     @Schema(description = "检验类型，参见 MesQcTypeEnum 枚举", example = "1")
+    @InEnum(MesQcTypeEnum.class)
     private Integer qcType;
 
     @Schema(description = "物料编号", example = "1024")

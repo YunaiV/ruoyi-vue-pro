@@ -22,6 +22,7 @@ import java.util.List;
  * @see <a href="https://help.aliyun.com/zh/model-studio/happyhorse-text-to-video-api-reference">HappyHorse 文生视频</a>
  * @see <a href="https://help.aliyun.com/zh/model-studio/happyhorse-image-to-video-api-reference">HappyHorse 图生视频-基于首帧</a>
  * @see <a href="https://help.aliyun.com/zh/model-studio/happyhorse-reference-to-video-api-reference">HappyHorse 参考生视频</a>
+ *
  * @author 芋道源码
  */
 public class HappyHorseVideoApi {

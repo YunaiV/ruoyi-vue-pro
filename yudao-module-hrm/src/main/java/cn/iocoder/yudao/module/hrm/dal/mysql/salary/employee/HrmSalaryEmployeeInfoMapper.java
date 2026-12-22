@@ -11,6 +11,11 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
+/**
+ * HRM 员工薪资信息 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalaryEmployeeInfoMapper extends BaseMapperX<HrmSalaryEmployeeInfoDO> {
 

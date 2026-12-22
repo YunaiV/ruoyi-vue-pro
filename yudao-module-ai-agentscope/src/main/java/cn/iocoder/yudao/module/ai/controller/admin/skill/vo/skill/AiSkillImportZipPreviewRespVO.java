@@ -24,7 +24,7 @@ public class AiSkillImportZipPreviewRespVO {
     @Schema(description = "目录数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer directoryCount;
 
-    @Schema(description = "SKILL.md 的内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "SKILL.md 的内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "---\nname: order-analysis\ndescription: 订单统计口径与报表格式\n---\n\n# 订单统计\n")
     private String content;
 
     @Schema(description = "我是否已有同名技能，名称精确匹配（区分大小写）", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")

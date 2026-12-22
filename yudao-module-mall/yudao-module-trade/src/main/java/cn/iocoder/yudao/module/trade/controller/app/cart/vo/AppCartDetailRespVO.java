@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.trade.controller.app.cart.vo;
 
-import cn.iocoder.yudao.module.trade.controller.app.base.sku.AppProductSkuBaseRespVO;
+import cn.iocoder.yudao.module.trade.controller.app.base.vo.sku.AppProductSkuBaseRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -29,10 +29,12 @@ public class AppCartDetailRespVO {
         /**
          * 商品数组
          */
+        @Schema(description = "商品数组")
         private List<Sku> items;
         /**
          * 营销活动，订单级别
          */
+        @Schema(description = "营销活动，订单级别")
         private Promotion promotion;
 
     }
@@ -44,6 +46,7 @@ public class AppCartDetailRespVO {
         /**
          * SPU 信息
          */
+        @Schema(description = "SPU 信息")
         private AppProductSkuBaseRespVO spu;
 
         // ========== 购物车相关的字段 ==========
@@ -74,6 +77,7 @@ public class AppCartDetailRespVO {
         /**
          * 营销活动，商品级别
          */
+        @Schema(description = "营销活动，商品级别")
         private Promotion promotion;
 
     }

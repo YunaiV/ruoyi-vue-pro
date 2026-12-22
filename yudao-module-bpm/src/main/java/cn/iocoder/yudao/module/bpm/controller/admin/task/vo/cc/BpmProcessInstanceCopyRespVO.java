@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.task.vo.cc;
 
 import cn.iocoder.yudao.framework.common.core.KeyValue;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.vo.user.UserSimpleRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -25,15 +25,15 @@ public class BpmProcessInstanceCopyRespVO {
     @Schema(description = "流程实例的发起时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime processInstanceStartTime;
 
-    @Schema(description = "流程活动的编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "流程活动的编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "Activity_001")
     private String activityId;
-    @Schema(description = "流程活动的名字", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "流程活动的名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "领导审批")
     private String activityName;
 
-    @Schema(description = "流程任务的编号")
+    @Schema(description = "流程任务的编号", example = "2048")
     private String taskId;
 
-    @Schema(description = "抄送人意见")
+    @Schema(description = "抄送人意见", example = "请知悉")
     private String reason;
 
     @Schema(description = "创建人", requiredMode = Schema.RequiredMode.REQUIRED)

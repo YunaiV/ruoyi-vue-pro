@@ -21,7 +21,7 @@ public class AppPayWalletRechargeRespVO {
     @Schema(description = "钱包赠送金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "80")
     private Integer bonusPrice;
 
-    @Schema(description = "支付成功的支付渠道，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "支付成功的支付渠道，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "wx_lite")
     private String payChannelCode;
 
     @Schema(description = "支付渠道名", example = "微信小程序支付")
@@ -30,7 +30,7 @@ public class AppPayWalletRechargeRespVO {
     @Schema(description = "支付订单编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Long payOrderId;
 
-    @Schema(description = "支付成功的外部订单号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "支付成功的外部订单号", requiredMode = Schema.RequiredMode.REQUIRED, example = "4096")
     private String payOrderChannelOrderNo; // 从 PayOrderDO 的 channelOrderNo 字段
 
     @Schema(description = "订单支付时间", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -87,7 +87,7 @@ public class FmsVoucherTemplateController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询凭证模板精简列表", description = "主要用于录凭证时套用凭证模板")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
-    public CommonResult<List<FmsVoucherTemplateRespVO>> getVoucherTemplateSimpleList(
+    public CommonResult<List<FmsVoucherTemplateRespVO>> getSimpleVoucherTemplateList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
         accountSetService.validateAccountSetReadPermission(accountSetId, getLoginUserId());
         return success(buildVoucherTemplateRespVOList(accountSetId));

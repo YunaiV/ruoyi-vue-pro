@@ -15,7 +15,7 @@ public class AppPointActivityDetailRespVO {
     @Schema(description = "商品 SPU 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "19509")
     private Long spuId;
 
-    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "积分商城活动库存(剩余库存积分兑换时扣减)", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
@@ -32,7 +32,7 @@ public class AppPointActivityDetailRespVO {
 
     //======================= 显示所需兑换积分最少的 SKU 信息 =======================
 
-    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer point;
 
     @Schema(description = "兑换金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "15860")
@@ -51,7 +51,7 @@ public class AppPointActivityDetailRespVO {
         @Schema(description = "可兑换数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "3926")
         private Integer count;
 
-        @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
         private Integer point;
 
         @Schema(description = "兑换金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "15860")

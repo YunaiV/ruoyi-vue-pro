@@ -10,7 +10,7 @@ public class PayTransferCreateRespVO {
     @Schema(description = "转账单编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long id;
 
-    @Schema(description = "转账状态，参见 PayTransferStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "转账状态，参见 PayTransferStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
 }

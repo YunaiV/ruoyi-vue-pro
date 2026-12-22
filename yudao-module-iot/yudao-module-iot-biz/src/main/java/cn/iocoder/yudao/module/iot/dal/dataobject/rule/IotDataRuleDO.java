@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -94,7 +95,7 @@ public class IotDataRuleDO extends BaseDO {
          * 关联 {@link IotDeviceDO#getId()}
          * 特殊：如果为 {@link IotDeviceDO#DEVICE_ID_ALL} 时，则是全部设备
          */
-        @NotEmpty(message = "设备编号不能为空")
+        @NotNull(message = "设备编号不能为空")
         private Long deviceId;
 
         /**

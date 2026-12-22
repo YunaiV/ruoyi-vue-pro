@@ -39,7 +39,7 @@ public class OaMailMessageSaveReqVO {
     @Schema(description = "回复或转发的原邮件编号", example = "1024")
     private Long sourceId;
 
-    @Schema(description = "写信方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "new")
+    @Schema(description = "写信方式，参见 OaMailComposeModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "new")
     @InEnum(value = OaMailComposeModeEnum.class, message = "写信方式必须是 {value}")
     @NotBlank(message = "写信方式不能为空")
     private String mode;

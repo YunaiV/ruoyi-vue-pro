@@ -39,6 +39,7 @@ import java.util.Map;
  * @see <a href="https://platform.minimax.io/docs/api-reference/video-generation-s2v">主体参考生视频</a>
  * @see <a href="https://platform.minimax.io/docs/api-reference/video-generation-query">查询视频生成任务</a>
  * @see <a href="https://platform.minimax.io/docs/api-reference/file-management-retrieve">文件检索</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

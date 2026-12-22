@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.pay.controller.admin.notify.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.pay.enums.notify.PayNotifyStatusEnum;
+import cn.iocoder.yudao.module.pay.enums.notify.PayNotifyTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,12 +20,14 @@ public class PayNotifyTaskPageReqVO extends PageParam {
     private Long appId;
 
     @Schema(description = "通知类型，参见 PayNotifyTypeEnum 枚举", example = "2")
+    @InEnum(PayNotifyTypeEnum.class)
     private Integer type;
 
     @Schema(description = "数据编号", example = "6722")
     private Long dataId;
 
-    @Schema(description = "通知状态，参见 PayNotifyStatusEnum 枚举", example = "1")
+    @Schema(description = "通知状态，参见 PayNotifyStatusEnum 枚举", example = "10")
+    @InEnum(PayNotifyStatusEnum.class)
     private Integer status;
 
     @Schema(description = "商户订单编号", example = "26697")

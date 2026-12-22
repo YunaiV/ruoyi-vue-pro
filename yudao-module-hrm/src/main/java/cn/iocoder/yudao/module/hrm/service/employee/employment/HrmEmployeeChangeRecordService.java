@@ -19,6 +19,7 @@ public interface HrmEmployeeChangeRecordService {
      * 创建员工异动记录
      *
      * @param createReqVO 异动记录
+     * @return 异动记录
      */
     HrmEmployeeChangeRecordDO createEmployeeChangeRecord(@Valid HrmEmployeeChangeRecordCreateReqVO createReqVO);
 

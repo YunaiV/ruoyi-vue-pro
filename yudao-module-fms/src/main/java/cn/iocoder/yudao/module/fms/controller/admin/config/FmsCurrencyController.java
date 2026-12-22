@@ -81,7 +81,7 @@ public class FmsCurrencyController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询币别精简列表", description = "主要用于前端的下拉选项")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
-    public CommonResult<List<FmsCurrencyRespVO>> getCurrencySimpleList(
+    public CommonResult<List<FmsCurrencyRespVO>> getSimpleCurrencyList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
         List<FmsCurrencyDO> list = currencyService.getCurrencyList(accountSetId, getLoginUserId());
         return success(convertList(list, currency -> new FmsCurrencyRespVO()

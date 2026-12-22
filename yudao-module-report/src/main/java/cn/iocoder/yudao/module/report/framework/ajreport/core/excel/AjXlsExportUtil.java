@@ -1196,7 +1196,7 @@ public final class AjXlsExportUtil {
         if (value instanceof Number) {
             return ((Number) value).doubleValue() != 0;
         }
-        return "true".equalsIgnoreCase(String.valueOf(value).trim());
+        return StrUtil.equalsIgnoreCase("true", String.valueOf(value).trim());
     }
 
     /**

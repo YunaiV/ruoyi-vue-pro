@@ -21,7 +21,7 @@ public class PmsKnowledgeLibraryRespVO {
     @Schema(description = "是否公开", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean openStatus;
 
-    @Schema(description = "知识库封面")
+    @Schema(description = "知识库封面", example = "https://www.iocoder.cn/xx.png")
     private String coverUrl;
 
     @Schema(description = "创建人用户编号", example = "1")

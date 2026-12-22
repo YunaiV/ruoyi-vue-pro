@@ -707,7 +707,6 @@ public class CrmCustomerServiceImpl implements CrmCustomerService {
         }
         Long lockCount = customerMapper.selectCountByLockStatusAndOwnerUserId(true, userId);
         Integer maxCount = CollectionUtils.getMaxValue(limitConfigs, CrmCustomerLimitConfigDO::getMaxCount);
-        assert maxCount != null;
         if (lockCount >= maxCount) {
             throw exception(CUSTOMER_LOCK_EXCEED_LIMIT);
         }

@@ -67,12 +67,11 @@ public class HrmAttendanceGroupServiceImpl implements HrmAttendanceGroupService 
 
     @Resource
     private HrmEmployeeService employeeService;
+    @Resource
+    private HrmAttendanceHolidayService attendanceHolidayService;
 
     @Resource
     private DeptApi deptApi;
-
-    @Resource
-    private HrmAttendanceHolidayService attendanceHolidayService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)

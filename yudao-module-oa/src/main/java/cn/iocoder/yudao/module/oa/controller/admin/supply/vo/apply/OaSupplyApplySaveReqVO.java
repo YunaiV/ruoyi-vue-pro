@@ -25,7 +25,7 @@ public class OaSupplyApplySaveReqVO {
     @NotNull(message = "领用日期不能为空")
     private LocalDateTime applyTime;
 
-    @Schema(description = "使用类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "使用类型，参见 OaSupplyUseTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "使用类型不能为空")
     @InEnum(value = OaSupplyUseTypeEnum.class, message = "使用类型必须是 {value}")
     private Integer useType;

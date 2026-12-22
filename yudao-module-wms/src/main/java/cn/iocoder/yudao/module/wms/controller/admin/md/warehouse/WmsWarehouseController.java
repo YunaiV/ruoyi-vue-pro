@@ -87,7 +87,7 @@ public class WmsWarehouseController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询仓库精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:warehouse:query')")
-    public CommonResult<List<WmsWarehouseRespVO>> getWarehouseSimpleList() {
+    public CommonResult<List<WmsWarehouseRespVO>> getSimpleWarehouseList() {
         List<WmsWarehouseDO> list = warehouseService.getWarehouseList();
         return success(BeanUtils.toBean(list, WmsWarehouseRespVO.class));
     }

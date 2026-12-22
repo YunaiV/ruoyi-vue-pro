@@ -48,7 +48,7 @@ public class OaNoteServiceImpl implements OaNoteService {
     private OaNoteReceiverMapper noteReceiverMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private OaNoteCategoryService noteCategoryService;
 
     @Resource

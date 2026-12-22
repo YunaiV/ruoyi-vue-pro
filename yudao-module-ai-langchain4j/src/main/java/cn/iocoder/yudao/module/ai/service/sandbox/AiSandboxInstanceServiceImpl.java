@@ -23,7 +23,7 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.sandbox.AiExecHandle;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
-import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceBO;
+import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceRespBO;
 import cn.iocoder.yudao.module.ai.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai.service.sandbox.docker.AiSandboxDockerException;
 import cn.iocoder.yudao.module.ai.util.AiSandboxWorkspaceUtils;
@@ -188,7 +188,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     }
 
     @Override
-    public AiSandboxWorkspaceBO getSessionWorkspace(AiSessionDO session, AiAgentDO agent, boolean create) {
+    public AiSandboxWorkspaceRespBO getSessionWorkspace(AiSessionDO session, AiAgentDO agent, boolean create) {
         AiSandboxInstanceDO instance;
         if (session.getSandboxInstanceId() == null) {
             // 1. 会话还没有使用过沙箱：需要创建时按 Agent 的沙箱配置分配实例，否则没有工作目录。
@@ -220,7 +220,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         // 4. 工具看到的工作目录：Docker 为容器内路径，Runner 为宿主机路径
         AiSandboxConfigDO config = sandboxConfigService.getSandboxConfig(instance.getSandboxConfigId());
         Integer backendType = config != null ? config.getBackendType() : null;
-        return new AiSandboxWorkspaceBO().setSessionWorkspacePath(sessionWorkspace).setBackendType(backendType)
+        return new AiSandboxWorkspaceRespBO().setSessionWorkspacePath(sessionWorkspace).setBackendType(backendType)
                 .setWorkingDirectory(AiSandboxBackendTypeEnum.isRunner(backendType) ? sessionWorkspace.toString()
                         : AiSandboxWorkspaceUtils.getContainerWorkingDirectory(shared, session.getId()));
     }

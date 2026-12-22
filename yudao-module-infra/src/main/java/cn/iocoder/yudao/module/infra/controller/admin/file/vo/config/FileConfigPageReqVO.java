@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.infra.controller.admin.file.vo.config;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.infra.framework.file.core.enums.FileStorageEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,6 +19,7 @@ public class FileConfigPageReqVO extends PageParam {
     private String name;
 
     @Schema(description = "存储器，参见 FileStorageEnum 枚举类", example = "1")
+    @InEnum(FileStorageEnum.class)
     private Integer storage;
 
     @Schema(description = "创建时间", example = "[2022-07-01 00:00:00, 2022-07-01 23:59:59]")

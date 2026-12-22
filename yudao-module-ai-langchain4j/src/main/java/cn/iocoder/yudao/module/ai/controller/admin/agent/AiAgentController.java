@@ -130,7 +130,7 @@ public class AiAgentController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用 Agent 精简列表", description = "会话工作台使用：启用，且已公开或属于自己；不因控制台权限返回他人的私有 Agent")
-    public CommonResult<List<AiAgentRespVO>> getAgentSimpleList() {
+    public CommonResult<List<AiAgentRespVO>> getSimpleAgentList() {
         List<AiAgentDO> list = agentService.getUsableAgentList(getLoginUserId());
         return success(convertList(list, agent -> new AiAgentRespVO().setId(agent.getId()).setCode(agent.getCode())
                 .setName(agent.getName())

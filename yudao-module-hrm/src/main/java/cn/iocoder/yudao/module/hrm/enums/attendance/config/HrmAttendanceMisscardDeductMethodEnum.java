@@ -21,7 +21,13 @@ public enum HrmAttendanceMisscardDeductMethodEnum implements ArrayValuable<Integ
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmAttendanceMisscardDeductMethodEnum::getMethod).toArray(Integer[]::new);
 
+    /**
+     * 方式
+     */
     private final Integer method;
+    /**
+     * 名字
+     */
     private final String name;
 
     @Override

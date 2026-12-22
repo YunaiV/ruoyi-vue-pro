@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.common.validation.Mobile;
 import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -46,12 +47,14 @@ public class AppAuthSmsLoginReqVO {
     private String socialState;
 
     @AssertTrue(message = "授权码不能为空")
+    @JsonIgnore
     public boolean isSocialCodeValid() {
         return socialType == null || StrUtil.isNotEmpty(socialCode);
     }
 
     @AssertTrue(message = "授权 state 不能为空")
-    public boolean isSocialState() {
+    @JsonIgnore
+    public boolean isSocialStateValid() {
         return socialType == null || StrUtil.isNotEmpty(socialState);
     }
 

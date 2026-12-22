@@ -13,7 +13,7 @@ public class PmsWorkItemBoardRespVO {
     @Schema(description = "看板列编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "看板列名称", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "看板列名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "待处理")
     private String name;
 
     @Schema(description = "映射到当前列的状态列表", requiredMode = Schema.RequiredMode.REQUIRED)

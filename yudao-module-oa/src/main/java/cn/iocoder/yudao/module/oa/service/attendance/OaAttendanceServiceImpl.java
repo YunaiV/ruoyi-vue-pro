@@ -57,15 +57,15 @@ public class OaAttendanceServiceImpl implements OaAttendanceService {
     private OaAttendanceMapper attendanceMapper;
 
     @Resource
-    private OaProperties properties;
-
-    @Resource
     private OaLeaveApplyService leaveApplyService;
     @Resource
     private OaTravelApplyService travelApplyService;
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private OaProperties properties;
 
     @Override
     public void createApplyAttendance(Long userId, OaAttendanceTypeEnum type, LocalDateTime startTime) {

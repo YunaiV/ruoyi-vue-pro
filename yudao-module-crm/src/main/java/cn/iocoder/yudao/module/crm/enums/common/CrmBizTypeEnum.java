@@ -3,8 +3,8 @@ package cn.iocoder.yudao.module.crm.enums.common;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 
@@ -13,7 +13,7 @@ import java.util.Arrays;
  *
  * @author HUIHUI
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum CrmBizTypeEnum implements ArrayValuable<Integer> {
 

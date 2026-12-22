@@ -75,10 +75,10 @@ public class AiKnowledgeDocumentRespVO {
     @Schema(description = "分段重叠 Token 数", example = "50")
     private Integer chunkOverlapTokens;
 
-    @Schema(description = "分隔符")
+    @Schema(description = "分隔符", example = "\n\n")
     private String delimiter;
 
-    @Schema(description = "分段正则")
+    @Schema(description = "分段正则", example = "(?m)^#{1,3} ")
     private String chunkRegex;
 
     @Schema(description = "智能分段模型编号", example = "1024")

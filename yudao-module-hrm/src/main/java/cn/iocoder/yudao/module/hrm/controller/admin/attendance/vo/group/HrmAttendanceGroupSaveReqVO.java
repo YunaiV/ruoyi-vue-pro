@@ -171,7 +171,7 @@ public class HrmAttendanceGroupSaveReqVO {
         @NotNull(message = "休息结束时间不能为空")
         private LocalTime restEndTime;
 
-        @Schema(description = "休息时间是否不计入工作时长", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "休息时间是否不计入工作时长", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
         @NotNull(message = "休息时间计算方式不能为空")
         private Boolean excludeRestTime;
     }

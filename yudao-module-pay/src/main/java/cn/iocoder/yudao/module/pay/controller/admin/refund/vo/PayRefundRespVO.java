@@ -38,7 +38,7 @@ public class PayRefundRespVO {
     @Schema(description = "商户退款订单号", requiredMode = Schema.RequiredMode.REQUIRED, example = "512")
     private String merchantRefundId;
 
-    @Schema(description = "异步通知地址", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "异步通知地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "http://127.0.0.1:48080/pay/notify")
     private String notifyUrl;
 
     // ========== 退款相关字段 ==========
@@ -69,13 +69,13 @@ public class PayRefundRespVO {
     @Schema(description = "退款成功时间")
     private LocalDateTime successTime;
 
-    @Schema(description = "调用渠道的错误码")
+    @Schema(description = "调用渠道的错误码", example = "ACQ.TRADE_NOT_EXIST")
     private String channelErrorCode;
 
-    @Schema(description = "调用渠道的错误提示")
+    @Schema(description = "调用渠道的错误提示", example = "交易不存在")
     private String channelErrorMsg;
 
-    @Schema(description = "支付渠道的额外参数")
+    @Schema(description = "支付渠道的同步/异步通知的内容", example = "{\"status\":10,\"outRefundNo\":\"110\",\"channelRefundNo\":\"2022\"}")
     private String channelNotifyData;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

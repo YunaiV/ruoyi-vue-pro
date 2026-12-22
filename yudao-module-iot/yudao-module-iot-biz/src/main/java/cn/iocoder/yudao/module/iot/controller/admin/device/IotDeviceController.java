@@ -202,7 +202,7 @@ public class IotDeviceController {
             @Parameter(name = "deviceType", description = "设备类型", example = "1"),
             @Parameter(name = "productId", description = "产品编号", example = "1024")
     })
-    public CommonResult<List<IotDeviceRespVO>> getDeviceSimpleList(
+    public CommonResult<List<IotDeviceRespVO>> getSimpleDeviceList(
             @RequestParam(value = "deviceType", required = false) Integer deviceType,
             @RequestParam(value = "productId", required = false) Long productId) {
         List<IotDeviceDO> list = deviceService.getDeviceListByCondition(deviceType, productId);
@@ -234,7 +234,7 @@ public class IotDeviceController {
     @PostMapping("/import")
     @Operation(summary = "导入设备")
     @PreAuthorize("@ss.hasPermission('iot:device:import')")
-    public CommonResult<IotDeviceImportRespVO> importDevice(
+    public CommonResult<IotDeviceImportRespVO> importExcel(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "updateSupport", required = false, defaultValue = "false") Boolean updateSupport)
             throws Exception {

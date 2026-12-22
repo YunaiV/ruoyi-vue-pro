@@ -94,7 +94,7 @@ public class AiSensitiveWordConfigController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得已开启的敏感词配置精简列表", description = "Agent 表单选用敏感词配置使用，不返回敏感词")
-    public CommonResult<List<AiSensitiveWordConfigRespVO>> getSensitiveWordConfigSimpleList() {
+    public CommonResult<List<AiSensitiveWordConfigRespVO>> getSimpleSensitiveWordConfigList() {
         return success(convertList(sensitiveWordConfigService.getEnabledSensitiveWordConfigList(), config -> new AiSensitiveWordConfigRespVO()
                 .setId(config.getId()).setName(config.getName()).setCategory(config.getCategory())
                 .setAction(config.getAction()).setStatus(config.getStatus())));

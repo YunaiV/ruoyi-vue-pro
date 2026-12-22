@@ -1,6 +1,10 @@
 package cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.image.AiImageModeEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.image.AiImageStatusEnum;
+import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -16,19 +20,22 @@ public class AiImagePageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "28987")
     private Long userId;
 
-    @Schema(description = "平台", example = "OPENAI")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "OPENAI")
+    @InEnum(AiPlatformEnum.class)
     private String platform;
 
-    @Schema(description = "生成方式", example = "20")
+    @Schema(description = "生成方式，参见 AiImageModeEnum 枚举", example = "20")
+    @InEnum(AiImageModeEnum.class)
     private Integer mode;
 
     @Schema(description = "提示词", example = "1")
     private String prompt;
 
-    @Schema(description = "绘画状态", example = "1")
+    @Schema(description = "绘画状态，参见 AiImageStatusEnum 枚举", example = "20")
+    @InEnum(AiImageStatusEnum.class)
     private Integer status;
 
-    @Schema(description = "是否发布", example = "1")
+    @Schema(description = "是否发布", example = "true")
     private Boolean publicStatus;
 
     @Schema(description = "创建时间")

@@ -43,11 +43,11 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaLeaveApplyServiceImpl implements OaLeaveApplyService {
 
     @Resource
-    @Lazy // 延迟，避免循环依赖报错
-    private OaAttendanceService attendanceService;
+    private OaLeaveApplyMapper leaveApplyMapper;
 
     @Resource
-    private OaLeaveApplyMapper leaveApplyMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private OaAttendanceService attendanceService;
 
     @Resource
     private BpmProcessInstanceApi processInstanceApi;

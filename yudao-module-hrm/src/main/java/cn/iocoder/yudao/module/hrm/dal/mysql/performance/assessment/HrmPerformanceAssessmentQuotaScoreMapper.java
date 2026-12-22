@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * HRM 员工绩效考核指标评分 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformanceAssessmentQuotaScoreMapper
         extends BaseMapperX<HrmPerformanceAssessmentQuotaScoreDO> {

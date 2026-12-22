@@ -18,10 +18,10 @@ public class MpMessageTemplateSendReqVO {
     @NotNull(message = "公众号粉丝的编号不能为空")
     private Long userId;
 
-    @Schema(description = "模板跳转链接")
+    @Schema(description = "模板跳转链接", example = "https://www.iocoder.cn")
     private String url;
 
-    @Schema(description = "跳转小程序时填写")
+    @Schema(description = "跳转小程序时填写", example = "{\"appid\":\"wx1234567890\",\"pagePath\":\"pages/index/index\"}")
     private String miniprogram;
 
     @Schema(description = "模板内容")

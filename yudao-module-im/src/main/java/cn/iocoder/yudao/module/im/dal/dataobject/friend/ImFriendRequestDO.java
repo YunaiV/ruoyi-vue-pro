@@ -39,13 +39,13 @@ public class ImFriendRequestDO extends BaseDO {
     /**
      * 发起方用户编号
      * <p>
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long fromUserId;
     /**
      * 接收方用户编号
      * <p>
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long toUserId;
 

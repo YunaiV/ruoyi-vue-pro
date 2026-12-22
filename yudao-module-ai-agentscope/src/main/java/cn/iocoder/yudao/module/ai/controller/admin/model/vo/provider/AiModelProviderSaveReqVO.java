@@ -27,7 +27,7 @@ public class AiModelProviderSaveReqVO {
     @Size(max = 1024, message = "密钥不能超过 1024 个字符")
     private String apiKey;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
     @NotEmpty(message = "平台不能为空")
     @InEnum(AiPlatformEnum.class)
     private String platform;
@@ -36,7 +36,7 @@ public class AiModelProviderSaveReqVO {
     @Size(max = 1024, message = "API 地址不能超过 1024 个字符")
     private String url;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

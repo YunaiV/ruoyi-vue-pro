@@ -31,7 +31,7 @@ public class AiWorkflowNodeRunRespVO {
     @Schema(description = "输出，完整保存")
     private Map<String, Object> outputs;
 
-    @Schema(description = "失败 / 取消原因")
+    @Schema(description = "失败 / 取消原因", example = "执行超时（60 秒）")
     private String errorMessage;
 
     @Schema(description = "已重试次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")

@@ -48,7 +48,7 @@ public class FmsBalanceSheetController {
     @Operation(summary = "导出资产负债表 Excel")
     @PreAuthorize("@ss.hasPermission('fms:report:balance-sheet:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportBalanceSheet(@Valid FmsReportListReqVO listReqVO,
+    public void exportBalanceSheetExcel(@Valid FmsReportListReqVO listReqVO,
                                    HttpServletResponse response) throws IOException {
         List<FmsBalanceSheetRowRespVO> list = balanceSheetService.getBalanceSheet(listReqVO, getLoginUserId());
         ExcelUtils.write(response, "资产负债表.xls", "资产负债表", FmsBalanceSheetRowRespVO.class, list);

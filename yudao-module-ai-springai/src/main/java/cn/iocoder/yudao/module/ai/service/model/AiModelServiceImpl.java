@@ -89,20 +89,19 @@ public class AiModelServiceImpl implements AiModelService {
     private static final int TEST_MESSAGE_MAX_LENGTH = 300;
 
     @Resource
-    private AiModelProviderService modelProviderService;
-
-    @Resource
     private AiModelMapper modelMapper;
 
     @Resource
-    private AiModelFactory modelFactory;
-
+    private AiModelProviderService modelProviderService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
+
+    @Resource
+    private AiModelFactory modelFactory;
 
     @Override
     public Long createModel(AiModelSaveReqVO createReqVO) {

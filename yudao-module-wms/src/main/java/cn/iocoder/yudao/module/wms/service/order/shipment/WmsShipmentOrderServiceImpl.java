@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
 import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
 import cn.iocoder.yudao.module.wms.service.md.merchant.WmsMerchantService;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -159,7 +160,8 @@ public class WmsShipmentOrderServiceImpl implements WmsShipmentOrderService {
      *
      * @param reqVO 出库单保存信息
      */
-    private void validateShipmentOrderSaveData(WmsShipmentOrderSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateShipmentOrderSaveData(WmsShipmentOrderSaveReqVO reqVO) {
         // 校验出库单号唯一
         validateShipmentOrderNoUnique(reqVO.getId(), reqVO.getNo());
         // 校验仓库存在
@@ -176,7 +178,8 @@ public class WmsShipmentOrderServiceImpl implements WmsShipmentOrderService {
      * @param id 出库单编号，新增时为空
      * @param no 出库单号
      */
-    private void validateShipmentOrderNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateShipmentOrderNoUnique(Long id, String no) {
         WmsShipmentOrderDO order = shipmentOrderMapper.selectByNo(no);
         if (order == null) {
             return;
@@ -235,7 +238,8 @@ public class WmsShipmentOrderServiceImpl implements WmsShipmentOrderService {
      * @param id 出库单编号
      * @return 出库单
      */
-    private WmsShipmentOrderDO validateShipmentOrderExists(Long id) {
+    @VisibleForTesting
+    WmsShipmentOrderDO validateShipmentOrderExists(Long id) {
         WmsShipmentOrderDO order = id == null ? null : shipmentOrderMapper.selectById(id);
         if (order == null) {
             throw exception(SHIPMENT_ORDER_NOT_EXISTS);
@@ -249,7 +253,8 @@ public class WmsShipmentOrderServiceImpl implements WmsShipmentOrderService {
      * @param id 出库单编号
      * @return 出库单
      */
-    private WmsShipmentOrderDO validateShipmentOrderPrepare(Long id) {
+    @VisibleForTesting
+    WmsShipmentOrderDO validateShipmentOrderPrepare(Long id) {
         WmsShipmentOrderDO order = validateShipmentOrderExists(id);
         if (ObjUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
             throw exception(SHIPMENT_ORDER_STATUS_NOT_PREPARE);

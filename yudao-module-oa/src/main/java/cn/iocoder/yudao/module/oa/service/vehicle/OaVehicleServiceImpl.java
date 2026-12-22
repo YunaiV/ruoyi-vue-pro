@@ -32,11 +32,11 @@ public class OaVehicleServiceImpl implements OaVehicleService {
     private OaVehicleMapper vehicleMapper;
 
     @Resource
-    private DeptApi deptApi;
-
-    @Resource
     @Lazy // 延迟，避免循环依赖报错
     private OaVehicleApplyService vehicleApplyService;
+
+    @Resource
+    private DeptApi deptApi;
 
     @Override
     public Long createVehicle(OaVehicleSaveReqVO createReqVO) {

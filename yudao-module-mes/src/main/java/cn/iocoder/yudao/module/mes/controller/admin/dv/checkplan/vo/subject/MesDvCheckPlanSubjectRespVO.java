@@ -33,7 +33,7 @@ public class MesDvCheckPlanSubjectRespVO {
     @Schema(description = "标准", example = "40-60°C")
     private String subjectStandard;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     @Schema(description = "创建时间")

@@ -31,11 +31,11 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
     private MesDvRepairLineMapper repairLineMapper;
 
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
-    private MesDvRepairServiceImpl repairService;
+    private MesDvSubjectService subjectService;
 
     @Resource
-    private MesDvSubjectService subjectService;
+    @Lazy // 延迟加载，避免循环依赖
+    private MesDvRepairServiceImpl repairService;
 
     @Override
     public Long createRepairLine(MesDvRepairLineSaveReqVO createReqVO) {

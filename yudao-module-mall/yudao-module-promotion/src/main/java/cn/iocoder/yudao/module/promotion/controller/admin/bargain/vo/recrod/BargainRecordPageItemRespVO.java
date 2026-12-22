@@ -56,6 +56,7 @@ public class BargainRecordPageItemRespVO {
 
     // ========== 活动相关 ==========
 
+    @Schema(description = "砍价活动")
     private BargainActivityRespVO activity;
 
 }

@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.fms.service.config.FmsAccountSetService;
 import cn.iocoder.yudao.module.fms.service.config.FmsAuxiliaryItemService;
 import cn.iocoder.yudao.module.fms.service.config.FmsFinanceParameterService;
 import cn.iocoder.yudao.module.fms.service.config.FmsSubjectService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -293,7 +294,7 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
                 listReqVO.getStartMonth(), listReqVO.getEndMonth(), listReqVO.getAuxiliaryTypeId(),
                 listReqVO.getSubjectId(), userId);
         // 2. 校验辅助核算项目
-        validateAuxiliaryItem(context, listReqVO.getAuxiliaryItemId());
+        validateAuxiliaryItem(context.auxiliaryItems, listReqVO.getAuxiliaryItemId());
 
         // 3. 计算核算项目明细账
         return buildAuxiliaryDetailRows(context, listReqVO.getAuxiliaryItemId());
@@ -310,7 +311,7 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
                 listReqVO.getSubjectId(), userId);
         // 2. 校验辅助核算项目
         if (listReqVO.getAuxiliaryItemId() != null) {
-            validateAuxiliaryItem(context, listReqVO.getAuxiliaryItemId());
+            validateAuxiliaryItem(context.auxiliaryItems, listReqVO.getAuxiliaryItemId());
         }
 
         // 3. 计算核算项目余额并过滤八项金额全零的项目
@@ -1422,7 +1423,8 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
      * @param startMonth 开始会计期间
      * @param endMonth 结束会计期间
      */
-    private void validateLedgerPeriod(FmsAccountSetDO accountSet, YearMonth startMonth, YearMonth endMonth) {
+    @VisibleForTesting
+    void validateLedgerPeriod(FmsAccountSetDO accountSet, YearMonth startMonth, YearMonth endMonth) {
         if (startMonth.isAfter(endMonth)) {
             throw exception(LEDGER_PERIOD_INVALID);
         }
@@ -1676,11 +1678,12 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
     /**
      * 校验辅助核算项目存在
      *
-     * @param context 辅助核算账簿计算上下文
+     * @param auxiliaryItems 辅助核算项目列表
      * @param auxiliaryItemId 辅助核算项目编号
      */
-    private void validateAuxiliaryItem(AuxiliaryLedgerContext context, Long auxiliaryItemId) {
-        if (context.auxiliaryItems.stream().noneMatch(item -> ObjUtil.equal(item.getId(), auxiliaryItemId))) {
+    @VisibleForTesting
+    void validateAuxiliaryItem(List<FmsAuxiliaryItemDO> auxiliaryItems, Long auxiliaryItemId) {
+        if (auxiliaryItems.stream().noneMatch(item -> ObjUtil.equal(item.getId(), auxiliaryItemId))) {
             throw exception(AUXILIARY_ITEM_NOT_EXISTS);
         }
     }

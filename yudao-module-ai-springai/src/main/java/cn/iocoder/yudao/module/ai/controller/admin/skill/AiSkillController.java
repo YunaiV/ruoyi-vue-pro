@@ -148,7 +148,7 @@ public class AiSkillController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询可用技能精简列表", description = "当前用户可绑定的技能：启用，且已公开或属于自己；不返回文件内容")
-    public CommonResult<List<AiSkillRespVO>> getSkillSimpleList() {
+    public CommonResult<List<AiSkillRespVO>> getSimpleSkillList() {
         List<AiSkillDO> list = skillService.getUsableSkillList(getLoginUserId());
         return success(convertList(list, skill -> new AiSkillRespVO().setId(skill.getId()).setName(skill.getName())
                 .setDescription(skill.getDescription()).setPublicStatus(skill.getPublicStatus()).setUserId(skill.getUserId())));

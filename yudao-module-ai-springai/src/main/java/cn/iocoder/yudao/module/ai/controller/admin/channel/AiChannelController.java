@@ -128,7 +128,7 @@ public class AiChannelController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用消息渠道精简列表", description = "当前用户自己的、已启用的渠道；用于工作流渠道消息节点、定时任务选择推送渠道")
-    public CommonResult<List<AiChannelRespVO>> getChannelSimpleList() {
+    public CommonResult<List<AiChannelRespVO>> getSimpleChannelList() {
         List<AiChannelDO> list = channelService.getUsableChannelList(getLoginUserId());
         return success(convertList(list, channel -> new AiChannelRespVO().setId(channel.getId())
                 .setName(channel.getName()).setType(channel.getType())));

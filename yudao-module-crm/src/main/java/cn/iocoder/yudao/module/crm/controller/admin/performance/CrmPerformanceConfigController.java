@@ -89,16 +89,6 @@ public class CrmPerformanceConfigController {
         return success(buildPerformanceConfigDetail(performanceConfig));
     }
 
-    private CrmPerformanceConfigRespVO buildPerformanceConfigDetail(CrmPerformanceConfigDO performanceConfig) {
-        if (performanceConfig == null) {
-            return null;
-        }
-        // 1. 转换成 VO
-        CrmPerformanceConfigRespVO respVO = BeanUtils.toBean(performanceConfig, CrmPerformanceConfigRespVO.class);
-        // 2. 拼接目标对象名称
-        return buildPerformanceConfigObjectName(respVO);
-    }
-
     @GetMapping("/page")
     @Operation(summary = "查询业绩目标分页")
     @PreAuthorize("@ss.hasPermission('crm:performance-config:query')")
@@ -113,6 +103,18 @@ public class CrmPerformanceConfigController {
                 .setList(buildPerformanceConfigDetailList(pageResult.getList())));
     }
 
+    // ========== VO 拼装 ==========
+
+    private CrmPerformanceConfigRespVO buildPerformanceConfigDetail(CrmPerformanceConfigDO performanceConfig) {
+        if (performanceConfig == null) {
+            return null;
+        }
+        // 1. 转换成 VO
+        CrmPerformanceConfigRespVO respVO = BeanUtils.toBean(performanceConfig, CrmPerformanceConfigRespVO.class);
+        // 2. 拼接目标对象名称
+        return buildPerformanceConfigObjectName(respVO);
+    }
+
     private List<CrmPerformanceConfigRespVO> buildPerformanceConfigDetailList(List<CrmPerformanceConfigDO> list) {
         if (CollUtil.isEmpty(list)) {
             return emptyList();
@@ -122,8 +124,6 @@ public class CrmPerformanceConfigController {
         // 2. 拼接目标对象名称
         return buildPerformanceConfigObjectNameList(voList);
     }
-
-    // ========== VO 拼装 ==========
 
     private CrmPerformanceConfigRespVO buildPerformanceConfigObjectName(CrmPerformanceConfigRespVO config) {
         if (config == null) {

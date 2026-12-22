@@ -106,7 +106,7 @@ public class AiHookController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得已开启的 Hook 精简列表", description = "Agent 表单选用 Hook 使用，不返回脚本代码")
-    public CommonResult<List<AiHookRespVO>> getHookSimpleList() {
+    public CommonResult<List<AiHookRespVO>> getSimpleHookList() {
         return success(convertList(hookService.getEnabledHookList(), hook -> new AiHookRespVO()
                 .setId(hook.getId()).setName(hook.getName()).setType(hook.getType())
                 .setDescription(hook.getDescription()).setStatus(hook.getStatus())));

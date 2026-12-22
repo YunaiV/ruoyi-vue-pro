@@ -21,7 +21,7 @@ public class AiPptPageReqVO extends PageParam {
     @Schema(description = "标题，模糊匹配", example = "新能源汽车市场分析")
     private String title;
 
-    @Schema(description = "状态", example = "20")
+    @Schema(description = "状态，参见 AiPptStatusEnum 枚举", example = "20")
     @InEnum(AiPptStatusEnum.class)
     private Integer status;
 

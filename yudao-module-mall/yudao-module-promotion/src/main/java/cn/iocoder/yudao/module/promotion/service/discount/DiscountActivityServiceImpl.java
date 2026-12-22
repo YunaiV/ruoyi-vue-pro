@@ -91,7 +91,8 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
         // 更新活动
         DiscountActivityDO updateObj = DiscountActivityConvert.INSTANCE.convert(updateReqVO);
         discountActivityMapper.updateById(updateObj);
-        // 更新商品
+        // 更新商品（商品明细沿用活动的原状态）
+        updateObj.setStatus(discountActivity.getStatus());
         updateDiscountProductList(updateObj, updateReqVO.getProducts());
     }
 

@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.pro.workorder.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesProWorkOrderSourceTypeEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesProWorkOrderTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -25,10 +28,12 @@ public class MesProWorkOrderSaveReqVO {
 
     @Schema(description = "工单类型，参见 MesProWorkOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "工单类型不能为空")
+    @InEnum(MesProWorkOrderTypeEnum.class)
     private Integer type;
 
     @Schema(description = "来源类型，参见 MesProWorkOrderSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "来源类型不能为空")
+    @InEnum(MesProWorkOrderSourceTypeEnum.class)
     private Integer orderSourceType;
 
     @Schema(description = "来源单据编号", example = "SO-001")

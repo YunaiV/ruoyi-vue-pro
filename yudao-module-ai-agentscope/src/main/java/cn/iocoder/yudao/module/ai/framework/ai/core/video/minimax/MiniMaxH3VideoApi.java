@@ -38,6 +38,7 @@ import java.util.regex.Pattern;
  * @see <a href="https://platform.minimax.io/docs/api-reference/video-generation-v2-create">创建视频生成任务</a>
  * @see <a href="https://platform.minimax.io/docs/api-reference/video-generation-v2-query">查询视频生成任务</a>
  * @see <a href="https://platform.minimax.cn/docs/api-reference/video-generation-v2-create">国内站：创建视频生成任务</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

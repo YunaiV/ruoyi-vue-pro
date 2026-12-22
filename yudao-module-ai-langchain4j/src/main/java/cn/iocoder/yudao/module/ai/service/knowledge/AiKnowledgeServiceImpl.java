@@ -53,10 +53,6 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     private AiModelService modelService;
     @Resource
     private AiKnowledgeDocumentService knowledgeDocumentService;
-
-    @Resource
-    private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
-
     @Resource
     private AiKnowledgeIndexService knowledgeIndexService;
     @Resource
@@ -64,6 +60,9 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+
+    @Resource
+    private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
 
     // ========== 我的 ==========
 

@@ -81,7 +81,7 @@ public class MesMdItemTypeController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询物料产品分类精简列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
-    public CommonResult<List<MesMdItemTypeRespVO>> getItemTypeSimpleList() {
+    public CommonResult<List<MesMdItemTypeRespVO>> getSimpleItemTypeList() {
         List<MesMdItemTypeDO> list = itemTypeService.getItemTypeList(
                 new MesMdItemTypeListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
         return success(convertList(list, itemType -> new MesMdItemTypeRespVO()

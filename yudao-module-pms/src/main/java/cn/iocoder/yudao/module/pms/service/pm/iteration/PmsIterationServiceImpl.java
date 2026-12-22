@@ -375,7 +375,8 @@ public class PmsIterationServiceImpl implements PmsIterationService {
      * @param projectId 项目编号
      * @param userId 后台用户编号
      */
-    private void validateProjectWritable(Long projectId, Long userId) {
+    @VisibleForTesting
+    void validateProjectWritable(Long projectId, Long userId) {
         PmsProjectDO project = projectMemberService.validateProjectWritable(projectId, userId);
         if (ObjUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), project.getStatus())) {
             throw exception(PROJECT_STATUS_INVALID);

@@ -1,7 +1,10 @@
 package cn.iocoder.yudao.module.pay.enums.notify;
 
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Arrays;
 
 /**
  * 支付通知状态枚举
@@ -10,7 +13,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum PayNotifyStatusEnum {
+public enum PayNotifyStatusEnum implements ArrayValuable<Integer> {
 
     WAITING(0, "等待通知"),
     SUCCESS(10, "通知成功"),
@@ -20,6 +23,8 @@ public enum PayNotifyStatusEnum {
 
     ;
 
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(PayNotifyStatusEnum::getStatus).toArray(Integer[]::new);
+
     /**
      * 状态
      */
@@ -28,5 +33,10 @@ public enum PayNotifyStatusEnum {
      * 名字
      */
     private final String name;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
 
 }

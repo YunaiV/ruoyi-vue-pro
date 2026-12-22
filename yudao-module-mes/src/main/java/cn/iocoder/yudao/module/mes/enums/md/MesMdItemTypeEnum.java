@@ -1,7 +1,10 @@
 package cn.iocoder.yudao.module.mes.enums.md;
 
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Arrays;
 
 /**
  * MES 物料产品分类 - 物料/产品标识枚举
@@ -10,7 +13,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum MesMdItemTypeEnum {
+public enum MesMdItemTypeEnum implements ArrayValuable<String> {
 
     /**
      * 物料
@@ -21,6 +24,8 @@ public enum MesMdItemTypeEnum {
      */
     PRODUCT("PRODUCT", "产品");
 
+    public static final String[] ARRAYS = Arrays.stream(values()).map(MesMdItemTypeEnum::getValue).toArray(String[]::new);
+
     /**
      * 标识值
      */
@@ -29,6 +34,11 @@ public enum MesMdItemTypeEnum {
      * 标识名
      */
     private final String name;
+
+    @Override
+    public String[] array() {
+        return ARRAYS;
+    }
 
     /**
      * 判断给定值是否为产品类型

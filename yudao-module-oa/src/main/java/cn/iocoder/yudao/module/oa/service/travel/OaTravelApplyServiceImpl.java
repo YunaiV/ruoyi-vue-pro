@@ -47,14 +47,14 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaTravelApplyServiceImpl implements OaTravelApplyService {
 
     @Resource
-    @Lazy
-    private OaAttendanceService attendanceService;
-
-    @Resource
     private OaTravelApplyMapper travelApplyMapper;
 
     @Resource
     private OaNoRedisDAO noRedisDAO;
+
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private OaAttendanceService attendanceService;
 
     @Resource
     private AdminUserApi adminUserApi;

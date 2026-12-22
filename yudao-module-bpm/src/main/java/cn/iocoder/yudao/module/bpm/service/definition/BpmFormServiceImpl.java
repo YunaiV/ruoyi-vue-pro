@@ -9,7 +9,6 @@ import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.form.BpmFormPa
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.form.BpmFormSaveReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmFormDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.definition.BpmFormMapper;
-import cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.FlowableUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.Resource;
@@ -24,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.FORM_FIELD_REPEAT;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.FORM_NOT_EXISTS;
 
 /**
  * 动态表单 Service 实现类
@@ -68,7 +69,7 @@ public class BpmFormServiceImpl implements BpmFormService {
     @VisibleForTesting
     void validateFormExists(Long id) {
         if (formMapper.selectById(id) == null) {
-            throw exception(ErrorCodeConstants.FORM_NOT_EXISTS);
+            throw exception(FORM_NOT_EXISTS);
         }
     }
 
@@ -132,7 +133,7 @@ public class BpmFormServiceImpl implements BpmFormService {
         FlowableUtils.parseFormFieldRules(rule, (fieldName, fieldRule) -> {
             JsonNode oldRule = fieldRules.putIfAbsent(fieldName, fieldRule);
             if (oldRule != null) {
-                throw exception(ErrorCodeConstants.FORM_FIELD_REPEAT, JsonUtils.getText(oldRule, "title"),
+                throw exception(FORM_FIELD_REPEAT, JsonUtils.getText(oldRule, "title"),
                         JsonUtils.getText(fieldRule, "title"), fieldName);
             }
             // 联动规则：只有字段组件，才能按值联动

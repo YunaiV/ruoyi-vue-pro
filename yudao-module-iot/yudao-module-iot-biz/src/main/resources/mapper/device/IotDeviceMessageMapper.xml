@@ -97,7 +97,7 @@
         </where>
     </select>
 
-    <select id="selectDeviceMessageCountGroupByDate" resultType="java.util.Map">
+    <select id="selectDeviceMessageCountGroupByDate" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         SELECT
             TIMETRUNCATE(ts, 1h) AS time,
             SUM(CASE WHEN upstream = true THEN 1 ELSE 0 END) AS upstream_count,

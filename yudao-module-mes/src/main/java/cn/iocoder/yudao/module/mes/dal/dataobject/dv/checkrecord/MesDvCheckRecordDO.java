@@ -52,7 +52,7 @@ public class MesDvCheckRecordDO extends BaseDO {
     /**
      * 点检人编号
      *
-     * 关联 AdminUserDO#getId()
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
     /**

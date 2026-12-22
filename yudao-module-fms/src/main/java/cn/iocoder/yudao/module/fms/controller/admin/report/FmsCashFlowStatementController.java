@@ -52,7 +52,7 @@ public class FmsCashFlowStatementController {
     @Operation(summary = "导出现金流量表 Excel")
     @PreAuthorize("@ss.hasPermission('fms:report:cash-flow-statement:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportCashFlowStatement(@Valid FmsReportListReqVO listReqVO,
+    public void exportCashFlowStatementExcel(@Valid FmsReportListReqVO listReqVO,
                                         HttpServletResponse response) throws IOException {
         List<FmsReportItemRespVO> list = cashFlowStatementService.getCashFlowStatement(
                 listReqVO, getLoginUserId());

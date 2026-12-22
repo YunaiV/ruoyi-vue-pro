@@ -108,7 +108,8 @@ public class AjDashboardController {
     @Operation(summary = "查询 AJ 大屏报表分页", description = "不按可见范围过滤；只含列表展示的字段")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:dashboard:query', 'report:aj:dashboard:design')")
     public CommonResult<PageResult<AjReportRespVO>> getDashboardReportPage(@Validated AjReportPageReqVO pageReqVO) {
-        return success(BeanUtils.toBean(reportService.getReportPage(pageReqVO, AjReportTypeEnum.SCREEN_TYPES), AjReportRespVO.class));
+        PageResult<AjReportDO> pageResult = reportService.getReportPage(pageReqVO, AjReportTypeEnum.SCREEN_TYPES);
+        return success(BeanUtils.toBean(pageResult, AjReportRespVO.class));
     }
 
     @GetMapping("/get-design")
@@ -129,7 +130,7 @@ public class AjDashboardController {
     @PostMapping("/get-data")
     @Operation(summary = "查询 AJ 大屏单个图层的数据", description = "返回数据行数组（同源）")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:dashboard:query', 'report:aj:dashboard:design')")
-    public CommonResult<List<Map<String, Object>>> getChartData(@RequestBody AjDashboardGetDataReqVO reqVO) {
+    public CommonResult<List<Map<String, Object>>> getChartData(@Valid @RequestBody AjDashboardGetDataReqVO reqVO) {
         return success(dashboardService.getChartDataList(reqVO));
     }
 
@@ -137,7 +138,7 @@ public class AjDashboardController {
     @Operation(summary = "查询 AJ 大屏表格组件的数据分页",
             description = "只支持表格组件；contextData 带 pageNo、pageSize，返回当页数据行和真实总数，不补全时间轴")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:dashboard:query', 'report:aj:dashboard:design')")
-    public CommonResult<PageResult<Map<String, Object>>> getChartDataPage(@RequestBody AjDashboardGetDataReqVO reqVO) {
+    public CommonResult<PageResult<Map<String, Object>>> getChartDataPage(@Valid @RequestBody AjDashboardGetDataReqVO reqVO) {
         return success(dashboardService.getChartDataPage(reqVO));
     }
 

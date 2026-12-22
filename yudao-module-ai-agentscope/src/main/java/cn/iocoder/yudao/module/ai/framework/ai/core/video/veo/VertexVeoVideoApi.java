@@ -42,6 +42,7 @@ import java.util.regex.Pattern;
  * @see <a href="https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/veo/3-1-generate">Veo 3.1 模型</a>
  * @see <a href="https://docs.cloud.google.com/vertex-ai/generative-ai/docs/video/use-reference-images-to-guide-video-generation">参考图生成视频（REST）</a>
  * @see <a href="https://ai.google.dev/gemini-api/docs/video">Gemini API 视频生成（Veo 3.1 Preview 已停止）</a>
+ *
  * @author 芋道源码
  */
 @Slf4j

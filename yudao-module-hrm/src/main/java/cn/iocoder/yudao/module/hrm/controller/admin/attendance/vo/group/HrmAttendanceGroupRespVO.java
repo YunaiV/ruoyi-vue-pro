@@ -111,7 +111,7 @@ public class HrmAttendanceGroupRespVO {
         @JsonFormat(pattern = "HH:mm")
         private LocalTime restEndTime;
 
-        @Schema(description = "休息时间是否不计入工作时长")
+        @Schema(description = "休息时间是否不计入工作时长", example = "true")
         private Boolean excludeRestTime;
     }
 

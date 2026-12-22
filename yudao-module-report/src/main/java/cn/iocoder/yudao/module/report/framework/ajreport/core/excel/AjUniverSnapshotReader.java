@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -456,7 +457,7 @@ public final class AjUniverSnapshotReader {
             String cellType = mark instanceof String && ((String) mark).length() == 1 && "nsdebg".contains((String) mark)
                     ? (String) mark : naturalType(value, type, fa);
             if ((type != null && type == VALUE_TYPE_BOOLEAN) || value instanceof Boolean) {
-                boolean flag = isTrue(value) || "TRUE".equalsIgnoreCase(value.toString());
+                boolean flag = isTrue(value) || StrUtil.equalsIgnoreCase("TRUE", value.toString());
                 v.put(KEY_VALUE, flag);
                 v.put(KEY_DISPLAY, flag ? "TRUE" : "FALSE");
             } else if (value instanceof Number && (type == null || type == VALUE_TYPE_NUMBER)) {

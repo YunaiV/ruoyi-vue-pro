@@ -18,7 +18,7 @@ public class AppSocialUserUnbindReqVO {
     private Integer type;
 
     @Schema(description = "社交用户的 openid", requiredMode = Schema.RequiredMode.REQUIRED, example = "IPRmJ0wvBptiPIlGEZiPewGwiEiE")
-    @NotEmpty(message = "社交用户的 openid 不能为空")
+    @NotEmpty(message = "社交平台的 openid 不能为空")
     private String openid;
 
 }

@@ -786,7 +786,7 @@ public class AjExcelSheetExpander {
             }
         }
         v.put(KEY_VALUE, cellValue);
-        v.put(KEY_DISPLAY, StrUtil.isEmpty(fa) || "General".equalsIgnoreCase(fa) ? NumberToTextConverter.toText(value)
+        v.put(KEY_DISPLAY, StrUtil.isEmpty(fa) || StrUtil.equalsIgnoreCase("General", fa) ? NumberToTextConverter.toText(value)
                 : numberFormatter.formatRawCellContents(value, -1, fa));
         if (ct == null) {
             ct = new JSONObject();

@@ -50,10 +50,10 @@ public class HrmSalarySlipRespVO {
     @Schema(description = "已读状态", example = "1")
     private Integer readStatus;
 
-    @Schema(description = "实际工资")
+    @Schema(description = "实际工资", example = "8000.00")
     private BigDecimal realPaySalary;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "7 月工资条")
     private String remark;
 
     @Schema(description = "选项列表")

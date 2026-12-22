@@ -82,7 +82,7 @@ public class BpmUserGroupController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询用户组精简列表", description = "只包含被开启的用户组，主要用于前端的下拉选项")
-    public CommonResult<List<BpmUserGroupRespVO>> getUserGroupSimpleList() {
+    public CommonResult<List<BpmUserGroupRespVO>> getSimpleUserGroupList() {
         List<BpmUserGroupDO> list = userGroupService.getUserGroupListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, group -> new BpmUserGroupRespVO().setId(group.getId()).setName(group.getName())));
     }

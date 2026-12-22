@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.fms.enums.common.FmsDebitCreditDirectionEnum;
 import cn.iocoder.yudao.module.fms.enums.config.FmsSubjectCategoryEnum;
 import cn.iocoder.yudao.module.fms.enums.config.FmsSubjectTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -58,11 +59,11 @@ public class FmsSubjectSaveReqVO {
     @InEnum(FmsDebitCreditDirectionEnum.class)
     private Integer balanceDirection;
 
-    @Schema(description = "辅助核算类别编号数组")
+    @Schema(description = "辅助核算类别编号数组", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "辅助核算类别编号数组不能为空")
     private List<Long> auxiliaryTypeIds;
 
-    @Schema(description = "外币核算币别编号数组")
+    @Schema(description = "外币核算币别编号数组", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "外币核算币别编号数组不能为空")
     private List<Long> currencyIds;
 
@@ -85,11 +86,13 @@ public class FmsSubjectSaveReqVO {
     private List<AuxiliaryMapping> auxiliaryMappings;
 
     @AssertTrue(message = "科目类别与科目类型不匹配")
+    @JsonIgnore
     public boolean isCategoryValid() {
         return type == null || category == null || FmsSubjectCategoryEnum.valueOf(type, category) != null;
     }
 
     @AssertTrue(message = "启用数量核算时数量单位不能为空")
+    @JsonIgnore
     public boolean isQuantityUnitValid() {
         return !Boolean.TRUE.equals(quantityAccounting) || StrUtil.isNotBlank(quantityUnit);
     }

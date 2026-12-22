@@ -37,10 +37,10 @@ public class MesMdProductSipDO extends BaseDO {
      * 排列顺序
      */
     private Integer sort;
+    // TODO @芋艿：等 pro 工序模块实现后，补上 {@link} 关联
     /**
      * 工序编号
      */
-    // TODO @芋艿：等 pro 工序模块实现后，补上 {@link} 关联
     private Long processId;
     /**
      * 标题

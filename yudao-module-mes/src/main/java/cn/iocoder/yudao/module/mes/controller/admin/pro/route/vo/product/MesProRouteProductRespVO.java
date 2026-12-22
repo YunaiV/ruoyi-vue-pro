@@ -19,10 +19,10 @@ public class MesProRouteProductRespVO {
     @Schema(description = "产品物料编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long itemId;
 
-    @Schema(description = "产品物料编码")
+    @Schema(description = "产品物料编码", example = "P001")
     private String itemCode;
 
-    @Schema(description = "产品物料名称")
+    @Schema(description = "产品物料名称", example = "成品A")
     private String itemName;
 
     @Schema(description = "规格型号", example = "100x200mm")
@@ -40,7 +40,7 @@ public class MesProRouteProductRespVO {
     @Schema(description = "时间单位，参见 MesTimeUnitTypeEnum 枚举", example = "MINUTE")
     private String timeUnitType;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     @Schema(description = "创建时间")

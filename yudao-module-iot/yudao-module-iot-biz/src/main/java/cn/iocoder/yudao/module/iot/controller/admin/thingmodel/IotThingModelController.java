@@ -106,7 +106,7 @@ public class IotThingModelController {
     @GetMapping("/list")
     @Operation(summary = "查询产品物模型列表")
     @PreAuthorize("@ss.hasPermission('iot:thing-model:query')")
-    public CommonResult<List<IotThingModelRespVO>> getThingModelListByProductId(@Valid IotThingModelListReqVO reqVO) {
+    public CommonResult<List<IotThingModelRespVO>> getThingModelList(@Valid IotThingModelListReqVO reqVO) {
         List<IotThingModelDO> list = thingModelService.getThingModelList(reqVO);
         return success(BeanUtils.toBean(list, IotThingModelRespVO.class));
     }

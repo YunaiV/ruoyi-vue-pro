@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.trade.enums.order;
 
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 
@@ -11,7 +11,7 @@ import java.util.Arrays;
  *
  * @author Sin
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum TradeOrderRefundStatusEnum implements ArrayValuable<Integer> {
 

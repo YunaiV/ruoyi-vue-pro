@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
 import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
 import cn.iocoder.yudao.module.wms.service.md.merchant.WmsMerchantService;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -159,7 +160,8 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
      *
      * @param reqVO 入库单保存信息
      */
-    private void validateReceiptOrderSaveData(WmsReceiptOrderSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateReceiptOrderSaveData(WmsReceiptOrderSaveReqVO reqVO) {
         // 校验入库单号唯一
         validateReceiptOrderNoUnique(reqVO.getId(), reqVO.getNo());
         // 校验仓库存在
@@ -176,7 +178,8 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
      * @param id 入库单编号，新增时为空
      * @param no 入库单号
      */
-    private void validateReceiptOrderNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateReceiptOrderNoUnique(Long id, String no) {
         WmsReceiptOrderDO order = receiptOrderMapper.selectByNo(no);
         if (order == null) {
             return;
@@ -235,7 +238,8 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
      * @param id 入库单编号
      * @return 入库单
      */
-    private WmsReceiptOrderDO validateReceiptOrderExists(Long id) {
+    @VisibleForTesting
+    WmsReceiptOrderDO validateReceiptOrderExists(Long id) {
         WmsReceiptOrderDO order = id == null ? null : receiptOrderMapper.selectById(id);
         if (order == null) {
             throw exception(RECEIPT_ORDER_NOT_EXISTS);
@@ -249,7 +253,8 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
      * @param id 入库单编号
      * @return 入库单
      */
-    private WmsReceiptOrderDO validateReceiptOrderPrepare(Long id) {
+    @VisibleForTesting
+    WmsReceiptOrderDO validateReceiptOrderPrepare(Long id) {
         WmsReceiptOrderDO order = validateReceiptOrderExists(id);
         if (ObjUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
             throw exception(RECEIPT_ORDER_STATUS_NOT_PREPARE);

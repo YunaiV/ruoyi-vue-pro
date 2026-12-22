@@ -39,7 +39,7 @@ public class IotProductScriptDebugRespVO {
         @Schema(description = "类型：ERROR、TIMEOUT、REJECTED、OUTPUT_INVALID、ENCODE_EMPTY", example = "ERROR")
         private String type;
 
-        @Schema(description = "错误信息")
+        @Schema(description = "错误信息", example = "ReferenceError: payload is not defined")
         private String message;
 
         @Schema(description = "出错行号", example = "3")

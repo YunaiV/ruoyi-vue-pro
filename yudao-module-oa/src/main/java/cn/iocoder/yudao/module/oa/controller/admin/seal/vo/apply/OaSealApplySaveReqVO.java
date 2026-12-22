@@ -32,12 +32,12 @@ public class OaSealApplySaveReqVO {
     @Size(max = 500, message = "用印事由长度不能超过 {max} 个字符")
     private String reason;
 
-    @Schema(description = "用印类型", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "用印类型，参见 OaSealApplyTypeEnum 枚举", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "用印类型不能为空")
     @InEnum(value = OaSealApplyTypeEnum.class, message = "用印类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "用印方式", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "用印方式，参见 OaSealUseModeEnum 枚举", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "用印方式不能为空")
     @InEnum(value = OaSealUseModeEnum.class, message = "用印方式必须是 {value}")
     private Integer mode;

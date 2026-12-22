@@ -24,19 +24,19 @@ public class HrmPerformanceAssessmentQuotaRespVO {
     @Schema(description = "预设值", example = "true")
     private Boolean preset;
 
-    @Schema(description = "维度名称")
+    @Schema(description = "维度名称", example = "工作业绩")
     private String dimensionName;
 
     @Schema(description = "指标名称", example = "销售目标达成率")
     private String name;
 
-    @Schema(description = "指标说明")
+    @Schema(description = "指标说明", example = "按季度销售目标计算")
     private String description;
 
-    @Schema(description = "标准值")
+    @Schema(description = "标准值", example = "完成率达到 100% 得满分")
     private String standard;
 
-    @Schema(description = "维度权重")
+    @Schema(description = "维度权重", example = "60")
     private BigDecimal dimensionWeight;
 
     @Schema(description = "指标权重", example = "50")
@@ -60,10 +60,10 @@ public class HrmPerformanceAssessmentQuotaRespVO {
     @Schema(description = "最终得分", example = "89")
     private BigDecimal finalScore;
 
-    @Schema(description = "说明")
+    @Schema(description = "说明", example = "本阶段评分完成")
     private String comment;
 
-    @Schema(description = "排序")
+    @Schema(description = "排序", example = "1")
     private Integer sort;
 
 }

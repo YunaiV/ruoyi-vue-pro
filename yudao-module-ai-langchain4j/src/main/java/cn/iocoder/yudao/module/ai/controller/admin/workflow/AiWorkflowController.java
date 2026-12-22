@@ -138,7 +138,7 @@ public class AiWorkflowController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用 AI 工作流精简列表", description = "当前用户可以正式运行的工作流：启用、已发布，且已公开或属于自己；不返回图")
-    public CommonResult<List<AiWorkflowRespVO>> getWorkflowSimpleList() {
+    public CommonResult<List<AiWorkflowRespVO>> getSimpleWorkflowList() {
         List<AiWorkflowDO> list = workflowService.getUsableWorkflowList(getLoginUserId());
         return success(convertList(list, workflow -> new AiWorkflowRespVO().setId(workflow.getId())
                 .setName(workflow.getName()).setCode(workflow.getCode()).setRemark(workflow.getRemark())

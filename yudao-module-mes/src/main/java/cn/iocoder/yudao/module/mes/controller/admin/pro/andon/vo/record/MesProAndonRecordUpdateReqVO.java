@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.controller.admin.pro.andon.vo.record;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.mes.enums.pro.MesProAndonStatusEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,8 +27,9 @@ public class MesProAndonRecordUpdateReqVO {
     @Schema(description = "备注", example = "已修复")
     private String remark;
 
-    @Schema(description = "处置状态，参见 MesProAndonStatusEnum 枚举", example = "1")
+    @Schema(description = "处置状态，参见 MesProAndonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "处置状态不能为空")
+    @InEnum(MesProAndonStatusEnum.class)
     private Integer status;
 
     @AssertTrue(message = "标记已处置时，处置时间不能为空")

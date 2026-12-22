@@ -107,7 +107,8 @@ public class PointActivityServiceImpl implements PointActivityService {
             updateObj.setTotalStock(updateObj.getStock());
         }
         pointActivityMapper.updateById(updateObj);
-        // 2.2 更新商品
+        // 2.2 更新商品（商品明细沿用活动的原状态）
+        updateObj.setStatus(activity.getStatus());
         updatePointProductList(updateObj, updateReqVO.getProducts());
     }
 

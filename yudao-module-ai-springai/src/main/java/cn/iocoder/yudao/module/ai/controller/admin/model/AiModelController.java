@@ -93,7 +93,7 @@ public class AiModelController {
     @Operation(summary = "查询模型精简列表")
     @Parameter(name = "type", description = "类型，为空时返回全部类型", example = "1")
     @Parameter(name = "platform", description = "平台", example = "midjourney")
-    public CommonResult<List<AiModelRespVO>> getModelSimpleList(
+    public CommonResult<List<AiModelRespVO>> getSimpleModelList(
             @RequestParam(value = "type", required = false) Integer type,
             @RequestParam(value = "platform", required = false) String platform) {
         List<AiModelDO> list = modelService.getModelListByStatusAndType(

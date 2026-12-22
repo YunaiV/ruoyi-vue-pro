@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.mes.controller.admin.wm.sn.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.experimental.Accessors;
+import org.apache.fesod.sheet.annotation.ExcelIgnoreUnannotated;
 import org.apache.fesod.sheet.annotation.ExcelProperty;
 
 import java.time.LocalDateTime;
@@ -10,6 +11,7 @@ import java.time.LocalDateTime;
 @Schema(description = "管理后台 - MES SN 码 Response VO")
 @Data
 @Accessors(chain = true)
+@ExcelIgnoreUnannotated
 public class MesWmSnRespVO {
 
     @Schema(description = "编号", example = "1")

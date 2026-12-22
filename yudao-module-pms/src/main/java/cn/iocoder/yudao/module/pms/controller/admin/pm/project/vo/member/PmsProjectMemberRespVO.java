@@ -13,7 +13,7 @@ public class PmsProjectMemberRespVO {
     @Schema(description = "用户昵称", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道源码")
     private String nickname;
 
-    @Schema(description = "用户头像")
+    @Schema(description = "用户头像", example = "https://www.iocoder.cn/xx.png")
     private String avatar;
 
     @Schema(description = "成员权限级别，参见 PmsProjectMemberLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")

@@ -93,7 +93,7 @@ public class ErpAccountController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询结算账户精简列表", description = "只包含被开启的结算账户，主要用于前端的下拉选项")
-    public CommonResult<List<ErpAccountRespVO>> getWarehouseSimpleList() {
+    public CommonResult<List<ErpAccountRespVO>> getSimpleAccountList() {
         List<ErpAccountDO> list = accountService.getAccountListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, account -> new ErpAccountRespVO().setId(account.getId())
                 .setName(account.getName()).setDefaultStatus(account.getDefaultStatus())));

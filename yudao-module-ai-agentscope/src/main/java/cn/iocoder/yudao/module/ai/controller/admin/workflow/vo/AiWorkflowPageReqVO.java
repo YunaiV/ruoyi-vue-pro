@@ -21,7 +21,7 @@ public class AiWorkflowPageReqVO extends PageParam {
     @Schema(description = "标识", example = "FLOW")
     private String code;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

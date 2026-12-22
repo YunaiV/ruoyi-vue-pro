@@ -178,7 +178,7 @@ public class IotProductController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询产品精简列表", description = "主要用于前端的下拉选项")
     @Parameter(name = "deviceType", description = "设备类型", example = "1")
-    public CommonResult<List<IotProductRespVO>> getProductSimpleList(
+    public CommonResult<List<IotProductRespVO>> getSimpleProductList(
             @RequestParam(value = "deviceType", required = false) Integer deviceType) {
         List<IotProductDO> list = productService.getProductListByDeviceType(deviceType);
         return success(convertList(list, product -> // 只返回 id、name、status、deviceType、productKey 字段

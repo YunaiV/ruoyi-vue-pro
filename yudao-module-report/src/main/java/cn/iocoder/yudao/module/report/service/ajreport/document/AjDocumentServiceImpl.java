@@ -14,7 +14,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjRepo
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportSaveReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 import cn.iocoder.yudao.module.report.service.ajreport.document.handler.AjDocumentHandler;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import com.mzt.logapi.context.LogRecordContext;
@@ -100,7 +100,8 @@ public class AjDocumentServiceImpl implements AjDocumentService {
 
     @Override
     public PageResult<AjReportRespVO> getDocumentPage(AjReportPageReqVO pageReqVO) {
-        return BeanUtils.toBean(reportService.getReportPage(pageReqVO, AjReportTypeEnum.DOCUMENT_TYPES), AjReportRespVO.class);
+        PageResult<AjReportDO> pageResult = reportService.getReportPage(pageReqVO, AjReportTypeEnum.DOCUMENT_TYPES);
+        return BeanUtils.toBean(pageResult, AjReportRespVO.class);
     }
 
     // ========== 设计、预览、导入、导出、打印 ==========
@@ -164,13 +165,13 @@ public class AjDocumentServiceImpl implements AjDocumentService {
     @Override
     @LogRecord(type = AJ_DOCUMENT_TYPE, subType = AJ_DOCUMENT_EXPORT_SUB_TYPE, bizNo = "{{#report.id}}",
             success = AJ_DOCUMENT_EXPORT_SUCCESS)
-    public AjDocumentExportBO exportDocument(AjDocumentPreviewReqVO reqVO) {
+    public AjDocumentExportRespBO exportDocument(AjDocumentPreviewReqVO reqVO) {
         // 1. 校验报表存在、是数据报表；没有设计权限的只能看开启的报表；当前用户在可见范围内
         AjReportDO meta = getDocumentMeta(reqVO.getReportCode());
         boolean design = reportService.validateReportViewable(meta);
 
         // 2. 按库里报表的类型填数、生成文件：取数限制同预览
-        AjDocumentExportBO file = getHandler(meta.getType()).export(getDocumentContent(meta), reqVO.getSetParam(),
+        AjDocumentExportRespBO file = getHandler(meta.getType()).export(getDocumentContent(meta), reqVO.getSetParam(),
                 reqVO.getExportType(), !design, false);
 
         // 3. 记录操作日志上下文
@@ -182,13 +183,13 @@ public class AjDocumentServiceImpl implements AjDocumentService {
     @Override
     @LogRecord(type = AJ_DOCUMENT_TYPE, subType = AJ_DOCUMENT_PRINT_SUB_TYPE, bizNo = "{{#report.id}}",
             success = AJ_DOCUMENT_PRINT_SUCCESS)
-    public AjDocumentExportBO printDocument(AjDocumentPreviewReqVO reqVO) {
+    public AjDocumentExportRespBO printDocument(AjDocumentPreviewReqVO reqVO) {
         // 1. 校验报表存在、是数据报表；没有设计权限的只能看开启的报表；当前用户在可见范围内
         AjReportDO meta = getDocumentMeta(reqVO.getReportCode());
         boolean design = reportService.validateReportViewable(meta);
 
         // 2. 按库里报表的类型填数、排版成 PDF：取数限制同预览；不支持打印的类型由处理类报错
-        AjDocumentExportBO file = getHandler(meta.getType()).print(getDocumentContent(meta), reqVO.getSetParam(), !design, false);
+        AjDocumentExportRespBO file = getHandler(meta.getType()).print(getDocumentContent(meta), reqVO.getSetParam(), !design, false);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("report", meta);
@@ -209,12 +210,12 @@ public class AjDocumentServiceImpl implements AjDocumentService {
     }
 
     @Override
-    public AjDocumentExportBO exportDocumentForShare(Long reportId, String type, String setParam, String exportType) {
+    public AjDocumentExportRespBO exportDocumentForShare(Long reportId, String type, String setParam, String exportType) {
         return getHandler(type).export(getShareContent(reportId, type), setParam, exportType, true, true);
     }
 
     @Override
-    public AjDocumentExportBO printDocumentForShare(Long reportId, String type, String setParam) {
+    public AjDocumentExportRespBO printDocumentForShare(Long reportId, String type, String setParam) {
         return getHandler(type).print(getShareContent(reportId, type), setParam, true, true);
     }
 

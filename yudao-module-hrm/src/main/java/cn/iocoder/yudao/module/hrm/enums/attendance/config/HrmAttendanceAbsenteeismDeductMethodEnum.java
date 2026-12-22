@@ -21,7 +21,13 @@ public enum HrmAttendanceAbsenteeismDeductMethodEnum implements ArrayValuable<In
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmAttendanceAbsenteeismDeductMethodEnum::getMethod).toArray(Integer[]::new);
 
+    /**
+     * 方式
+     */
     private final Integer method;
+    /**
+     * 名字
+     */
     private final String name;
 
     @Override

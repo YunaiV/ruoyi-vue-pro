@@ -13,7 +13,7 @@ public class HrmAttendanceMonthDailyOverviewRespVO {
     @Schema(description = "员工编号", example = "1024")
     private Long employeeId;
 
-    @Schema(description = "员工姓名")
+    @Schema(description = "员工姓名", example = "芋道")
     private String employeeName;
 
     @Schema(description = "工号", example = "HRM001")

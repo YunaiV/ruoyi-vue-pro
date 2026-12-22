@@ -17,6 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * HRM 工资条 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalarySlipMapper extends BaseMapperX<HrmSalarySlipDO> {
 

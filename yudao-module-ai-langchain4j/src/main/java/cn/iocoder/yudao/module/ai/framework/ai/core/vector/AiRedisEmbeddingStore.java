@@ -254,7 +254,7 @@ public class AiRedisEmbeddingStore implements EmbeddingStore<TextSegment> {
     static Integer findDimension(Object attributes) {
         if (attributes instanceof Map) {
             for (Map.Entry<?, ?> entry : ((Map<?, ?>) attributes).entrySet()) {
-                if ("dim".equalsIgnoreCase(toString(entry.getKey()))) {
+                if (StrUtil.equalsIgnoreCase("dim", toString(entry.getKey()))) {
                     return Integer.valueOf(toString(entry.getValue()));
                 }
                 Integer result = findDimension(entry.getValue());
@@ -270,7 +270,7 @@ public class AiRedisEmbeddingStore implements EmbeddingStore<TextSegment> {
         List<?> list = (List<?>) attributes;
         for (int i = 0; i < list.size(); i++) {
             Object item = list.get(i);
-            if (i + 1 < list.size() && "dim".equalsIgnoreCase(toString(item))) {
+            if (i + 1 < list.size() && StrUtil.equalsIgnoreCase("dim", toString(item))) {
                 return Integer.valueOf(toString(list.get(i + 1)));
             }
             Integer result = findDimension(item);
