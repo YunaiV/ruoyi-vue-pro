@@ -34,7 +34,7 @@ public class GeminiChatModelTests {
     private final GeminiChatModel chatModel = new GeminiChatModel(openAiChatModel);
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Gemini API 密钥并访问外网，手动执行")
     public void testCall() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -48,7 +48,7 @@ public class GeminiChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Gemini API 密钥并访问外网，手动执行")
     public void testStream() {
         // 准备参数
         List<Message> messages = new ArrayList<>();

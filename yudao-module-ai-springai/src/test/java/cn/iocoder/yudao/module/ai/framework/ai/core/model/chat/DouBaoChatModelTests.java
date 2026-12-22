@@ -47,7 +47,7 @@ public class DouBaoChatModelTests {
     private final DouBaoChatModel chatModel = new DouBaoChatModel(openAiChatModel);
 
     @Test
-    @Disabled
+    @Disabled("需要可用的豆包 API 密钥并访问外网，手动执行")
     public void testCall() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -63,7 +63,7 @@ public class DouBaoChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的豆包 API 密钥并访问外网，手动执行")
     public void testStream() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -81,7 +81,7 @@ public class DouBaoChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的豆包 API 密钥并访问外网，手动执行")
     public void testStream_thinking() {
         validateModelProvider(API_KEY);
         // 准备参数

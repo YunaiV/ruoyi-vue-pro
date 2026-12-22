@@ -29,7 +29,7 @@ public class StabilityAiImageModelTests {
     );
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Stability AI 密钥和图形界面，会真实生成图片并弹窗展示，手动执行")
     public void testCall() {
         // 准备参数
         ImageOptions options = OpenAiImageOptions.builder()

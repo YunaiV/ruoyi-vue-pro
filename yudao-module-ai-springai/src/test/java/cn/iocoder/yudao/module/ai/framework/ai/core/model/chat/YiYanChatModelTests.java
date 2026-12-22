@@ -42,7 +42,7 @@ public class YiYanChatModelTests {
             .build());
 
     @Test
-    @Disabled
+    @Disabled("需要可用的文心一言 API Key 并访问外网，手动执行")
     public void testCall() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -57,7 +57,7 @@ public class YiYanChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的文心一言 API Key 并访问外网，手动执行")
     public void testStream() {
         validateModelProvider(API_KEY);
         // 准备参数

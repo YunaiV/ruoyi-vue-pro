@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
  *
  * @author HUIHUI
  */
-@Disabled // 默认禁用，需要手动启用测试
+@Disabled("需要先补充测试设备消息，并本地启动 Kafka、RabbitMQ、Redis、RocketMQ，手动执行")
 @Slf4j
 public class IotDataBridgeExecuteTest extends BaseMockitoUnitTest {
 

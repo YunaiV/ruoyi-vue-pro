@@ -42,7 +42,7 @@ public class DeepSeekChatModelTests {
             .build();
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 DeepSeek API 密钥并访问外网，手动执行")
     public void testCall() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -57,7 +57,7 @@ public class DeepSeekChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 DeepSeek API 密钥并访问外网，手动执行")
     public void testStream() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -72,7 +72,7 @@ public class DeepSeekChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 DeepSeek API 密钥并访问外网，手动执行")
     public void testStream_thinking() {
         validateModelProvider(API_KEY);
         // 准备参数

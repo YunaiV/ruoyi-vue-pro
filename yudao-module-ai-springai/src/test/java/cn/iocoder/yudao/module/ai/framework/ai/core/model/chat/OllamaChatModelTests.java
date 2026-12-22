@@ -33,7 +33,7 @@ public class OllamaChatModelTests {
             .build();
 
     @Test
-    @Disabled
+    @Disabled("需要本地启动 Ollama 并拉取 deepseek-r1 模型，手动执行")
     public void testCall() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -48,7 +48,7 @@ public class OllamaChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要本地启动 Ollama 并拉取 deepseek-r1 模型，手动执行")
     public void testStream() {
         // 准备参数
         List<Message> messages = new ArrayList<>();

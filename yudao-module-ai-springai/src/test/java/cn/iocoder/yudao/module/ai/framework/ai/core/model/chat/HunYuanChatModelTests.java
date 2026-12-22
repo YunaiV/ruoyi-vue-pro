@@ -47,7 +47,7 @@ public class HunYuanChatModelTests {
     private final HunYuanChatModel chatModel = new HunYuanChatModel(openAiChatModel);
 
     @Test
-    @Disabled
+    @Disabled("需要可用的腾讯混元 API 密钥并访问外网，手动执行")
     public void testCall() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -62,7 +62,7 @@ public class HunYuanChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的腾讯混元 API 密钥并访问外网，手动执行")
     public void testStream() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -77,7 +77,7 @@ public class HunYuanChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的腾讯混元 API 密钥并访问外网，手动执行")
     public void testStream_thinking() {
         validateModelProvider(API_KEY);
         // 准备参数
