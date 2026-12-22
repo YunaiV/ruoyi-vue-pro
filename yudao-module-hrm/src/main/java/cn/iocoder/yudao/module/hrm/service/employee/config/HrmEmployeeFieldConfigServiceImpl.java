@@ -9,17 +9,20 @@ import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.config.HrmEmploy
 import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.config.HrmEmployeeCreateFieldConfigSaveReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.config.HrmEmployeeFieldConfigRespVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.config.HrmEmployeeFieldConfigSaveReqVO;
-import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.config.HrmEmployeeFieldConfigValueVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeSaveReqVO;
 import cn.iocoder.yudao.module.hrm.enums.employee.config.HrmEmployeeArchiveFieldEnum;
 import cn.iocoder.yudao.module.hrm.enums.employee.config.HrmEmployeeCreateFieldEnum;
 import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeEntryStatusEnum;
 import cn.iocoder.yudao.module.hrm.service.config.HrmConfigService;
 import cn.iocoder.yudao.module.hrm.enums.config.HrmConfigTypeEnum;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -56,9 +59,9 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
     @Override
     public List<HrmEmployeeFieldConfigRespVO> getEmployeeCreateFieldConfigList(Integer entryStatus) {
         Integer configType = getCreateFieldConfigType(entryStatus);
-        Map<String, HrmEmployeeFieldConfigValueVO> configMap = getFieldConfigMap(configType);
+        Map<String, FieldConfigValue> configMap = getFieldConfigMap(configType);
         return convertList(HrmEmployeeCreateFieldEnum.values(), field -> {
-            HrmEmployeeFieldConfigValueVO config = configMap.get(field.getName());
+            FieldConfigValue config = configMap.get(field.getName());
             boolean visibleLocked = Boolean.TRUE.equals(field.getVisibleLocked(entryStatus));
             boolean visible = (visibleLocked || config == null)
                     ? field.getDefaultVisible(entryStatus) : Boolean.TRUE.equals(config.getVisible());
@@ -91,7 +94,7 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
             boolean visible = (Boolean.TRUE.equals(field.getVisibleLocked(reqVO.getEntryStatus()))
                     || fieldConfig == null) ? field.getDefaultVisible(reqVO.getEntryStatus())
                     : Boolean.TRUE.equals(fieldConfig.getVisible());
-            return JsonUtils.toJsonString(new HrmEmployeeFieldConfigValueVO(field.getName(), visible, null));
+            return JsonUtils.toJsonString(new FieldConfigValue(field.getName(), visible, null));
         });
         configService.replaceConfigValueList(configType, configValues);
 
@@ -123,10 +126,10 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
     @Override
     @SuppressWarnings("DuplicatedCode")
     public List<HrmEmployeeFieldConfigRespVO> getEmployeeArchiveFieldConfigList() {
-        Map<String, HrmEmployeeFieldConfigValueVO> configMap = getFieldConfigMap(
+        Map<String, FieldConfigValue> configMap = getFieldConfigMap(
                 HrmConfigTypeEnum.EMPLOYEE_ARCHIVE_FIELD.getType());
         return convertList(HrmEmployeeArchiveFieldEnum.values(), field -> {
-            HrmEmployeeFieldConfigValueVO config = configMap.get(field.getName());
+            FieldConfigValue config = configMap.get(field.getName());
             boolean visible = config == null ? field.getDefaultVisible() : Boolean.TRUE.equals(config.getVisible());
             boolean editable = config == null ? field.getDefaultEditable() : Boolean.TRUE.equals(config.getEditable());
             if (BooleanUtil.isFalse(visible) || Boolean.TRUE.equals(field.getEditableLocked())) {
@@ -165,7 +168,7 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
                 editable = false;
             }
             return JsonUtils.toJsonString(
-                    new HrmEmployeeFieldConfigValueVO(field.getName(), visible, editable));
+                    new FieldConfigValue(field.getName(), visible, editable));
         });
         configService.replaceConfigValueList(HrmConfigTypeEnum.EMPLOYEE_ARCHIVE_FIELD.getType(), configValues);
 
@@ -196,7 +199,8 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
         throw exception(EMPLOYEE_FIELD_CONFIG_INVALID, "entryStatus");
     }
 
-    private Map<String, HrmEmployeeFieldConfigSaveReqVO> validateFieldConfigList(
+    @VisibleForTesting
+    Map<String, HrmEmployeeFieldConfigSaveReqVO> validateFieldConfigList(
             List<HrmEmployeeFieldConfigSaveReqVO> fieldConfigs) {
         Map<String, HrmEmployeeFieldConfigSaveReqVO> fieldConfigMap = new LinkedHashMap<>();
         for (HrmEmployeeFieldConfigSaveReqVO fieldConfig : fieldConfigs) {
@@ -207,11 +211,10 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
         return fieldConfigMap;
     }
 
-    private Map<String, HrmEmployeeFieldConfigValueVO> getFieldConfigMap(Integer configType) {
-        Map<String, HrmEmployeeFieldConfigValueVO> configMap = new HashMap<>();
+    private Map<String, FieldConfigValue> getFieldConfigMap(Integer configType) {
+        Map<String, FieldConfigValue> configMap = new HashMap<>();
         for (String configValue : configService.getConfigValueList(configType)) {
-            HrmEmployeeFieldConfigValueVO value = JsonUtils.parseObject(configValue,
-                    HrmEmployeeFieldConfigValueVO.class);
+            FieldConfigValue value = JsonUtils.parseObject(configValue, FieldConfigValue.class);
             if (value != null && value.getName() != null) {
                 configMap.put(value.getName(), value);
             }
@@ -223,6 +226,29 @@ public class HrmEmployeeFieldConfigServiceImpl implements HrmEmployeeFieldConfig
                                                                  Boolean visible) {
         return new HrmEmployeeFieldConfigRespVO().setName(name).setTitle(title).setGroupName(groupName)
                 .setVisible(visible).setVisibleLocked(false).setEditableLocked(false);
+    }
+
+    /**
+     * 员工字段配置值，对应 HRM 配置里按字段存储的一条 JSON，如 {"name":"mobile","visible":true,"editable":true}
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    private static class FieldConfigValue {
+
+        /**
+         * 字段名称，为 null 的配置读取时跳过
+         */
+        private String name;
+        /**
+         * 是否显示，为 null 时按不显示处理
+         */
+        private Boolean visible;
+        /**
+         * 是否允许员工编辑，仅档案字段配置使用；新建字段配置写入 null，读取时为 null 按不可编辑处理
+         */
+        private Boolean editable;
+
     }
 
 }

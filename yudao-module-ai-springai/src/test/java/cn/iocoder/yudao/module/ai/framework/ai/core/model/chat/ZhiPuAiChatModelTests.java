@@ -43,7 +43,7 @@ public class ZhiPuAiChatModelTests {
             ).build());
 
     @Test
-    @Disabled
+    @Disabled("需要可用的智谱 API Key 并访问外网，手动执行")
     public void testCall() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -59,7 +59,7 @@ public class ZhiPuAiChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的智谱 API Key 并访问外网，手动执行")
     public void testStream() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -77,7 +77,7 @@ public class ZhiPuAiChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的智谱 API Key 并访问外网，手动执行")
     public void testStream_thinking() {
         validateModelProvider(API_KEY);
         // 准备参数

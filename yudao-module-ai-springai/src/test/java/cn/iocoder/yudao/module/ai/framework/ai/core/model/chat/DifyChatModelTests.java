@@ -29,7 +29,7 @@ public class DifyChatModelTests {
             .build();
 
     @Test
-    @Disabled
+    @Disabled("需要本地启动 Dify 的 OpenAI 兼容服务（127.0.0.1:3000）并配置可用密钥，手动执行")
     public void testCall() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -44,7 +44,7 @@ public class DifyChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要本地启动 Dify 的 OpenAI 兼容服务（127.0.0.1:3000）并配置可用密钥，手动执行")
     public void testStream() {
         // 准备参数
         List<Message> messages = new ArrayList<>();

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.productsales.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmProductSalesStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -26,6 +28,7 @@ public class MesWmProductSalesPageReqVO extends PageParam {
     private Long clientId;
 
     @Schema(description = "状态，参见 MesWmProductSalesStatusEnum 枚举", example = "0")
+    @InEnum(MesWmProductSalesStatusEnum.class)
     private Integer status;
 
     @Schema(description = "计划发货日期")

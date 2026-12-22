@@ -31,7 +31,7 @@ public class IotAlertRecordRespVO {
     @Schema(description = "触发的设备消息")
     private IotDeviceMessage deviceMessage;
 
-    @Schema(description = "是否处理", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "是否处理", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean processStatus;
 
     @Schema(description = "处理结果（备注）", example = "你说的对")

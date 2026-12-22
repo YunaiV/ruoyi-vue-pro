@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.pay.enums.demo.PayDemoWithdrawTypeEnum;
 import cn.iocoder.yudao.module.pay.enums.transfer.PayTransferStatusEnum;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -100,7 +101,8 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
      * @param id 提现单编号
      * @return 示例提现单
      */
-    private PayDemoWithdrawDO validateDemoWithdrawCanTransfer(Long id) {
+    @VisibleForTesting
+    PayDemoWithdrawDO validateDemoWithdrawCanTransfer(Long id) {
         // 校验存在
         PayDemoWithdrawDO withdraw = demoTransferMapper.selectById(id);
         if (withdraw == null) {
@@ -183,7 +185,8 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
      * @param payTransferId 转账单编号
      * @return 转账单
      */
-    private PayTransferRespDTO validateDemoTransferStatusCanUpdate(PayDemoWithdrawDO withdraw, Long payTransferId) {
+    @VisibleForTesting
+    PayTransferRespDTO validateDemoTransferStatusCanUpdate(PayDemoWithdrawDO withdraw, Long payTransferId) {
         // 1. 校验转账单是否存在
         PayTransferRespDTO payTransfer = payTransferApi.getTransfer(payTransferId);
         if (payTransfer == null) {
@@ -193,25 +196,25 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
 
         // 2.1 校验转账单已成功
         if (!PayTransferStatusEnum.isSuccessOrClosed(payTransfer.getStatus())) {
-            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) payTransfer({}) 未结束，请进行处理！payTransfer 数据是：{}]",
+            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) payTransfer({}) 未结束，请进行处理！payTransfer 数据({})]",
                     withdraw.getId(), payTransferId, JsonUtils.toJsonString(payTransfer));
             throw exception(DEMO_WITHDRAW_UPDATE_STATUS_FAIL_PAY_TRANSFER_STATUS_NOT_SUCCESS_OR_CLOSED);
         }
         // 2.2 校验转账金额一致
         if (ObjectUtil.notEqual(payTransfer.getPrice(), withdraw.getPrice())) {
-            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) payTransfer({}) 转账金额不匹配，请进行处理！withdraw 数据是：{}，payTransfer 数据是：{}]",
+            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) payTransfer({}) 转账金额不匹配，请进行处理！withdraw 数据({}) payTransfer 数据({})]",
                     withdraw.getId(), payTransferId, JsonUtils.toJsonString(withdraw), JsonUtils.toJsonString(payTransfer));
             throw exception(DEMO_WITHDRAW_UPDATE_STATUS_FAIL_PAY_PRICE_NOT_MATCH);
         }
         // 2.3 校验转账订单匹配（二次）
         if (ObjectUtil.notEqual(payTransfer.getMerchantTransferId(), withdraw.getId().toString())) {
-            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) 转账单不匹配({})，请进行处理！payTransfer 数据是：{}]",
+            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) 转账单不匹配({})，请进行处理！payTransfer 数据({})]",
                     withdraw.getId(), payTransferId, JsonUtils.toJsonString(payTransfer));
             throw exception(DEMO_WITHDRAW_UPDATE_STATUS_FAIL_PAY_MERCHANT_EXISTS);
         }
         // 2.4 校验转账渠道一致
         if (ObjectUtil.notEqual(payTransfer.getChannelCode(), withdraw.getTransferChannelCode())) {
-            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) payTransfer({}) 转账渠道不匹配，请进行处理！withdraw 数据是：{}，payTransfer 数据是：{}]",
+            log.error("[validateDemoTransferStatusCanUpdate][withdraw({}) payTransfer({}) 转账渠道不匹配，请进行处理！withdraw 数据({}) payTransfer 数据({})]",
                     withdraw.getId(), payTransferId, JsonUtils.toJsonString(withdraw), JsonUtils.toJsonString(payTransfer));
             throw exception(DEMO_WITHDRAW_UPDATE_STATUS_FAIL_PAY_CHANNEL_NOT_MATCH);
         }

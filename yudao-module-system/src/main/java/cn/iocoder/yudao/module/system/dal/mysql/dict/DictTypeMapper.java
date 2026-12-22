@@ -45,6 +45,6 @@ public interface DictTypeMapper extends BaseMapperX<DictTypeDO> {
      * @param deletedTime 删除时间
      */
     @Update("UPDATE system_dict_type SET deleted = 1, deleted_time = #{deletedTime} WHERE id = #{id}")
-    void updateToDelete(@Param("id") Long id, @Param("deletedTime") LocalDateTime deletedTime);
+    void deleteByIdWithDeletedTime(@Param("id") Long id, @Param("deletedTime") LocalDateTime deletedTime);
 
 }

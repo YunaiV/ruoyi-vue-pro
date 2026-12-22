@@ -24,7 +24,13 @@ public enum HrmAttendanceClockStatusEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmAttendanceClockStatusEnum::getStatus).toArray(Integer[]::new);
 
+    /**
+     * 状态
+     */
     private final Integer status;
+    /**
+     * 名字
+     */
     private final String name;
 
     @Override

@@ -118,6 +118,9 @@ public interface ErrorCodeConstants {
     ErrorCode DATA_SINK_NOT_EXISTS = new ErrorCode(1_050_011_000, "数据桥梁不存在");
     ErrorCode DATA_SINK_DELETE_FAIL_USED_BY_RULE = new ErrorCode(1_050_011_001, "数据流转目的正在被数据流转规则使用，无法删除");
     ErrorCode DATA_SINK_NAME_EXISTS = new ErrorCode(1_050_011_002, "数据流转目的名称已存在");
+    ErrorCode DATA_SINK_DEVICE_PROTOCOL_NOT_SUPPORTED = new ErrorCode(1_050_011_003, "目标产品的接入协议({})不支持转发到设备");
+    ErrorCode DATA_SINK_DEVICE_GATEWAY_SUB_NOT_SUPPORTED = new ErrorCode(1_050_011_004, "目标产品是网关子设备类型，不支持转发到设备");
+    ErrorCode DATA_SINK_DEVICE_PRODUCT_NOT_MATCH = new ErrorCode(1_050_011_005, "目标设备不属于所选的产品");
 
     // ========== IoT 场景联动 1-050-012-000 ==========
     ErrorCode RULE_SCENE_NOT_EXISTS = new ErrorCode(1_050_012_000, "场景联动不存在");

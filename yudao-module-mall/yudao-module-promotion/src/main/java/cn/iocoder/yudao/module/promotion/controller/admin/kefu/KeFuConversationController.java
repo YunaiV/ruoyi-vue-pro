@@ -15,7 +15,13 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
@@ -76,8 +82,8 @@ public class KeFuConversationController {
     @PreAuthorize("@ss.hasPermission('promotion:kefu-conversation:query')")
     public CommonResult<List<KeFuConversationRespVO>> getConversationList() {
         // 查询会话列表
-        List<KeFuConversationRespVO> respList = BeanUtils.toBean(conversationService.getKefuConversationList(),
-                KeFuConversationRespVO.class);
+        List<KeFuConversationDO> conversations = conversationService.getKefuConversationList();
+        List<KeFuConversationRespVO> respList = BeanUtils.toBean(conversations, KeFuConversationRespVO.class);
 
         // 拼接数据
         Map<Long, MemberUserRespDTO> userMap = memberUserApi.getUserMap(convertSet(respList, KeFuConversationRespVO::getUserId));

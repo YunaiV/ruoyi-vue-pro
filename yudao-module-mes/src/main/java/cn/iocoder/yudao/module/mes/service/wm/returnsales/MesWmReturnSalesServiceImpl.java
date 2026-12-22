@@ -21,8 +21,9 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.md.client.MesMdClientService;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -190,7 +191,7 @@ public class MesWmReturnSalesServiceImpl implements MesWmReturnSalesService {
      */
     private void createTransactionList(MesWmReturnSalesDO returnSales) {
         List<MesWmReturnSalesDetailDO> details = returnSalesDetailService.getReturnSalesDetailListByReturnId(returnSales.getId());
-        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
+        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqBO()
                 .setType(MesWmTransactionTypeEnum.IN.getType()).setItemId(detail.getItemId())
                 .setQuantity(detail.getQuantity()) // 入库数量为正数
                 .setBatchId(detail.getBatchId()).setBatchCode(detail.getBatchCode())
@@ -260,7 +261,8 @@ public class MesWmReturnSalesServiceImpl implements MesWmReturnSalesService {
     /**
      * 校验编码唯一性
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmReturnSalesDO returnSales = returnSalesMapper.selectByCode(code);
         if (returnSales == null) {
             return;
@@ -273,7 +275,8 @@ public class MesWmReturnSalesServiceImpl implements MesWmReturnSalesService {
     /**
      * 校验保存时的关联数据
      */
-    private void validateSaveData(MesWmReturnSalesSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateSaveData(MesWmReturnSalesSaveReqVO reqVO) {
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
         clientService.validateClientExistsAndEnable(reqVO.getClientId());
     }

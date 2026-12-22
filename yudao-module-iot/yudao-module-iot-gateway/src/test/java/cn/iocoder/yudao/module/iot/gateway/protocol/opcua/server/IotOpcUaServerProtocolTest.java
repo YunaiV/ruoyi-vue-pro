@@ -39,6 +39,7 @@ public class IotOpcUaServerProtocolTest {
 
     @Test
     public void testNormalizeBasePath() {
+        // 调用，并断言
         assertEquals("/yudao-iot", IotOpcUaServerProtocol.normalizeBasePath("/yudao-iot"));
         assertEquals("/yudao-iot", IotOpcUaServerProtocol.normalizeBasePath("/yudao-iot/"));
         assertEquals("/yudao-iot", IotOpcUaServerProtocol.normalizeBasePath(" //yudao-iot// "));
@@ -53,6 +54,7 @@ public class IotOpcUaServerProtocolTest {
 
     @Test
     public void testBuildDiscoveryPath() {
+        // 调用，并断言
         assertEquals("/yudao-iot/discovery", IotOpcUaServerProtocol.buildDiscoveryPath("/yudao-iot"));
         // 断言：末尾的 /、连续的 / 不产生双斜杠
         assertEquals("/yudao-iot/discovery", IotOpcUaServerProtocol.buildDiscoveryPath("/yudao-iot/"));

@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.hrm.dal.dataobject.employee.info.HrmEmployeeDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.attendance.record.HrmAttendanceLeaveMapper;
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -48,8 +49,10 @@ public class HrmAttendanceLeaveServiceImpl implements HrmAttendanceLeaveService 
 
     @Resource
     private HrmAttendanceLeaveMapper attendanceLeaveMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
+
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
 
@@ -194,7 +197,8 @@ public class HrmAttendanceLeaveServiceImpl implements HrmAttendanceLeaveService 
                         .setApprovalStatus(status).setApprovalTime(LocalDateTime.now()).setApprovalReason(reason));
     }
 
-    private HrmAttendanceLeaveDO validateAttendanceLeaveExists(Long id) {
+    @VisibleForTesting
+    HrmAttendanceLeaveDO validateAttendanceLeaveExists(Long id) {
         HrmAttendanceLeaveDO attendanceLeave = attendanceLeaveMapper.selectById(id);
         if (attendanceLeave == null) {
             throw exception(ATTENDANCE_LEAVE_NOT_EXISTS);

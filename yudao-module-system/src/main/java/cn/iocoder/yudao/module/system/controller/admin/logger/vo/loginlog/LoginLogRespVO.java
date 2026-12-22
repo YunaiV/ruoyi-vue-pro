@@ -19,7 +19,7 @@ public class LoginLogRespVO {
     @ExcelProperty("日志主键")
     private Long id;
 
-    @Schema(description = "日志类型，参见 LoginLogTypeEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "日志类型，参见 LoginLogTypeEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     @ExcelProperty(value = "日志类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.LOGIN_TYPE)
     private Integer logType;
@@ -37,7 +37,7 @@ public class LoginLogRespVO {
     @ExcelProperty("用户账号")
     private String username;
 
-    @Schema(description = "登录结果，参见 LoginResultEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "登录结果，参见 LoginResultEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "登录结果", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.LOGIN_RESULT)
     private Integer result;

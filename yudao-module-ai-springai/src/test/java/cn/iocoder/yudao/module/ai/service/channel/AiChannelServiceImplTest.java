@@ -160,8 +160,6 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         return reqVO;
     }
 
-    // ========== 创建 ==========
-
     @Test
     public void testCreateChannelMy() {
         // 准备参数：请求里的编号不生效，由数据库生成
@@ -213,8 +211,6 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(noConfig));
     }
 
-    // ========== 更新 ==========
-
     @Test
     public void testUpdateChannelMy_success() {
         // mock 数据
@@ -256,6 +252,7 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         // 准备参数：加签密钥为空表示清空
         updateReqVO.getConfig().put("webhookUrl", webhookUrl());
         updateReqVO.getConfig().put("secret", "");
+
         // 调用
         channelService.updateChannelMy(updateReqVO, USER_ID);
         // 断言：不沿用已保存的密钥
@@ -282,6 +279,7 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         // 准备参数：形如脱敏值的密码也按提交的原样保存
         updateReqVO.getConfig().put("host", "smtp.other.com");
         updateReqVO.getConfig().put("password", "mai******rd-1");
+
         // 调用
         channelService.updateChannelMy(updateReqVO, USER_ID);
         // 断言
@@ -315,8 +313,6 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> channelService.updateChannelMy(duplicate, USER_ID),
                 CHANNEL_NAME_DUPLICATE, "运维群");
     }
-
-    // ========== 凭证配置分型 ==========
 
     @Test
     public void testCreateChannelMy_configByType() throws Exception {
@@ -365,11 +361,13 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         assertEquals(JsonUtils.parseTree("{\"webhookUrl\":\"" + webhookUrl() + "\",\"secret\":\"SEC0123456789abcdef\"}"),
                 JsonUtils.parseTree(selectRawConfig(id)));
         getWebhookConfig(channelMapper.selectById(id));
+
         // 调用，并断言异常：仍按邮件校验
         assertServiceException(() -> channelService.createChannelMy(mailReqVO, USER_ID),
                 CHANNEL_CONFIG_INVALID, "SMTP 主机不能为空");
         assertServiceException(() -> channelService.testChannel(mailReqVO, USER_ID),
                 CHANNEL_CONFIG_INVALID, "SMTP 主机不能为空");
+        // 断言
         assertTrue(requestBodies.isEmpty());
     }
 
@@ -392,6 +390,7 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         assertEquals("old-password", mailConfig.getPassword());
         assertFalse(mailConfig.getSslEnable());
         assertEquals(Collections.singletonList("b@example.com"), mailConfig.getReceivers());
+
         // 调用，并断言：旧记录可以直接检测
         assertTrue(channelService.checkChannelMy(id, USER_ID).getSuccess());
         assertEquals(1, requestBodies.size());
@@ -405,18 +404,18 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         updateRawConfig(id, "{\"host\":\"smtp.example.com\",\"password\":\"mail-password-1\"}");
         updateRawConfig(unknownId, "{\"foo\":\"bar\"}");
 
-        // 断言：推断不出时为空，不影响列表查询
+        // 调用，并断言：推断不出时为空，不影响列表查询
         assertNull(channelService.getChannel(unknownId).getConfig());
         assertEquals(2, channelService.getChannelPage(new AiChannelPageReqVO().setUserId(USER_ID)).getTotal());
+
         // 调用，并断言异常：不按错误的配置检测、推送
         assertServiceException(() -> channelService.checkChannelMy(id, USER_ID),
                 CHANNEL_CONFIG_INVALID, "凭证配置与渠道类型不匹配");
         assertServiceException(() -> channelService.sendChannelMessage(unknownId, USER_ID, null, "内容"),
                 CHANNEL_CONFIG_INVALID, "凭证配置与渠道类型不匹配");
+        // 断言
         assertTrue(requestBodies.isEmpty());
     }
-
-    // ========== 状态、删除 ==========
 
     @Test
     public void testUpdateChannelStatusAndDelete() {
@@ -461,8 +460,6 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         pageReqVO.setName("研发");
         assertEquals(1, channelService.getChannelPage(pageReqVO).getTotal());
     }
-
-    // ========== 检测 ==========
 
     @Test
     public void testCheckChannelMy() {
@@ -552,8 +549,6 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         // 断言：没有发起请求
         assertTrue(requestBodies.isEmpty());
     }
-
-    // ========== 推送 ==========
 
     @Test
     public void testSendChannelMessage() {

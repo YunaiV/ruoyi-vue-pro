@@ -97,13 +97,13 @@ public class HrmInsuranceSchemeController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得社保方案精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:insurance:scheme:query')")
-    public CommonResult<List<HrmInsuranceSchemeRespVO>> getSchemeSimpleList() {
+    public CommonResult<List<HrmInsuranceSchemeRespVO>> getSimpleSchemeList() {
         List<HrmInsuranceSchemeDO> list = insuranceSchemeService.getSchemeList();
         return success(BeanUtils.toBean(list, HrmInsuranceSchemeRespVO.class,
                 scheme -> scheme.setAreaName(AreaUtils.format(scheme.getAreaId()))));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmInsuranceSchemeRespVO buildSchemeRespVO(HrmInsuranceSchemeDO scheme) {
         if (scheme == null) {

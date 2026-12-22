@@ -46,14 +46,17 @@ public class UserProfileRespVO {
     /**
      * 所属角色
      */
+    @Schema(description = "所属角色")
     private List<RoleSimpleRespVO> roles;
     /**
      * 所在部门
      */
+    @Schema(description = "所在部门")
     private DeptSimpleRespVO dept;
     /**
      * 所属岗位数组
      */
+    @Schema(description = "所属岗位数组")
     private List<PostSimpleRespVO> posts;
 
 }

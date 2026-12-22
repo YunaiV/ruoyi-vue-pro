@@ -38,7 +38,7 @@ public class CrmBusinessSaveReqVO {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime contactNextTime;
 
-    @Schema(description = "负责人用户编号", example = "14334")
+    @Schema(description = "负责人用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "14334")
     @NotNull(message = "负责人不能为空")
     @DiffLogField(name = "负责人", function = SysAdminUserParseFunction.NAME)
     private Long ownerUserId;

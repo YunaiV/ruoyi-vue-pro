@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.im.controller.admin.manager.channel.vo.material;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.im.enums.channel.ImChannelMaterialTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,6 +19,7 @@ public class ImChannelMaterialPageReqVO extends PageParam {
     private Long channelId;
 
     @Schema(description = "内容类型，参见 ImChannelMaterialTypeEnum 枚举", example = "1")
+    @InEnum(ImChannelMaterialTypeEnum.class)
     private Integer type;
 
     @Schema(description = "标题", example = "活动")

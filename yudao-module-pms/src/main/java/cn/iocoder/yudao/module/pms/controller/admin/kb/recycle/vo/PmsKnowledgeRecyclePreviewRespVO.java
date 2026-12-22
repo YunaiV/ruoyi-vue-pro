@@ -16,7 +16,7 @@ public class PmsKnowledgeRecyclePreviewRespVO {
     @Schema(description = "内容名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "产品说明")
     private String name;
 
-    @Schema(description = "文档正文或文件地址")
+    @Schema(description = "文档正文或文件地址", example = "## 需求说明\n支持手机号登录")
     private String content;
 
     @Schema(description = "文件类型", example = "pdf")

@@ -106,7 +106,7 @@ public class AiToolController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用工具精简列表", description = "当前用户可绑定的工具：启用，且已公开或属于自己")
-    public CommonResult<List<AiToolRespVO>> getToolSimpleList() {
+    public CommonResult<List<AiToolRespVO>> getSimpleToolList() {
         List<AiToolDO> list = toolService.getUsableToolList(getLoginUserId());
         return success(convertList(list, tool -> new AiToolRespVO().setId(tool.getId()).setCode(tool.getCode())
                 .setName(tool.getName()).setDescription(tool.getDescription()).setCategory(tool.getCategory())
@@ -149,7 +149,8 @@ public class AiToolController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai:tool:query')")
     public CommonResult<AiToolRespVO> getTool(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(toolService.getTool(id), AiToolRespVO.class));
+        AiToolDO tool = toolService.getTool(id);
+        return success(BeanUtils.toBean(tool, AiToolRespVO.class));
     }
 
     @GetMapping("/page")

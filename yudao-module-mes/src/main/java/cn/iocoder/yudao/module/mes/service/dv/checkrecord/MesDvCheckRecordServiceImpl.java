@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.mes.service.dv.checkplan.MesDvCheckPlanSubjectSer
 import cn.iocoder.yudao.module.mes.service.dv.machinery.MesDvMachineryService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -171,7 +172,8 @@ public class MesDvCheckRecordServiceImpl implements MesDvCheckRecordService {
     /**
      * 校验设备点检记录的保存数据：设备存在；填了方案时，方案存在且类型为点检；填了点检人时，用户存在
      */
-    private void validateCheckRecordSave(MesDvCheckRecordSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCheckRecordSave(MesDvCheckRecordSaveReqVO reqVO) {
         // 校验设备是否存在
         machineryService.validateMachineryExists(reqVO.getMachineryId());
         // 校验点检计划是否存在

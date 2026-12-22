@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentImportRespVO;
@@ -22,7 +23,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.pdf.AjPdfWriter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
@@ -40,7 +41,12 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
@@ -74,6 +80,9 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
 
     @Resource
     private AjDataSetService dataSetService;
+
+    @Resource
+    private FileApi fileApi;
 
     @Resource
     private AjReportProperties properties;
@@ -125,7 +134,7 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
     }
 
     @Override
-    public AjDocumentExportBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share) {
+    public AjDocumentExportRespBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share) {
         // 导出 PDF：在底图上叠加业务元素；匿名分享为公开输出。PDF 报表只导出 PDF，导出类型不传或传 pdf
         if (exportType != null && ObjUtil.notEqual(exportType, AjExcelExportTypeEnum.PDF.getType())) {
             throw exception(AJ_DOCUMENT_EXPORT_TYPE_UNSUPPORTED, exportType);
@@ -254,9 +263,9 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
      *
      * @param publicOutput 是否公开输出（匿名分享）：底图页渲染成图片，不带底图的原始对象，见 AjPdfWriter
      */
-    private AjDocumentExportBO export(Expanded expanded, boolean publicOutput) {
+    private AjDocumentExportRespBO export(Expanded expanded, boolean publicOutput) {
         byte[] pdf = writePdf(expanded.getReport(), expanded.getSnapshot(), publicOutput);
-        return new AjDocumentExportBO(expanded.getReport().getCode() + ".pdf", pdf, ContentTypeEnum.PDF.getType());
+        return new AjDocumentExportRespBO(expanded.getReport().getCode() + ".pdf", pdf, ContentTypeEnum.PDF.getType());
     }
 
     /**
@@ -265,7 +274,7 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
     private byte[] writePdf(AjReportDO report, JSONObject snapshot, boolean publicOutput) {
         try {
             String fontPath = properties.getExcel() != null ? properties.getExcel().getPdfFontPath() : null;
-            return AjPdfWriter.write(snapshot, url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES),
+            return AjPdfWriter.write(snapshot, url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES),
                     fontPath, fontFinder, publicOutput);
         } catch (ServiceException ex) {
             throw ex;

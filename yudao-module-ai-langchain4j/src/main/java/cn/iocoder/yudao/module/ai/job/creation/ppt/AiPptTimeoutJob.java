@@ -25,7 +25,7 @@ public class AiPptTimeoutJob implements JobHandler {
     @TenantJob
     public String execute(String param) {
         int count = pptService.timeoutPpt();
-        log.info("[execute][超时 AI PPT ({}) 个]", count);
+        log.info("[execute][超时 AI PPT({}) 个]", count);
         return String.format("超时 AI PPT %s 个", count);
     }
 

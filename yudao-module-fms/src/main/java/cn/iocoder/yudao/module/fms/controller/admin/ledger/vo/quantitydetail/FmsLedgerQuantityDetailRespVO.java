@@ -53,11 +53,11 @@ public class FmsLedgerQuantityDetailRespVO {
     @ExcelProperty("摘要")
     private String digest;
 
-    @Schema(description = "借方金额")
+    @Schema(description = "借方金额", example = "205.00")
     @ExcelProperty("借方金额")
     private BigDecimal debitAmount;
 
-    @Schema(description = "贷方金额")
+    @Schema(description = "贷方金额", example = "205.00")
     @ExcelProperty("贷方金额")
     private BigDecimal creditAmount;
 
@@ -65,39 +65,39 @@ public class FmsLedgerQuantityDetailRespVO {
     @ExcelProperty("方向")
     private String balanceDirection;
 
-    @Schema(description = "余额")
+    @Schema(description = "余额", example = "100.00")
     @ExcelProperty("结存金额")
     private BigDecimal balance;
 
-    @Schema(description = "借方数量")
+    @Schema(description = "借方数量", example = "10")
     @ExcelProperty("借方数量")
     private BigDecimal debitQuantity;
 
-    @Schema(description = "贷方数量")
+    @Schema(description = "贷方数量", example = "10")
     @ExcelProperty("贷方数量")
     private BigDecimal creditQuantity;
 
-    @Schema(description = "结存数量")
+    @Schema(description = "结存数量", example = "10")
     @ExcelProperty("结存数量")
     private BigDecimal balanceQuantity;
 
-    @Schema(description = "单价")
+    @Schema(description = "单价", example = "20.50")
     @ExcelProperty("分录单价")
     private BigDecimal unitPrice;
 
-    @Schema(description = "期初单价，仅期初余额行")
+    @Schema(description = "期初单价，仅期初余额行", example = "10.00")
     @ExcelProperty("期初单价")
     private BigDecimal openingUnitPrice;
 
-    @Schema(description = "本期单价，凭证分录行和本期合计行")
+    @Schema(description = "本期单价，凭证分录行和本期合计行", example = "10.00")
     @ExcelProperty("本期单价")
     private BigDecimal periodUnitPrice;
 
-    @Schema(description = "本年累计单价，仅本年累计行")
+    @Schema(description = "本年累计单价，仅本年累计行", example = "10.00")
     @ExcelProperty("累计单价")
     private BigDecimal yearUnitPrice;
 
-    @Schema(description = "期末单价")
+    @Schema(description = "期末单价", example = "10.00")
     @ExcelProperty("期末单价")
     private BigDecimal endingUnitPrice;
 

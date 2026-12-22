@@ -15,7 +15,7 @@ public class AiWorkflowNodeDebugReqVO {
     @NotNull(message = "工作流编号不能为空")
     private Long workflowId;
 
-    @Schema(description = "当前画布的图 JSON，可以是未保存的修改", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前画布的图 JSON，可以是未保存的修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"nodes\":[],\"edges\":[]}")
     @NotEmpty(message = "工作流模型不能为空")
     private String graph;
 

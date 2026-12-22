@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleReturnService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -164,7 +165,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
      *
      * 应收金额、业务单号取自关联单据，销售退货的应收金额记为负数
      */
-    private List<ErpFinanceReceiptItemDO> validateFinanceReceiptItems(
+    @VisibleForTesting
+    List<ErpFinanceReceiptItemDO> validateFinanceReceiptItems(
             Long customerId,
             List<ErpFinanceReceiptSaveReqVO.Item> list) {
         return convertList(list, o -> BeanUtils.toBean(o, ErpFinanceReceiptItemDO.class, item -> {
@@ -257,7 +259,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
      * @param id 编号
      * @return 收款单
      */
-    private ErpFinanceReceiptDO validateFinanceReceiptExists(Long id) {
+    @VisibleForTesting
+    ErpFinanceReceiptDO validateFinanceReceiptExists(Long id) {
         ErpFinanceReceiptDO receipt = financeReceiptMapper.selectById(id);
         if (receipt == null) {
             throw exception(FINANCE_RECEIPT_NOT_EXISTS);

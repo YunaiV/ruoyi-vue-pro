@@ -10,7 +10,6 @@ import {
 } from '@/api/infra/demo'
 import StudentTeacherForm from './student-teacher-form.vue'
 
-const { t } = useI18n()
 const message = useMessage()
 const props = defineProps<{
   studentId?: number // 学生编号，未选中学生时为空
@@ -53,7 +52,7 @@ async function handleDelete(id: number) {
     await message.delConfirm()
     // 发起删除
     await deleteStudentTeacher(id)
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -72,7 +71,7 @@ async function handleDeleteBatch() {
     // 发起批量删除
     await deleteStudentTeacherList(checkedIds.value)
     checkedIds.value = []
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -97,15 +96,15 @@ watch(
 <template>
   <!-- 列表 -->
   <ContentWrap>
-    <el-button
+    <ElButton
       type="primary"
       plain
       @click="handleForm()"
       v-hasPermi="['infra:student:create']"
     >
       <Icon icon="ep:plus" class="mr-5px" /> 新增
-    </el-button>
-      <el-button
+    </ElButton>
+      <ElButton
           type="danger"
           plain
           :disabled="isEmpty(checkedIds)"
@@ -113,8 +112,8 @@ watch(
           v-hasPermi="['infra:student:delete']"
       >
         <Icon icon="ep:delete" class="mr-5px" /> 批量删除
-      </el-button>
-    <el-table
+      </ElButton>
+    <ElTable
         row-key="id"
         v-loading="loading"
         :data="list"
@@ -122,58 +121,58 @@ watch(
         :show-overflow-tooltip="true"
         @selection-change="handleRowCheckboxChange"
     >
-          <el-table-column type="selection" width="55" />
-      <el-table-column label="编号" align="center" prop="id" />
-       <el-table-column label="名字" align="center" prop="name" />
-      <el-table-column label="简介" align="center" prop="description" />
-      <el-table-column
+          <ElTableColumn type="selection" width="55" />
+      <ElTableColumn label="编号" align="center" prop="id" />
+       <ElTableColumn label="名字" align="center" prop="name" />
+      <ElTableColumn label="简介" align="center" prop="description" />
+      <ElTableColumn
         label="出生日期"
         align="center"
         prop="birthday"
         :formatter="dateTimeColumnFormatter"
         width="180px"
       />
-      <el-table-column label="性别" align="center" prop="sex">
+      <ElTableColumn label="性别" align="center" prop="sex">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.SYSTEM_USER_SEX" :value="scope.row.sex" />
         </template>
-      </el-table-column>
-      <el-table-column label="是否有效" align="center" prop="enabled">
+      </ElTableColumn>
+      <ElTableColumn label="是否有效" align="center" prop="enabled">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.enabled" />
         </template>
-      </el-table-column>
-      <el-table-column label="头像" align="center" prop="avatar" />
-      <el-table-column label="附件" align="center" prop="video" />
-      <el-table-column label="备注" align="center" prop="memo" />
-      <el-table-column
+      </ElTableColumn>
+      <ElTableColumn label="头像" align="center" prop="avatar" />
+      <ElTableColumn label="附件" align="center" prop="video" />
+      <ElTableColumn label="备注" align="center" prop="memo" />
+      <ElTableColumn
         label="创建时间"
         align="center"
         prop="createTime"
         :formatter="dateTimeColumnFormatter"
         width="180px"
       />
-      <el-table-column label="操作" align="center">
+      <ElTableColumn label="操作" align="center">
         <template #default="scope">
-          <el-button
+          <ElButton
             link
             type="primary"
             @click="handleForm(scope.row.id)"
             v-hasPermi="['infra:student:update']"
           >
             编辑
-          </el-button>
-          <el-button
+          </ElButton>
+          <ElButton
             link
             type="danger"
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['infra:student:delete']"
           >
             删除
-          </el-button>
+          </ElButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </ElTableColumn>
+    </ElTable>
     <!-- 分页 -->
     <Pagination
       :total="total"

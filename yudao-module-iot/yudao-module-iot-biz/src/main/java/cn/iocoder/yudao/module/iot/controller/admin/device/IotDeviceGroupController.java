@@ -17,12 +17,21 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - IoT 设备分组")
 @RestController
@@ -73,8 +82,11 @@ public class IotDeviceGroupController {
     @PreAuthorize("@ss.hasPermission('iot:device-group:query')")
     public CommonResult<PageResult<IotDeviceGroupRespVO>> getDeviceGroupPage(@Valid IotDeviceGroupPageReqVO pageReqVO) {
         PageResult<IotDeviceGroupDO> pageResult = deviceGroupService.getDeviceGroupPage(pageReqVO);
+        // 拼接数据
+        Map<Long, Long> deviceCountMap = deviceService.getDeviceCountMapByGroupIds(
+                convertSet(pageResult.getList(), IotDeviceGroupDO::getId));
         return success(BeanUtils.toBean(pageResult, IotDeviceGroupRespVO.class,
-                group -> group.setDeviceCount(deviceService.getDeviceCountByGroupId(group.getId()))));
+                group -> group.setDeviceCount(deviceCountMap.getOrDefault(group.getId(), 0L))));
     }
 
     @GetMapping("/simple-list")

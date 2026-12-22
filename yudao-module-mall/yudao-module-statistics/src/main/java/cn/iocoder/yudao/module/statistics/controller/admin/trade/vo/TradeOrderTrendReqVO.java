@@ -15,7 +15,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class TradeOrderTrendReqVO {
 
-    @Schema(description = "日期范围类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "日期范围类型，参见 TimeRangeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "日期范围类型不能为空")
     @InEnum(value = TimeRangeTypeEnum.class, message = "日期范围类型，必须是 {value}")
     private Integer type;

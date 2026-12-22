@@ -114,8 +114,8 @@ public class BpmProcessDefinitionController {
 
     @GetMapping("/get")
     @Operation(summary = "查询流程定义")
-    @Parameter(name = "id", description = "流程编号", required = true, example = "1024")
-    @Parameter(name = "key", description = "流程定义标识", required = true, example = "1024")
+    @Parameter(name = "id", description = "流程编号，与 key 二选一，同时传入时优先按 id 查询", example = "1024")
+    @Parameter(name = "key", description = "流程定义标识，与 id 二选一，查询该标识下激活的流程定义", example = "process_yudao")
     public CommonResult<BpmProcessDefinitionRespVO> getProcessDefinition(
             @RequestParam(value = "id", required = false) String id,
             @RequestParam(value = "key", required = false) String key) {

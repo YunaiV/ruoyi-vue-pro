@@ -288,8 +288,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
         assertRequestLog(write, AiRequestLogStatusEnum.FAIL, "upstream-error");
     }
 
-    // ========== 调用 ==========
-
     private List<CommonResult<AiWriteGenerateRespVO>> generate(AiWriteGenerateReqVO reqVO) {
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(chunk("正文")));
         List<CommonResult<AiWriteGenerateRespVO>> results = writeService.generateWriteContent(reqVO, USER_ID)
@@ -323,8 +321,6 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
                 .usage(new DefaultUsage(1, 1, 2)).build();
         return new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage(text))), metadata);
     }
-
-    // ========== 断言 ==========
 
     private static Set<String> validate(AiWriteGenerateReqVO reqVO) {
         return VALIDATOR.validate(reqVO).stream().map(ConstraintViolation::getMessage).collect(Collectors.toSet());

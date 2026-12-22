@@ -39,7 +39,7 @@ public class TongYiTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_success() {
+    public void testTranscribe_success() {
         // 准备参数
         server.enqueue(Response.json(200, "{\"output\":{\"choices\":[{\"finish_reason\":\"stop\",\"message\":"
                 + "{\"role\":\"assistant\",\"content\":[{\"text\":\"欢迎使用阿里云。\"}],"
@@ -64,7 +64,7 @@ public class TongYiTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_errorResponse() {
+    public void testTranscribe_errorResponse() {
         // 准备参数
         server.enqueue(Response.json(400, "{\"request_id\":\"r-2\",\"code\":\"InvalidParameter\","
                 + "\"message\":\"The audio is too long\"}"));
@@ -72,15 +72,16 @@ public class TongYiTranscriptionModelTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel("qwen3-asr-flash").transcribe(prompt(SpeechMockServer.wav(64))));
+        // 断言
         assertTrue(ex.getMessage().contains("HTTP 400"), ex.getMessage());
         assertTrue(ex.getMessage().contains("InvalidParameter The audio is too long"), ex.getMessage());
     }
 
     @Test
-    public void testCall_invalidAudio() {
+    public void testTranscribe_invalidAudio() {
         TongYiTranscriptionModel model = buildModel(null);
 
-        // 非 WAV
+        // 调用，并断言异常：非 WAV
         assertThrows(IllegalArgumentException.class,
                 () -> model.transcribe(prompt("OggS-opus".getBytes(StandardCharsets.US_ASCII))));
         // 空音频

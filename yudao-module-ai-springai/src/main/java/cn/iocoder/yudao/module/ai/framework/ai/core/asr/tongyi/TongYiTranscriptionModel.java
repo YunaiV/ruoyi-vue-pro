@@ -27,6 +27,7 @@ import java.util.Map;
  * 3. 失败不自动重试
  *
  * @see <a href="https://help.aliyun.com/zh/model-studio/qwen-speech-recognition">通义千问 ASR 语音识别</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -99,7 +100,7 @@ public class TongYiTranscriptionModel implements TranscriptionModel {
         if (!result.is2xx() || text == null || !text.isTextual()) {
             String message0 = root != null ? StrUtil.format("{} {}", root.path("code").asText(""),
                     root.path("message").asText("")).trim() : "返回格式不正确";
-            log.warn("[TongYiTranscription][识别失败，HTTP {}]", result.getStatus());
+            log.warn("[call][TongYiTranscription 识别失败，HTTP({})]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("阿里云语音识别失败（HTTP {}）：{}",
                     result.getStatus(), AiTextToSpeechUtils.sanitize(message0, apiKey)));
         }

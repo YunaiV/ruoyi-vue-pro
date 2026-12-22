@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.crm.service.contract.CrmContractService;
 import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -112,7 +113,8 @@ public class CrmProductServiceImpl implements CrmProductService {
      * @param id 产品编号
      * @return 产品
      */
-    private CrmProductDO validateProductExists(Long id) {
+    @VisibleForTesting
+    CrmProductDO validateProductExists(Long id) {
         CrmProductDO product = productMapper.selectById(id);
         if (product == null) {
             throw exception(PRODUCT_NOT_EXISTS);
@@ -126,7 +128,8 @@ public class CrmProductServiceImpl implements CrmProductService {
      * @param id 产品编号；新增时为空
      * @param no 产品编码
      */
-    private void validateProductNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateProductNoUnique(Long id, String no) {
         CrmProductDO product = productMapper.selectByNo(no);
         if (product == null
                 || product.getId().equals(id)) {
@@ -140,7 +143,8 @@ public class CrmProductServiceImpl implements CrmProductService {
      *
      * @param categoryId 产品分类编号
      */
-    private void validateProductCategoryExists(Long categoryId) {
+    @VisibleForTesting
+    void validateProductCategoryExists(Long categoryId) {
         CrmProductCategoryDO category = productCategoryService.getProductCategory(categoryId);
         if (category == null) {
             throw exception(PRODUCT_CATEGORY_NOT_EXISTS);

@@ -122,7 +122,7 @@ public class IotModbusTx {
         try {
             return beforeSend.get();
         } catch (Exception e) {
-            log.error("[checkBeforeSend][Modbus 事务发送前核对异常, deviceId={}]",
+            log.error("[checkBeforeSend][Modbus 事务发送前核对异常, deviceId({})]",
                     request != null ? request.getDeviceId() : null, e);
             return ErrorCodeConstants.DEVICE_OFFLINE_OR_WRITE_FAILED;
         }
@@ -174,7 +174,7 @@ public class IotModbusTx {
         try {
             callback.accept(responsePdu, failure);
         } catch (Exception e) {
-            log.error("[terminate][Modbus 透传事务终态回调异常, deviceId={}]",
+            log.error("[terminate][Modbus 透传事务终态回调异常, deviceId({})]",
                     request != null ? request.getDeviceId() : null, e);
         }
         return true;

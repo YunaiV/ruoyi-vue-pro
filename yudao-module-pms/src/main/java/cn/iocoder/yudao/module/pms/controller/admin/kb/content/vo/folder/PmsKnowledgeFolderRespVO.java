@@ -36,7 +36,7 @@ public class PmsKnowledgeFolderRespVO {
     @Schema(description = "文件夹状态，参见 PmsKnowledgeDocumentStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "当前用户是否已关注", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否已关注", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean favoriteStatus;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

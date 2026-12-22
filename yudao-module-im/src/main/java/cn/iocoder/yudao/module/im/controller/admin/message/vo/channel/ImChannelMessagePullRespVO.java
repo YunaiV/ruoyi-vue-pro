@@ -21,7 +21,9 @@ public class ImChannelMessagePullRespVO {
     @Schema(description = "消息类型，参见 ImContentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "125")
     private Integer type;
 
-    @Schema(description = "消息内容；payload JSON 快照", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "消息内容；payload JSON 快照", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"materialId\":1024,\"channelId\":1,\"type\":1,\"title\":\"双十一活动来啦\","
+                    + "\"coverUrl\":\"https://cdn.example.com/cover.png\",\"summary\":\"全场五折，戳详情看玩法\"}")
     private String content;
 
     @Schema(description = "当前用户回执 / 已读态；按会话读位置计算（已读 DONE，未读 PENDING），参见 ImMessageReceiptStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")

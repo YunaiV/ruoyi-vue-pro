@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.module.ai.enums.creation.write.AiWriteTypeEnum.*;
 @Data
 public class AiWriteGenerateReqVO {
 
-    @Schema(description = "写作场景", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "写作场景，参见 AiWriteTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "写作场景不能为空")
     @InEnum(value = AiWriteTypeEnum.class, message = "写作场景必须是 {value}")
     private Integer type;

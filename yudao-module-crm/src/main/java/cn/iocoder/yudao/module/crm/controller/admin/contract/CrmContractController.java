@@ -37,7 +37,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -110,22 +117,6 @@ public class CrmContractController {
         return success(buildContractDetail(contract));
     }
 
-    private CrmContractRespVO buildContractDetail(CrmContractDO contract) {
-        if (contract == null) {
-            return null;
-        }
-        CrmContractRespVO contractVO = buildContractDetailList(singletonList(contract)).get(0);
-        // 拼接产品项
-        List<CrmContractProductDO> contractProducts = contractService.getContractProductListByContractId(contractVO.getId());
-        Map<Long, CrmProductDO> productMap = productService.getProductMap(
-                convertSet(contractProducts, CrmContractProductDO::getProductId));
-        contractVO.setProducts(BeanUtils.toBean(contractProducts, CrmContractRespVO.Product.class, contractProductVO ->
-                findAndThen(productMap, contractProductVO.getProductId(),
-                        product -> contractProductVO.setProductName(product.getName())
-                                .setProductNo(product.getNo()).setProductUnit(product.getUnit()))));
-        return contractVO;
-    }
-
     @GetMapping("/page")
     @Operation(summary = "查询合同分页")
     @PreAuthorize("@ss.hasPermission('crm:contract:query')")
@@ -178,6 +169,58 @@ public class CrmContractController {
         return success(true);
     }
 
+    @GetMapping("/audit-count")
+    @Operation(summary = "查询待审核合同数量")
+    @PreAuthorize("@ss.hasPermission('crm:contract:query')")
+    public CommonResult<Long> getAuditContractCount() {
+        return success(contractService.getAuditContractCount(getLoginUserId()));
+    }
+
+    @GetMapping("/remind-count")
+    @Operation(summary = "查询即将到期（提醒）的合同数量")
+    @PreAuthorize("@ss.hasPermission('crm:contract:query')")
+    public CommonResult<Long> getRemindContractCount() {
+        return success(contractService.getRemindContractCount(getLoginUserId()));
+    }
+
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询合同精简列表", description = "只包含 id、名称、审批状态、金额等精简字段的合同，主要用于前端的下拉选项")
+    @Parameter(name = "customerId", description = "客户编号", required = true)
+    @PreAuthorize("@ss.hasPermission('crm:contract:query')")
+    public CommonResult<List<CrmContractRespVO>> getSimpleContractList(@RequestParam("customerId") Long customerId) {
+        CrmContractPageReqVO pageReqVO = new CrmContractPageReqVO().setCustomerId(customerId);
+        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE); // 不分页
+        PageResult<CrmContractDO> pageResult = contractService.getContractPageByCustomerId(pageReqVO);
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return success(Collections.emptyList());
+        }
+        // 拼接数据
+        Map<Long, BigDecimal> receivablePriceMap = receivableService.getReceivablePriceMapByContractIds(
+                convertSet(pageResult.getList(), CrmContractDO::getId));
+        return success(convertList(pageResult.getList(), contract -> new CrmContractRespVO() // 只返回 id、name 等精简字段
+                .setId(contract.getId()).setName(contract.getName()).setAuditStatus(contract.getAuditStatus())
+                .setTotalPrice(contract.getTotalPrice())
+                .setTotalReceivablePrice(receivablePriceMap.getOrDefault(contract.getId(), BigDecimal.ZERO))));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private CrmContractRespVO buildContractDetail(CrmContractDO contract) {
+        if (contract == null) {
+            return null;
+        }
+        CrmContractRespVO contractVO = buildContractDetailList(singletonList(contract)).get(0);
+        // 拼接产品项
+        List<CrmContractProductDO> contractProducts = contractService.getContractProductListByContractId(contractVO.getId());
+        Map<Long, CrmProductDO> productMap = productService.getProductMap(
+                convertSet(contractProducts, CrmContractProductDO::getProductId));
+        contractVO.setProducts(BeanUtils.toBean(contractProducts, CrmContractRespVO.Product.class, contractProductVO ->
+                findAndThen(productMap, contractProductVO.getProductId(),
+                        product -> contractProductVO.setProductName(product.getName())
+                                .setProductNo(product.getNo()).setProductUnit(product.getUnit()))));
+        return contractVO;
+    }
+
     private List<CrmContractRespVO> buildContractDetailList(List<CrmContractDO> contractList) {
         if (CollUtil.isEmpty(contractList)) {
             return Collections.emptyList();
@@ -216,40 +259,6 @@ public class CrmContractController {
             // 2.5 设置已回款金额
             contractVO.setTotalReceivablePrice(receivablePriceMap.getOrDefault(contractVO.getId(), BigDecimal.ZERO));
         });
-    }
-
-    @GetMapping("/audit-count")
-    @Operation(summary = "查询待审核合同数量")
-    @PreAuthorize("@ss.hasPermission('crm:contract:query')")
-    public CommonResult<Long> getAuditContractCount() {
-        return success(contractService.getAuditContractCount(getLoginUserId()));
-    }
-
-    @GetMapping("/remind-count")
-    @Operation(summary = "查询即将到期（提醒）的合同数量")
-    @PreAuthorize("@ss.hasPermission('crm:contract:query')")
-    public CommonResult<Long> getRemindContractCount() {
-        return success(contractService.getRemindContractCount(getLoginUserId()));
-    }
-
-    @GetMapping("/simple-list")
-    @Operation(summary = "查询合同精简列表", description = "只包含 id、名称、审批状态、金额等精简字段的合同，主要用于前端的下拉选项")
-    @Parameter(name = "customerId", description = "客户编号", required = true)
-    @PreAuthorize("@ss.hasPermission('crm:contract:query')")
-    public CommonResult<List<CrmContractRespVO>> getContractSimpleList(@RequestParam("customerId") Long customerId) {
-        CrmContractPageReqVO pageReqVO = new CrmContractPageReqVO().setCustomerId(customerId);
-        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE); // 不分页
-        PageResult<CrmContractDO> pageResult = contractService.getContractPageByCustomerId(pageReqVO);
-        if (CollUtil.isEmpty(pageResult.getList())) {
-            return success(Collections.emptyList());
-        }
-        // 拼接数据
-        Map<Long, BigDecimal> receivablePriceMap = receivableService.getReceivablePriceMapByContractIds(
-                convertSet(pageResult.getList(), CrmContractDO::getId));
-        return success(convertList(pageResult.getList(), contract -> new CrmContractRespVO() // 只返回 id、name 等精简字段
-                .setId(contract.getId()).setName(contract.getName()).setAuditStatus(contract.getAuditStatus())
-                .setTotalPrice(contract.getTotalPrice())
-                .setTotalReceivablePrice(receivablePriceMap.getOrDefault(contract.getId(), BigDecimal.ZERO))));
     }
 
 }

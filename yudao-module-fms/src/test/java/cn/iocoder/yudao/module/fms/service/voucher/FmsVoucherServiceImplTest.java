@@ -1136,8 +1136,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
                 VOUCHER_STATISTICS_RANGE_INVALID);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsVoucherSaveReqVO buildSaveReqVO(String debitAmount, String creditAmount) {
         FmsVoucherSaveReqVO reqVO = new FmsVoucherSaveReqVO();
         reqVO.setAccountSetId(1L);

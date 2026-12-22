@@ -27,7 +27,7 @@ public class BpmProcessListenerRespVO {
     @Schema(description = "监听器值类型，参见 BpmProcessListenerValueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "class")
     private String valueType;
 
-    @Schema(description = "监听器值", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "监听器值", requiredMode = Schema.RequiredMode.REQUIRED, example = "cn.iocoder.yudao.module.bpm.framework.flowable.core.listener.demo.exection.DemoDelegateClassExecutionListener")
     private String value;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

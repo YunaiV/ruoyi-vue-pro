@@ -43,7 +43,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -551,7 +564,7 @@ public final class AiSkillUtils {
         } catch (Exception e) {
             String reason = monitor != null && monitor.reason != null ? monitor.reason : buildGitFailReason(e);
             // 远端的报错可能带有地址里的信息，访问令牌再做一次替换后才写日志
-            log.warn("[fetchGit][仓库({}) 分支({}) 子目录({}) 拉取失败：{}]", AiMcpUtils.maskUrl(remote), branchName,
+            log.warn("[fetchGit][仓库({}) 分支({}) 子目录({}) 拉取失败，原因({})]", AiMcpUtils.maskUrl(remote), branchName,
                     skillDirectory, AiSanitizerUtils.redactSecrets(String.valueOf(e),
                             StrUtil.isBlank(token) ? Collections.emptyList() : Collections.singletonList(token.trim())));
             throw exception(SKILL_IMPORT_INVALID, reason);

@@ -31,7 +31,12 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.*;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -66,8 +71,6 @@ public class AiModelFactoryImplTest {
         HttpTransportFactory.setDefault(originalTransport);
         HttpTransportFactory.unregister(recordingTransport);
     }
-
-    // ========== 通义 ==========
 
     @Test
     public void testGetOrCreateChatModel_alibaba() throws IOException {
@@ -108,8 +111,6 @@ public class AiModelFactoryImplTest {
         assertTrue(plain.path("parameters").path("thinking_budget").isMissingNode());
     }
 
-    // ========== Ollama ==========
-
     @Test
     public void testGetOrCreateChatModel_ollamaHeaders() throws IOException {
         // 准备参数：同一供应商两个会话，Header 带 {session}；另一个供应商不配置 Header
@@ -147,8 +148,6 @@ public class AiModelFactoryImplTest {
         assertNull(requestNoHeaders.getHeaders().get("X-Fixed"));
         assertEquals("gemma3", OBJECT_MAPPER.readTree(requestNoHeaders.getBody()).path("model").asText());
     }
-
-    // ========== Anthropic ==========
 
     @Test
     public void testGetOrCreateChatModel_anthropic() throws Exception {
@@ -233,8 +232,6 @@ public class AiModelFactoryImplTest {
             server.stop(0);
         }
     }
-
-    // ========== 工具方法 ==========
 
     /**
      * 发送一次流式对话，返回拼接后的正文；本地抛出的异常直接让用例失败

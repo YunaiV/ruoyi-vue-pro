@@ -20,7 +20,13 @@ import io.micrometer.observation.ObservationRegistry;
 import lombok.Setter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.image.*;
+import org.springframework.ai.image.Image;
+import org.springframework.ai.image.ImageGeneration;
+import org.springframework.ai.image.ImageModel;
+import org.springframework.ai.image.ImageOptions;
+import org.springframework.ai.image.ImagePrompt;
+import org.springframework.ai.image.ImageResponse;
+import org.springframework.ai.image.ImageResponseMetadata;
 import org.springframework.ai.image.observation.DefaultImageModelObservationConvention;
 import org.springframework.ai.image.observation.ImageModelObservationContext;
 import org.springframework.ai.image.observation.ImageModelObservationConvention;
@@ -126,7 +132,7 @@ public class SiliconFlowImageModel implements ImageModel {
 										  SiliconFlowImageApi.SiliconflowImageRequest siliconflowImageRequest) {
 		SiliconFlowImageApi.SiliconFlowImageResponse imageApiResponse = imageResponseEntity.getBody();
 		if (imageApiResponse == null) {
-			logger.warn("No image response returned for request: {}", siliconflowImageRequest);
+			logger.warn("[convertResponse][No image response returned for request({})]", siliconflowImageRequest);
 			return new ImageResponse(List.of());
 		}
 

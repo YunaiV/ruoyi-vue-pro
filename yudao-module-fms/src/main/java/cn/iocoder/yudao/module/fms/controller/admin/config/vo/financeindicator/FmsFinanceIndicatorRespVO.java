@@ -25,7 +25,7 @@ public class FmsFinanceIndicatorRespVO {
     @Schema(description = "取数报表类型，参见 FmsFinanceIndicatorTypeEnum 枚举", example = "1")
     private Integer type;
 
-    @Schema(description = "指标公式")
+    @Schema(description = "指标公式", example = "L1+L2")
     private String formula;
 
     @Schema(description = "展示顺序", example = "10")

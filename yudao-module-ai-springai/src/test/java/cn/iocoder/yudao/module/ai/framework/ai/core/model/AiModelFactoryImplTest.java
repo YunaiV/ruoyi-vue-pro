@@ -200,8 +200,6 @@ public class AiModelFactoryImplTest {
         server.stop(0);
     }
 
-    // ========== 语音识别 ==========
-
     @Test
     public void testGetOrCreateTranscriptionModel() {
         TranscriptionModel model = modelFactory.getOrCreateTranscriptionModel(
@@ -224,8 +222,6 @@ public class AiModelFactoryImplTest {
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateTranscriptionModel(
                 AiPlatformEnum.OPENAI, "sk", URL, "whisper-1"));
     }
-
-    // ========== 文字识别 ==========
 
     @Test
     public void testGetOrCreateOcrModel() {
@@ -275,8 +271,6 @@ public class AiModelFactoryImplTest {
                 AiPlatformEnum.ALIBABA, "ocr-factory-key-2", null, "qwen-plus"));
         assertEquals(OcrException.Type.INVALID_CONFIG, ex.getType());
     }
-
-    // ========== 语音合成 ==========
 
     @Test
     public void testGetOrCreateTextToSpeechModel() {
@@ -328,7 +322,6 @@ public class AiModelFactoryImplTest {
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateTencentTtsApi("bad-key", null));
     }
 
-    // ========== 绘图 ==========
     // 1. Stability AI 的模型拼接在请求路径中，需要使用模型自身的标识创建客户端
     // 2. 豆包 Seedream 直接使用官方 ArkService：按 API 密钥、URL 复用，自定义 URL 生效
 
@@ -386,7 +379,6 @@ public class AiModelFactoryImplTest {
         assertEquals("2048x2048", response.getData().get(0).getSize());
     }
 
-    // ========== DeepSeek 对话 ==========
     // Spring AI 真实的 DeepSeekApi / DeepSeekChatModel：校验请求不压缩的响应
 
     @Test
@@ -444,7 +436,6 @@ public class AiModelFactoryImplTest {
         assertEquals("identity", requests.get(0).acceptEncoding());
     }
 
-    // ========== OpenAI 对话 ==========
     // OpenAI 官方 SDK 的请求路径为 baseUrl + /chat/completions：已配置的 url 不含 /v1 时补上，含 /v1 时不重复补
 
     @Test
@@ -522,7 +513,6 @@ public class AiModelFactoryImplTest {
         assertTrue(requests.get(0).authorization() == null, "请求不应携带 Authorization");
     }
 
-    // ========== OpenAI 温度 ==========
     // 官方端点按型号及推理强度去掉 temperature；本机服务模拟官方端点，断言实际出站 JSON
 
     @Test
@@ -613,7 +603,6 @@ public class AiModelFactoryImplTest {
         assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint(baseUrl + "/v1"));
     }
 
-    // ========== OpenAI Responses ==========
     // 官方端点走 Responses API；中转、Azure 根地址保持 Chat Completions。本机服务模拟 Responses SSE，经 SDK 真实编解码
 
     @Test
@@ -785,8 +774,6 @@ public class AiModelFactoryImplTest {
         assertInstanceOf(OpenAiDelegateChatModel.class, modelFactory.getDefaultChatModel(AiPlatformEnum.OPENAI));
     }
 
-    // ========== OpenAI 向量 ==========
-
     @Test
     public void testOpenAiEmbedding_headers() {
         // 准备参数
@@ -814,7 +801,6 @@ public class AiModelFactoryImplTest {
         assertTrue(requests.get(0).authorization() == null, "请求不应携带 Authorization");
     }
 
-    // ========== 微软 Azure OpenAI ==========
     // 基于 OpenAI 官方 SDK 的 Azure 模式：url 为 endpoint，密钥放在 api-key Header，模型为部署名
 
     @Test
@@ -852,7 +838,7 @@ public class AiModelFactoryImplTest {
         assertNull(requests.get(0).authorization());
     }
 
-    // ========== 微软 Azure OpenAI Responses ==========
+    // 微软 Azure OpenAI Responses
     // 接口地址为 v1（/openai/v1，可带末尾斜杠）时走 Responses API；根地址等其它地址保持 Chat Completions
 
     @Test
@@ -1028,8 +1014,6 @@ public class AiModelFactoryImplTest {
         assertInstanceOf(OpenAiDelegateChatModel.class, modelFactory.getDefaultChatModel(AiPlatformEnum.AZURE));
     }
 
-    // ========== OpenAI 流式对话 ==========
-
     @ParameterizedTest
     @ValueSource(strings = {"", "/v1/", "/proxy/v1"})
     public void testStream_endpointAndReasoningDeltas(String prefix) {
@@ -1089,8 +1073,6 @@ public class AiModelFactoryImplTest {
         assertTrue(requests.get(1).json().get("messages").toString().contains("tool:probe"));
     }
 
-    // ========== DeepSeek 兼容平台 ==========
-
     @Test
     public void testHunYuanChat_customBaseUrl() {
         // 准备参数：混元复用 DeepSeek 客户端，使用自定义地址
@@ -1110,7 +1092,6 @@ public class AiModelFactoryImplTest {
         }
     }
 
-    // ========== DeepSeek 族的思考参数 ==========
     // 思考参数随每次请求的 DeepSeekChatOptions.extraBody 发送，客户端实例不绑定思考参数：
     // 月之暗面复用 DeepSeek 客户端，且支持自定义地址，用于经工厂拿到真实客户端
 
@@ -1238,8 +1219,6 @@ public class AiModelFactoryImplTest {
         assertEquals(temperature, body.get("temperature").asDouble(), content);
     }
 
-    // ========== 缓存 ==========
-
     @Test
     public void testChatModelCache() {
         // 无 Header：与原有缓存一致
@@ -1290,9 +1269,8 @@ public class AiModelFactoryImplTest {
 
     @Test
     public void testEmbeddingModelCache() {
-        // 准备参数
+        // 调用
         EmbeddingModel plain = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl, "m");
-
         // 断言：只有 {session} Header 时等同于无 Header；Header 相同复用，变化后是新实例
         assertSame(plain, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
                 ImmutableMap.of("X-Session", "{session}"), "m"));
@@ -1321,9 +1299,8 @@ public class AiModelFactoryImplTest {
 
     @Test
     public void testRerankModelCache() {
-        // 准备参数
+        // 调用
         RerankModel plain = modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, null, "m");
-
         // 断言：配置相同复用（空 Header 等同于没有）；密钥、地址、模型、Header 任一变化后是新实例
         assertSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, ImmutableMap.of(), "m"));
         assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "other-key", baseUrl, null, "m"));
@@ -1387,8 +1364,6 @@ public class AiModelFactoryImplTest {
         assertEquals("新配置", requests.get(1).json().get("input").get(0).asText());
     }
 
-    // ========== 不支持的平台 ==========
-
     @Test
     public void testUnsupportedPlatform() {
         // 对话：智谱走 Spring AI 自动配置的客户端，暂不支持自定义 Header，直接拒绝，不静默丢弃
@@ -1401,8 +1376,6 @@ public class AiModelFactoryImplTest {
                 AiPlatformEnum.ALIBABA.getName());
         assertTrue(requests.isEmpty());
     }
-
-    // ========== 工具方法 ==========
 
     private List<String> paths() {
         return requests.stream().map(Request::path).collect(Collectors.toList());

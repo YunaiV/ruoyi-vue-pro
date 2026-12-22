@@ -137,7 +137,7 @@ public class SseController {
         if (ObjUtil.notEqual(connection.getTenantId(), loginUser.getTenantId())
                 || ObjUtil.notEqual(connection.getUserType(), loginUser.getUserType())
                 || ObjUtil.notEqual(connection.getUserId(), loginUser.getId())) {
-            log.warn("[close][用户({}/{}/{}) 尝试关闭他人的连接({})]", loginUser.getTenantId(),
+            log.warn("[close][租户({}) userType({}) 用户({}) 尝试关闭他人的连接({})]", loginUser.getTenantId(),
                     loginUser.getUserType(), loginUser.getId(), connectionId);
             return CommonResult.error(GlobalErrorCodeConstants.FORBIDDEN);
         }

@@ -117,6 +117,17 @@ public interface FileService {
     byte[] getFileContent(Long configId, String path) throws Exception;
 
     /**
+     * 按访问地址读取已登记文件的内容
+     *
+     * 同一地址有多条记录时取查询结果的最后一条；只经文件存储器读取，不按地址下载
+     *
+     * @param url      完整的文件访问地址
+     * @param maxBytes 文件大小上限，单位：字节；记录的大小、读取到的内容超过上限时都不返回
+     * @return 文件内容；地址没有登记、超过大小上限、内容为空或读取存储失败时返回 null，查询文件记录失败时抛出异常
+     */
+    byte[] getFileContentByUrl(String url, long maxBytes);
+
+    /**
      * 打开文件流，用于边读边写
      *
      * @param configId 配置编号

@@ -11,7 +11,20 @@ import com.ghgande.j2mod.modbus.ModbusException;
 import com.ghgande.j2mod.modbus.ModbusIOException;
 import com.ghgande.j2mod.modbus.ModbusSlaveException;
 import com.ghgande.j2mod.modbus.io.ModbusTCPTransaction;
-import com.ghgande.j2mod.modbus.msg.*;
+import com.ghgande.j2mod.modbus.msg.ModbusRequest;
+import com.ghgande.j2mod.modbus.msg.ModbusResponse;
+import com.ghgande.j2mod.modbus.msg.ReadCoilsRequest;
+import com.ghgande.j2mod.modbus.msg.ReadCoilsResponse;
+import com.ghgande.j2mod.modbus.msg.ReadInputDiscretesRequest;
+import com.ghgande.j2mod.modbus.msg.ReadInputDiscretesResponse;
+import com.ghgande.j2mod.modbus.msg.ReadInputRegistersRequest;
+import com.ghgande.j2mod.modbus.msg.ReadInputRegistersResponse;
+import com.ghgande.j2mod.modbus.msg.ReadMultipleRegistersRequest;
+import com.ghgande.j2mod.modbus.msg.ReadMultipleRegistersResponse;
+import com.ghgande.j2mod.modbus.msg.WriteCoilRequest;
+import com.ghgande.j2mod.modbus.msg.WriteMultipleCoilsRequest;
+import com.ghgande.j2mod.modbus.msg.WriteMultipleRegistersRequest;
+import com.ghgande.j2mod.modbus.msg.WriteSingleRegisterRequest;
 import com.ghgande.j2mod.modbus.procimg.InputRegister;
 import com.ghgande.j2mod.modbus.procimg.Register;
 import com.ghgande.j2mod.modbus.procimg.SimpleRegister;
@@ -266,7 +279,7 @@ public class IotModbusTcpClientUtils {
                 transaction.execute();
             } catch (ModbusSlaveException e) {
                 // 设备异常响应：不在这里拼异常 PDU，下面用 transaction.getResponse() 的真实异常响应核对身份
-                log.debug("[executeRaw][设备异常响应, slaveId={}, functionCode={}]", slaveId, functionCode);
+                log.debug("[executeRaw][设备异常响应, slaveId({}), functionCode({})]", slaveId, functionCode);
             } catch (ModbusException e) {
                 throw new RuntimeException(String.format("Modbus 透传失败 [slaveId=%d, functionCode=%d]",
                         slaveId, functionCode), e);
@@ -274,7 +287,7 @@ public class IotModbusTcpClientUtils {
             // 3.1 核对真实响应的身份：不一致说明读到的不是这次请求的响应，在本有序任务内关闭连接
             ModbusResponse response = transaction.getResponse();
             if (!IotModbusRawRequest.isResponseOf(response, transactionId, unitId, functionCode)) {
-                log.warn("[executeRaw][响应与请求不一致, 关闭连接, 请求(tid={}, unit={}, fc={}), 响应(tid={}, unit={}, fc={})]",
+                log.warn("[executeRaw][响应与请求不一致，关闭连接，请求 tid({}) unit({}) fc({})，响应 tid({}) unit({}) fc({})]",
                         transactionId, unitId, functionCode,
                         response != null ? response.getTransactionID() : null,
                         response != null ? response.getUnitID() : null,

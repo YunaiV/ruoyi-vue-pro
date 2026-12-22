@@ -2,13 +2,11 @@ package cn.iocoder.yudao.module.crm.controller.admin.operatelog.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import org.apache.fesod.sheet.annotation.ExcelIgnoreUnannotated;
 
 import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - CRM 操作日志 Response VO")
 @Data
-@ExcelIgnoreUnannotated
 public class CrmOperateLogRespVO {
 
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")

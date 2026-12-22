@@ -52,7 +52,7 @@ public class AiRequestLogDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 AdminUserDO 的 userId 字段，在请求开始时显式捕获
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}，在请求开始时显式捕获
      */
     private Long userId;
     /**

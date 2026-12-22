@@ -23,7 +23,7 @@ public class PmsWorkItemActivityRespVO {
     @Schema(description = "操作人姓名", example = "芋道")
     private String operatorUserName;
 
-    @Schema(description = "操作人头像")
+    @Schema(description = "操作人头像", example = "https://www.iocoder.cn/xx.png")
     private String operatorUserAvatar;
 
     @Schema(description = "动态内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "更新了工作项")

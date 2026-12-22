@@ -43,6 +43,7 @@ public class IotMqttDownstreamHandlerTest extends BaseMockitoUnitTest {
     private static final Long DEVICE_ID = 1024L;
     private static final String RAW_PUSH_TOPIC = "/sys/pk/dn/thing/raw/push";
     private static final String PROPERTY_SET_TOPIC = "/sys/pk/dn/thing/property/set";
+    private static final String FORWARD_TOPIC = "/sys/pk/dn/thing/message/forward";
     private static final byte[] BYTES = new byte[]{0x01, 0x02, 0x03};
 
     @Mock
@@ -75,6 +76,73 @@ public class IotMqttDownstreamHandlerTest extends BaseMockitoUnitTest {
         ArgumentCaptor<Buffer> payloadCaptor = ArgumentCaptor.forClass(Buffer.class);
         verify(endpoint).publish(eq(PROPERTY_SET_TOPIC), payloadCaptor.capture(), eq(MqttQoS.AT_LEAST_ONCE), eq(false), eq(false));
         assertArrayEquals(payload, payloadCaptor.getValue().getBytes());
+    }
+
+    @Test
+    public void testHandle_messageForward() {
+        // mock 方法：设备在线并且已订阅，序列化成功
+        registerConnection();
+        connectionManager.getConnectionInfo(endpoint).getForwardSubscriptions().put("/sys/pk/dn/#", MqttQoS.EXACTLY_ONCE);
+        IotDeviceMessage message = buildForwardMessage();
+        byte[] payload = "{\"id\":\"m1\"}".getBytes();
+        when(deviceMessageService.serializeDeviceMessage(message, "pk", "dn")).thenReturn(payload);
+        when(endpoint.publish(anyString(), any(Buffer.class), eq(MqttQoS.AT_LEAST_ONCE), eq(false), eq(false)))
+                .thenReturn(Future.succeededFuture(1));
+
+        // 调用
+        downstreamHandler.handle(message);
+        // 断言：发布到目标设备自己的 message/forward 主题
+        verify(endpoint).publish("/sys/pk/dn/thing/message/forward", Buffer.buffer(payload),
+                MqttQoS.AT_LEAST_ONCE, false, false);
+    }
+
+    @Test
+    public void testHandle_messageForwardQos0() {
+        // mock 方法：设备按 QoS 0 订阅
+        registerConnection();
+        connectionManager.getConnectionInfo(endpoint).getForwardSubscriptions().put(FORWARD_TOPIC, MqttQoS.AT_MOST_ONCE);
+        IotDeviceMessage message = buildForwardMessage();
+        when(deviceMessageService.serializeDeviceMessage(message, "pk", "dn")).thenReturn(BYTES);
+        when(endpoint.publish(anyString(), any(Buffer.class), any(MqttQoS.class), eq(false), eq(false)))
+                .thenReturn(Future.succeededFuture(0));
+
+        // 调用
+        downstreamHandler.handle(message);
+        // 断言：不超过订阅的 QoS
+        verify(endpoint).publish(FORWARD_TOPIC, Buffer.buffer(BYTES), MqttQoS.AT_MOST_ONCE, false, false);
+    }
+
+    @Test
+    public void testHandle_messageForwardNotSubscribed() {
+        // mock 方法：设备在线，但没有订阅
+        registerConnection();
+
+        // 调用
+        downstreamHandler.handle(buildForwardMessage());
+        // 断言：不发布
+        verifyNoInteractions(deviceMessageService);
+        verify(endpoint, never()).publish(anyString(), any(Buffer.class), any(MqttQoS.class), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    public void testHandle_messageForwardReconnected() {
+        // mock 方法：校验订阅后、发送前，设备重新连接，新连接还没有订阅
+        registerConnection();
+        connectionManager.getConnectionInfo(endpoint).getForwardSubscriptions().put(FORWARD_TOPIC, MqttQoS.AT_LEAST_ONCE);
+        IotDeviceMessage message = buildForwardMessage();
+        MqttEndpoint newEndpoint = mock(MqttEndpoint.class);
+        when(deviceMessageService.serializeDeviceMessage(message, "pk", "dn")).thenAnswer(invocation -> {
+            registerConnection(newEndpoint);
+            return BYTES;
+        });
+        when(endpoint.publish(anyString(), any(Buffer.class), any(MqttQoS.class), anyBoolean(), anyBoolean()))
+                .thenThrow(new IllegalStateException("Connection is closed"));
+
+        // 调用
+        assertDoesNotThrow(() -> downstreamHandler.handle(message));
+        // 断言：不发给新连接
+        verify(endpoint).publish(FORWARD_TOPIC, Buffer.buffer(BYTES), MqttQoS.AT_LEAST_ONCE, false, false);
+        verify(newEndpoint, never()).publish(anyString(), any(Buffer.class), any(MqttQoS.class), anyBoolean(), anyBoolean());
     }
 
     @Test
@@ -166,6 +234,10 @@ public class IotMqttDownstreamHandlerTest extends BaseMockitoUnitTest {
     }
 
     private void registerConnection() {
+        registerConnection(endpoint);
+    }
+
+    private void registerConnection(MqttEndpoint endpoint) {
         connectionManager.registerConnection(endpoint, new IotMqttConnectionManager.ConnectionInfo()
                 .setDeviceId(DEVICE_ID).setProductKey("pk").setDeviceName("dn").setRemoteAddress("127.0.0.1:1883"));
     }
@@ -173,6 +245,11 @@ public class IotMqttDownstreamHandlerTest extends BaseMockitoUnitTest {
     private static IotDeviceMessage buildMessage() {
         return new IotDeviceMessage().setId("m1").setDeviceId(DEVICE_ID)
                 .setMethod(IotDeviceMessageMethodEnum.RAW_PUSH.getMethod());
+    }
+
+    private static IotDeviceMessage buildForwardMessage() {
+        return new IotDeviceMessage().setId("m1").setDeviceId(DEVICE_ID)
+                .setMethod(IotDeviceMessageMethodEnum.MESSAGE_FORWARD.getMethod());
     }
 
     private static IotDeviceMessage buildPropertySetMessage() {

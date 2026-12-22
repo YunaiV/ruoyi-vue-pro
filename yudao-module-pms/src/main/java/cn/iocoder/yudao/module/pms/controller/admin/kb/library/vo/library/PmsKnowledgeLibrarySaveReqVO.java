@@ -29,7 +29,7 @@ public class PmsKnowledgeLibrarySaveReqVO {
     @NotNull(message = "知识库可见范围不能为空")
     private Boolean openStatus;
 
-    @Schema(description = "知识库封面")
+    @Schema(description = "知识库封面", example = "https://www.iocoder.cn/xx.png")
     @Size(max = 255, message = "知识库封面地址不能超过 255 个字符")
     private String coverUrl;
 

@@ -30,7 +30,7 @@ public class BannerRespVO {
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "首页轮播")
     private String memo;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

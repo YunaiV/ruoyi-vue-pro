@@ -22,9 +22,11 @@ public class JsonUtilsTest {
         JsonNode object = JsonUtils.parseTreeQuietly(" {\"name\": \"芋道\"} ");
         assertNotNull(object);
         assertEquals("芋道", object.get("name").asText());
+
         // 调用，并断言：为空时返回 null
         assertNull(JsonUtils.parseTreeQuietly(null));
         assertNull(JsonUtils.parseTreeQuietly(""));
+
         // 调用，并断言：格式不正确时返回 null，不抛出异常
         assertNull(JsonUtils.parseTreeQuietly("这是几个标题：标题一"));
         assertNull(JsonUtils.parseTreeQuietly("[\"a\""));

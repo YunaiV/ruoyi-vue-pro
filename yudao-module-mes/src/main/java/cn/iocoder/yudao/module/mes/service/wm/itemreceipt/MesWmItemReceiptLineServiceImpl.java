@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.mes.service.wm.itemreceipt;
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo.MesWmBatchGenerateReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.itemreceipt.vo.line.MesWmItemReceiptLinePageReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.itemreceipt.vo.line.MesWmItemReceiptLineSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.batch.MesWmBatchDO;
@@ -12,7 +11,9 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.itemreceipt.MesWmItemReceip
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.itemreceipt.MesWmItemReceiptLineMapper;
 import cn.iocoder.yudao.module.mes.service.wm.arrivalnotice.MesWmArrivalNoticeLineService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
+import cn.iocoder.yudao.module.mes.service.wm.batch.bo.MesWmBatchGenerateReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,7 +89,8 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
     /**
      * 校验采购入库单行的保存数据：关联的到货通知单行有效
      */
-    private void validateItemReceiptLineSaveData(MesWmItemReceiptDO receipt, MesWmItemReceiptLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateItemReceiptLineSaveData(MesWmItemReceiptDO receipt, MesWmItemReceiptLineSaveReqVO reqVO) {
         // 校验关联到货通知单行
         validateArrivalNoticeLine(receipt, reqVO.getArrivalNoticeLineId());
     }
@@ -142,7 +144,8 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
      * @param receipt 入库单
      * @param arrivalNoticeLineId 到货通知单行编号
      */
-    private void validateArrivalNoticeLine(MesWmItemReceiptDO receipt, Long arrivalNoticeLineId) {
+    @VisibleForTesting
+    void validateArrivalNoticeLine(MesWmItemReceiptDO receipt, Long arrivalNoticeLineId) {
         // 情况一：如果入库单关联了到货通知单，则必须关联到货通知单行
         if (receipt.getNoticeId() != null) {
             if (arrivalNoticeLineId == null) {
@@ -162,7 +165,8 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
     /**
      * 校验采购入库单行存在
      */
-    private MesWmItemReceiptLineDO validateItemReceiptLineExists(Long id) {
+    @VisibleForTesting
+    MesWmItemReceiptLineDO validateItemReceiptLineExists(Long id) {
         MesWmItemReceiptLineDO line = itemReceiptLineMapper.selectById(id);
         if (line == null) {
             throw exception(WM_ITEM_RECEIPT_LINE_NOT_EXISTS);
@@ -178,17 +182,17 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
      * @return 批次记录（如果物料未启用批次管理则返回 null）
      */
     private MesWmBatchDO generateOrGetBatch(MesWmItemReceiptDO receipt, MesWmItemReceiptLineSaveReqVO reqVO) {
-        // 构建批次参数 VO
-        MesWmBatchGenerateReqVO batchReqVO = new MesWmBatchGenerateReqVO();
+        // 构建批次参数 BO
+        MesWmBatchGenerateReqBO batchReqBO = new MesWmBatchGenerateReqBO();
         // 从入库单行获取
-        batchReqVO.setItemId(reqVO.getItemId()).setProduceDate(reqVO.getProductionDate())
+        batchReqBO.setItemId(reqVO.getItemId()).setProduceDate(reqVO.getProductionDate())
                 .setExpireDate(reqVO.getExpireDate()).setLotNumber(reqVO.getLotNumber());
         // 从父单据获取
-        batchReqVO.setVendorId(receipt.getVendorId()).setReceiptDate(receipt.getReceiptDate())
+        batchReqBO.setVendorId(receipt.getVendorId()).setReceiptDate(receipt.getReceiptDate())
                 .setPurchaseOrderCode(receipt.getPurchaseOrderCode());
 
         // 生成或获取批次
-        return batchService.getOrGenerateBatchCode(batchReqVO);
+        return batchService.getOrGenerateBatchCode(batchReqBO);
     }
 
 }

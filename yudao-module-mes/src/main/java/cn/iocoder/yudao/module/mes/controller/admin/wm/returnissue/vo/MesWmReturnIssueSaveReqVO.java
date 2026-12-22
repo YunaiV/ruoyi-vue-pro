@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.returnissue.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmReturnIssueTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -31,6 +33,7 @@ public class MesWmReturnIssueSaveReqVO {
 
     @Schema(description = "退料类型，参见 MesWmReturnIssueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "退料类型不能为空")
+    @InEnum(MesWmReturnIssueTypeEnum.class)
     private Integer type;
 
     @Schema(description = "退料日期")

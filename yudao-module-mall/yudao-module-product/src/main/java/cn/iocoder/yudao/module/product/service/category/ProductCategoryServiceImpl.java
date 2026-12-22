@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.product.dal.dataobject.category.ProductCategoryDO
 import cn.iocoder.yudao.module.product.dal.mysql.category.ProductCategoryMapper;
 import cn.iocoder.yudao.module.product.service.spu.ProductSpuService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -91,7 +92,8 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
      *
      * @param id 父分类编号
      */
-    private void validateParentProductCategory(Long id) {
+    @VisibleForTesting
+    void validateParentProductCategory(Long id) {
         // 如果是根分类，无需验证
         if (Objects.equals(id, PARENT_ID_NULL)) {
             return;
@@ -112,7 +114,8 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
      *
      * @param id 分类编号
      */
-    private void validateProductCategoryExists(Long id) {
+    @VisibleForTesting
+    void validateProductCategoryExists(Long id) {
         ProductCategoryDO category = productCategoryMapper.selectById(id);
         if (category == null) {
             throw exception(CATEGORY_NOT_EXISTS);

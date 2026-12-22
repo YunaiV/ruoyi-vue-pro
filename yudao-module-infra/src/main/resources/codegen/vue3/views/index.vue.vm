@@ -94,7 +94,6 @@ import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase
 defineOptions({ name: '${table.className}' })
 
 const message = useMessage()
-const { t } = useI18n()
 
 const loading = ref(true)
 const list = ref<${respVOType}[]>([])
@@ -176,7 +175,7 @@ async function handleDelete(id: number) {
     await message.delConfirm()
     // 发起删除
     await delete${simpleClassName}(id)
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -196,7 +195,7 @@ async function handleDeleteBatch() {
     // 发起批量删除
     await delete${simpleClassName}List(checkedIds.value)
     checkedIds.value = []
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -257,7 +256,7 @@ onMounted(handleRefresh)
 <template>
   <!-- 搜索 -->
   <ContentWrap>
-    <el-form
+    <ElForm
       class="-mb-15px"
       :model="queryParams"
       ref="queryFormRef"
@@ -282,39 +281,39 @@ onMounted(handleRefresh)
                 #set ($dictMethod = "getBoolDictOptions")
             #end
             #if ($column.htmlType == "input")
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-input
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElInput
           v-model="queryParams.${javaField}"
           placeholder="请输入${comment}"
           clearable
           @keyup.enter="handleQuery"
           class="!w-240px"
         />
-      </el-form-item>
+      </ElFormItem>
             #elseif ($column.htmlType == "select" || $column.htmlType == "radio" || $codegenHelper.isCollection($column))## 集合字段：单选一个元素，查询包含该元素的记录
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-select
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElSelect
           v-model="queryParams.${javaField}"
           placeholder="请选择${comment}"
           clearable
           class="!w-240px"
         >
                 #if ("" != $dictType)## 设置了 dictType 数据字典的情况
-          <el-option
+          <ElOption
             v-for="dict in $dictMethod(DICT_TYPE.$dictType.toUpperCase())"
             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
             :label="dict.label"
             :value="dict.value"
           />
                 #else## 未设置 dictType 数据字典的情况
-          <el-option label="请选择字典生成" value="" />
+          <ElOption label="请选择字典生成" value="" />
                 #end
-        </el-select>
-      </el-form-item>
+        </ElSelect>
+      </ElFormItem>
     #elseif($column.htmlType == "datetime")
       #if ($column.listOperationCondition != "BETWEEN")## 非范围
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-date-picker
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElDatePicker
           v-model="queryParams.${javaField}"
           value-format="YYYY-MM-DD"
           type="date"
@@ -322,10 +321,10 @@ onMounted(handleRefresh)
           clearable
           class="!w-240px"
         />
-      </el-form-item>
+      </ElFormItem>
       #else## 范围
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-date-picker
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElDatePicker
           v-model="queryParams.${javaField}"
           value-format="YYYY-MM-DD HH:mm:ss"
           type="daterange"
@@ -334,34 +333,34 @@ onMounted(handleRefresh)
           :default-time="[new Date('1 00:00:00'), new Date('1 23:59:59')]"
           class="!w-220px"
         />
-      </el-form-item>
+      </ElFormItem>
       #end
     #end
     #end
     #end
-      <el-form-item>
-        <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="handleReset"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
-        <el-button
+      <ElFormItem>
+        <ElButton @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</ElButton>
+        <ElButton @click="handleReset"><Icon icon="ep:refresh" class="mr-5px" /> 重置</ElButton>
+        <ElButton
           type="primary"
           plain
           @click="handleForm()"
           v-hasPermi="['${permissionPrefix}:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" /> 新增
-        </el-button>
+        </ElButton>
 #if ($importEnable)
-        <el-button
+        <ElButton
           type="warning"
           plain
           @click="handleImport"
           v-hasPermi="['${permissionPrefix}:import']"
         >
           <Icon icon="ep:upload" class="mr-5px" /> 导入
-        </el-button>
+        </ElButton>
 #end
 #if ($exportEnable)
-        <el-button
+        <ElButton
           type="success"
           plain
           @click="handleExport"
@@ -369,16 +368,16 @@ onMounted(handleRefresh)
           v-hasPermi="['${permissionPrefix}:export']"
         >
           <Icon icon="ep:download" class="mr-5px" /> 导出
-        </el-button>
+        </ElButton>
 #end
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
-        <el-button type="danger" plain @click="handleToggleExpandAll">
+        <ElButton type="danger" plain @click="handleToggleExpandAll">
           <Icon icon="ep:sort" class="mr-5px" /> 展开/折叠
-        </el-button>
+        </ElButton>
 #end
       #if ($table.templateType != 2 && $deleteBatchEnable)
-        <el-button
+        <ElButton
             type="danger"
             plain
             :disabled="isEmpty(checkedIds)"
@@ -386,17 +385,17 @@ onMounted(handleRefresh)
             v-hasPermi="['${table.moduleName}:${simpleClassName_strikeCase}:delete']"
         >
           <Icon icon="ep:delete" class="mr-5px" /> 批量删除
-        </el-button>
+        </ElButton>
       #end
-      </el-form-item>
-    </el-form>
+      </ElFormItem>
+    </ElForm>
   </ContentWrap>
 
   <!-- 列表 -->
   <ContentWrap>
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 11 && $subTables && $subTables.size() > 0 )
-    <el-table
+    <ElTable
       row-key="id"
       v-loading="loading"
       :data="list"
@@ -410,7 +409,7 @@ onMounted(handleRefresh)
     >
 ## 特殊：树表专属逻辑
 #elseif ( $table.templateType == 2 )
-    <el-table
+    <ElTable
       ref="tableRef"
       v-loading="loading"
       :data="list"
@@ -420,7 +419,7 @@ onMounted(handleRefresh)
       :default-expand-all="isExpandAll"
     >
 #else
-    <el-table
+    <ElTable
         row-key="id"
         v-loading="loading"
         :data="list"
@@ -432,26 +431,26 @@ onMounted(handleRefresh)
     >
 #end
 #if ($table.templateType != 2 && $deleteBatchEnable)
-    <el-table-column type="selection" width="55" />
+    <ElTableColumn type="selection" width="55" />
 #end
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 12 && $subTables && $subTables.size() > 0 )
       <!-- 子表的列表 -->
-      <el-table-column type="expand">
+      <ElTableColumn type="expand">
         <template #default="scope">
-          <el-tabs model-value="$subClassNameVars.get(0)">
+          <ElTabs model-value="$subClassNameVars.get(0)">
             #foreach ($subTable in $subTables)
               #set ($index = $foreach.count - 1)
               #set ($subClassNameVar = $subClassNameVars.get($index))
               #set ($subSimpleClassName = $subSimpleClassNames.get($index))
               #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
-            <el-tab-pane label="${subTable.classComment}" name="$subClassNameVar">
+            <ElTabPane label="${subTable.classComment}" name="$subClassNameVar">
               <${subSimpleClassName}List :${subJoinColumn_strikeCase}="scope.row.id" />
-            </el-tab-pane>
+            </ElTabPane>
             #end
-          </el-tabs>
+          </ElTabs>
         </template>
-      </el-table-column>
+      </ElTableColumn>
 #end
       #foreach($column in $columns)
       #if ($column.listOperationResult)
@@ -460,7 +459,7 @@ onMounted(handleRefresh)
         #set ($AttrName=$column.javaField.substring(0,1).toUpperCase() + ${column.javaField.substring(1)})
         #set ($comment=$column.columnComment)
         #if ($column.javaType == "LocalDateTime")## 时间类型
-      <el-table-column
+      <ElTableColumn
         label="${comment}"
         align="center"
         prop="${javaField}"
@@ -468,48 +467,48 @@ onMounted(handleRefresh)
         width="180px"
       />
         #elseif($column.dictType && "" != $column.dictType)## 数据字典
-      <el-table-column label="${comment}" align="center" prop="${javaField}">
+      <ElTableColumn label="${comment}" align="center" prop="${javaField}">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.$dictType.toUpperCase()" :value="scope.row.${column.javaField}" />
         </template>
-      </el-table-column>
+      </ElTableColumn>
         #else
-      <el-table-column label="${comment}" align="center" prop="${javaField}" />
+      <ElTableColumn label="${comment}" align="center" prop="${javaField}" />
         #end
       #end
     #end
-      <el-table-column label="操作" align="center" min-width="120px">
+      <ElTableColumn label="操作" align="center" min-width="120px">
         <template #default="scope">
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
-          <el-button
+          <ElButton
             link
             type="primary"
             @click="handleForm(undefined, scope.row.id)"
             v-hasPermi="['${permissionPrefix}:create']"
           >
             新增下级
-          </el-button>
+          </ElButton>
 #end
-          <el-button
+          <ElButton
             link
             type="primary"
             @click="handleForm(scope.row.id)"
             v-hasPermi="['${permissionPrefix}:update']"
           >
             编辑
-          </el-button>
-          <el-button
+          </ElButton>
+          <ElButton
             link
             type="danger"
             @click="handleDelete(scope.row.id)"
             v-hasPermi="['${permissionPrefix}:delete']"
           >
             删除
-          </el-button>
+          </ElButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </ElTableColumn>
+    </ElTable>
 ## 特殊：树表专属逻辑（树不需要分页）
 #if ( $table.templateType != 2 )
     <!-- 分页 -->
@@ -533,17 +532,17 @@ onMounted(handleRefresh)
 #if ( $table.templateType == 11 && $subTables && $subTables.size() > 0 )
   <!-- 子表的列表 -->
   <ContentWrap>
-    <el-tabs model-value="$subClassNameVars.get(0)">
+    <ElTabs model-value="$subClassNameVars.get(0)">
       #foreach ($subTable in $subTables)
         #set ($index = $foreach.count - 1)
         #set ($subClassNameVar = $subClassNameVars.get($index))
         #set ($subSimpleClassName = $subSimpleClassNames.get($index))
         #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
-      <el-tab-pane label="${subTable.classComment}" name="$subClassNameVar">
+      <ElTabPane label="${subTable.classComment}" name="$subClassNameVar">
         <${subSimpleClassName}List :${subJoinColumn_strikeCase}="currentRow?.id" />
-      </el-tab-pane>
+      </ElTabPane>
       #end
-    </el-tabs>
+    </ElTabs>
   </ContentWrap>
 #end
 </template>

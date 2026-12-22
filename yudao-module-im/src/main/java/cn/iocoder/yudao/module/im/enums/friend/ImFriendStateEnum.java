@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.im.enums.friend;
 
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -16,7 +16,7 @@ import java.util.Objects;
  *
  * @author 芋道源码
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum ImFriendStateEnum implements ArrayValuable<Integer> {
 

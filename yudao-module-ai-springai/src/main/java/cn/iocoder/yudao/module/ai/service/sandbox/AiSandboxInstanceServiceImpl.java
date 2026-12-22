@@ -22,11 +22,12 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
-import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceBO;
+import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceRespBO;
 import cn.iocoder.yudao.module.ai.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai.service.sandbox.docker.AiSandboxDockerException;
 import cn.iocoder.yudao.module.ai.util.AiSandboxWorkspaceUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RedissonClient;
 import org.springaicommunity.agent.common.exec.ExecHandle;
@@ -187,7 +188,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     }
 
     @Override
-    public AiSandboxWorkspaceBO getSessionWorkspace(AiSessionDO session, AiAgentDO agent, boolean create) {
+    public AiSandboxWorkspaceRespBO getSessionWorkspace(AiSessionDO session, AiAgentDO agent, boolean create) {
         AiSandboxInstanceDO instance;
         if (session.getSandboxInstanceId() == null) {
             // 1. 会话还没有使用过沙箱：需要创建时按 Agent 的沙箱配置分配实例，否则没有工作目录。
@@ -219,7 +220,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         // 4. 工具看到的工作目录：Docker 为容器内路径，Runner 为宿主机路径
         AiSandboxConfigDO config = sandboxConfigService.getSandboxConfig(instance.getSandboxConfigId());
         Integer backendType = config != null ? config.getBackendType() : null;
-        return new AiSandboxWorkspaceBO().setSessionWorkspacePath(sessionWorkspace).setBackendType(backendType)
+        return new AiSandboxWorkspaceRespBO().setSessionWorkspacePath(sessionWorkspace).setBackendType(backendType)
                 .setWorkingDirectory(AiSandboxBackendTypeEnum.isRunner(backendType) ? sessionWorkspace.toString()
                         : AiSandboxWorkspaceUtils.getContainerWorkingDirectory(shared, session.getId()));
     }
@@ -240,7 +241,8 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * @param agent   Agent，须已绑定沙箱配置
      * @return 沙箱配置
      */
-    private AiSandboxConfigDO validateSandboxConfig(AiSessionDO session, AiAgentDO agent) {
+    @VisibleForTesting
+    AiSandboxConfigDO validateSandboxConfig(AiSessionDO session, AiAgentDO agent) {
         // 1. Agent 已改配：会话保留原配置与实例，不悄悄迁移
         if (session.getSandboxConfigId() != null && ObjUtil.notEqual(session.getSandboxConfigId(), agent.getSandboxConfigId())) {
             throw exception(SANDBOX_UNAVAILABLE, "Agent 的沙箱配置已变更，本会话仍属于原沙箱配置，请新建会话后再使用沙箱");
@@ -321,7 +323,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         String reason = skillSnapshotManager.pruneOtherSessionList(skillsDirectory, runtime.getSessionId(),
                 runtime.getSkillSnapshot(), executingSessionIds);
         if (reason != null) {
-            log.warn("[syncSkillList][共享实例({}) 中会话({}) 本轮不可用：{}]", runtime.getInstanceId(), runtime.getSessionId(), reason);
+            log.warn("[syncSkillList][共享实例({}) 中会话({}) 本轮不可用，原因({})]", runtime.getInstanceId(), runtime.getSessionId(), reason);
             if (!skillSnapshotManager.clear(skillsDirectory, runtime.getSessionId())) {
                 log.warn("[syncSkillList][共享实例({}) 中会话({}) 的本轮快照移除失败]", runtime.getInstanceId(), runtime.getSessionId());
             }
@@ -476,7 +478,8 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * 校验实例目录：目录已清理、当前节点访问不到时不可用；只有尚未成功初始化（「初始化」）的实例才补建目录。
      * 实例所在的工作目录根须仍是部署基准下直属的真实目录，避免挂载到基准之外
      */
-    private Path validateWorkspace(AiSandboxInstanceDO instance, boolean shared) {
+    @VisibleForTesting
+    Path validateWorkspace(AiSandboxInstanceDO instance, boolean shared) {
         // 1. 目录已清理（会话删除后的目录清理）
         if (instance.getWorkspacePath() == null) {
             throw exception(SANDBOX_UNAVAILABLE, "工作区不可用：会话目录已清理");
@@ -651,7 +654,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                 sandboxInstanceMapper.updateRecycledByIdAndStatusAndContainerIdAndLastActiveTime(instance.getId(),
                         AiSandboxInstanceStatusEnum.INITIALIZING.getStatus(), null, null);
             }
-            log.warn("[createContainer][沙箱实例({}) 容器启动失败，确认无残留：{}]", instance.getId(), e.isDefinite(), e);
+            log.warn("[createContainer][沙箱实例({}) 容器启动失败，确认无残留({})]", instance.getId(), e.isDefinite(), e);
             throw exception(SANDBOX_UNAVAILABLE, "沙箱容器启动失败：" + e.getMessage());
         } catch (IOException e) {
             // 1.2 目录授权失败：尚未创建容器，置为「已回收」

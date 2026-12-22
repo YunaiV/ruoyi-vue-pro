@@ -97,7 +97,7 @@ public abstract class AbstractAiImageModel implements AiImageModel {
             }
             return JsonUtils.parseTree(body);
         } catch (IORuntimeException | HttpException ex) { // hutool 把连接失败、超时包装成这两类运行时异常
-            log.warn("[call][绘图模型({}) 调用失败 type({})]", model, ex.getClass().getSimpleName());
+            log.warn("[execute][绘图模型({}) 调用失败 type({})]", model, ex.getClass().getSimpleName());
             throw new IllegalStateException("绘图服务不可达或超时");
         }
     }

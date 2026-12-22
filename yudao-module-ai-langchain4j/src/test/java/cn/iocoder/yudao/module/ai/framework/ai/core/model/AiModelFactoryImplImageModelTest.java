@@ -109,10 +109,11 @@ public class AiModelFactoryImplImageModelTest {
 
     @Test
     public void testGetOrCreateImageModel_unknownPlatform() {
-        // 调用，并断言：Midjourney 走自己的客户端，不在绘图模型的范围内
+        // 调用，并断言异常：Midjourney 走自己的客户端，不在绘图模型的范围内
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> modelFactory.getOrCreateImageModel(AiPlatformEnum.MIDJOURNEY, "sk-test", null,
                         options(null, null, null, null)));
+        // 断言
         assertEquals("未知平台(" + AiPlatformEnum.MIDJOURNEY + ")", ex.getMessage());
     }
 
@@ -192,8 +193,9 @@ public class AiModelFactoryImplImageModelTest {
         // mock 方法：返回 500，再预置一个成功响应，用于发现重试
         server.respond(500, "{\"error\":{\"message\":\"服务繁忙\",\"type\":\"server_error\"}}").respond(200, OPENAI_B64_OK);
 
-        // 调用，并断言：失败直接抛出，不重试（生图按张计费），异常信息不含密钥
+        // 调用，并断言异常：失败直接抛出，不重试（生图按张计费），异常信息不含密钥
         RuntimeException ex = assertThrows(RuntimeException.class, () -> imageModel.generate("一只猫"));
+        // 断言
         assertEquals(1, server.getRequests().size());
         assertFalse(String.valueOf(ex.getMessage()).contains("sk-secret"));
     }
@@ -209,14 +211,17 @@ public class AiModelFactoryImplImageModelTest {
         server.respond(400, "{\"error\":{\"message\":\"" + longMessage + "\",\"type\":\"invalid_request_error\"}}")
                 .respond(502, longRaw);
 
-        // 调用，并断言：4xx 只保留状态码与限长的 error.message，不含响应其它字段
+        // 调用，并断言异常：4xx 只保留状态码与限长的 error.message，不含响应其它字段
         IllegalStateException ex4xx = assertThrows(IllegalStateException.class,
                 () -> AiImageUtils.generateImage(imageModel, "一只猫"));
+        // 断言
         assertEquals("绘图服务返回 HTTP 400：" + StrUtil.maxLength(longMessage, 300), ex4xx.getMessage());
         assertNull(ex4xx.getCause());
-        // 调用，并断言：5xx 非 JSON 不返回原文；不带原异常，日志链不会输出完整响应
+
+        // 调用，并断言异常：5xx 非 JSON 不返回原文；不带原异常，日志链不会输出完整响应
         IllegalStateException ex5xx = assertThrows(IllegalStateException.class,
                 () -> AiImageUtils.generateImage(imageModel, "一只猫"));
+        // 断言
         assertEquals("绘图服务返回 HTTP 502", ex5xx.getMessage());
         assertNull(ex5xx.getCause());
         // 断言：各请求一次，不重试
@@ -238,6 +243,7 @@ public class AiModelFactoryImplImageModelTest {
 
         // mock 方法
         server.respond(200, OPENAI_B64_OK).respond(200, OPENAI_B64_OK);
+
         // 调用：交替使用
         landscape.generate("横版");
         square.generate("方图");

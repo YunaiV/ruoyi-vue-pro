@@ -9,7 +9,10 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
@@ -77,7 +80,7 @@ public class AiMcpDO extends TenantBaseDO {
     /**
      * 所属用户编号
      *
-     * 关联 AdminUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
     /**

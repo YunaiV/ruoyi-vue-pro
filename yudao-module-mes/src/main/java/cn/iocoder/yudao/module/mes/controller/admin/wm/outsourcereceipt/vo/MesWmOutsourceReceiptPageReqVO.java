@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.outsourcereceipt.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmOutsourceReceiptStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -27,6 +29,7 @@ public class MesWmOutsourceReceiptPageReqVO extends PageParam {
     private LocalDateTime[] receiptDate;
 
     @Schema(description = "状态，参见 MesWmOutsourceReceiptStatusEnum 枚举", example = "0")
+    @InEnum(MesWmOutsourceReceiptStatusEnum.class)
     private Integer status;
 
     @Schema(description = "外协工单编码", example = "WO2026030001")

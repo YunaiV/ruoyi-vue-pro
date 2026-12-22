@@ -19,11 +19,15 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
 import jakarta.annotation.Resource;
 import cn.iocoder.yudao.module.ai.framework.ai.core.token.AiTokenCountEstimator;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -84,7 +88,7 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
     }
 
     @Override
-    public void updateKnowledgeChunkRetrievalCountIncr(Collection<Long> ids) {
+    public void updateKnowledgeChunkListRetrievalCountIncr(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -258,7 +262,8 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
     /**
      * 校验文档存在
      */
-    private AiKnowledgeDocumentDO validateDocumentExists(Long documentId) {
+    @VisibleForTesting
+    AiKnowledgeDocumentDO validateDocumentExists(Long documentId) {
         AiKnowledgeDocumentDO document = documentMapper.selectById(documentId);
         if (document == null) {
             throw exception(KNOWLEDGE_DOCUMENT_NOT_EXISTS);
@@ -272,7 +277,8 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
      * @param content  分段内容
      * @param document 文档
      */
-    private void validateTokens(String content, AiKnowledgeDocumentDO document) {
+    @VisibleForTesting
+    void validateTokens(String content, AiKnowledgeDocumentDO document) {
         int tokens = tokenCountEstimator.estimate(content);
         if (document.getChunkMaxTokens() != null && tokens > document.getChunkMaxTokens()) {
             throw exception(KNOWLEDGE_CHUNK_CONTENT_TOO_LONG, tokens, document.getChunkMaxTokens());

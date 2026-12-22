@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.wms.dal.mysql.home.WmsHomeStatisticsMapper;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -104,7 +105,8 @@ public class WmsHomeStatisticsServiceImpl implements WmsHomeStatisticsService {
     /**
      * 仓库编号非空时，校验仓库是否存在，避免前端误传任意 id 直接落到 SQL。
      */
-    private void validateWarehouseIfPresent(Long warehouseId) {
+    @VisibleForTesting
+    void validateWarehouseIfPresent(Long warehouseId) {
         if (warehouseId != null) {
             warehouseService.validateWarehouseExists(warehouseId);
         }

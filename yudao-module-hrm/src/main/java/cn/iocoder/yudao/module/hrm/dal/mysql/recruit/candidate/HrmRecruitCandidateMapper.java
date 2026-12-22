@@ -22,6 +22,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 招聘候选人 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmRecruitCandidateMapper extends BaseMapperX<HrmRecruitCandidateDO> {
 

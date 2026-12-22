@@ -70,13 +70,14 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModelProvider_platformReasoningIncompatible() {
-        // mock 数据：OpenAI 供应商下的模型配置了 reasoning_effort
+        // mock 方法：OpenAI 供应商下的模型配置了 reasoning_effort
         mockProvider(AiPlatformEnum.OPENAI);
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(buildReasoningModel("gpt-5")));
 
         // 调用，并断言异常：阿里巴巴的思考参数只认 enable_thinking、thinking_budget
         ServiceException ex = assertThrows(ServiceException.class, () -> modelProviderService.updateModelProvider(
                 buildSaveReqVO(AiPlatformEnum.ALIBABA)));
+        // 断言
         assertEquals(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE.getCode(), ex.getCode());
         assertTrue(ex.getMessage().contains("gpt-5"), ex.getMessage());
         // 断言：供应商与模型都没有更新
@@ -86,7 +87,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModelProvider_platformReasoningCompatible() {
-        // mock 数据：思考参数在新平台（同为 OpenAI 路由）仍适用；未配置思考的模型不校验
+        // mock 方法：思考参数在新平台（同为 OpenAI 路由）仍适用；未配置思考的模型不校验
         mockProvider(AiPlatformEnum.OPENAI);
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Arrays.asList(buildReasoningModel("gpt-5"),
                 new AiModelDO().setName("whisper").setType(AiModelTypeEnum.ASR.getType())));
@@ -101,7 +102,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModelProvider_failHintModelLabel() {
-        // mock 数据：需要自行部署模型的平台，未添加模型时创建客户端失败
+        // mock 方法：需要自行部署模型的平台，未添加模型时创建客户端失败
         mockProvider(AiPlatformEnum.AZURE);
         when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalArgumentException("deployment is required, key " + API_KEY));
@@ -154,7 +155,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModelProvider_enabledChatModelFail() {
-        // mock 数据：供应商下启用的对话模型，调用返回 HTTP 404
+        // mock 方法：供应商下启用的对话模型，调用返回 HTTP 404
         mockProvider(AiPlatformEnum.OPENAI, null);
         mockEnabledChatModel("gpt-not-exists");
         StreamingChatModel chatModel = mock(StreamingChatModel.class);

@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.ai.tool.AiAgentTool;
 import cn.iocoder.yudao.module.ai.tool.custom.AiCustomToolFunction;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeansException;
 import org.springframework.context.ApplicationContext;
@@ -30,7 +31,14 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -53,6 +61,7 @@ public class AiToolServiceImpl implements AiToolService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+
     @Resource
     private AiScriptExecutor scriptExecutor;
     @Resource
@@ -63,6 +72,14 @@ public class AiToolServiceImpl implements AiToolService {
     @Override
     public AiToolDO getTool(Long id) {
         return toolMapper.selectById(id);
+    }
+
+    @Override
+    public List<AiToolDO> getToolList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return toolMapper.selectByIds(ids);
     }
 
     @Override
@@ -165,7 +182,8 @@ public class AiToolServiceImpl implements AiToolService {
     /**
      * 逐个校验工具存在且满足条件；不满足时抛出资源不可用
      */
-    private void validateToolList(Collection<Long> ids, Predicate<AiToolDO> predicate) {
+    @VisibleForTesting
+    void validateToolList(Collection<Long> ids, Predicate<AiToolDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -188,7 +206,8 @@ public class AiToolServiceImpl implements AiToolService {
     /**
      * 校验工具存在
      */
-    private AiToolDO validateToolExists(Long id) {
+    @VisibleForTesting
+    AiToolDO validateToolExists(Long id) {
         AiToolDO tool = toolMapper.selectById(id);
         if (tool == null) {
             throw exception(TOOL_NOT_EXISTS);
@@ -199,7 +218,8 @@ public class AiToolServiceImpl implements AiToolService {
     /**
      * 校验工具存在，且由该用户创建
      */
-    private AiToolDO validateToolEditable(Long id, Long userId) {
+    @VisibleForTesting
+    AiToolDO validateToolEditable(Long id, Long userId) {
         AiToolDO tool = validateToolExists(id);
         if (userId == null || ObjUtil.notEqual(tool.getUserId(), userId)) {
             throw exception(TOOL_NOT_OWNER);
@@ -210,7 +230,8 @@ public class AiToolServiceImpl implements AiToolService {
     /**
      * 校验工具标识唯一：标识是对模型暴露的函数名
      */
-    private void validateToolCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateToolCodeUnique(Long id, String code) {
         AiToolDO tool = toolMapper.selectByCode(code);
         if (tool != null && ObjUtil.notEqual(tool.getId(), id)) {
             throw exception(TOOL_CODE_DUPLICATE, code);
@@ -242,7 +263,8 @@ public class AiToolServiceImpl implements AiToolService {
     /**
      * 校验 JSON Schema 是 JSON 对象；为空时不校验
      */
-    private static void validateSchema(String schema, String field) {
+    @VisibleForTesting
+    static void validateSchema(String schema, String field) {
         if (schema == null) {
             return;
         }

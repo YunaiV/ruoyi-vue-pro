@@ -80,7 +80,7 @@ public class AiToolContextTest {
         AiToolContext auto = AiToolContext.builder().toolBudgetExhausted(exhausted::get)
                 .agent(new AiAgentDO().setToolChoiceStrategy(AiToolChoiceStrategyEnum.AUTO.getStrategy())).build();
 
-        // 断言：预算未用完时照常
+        // 调用，并断言：预算未用完时照常
         assertEquals(AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), required.getToolChoiceStrategy());
         assertEquals(AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), specific.getToolChoiceStrategy());
         // 断言：预算用完后强制的策略改为不使用，自动不改
@@ -117,7 +117,6 @@ public class AiToolContextTest {
         // 调用
         toolThreads.interrupt();
         toolThread.join(5_000);
-
         // 断言：执行中的线程被中断；注销时清除由停止设置的中断标志，池化线程不带到下一个任务
         assertFalse(toolThread.isAlive());
         assertTrue(interrupted.get());

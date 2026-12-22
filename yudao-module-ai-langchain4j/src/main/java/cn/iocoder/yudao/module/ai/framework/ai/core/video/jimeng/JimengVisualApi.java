@@ -63,6 +63,7 @@ import java.util.Map;
  * @see <a href="https://docs.volcengine.com/docs/zh/jimeng-ai/action-imitation-20-interface-documentation.md">动作模仿 2.0</a>
  * @see <a href="https://docs.volcengine.com/docs/zh/jimeng-ai/jimeng-ai-video-generation-30-pro-interface-documentation.md">视频生成 3.0 Pro（下线中）</a>
  * @see <a href="https://docs.volcengine.com/docs/AIGCAIzhongtaigongyongwendang/api-key-usage-guide?lang=zh">API Key 调用方式</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -531,7 +532,7 @@ public class JimengVisualApi {
         if (taskId == null) {
             throw new AiVideoException(action + "后未返回 task_id，任务是否已创建未知，请勿自动重新提交", true);
         }
-        log.info("[submit][{}成功，reqKey({}) taskId({})]", action, reqKey, taskId);
+        log.info("[submit][操作({}) 成功，reqKey({}) taskId({})]", action, reqKey, taskId);
         return new AiVideoTaskRef(PLATFORM, reqKey, taskId, queryAction, AiVideoUtils.text(root, "request_id"));
     }
 
@@ -606,7 +607,7 @@ public class JimengVisualApi {
             requestId = AiVideoUtils.text(metadata, "RequestId");
         }
         boolean unknown = submit && (result.getStatus() >= 500 || (code == null && codeText == null));
-        log.warn("[Jimeng][{}失败，HTTP {}，code {}，requestId {}]", action, result.getStatus(), codeText, requestId);
+        log.warn("[checkResponse][操作({}) 失败，HTTP({}) code({}) requestId({})]", action, result.getStatus(), codeText, requestId);
         throw new AiVideoException(
                 StrUtil.format("{}失败（HTTP {}，code={}）：{}{}", action, result.getStatus(), StrUtil.blankToDefault(codeText, "-"),
                         StrUtil.isBlank(message) ? "返回格式不正确" : AiVideoUtils.sanitize(message, secrets),

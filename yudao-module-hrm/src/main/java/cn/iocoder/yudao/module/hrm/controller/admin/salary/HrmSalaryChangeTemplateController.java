@@ -62,7 +62,7 @@ public class HrmSalaryChangeTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得调薪模板")
+    @Operation(summary = "查询调薪模板")
     @Parameter(name = "id", description = "调薪模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:salary:change-template:query')")
     public CommonResult<HrmSalaryChangeTemplateRespVO> getSalaryChangeTemplate(@RequestParam("id") Long id) {

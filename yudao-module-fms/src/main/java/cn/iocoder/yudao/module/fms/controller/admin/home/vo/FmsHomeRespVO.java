@@ -44,19 +44,19 @@ public class FmsHomeRespVO {
         @Schema(description = "动态财务指标数组", requiredMode = Schema.RequiredMode.REQUIRED)
         private List<Metric> metrics;
 
-        @Schema(description = "收入", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "收入", requiredMode = Schema.RequiredMode.REQUIRED, example = "10000.00")
         private BigDecimal income;
 
-        @Schema(description = "成本", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "成本", requiredMode = Schema.RequiredMode.REQUIRED, example = "6000.00")
         private BigDecimal operatingCost;
 
-        @Schema(description = "利润", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "利润", requiredMode = Schema.RequiredMode.REQUIRED, example = "2000.00")
         private BigDecimal profit;
 
-        @Schema(description = "费用", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "费用", requiredMode = Schema.RequiredMode.REQUIRED, example = "1500.00")
         private BigDecimal expense;
 
-        @Schema(description = "其他", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "其他", requiredMode = Schema.RequiredMode.REQUIRED, example = "-500.00")
         private BigDecimal other;
 
     }

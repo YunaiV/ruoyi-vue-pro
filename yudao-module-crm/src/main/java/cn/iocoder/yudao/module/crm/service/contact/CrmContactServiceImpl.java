@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.crm.service.contact;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.contact.vo.CrmContactBusinessReqVO;
@@ -21,6 +22,7 @@ import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -124,7 +126,8 @@ public class CrmContactServiceImpl implements CrmContactService {
      *
      * @param saveReqVO 新增/修改请求 VO
      */
-    private void validateRelationDataExists(CrmContactSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateRelationDataExists(CrmContactSaveReqVO saveReqVO) {
         // 1. 校验客户
         if (saveReqVO.getCustomerId() != null && customerService.getCustomer(saveReqVO.getCustomerId()) == null) {
             customerService.validateCustomer(saveReqVO.getCustomerId());
@@ -174,7 +177,8 @@ public class CrmContactServiceImpl implements CrmContactService {
      * @param id 联系人编号
      * @return 联系人
      */
-    private CrmContactDO validateContactExists(Long id) {
+    @VisibleForTesting
+    CrmContactDO validateContactExists(Long id) {
         CrmContactDO contact = contactMapper.selectById(id);
         if (contact == null) {
             throw exception(CONTACT_NOT_EXISTS);
@@ -217,7 +221,7 @@ public class CrmContactServiceImpl implements CrmContactService {
 
         // 2. 记录操作日志
         for (CrmContactDO contact : contacts) {
-            receiveContactLog(contact, ownerUserId);
+            getSelf().receiveContactLog(contact, ownerUserId);
         }
     }
 
@@ -322,6 +326,15 @@ public class CrmContactServiceImpl implements CrmContactService {
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CUSTOMER, bizId = "#customerId", level = CrmPermissionLevelEnum.READ)
     public List<CrmContactDO> getContactListByCustomerId(Long customerId) {
         return contactMapper.selectListByCustomerId(customerId);
+    }
+
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
+    private CrmContactServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
     }
 
 }

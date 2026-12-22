@@ -185,8 +185,6 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals(1, handler.getTimeoutSeconds(node("{\"method\":\"GET\",\"timeoutSeconds\":0}")));
     }
 
-    // ========== 本地受控服务 ==========
-
     private void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         hits.computeIfAbsent(path, key -> new AtomicInteger()).incrementAndGet();

@@ -78,6 +78,7 @@ import java.util.stream.Stream;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -135,8 +136,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
             runtimeService.destroy();
         }
     }
-
-    // ========== 创建 ==========
 
     @Test
     public void testCreateMcpMy_http() {
@@ -256,7 +255,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         return Stream.of(Collections.emptyMap());
     }
 
-    // ========== STDIO：平台开关 + ai:mcp:stdio 权限（服务端校验） ==========
+    // STDIO：平台开关 + ai:mcp:stdio 权限（服务端校验）
 
     @Test
     public void testCreateMcpMy_stdioDisabled() {
@@ -340,8 +339,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertEquals(BAD_REQUEST.getCode(), exception.getCode());
         assertEquals(mcp.getName(), mcpMapper.selectById(mcp.getId()).getName());
     }
-
-    // ========== 更新 ==========
 
     @Test
     public void testUpdateMcpMy_notOwner() {
@@ -562,8 +559,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertFalse(JsonUtils.parseMap(dbMcp.getConfig()).containsKey("headers"));
     }
 
-    // ========== 删除 ==========
-
     @Test
     public void testDeleteMcpMy_notOwner() {
         AiMcpDO mcp = insertMcp(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
@@ -589,8 +584,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertNull(mcpMapper.selectById(mcp.getId()));
         assertNoFailure(mcp.getId());
     }
-
-    // ========== 公开、可用性 ==========
 
     @Test
     public void testUpdateMcpPublicStatus() {
@@ -673,8 +666,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertTrue(mcpService.getUsableMcpList(null, OWNER_ID).isEmpty());
     }
 
-    // ========== 测试连接 ==========
-
     @Test
     public void testTestMcpConnect() {
         // 新增：按连接配置测试，不创建记录
@@ -712,8 +703,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         verify(mcpService, never()).testConnect(any());
     }
 
-    // ========== 远程地址防护 ==========
-
     @Test
     public void testCreateMcpMy_intranetAllowed() {
         // MCP 由有权限的用户登记，内网、本机地址正常保存
@@ -731,8 +720,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
                     MCP_URL_NOT_ALLOWED, url.startsWith("ftp") ? "只支持 http / https" : "地址不允许携带用户名、密码，请改用请求头");
         }
     }
-
-    // ========== 调用前复查 ==========
 
     @Test
     public void testValidateToolCallable_success() {
@@ -788,8 +775,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
                 ServiceException.class, executable);
         assertEquals(MCP_TOOL_NOT_CALLABLE.getCode(), ex.getCode());
     }
-
-    // ========== 运行时：配置解析、传输构建 ==========
 
     @Test
     public void testParseConfig_argsArray() {
@@ -913,7 +898,8 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = new AiMcpDO().setId(1L).setTransport("http").setUrl("https://host.com/mcp")
                 .setHeaders(ImmutableMap.of("Authorization", "${spring.datasource.password}"));
 
-        assertThrows(ServiceException.class, () -> ReflectionTestUtils.invokeMethod(createRuntimeService(), "buildTransport", mcp));
+        assertServiceExceptionCode(() -> ReflectionTestUtils.invokeMethod(createRuntimeService(), "buildTransport", mcp),
+                MCP_PLACEHOLDER_NOT_ALLOWED);
     }
 
     @Test
@@ -997,13 +983,12 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         reversedHeaders.put("B", "2");
         reversedHeaders.put("A", "1");
 
-        // 断言：不同配置得到不同的 key
+        // 调用，并断言：不同配置得到不同的 key
         assertNotEquals(buildCacheKey(buildMcp().setUrl("Aa")), buildCacheKey(buildMcp().setUrl("BB")));
-        // 断言：相同配置得到相同的 key，与请求头的插入顺序无关
+
+        // 调用，并断言：相同配置得到相同的 key，与请求头的插入顺序无关
         assertEquals(buildCacheKey(buildMcp().setHeaders(headers)), buildCacheKey(buildMcp().setHeaders(reversedHeaders)));
     }
-
-    // ========== 运行时：客户端并发 ==========
 
     @Test
     public void testGetOrCreateClient_differentMcpConnectsIndependently() throws Exception {
@@ -1143,8 +1128,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
             assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
         }
     }
-
-    // ========== 运行时：故障恢复 ==========
 
     @Test
     public void testListTools_initializeFailureCanRetry() {
@@ -1505,7 +1488,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         }, failedClient, readyClient, failedClient);
     }
 
-    // ========== 运行时：Streamable HTTP、STDIO 集成 ==========
+    // 运行时：Streamable HTTP、STDIO 集成
 
     @Test
     @Timeout(15)
@@ -1611,14 +1594,12 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         createRuntimeService();
         AiMcpDO mcp = buildStdioMcp(tempDir);
 
-        assertThrows(ServiceException.class, () -> runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of()));
+        assertServiceException(() -> runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of()), MCP_STDIO_DISABLED);
         AiMcpConnectRespVO result = runtimeService.testConnect(mcp);
         assertFalse(result.getConnectable());
         assertTrue(runtimeService.getMcpToolList(mcp).isEmpty());
         assertTrue(hasFailure(runtimeService, mcp.getId()));
     }
-
-    // ========== 测试数据 ==========
 
     private AiMcpDO insertMcp(Long userId, boolean publicStatus, Integer status) {
         AiMcpDO mcp = new AiMcpDO().setName("MCP-" + System.nanoTime()).setTransport("http")
@@ -1766,8 +1747,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
                 "args", ImmutableList.of(source.toString()), "env", ImmutableMap.of("PROBE_ENV", "hello")));
         return new AiMcpDO().setId(1L).setName("stdio-probe").setTransport("stdio").setConfig(config);
     }
-
-    // ========== 运行时辅助 ==========
 
     /**
      * 创建运行时用例的服务，注入独立的 {@link #runtimeProperties}；在 {@link #tearDown()} 中释放

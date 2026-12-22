@@ -24,7 +24,7 @@ public class AjDataSetTestReqVO {
     @Size(max = 50, message = "数据源编码长度不能超过 50")
     private String sourceCode;
 
-    @Schema(description = "查询内容：sql 类型为查询 SQL；http 类型为请求信息 JSON")
+    @Schema(description = "查询内容：sql 类型为查询 SQL；http 类型为请求信息 JSON", example = "select id, nickname from system_users")
     @Size(max = AjDataSetSaveReqVO.QUERY_MAX_LENGTH, message = "查询内容长度不能超过 " + AjDataSetSaveReqVO.QUERY_MAX_LENGTH)
     private String query;
 

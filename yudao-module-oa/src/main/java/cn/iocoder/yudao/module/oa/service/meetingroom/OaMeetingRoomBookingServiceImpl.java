@@ -12,17 +12,23 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
-import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.*;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingScheduleReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.OaMeetingRoomBookingDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.OaMeetingRoomDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.meetingroom.OaMeetingRoomBookingMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
-import cn.iocoder.yudao.module.oa.enums.meetingroom.*;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomBookingScopeEnum;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomReminderTypeEnum;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomStatusEnum;
 import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomUseStatusEnum;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -30,7 +36,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -54,13 +66,14 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
     private OaMeetingRoomBookingMapper meetingRoomBookingMapper;
 
     @Resource
+    private OaNoRedisDAO noRedisDAO;
+
+    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private OaMeetingRoomService meetingRoomService;
 
     @Resource
     private AdminUserApi adminUserApi;
-    @Resource
-    private OaNoRedisDAO noRedisDAO;
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
     @Resource
@@ -294,7 +307,7 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
             try {
                 count += getSelf().sendMeetingRoomBookingReminder(booking.getId(), remindTime) ? 1 : 0;
             } catch (Exception ex) {
-                log.error("[sendMeetingRoomBookingReminders][会议 ({}) 提醒失败]", booking.getId(), ex);
+                log.error("[sendMeetingRoomBookingReminders][会议({}) 提醒失败]", booking.getId(), ex);
             }
         }
         return count;
@@ -368,7 +381,8 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
      * @param id 预定编号
      * @return 预定
      */
-    private OaMeetingRoomBookingDO validateBookingExists(Long id) {
+    @VisibleForTesting
+    OaMeetingRoomBookingDO validateBookingExists(Long id) {
         OaMeetingRoomBookingDO booking = meetingRoomBookingMapper.selectById(id);
         if (booking == null) {
             throw exception(MEETING_ROOM_BOOKING_NOT_EXISTS);
@@ -381,7 +395,8 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
      *
      * @param reqVO 预定信息
      */
-    private void validateMeetingRoomBooking(OaMeetingRoomBookingSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateMeetingRoomBooking(OaMeetingRoomBookingSaveReqVO reqVO) {
         // 1. 校验房间存在
         meetingRoomService.validateMeetingRoomExists(reqVO.getRoomId());
         // 2. 校验时间先后顺序
@@ -399,7 +414,8 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
      * @param startTime 开始时间
      * @param endTime 结束时间
      */
-    private void validateMeetingTime(LocalDateTime startTime, LocalDateTime endTime) {
+    @VisibleForTesting
+    void validateMeetingTime(LocalDateTime startTime, LocalDateTime endTime) {
         if (!startTime.isBefore(endTime)) {
             throw exception(MEETING_ROOM_BOOKING_TIME_INVALID);
         }
@@ -411,7 +427,8 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
      * @param booking 预定
      * @param userId 用户编号
      */
-    private void validateBookingOwner(OaMeetingRoomBookingDO booking, Long userId) {
+    @VisibleForTesting
+    void validateBookingOwner(OaMeetingRoomBookingDO booking, Long userId) {
         if (ObjUtil.notEqual(booking.getCreator(), userId.toString())) {
             throw exception(MEETING_ROOM_BOOKING_NOT_OWNER);
         }
@@ -422,7 +439,8 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
      *
      * @param booking 预定
      */
-    private void validateBookingDraft(OaMeetingRoomBookingDO booking) {
+    @VisibleForTesting
+    void validateBookingDraft(OaMeetingRoomBookingDO booking) {
         if (ObjUtil.notEqual(booking.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus())) {
             throw exception(MEETING_ROOM_BOOKING_STATUS_INVALID);
         }
@@ -435,7 +453,8 @@ public class OaMeetingRoomBookingServiceImpl implements OaMeetingRoomBookingServ
      * @param userId 用户编号
      * @return 预定
      */
-    private OaMeetingRoomBookingDO validateBookingOperator(Long id, Long userId) {
+    @VisibleForTesting
+    OaMeetingRoomBookingDO validateBookingOperator(Long id, Long userId) {
         OaMeetingRoomBookingDO booking = validateBookingExists(id);
         if (ObjUtil.notEqual(booking.getCreator(), userId.toString()) && ObjUtil.notEqual(booking.getModeratorUserId(), userId)) {
             throw exception(MEETING_ROOM_BOOKING_NOT_OWNER);

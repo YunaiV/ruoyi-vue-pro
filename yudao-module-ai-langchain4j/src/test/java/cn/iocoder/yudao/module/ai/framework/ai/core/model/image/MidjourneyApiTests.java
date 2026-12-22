@@ -20,7 +20,7 @@ public class MidjourneyApiTests {
             null);
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Midjourney 中转地址与密钥，会真实提交绘图任务，手动执行")
     public void testImagine() {
         // 准备参数
         MidjourneyApi.ImagineRequest request = new MidjourneyApi.ImagineRequest(null,
@@ -34,7 +34,7 @@ public class MidjourneyApiTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Midjourney 中转地址与密钥，以及真实的任务编号和操作编号，手动执行")
     public void testAction() {
         // 准备参数
         MidjourneyApi.ActionRequest request = new MidjourneyApi.ActionRequest("1720277033455953",
@@ -47,7 +47,7 @@ public class MidjourneyApiTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Midjourney 中转地址与密钥，以及真实的任务编号，手动执行")
     public void testGetTaskList() {
         // 准备参数：该参数可以通过 MidjourneyApi.SubmitResponse 的 result 获取
 //        String taskId = "1720277033455953";

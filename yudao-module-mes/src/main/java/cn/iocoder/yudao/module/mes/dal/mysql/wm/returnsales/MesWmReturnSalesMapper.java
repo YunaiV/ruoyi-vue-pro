@@ -27,8 +27,7 @@ public interface MesWmReturnSalesMapper extends BaseMapperX<MesWmReturnSalesDO> 
     }
 
     default MesWmReturnSalesDO selectByCode(String code) {
-        return selectOne(new LambdaQueryWrapperX<MesWmReturnSalesDO>()
-                .eq(MesWmReturnSalesDO::getCode, code));
+        return selectOne(MesWmReturnSalesDO::getCode, code);
     }
 
 }

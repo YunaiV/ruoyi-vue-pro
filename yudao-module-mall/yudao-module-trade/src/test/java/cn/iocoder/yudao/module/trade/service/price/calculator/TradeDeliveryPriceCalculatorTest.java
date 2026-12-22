@@ -104,8 +104,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
                         .setCharge(chargeBO).setFree(freeBO));
     }
 
-    // ========== 配送方式校验 ==========
-
     @Test
     @DisplayName("配送方式为空：直接返回，不计算运费")
     public void testCalculate_deliveryTypeNull() {
@@ -114,7 +112,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：未计算运费
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(0);
     }
@@ -125,12 +122,10 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
         // 准备参数：商品 deliveryTypes 不包含 EXPRESS
         resultBO.getItems().forEach(item -> item.setDeliveryTypes(singletonList(DeliveryTypeEnum.PICK_UP.getType())));
 
-        // 调用并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> calculator.calculate(reqBO, resultBO),
                 PRICE_CALCULATE_DELIVERY_PRICE_TYPE_ILLEGAL);
     }
-
-    // ========== 自提模式 ==========
 
     @Test
     @DisplayName("自提：未选择门店时直接返回")
@@ -140,7 +135,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：未计算运费
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(0);
     }
@@ -153,7 +147,7 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
         // mock：门店不存在
         when(deliveryPickUpStoreService.getDeliveryPickUpStore(eq(99L))).thenReturn(null);
 
-        // 调用并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> calculator.calculate(reqBO, resultBO),
                 PICK_UP_STORE_NOT_EXISTS);
     }
@@ -167,7 +161,7 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
         when(deliveryPickUpStoreService.getDeliveryPickUpStore(eq(99L))).thenReturn(
                 new DeliveryPickUpStoreDO().setStatus(CommonStatusEnum.DISABLE.getStatus()));
 
-        // 调用并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> calculator.calculate(reqBO, resultBO),
                 PICK_UP_STORE_NOT_EXISTS);
     }
@@ -183,12 +177,9 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：未计算运费
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(0);
     }
-
-    // ========== 快递模式 ==========
 
     @Test
     @DisplayName("快递：收件地址为空时直接返回")
@@ -198,7 +189,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：未计算运费
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(0);
     }
@@ -213,7 +203,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言
         TradePriceCalculateRespBO.Price price = resultBO.getPrice();
         assertThat(price)
@@ -241,7 +230,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：未计算运费
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(0);
     }
@@ -271,7 +259,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言
         TradePriceCalculateRespBO.Price price = resultBO.getPrice();
         assertThat(price)
@@ -305,7 +292,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言
         TradePriceCalculateRespBO.Price price = resultBO.getPrice();
         assertThat(price)
@@ -334,7 +320,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：包邮，运费 = 0
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(0);
     }
@@ -350,7 +335,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：仍按运费模板计算 = 3000
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(3000);
     }
@@ -366,7 +350,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言：包邮，运费 = 0
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(0);
     }
@@ -386,7 +369,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(23000);
     }
@@ -405,7 +387,6 @@ public class TradeDeliveryPriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         calculator.calculate(reqBO, resultBO);
-
         // 断言
         assertThat(resultBO.getPrice().getDeliveryPrice()).isEqualTo(23000);
     }

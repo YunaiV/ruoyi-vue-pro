@@ -92,7 +92,7 @@ public class HrmSalaryOptionController {
     @Operation(summary = "获得薪资项精简列表", description = "只包含已启用的薪资项")
     @Parameter(name = "adjustable", description = "是否可调薪", example = "true")
     @PreAuthorize("@ss.hasPermission('hrm:salary:option:query')")
-    public CommonResult<List<HrmSalaryOptionRespVO>> getSalaryOptionSimpleList(
+    public CommonResult<List<HrmSalaryOptionRespVO>> getSimpleSalaryOptionList(
             @RequestParam(value = "adjustable", required = false) Boolean adjustable) {
         List<HrmSalaryOptionDO> list = salaryOptionService.getSalaryOptionList(adjustable);
         return success(convertList(list, option -> new HrmSalaryOptionRespVO()

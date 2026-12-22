@@ -68,8 +68,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         return reqVO;
     }
 
-    // ========== 发送测试 ==========
-
     @Test
     public void testSendMessage_success() {
         // 准备
@@ -84,7 +82,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImPrivateMessageDO result = privateMessageService.sendPrivateMessage(1L, reqVO);
-
         // 断言
         assertNotNull(result);
         assertEquals(1L, result.getSenderId());
@@ -117,7 +114,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImPrivateMessageDO result = privateMessageService.sendPrivateMessage(1L, reqVO);
-
         // 断言：返回已存在的消息
         assertEquals(100L, result.getId());
         // 验证不会重复插入
@@ -139,8 +135,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(FRIEND_NOT_FRIEND.getCode(), exception.getCode());
     }
 
-    // ========== pull 测试 ==========
-
     @Test
     public void testPullMessages_success() {
         // 准备
@@ -153,7 +147,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<ImPrivateMessageDO> result = privateMessageService.pullPrivateMessageList(1L, 0L, 100);
-
         // 断言
         assertEquals(2, result.size());
     }
@@ -165,8 +158,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
                 () -> privateMessageService.pullPrivateMessageList(1L, 0L, 1001));
         assertEquals(MESSAGE_PULL_SIZE_EXCEEDED.getCode(), exception.getCode());
     }
-
-    // ========== 已读测试 ==========
 
     @Test
     public void testReadMessages_success() {
@@ -208,8 +199,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
                 (ImMessageReceiptNotification) payloadCaptor.getAllValues().get(1);
         assertEquals(5L, receiptPayload.getId(), "RECEIPT id 应为前端上报的 messageId");
     }
-
-    // ========== 撤回测试 ==========
 
     @Test
     public void testRecallMessage_success() {
@@ -255,6 +244,7 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> privateMessageService.recallPrivateMessage(1L, 10L));
+        // 断言
         assertEquals(MESSAGE_RECALL_DENIED.getCode(), exception.getCode());
     }
 
@@ -270,6 +260,7 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> privateMessageService.recallPrivateMessage(1L, 10L));
+        // 断言
         assertEquals(MESSAGE_ALREADY_RECALLED.getCode(), exception.getCode());
     }
 
@@ -281,6 +272,7 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> privateMessageService.recallPrivateMessage(1L, 10L));
+        // 断言
         assertEquals(MESSAGE_NOT_EXISTS.getCode(), exception.getCode());
     }
 
@@ -296,6 +288,7 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> privateMessageService.recallPrivateMessage(1L, 10L));
+        // 断言
         assertEquals(MESSAGE_RECALL_TIMEOUT.getCode(), exception.getCode());
         // 断言：不更新原消息、不插入撤回事件
         verify(privateMessageMapper, never()).updateById(any(ImPrivateMessageDO.class));
@@ -311,9 +304,10 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         doThrow(new ServiceException(MESSAGE_SENSITIVE_WORD_BLOCKED))
                 .when(sensitiveWordService).validateText(reqVO.getContent());
 
-        // 调用并断言
+        // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> privateMessageService.sendPrivateMessage(1L, reqVO));
+        // 断言
         assertEquals(MESSAGE_SENSITIVE_WORD_BLOCKED.getCode(), exception.getCode());
         // 断言：不入库、不推送
         verify(privateMessageMapper, never()).insert(any(ImPrivateMessageDO.class));
@@ -328,6 +322,7 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> privateMessageService.readPrivateMessages(1L, 2L, 5L));
+        // 断言
         assertEquals(MESSAGE_PRIVATE_READ_DISABLED.getCode(), exception.getCode());
         // 断言：不更新消息状态、不推送
         verify(privateMessageMapper, never()).updateListBySenderIdAndReceiverIdAndIdLeAndReceiptStatus(
@@ -343,12 +338,9 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         privateMessageService.readPrivateMessages(1L, 2L, 5L);
-
         // 断言：读位置没前进，不推送 READ / RECEIPT
         verify(imWebSocketService, never()).sendNotificationAsync(anyLong(), anyInt(), anyInt(), any());
     }
-
-    // ========== getMaxReadMessageId 测试 ==========
 
     @Test
     public void testGetMaxReadMessageId_hit() {
@@ -358,7 +350,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         Long result = privateMessageService.getMaxReadMessageId(1L, 2L);
-
         // 断言
         assertEquals(10L, result);
     }
@@ -371,7 +362,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         Long result = privateMessageService.getMaxReadMessageId(1L, 2L);
-
         // 断言：原样返回 null，前端按 falsy 跳过
         assertNull(result);
     }
@@ -387,8 +377,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(MESSAGE_PRIVATE_READ_DISABLED.getCode(), exception.getCode());
     }
 
-    // ========== DTO 私聊消息 ==========
-
     @Test
     public void testSendPrivateMessage_dto_persistsAndSerializesPojoContent() {
         // 准备：persistent=true 类型 + POJO content
@@ -396,8 +384,8 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
                 .setReceiverId(2L).setType(ImContentTypeEnum.RECALL.getType())
                 .setContent(new RecallMessage().setMessageId(50L));
 
+        // 调用
         privateMessageService.sendPrivateMessage(1L, dto);
-
         // 断言：入库 + 系统字段兜底 + content 序列化为 JSON
         ArgumentCaptor<ImPrivateMessageDO> captor = ArgumentCaptor.forClass(ImPrivateMessageDO.class);
         verify(privateMessageMapper).insert(captor.capture());
@@ -427,8 +415,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
         verify(imWebSocketService, never()).sendNotificationAsync(eq(2L), anyInt(), anyInt(), any());
     }
 
-    // ========== getPrivateMessageList ==========
-
     @Test
     public void testGetPrivateMessageList_delegatesToMapper() {
         // 准备
@@ -444,7 +430,6 @@ public class ImPrivateMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<ImPrivateMessageDO> result = privateMessageService.getPrivateMessageList(1L, reqVO);
-
         // 断言：透传到 mapper，参数一致
         assertEquals(2, result.size());
         verify(privateMessageMapper).selectHistoryList(1L, 2L, 100L, 20);

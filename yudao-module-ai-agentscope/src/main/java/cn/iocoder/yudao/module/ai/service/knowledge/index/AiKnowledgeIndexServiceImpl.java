@@ -138,10 +138,6 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
     @Resource
-    private AiKnowledgeParseCache knowledgeParseCache;
-    @Resource
-    private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
-    @Resource
     private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
     private AiKnowledgeDocumentImageService knowledgeDocumentImageService;
@@ -150,12 +146,15 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     private AiKnowledgeDocumentService knowledgeDocumentService;
     @Resource
     private AiModelService modelService;
+
+    @Resource
+    private AiKnowledgeParseCache knowledgeParseCache;
+    @Resource
+    private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
     @Resource
     private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
-
     @Resource
     private AiTokenCountEstimator tokenCountEstimator;
-
     @Resource
     private YudaoAiProperties aiProperties;
 
@@ -183,7 +182,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         try {
             checkDocling();
         } catch (Exception ex) {
-            log.warn("[refreshDoclingStatus][刷新 Docling 状态失败: {}]", ex.getMessage());
+            log.warn("[refreshDoclingStatus][刷新 Docling 状态失败({})]", ex.getMessage());
         }
     }
 
@@ -488,7 +487,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         if (isKeywordRequired(knowledge)) {
             knowledgeKeywordIndexer.rebuild(knowledgeId);
         }
-        log.info("[reindexKnowledgeChunkByKnowledgeId][知识库({}) 重新索引完成，共处理 {} 个分段]", knowledgeId, enabled.size());
+        log.info("[reindexKnowledgeChunkByKnowledgeId][知识库({}) 重新索引完成，共处理分段数({})]", knowledgeId, enabled.size());
     }
 
     @Override
@@ -673,7 +672,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         try {
             text = AiKnowledgeBuiltinParser.readText(bytes);
         } catch (Exception ex) {
-            log.error("[parseByBuiltin][fileName({}) 读取失败: {}]", fileName, ex.getClass().getSimpleName());
+            log.error("[parseByBuiltin][fileName({}) 读取失败，异常类型({})]", fileName, ex.getClass().getSimpleName());
             throw exception(KNOWLEDGE_DOCUMENT_FILE_READ_FAIL);
         }
         if (StrUtil.isBlank(text)) {

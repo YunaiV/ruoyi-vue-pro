@@ -47,7 +47,7 @@ public class IotRocketMQMessageBusConfirmTest {
         result.setSendStatus(SendStatus.FLUSH_DISK_TIMEOUT);
         when(rocketMQTemplate.syncSend(anyString(), (Object) any())).thenReturn(result);
 
-        // 调用，并断言：按未确认抛出
+        // 调用，并断言异常：按未确认抛出
         assertThrows(IllegalStateException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
     }
 
@@ -57,7 +57,7 @@ public class IotRocketMQMessageBusConfirmTest {
         when(rocketMQTemplate.syncSend(anyString(), (Object) any())).thenThrow(new MessagingException("syncSend failed",
                 new MQClientException(ResponseCode.MESSAGE_ILLEGAL, "the message body size over max value")));
 
-        // 调用，并断言：永久拒绝
+        // 调用，并断言异常：永久拒绝
         assertThrows(IotMessageRejectedException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
     }
 
@@ -67,7 +67,7 @@ public class IotRocketMQMessageBusConfirmTest {
         when(rocketMQTemplate.syncSend(anyString(), (Object) any())).thenThrow(new MessagingException("syncSend failed",
                 new MQBrokerException(ResponseCode.MESSAGE_ILLEGAL, "the message body size over max value", "127.0.0.1:10911")));
 
-        // 调用，并断言：永久拒绝
+        // 调用，并断言异常：永久拒绝
         assertThrows(IotMessageRejectedException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
     }
 
@@ -77,8 +77,9 @@ public class IotRocketMQMessageBusConfirmTest {
         when(rocketMQTemplate.syncSend(anyString(), (Object) any())).thenThrow(new MessagingException("syncSend failed",
                 new MQBrokerException(ResponseCode.SYSTEM_BUSY, "broker busy", "127.0.0.1:10911")));
 
-        // 调用，并断言：按未确认抛出，不是永久拒绝
+        // 调用，并断言异常：按未确认抛出，不是永久拒绝
         MessagingException ex = assertThrows(MessagingException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
+        // 断言
         assertInstanceOf(MQBrokerException.class, ex.getCause());
     }
 
@@ -88,8 +89,9 @@ public class IotRocketMQMessageBusConfirmTest {
         when(rocketMQTemplate.syncSend(anyString(), (Object) any())).thenThrow(new MessagingException("syncSend failed",
                 new MQClientException(ResponseCode.TOPIC_NOT_EXIST, "No route info of this topic")));
 
-        // 调用，并断言：按未确认抛出，不是永久拒绝
+        // 调用，并断言异常：按未确认抛出，不是永久拒绝
         MessagingException ex = assertThrows(MessagingException.class, () -> messageBus.postConfirmed(TOPIC, "message"));
+        // 断言
         assertInstanceOf(MQClientException.class, ex.getCause());
     }
 

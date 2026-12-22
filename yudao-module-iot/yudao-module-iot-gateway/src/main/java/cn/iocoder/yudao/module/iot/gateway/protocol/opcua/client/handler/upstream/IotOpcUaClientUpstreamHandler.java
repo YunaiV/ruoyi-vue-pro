@@ -59,7 +59,7 @@ public class IotOpcUaClientUpstreamHandler {
                 messageService.sendDeviceMessage(message, config.getProductKey(), config.getDeviceName(),
                         serverId, IotProtocolTypeEnum.OPC_UA_CLIENT);
             } catch (Exception e) {
-                log.error("[handlePropertyPost][上报属性失败, deviceId={}, identifiers={}]",
+                log.error("[handlePropertyPost][上报属性失败, deviceId({}), identifiers({})]",
                         config.getDeviceId(), params.keySet(), e);
             }
         }
@@ -82,7 +82,7 @@ public class IotOpcUaClientUpstreamHandler {
         StatusCode status = dataValue != null ? dataValue.getStatusCode() : null;
         if (status == null || !status.isGood()) {
             if (session.warnOnce("status:" + deviceId + ":" + identifier + ":" + status)) {
-                log.warn("[collectValue][设备 {} 属性 {} 的状态不是 Good（{}），跳过]", deviceId, identifier, status);
+                log.warn("[collectValue][设备({}) 属性({}) 的状态({}) 不是 Good，跳过]", deviceId, identifier, status);
             }
             return;
         }
@@ -91,7 +91,7 @@ public class IotOpcUaClientUpstreamHandler {
         Object value = IotOpcUaValueConverter.convert(raw);
         if (value == null) {
             if (session.warnOnce("type:" + deviceId + ":" + identifier)) {
-                log.warn("[collectValue][设备 {} 属性 {} 的值类型不支持（{}），跳过]", deviceId, identifier,
+                log.warn("[collectValue][设备({}) 属性({}) 的值类型({}) 不支持，跳过]", deviceId, identifier,
                         raw != null ? raw.getClass().getSimpleName() : "null");
             }
             return;
@@ -113,7 +113,7 @@ public class IotOpcUaClientUpstreamHandler {
         for (Map.Entry<String, Object> entry : properties.entrySet()) {
             int entryBytes = calculateEntryBytes(entry.getKey(), entry.getValue());
             if (entryBytes + 2 > maxMessageBytes) {
-                log.warn("[splitProperties][属性 {} 的 JSON 为 {} 字节，超过单条消息上限 {}，丢弃]",
+                log.warn("[splitProperties][属性({}) 的 JSON 字节数({}) 超过单条消息上限({})，丢弃]",
                         entry.getKey(), entryBytes, maxMessageBytes);
                 continue;
             }

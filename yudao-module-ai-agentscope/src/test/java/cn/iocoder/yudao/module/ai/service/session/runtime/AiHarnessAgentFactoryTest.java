@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.session.runtime;
 
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
@@ -80,7 +81,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用
         Msg reply = call(spec, "本次提问");
-
         // 断言：只请求一次模型，系统指令原样（没有框架的约定材料），历史在本次提问之前
         assertEquals("完成", AiChatUtils.getText(reply));
         assertEquals(1, model.requests.size());
@@ -111,7 +111,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用
         call(spec, "本次提问");
-
         // 断言：最后一次模型请求之前，记下本次回复已执行完的两批工具，按原顺序；预置的历史（续接时含之前暂停回放的批次）与本次提问不计入
         List<AiSessionMessageDO.ResponsesItem> items = context.getCompletedResponsesItems().get();
         List<String> types = new ArrayList<>();
@@ -191,7 +190,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用：含一次原生工具调用
         call(spec, "开始");
-
         // 断言：宿主上没有新增框架的状态、日志、技能缓存等文件
         assertEquals(tmpBefore, listFrameworkEntries(new File(System.getProperty("java.io.tmpdir"))));
         assertEquals(homeModified, home.exists() ? home.lastModified() : -1);
@@ -208,7 +206,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用
         call(spec, "开始");
-
         // 断言：请求里只有平台工具与 todo_write
         assertEquals(new HashSet<>(Arrays.asList("echo", "todo_write")), new HashSet<>(model.toolNames.get(0)));
         // 断言：原生工具经记录器登记分块，名称、标题、清单与切换前一致
@@ -242,7 +239,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用
         call(spec, "开始");
-
         // 断言：平台预算拒绝，分块记为失败且不带清单；原因作为工具结果返回给模型
         List<AiSessionMessageDO.ToolCall> toolCalls = getToolCalls(buffer);
         assertEquals(1, toolCalls.size());
@@ -262,7 +258,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用
         call(spec, "开始");
-
         // 断言：没有执行、没有登记分块；模型收到拒绝结果
         assertTrue(getToolCalls(buffer).isEmpty());
         assertEquals(1, model.toolResults.size());
@@ -282,7 +277,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用
         call(spec, "开始");
-
         // 断言：第二次（原生工具）超出上限，不执行，登记失败
         List<AiSessionMessageDO.ToolCall> toolCalls = getToolCalls(buffer);
         assertEquals(2, toolCalls.size());
@@ -311,7 +305,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用
         call(spec, "北京天气");
-
         // 断言：首次请求不含延迟加载的工具，检索之后可见
         assertEquals(3, model.toolNames.size());
         assertEquals(new HashSet<>(Arrays.asList("echo", "tool_search")), new HashSet<>(model.toolNames.get(0)));
@@ -345,7 +338,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用：模型尝试加载框架技能
         call(spec, "开始", workspace);
-
         // 断言：系统指令原样，没有框架的技能清单
         assertEquals(SYSTEM_PROMPT, AiChatUtils.getText(model.requests.get(0).get(0)));
         for (List<Msg> request : model.requests) {
@@ -374,7 +366,6 @@ public class AiHarnessAgentFactoryTest {
 
         // 调用：使用默认工作区
         call(spec, "开始");
-
         // 断言：发给模型的工具定义只有平台工具与登记的原生工具，没有框架的技能加载等未授权工具
         assertEquals(new HashSet<>(Arrays.asList("echo", "todo_write")), new HashSet<>(model.toolNames.get(0)));
         // 断言：工作区仍为空，不存放会话与业务文件
@@ -382,8 +373,6 @@ public class AiHarnessAgentFactoryTest {
             assertEquals(0, files.count());
         }
     }
-
-    // ========== 测试数据 ==========
 
     private static Msg call(AiHarnessAgentFactory.Spec spec, String input) {
         return call(spec, input, null);
@@ -485,7 +474,7 @@ public class AiHarnessAgentFactoryTest {
 
     private static ToolUseBlock toolUse(String id, String name, Map<String, Object> input) {
         return ToolUseBlock.builder().id(id).name(name).input(input)
-                .content(cn.iocoder.yudao.framework.common.util.json.JsonUtils.toJsonString(input)).build();
+                .content(JsonUtils.toJsonString(input)).build();
     }
 
     /**

@@ -320,8 +320,8 @@ public class SmsTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateSmsTemplateCodeDuplicate_success() {
-        // 调用，成功
-        smsTemplateService.validateSmsTemplateCodeDuplicate(randomLongId(), randomString());
+        // 调用，并断言
+        assertDoesNotThrow(() -> smsTemplateService.validateSmsTemplateCodeDuplicate(randomLongId(), randomString()));
     }
 
     @Test
@@ -348,8 +348,6 @@ public class SmsTemplateServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> smsTemplateService.validateSmsTemplateCodeDuplicate(id, code),
                 SMS_TEMPLATE_CODE_DUPLICATE, code);
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static SmsTemplateDO randomSmsTemplateDO(Consumer<SmsTemplateDO>... consumers) {

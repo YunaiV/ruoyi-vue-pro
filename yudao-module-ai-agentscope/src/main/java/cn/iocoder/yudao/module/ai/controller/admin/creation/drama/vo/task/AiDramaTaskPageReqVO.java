@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaTaskTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -15,11 +16,12 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class AiDramaTaskPageReqVO extends PageParam {
 
-    @Schema(description = "任务类型", example = "4")
+    @Schema(description = "任务类型，参见 AiDramaTaskTypeEnum 枚举", example = "4")
     @InEnum(AiDramaTaskTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "状态", example = "50")
+    @Schema(description = "状态，参见 AiDramaStatusEnum 枚举", example = "50")
+    @InEnum(AiDramaStatusEnum.class)
     private Integer status;
 
     @Schema(description = "用户编号", example = "1")

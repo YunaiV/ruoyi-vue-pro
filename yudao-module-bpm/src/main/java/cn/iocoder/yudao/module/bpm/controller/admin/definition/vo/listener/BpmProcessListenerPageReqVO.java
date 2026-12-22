@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.listener;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmProcessListenerTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -14,6 +15,7 @@ public class BpmProcessListenerPageReqVO extends PageParam {
     private String name;
 
     @Schema(description = "监听器类型，参见 BpmProcessListenerTypeEnum 枚举", example = "execution")
+    @InEnum(BpmProcessListenerTypeEnum.class)
     private String type;
 
     @Schema(description = "监听事件", example = "start")

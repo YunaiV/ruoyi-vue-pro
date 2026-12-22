@@ -113,7 +113,7 @@ public class SseHeartbeatScheduler implements SmartLifecycle {
         }
         // 2. 兜底扫描：长时间没有发送成功，视为僵尸连接
         if (now - connection.getLastActiveTime() > heartbeatIntervalMillis * ZOMBIE_HEARTBEAT_TIMES) {
-            log.warn("[heartbeat][连接({}) 超过 {} 个心跳周期未活跃，清理连接]", connection.getConnectionId(), ZOMBIE_HEARTBEAT_TIMES);
+            log.warn("[heartbeat][连接({}) 超过心跳周期数({}) 未活跃，清理连接]", connection.getConnectionId(), ZOMBIE_HEARTBEAT_TIMES);
             sessionManager.abort(connection, null);
             return;
         }

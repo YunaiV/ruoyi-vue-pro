@@ -385,8 +385,6 @@ public class AiSandboxSshWorkspaceTest {
         verify(windowsClient, times(2)).execute(anyString());
     }
 
-    // ==================== 远端模拟 ====================
-
     private static String bash(String command) throws Exception {
         Process process = new ProcessBuilder("/bin/bash", "-c", command).redirectErrorStream(true).start();
         String output = IoUtil.readUtf8(process.getInputStream());
@@ -475,8 +473,6 @@ public class AiSandboxSshWorkspaceTest {
         }
         return mode;
     }
-
-    // ==================== 本地文件 ====================
 
     private static void write(Path file, String content) throws IOException {
         Files.createDirectories(file.getParent());

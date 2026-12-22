@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.im.controller.admin.manager.group.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.im.enums.group.ImGroupAddSourceEnum;
+import cn.iocoder.yudao.module.im.enums.group.ImGroupRequestHandleResultEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,9 +26,11 @@ public class ImGroupRequestManagerPageReqVO extends PageParam {
     private Long inviterUserId;
 
     @Schema(description = "处理结果，参见 ImGroupRequestHandleResultEnum 枚举", example = "0")
+    @InEnum(ImGroupRequestHandleResultEnum.class)
     private Integer handleResult;
 
     @Schema(description = "加入来源，参见 ImGroupAddSourceEnum 枚举", example = "1")
+    @InEnum(ImGroupAddSourceEnum.class)
     private Integer addSource;
 
     @Schema(description = "创建时间", example = "[2026-04-01 00:00:00, 2026-04-30 23:59:59]")

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.service.model;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
@@ -45,6 +46,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -84,7 +86,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     public void before() {
         // 事务：单元测试中直接执行
         lenient().doAnswer(invocation -> {
-            invocation.<java.util.function.Consumer<TransactionStatus>>getArgument(0).accept(null);
+            invocation.<Consumer<TransactionStatus>>getArgument(0).accept(null);
             return null;
         }).when(transactionTemplate).executeWithoutResult(any());
     }
@@ -115,13 +117,14 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModelProvider_platformReasoningIncompatible() {
-        // mock 数据：OpenAI 供应商下的模型配置了 reasoning_effort
+        // mock 方法：OpenAI 供应商下的模型配置了 reasoning_effort
         mockProvider();
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(buildReasoningModel("gpt-5")));
 
         // 调用，并断言异常：阿里巴巴的思考参数只认 enable_thinking、thinking_budget
         ServiceException ex = assertThrows(ServiceException.class, () -> modelProviderService.updateModelProvider(
                 buildSaveReqVO(PROVIDER_ID).setPlatform(AiPlatformEnum.ALIBABA.getPlatform())));
+        // 断言
         assertEquals(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE.getCode(), ex.getCode());
         assertTrue(ex.getMessage().contains("gpt-5"), ex.getMessage());
         // 断言：供应商与模型都没有更新
@@ -131,7 +134,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModelProvider_platformReasoningCompatible() {
-        // mock 数据：思考参数在新平台（同为 OpenAI 路由）仍适用；未配置思考的模型不校验
+        // mock 方法：思考参数在新平台（同为 OpenAI 路由）仍适用；未配置思考的模型不校验
         mockProvider();
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Arrays.asList(buildReasoningModel("gpt-5"),
                 new AiModelDO().setName("whisper").setType(AiModelTypeEnum.ASR.getType())));
@@ -188,7 +191,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModelProvider_urlEmptyUsesSdkDefault() {
-        // mock 数据：未填写地址
+        // mock 方法：未填写地址
         mockProvider();
         ChatModel chatModel = mock(ChatModel.class);
         when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, null, null, null)).thenReturn(chatModel);
@@ -205,7 +208,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModelProvider_success() {
-        // mock 数据
+        // mock 方法
         Map<String, String> headers = ImmutableMap.of("X-App", "yudao", "X-Session", "{session}");
         mockProvider("https://api.example.com/v1", API_KEY, headers);
         ChatModel chatModel = mock(ChatModel.class);
@@ -322,7 +325,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModelProvider_failWithoutHttpCode() {
-        // mock 数据：调用失败，没有可信的状态码
+        // mock 方法：调用失败，没有可信的状态码
         mockProvider(UNREACHABLE_BASE_URL, API_KEY, null);
         ChatModel chatModel = mock(ChatModel.class);
         when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, UNREACHABLE_BASE_URL, null, null))
@@ -384,8 +387,8 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
                 .thenThrow(new IllegalStateException(secret, HttpClientErrorException.create(HttpStatus.NOT_FOUND,
                         "Not Found", HttpHeaders.EMPTY, secret.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8)));
 
-        // 调用：依次返回 401、401、404
         for (int expectedCode : ImmutableList.of(401, 401, 404)) {
+            // 调用：依次返回 401、401、404
             AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
             // 断言：取到实际状态码，说明不含原文
             assertFalse(result.getConnectable());
@@ -397,7 +400,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModelProvider_serviceException() {
-        // mock 数据：平台不支持自定义 Header，创建客户端时报业务异常
+        // mock 方法：平台不支持自定义 Header，创建客户端时报业务异常
         mockProvider("https://api.example.com/v1", API_KEY, ImmutableMap.of("X-App", "yudao"));
         when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any()))
                 .thenThrow(new ServiceException(MODEL_PROVIDER_HEADERS_NOT_SUPPORTED.getCode(), "平台(OpenAI)不支持自定义 Header"));
@@ -425,7 +428,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testImportRemoteModels_skipExisting() {
-        // mock 数据：b 已存在
+        // mock 方法：b 已存在
         mockProvider();
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(ImmutableList.of(new AiModelDO().setModel("b")));
         AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
@@ -524,7 +527,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testImportRemoteModels_allExists() {
-        // mock 数据
+        // mock 方法
         mockProvider();
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(ImmutableList.of(new AiModelDO().setModel("a")));
         AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
@@ -680,7 +683,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         return reqVO;
     }
 
-    private static void assertErrorCode(org.junit.jupiter.api.function.Executable executable, cn.iocoder.yudao.framework.common.exception.ErrorCode errorCode) {
+    private static void assertErrorCode(org.junit.jupiter.api.function.Executable executable, ErrorCode errorCode) {
         ServiceException ex = assertThrows(ServiceException.class, executable);
         assertEquals(errorCode.getCode(), ex.getCode());
     }

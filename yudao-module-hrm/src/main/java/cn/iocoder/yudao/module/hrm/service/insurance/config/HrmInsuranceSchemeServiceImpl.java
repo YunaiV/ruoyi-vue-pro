@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.hrm.enums.insurance.config.HrmInsuranceProjectTyp
 import cn.iocoder.yudao.module.hrm.enums.insurance.config.HrmInsuranceSchemeTypeEnum;
 import cn.iocoder.yudao.module.hrm.service.insurance.employee.HrmInsuranceEmployeeInfoService;
 import cn.iocoder.yudao.module.hrm.service.insurance.monthrecord.HrmInsuranceMonthEmployeeRecordService;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -63,6 +64,7 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
     private HrmInsuranceSchemeMapper insuranceSchemeMapper;
     @Resource
     private HrmInsuranceSchemeProjectMapper insuranceSchemeProjectMapper;
+
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private HrmInsuranceEmployeeInfoService insuranceEmployeeInfoService;
@@ -170,7 +172,7 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
     }
 
     @Override
-    public List<HrmInsuranceSchemeDO> getSchemeListByIds(Collection<Long> ids) {
+    public List<HrmInsuranceSchemeDO> getSchemeList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
@@ -204,7 +206,8 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
      * @param id   社保方案编号
      * @param name 社保方案名称
      */
-    private void validateNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateNameUnique(Long id, String name) {
         HrmInsuranceSchemeDO scheme = insuranceSchemeMapper.selectByName(name);
         if (scheme != null && ObjectUtil.notEqual(scheme.getId(), id)) {
             throw exception(INSURANCE_SCHEME_NAME_DUPLICATE);
@@ -216,7 +219,8 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
      *
      * @param projects 社保方案项目列表
      */
-    private void validateSchemeProjects(List<HrmInsuranceSchemeProjectSaveReqVO> projects) {
+    @VisibleForTesting
+    void validateSchemeProjects(List<HrmInsuranceSchemeProjectSaveReqVO> projects) {
         // 1. 校验标准项目类型不可重复
         boolean hasSocialSecurityProject = false;
         Set<Integer> standardProjectTypes = new HashSet<>();
@@ -238,7 +242,8 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
         }
     }
 
-    private HrmInsuranceSchemeDO validateSchemeExistsForUpdate(Long id) {
+    @VisibleForTesting
+    HrmInsuranceSchemeDO validateSchemeExistsForUpdate(Long id) {
         HrmInsuranceSchemeDO scheme = insuranceSchemeMapper.selectByIdForUpdate(id);
         if (scheme == null) {
             throw exception(INSURANCE_SCHEME_NOT_EXISTS);
@@ -246,7 +251,8 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
         return scheme;
     }
 
-    private Integer validateAndGetCityAreaId(Integer areaId) {
+    @VisibleForTesting
+    Integer validateAndGetCityAreaId(Integer areaId) {
         Integer cityAreaId = AreaUtils.getParentIdByType(areaId, AreaTypeEnum.CITY);
         if (cityAreaId == null) {
             throw exception(INSURANCE_SCHEME_AREA_INVALID);

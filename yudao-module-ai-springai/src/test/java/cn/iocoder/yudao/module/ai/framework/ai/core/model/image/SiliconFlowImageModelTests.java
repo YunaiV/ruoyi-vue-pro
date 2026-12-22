@@ -27,7 +27,7 @@ public class SiliconFlowImageModelTests {
     );
 
     @Test
-    @Disabled
+    @Disabled("需要可用的硅基流动 API 密钥并访问外网，会真实生成图片，手动执行")
     public void testCall() {
         // 准备参数
         SiliconFlowImageOptions imageOptions = SiliconFlowImageOptions.builder()

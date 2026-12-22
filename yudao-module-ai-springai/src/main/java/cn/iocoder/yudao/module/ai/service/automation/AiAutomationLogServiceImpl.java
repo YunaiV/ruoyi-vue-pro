@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.ai.dal.mysql.automation.AiAutomationMapper;
 import cn.iocoder.yudao.module.ai.enums.automation.AiAutomationLogStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -118,7 +119,8 @@ public class AiAutomationLogServiceImpl implements AiAutomationLogService {
     /**
      * 校验任务属于该用户：不存在、不属于时都按不存在处理，不暴露其他用户的任务
      */
-    private void validateAutomationOwner(Long automationId, Long userId) {
+    @VisibleForTesting
+    void validateAutomationOwner(Long automationId, Long userId) {
         AiAutomationDO automation = automationId != null ? automationMapper.selectById(automationId) : null;
         if (automation == null || ObjUtil.notEqual(automation.getUserId(), userId)) {
             throw exception(AUTOMATION_NOT_EXISTS);

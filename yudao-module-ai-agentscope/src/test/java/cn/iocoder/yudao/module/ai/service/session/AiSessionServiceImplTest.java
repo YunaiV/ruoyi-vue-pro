@@ -25,8 +25,8 @@ import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
-import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceBO;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceRespBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionEventManager;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
@@ -237,6 +237,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
         // 调用：开启联网、选择思考档位；只改设置，不改变会话的活跃时间
         sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setWebSearch(true).setReasoningLevel("high"));
+        // 断言
         AiSessionDO session = sessionService.getSession(id);
         assertTrue(session.getWebSearch());
         assertEquals("high", session.getReasoningLevel());
@@ -354,8 +355,9 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         Long grandchildId = insertSubAgentSession(100L, childId);
         Long otherId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
 
-        // 子 Agent 会话不能单独删除
+        // 调用，并断言异常：子 Agent 会话不能单独删除
         assertServiceException(() -> sessionService.deleteSessionMy(100L, childId), SESSION_SUB_AGENT_READ_ONLY);
+        // 断言
         assertNotNull(sessionMapper.selectById(childId));
 
         // 删除顶层会话：一并删除整棵子会话树，先上层后下层取消生成
@@ -438,7 +440,10 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
         // 本人：可以查看，但不可写
         assertEquals(grandchildId, sessionService.validateSessionMy(100L, grandchildId).getId());
+
+        // 调用，并断言异常
         assertServiceException(() -> sessionService.validateSessionMyWritable(100L, grandchildId), SESSION_SUB_AGENT_READ_ONLY);
+        // 断言
         assertEquals(rootId, sessionService.validateSessionMyWritable(100L, rootId).getId());
         // 他人：不存在
         assertServiceException(() -> sessionService.validateSessionMy(200L, grandchildId), SESSION_NOT_EXISTS);
@@ -453,6 +458,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         Long rootId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
         insertSubAgentSession(200L, rootId);
 
+        // 调用，并断言
         assertEquals(Collections.singletonList(rootId),
                 sessionService.getSessionListByUserId(100L, null).stream().map(AiSessionDO::getId).collect(Collectors.toList()));
         assertEquals(Collections.singletonList(rootId),
@@ -467,8 +473,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         sessionMapper.insert(session);
         return session.getId();
     }
-
-    // ========== 工作空间 ==========
 
     @Test
     public void testGetSessionWorkspaceMy_noWorkspace() {
@@ -519,7 +523,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         }
         // mock 方法
         when(agentService.getAgent(AGENT_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID).setSandboxConfigId(1L));
-        when(sandboxInstanceService.getSessionWorkspace(any(), any(), eq(false))).thenReturn(new AiSandboxWorkspaceBO()
+        when(sandboxInstanceService.getSessionWorkspace(any(), any(), eq(false))).thenReturn(new AiSandboxWorkspaceRespBO()
                 .setSessionWorkspacePath(root).setWorkingDirectory("/workspace")
                 .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType()));
 
@@ -591,6 +595,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         updateObj.setUpdateTime(updateTime);
         sessionMapper.updateById(updateObj);
 
+        // 调用，并断言
         // 会话存在：锁定成功，不刷新活跃时间
         assertTrue(sessionService.lockSession(id));
         assertEquals(updateTime, sessionMapper.selectById(id).getUpdateTime());
@@ -667,8 +672,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
     }
 
-    // ========== 子 Agent：创建 ==========
-
     @Test
     public void testCreateSubAgentSession() {
         AiSessionDO parent = insertSession(null, null);
@@ -715,14 +718,12 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         AiSessionDO child = insertSession(root.getId(), null);
         AiSessionDO grandchild = insertSession(child.getId(), null);
 
-        assertEquals(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(root.getId()), sessionService.getSubAgentChain(root));
-        assertEquals(new AiSessionSubAgentChainBO().setDepth(2).setRootSessionId(root.getId()), sessionService.getSubAgentChain(grandchild));
+        assertEquals(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(root.getId()), sessionService.getSubAgentChain(root));
+        assertEquals(new AiSessionSubAgentChainRespBO().setDepth(2).setRootSessionId(root.getId()), sessionService.getSubAgentChain(grandchild));
         // 上层已删除：链路异常，按已达上限处理，不再提供 call_agent
         sessionMapper.deleteById(root.getId());
         assertEquals(aiProperties.getSession().getSubAgent().getMaxDepth(), sessionService.getSubAgentChain(grandchild).getDepth());
     }
-
-    // ========== 子 Agent：通知 ==========
 
     @Test
     public void testConsumeNotices() {
@@ -776,8 +777,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
                 sessionMapper.selectById(childMessage.getSessionId()).getNoticeStatus());
         assertEquals(1, sessionMessageMapper.selectById(reply.getId()).getParts().size());
     }
-
-    // ========== 子 Agent：自动续轮 ==========
 
     @Test
     public void testHandleAssistantMessageFinished_wakeRoot() {
@@ -1038,8 +1037,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertEquals(3, sessionMessageMapper.selectListBySessionId(continuing.getId()).size());
     }
 
-    // ========== 子 Agent：跟随 ==========
-
     @Test
     public void testHasPendingSubAgent_generating() {
         // 没有子 Agent：不等待
@@ -1108,8 +1105,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         insertFinishedBackgroundChild(limitRoot.getId());
         assertFalse(sessionService.hasPendingSubAgent(limitRoot.getId()));
     }
-
-    // ========== 子 Agent：工具方法 ==========
 
     private AiSessionDO insertIdleRoot(AiSessionMessageStatusEnum lastStatus) {
         AiSessionDO root = insertSession(null, null);

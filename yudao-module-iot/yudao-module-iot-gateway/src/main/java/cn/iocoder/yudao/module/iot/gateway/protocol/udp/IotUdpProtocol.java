@@ -101,7 +101,7 @@ public class IotUdpProtocol implements IotProtocol {
     @Override
     public void start() {
         if (running) {
-            log.warn("[start][IoT UDP 协议 {} 已经在运行中]", getId());
+            log.warn("[start][IoT UDP 协议({}) 已经在运行中]", getId());
             return;
         }
 
@@ -130,13 +130,13 @@ public class IotUdpProtocol implements IotProtocol {
             // 设置数据包处理器
             udpSocket.handler(packet -> upstreamHandler.handle(packet, udpSocket));
             running = true;
-            log.info("[start][IoT UDP 协议 {} 启动成功，端口：{}，serverId：{}]",
+            log.info("[start][IoT UDP 协议({}) 启动成功，端口({})，serverId({})]",
                     getId(), properties.getPort(), serverId);
 
             // 2. 启动下行消息订阅者
             this.downstreamSubscriber.start();
         } catch (Exception e) {
-            log.error("[start][IoT UDP 协议 {} 启动失败]", getId(), e);
+            log.error("[start][IoT UDP 协议({}) 启动失败]", getId(), e);
             stop0();
             throw e;
         }
@@ -158,9 +158,9 @@ public class IotUdpProtocol implements IotProtocol {
         if (downstreamSubscriber != null) {
             try {
                 downstreamSubscriber.stop();
-                log.info("[stop][IoT UDP 协议 {} 下行消息订阅者已停止]", getId());
+                log.info("[stop0][IoT UDP 协议({}) 下行消息订阅者已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT UDP 协议 {} 下行消息订阅者停止失败]", getId(), e);
+                log.error("[stop0][IoT UDP 协议({}) 下行消息订阅者停止失败]", getId(), e);
             }
             downstreamSubscriber = null;
         }
@@ -169,9 +169,9 @@ public class IotUdpProtocol implements IotProtocol {
         if (udpSocket != null) {
             try {
                 udpSocket.close().result();
-                log.info("[stop][IoT UDP 协议 {} 服务器已停止]", getId());
+                log.info("[stop0][IoT UDP 协议({}) 服务器已停止]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT UDP 协议 {} 服务器停止失败]", getId(), e);
+                log.error("[stop0][IoT UDP 协议({}) 服务器停止失败]", getId(), e);
             }
             udpSocket = null;
         }
@@ -179,14 +179,14 @@ public class IotUdpProtocol implements IotProtocol {
         if (vertx != null) {
             try {
                 vertx.close().result();
-                log.info("[stop][IoT UDP 协议 {} Vertx 已关闭]", getId());
+                log.info("[stop0][IoT UDP 协议({}) Vertx 已关闭]", getId());
             } catch (Exception e) {
-                log.error("[stop][IoT UDP 协议 {} Vertx 关闭失败]", getId(), e);
+                log.error("[stop0][IoT UDP 协议({}) Vertx 关闭失败]", getId(), e);
             }
             vertx = null;
         }
         running = false;
-        log.info("[stop][IoT UDP 协议 {} 已停止]", getId());
+        log.info("[stop0][IoT UDP 协议({}) 已停止]", getId());
     }
 
 }

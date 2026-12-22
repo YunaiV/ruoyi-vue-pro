@@ -15,7 +15,7 @@ public class OaAttendanceUpdateReqVO {
     @NotNull(message = "考勤记录编号不能为空")
     private Long id;
 
-    @Schema(description = "考勤状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "考勤状态，参见 OaAttendanceStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "考勤状态不能为空")
     @InEnum(value = OaAttendanceStatusEnum.class, message = "考勤状态必须是 {value}")
     private Integer status;

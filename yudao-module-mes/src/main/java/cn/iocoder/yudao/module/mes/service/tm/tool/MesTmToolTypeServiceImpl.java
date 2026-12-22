@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.tm.tool.MesTmToolTypeDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.tm.tool.MesTmToolTypeMapper;
 import cn.iocoder.yudao.module.mes.service.md.workstation.MesMdWorkstationToolService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -67,7 +68,8 @@ public class MesTmToolTypeServiceImpl implements MesTmToolTypeService {
     /**
      * 校验工具类型的保存数据：编码、名称唯一
      */
-    private void validateToolTypeSaveData(Long id, MesTmToolTypeSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateToolTypeSaveData(Long id, MesTmToolTypeSaveReqVO saveReqVO) {
         // 校验编码唯一
         validateToolTypeCodeUnique(id, saveReqVO.getCode());
         // 校验名称唯一
@@ -101,7 +103,8 @@ public class MesTmToolTypeServiceImpl implements MesTmToolTypeService {
     /**
      * 校验工具类型编码唯一
      */
-    private void validateToolTypeCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateToolTypeCodeUnique(Long id, String code) {
         MesTmToolTypeDO toolType = toolTypeMapper.selectByCode(code);
         if (toolType == null) {
             return;
@@ -114,7 +117,8 @@ public class MesTmToolTypeServiceImpl implements MesTmToolTypeService {
     /**
      * 校验工具类型名称唯一
      */
-    private void validateToolTypeNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateToolTypeNameUnique(Long id, String name) {
         MesTmToolTypeDO toolType = toolTypeMapper.selectByName(name);
         if (toolType == null) {
             return;

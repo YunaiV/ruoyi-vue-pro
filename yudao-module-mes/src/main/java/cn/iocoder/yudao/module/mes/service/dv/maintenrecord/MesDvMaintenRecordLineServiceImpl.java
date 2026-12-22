@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.dv.maintenrecord.MesDvMaintenR
 import cn.iocoder.yudao.module.mes.dal.mysql.dv.maintenrecord.MesDvMaintenRecordLineMapper;
 import cn.iocoder.yudao.module.mes.service.dv.subject.MesDvSubjectService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -72,7 +73,8 @@ public class MesDvMaintenRecordLineServiceImpl implements MesDvMaintenRecordLine
     /**
      * 校验保养记录明细的关联数据：保养记录为草稿，保养项目存在且启用
      */
-    private void validateMaintenRecordLineRelation(MesDvMaintenRecordLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateMaintenRecordLineRelation(MesDvMaintenRecordLineSaveReqVO reqVO) {
         // 校验保养记录为草稿状态
         maintenRecordService.validateMaintenRecordDraft(reqVO.getRecordId());
         // 校验保养项目是否存在
@@ -82,7 +84,8 @@ public class MesDvMaintenRecordLineServiceImpl implements MesDvMaintenRecordLine
     /**
      * 校验设备保养记录明细存在
      */
-    private MesDvMaintenRecordLineDO validateMaintenRecordLineExists(Long id) {
+    @VisibleForTesting
+    MesDvMaintenRecordLineDO validateMaintenRecordLineExists(Long id) {
         MesDvMaintenRecordLineDO maintenRecordLine = maintenRecordLineMapper.selectById(id);
         if (maintenRecordLine == null) {
             throw exception(MAINTEN_RECORD_LINE_NOT_EXISTS);

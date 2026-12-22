@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.hrm.service.performance.config.HrmPerformanceResu
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.assessment.HrmPerformanceAssessmentBatchReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.plan.HrmPerformancePlanPageReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.plan.HrmPerformancePlanSaveReqVO;
@@ -91,7 +92,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long planId = planService.createPerformancePlan(reqVO);
-
         // 断言
         HrmPerformancePlanDO plan = planMapper.selectById(planId);
         assertEquals(HrmPerformancePlanStatusEnum.NOT_STARTED.getStatus(), plan.getStatus());
@@ -121,17 +121,22 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         when(assessmentTemplateService.validatePerformanceAssessmentTemplateEnabled(template.getId()))
                 .thenReturn(template);
 
-        // 调用，并断言：系统制定没有员工填写阶段，必须使用模板默认目标值
+        // 调用，并断言异常：系统制定没有员工填写阶段，必须使用模板默认目标值
         assertServiceException(() -> planService.createPerformancePlan(reqVO),
                 PERFORMANCE_QUOTA_TARGET_VALUE_INVALID, "目标达成率");
+
         // 调用，并断言：员工制定但维度不允许编辑时，员工无法填写目标值，同样必须使用模板默认目标值
         reqVO.setQuotaSettingType(HrmPerformanceQuotaSettingTypeEnum.EMPLOYEE.getType());
+
+        // 调用，并断言异常
         assertServiceException(() -> planService.createPerformancePlan(reqVO),
                 PERFORMANCE_QUOTA_TARGET_VALUE_INVALID, "目标达成率");
+
         // 调用，并断言：员工制定且维度允许编辑时，可以在填写阶段补充目标值
         CollUtil.getFirst(template.getDimensions()).setAllowEdit(true);
         assertNotNull(planService.createPerformancePlan(reqVO));
         CollUtil.getFirst(template.getDimensions()).setAllowEdit(false);
+
         // 调用，并断言：系统制定且默认目标值合法
         quota.setTargetValue("100");
         reqVO.setName("完成率绩效计划-系统制定").setQuotaSettingType(HrmPerformanceQuotaSettingTypeEnum.SYSTEM.getType());
@@ -143,7 +148,7 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreatePlan_scopeIntersectionNoMatch() {
         // mock 方法
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.emptyList());
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(Collections.emptyList());
         // 准备参数
         HrmPerformancePlanSaveReqVO reqVO = buildPlanSaveReqVO("考评范围交集为空", 200L);
         HrmPerformancePlanSaveReqVO.Scope employmentScope = new HrmPerformancePlanSaveReqVO.Scope()
@@ -154,7 +159,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long planId = planService.createPerformancePlan(reqVO);
-
         // 断言
         verify(assessmentService).addPerformanceAssessmentList(argThat(actualPlan ->
                 Objects.equals(planId, actualPlan.getId())), eq(Collections.emptyList()));
@@ -172,7 +176,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.updatePerformancePlan(reqVO);
-
         // 断言
         HrmPerformancePlanDO plan = planMapper.selectById(dbPlan.getId());
         assertEquals(reqVO.getName(), plan.getName());
@@ -200,7 +203,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.updatePerformancePlan(reqVO);
-
         // 断言
         HrmPerformancePlanDO plan = planMapper.selectById(dbPlan.getId());
         assertEquals(newTemplate.getId(), plan.getAssessmentTemplateId());
@@ -223,7 +225,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.updatePerformancePlan(reqVO);
-
         // 断言
         HrmPerformancePlanDO plan = planMapper.selectById(dbPlan.getId());
         assertEquals(newTemplate.getId(), plan.getResultTemplateId());
@@ -246,7 +247,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.updatePerformancePlan(reqVO);
-
         // 断言
         HrmPerformancePlanDO plan = planMapper.selectById(dbPlan.getId());
         Scope excludedScope = CollUtil.findOne(plan.getScopes(), scope -> Objects.equals(
@@ -266,7 +266,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.deletePerformancePlan(plan.getId());
-
         // 断言
         assertNull(planMapper.selectById(plan.getId()));
         verify(assessmentService).deletePerformanceAssessmentListByPlanId(plan.getId());
@@ -297,7 +296,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.addPerformancePlanEmployees(reqVO);
-
         // 断言
         verify(employeeService).validateEmployeeListExists(reqVO.getEmployeeIds());
         verify(assessmentService).addPerformanceAssessmentList(argThat(actualPlan ->
@@ -317,8 +315,7 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.addPerformancePlanEmployees(reqVO);
-
-        // 断言额外员工已写入普通员工范围，不依赖当前考核明细反推范围
+        // 断言：额外员工已写入普通员工范围，不依赖当前考核明细反推范围
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         Scope employeeScope = CollUtil.findOne(updatedPlan.getScopes(), scope -> Objects.equals(
                 scope.getType(), HrmPerformancePlanScopeTypeEnum.EMPLOYEE_DEPT.getType()));
@@ -343,7 +340,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.removePerformancePlanEmployees(reqVO);
-
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         Scope excludedScope = CollUtil.findOne(updatedPlan.getScopes(), scope -> Objects.equals(
@@ -364,7 +360,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.removePerformancePlanEmployees(reqVO);
-
         // 断言
         verify(assessmentService, never()).deletePerformanceAssessmentList(
                 eq(plan.getId()), any());
@@ -381,7 +376,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.startPerformancePlan(plan.getId());
-
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(HrmPerformancePlanStatusEnum.RUNNING.getStatus(), updatedPlan.getStatus());
@@ -397,13 +391,13 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待开启评分计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
+        plan.setOperationType(HrmPerformancePlanOperationTypeEnum.START_SCORING.getType());
         planMapper.insert(plan);
         when(assessmentService.openPerformanceAssessmentScoring(any(HrmPerformancePlanDO.class)))
                 .thenReturn(HrmPerformanceStageTypeEnum.SELF_SCORE.getType());
 
         // 调用
         planService.openPerformancePlanScoring(plan.getId());
-
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(HrmPerformanceStageTypeEnum.SELF_SCORE.getType(), updatedPlan.getStageType());
@@ -415,14 +409,14 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待发起面谈计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
-        plan.setResultConfirmation(true);
+        plan.setResultConfirmation(true)
+                .setOperationType(HrmPerformancePlanOperationTypeEnum.START_INTERVIEW.getType());
         planMapper.insert(plan);
         when(assessmentService.startPerformanceAssessmentInterview(any(HrmPerformancePlanDO.class)))
                 .thenReturn(HrmPerformanceStageTypeEnum.RESULT_CONFIRM.getType());
 
         // 调用
         planService.startPerformancePlanInterview(plan.getId());
-
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(HrmPerformanceStageTypeEnum.RESULT_CONFIRM.getType(), updatedPlan.getStageType());
@@ -441,7 +435,6 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.startPerformancePlanInterview(plan.getId());
-
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(HrmPerformanceStageTypeEnum.END.getType(), updatedPlan.getStageType());
@@ -454,11 +447,11 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待归档计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
+        plan.setOperationType(HrmPerformancePlanOperationTypeEnum.ARCHIVE.getType());
         planMapper.insert(plan);
 
         // 调用
         planService.archivePerformancePlan(plan.getId());
-
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(HrmPerformancePlanStatusEnum.ARCHIVED.getStatus(), updatedPlan.getStatus());
@@ -473,14 +466,16 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待终止计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
+        plan.setStageType(HrmPerformanceStageTypeEnum.EXECUTING.getType())
+                .setOperationType(HrmPerformancePlanOperationTypeEnum.START_SCORING.getType());
         planMapper.insert(plan);
 
         // 调用
         planService.terminatePerformancePlan(1L, plan.getId());
-
         // 断言
         HrmPerformancePlanDO updatedPlan = planMapper.selectById(plan.getId());
         assertEquals(HrmPerformancePlanStatusEnum.TERMINATED.getStatus(), updatedPlan.getStatus());
+        assertEquals(HrmPerformanceStageTypeEnum.EXECUTING.getType(), updatedPlan.getStageType());
         assertNull(updatedPlan.getOperationType());
         assertNotNull(updatedPlan.getTerminateTime());
         verify(assessmentService).terminatePerformanceAssessmentListByPlanId(plan.getId(), null);
@@ -516,14 +511,11 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<Integer, Long> countMap = planService.getPerformancePlanStatusCount(reqVO);
-
         // 断言
         assertEquals(2, countMap.size());
         assertEquals(1L, countMap.get(HrmPerformancePlanStatusEnum.NOT_STARTED.getStatus()));
         assertEquals(1L, countMap.get(HrmPerformancePlanStatusEnum.RUNNING.getStatus()));
     }
-
-    // ========== 随机对象 ==========
 
     private HrmPerformancePlanSaveReqVO buildPlanSaveReqVO(String name, Long... employeeIds) {
         HrmPerformanceAssessmentTemplateDO template = buildAssessmentTemplate();

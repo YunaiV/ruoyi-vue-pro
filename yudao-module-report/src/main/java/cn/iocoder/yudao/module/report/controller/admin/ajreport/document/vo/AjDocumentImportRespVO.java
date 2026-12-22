@@ -9,7 +9,12 @@ import java.util.List;
 @Data
 public class AjDocumentImportRespVO {
 
-    @Schema(description = "转换出的设计内容：目标报表类型对应的 Univer 快照的 JSON 串，未保存", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "转换出的设计内容：目标报表类型对应的 Univer 快照的 JSON 串，未保存", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"id\":\"w\",\"sheetOrder\":[\"a\"],\"styles\":{},"
+                    + "\"custom\":{\"ajFormat\":{\"type\":\"univer\",\"version\":1}},"
+                    + "\"sheets\":{\"a\":{\"id\":\"a\",\"name\":\"A\","
+                    + "\"cellData\":{\"0\":{\"0\":{\"v\":\"x\",\"t\":1},"
+                    + "\"1\":{\"v\":\"y\",\"t\":1,\"s\":{\"vt\":2}}}}}}}")
     private String content;
 
     @Schema(description = "文件名，仅 PDF 返回", example = "invoice.pdf")

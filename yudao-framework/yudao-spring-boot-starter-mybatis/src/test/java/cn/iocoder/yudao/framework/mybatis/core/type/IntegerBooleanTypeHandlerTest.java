@@ -27,8 +27,6 @@ public class IntegerBooleanTypeHandlerTest {
 
     private final IntegerBooleanTypeHandler handler = new IntegerBooleanTypeHandler();
 
-    // ========== 写入 ==========
-
     @Test
     public void testSetParameter_true() throws SQLException {
         PreparedStatement ps = mock(PreparedStatement.class);
@@ -68,8 +66,6 @@ public class IntegerBooleanTypeHandlerTest {
 
         verify(ps).setNull(1, Types.SMALLINT);
     }
-
-    // ========== 读取 ==========
 
     @Test
     public void testGetResult_byColumnName() throws SQLException {

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.finance;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.receipt.ErpFinanceReceiptPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptItemDO;
@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleReturnService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -37,8 +38,8 @@ import static org.mockito.Mockito.verify;
  *
  * @author 芋道源码
  */
-@Import(ErpFinanceReceiptServiceImpl.class)
-public class ErpFinanceReceiptServiceImplIntegrationTest extends BaseDbUnitTest {
+@Import({ErpFinanceReceiptServiceImpl.class, ErpNoRedisDAO.class, MybatisPlusJoinAutoConfiguration.class})
+public class ErpFinanceReceiptServiceImplIntegrationTest extends BaseDbAndRedisUnitTest {
 
     private static final Integer SALE_OUT = ErpBizTypeEnum.SALE_OUT.getType();
     private static final Integer SALE_RETURN = ErpBizTypeEnum.SALE_RETURN.getType();
@@ -50,9 +51,6 @@ public class ErpFinanceReceiptServiceImplIntegrationTest extends BaseDbUnitTest 
     private ErpFinanceReceiptMapper financeReceiptMapper;
     @Resource
     private ErpFinanceReceiptItemMapper financeReceiptItemMapper;
-
-    @MockitoBean
-    private ErpNoRedisDAO noRedisDAO;
 
     @MockitoBean
     private ErpCustomerService customerService;
@@ -87,11 +85,11 @@ public class ErpFinanceReceiptServiceImplIntegrationTest extends BaseDbUnitTest 
 
     @Test
     public void testDeleteFinanceReceiptList_success() {
-        // mock 数据：销售出库 100 在两张已审核的收款单里各有一笔收款，合计 30.5
+        // mock 数据：销售出库 100 在两张已审核的收款单里各有一笔收款，合计 90071992547409.930001，超出 double 能精确表示的位数
         ErpFinanceReceiptDO approveReceipt1 = insertReceipt(ErpAuditStatus.APPROVE);
         ErpFinanceReceiptDO approveReceipt2 = insertReceipt(ErpAuditStatus.APPROVE);
-        insertItem(approveReceipt1.getId(), SALE_OUT, 100L, "10.5");
-        insertItem(approveReceipt2.getId(), SALE_OUT, 100L, "20");
+        insertItem(approveReceipt1.getId(), SALE_OUT, 100L, "90071992547400.93");
+        insertItem(approveReceipt2.getId(), SALE_OUT, 100L, "9.000001");
         // mock 数据：业务类型不同、业务编号不同、已删除的收款项，不参与汇总
         insertItem(approveReceipt1.getId(), SALE_RETURN, 100L, "-5");
         insertItem(approveReceipt1.getId(), SALE_OUT, 101L, "100");
@@ -108,11 +106,11 @@ public class ErpFinanceReceiptServiceImplIntegrationTest extends BaseDbUnitTest 
         assertNull(financeReceiptMapper.selectById(receipt.getId()));
         assertNull(financeReceiptItemMapper.selectById(saleOutItem.getId()));
         assertNull(financeReceiptItemMapper.selectById(saleReturnItem.getId()));
-        // 断言：销售出库 100 按剩下的收款项重新汇总
+        // 断言：销售出库 100 按剩下的收款项重新汇总，不丢失精度
         verify(saleOutService).updateSaleOutReceiptPrice(eq(100L),
-                argThat(price -> new BigDecimal("30.5").compareTo(price) == 0));
-        // 断言：销售退货 200 没有剩下的收款项，汇总结果是 0，不是空
-        verify(saleReturnService).updateSaleReturnRefundPrice(eq(200L), argThat(price -> price.signum() == 0));
+                argThat(price -> new BigDecimal("90071992547409.930001").compareTo(price) == 0));
+        // 断言：销售退货 200 没有剩下的收款项，SUM 为空时汇总结果是 ZERO
+        verify(saleReturnService).updateSaleReturnRefundPrice(200L, BigDecimal.ZERO);
     }
 
     private ErpFinanceReceiptDO insertReceipt(ErpAuditStatus status) {

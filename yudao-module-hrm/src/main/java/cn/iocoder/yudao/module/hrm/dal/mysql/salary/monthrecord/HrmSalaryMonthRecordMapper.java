@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * HRM 月度工资表 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalaryMonthRecordMapper extends BaseMapperX<HrmSalaryMonthRecordDO> {
 

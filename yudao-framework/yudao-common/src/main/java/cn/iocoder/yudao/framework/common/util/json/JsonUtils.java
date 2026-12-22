@@ -86,7 +86,7 @@ public class JsonUtils {
         try {
             return objectMapper.readValue(text, clazz);
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseObject][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -100,7 +100,7 @@ public class JsonUtils {
             JsonNode pathNode = treeNode.path(path);
             return objectMapper.readValue(pathNode.toString(), clazz);
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseObject][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -112,7 +112,7 @@ public class JsonUtils {
         try {
             return objectMapper.readValue(text, objectMapper.getTypeFactory().constructType(type));
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseObject][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -124,7 +124,7 @@ public class JsonUtils {
         try {
             return objectMapper.readValue(text, objectMapper.getTypeFactory().constructType(type));
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseObject][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -152,7 +152,7 @@ public class JsonUtils {
         try {
             return objectMapper.readValue(bytes, clazz);
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", bytes, e);
+            log.error("[parseObject][json parse err,json({})]", bytes, e);
             throw new RuntimeException(e);
         }
     }
@@ -161,7 +161,7 @@ public class JsonUtils {
         try {
             return objectMapper.readValue(text, typeReference);
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseObject][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -223,7 +223,7 @@ public class JsonUtils {
         try {
             return objectMapper.readValue(text, objectMapper.getTypeFactory().constructCollectionType(List.class, clazz));
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseArray][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -237,7 +237,7 @@ public class JsonUtils {
             JsonNode pathNode = treeNode.path(path);
             return objectMapper.readValue(pathNode.toString(), objectMapper.getTypeFactory().constructCollectionType(List.class, clazz));
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseArray][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -246,7 +246,7 @@ public class JsonUtils {
         try {
             return objectMapper.readTree(text);
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseTree][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }
@@ -255,7 +255,7 @@ public class JsonUtils {
         try {
             return objectMapper.readTree(text);
         } catch (JacksonException e) {
-            log.error("json parse err,json:{}", text, e);
+            log.error("[parseTree][json parse err,json({})]", text, e);
             throw new RuntimeException(e);
         }
     }

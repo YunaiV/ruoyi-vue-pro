@@ -3,10 +3,8 @@ package cn.iocoder.yudao.module.oa.dal.mysql.supply;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
-import cn.iocoder.yudao.module.oa.dal.dataobject.supply.*;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.*;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.issue.*;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item.*;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyDO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplyPageReqVO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -33,7 +31,7 @@ public interface OaSupplyApplyMapper extends BaseMapperX<OaSupplyApplyDO> {
         return selectOne(OaSupplyApplyDO::getNo, no);
     }
 
-    default int updateStatusAndClearProcessInstanceId(Long id, Integer oldStatus, Integer status) {
+    default int updateStatusAndProcessInstanceIdToNullByIdAndStatus(Long id, Integer oldStatus, Integer status) {
         return update(new LambdaUpdateWrapper<OaSupplyApplyDO>().eq(OaSupplyApplyDO::getId, id)
                 .eq(OaSupplyApplyDO::getStatus, oldStatus)
                 .set(OaSupplyApplyDO::getStatus, status).set(OaSupplyApplyDO::getProcessInstanceId, null));

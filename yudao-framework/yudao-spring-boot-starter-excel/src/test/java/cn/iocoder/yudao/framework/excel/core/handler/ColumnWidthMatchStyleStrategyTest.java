@@ -22,7 +22,7 @@ public class ColumnWidthMatchStyleStrategyTest {
 
     @Test
     public void testWrite_emptyChineseHeader() throws Exception {
-        // 调用
+        // 调用，并断言
         try (XSSFWorkbook workbook = write(Collections.emptyList())) {
             // 断言：空列表导出的中文短表头也保留足够宽度
             assertEquals("标题", workbook.getSheetAt(0).getRow(0).getCell(0).getStringCellValue());
@@ -36,7 +36,7 @@ public class ColumnWidthMatchStyleStrategyTest {
         TestRow row = new TestRow();
         row.setName("自动化测试工作项标题");
 
-        // 调用
+        // 调用，并断言
         try (XSSFWorkbook workbook = write(Collections.singletonList(row))) {
             // 断言：数据内容比表头长时继续扩展列宽
             assertTrue(workbook.getSheetAt(0).getColumnWidth(0) > 8 * 256);
@@ -50,7 +50,7 @@ public class ColumnWidthMatchStyleStrategyTest {
         TestRow row = new TestRow();
         row.setName("测试".repeat(100));
 
-        // 调用
+        // 调用，并断言
         try (XSSFWorkbook workbook = write(Collections.singletonList(row))) {
             // 断言：留白后仍不超过 Excel 的列宽上限
             assertEquals(255 * 256, workbook.getSheetAt(0).getColumnWidth(0));

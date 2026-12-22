@@ -8,11 +8,18 @@ import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.type.MesDvMa
 import cn.iocoder.yudao.module.mes.dal.dataobject.dv.machinery.MesDvMachineryTypeDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.dv.machinery.MesDvMachineryTypeMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
@@ -74,7 +81,8 @@ public class MesDvMachineryTypeServiceImpl implements MesDvMachineryTypeService 
     /**
      * 校验设备类型的保存数据：更新时记录存在，父类型有效，名称在同一父类型下唯一，编码唯一
      */
-    private void validateMachineryTypeSaveData(MesDvMachineryTypeSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateMachineryTypeSaveData(MesDvMachineryTypeSaveReqVO saveReqVO) {
         if (saveReqVO.getId() != null) {
             validateMachineryTypeExists(saveReqVO.getId());
         }
@@ -89,7 +97,8 @@ public class MesDvMachineryTypeServiceImpl implements MesDvMachineryTypeService 
     /**
      * 校验设备类型存在
      */
-    private void validateMachineryTypeExists(Long id) {
+    @VisibleForTesting
+    void validateMachineryTypeExists(Long id) {
         if (machineryTypeMapper.selectById(id) == null) {
             throw exception(DV_MACHINERY_TYPE_NOT_EXISTS);
         }
@@ -98,7 +107,8 @@ public class MesDvMachineryTypeServiceImpl implements MesDvMachineryTypeService 
     /**
      * 校验父类型有效：不能是自己，父类型必须存在，且不能是自己的子孙类型（防止成环）
      */
-    private void validateParentMachineryType(Long id, Long parentId) {
+    @VisibleForTesting
+    void validateParentMachineryType(Long id, Long parentId) {
         if (parentId == null || MesDvMachineryTypeDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
         }
@@ -135,7 +145,8 @@ public class MesDvMachineryTypeServiceImpl implements MesDvMachineryTypeService 
     /**
      * 校验类型名称在同一父类型下唯一
      */
-    private void validateMachineryTypeNameUnique(Long id, Long parentId, String name) {
+    @VisibleForTesting
+    void validateMachineryTypeNameUnique(Long id, Long parentId, String name) {
         MesDvMachineryTypeDO machineryType = machineryTypeMapper.selectByParentIdAndName(parentId, name);
         if (machineryType == null) {
             return;
@@ -148,7 +159,8 @@ public class MesDvMachineryTypeServiceImpl implements MesDvMachineryTypeService 
     /**
      * 校验类型编码唯一（全局唯一，不区分父类型）
      */
-    private void validateMachineryTypeCodeUnique(Long id, Long parentId, String code) {
+    @VisibleForTesting
+    void validateMachineryTypeCodeUnique(Long id, Long parentId, String code) {
         MesDvMachineryTypeDO machineryType = machineryTypeMapper.selectByCode(code);
         if (machineryType == null) {
             return;

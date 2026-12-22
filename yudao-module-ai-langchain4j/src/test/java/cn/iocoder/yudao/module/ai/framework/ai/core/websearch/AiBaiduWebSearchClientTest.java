@@ -93,6 +93,7 @@ public class AiBaiduWebSearchClientTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> client.search(new AiWebSearchRequest().setQuery("a").setCount(5)));
+        // 断言
         assertTrue(ex.getMessage().contains("InvalidArgument"), ex.getMessage());
         assertTrue(ex.getMessage().contains("query is empty"), ex.getMessage());
     }
@@ -105,6 +106,7 @@ public class AiBaiduWebSearchClientTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> client.search(new AiWebSearchRequest().setQuery("a").setCount(5)));
+        // 断言
         assertTrue(ex.getMessage().contains("429"), ex.getMessage());
         assertTrue(ex.getMessage().contains("RateLimit"), ex.getMessage());
         assertFalse(ex.getMessage().contains(API_KEY));

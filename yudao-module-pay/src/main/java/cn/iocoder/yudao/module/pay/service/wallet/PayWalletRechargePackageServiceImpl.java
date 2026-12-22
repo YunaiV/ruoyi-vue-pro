@@ -4,11 +4,12 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackagePageReqVO;
 import cn.iocoder.yudao.module.pay.controller.admin.wallet.vo.rechargepackage.WalletRechargePackageSaveReqVO;
-import cn.iocoder.yudao.module.pay.convert.wallet.PayWalletRechargePackageConvert;
 import cn.iocoder.yudao.module.pay.dal.dataobject.wallet.PayWalletRechargePackageDO;
 import cn.iocoder.yudao.module.pay.dal.mysql.wallet.PayWalletRechargePackageMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -53,7 +54,7 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
         validateRechargePackageNameUnique(null, createReqVO.getName());
 
         // 插入
-        PayWalletRechargePackageDO walletRechargePackage = PayWalletRechargePackageConvert.INSTANCE.convert(createReqVO)
+        PayWalletRechargePackageDO walletRechargePackage = BeanUtils.toBean(createReqVO, PayWalletRechargePackageDO.class)
                 .setId(null); // 创建时不接受指定编号
         walletRechargePackageMapper.insert(walletRechargePackage);
         // 返回
@@ -71,7 +72,7 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
         validateRechargePackageNameUnique(updateReqVO.getId(), updateReqVO.getName());
 
         // 更新
-        PayWalletRechargePackageDO updateObj = PayWalletRechargePackageConvert.INSTANCE.convert(updateReqVO);
+        PayWalletRechargePackageDO updateObj = BeanUtils.toBean(updateReqVO, PayWalletRechargePackageDO.class);
         walletRechargePackageMapper.updateById(updateObj);
     }
 
@@ -81,7 +82,8 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
      * @param id 套餐编号；为空时表示新增，只要存在同名套餐就不通过
      * @param name 套餐名；为空白时不校验
      */
-    private void validateRechargePackageNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateRechargePackageNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
         }
@@ -107,7 +109,8 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
      *
      * @param id 套餐编号
      */
-    private void validateWalletRechargePackageExists(Long id) {
+    @VisibleForTesting
+    void validateWalletRechargePackageExists(Long id) {
         if (walletRechargePackageMapper.selectById(id) == null) {
             throw exception(WALLET_RECHARGE_PACKAGE_NOT_FOUND);
         }

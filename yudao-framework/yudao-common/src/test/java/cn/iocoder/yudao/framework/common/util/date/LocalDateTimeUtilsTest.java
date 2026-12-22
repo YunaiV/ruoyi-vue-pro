@@ -184,7 +184,6 @@ public class LocalDateTimeUtilsTest {
     public void testGetMonthDateTimeRange() {
         // 调用：闰年二月
         LocalDateTime[] result = LocalDateTimeUtils.getMonthDateTimeRange(2024, 2);
-
         // 断言：完整包含闰年二月的首尾时刻
         assertEquals(LocalDateTime.of(2024, 2, 1, 0, 0), result[0]);
         assertEquals(LocalDate.of(2024, 2, 29).atTime(LocalTime.MAX), result[1]);
@@ -258,7 +257,6 @@ public class LocalDateTimeUtilsTest {
         List<TimeRange> result = LocalDateTimeUtils.subtractTimeRanges(
                 Collections.singletonList(sourceRange),
                 new TimeRange(date.atTime(12, 0), date.atTime(13, 0)));
-
         // 断言：原时段被拆分为两段
         assertEquals(2, result.size());
         assertTimeRange(CollUtil.getFirst(result), date.atTime(9, 0), date.atTime(12, 0));
@@ -291,11 +289,11 @@ public class LocalDateTimeUtilsTest {
 
         // 调用
         List<TimeRange> result = LocalDateTimeUtils.mergeTimeRanges(timeRanges);
-
         // 断言：重叠或首尾相接的时段被合并，独立时段保持不变
         assertEquals(2, result.size());
         assertTimeRange(CollUtil.getFirst(result), date.atTime(9, 0), date.atTime(14, 0));
         assertTimeRange(result.get(1), date.atTime(16, 0), date.atTime(17, 0));
+
         // 调用，并断言：空列表
         assertTrue(LocalDateTimeUtils.mergeTimeRanges(Collections.emptyList()).isEmpty());
     }
@@ -313,12 +311,12 @@ public class LocalDateTimeUtilsTest {
 
         // 调用
         List<TimeRange> result = LocalDateTimeUtils.intersectTimeRanges(firstRanges, secondRanges);
-
         // 断言
         assertEquals(3, result.size());
         assertTimeRange(CollUtil.getFirst(result), date.atTime(10, 0), date.atTime(12, 0));
         assertTimeRange(result.get(1), date.atTime(13, 0), date.atTime(14, 0));
         assertTimeRange(result.get(2), date.atTime(17, 0), date.atTime(18, 0));
+
         // 调用，并断言：两个时段仅首尾相接时不生成零时长交集
         assertNull(LocalDateTimeUtils.intersectTimeRange(
                 new TimeRange(date.atTime(9, 0), date.atTime(10, 0)),
@@ -335,6 +333,7 @@ public class LocalDateTimeUtilsTest {
 
         // 调用，并断言
         assertEquals(150, LocalDateTimeUtils.calculateDurationMinutes(timeRanges));
+
         // 调用，并断言：空列表
         assertEquals(0, LocalDateTimeUtils.calculateDurationMinutes(Collections.emptyList()));
     }
@@ -348,7 +347,6 @@ public class LocalDateTimeUtilsTest {
         // 调用：构建跨天时间范围
         List<TimeRange> result = LocalDateTimeUtils.buildDailyTimeRanges(
                 beginDate, endDate, LocalTime.of(22, 0), LocalTime.of(6, 0));
-
         // 断言
         assertEquals(2, result.size());
         assertTimeRange(CollUtil.getFirst(result), beginDate.atTime(22, 0), beginDate.plusDays(1).atTime(6, 0));
@@ -379,7 +377,7 @@ public class LocalDateTimeUtilsTest {
         assertNotNull(LocalDateTimeUtils.findDailyTimeRange(
                 date, LocalTime.of(8, 0), LocalTime.of(10, 0), date.atTime(10, 0)));
 
-        // 调用，并断言跨日时间范围
+        // 调用，并断言：跨日时间范围
         result = LocalDateTimeUtils.findDailyTimeRange(
                 date, LocalTime.of(20, 0), LocalTime.of(6, 0), date.plusDays(1).atTime(5, 0));
         assertEquals(date.atTime(20, 0), result.getStartTime());
@@ -399,9 +397,12 @@ public class LocalDateTimeUtilsTest {
         assertEquals(LocalDateTime.of(2026, 10, 26, 15, 30, 0), LocalDateTimeUtils.plusWorkdays(saturday, 1));
         assertEquals(LocalDateTime.of(2026, 11, 3, 10, 0, 0), LocalDateTimeUtils.plusWorkdays(friday, 7));
         assertEquals(LocalDateTime.of(2026, 11, 13, 10, 0, 0), LocalDateTimeUtils.plusWorkdays(friday, 15));
+
         // 调用，并断言：0 个工作日为起点本身，起点为空返回 null，负数抛出异常
         assertEquals(friday, LocalDateTimeUtils.plusWorkdays(friday, 0));
         assertNull(LocalDateTimeUtils.plusWorkdays(null, 7));
+
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> LocalDateTimeUtils.plusWorkdays(friday, -1));
     }
 
@@ -417,6 +418,7 @@ public class LocalDateTimeUtilsTest {
         assertEquals(7, LocalDateTimeUtils.countWorkdays(friday, LocalDateTime.of(2026, 11, 3, 8, 0, 0)));
         assertEquals(0, LocalDateTimeUtils.countWorkdays(friday, friday.plusHours(8)));
         assertEquals(0, LocalDateTimeUtils.countWorkdays(friday, saturday));
+
         // 调用，并断言：终点早于起点或为空时为 0
         assertEquals(0, LocalDateTimeUtils.countWorkdays(monday, friday));
         assertEquals(0, LocalDateTimeUtils.countWorkdays(null, monday));

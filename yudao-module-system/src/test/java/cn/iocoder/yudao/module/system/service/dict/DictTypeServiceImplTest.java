@@ -133,7 +133,7 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dictTypeService.updateDictType(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         DictTypeDO dictType = dictTypeMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, dictType);
     }
@@ -148,7 +148,7 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dictTypeService.deleteDictType(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(dictTypeMapper.selectById(id));
     }
 
@@ -162,7 +162,7 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(dictDataService.getDictDataCountByDictType(eq(dbDictType.getType()))).thenReturn(1L);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> dictTypeService.deleteDictType(id), DICT_TYPE_HAS_CHILDREN);
     }
 
@@ -189,8 +189,10 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         DictTypeDO dbDictType = randomDictTypeDO();
         dictTypeMapper.insert(dbDictType);// @Sql: 先插入出一条存在的数据
 
-        // 调用成功
-        dictTypeService.validateDictTypeExists(dbDictType.getId());
+        // 调用
+        DictTypeDO dictType = dictTypeService.validateDictTypeExists(dbDictType.getId());
+        // 断言
+        assertPojoEquals(dbDictType, dictType);
     }
 
     @Test
@@ -200,8 +202,8 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateDictTypeUnique_success() {
-        // 调用，成功
-        dictTypeService.validateDictTypeUnique(randomLongId(), randomString());
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictTypeService.validateDictTypeUnique(randomLongId(), randomString()));
     }
 
     @Test
@@ -211,7 +213,7 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         dictTypeMapper.insert(randomDictTypeDO(o -> o.setType(type)));
 
-        // 调用，校验异常
+        // 调用，并断言异常：校验异常
         assertServiceException(() -> dictTypeService.validateDictTypeUnique(null, type),
                 DICT_TYPE_TYPE_DUPLICATE);
     }
@@ -224,15 +226,15 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         dictTypeMapper.insert(randomDictTypeDO(o -> o.setType(type)));
 
-        // 调用，校验异常
+        // 调用，并断言异常：校验异常
         assertServiceException(() -> dictTypeService.validateDictTypeUnique(id, type),
                 DICT_TYPE_TYPE_DUPLICATE);
     }
 
     @Test
     public void testValidateDictTypeNameUnique_success() {
-        // 调用，成功
-        dictTypeService.validateDictTypeNameUnique(randomLongId(), randomString());
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictTypeService.validateDictTypeNameUnique(randomLongId(), randomString()));
     }
 
     @Test
@@ -242,7 +244,7 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         dictTypeMapper.insert(randomDictTypeDO(o -> o.setName(name)));
 
-        // 调用，校验异常
+        // 调用，并断言异常：校验异常
         assertServiceException(() -> dictTypeService.validateDictTypeNameUnique(null, name),
                 DICT_TYPE_NAME_DUPLICATE);
     }
@@ -255,12 +257,10 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         dictTypeMapper.insert(randomDictTypeDO(o -> o.setName(name)));
 
-        // 调用，校验异常
+        // 调用，并断言异常：校验异常
         assertServiceException(() -> dictTypeService.validateDictTypeNameUnique(id, name),
                 DICT_TYPE_NAME_DUPLICATE);
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static DictTypeDO randomDictTypeDO(Consumer<DictTypeDO>... consumers) {

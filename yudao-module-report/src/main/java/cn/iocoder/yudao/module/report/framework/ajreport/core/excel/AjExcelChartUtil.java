@@ -18,7 +18,22 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.util.AreaReference;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellReference;
-import org.apache.poi.xddf.usermodel.chart.*;
+import org.apache.poi.xddf.usermodel.chart.AxisCrosses;
+import org.apache.poi.xddf.usermodel.chart.AxisPosition;
+import org.apache.poi.xddf.usermodel.chart.BarDirection;
+import org.apache.poi.xddf.usermodel.chart.BarGrouping;
+import org.apache.poi.xddf.usermodel.chart.ChartTypes;
+import org.apache.poi.xddf.usermodel.chart.Grouping;
+import org.apache.poi.xddf.usermodel.chart.LegendPosition;
+import org.apache.poi.xddf.usermodel.chart.XDDFAreaChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFBarChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFCategoryAxis;
+import org.apache.poi.xddf.usermodel.chart.XDDFChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFDataSource;
+import org.apache.poi.xddf.usermodel.chart.XDDFDataSourcesFactory;
+import org.apache.poi.xddf.usermodel.chart.XDDFLineChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFNumericalDataSource;
+import org.apache.poi.xddf.usermodel.chart.XDDFValueAxis;
 import org.apache.poi.xssf.usermodel.XSSFChart;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -30,7 +45,16 @@ import org.openxmlformats.schemas.drawingml.x2006.chart.CTPlotArea;
 
 import javax.xml.namespace.QName;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetConstants.*;
@@ -137,7 +161,7 @@ public final class AjExcelChartUtil {
                 try {
                     expandChart(sheet, (JSONObject) item, shifts, columns);
                 } catch (RuntimeException ex) { // 图表数据不完整：原样保留
-                    log.warn("[expandCharts][图表({}) 数据不完整，原样保留：{}]", ((JSONObject) item).get("chart_id"), ex.getMessage());
+                    log.warn("[expandCharts][图表({}) 数据不完整，原样保留，原因({})]", ((JSONObject) item).get("chart_id"), ex.getMessage());
                 }
             }
         }
@@ -635,7 +659,7 @@ public final class AjExcelChartUtil {
                 try {
                     refreshChart(sheet, (JSONObject) item, extent, cells);
                 } catch (RuntimeException ex) {
-                    log.warn("[refreshCharts][图表({}) 数据不完整，原样保留：{}]", ((JSONObject) item).get("chart_id"), ex.getMessage());
+                    log.warn("[refreshCharts][图表({}) 数据不完整，原样保留，原因({})]", ((JSONObject) item).get("chart_id"), ex.getMessage());
                 }
             }
         }
@@ -653,7 +677,7 @@ public final class AjExcelChartUtil {
                 refreshSeriesChart(options, SeriesRefs.of(options), cells);
             } catch (RuntimeException ex) {
                 blankChartData(options);
-                log.warn("[refreshChart][图表({}) 的系列引用失效，已清空数据：{}]", chart.get("chart_id"), ex.getMessage());
+                log.warn("[refreshChart][图表({}) 的系列引用失效，已清空数据，原因({})]", chart.get("chart_id"), ex.getMessage());
             }
             return;
         }
@@ -1427,7 +1451,7 @@ public final class AjExcelChartUtil {
                 try {
                     writeChart(sheet, sheetObj, (JSONObject) item, extent, formatter);
                 } catch (RuntimeException ex) {
-                    log.warn("[writeCharts][工作表({}) 图表({}) 写入失败，已跳过：{}]", sheet.getSheetName(),
+                    log.warn("[writeCharts][工作表({}) 图表({}) 写入失败，已跳过，原因({})]", sheet.getSheetName(),
                             ((JSONObject) item).get("chart_id"), ex.getMessage());
                 }
             }
@@ -1985,7 +2009,7 @@ public final class AjExcelChartUtil {
                 cursor.setAttributeText(new QName("val"), "100");
             }
         } catch (RuntimeException ex) {
-            log.warn("[setFullOverlap][堆叠图表的系列重叠写入失败，已忽略：{}]", ex.getMessage());
+            log.warn("[setFullOverlap][堆叠图表的系列重叠写入失败，已忽略，原因({})]", ex.getMessage());
         }
     }
 

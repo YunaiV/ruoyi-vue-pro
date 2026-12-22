@@ -5,9 +5,9 @@ import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagSaveReqVO;
-import cn.iocoder.yudao.module.member.convert.tag.MemberTagConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.tag.MemberTagDO;
 import cn.iocoder.yudao.module.member.dal.mysql.tag.MemberTagMapper;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
@@ -43,7 +43,7 @@ public class MemberTagServiceImpl implements MemberTagService {
         // 校验名称唯一
         validateTagNameUnique(null, createReqVO.getName());
         // 插入（创建时不接受指定编号）
-        MemberTagDO tag = MemberTagConvert.INSTANCE.convert(createReqVO).setId(null);
+        MemberTagDO tag = BeanUtils.toBean(createReqVO, MemberTagDO.class).setId(null);
         memberTagMapper.insert(tag);
         // 返回
         return tag.getId();
@@ -59,7 +59,7 @@ public class MemberTagServiceImpl implements MemberTagService {
         // 校验名称唯一
         validateTagNameUnique(updateReqVO.getId(), updateReqVO.getName());
         // 更新
-        MemberTagDO updateObj = MemberTagConvert.INSTANCE.convert(updateReqVO);
+        MemberTagDO updateObj = BeanUtils.toBean(updateReqVO, MemberTagDO.class);
         memberTagMapper.updateById(updateObj);
     }
 
@@ -78,7 +78,8 @@ public class MemberTagServiceImpl implements MemberTagService {
      *
      * @param id 标签编号
      */
-    private void validateTagExists(Long id) {
+    @VisibleForTesting
+    void validateTagExists(Long id) {
         if (memberTagMapper.selectById(id) == null) {
             throw exception(TAG_NOT_EXISTS);
         }
@@ -92,7 +93,8 @@ public class MemberTagServiceImpl implements MemberTagService {
      * @param id   标签编号，新增时为空
      * @param name 标签名称
      */
-    private void validateTagNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateTagNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
         }

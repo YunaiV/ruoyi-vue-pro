@@ -85,6 +85,7 @@ public class AiDocumentUtilsTest {
         // 调用，并断言异常
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> AiDocumentUtils.buildPdf(images));
+        // 断言
         assertEquals("第 1 页图片格式不支持（仅支持 PNG、JPEG、GIF、BMP）", ex.getMessage());
     }
 

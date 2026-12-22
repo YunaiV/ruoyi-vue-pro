@@ -41,6 +41,7 @@ import cn.iocoder.yudao.module.trade.service.delivery.DeliveryExpressService;
 import cn.iocoder.yudao.module.trade.service.order.TradeOrderQueryService;
 import cn.iocoder.yudao.module.trade.service.order.TradeOrderUpdateService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -124,7 +125,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param createReqVO 售后创建信息
      * @return 交易订单项
      */
-    private TradeOrderItemDO validateOrderItemApplicable(Long userId, AppAfterSaleCreateReqVO createReqVO) {
+    @VisibleForTesting
+    TradeOrderItemDO validateOrderItemApplicable(Long userId, AppAfterSaleCreateReqVO createReqVO) {
         // 校验订单项存在
         TradeOrderItemDO orderItem = tradeOrderQueryService.getOrderItem(userId, createReqVO.getOrderItemId());
         if (orderItem == null) {
@@ -243,7 +245,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param id 售后编号
      * @return 售后单
      */
-    private AfterSaleDO validateAfterSaleAuditable(Long id) {
+    @VisibleForTesting
+    AfterSaleDO validateAfterSaleAuditable(Long id) {
         AfterSaleDO afterSale = tradeAfterSaleMapper.selectById(id);
         if (afterSale == null) {
             throw exception(AFTER_SALE_NOT_FOUND);
@@ -344,7 +347,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param id 售后编号
      * @return 售后单
      */
-    private AfterSaleDO validateAfterSaleReceivable(Long id) {
+    @VisibleForTesting
+    AfterSaleDO validateAfterSaleReceivable(Long id) {
         AfterSaleDO afterSale = tradeAfterSaleMapper.selectById(id);
         if (afterSale == null) {
             throw exception(AFTER_SALE_NOT_FOUND);
@@ -449,7 +453,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
      * @param payRefundId 退款单编号
      * @return 退款单
      */
-    private PayRefundRespDTO validatePayRefund(AfterSaleDO afterSale, Long payRefundId) {
+    @VisibleForTesting
+    PayRefundRespDTO validatePayRefund(AfterSaleDO afterSale, Long payRefundId) {
         // 1. 校验退款单是否存在
         PayRefundRespDTO payRefund = payRefundApi.getRefund(payRefundId);
         if (payRefund == null) {
@@ -459,19 +464,19 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         // 2.1 校验退款单无退款结果（成功、失败）
         if (!PayRefundStatusEnum.isSuccess(payRefund.getStatus())
             && !PayRefundStatusEnum.isFailure(payRefund.getStatus())) {
-            log.error("[validatePayRefund][afterSale({}) payRefund({}) 无退款结果，请进行处理！payRefund 数据是：{}]",
+            log.error("[validatePayRefund][afterSale({}) payRefund({}) 无退款结果，请进行处理！payRefund 数据({})]",
                     afterSale.getId(), payRefundId, toJsonString(payRefund));
             throw exception(AFTER_SALE_REFUND_FAIL_REFUND_NOT_SUCCESS_OR_FAILURE);
         }
         // 2.2 校验退款金额一致
         if (ObjectUtil.notEqual(payRefund.getRefundPrice(), afterSale.getRefundPrice())) {
-            log.error("[validatePayRefund][afterSale({}) payRefund({}) 退款金额不匹配，请进行处理！afterSale 数据是：{}，payRefund 数据是：{}]",
+            log.error("[validatePayRefund][afterSale({}) payRefund({}) 退款金额不匹配，请进行处理！afterSale 数据({}) payRefund 数据({})]",
                     afterSale.getId(), payRefundId, toJsonString(afterSale), toJsonString(payRefund));
             throw exception(AFTER_SALE_REFUND_FAIL_REFUND_PRICE_NOT_MATCH);
         }
         // 2.3 校验退款订单匹配（二次）
         if (ObjectUtil.notEqual(payRefund.getMerchantRefundId(), afterSale.getId().toString())) {
-            log.error("[validatePayRefund][afterSale({}) 退款单不匹配({})，请进行处理！payRefund 数据是：{}]",
+            log.error("[validatePayRefund][afterSale({}) 退款单不匹配({})，请进行处理！payRefund 数据({})]",
                     afterSale.getId(), payRefundId, toJsonString(payRefund));
             throw exception(AFTER_SALE_REFUND_FAIL_REFUND_ORDER_ID_ERROR);
         }

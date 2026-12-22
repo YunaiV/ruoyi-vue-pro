@@ -10,21 +10,31 @@ import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.*;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.issue.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.supply.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.supply.*;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplyPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplySaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyItemDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyItemDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.supply.OaSupplyApplyItemMapper;
+import cn.iocoder.yudao.module.oa.dal.mysql.supply.OaSupplyApplyMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
-import cn.iocoder.yudao.module.oa.enums.supply.*;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyApplyItemStatusEnum;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyManageTypeEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -43,14 +53,17 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
     private OaSupplyApplyMapper supplyApplyMapper;
     @Resource
     private OaSupplyApplyItemMapper supplyApplyItemMapper;
+
+    @Resource
+    private OaNoRedisDAO noRedisDAO;
+
     @Resource
     private OaSupplyItemService supplyItemService;
+
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
-    @Resource
-    private OaNoRedisDAO noRedisDAO;
 
     @Override
     public Long getUnreturnedSupplyItemCount(Long itemId) {
@@ -129,7 +142,8 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
         validateSupplyApplyItems(items);
 
         // 2. 更新审批中状态
-        int count = supplyApplyMapper.updateStatusAndClearProcessInstanceId(id, apply.getStatus(), BpmProcessInstanceStatusEnum.RUNNING.getStatus());
+        int count = supplyApplyMapper.updateStatusAndProcessInstanceIdToNullByIdAndStatus(
+                id, apply.getStatus(), BpmProcessInstanceStatusEnum.RUNNING.getStatus());
         if (count == 0) {
             throw exception(SUPPLY_APPLY_STATUS_INVALID);
         }
@@ -205,7 +219,8 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
      * @param id 编号
      * @return 用品申请
      */
-    private OaSupplyApplyDO validateSupplyApplyExists(Long id) {
+    @VisibleForTesting
+    OaSupplyApplyDO validateSupplyApplyExists(Long id) {
         OaSupplyApplyDO apply = supplyApplyMapper.selectById(id);
         if (apply == null) {
             throw exception(SUPPLY_APPLY_NOT_EXISTS);
@@ -219,7 +234,8 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
      * @param apply 申请
      * @param userId 操作人编号
      */
-    private void validateSupplyApplyOwner(OaSupplyApplyDO apply, Long userId) {
+    @VisibleForTesting
+    void validateSupplyApplyOwner(OaSupplyApplyDO apply, Long userId) {
         if (ObjUtil.notEqual(apply.getCreator(), userId.toString())) {
             throw exception(SUPPLY_APPLY_ACCESS_DENIED);
         }
@@ -230,7 +246,8 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
      *
      * @param apply 申请
      */
-    private void validateSupplyApplyEditable(OaSupplyApplyDO apply) {
+    @VisibleForTesting
+    void validateSupplyApplyEditable(OaSupplyApplyDO apply) {
         // 草稿、驳回和取消的申请允许编辑
         if (ObjectUtils.notEqualsAny(apply.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus(),
                 BpmProcessInstanceStatusEnum.REJECT.getStatus(), BpmProcessInstanceStatusEnum.CANCEL.getStatus())) {
@@ -244,7 +261,8 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
      * @param items 领用明细
      * @return 物品映射
      */
-    private Map<Long, OaSupplyItemDO> validateSupplyApplyItems(List<OaSupplyApplyItemDO> items) {
+    @VisibleForTesting
+    Map<Long, OaSupplyItemDO> validateSupplyApplyItems(List<OaSupplyApplyItemDO> items) {
         if (CollUtil.isEmpty(items)) {
             return Collections.emptyMap();
         }

@@ -70,6 +70,7 @@ public class CombinationRecordPageItemRespVO {
 
     // ========== 活动相关 ==========
 
+    @Schema(description = "拼团活动")
     private CombinationActivityRespVO activity;
 
 }

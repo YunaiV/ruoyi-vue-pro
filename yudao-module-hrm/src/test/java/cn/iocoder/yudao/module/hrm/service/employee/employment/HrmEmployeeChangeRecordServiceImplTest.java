@@ -61,7 +61,6 @@ public class HrmEmployeeChangeRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         changeRecordService.createEmployeeChangeRecord(changeRecord);
-
         // 断言
         HrmEmployeeChangeRecordDO dbChangeRecord = changeRecordMapper.selectListByEmployeeId(employeeId).get(0);
         assertEquals(entryTime, dbChangeRecord.getEffectTime());

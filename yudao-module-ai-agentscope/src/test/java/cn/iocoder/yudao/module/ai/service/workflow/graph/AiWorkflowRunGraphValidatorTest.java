@@ -262,8 +262,6 @@ public class AiWorkflowRunGraphValidatorTest {
         assertEquals("上海", AiWorkflowGraphParser.evaluate("{{start.profile.city}}", outputs));
     }
 
-    // ========== HTTP 请求、JS 代码、Agent ==========
-
     @Test
     public void testValidate_scriptAndAgentNodes() {
         // 开始 → HTTP → JS 代码 → Agent → 结束：引用 HTTP 响应体的下级字段、JS 代码的任意输出字段
@@ -429,8 +427,6 @@ public class AiWorkflowRunGraphValidatorTest {
         assertTrue(errors.stream().anyMatch(error -> "n_1".equals(error.getNodeId()) && error.getMessage().contains(messagePart)),
                 config + " → " + errors);
     }
-
-    // ========== 构造图 ==========
 
     private static String node(String id, String type, String config) {
         return "{\"id\":\"" + id + "\",\"type\":\"" + type + "\",\"position\":{\"x\":0,\"y\":0},"

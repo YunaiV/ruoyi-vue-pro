@@ -23,7 +23,7 @@ public class AiVideoSyncJob implements JobHandler {
     @TenantJob
     public String execute(String param) {
         int count = videoService.syncVideo();
-        log.info("[execute][同步 AI 视频 ({}) 个]", count);
+        log.info("[execute][同步 AI 视频({}) 个]", count);
         return String.format("同步 AI 视频 %s 个", count);
     }
 

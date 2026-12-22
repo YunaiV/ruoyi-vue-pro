@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.promotion.convert.bargain.BargainActivityConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.bargain.BargainActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.bargain.BargainActivityMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -115,7 +116,8 @@ public class BargainActivityServiceImpl implements BargainActivityService {
      * @param spuId      商品 SPU 编号
      * @param activityId 砍价活动编号，新增时为空
      */
-    private void validateBargainConflict(Long spuId, Long activityId) {
+    @VisibleForTesting
+    void validateBargainConflict(Long spuId, Long activityId) {
         // 查询所有开启的砍价活动
         List<BargainActivityDO> activityList = bargainActivityMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
         if (activityId != null) { // 更新时排除自己
@@ -132,7 +134,8 @@ public class BargainActivityServiceImpl implements BargainActivityService {
      *
      * @param skuId 商品 SKU 编号
      */
-    private void validateSku(Long skuId) {
+    @VisibleForTesting
+    void validateSku(Long skuId) {
         ProductSkuRespDTO sku = productSkuApi.getSku(skuId);
         if (sku == null) {
             throw exception(SKU_NOT_EXISTS);
@@ -159,7 +162,8 @@ public class BargainActivityServiceImpl implements BargainActivityService {
      * @param id 砍价活动编号
      * @return 砍价活动
      */
-    private BargainActivityDO validateBargainActivityExists(Long id) {
+    @VisibleForTesting
+    BargainActivityDO validateBargainActivityExists(Long id) {
         BargainActivityDO activityDO = bargainActivityMapper.selectById(id);
         if (activityDO == null) {
             throw exception(BARGAIN_ACTIVITY_NOT_EXISTS);

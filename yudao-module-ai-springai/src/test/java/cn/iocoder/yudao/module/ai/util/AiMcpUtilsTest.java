@@ -48,12 +48,13 @@ public class AiMcpUtilsTest {
                     throw new AssertionError("不应解析");
                 }), MCP_PLACEHOLDER_NOT_ALLOWED, "spring.datasource.password", "MCP_");
         // 默认值里嵌套占位符
-        assertThrows(ServiceException.class, () -> AiMcpUtils.validatePlaceholders(
-                "${MCP_A:${spring.datasource.password}}", PREFIXES));
+        assertServiceException(() -> AiMcpUtils.validatePlaceholders("${MCP_A:${spring.datasource.password}}", PREFIXES),
+                MCP_PLACEHOLDER_NOT_ALLOWED, "MCP_A:${spring.datasource.password", "MCP_");
         // 未闭合
-        assertThrows(ServiceException.class, () -> AiMcpUtils.validatePlaceholders("${MCP_A", PREFIXES));
+        assertServiceException(() -> AiMcpUtils.validatePlaceholders("${MCP_A", PREFIXES), MCP_PLACEHOLDER_NOT_ALLOWED, "${", "MCP_");
         // 没有开放前缀
-        assertThrows(ServiceException.class, () -> AiMcpUtils.validatePlaceholders("${MCP_A}", ImmutableList.of()));
+        assertServiceException(() -> AiMcpUtils.validatePlaceholders("${MCP_A}", ImmutableList.of()),
+                MCP_PLACEHOLDER_NOT_ALLOWED, "MCP_A", "（未开放）");
     }
 
     @Test

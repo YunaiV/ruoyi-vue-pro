@@ -9,20 +9,24 @@ import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
-import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.reimbursement.*;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.reimbursement.OaTravelReimbursementPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.reimbursement.OaTravelReimbursementSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.reimbursement.OaTravelReimbursementSubmitReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.travel.OaTravelReimbursementDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.travel.OaTravelReimbursementMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.oa.enums.BpmModelConstants.*;
@@ -208,7 +212,8 @@ public class OaTravelReimbursementServiceImpl implements OaTravelReimbursementSe
      * @param id 单据编号
      * @return 单据
      */
-    private OaTravelReimbursementDO validateTravelReimbursementExists(Long id) {
+    @VisibleForTesting
+    OaTravelReimbursementDO validateTravelReimbursementExists(Long id) {
         OaTravelReimbursementDO record = travelReimbursementMapper.selectById(id);
         if (record == null) {
             throw exception(TRAVEL_NOT_EXISTS);
@@ -222,7 +227,8 @@ public class OaTravelReimbursementServiceImpl implements OaTravelReimbursementSe
      * @param record 单据
      * @param userId 用户编号
      */
-    private void validateTravelReimbursementOwner(OaTravelReimbursementDO record, Long userId) {
+    @VisibleForTesting
+    void validateTravelReimbursementOwner(OaTravelReimbursementDO record, Long userId) {
         if (ObjUtil.notEqual(record.getCreator(), userId.toString())) {
             throw exception(TRAVEL_ACCESS_DENIED);
         }
@@ -233,7 +239,8 @@ public class OaTravelReimbursementServiceImpl implements OaTravelReimbursementSe
      *
      * @param record 单据
      */
-    private void validateTravelReimbursementEditable(OaTravelReimbursementDO record) {
+    @VisibleForTesting
+    void validateTravelReimbursementEditable(OaTravelReimbursementDO record) {
         if (ObjectUtils.notEqualsAny(record.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus(),
                 BpmProcessInstanceStatusEnum.REJECT.getStatus(), BpmProcessInstanceStatusEnum.CANCEL.getStatus())) {
             throw exception(TRAVEL_STATUS_INVALID);

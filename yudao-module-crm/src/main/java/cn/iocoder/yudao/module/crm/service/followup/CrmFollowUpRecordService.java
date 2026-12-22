@@ -30,9 +30,9 @@ public interface CrmFollowUpRecordService {
     /**
      * 批量新增跟进记录
      *
-     * @param list 请求
+     * @param createReqBOs 请求
      */
-    void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> list);
+    void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> createReqBOs);
 
     /**
      * 删除跟进记录

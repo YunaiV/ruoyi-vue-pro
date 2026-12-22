@@ -17,7 +17,13 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
@@ -343,7 +349,8 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     /**
      * 校验关节姿态：height 为身高偏移，其它为关节的三轴角度
      */
-    private static void validatePose(JsonNode pose) {
+    @VisibleForTesting
+    static void validatePose(JsonNode pose) {
         if (pose.isMissingNode()) {
             return;
         }
@@ -365,7 +372,8 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     /**
      * 校验人物的动作片段：按时间排列、不重叠，过渡不超过片段的一半
      */
-    private static void validateClips(JsonNode object, String kind, int frames) {
+    @VisibleForTesting
+    static void validateClips(JsonNode object, String kind, int frames) {
         if (!object.has("clips")) {
             return;
         }
@@ -393,7 +401,8 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     /**
      * 校验关键帧的插值方式在允许的取值内
      */
-    private static void validateEase(JsonNode key) {
+    @VisibleForTesting
+    static void validateEase(JsonNode key) {
         if (key.has("ease") && !DIRECTOR_EASES.contains(key.path("ease").asText())) {
             throw exception(DRAMA_DIRECTOR_INVALID, "插值方式无效");
         }
@@ -402,7 +411,8 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     /**
      * 校验三维向量：必须是 3 个数值；缩放取 0.1 ~ 20，其余取 -100 ~ 100
      */
-    private static void validateVector(JsonNode vector, boolean scale) {
+    @VisibleForTesting
+    static void validateVector(JsonNode vector, boolean scale) {
         if (!vector.isArray() || vector.size() != 3) {
             throw exception(DRAMA_DIRECTOR_INVALID, "坐标格式无效");
         }
@@ -412,7 +422,8 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     /**
      * 校验数值为有限数，且在 [min, max] 范围内
      */
-    private static void validateNumber(JsonNode value, double min, double max) {
+    @VisibleForTesting
+    static void validateNumber(JsonNode value, double min, double max) {
         if (!isFiniteNumber(value) || value.asDouble() < min || value.asDouble() > max) {
             throw exception(DRAMA_DIRECTOR_INVALID, "数值超出范围");
         }
@@ -421,7 +432,8 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     /**
      * 校验关键帧：从第 0 帧开始，严格递增，且在时间轴内
      */
-    private static void validateKeys(JsonNode keys, int frames) {
+    @VisibleForTesting
+    static void validateKeys(JsonNode keys, int frames) {
         if (!keys.isArray() || keys.isEmpty() || keys.size() > 1440 || keys.get(0).path("frame").asInt(-1) != 0) {
             throw exception(DRAMA_DIRECTOR_INVALID, "关键帧必须从第 0 帧开始");
         }

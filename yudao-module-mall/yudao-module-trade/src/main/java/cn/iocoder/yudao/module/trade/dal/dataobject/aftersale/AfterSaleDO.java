@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.trade.dal.dataobject.aftersale;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import cn.iocoder.yudao.module.trade.dal.dataobject.delivery.DeliveryExpressDO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.order.TradeOrderDO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.order.TradeOrderItemDO;
 import cn.iocoder.yudao.module.trade.enums.aftersale.AfterSaleStatusEnum;
@@ -56,7 +57,7 @@ public class AfterSaleDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 MemberUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}
      */
     private Long userId;
     /**
@@ -114,7 +115,7 @@ public class AfterSaleDO extends BaseDO {
     /**
      * 商品 SKU 编号
      *
-     * 关联 ProductSkuDO 的编号
+     * 关联 {@link cn.iocoder.yudao.module.product.dal.dataobject.sku.ProductSkuDO#getId()}
      */
     private Long skuId;
     /**
@@ -144,7 +145,7 @@ public class AfterSaleDO extends BaseDO {
     /**
      * 审批人
      *
-     * 关联 AdminUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long auditUserId;
     /**
@@ -174,7 +175,7 @@ public class AfterSaleDO extends BaseDO {
     /**
      * 退货物流公司编号
      *
-     * 关联 LogisticsDO 的 id 编号
+     * 关联 {@link DeliveryExpressDO#getId()}
      */
     private Long logisticsId;
     /**

@@ -22,11 +22,11 @@ public class OaPlanPageReqVO extends PageParam {
     @Schema(description = "标签", example = "重点")
     private String label;
 
-    @Schema(description = "计划类型", example = "1")
+    @Schema(description = "计划类型，参见 OaPlanTypeEnum 枚举", example = "1")
     @InEnum(value = OaPlanTypeEnum.class, message = "计划类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "计划状态", example = "1")
+    @Schema(description = "计划状态，参见 OaPlanStatusEnum 枚举", example = "1")
     @InEnum(value = OaPlanStatusEnum.class, message = "计划状态必须是 {value}")
     private Integer status;
 

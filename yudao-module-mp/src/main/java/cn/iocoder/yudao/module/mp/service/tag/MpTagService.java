@@ -55,11 +55,12 @@ public interface MpTagService {
     MpTagDO getTag(Long id);
 
     /**
-     * 查询全部公众号标签列表
+     * 查询指定公众号账号的标签列表
      *
+     * @param accountId 公众号账号的编号，账号须属于当前租户
      * @return 公众号标签列表
      */
-    List<MpTagDO> getTagList();
+    List<MpTagDO> getTagListByAccountId(Long accountId);
 
     /**
      * 同步公众号标签

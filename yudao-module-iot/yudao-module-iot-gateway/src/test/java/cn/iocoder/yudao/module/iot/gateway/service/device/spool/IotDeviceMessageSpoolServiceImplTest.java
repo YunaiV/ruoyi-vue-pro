@@ -84,7 +84,7 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         IotDeviceMessage state = IotDeviceMessage.requestOf(IotDeviceMessageMethodEnum.STATE_UPDATE.getMethod(), null);
         IotDeviceMessage raw = IotDeviceMessage.requestOf(IotDeviceMessageMethodEnum.RAW_POST.getMethod(), null);
 
-        // 断言：各协议入口的属性、事件、批量上报
+        // 调用，并断言：各协议入口的属性、事件、批量上报
         for (IotProtocolTypeEnum protocol : IotProtocolTypeEnum.values()) {
             assertTrue(spoolService.isSpoolableMessage(property, protocol));
             assertTrue(spoolService.isSpoolableMessage(event, protocol));
@@ -106,7 +106,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         localService.init();
-
         // 断言：不启用离线暂存，保持直发
         assertFalse(localService.isSpoolableMessage(buildMessage("m1"), IotProtocolTypeEnum.MQTT));
         assertNull(ReflectUtil.getFieldValue(localService, "jdbcTemplate"));
@@ -117,7 +116,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         IotDeviceMessage message = buildMessage("m1");
         spoolService.sendSpoolableMessage(message, T1);
-
         // 断言：直发，不暂存
         verify(deviceMessageProducer).sendDeviceMessageConfirmed(same(message));
         assertNull(message.getSpoolTime());
@@ -139,7 +137,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：补传
         spoolService.drain();
-
         // 断言：按顺序补传，带上 spoolTime；补传后删除，恢复直发
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(3)).sendDeviceMessageConfirmed(captor.capture());
@@ -165,7 +162,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         spoolService.drain();
-
         // 断言：已发送的删除，失败的保留，仍在暂存中
         verify(deviceMessageProducer, times(2)).sendDeviceMessageConfirmed(any());
         assertEquals(1L, getCount());
@@ -181,7 +177,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         spoolService.drain();
-
         // 断言：坏记录删除，不卡住后面的消息
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(1)).sendDeviceMessageConfirmed(captor.capture());
@@ -198,7 +193,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         spoolService.drain();
-
         // 断言：过期的删除、不补传
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(1)).sendDeviceMessageConfirmed(captor.capture());
@@ -216,7 +210,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         spoolService.drain();
-
         // 断言：发出前逐条检查，过期的跳过（删除）、不补传
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(1)).sendDeviceMessageConfirmed(captor.capture());
@@ -237,7 +230,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         spoolService.drain();
-
         // 断言：被拒绝的跳过（删除），不阻塞后面的消息；补传完成后恢复直发
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(3)).sendDeviceMessageConfirmed(captor.capture());
@@ -261,7 +253,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：不抛出异常
         spoolService.drain();
-
         // 断言：没能删除的消息保留在文件中，重新打开后仍在
         verify(deviceMessageProducer, times(1)).sendDeviceMessageConfirmed(any());
         assertEquals(true, ReflectUtil.getFieldValue(spoolService, "spooling"));
@@ -275,9 +266,10 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         doThrow(new IotMessageRejectedException("too large", null))
                 .when(deviceMessageProducer).sendDeviceMessageConfirmed(any());
 
-        // 调用，并断言：返回错误，不写入暂存，也不进入暂存中
+        // 调用，并断言异常：返回错误，不写入暂存，也不进入暂存中
         assertServiceException(() -> spoolService.sendSpoolableMessage(buildMessage("m1"), T1),
                 DEVICE_MESSAGE_REJECTED);
+        // 断言
         assertEquals(0L, getCount());
         assertEquals(false, ReflectUtil.getFieldValue(spoolService, "spooling"));
     }
@@ -291,11 +283,17 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言：max-size 不大于 0
         gatewayProperties.getSpool().setMaxSize(DataSize.ofBytes(0));
+
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, service::init);
+
         // 调用，并断言：max-age 不大于 0
         gatewayProperties.getSpool().setMaxSize(DataSize.ofMegabytes(1));
         gatewayProperties.getSpool().setMaxAge(Duration.ZERO);
+
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, service::init);
+        // 断言
         assertFalse(service.isSpoolableMessage(buildMessage("m1"), IotProtocolTypeEnum.MQTT));
     }
 
@@ -308,8 +306,9 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         ReflectUtil.setFieldValue(service, "gatewayProperties", gatewayProperties);
         ReflectUtil.setFieldValue(service, "messageBus", messageBus);
 
-        // 调用，并断言：启动失败，不打开暂存
+        // 调用，并断言异常：启动失败，不打开暂存
         assertThrows(IllegalStateException.class, service::init);
+        // 断言
         assertFalse(service.isSpoolableMessage(buildMessage("m1"), IotProtocolTypeEnum.MQTT));
         assertNull(ReflectUtil.getFieldValue(service, "jdbcTemplate"));
     }
@@ -320,8 +319,9 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         gatewayProperties.getSpool().setMaxSize(DataSize.ofBytes(1));
         ReflectUtil.setFieldValue(spoolService, "spooling", true);
 
-        // 调用，并断言：拒绝，不直发
+        // 调用，并断言异常：拒绝，不直发
         assertServiceException(() -> spoolService.sendSpoolableMessage(buildMessage("m1"), T1), DEVICE_MESSAGE_SPOOL_REJECTED, "暂存已满");
+        // 断言
         verifyNoInteractions(deviceMessageProducer);
         assertEquals(0L, getCount());
     }
@@ -332,7 +332,7 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         spoolService.close();
         doThrow(new IllegalStateException("redis down")).when(deviceMessageProducer).sendDeviceMessageConfirmed(any());
 
-        // 调用，并断言：直发失败后拒绝，不能静默成功
+        // 调用，并断言异常：直发失败后拒绝，不能静默成功
         assertServiceException(() -> spoolService.sendSpoolableMessage(buildMessage("m1"), T1),
                 DEVICE_MESSAGE_SPOOL_REJECTED, "暂存文件不可用");
     }
@@ -347,7 +347,6 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：重新打开
         spoolService.open(file);
-
         // 断言：从文件统计已暂存的消息，处于暂存中；补传原来的消息
         assertEquals(1L, getCount());
         assertEquals(true, ReflectUtil.getFieldValue(spoolService, "spooling"));
@@ -365,8 +364,9 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         File corrupted = new File(tempDir, "corrupted.db");
         FileUtil.writeString("not a sqlite database file, just some garbage bytes", corrupted, StandardCharsets.UTF_8);
 
-        // 调用，并断言：打开失败，文件保留，不可写入
+        // 调用，并断言异常：打开失败，文件保留，不可写入
         assertThrows(RuntimeException.class, () -> spoolService.open(corrupted.getPath()));
+        // 断言
         assertTrue(corrupted.exists());
         assertNull(ReflectUtil.getFieldValue(spoolService, "jdbcTemplate"));
     }

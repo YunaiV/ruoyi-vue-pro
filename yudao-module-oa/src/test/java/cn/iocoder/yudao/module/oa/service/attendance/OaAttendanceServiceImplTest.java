@@ -131,7 +131,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<OaAttendanceMonthReportRespVO> reports = attendanceService.getAttendanceMonthReport(reqVO, 10L);
-
         // 断言：无打卡用户仍展示，未发生请假和出差时填零
         assertEquals(2, reports.size());
         OaAttendanceMonthReportRespVO first = CollUtil.findOne(reports, report -> report.getUserId().equals(1L));
@@ -154,7 +153,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long attendanceId = attendanceService.clockAttendance(userId, "127.0.0.1");
-
         // 断言
         OaAttendanceDO attendance = attendanceMapper.selectById(attendanceId);
         assertEquals(OaAttendanceTypeEnum.CLOCK_IN.getType(), attendance.getType());
@@ -170,7 +168,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long attendanceId = attendanceService.clockAttendance(1L, "127.0.0.1");
-
         // 断言
         assertEquals(OaAttendanceStatusEnum.LATE.getStatus(),
                 attendanceMapper.selectById(attendanceId).getStatus());
@@ -188,7 +185,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long refreshedClockOutId = attendanceService.clockAttendance(userId, "192.168.1.10");
-
         // 断言
         assertEquals(clockOutId, refreshedClockOutId);
         List<OaAttendanceDO> attendances = attendanceMapper.selectListByUserIdAndAttendanceTime(
@@ -218,7 +214,7 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         LocalDateTime clockTime = LocalDate.of(2026, 9, 5).atTime(LocalTime.parse(time));
         dateTimeMock.when(LocalDateTime::now).thenReturn(clockTime);
 
-        // 调用，并断言边界外不新增打卡记录
+        // 调用，并断言：边界外不新增打卡记录
         if (!allowed) {
             assertServiceException(() -> attendanceService.clockAttendance(1L, "127.0.0.1"),
                     ATTENDANCE_CLOCK_TIME_INVALID, LocalTime.of(5, 0), LocalTime.of(17, 0));
@@ -242,9 +238,10 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         LocalDateTime clockTime = LocalDateTime.of(2026, 9, 5, 18, 0);
         dateTimeMock.when(LocalDateTime::now).thenReturn(clockTime);
 
-        // 调用，并断言原有下班记录不被修改
+        // 调用，并断言异常：原有下班记录不被修改
         assertServiceException(() -> attendanceService.clockAttendance(1L, "192.168.1.10"),
                 ATTENDANCE_CLOCK_TIME_INVALID, LocalTime.of(5, 0), LocalTime.of(17, 0));
+        // 断言
         OaAttendanceDO result = attendanceMapper.selectById(clockOut.getId());
         assertEquals(clockOut.getAttendanceTime(), result.getAttendanceTime());
         assertEquals(clockOut.getAttendanceIp(), result.getAttendanceIp());
@@ -286,7 +283,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         attendanceService.updateAttendance(reqVO, 10L);
-
         // 断言
         OaAttendanceDO updatedAttendance = attendanceMapper.selectById(attendance.getId());
         assertEquals(OaAttendanceStatusEnum.NORMAL.getStatus(), updatedAttendance.getStatus());
@@ -314,7 +310,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         // 调用
         OaAttendanceMonthReportRespVO report = CollUtil.getFirst(
                 attendanceService.getAttendanceMonthReport(reqVO, 10L));
-
         // 断言
         assertEquals(2, report.getClockInCount());
         assertEquals(1, report.getClockOutCount());
@@ -361,7 +356,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaAttendanceDO> result = attendanceService.getAttendancePage(new OaAttendancePageReqVO(), 10L);
-
         // 断言
         assertEquals(1L, result.getTotal());
         assertEquals(1L, CollUtil.getFirst(result.getList()).getUserId());
@@ -390,6 +384,7 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> attendanceService.updateAttendance(reqVO, 10L), ATTENDANCE_NOT_EXISTS);
         assertServiceException(() -> attendanceService.deleteAttendance(attendance.getId(), 10L),
                 ATTENDANCE_NOT_EXISTS);
+        // 断言
         assertEquals(OaAttendanceStatusEnum.NORMAL.getStatus(),
                 attendanceMapper.selectById(attendance.getId()).getStatus());
     }
@@ -428,7 +423,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<OaAttendanceWeekReportRespVO> weeks = attendanceService.getAttendanceWeekReport(weekReqVO, 10L);
         List<OaAttendanceMonthReportRespVO> months = attendanceService.getAttendanceMonthReport(monthReqVO, 10L);
-
         // 断言
         assertEquals(2, weeks.size());
         assertEquals(2, months.size());
@@ -474,7 +468,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<OaAttendanceDO> result = attendanceService.getMyAttendancePage(
                 new OaAttendancePageReqVO().setUserId(2L), 1L);
-
         // 断言
         assertEquals(1L, result.getTotal());
         assertEquals(1L, CollUtil.getFirst(result.getList()).getUserId());
@@ -501,7 +494,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
                 attendanceService.getAttendanceWeekReport(reqVO, 10L));
         OaAttendanceWeekReportRespVO.DailyAttendance day = CollUtil.findOne(
                 report.getDailyAttendances(), item -> item.getDate().equals(LocalDate.of(2026, 9, 1)));
-
         // 断言：周报返回对应记录编号，复用修改接口后再次查询可见最新状态
         assertEquals(clockIn.getId(), day.getClockInId());
         assertEquals(clockOut.getId(), day.getClockOutId());
@@ -514,8 +506,6 @@ public class OaAttendanceServiceImplTest extends BaseDbUnitTest {
         assertEquals("已核实", attendanceMapper.selectById(clockIn.getId()).getRemark());
         assertEquals(clockOut.getAttendanceTime(), attendanceMapper.selectById(clockOut.getId()).getAttendanceTime());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造具有指定类型、状态和打卡时间的考勤记录。

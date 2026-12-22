@@ -148,6 +148,7 @@ class IotDatabaseDataRuleActionTest {
         // 调用，并断言异常：不吞掉原始异常
         DataAccessException exception = assertThrows(DataAccessException.class,
                 () -> action.execute(buildMessage(), config));
+        // 断言
         assertSame(metaDataException, exception.getCause());
         // 断言：未创建 Statement，连接被归还
         verify(externalConnection, never()).prepareStatement(anyString());
@@ -167,6 +168,7 @@ class IotDatabaseDataRuleActionTest {
         // 调用，并断言异常：不吞掉原始异常
         DataAccessException exception = assertThrows(DataAccessException.class,
                 () -> action.execute(buildMessage(), config));
+        // 断言
         assertSame(bindException, exception.getCause());
         // 断言：未执行 SQL，已创建的 Statement 被关闭，连接被归还
         verify(externalStatement, never()).executeUpdate();
@@ -187,6 +189,7 @@ class IotDatabaseDataRuleActionTest {
         // 调用，并断言异常：不吞掉原始异常
         DataAccessException exception = assertThrows(DataAccessException.class,
                 () -> action.execute(buildMessage(), config));
+        // 断言
         assertSame(executeException, exception.getCause());
         // 断言：Statement 被关闭，连接被归还
         verify(externalConnection).prepareStatement(buildInsertSql(TABLE_NAME, "NOW()"));
@@ -203,7 +206,6 @@ class IotDatabaseDataRuleActionTest {
 
         // 调用
         databaseDataRuleAction.closeProducer(jdbcTemplate);
-
         // 断言：HikariDataSource 被关闭
         verify(hikari, times(1)).close();
     }

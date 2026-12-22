@@ -42,11 +42,11 @@ public class IotOpcUaClientDownstreamSubscriber extends AbstractIotProtocolDowns
         //  回复 thing.service.invoke_reply；与属性写入一样默认不开放、显式配置后才允许。
         //  边界：biz 目前拒绝 OPC UA 产品的服务调用，实现时 biz 校验与这里需要一起放开；透传、配置推送、OTA、拓扑变更不在范围内
         if (IotDeviceMessageUtils.isCommandRequest(message)) {
-            log.warn("[handleMessage][设备 {} 的下行消息 {}({}) 被忽略: {}]", message.getDeviceId(),
+            log.warn("[handleMessage][设备({}) 的下行消息 method({}) messageId({}) 被忽略，原因({})]", message.getDeviceId(),
                     message.getMethod(), message.getId(), OPC_UA_DOWNSTREAM_NOT_SUPPORTED.getMsg());
             return;
         }
-        log.debug("[handleMessage][设备 {} 的下行消息 {}({}) 无需处理]", message.getDeviceId(),
+        log.debug("[handleMessage][设备({}) 的下行消息 method({}) messageId({}) 无需处理]", message.getDeviceId(),
                 message.getMethod(), message.getId());
     }
 

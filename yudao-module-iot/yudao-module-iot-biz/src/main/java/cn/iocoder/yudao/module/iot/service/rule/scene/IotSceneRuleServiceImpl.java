@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.IotSceneRuleMatche
 import cn.iocoder.yudao.module.iot.service.rule.scene.timer.IotSceneRuleTimerHandler;
 import cn.iocoder.yudao.module.iot.service.rule.scene.timer.IotTimerConditionEvaluator;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -133,7 +134,8 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
      *
      * @param id 场景联动规则编号
      */
-    private void validateSceneRuleExists(Long id) {
+    @VisibleForTesting
+    void validateSceneRuleExists(Long id) {
         if (sceneRuleMapper.selectById(id) == null) {
             throw exception(RULE_SCENE_NOT_EXISTS);
         }
@@ -318,7 +320,7 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
     private boolean evaluateTimerCondition(IotSceneRuleDO scene, IotSceneRuleDO.TriggerCondition condition) {
         try {
             boolean result = timerConditionEvaluator.evaluate(condition);
-            log.debug("[evaluateTimerCondition][规则场景({}) 条件类型({}) 评估结果: {}]",
+            log.debug("[evaluateTimerCondition][规则场景({}) 条件类型({}) 评估结果({})]",
                     scene.getId(), condition.getType(), result);
             return result;
         } catch (Exception e) {

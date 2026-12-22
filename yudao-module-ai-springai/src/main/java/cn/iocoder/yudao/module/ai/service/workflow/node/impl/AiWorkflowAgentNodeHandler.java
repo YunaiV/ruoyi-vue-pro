@@ -53,7 +53,6 @@ import org.springframework.util.ClassUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -221,9 +220,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         }
 
         // 4. 构建 Prompt：温度、最大 Token 数取 Agent 配置，未配置时使用模型配置
-        Map<String, Object> toolContextMap = new HashMap<>();
-        toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
-        toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
+        Map<String, Object> toolContextMap = AiChatUtils.buildToolContext(toolContext);
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()), resolveMaxTokens(agent, model),
                 limitedCallbacks, CollUtil.isNotEmpty(limitedCallbacks) ? toolContextMap : null,

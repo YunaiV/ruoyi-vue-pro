@@ -10,7 +10,12 @@ import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
-import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.*;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPublishReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowValidateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowValidateRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowVersionDO;
 import cn.iocoder.yudao.module.ai.enums.AiPermissionConstants;
@@ -27,7 +32,14 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
@@ -126,7 +138,7 @@ public class AiWorkflowController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用 AI 工作流精简列表", description = "当前用户可以正式运行的工作流：启用、已发布，且已公开或属于自己；不返回图")
-    public CommonResult<List<AiWorkflowRespVO>> getWorkflowSimpleList() {
+    public CommonResult<List<AiWorkflowRespVO>> getSimpleWorkflowList() {
         List<AiWorkflowDO> list = workflowService.getUsableWorkflowList(getLoginUserId());
         return success(convertList(list, workflow -> new AiWorkflowRespVO().setId(workflow.getId())
                 .setName(workflow.getName()).setCode(workflow.getCode()).setRemark(workflow.getRemark())
@@ -158,6 +170,8 @@ public class AiWorkflowController {
             respVO.setGraph(version != null ? version.getGraph() : null);
             fillGraphCount(respVO, respVO.getGraph());
         }
+        // 节点引用的资源名称：按最终返回的图填充，只用于显示
+        workflowService.fillWorkflowResourceNames(respVO);
         return success(respVO);
     }
 
@@ -196,7 +210,7 @@ public class AiWorkflowController {
         return success(buildWorkflowPage(workflowService.getWorkflowPage(pageReqVO), false));
     }
 
-    // ========== 拼接 VO ==========
+    // ========== VO 拼装 ==========
 
     private PageResult<AiWorkflowRespVO> buildWorkflowPage(PageResult<AiWorkflowDO> pageResult, boolean online) {
         if (CollUtil.isEmpty(pageResult.getList())) {

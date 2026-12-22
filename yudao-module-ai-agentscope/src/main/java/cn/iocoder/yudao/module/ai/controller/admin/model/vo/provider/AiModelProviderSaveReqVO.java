@@ -4,9 +4,11 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.*;
-import java.util.*;
-import jakarta.validation.constraints.*;
+import lombok.Data;
+import java.util.Map;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @Schema(description = "管理后台 - AI 模型供应商新增/修改 Request VO")
 @Data
@@ -25,7 +27,7 @@ public class AiModelProviderSaveReqVO {
     @Size(max = 1024, message = "密钥不能超过 1024 个字符")
     private String apiKey;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
     @NotEmpty(message = "平台不能为空")
     @InEnum(AiPlatformEnum.class)
     private String platform;
@@ -34,7 +36,7 @@ public class AiModelProviderSaveReqVO {
     @Size(max = 1024, message = "API 地址不能超过 1024 个字符")
     private String url;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

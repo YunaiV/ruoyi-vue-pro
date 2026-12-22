@@ -44,7 +44,7 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
     private static final String SERVER_HOST = "127.0.0.1";
     private static final int SERVER_PORT = 8092;
 
-    // ===================== 直连设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 直连设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String PRODUCT_KEY = "4aymZgOTOOCrDKRT";
     private static final String DEVICE_NAME = "small";
@@ -54,8 +54,6 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
      * 直连设备 Token：从 {@link #testAuth()} 方法获取后，粘贴到这里
      */
     private static final String TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcm9kdWN0S2V5IjoiNGF5bVpnT1RPT0NyREtSVCIsImV4cCI6MTc2OTMwNTA1NSwiZGV2aWNlTmFtZSI6InNtYWxsIn0.mf3MEATCn5bp6cXgULunZjs8d00RGUxj96JEz0hMS7k";
-
-    // ===================== 认证测试 =====================
 
     /**
      * 认证测试：获取设备 Token
@@ -71,17 +69,15 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
                 .setPassword(authInfo.getPassword());
         String payload = JsonUtils.toJsonString(authReqDTO);
         // 1.2 输出请求
-        log.info("[testAuth][请求 URL: {}]", url);
-        log.info("[testAuth][请求体: {}]", payload);
+        log.info("[testAuth][请求 URL({})]", url);
+        log.info("[testAuth][请求体({})]", payload);
 
         // 2.1 发送请求
         String response = HttpUtil.post(url, payload);
         // 2.2 输出结果
-        log.info("[testAuth][响应体: {}]", response);
+        log.info("[testAuth][响应体({})]", response);
         log.info("[testAuth][请将返回的 token 复制到 TOKEN 常量中]");
     }
-
-    // ===================== 直连设备属性上报测试 =====================
 
     /**
      * 属性上报测试
@@ -100,8 +96,8 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
                 )
                 .build());
         // 1.2 输出请求
-        log.info("[testPropertyPost][请求 URL: {}]", url);
-        log.info("[testPropertyPost][请求体: {}]", payload);
+        log.info("[testPropertyPost][请求 URL({})]", url);
+        log.info("[testPropertyPost][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -109,11 +105,9 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testPropertyPost][响应体: {}]", httpResponse.body());
+            log.info("[testPropertyPost][响应体({})]", httpResponse.body());
         }
     }
-
-    // ===================== 直连设备事件上报测试 =====================
 
     /**
      * 事件上报测试
@@ -132,8 +126,8 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
                 )
                 .build());
         // 1.2 输出请求
-        log.info("[testEventPost][请求 URL: {}]", url);
-        log.info("[testEventPost][请求体: {}]", payload);
+        log.info("[testEventPost][请求 URL({})]", url);
+        log.info("[testEventPost][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -141,11 +135,9 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testEventPost][响应体: {}]", httpResponse.body());
+            log.info("[testEventPost][响应体({})]", httpResponse.body());
         }
     }
-
-    // ===================== 动态注册测试 =====================
 
     /**
      * 直连设备动态注册测试（一型一密）
@@ -168,13 +160,13 @@ public class IotDirectDeviceHttpProtocolIntegrationTest {
                 .setSign(sign);
         String payload = JsonUtils.toJsonString(reqDTO);
         // 1.3 输出请求
-        log.info("[testDeviceRegister][请求 URL: {}]", url);
-        log.info("[testDeviceRegister][请求体: {}]", payload);
+        log.info("[testDeviceRegister][请求 URL({})]", url);
+        log.info("[testDeviceRegister][请求体({})]", payload);
 
         // 2.1 发送请求
         String response = HttpUtil.post(url, payload);
         // 2.2 输出结果
-        log.info("[testDeviceRegister][响应体: {}]", response);
+        log.info("[testDeviceRegister][响应体({})]", response);
         log.info("[testDeviceRegister][成功后可使用返回的 deviceSecret 进行一机一密认证]");
     }
 

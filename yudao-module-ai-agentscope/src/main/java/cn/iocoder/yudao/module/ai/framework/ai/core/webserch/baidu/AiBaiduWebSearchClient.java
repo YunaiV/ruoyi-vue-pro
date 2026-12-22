@@ -114,7 +114,7 @@ public class AiBaiduWebSearchClient implements AiWebSearchClient {
 
     private Mono<? extends Throwable> buildException(ClientResponse response) {
         return response.bodyToMono(String.class).defaultIfEmpty("").map(body -> {
-            log.error("[AiBaiduWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.statusCode(), body);
+            log.error("[buildException][AiBaiduWebSearchClient 调用失败！状态码({})，响应数据({})]", response.statusCode(), body);
             SearchResponse error = JsonUtils.parseObjectQuietly(body, SearchResponse.class);
             return new IllegalStateException(String.format("[AiBaiduWebSearchClient] 调用失败！status = %s, code = %s, message = %s",
                     response.statusCode().value(), error != null ? error.getCode() : null,

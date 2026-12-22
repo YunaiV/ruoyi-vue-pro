@@ -2,10 +2,10 @@ package cn.iocoder.yudao.module.member.controller.admin.tag;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagRespVO;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagSaveReqVO;
-import cn.iocoder.yudao.module.member.convert.tag.MemberTagConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.tag.MemberTagDO;
 import cn.iocoder.yudao.module.member.service.tag.MemberTagService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,7 +13,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -61,7 +68,7 @@ public class MemberTagController {
     @PreAuthorize("@ss.hasPermission('member:tag:query')")
     public CommonResult<MemberTagRespVO> getMemberTag(@RequestParam("id") Long id) {
         MemberTagDO tag = tagService.getTag(id);
-        return success(MemberTagConvert.INSTANCE.convert(tag));
+        return success(BeanUtils.toBean(tag, MemberTagRespVO.class));
     }
 
     @GetMapping("/list-all-simple")
@@ -69,7 +76,7 @@ public class MemberTagController {
     public CommonResult<List<MemberTagRespVO>> getSimpleTagList() {
         // 获得全部会员标签：标签没有状态字段，不做状态筛选
         List<MemberTagDO> list = tagService.getTagList();
-        return success(MemberTagConvert.INSTANCE.convertList(list));
+        return success(BeanUtils.toBean(list, MemberTagRespVO.class));
     }
 
     @GetMapping("/list")
@@ -78,7 +85,7 @@ public class MemberTagController {
     @PreAuthorize("@ss.hasPermission('member:tag:query')")
     public CommonResult<List<MemberTagRespVO>> getMemberTagList(@RequestParam("ids") Collection<Long> ids) {
         List<MemberTagDO> list = tagService.getTagList(ids);
-        return success(MemberTagConvert.INSTANCE.convertList(list));
+        return success(BeanUtils.toBean(list, MemberTagRespVO.class));
     }
 
     @GetMapping("/page")
@@ -86,7 +93,7 @@ public class MemberTagController {
     @PreAuthorize("@ss.hasPermission('member:tag:query')")
     public CommonResult<PageResult<MemberTagRespVO>> getTagPage(@Valid MemberTagPageReqVO pageVO) {
         PageResult<MemberTagDO> pageResult = tagService.getTagPage(pageVO);
-        return success(MemberTagConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, MemberTagRespVO.class));
     }
 
 }

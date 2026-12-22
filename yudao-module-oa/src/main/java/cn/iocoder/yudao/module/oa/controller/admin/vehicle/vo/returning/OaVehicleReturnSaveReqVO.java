@@ -1,7 +1,10 @@
 package cn.iocoder.yudao.module.oa.controller.admin.vehicle.vo.returning;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -18,16 +21,16 @@ public class OaVehicleReturnSaveReqVO {
     @NotNull(message = "用车申请不能为空")
     private Long applyId;
 
-    @Schema(description = "实际出车时间", type = "integer", format = "int64", example = "1789347600000")
+    @Schema(description = "实际出车时间", type = "integer", format = "int64", requiredMode = Schema.RequiredMode.REQUIRED, example = "1789347600000")
     @NotNull(message = "实际出车时间不能为空")
     private LocalDateTime actualStartTime;
 
-    @Schema(description = "实际出车地点", example = "公司停车场")
+    @Schema(description = "实际出车地点", requiredMode = Schema.RequiredMode.REQUIRED, example = "公司停车场")
     @NotBlank(message = "实际出车地点不能为空")
     @Size(max = 255, message = "实际出车地点长度不能超过 {max} 个字符")
     private String startLocation;
 
-    @Schema(description = "用车事由", example = "前往客户现场参加项目评审")
+    @Schema(description = "用车事由", requiredMode = Schema.RequiredMode.REQUIRED, example = "前往客户现场参加项目评审")
     @NotBlank(message = "用车事由不能为空")
     @Size(max = 500, message = "用车事由长度不能超过 {max} 个字符")
     private String reason;

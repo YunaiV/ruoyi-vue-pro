@@ -75,17 +75,19 @@ public class AiWorkflowVersionController {
     }
 
     /**
-     * 拼接关联数据：发布人昵称
+     * 拼接关联数据：发布人昵称；每个版本的图引用的资源名称（全部版本批量查询）
      */
     private List<AiWorkflowVersionRespVO> buildWorkflowVersionList(List<AiWorkflowVersionDO> list) {
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list,
                 version -> Long.valueOf(version.getCreator()), version -> NumberUtil.isLong(version.getCreator())));
-        return BeanUtils.toBean(list, AiWorkflowVersionRespVO.class, respVO -> {
+        List<AiWorkflowVersionRespVO> respList = BeanUtils.toBean(list, AiWorkflowVersionRespVO.class, respVO -> {
             if (NumberUtil.isLong(respVO.getCreator())) {
                 MapUtils.findAndThen(userMap, Long.valueOf(respVO.getCreator()),
                         user -> respVO.setCreatorNickname(user.getNickname()));
             }
         });
+        workflowService.fillWorkflowVersionResourceNames(respList);
+        return respList;
     }
 
 }

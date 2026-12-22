@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactory;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
+import com.google.common.annotations.VisibleForTesting;
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
@@ -140,7 +141,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
      * @param providerId 供应商编号
      * @param platform   变更后的平台
      */
-    private void validateModelListMatchPlatform(Long providerId, String platform) {
+    @VisibleForTesting
+    void validateModelListMatchPlatform(Long providerId, String platform) {
         for (AiModelDO model : modelMapper.selectListByProviderId(providerId)) {
             if (!AiReasoningUtils.isReasoningConfigured(model)) {
                 continue;
@@ -169,7 +171,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     /**
      * 校验模型供应商存在
      */
-    private AiModelProviderDO validateModelProviderExists(Long id) {
+    @VisibleForTesting
+    AiModelProviderDO validateModelProviderExists(Long id) {
         AiModelProviderDO provider = modelProviderMapper.selectById(id);
         if (provider == null) {
             throw exception(MODEL_PROVIDER_NOT_EXISTS);
@@ -309,7 +312,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     /**
      * 校验模型供应商存在，且配置了 API 地址
      */
-    private AiModelProviderDO validateModelProviderWithUrl(Long id) {
+    @VisibleForTesting
+    AiModelProviderDO validateModelProviderWithUrl(Long id) {
         AiModelProviderDO provider = validateModelProviderExists(id);
         if (StrUtil.isBlank(provider.getUrl())) {
             throw exception(MODEL_PROVIDER_URL_EMPTY);

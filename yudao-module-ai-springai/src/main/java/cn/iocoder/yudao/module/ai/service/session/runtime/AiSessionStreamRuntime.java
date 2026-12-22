@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.ai.service.session.runtime;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.file.FileNameUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
-import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.map.MapUtil;
@@ -46,7 +45,7 @@ import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolCallCaptureManager;
 import cn.iocoder.yudao.module.ai.tool.AiToolChoiceAdvisor;
 import cn.iocoder.yudao.module.ai.tool.AiToolCallbackRecorder;
@@ -73,7 +72,15 @@ import org.redisson.api.RScript;
 import org.redisson.api.RStream;
 import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
-import org.redisson.api.stream.*;
+import org.redisson.api.stream.PendingEntry;
+import org.redisson.api.stream.StreamAddArgs;
+import org.redisson.api.stream.StreamCreateGroupArgs;
+import org.redisson.api.stream.StreamGroup;
+import org.redisson.api.stream.StreamMessageId;
+import org.redisson.api.stream.StreamPendingRangeArgs;
+import org.redisson.api.stream.StreamRangeArgs;
+import org.redisson.api.stream.StreamReadArgs;
+import org.redisson.api.stream.StreamReadGroupArgs;
 import org.redisson.client.codec.StringCodec;
 import org.springaicommunity.agent.advisors.InterruptAdvisor;
 import org.springaicommunity.agent.advisors.TurnInterruptedException;
@@ -103,7 +110,14 @@ import reactor.core.publisher.Flux;
 import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -113,6 +127,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED;
@@ -765,7 +780,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
             // 3. 是压缩阶段标记：不允许延后（删除会话）时拒绝
             if (!deferrable) {
-                throw ServiceExceptionUtil.exception(SESSION_MESSAGE_COMPACTING);
+                throw exception(SESSION_MESSAGE_COMPACTING);
             }
             // 3.1 标记上已经记了停止（压缩期间重复停止）：不再改写
             if (value.endsWith(STOP_VALUE_COMPACTING_STOP_SUFFIX)) {
@@ -782,7 +797,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
         }
         // 4. 重试用尽仍未写入：拒绝，由用户稍后重试
-        throw ServiceExceptionUtil.exception(SESSION_MESSAGE_COMPACTING);
+        throw exception(SESSION_MESSAGE_COMPACTING);
     }
 
     /**
@@ -1136,7 +1151,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         String errorNotice = null;
         if (stopNotice != null) {
             // 3.1 停止：保留已生成的内容；人工停止为「已停止」，节点停机中断为「失败」并另写 error
-            log.info("[runTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
+            log.info("[runTask][助手消息({}) 生成已停止，原因({})]", messageId, stopNotice);
             boolean terminated = TERMINATED_NOTICE.equals(stopNotice);
             status = terminated ? AiSessionMessageStatusEnum.STOPPED.getStatus() : AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = terminated ? null : stopNotice;
@@ -1440,14 +1455,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 if (ObjUtil.notEqual(SANDBOX_UNAVAILABLE.getCode(), e.getCode())) {
                     throw e;
                 }
-                log.warn("[generate][助手消息({}) Agent({}) {}]", messageId, agentId, e.getMessage());
+                log.warn("[generate][助手消息({}) Agent({}) 异常信息({})]", messageId, agentId, e.getMessage());
                 systemPrompt = systemPrompt + "\n\n" + String.format(SANDBOX_UNAVAILABLE_PROMPT, e.getMessage());
             }
         }
         // 3.3 工具：各提供方按 Agent 绑定与会话用户返回工具，并追加系统指令片段；单个提供方失败时跳过。
         // 开启子 Agent 时，每批工具执行之后读取已结束的后台结果
         Long tenantId = TenantContextHolder.getTenantId();
-        AiSessionSubAgentChainBO chain = sessionService.getSubAgentChain(session);
+        AiSessionSubAgentChainRespBO chain = sessionService.getSubAgentChain(session);
         // Hook 链：按 Agent 的选择顺序加载已开启的 Hook，在本条回复的模型执行前后、每次工具执行前后调用
         AiAgentHookChain hookChain = hookService.buildAgentHookChain(agent, session.getUserId(), sessionId, messageId);
         AiToolContext toolContext = AiToolContext.builder().tenantId(tenantId)
@@ -1536,9 +1551,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 5. 模型参数：思考参数随本次请求的 ChatOptions 发送；供应商请求 Header 的 {session} 占位符替换为会话编号
         Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
         ChatModel chatModel = modelService.getChatModel(model.getId(), sessionId);
-        Map<String, Object> toolContextMap = new HashMap<>();
-        toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
-        toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
+        Map<String, Object> toolContextMap = AiChatUtils.buildToolContext(toolContext);
         ChatOptions chatOptions = AiChatUtils.buildChatOptions(platform,
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
                 maxTokens,
@@ -2048,7 +2061,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 || !CollUtil.contains(attachmentUrls, AiSessionStreamRuntime::isImageAttachment)) {
             return;
         }
-        throw ServiceExceptionUtil.exception(SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED, AiPlatformEnum.OLLAMA.getName());
+        throw exception(SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED, AiPlatformEnum.OLLAMA.getName());
     }
 
     /**
@@ -2689,9 +2702,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (callback == null) {
             output = StrUtil.format(TOOL_CONFIRM_UNAVAILABLE_RESULT, ask.getToolName());
         } else {
-            Map<String, Object> toolContextMap = new HashMap<>();
-            toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
-            toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
+            Map<String, Object> toolContextMap = AiChatUtils.buildToolContext(toolContext);
             toolContext.getApprovedToolName().set(ask.getToolName());
             // 请求确认的时间：执行目标（Agent 绑定、MCP 配置）在这之后有变化时，工具不执行，见 AiMcpToolProvider
             toolContext.getApprovedConfirmTime().set(getConfirmStartTime(message.getParts()));

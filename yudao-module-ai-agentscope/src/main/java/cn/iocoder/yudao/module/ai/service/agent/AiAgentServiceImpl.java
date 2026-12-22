@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.ai.service.tool.AiToolService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai.service.requestlog.model.AiRequestLogModel;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.ChatResponse;
@@ -195,7 +196,8 @@ public class AiAgentServiceImpl implements AiAgentService {
     /**
      * 校验 Agent 存在，且由该用户创建；不是创建者时抛出不可访问
      */
-    private AiAgentDO validateAgentEditable(Long id, Long userId) {
+    @VisibleForTesting
+    AiAgentDO validateAgentEditable(Long id, Long userId) {
         AiAgentDO agent = validateAgentExists(id);
         if (userId == null || ObjUtil.notEqual(agent.getUserId(), userId)) {
             throw exception(AGENT_NOT_ACCESSIBLE, agent.getName());
@@ -460,7 +462,8 @@ public class AiAgentServiceImpl implements AiAgentService {
      * @param existing 保存前的 Agent，创建时为 null
      * @param agent    待保存的 Agent，归属已赋值
      */
-    private void validateAgentConfig(AiAgentDO existing, AiAgentDO agent) {
+    @VisibleForTesting
+    void validateAgentConfig(AiAgentDO existing, AiAgentDO agent) {
         // 0. 远端 A2A：只校验连接配置
         if (AiAgentModeEnum.isA2a(agent.getAgentMode())) {
             AiA2aUtils.validateConfig(agent.getA2aConfig());
@@ -493,7 +496,8 @@ public class AiAgentServiceImpl implements AiAgentService {
      * @param existing 保存前的 Agent，创建、上架时为 null
      * @param agent    待校验的 Agent，按其归属（创建者）校验资源
      */
-    private void validateAgentResourceList(AiAgentDO existing, AiAgentDO agent) {
+    @VisibleForTesting
+    void validateAgentResourceList(AiAgentDO existing, AiAgentDO agent) {
         Long userId = agent.getUserId();
         // 1. 校验技能
         validateBinding(agent.getSkillEnabled(), agent.getSkillIds(), existing != null ? existing.getSkillIds() : null, AGENT_SKILL_REQUIRED,
@@ -560,7 +564,8 @@ public class AiAgentServiceImpl implements AiAgentService {
         }
     }
 
-    private static void validateCompactionValue(String name, Integer value, int max) {
+    @VisibleForTesting
+    static void validateCompactionValue(String name, Integer value, int max) {
         if (value != null && (value < 0 || value > max)) {
             throw exception(AGENT_COMPACTION_CONFIG_INVALID, name + "必须在 0 ~ " + max + " 之间");
         }
@@ -579,7 +584,8 @@ public class AiAgentServiceImpl implements AiAgentService {
      * @param requiredCode 开启但未选择资源时的错误码
      * @param validator    资源可用性校验
      */
-    private static void validateBinding(Boolean enabled, List<Long> ids, List<Long> oldIds, ErrorCode requiredCode,
+    @VisibleForTesting
+    static void validateBinding(Boolean enabled, List<Long> ids, List<Long> oldIds, ErrorCode requiredCode,
                                         Consumer<Collection<Long>> validator) {
         // 1. 开启时至少选择一个
         boolean on = Boolean.TRUE.equals(enabled);
@@ -595,7 +601,8 @@ public class AiAgentServiceImpl implements AiAgentService {
      *
      * @param existing 保存前的 Agent，上架时为 null
      */
-    private void validateAgentPublicResourceList(AiAgentDO existing, AiAgentDO agent) {
+    @VisibleForTesting
+    void validateAgentPublicResourceList(AiAgentDO existing, AiAgentDO agent) {
         // 1. 校验技能：只允许已公开且启用的技能
         validatePublicBinding(existing, agent.getSkillEnabled(), existing != null ? existing.getSkillEnabled() : null,
                 agent.getSkillIds(), existing != null ? existing.getSkillIds() : null,
@@ -621,7 +628,8 @@ public class AiAgentServiceImpl implements AiAgentService {
     /**
      * 能力开关由关闭变为开启时，即使绑定 ID 未变，也要重新校验全部绑定（关闭期间保留的旧绑定可能已不是公开资源）
      */
-    private static void validatePublicBinding(AiAgentDO existing, Boolean enabled, Boolean oldEnabled,
+    @VisibleForTesting
+    static void validatePublicBinding(AiAgentDO existing, Boolean enabled, Boolean oldEnabled,
                                               List<Long> ids, List<Long> oldIds,
                                               Consumer<Collection<Long>> validator) {
         // 1. 计算需要校验的绑定：上架时只校验开启的能力；由关闭变为开启时校验全部；其余只校验新增的

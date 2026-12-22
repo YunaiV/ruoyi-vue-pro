@@ -49,7 +49,7 @@ public class MesWmOutsourceReceiptLineRespVO {
     @Schema(description = "生产批号", example = "PB20260301")
     private String lotNumber;
 
-    @Schema(description = "是否需要质检")
+    @Schema(description = "是否需要质检", example = "true")
     private Boolean iqcCheckFlag;
 
     @Schema(description = "备注", example = "备注")

@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.batch.MesWmBatchDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.salesnotice.MesWmSalesNoticeLineDO;
 import cn.iocoder.yudao.module.mes.service.wm.salesnotice.MesWmSalesNoticeLineService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -55,7 +56,6 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
     @Lazy // 延迟加载，避免循环依赖
     private MesWmProductSalesService productSalesService;
     @Resource
-    @Lazy
     private MesWmSalesNoticeLineService salesNoticeLineService;
 
     @Override
@@ -150,7 +150,8 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
     /**
      * 校验保存时的关联数据
      */
-    private void validateLineSaveData(MesWmProductSalesLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateLineSaveData(MesWmProductSalesLineSaveReqVO reqVO) {
         // 校验主单存在且为草稿状态
         MesWmProductSalesDO sales = productSalesService.validateProductSalesExistsAndDraft(reqVO.getSalesId());
         // 校验物料存在
@@ -167,7 +168,8 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
      * @param sales 出库单
      * @param reqVO 出库行请求
      */
-    private void validateSalesNoticeLine(MesWmProductSalesDO sales, MesWmProductSalesLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateSalesNoticeLine(MesWmProductSalesDO sales, MesWmProductSalesLineSaveReqVO reqVO) {
         Long noticeLineId = reqVO.getNoticeLineId();
         // 情况一：如果出库单关联了发货通知单，则必须关联发货通知单行
         if (sales.getNoticeId() != null) {
@@ -238,7 +240,7 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
     }
 
     @Override
-    public void updateProductSalesLineQualityStatus(List<Long> ids, Integer qualityStatus) {
+    public void updateProductSalesLineListQualityStatus(List<Long> ids, Integer qualityStatus) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }

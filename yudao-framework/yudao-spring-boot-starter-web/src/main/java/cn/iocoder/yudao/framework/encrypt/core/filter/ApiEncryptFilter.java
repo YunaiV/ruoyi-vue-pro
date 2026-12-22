@@ -152,7 +152,7 @@ public class ApiEncryptFilter extends ApiRequestFilter {
                 return annotation;
             }
         } catch (Exception e) {
-            log.error("[getApiEncrypt][url({}/{}) 获取 @ApiEncrypt 注解失败]",
+            log.error("[getApiEncrypt][url({}) method({}) 获取 @ApiEncrypt 注解失败]",
                     request.getRequestURI(), request.getMethod(), e);
         }
         return null;

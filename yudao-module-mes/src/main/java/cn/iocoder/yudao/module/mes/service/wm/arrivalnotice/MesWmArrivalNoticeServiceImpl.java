@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.wm.arrivalnotice.MesWmArrivalNotice
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmArrivalNoticeStatusEnum;
 import cn.iocoder.yudao.module.mes.service.md.vendor.MesMdVendorService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,7 +70,8 @@ public class MesWmArrivalNoticeServiceImpl implements MesWmArrivalNoticeService 
     /**
      * 校验到货通知单的保存数据：编码唯一，供应商存在且启用
      */
-    private void validateArrivalNoticeSaveData(MesWmArrivalNoticeSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateArrivalNoticeSaveData(MesWmArrivalNoticeSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验供应商存在且启用
@@ -234,7 +236,8 @@ public class MesWmArrivalNoticeServiceImpl implements MesWmArrivalNoticeService 
     /**
      * 校验到货通知单编码唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmArrivalNoticeDO notice = arrivalNoticeMapper.selectByCode(code);
         if (notice == null) {
             return;

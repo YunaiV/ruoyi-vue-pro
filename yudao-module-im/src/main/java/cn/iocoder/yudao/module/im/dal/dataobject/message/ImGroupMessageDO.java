@@ -10,7 +10,10 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -40,7 +43,7 @@ public class ImGroupMessageDO extends BaseDO {
     /**
      * 发送人编号
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long senderId;
     /**
@@ -76,14 +79,14 @@ public class ImGroupMessageDO extends BaseDO {
      * <p>
      * 为空表示全员可见
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> receiverUserIds;
     /**
      * @ 目标用户编号列表，以逗号分隔
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> atUserIds;

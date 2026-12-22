@@ -1,14 +1,14 @@
 package cn.iocoder.yudao.module.bpm.enums.definition;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 /**
  * BPM 条件表达式操作符枚举
  *
  * @author Lesan
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum BpmConditionOpCodeEnum {
 

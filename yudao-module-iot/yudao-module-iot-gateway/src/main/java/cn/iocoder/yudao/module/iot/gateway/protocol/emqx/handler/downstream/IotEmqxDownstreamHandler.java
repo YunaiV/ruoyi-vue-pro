@@ -53,7 +53,7 @@ public class IotEmqxDownstreamHandler {
         // 2.1 根据方法构建主题
         String topic = buildTopicByMethod(message, deviceInfo.getProductKey(), deviceInfo.getDeviceName());
         if (StrUtil.isBlank(topic)) {
-            log.warn("[handle][未知的消息方法: {}]", message.getMethod());
+            log.warn("[handle][未知的消息方法({})]", message.getMethod());
             return;
         }
         // 2.2 构建载荷

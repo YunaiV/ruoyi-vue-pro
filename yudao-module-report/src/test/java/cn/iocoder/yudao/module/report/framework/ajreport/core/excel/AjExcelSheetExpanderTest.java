@@ -28,7 +28,18 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_LAYOUT_UNSUPPORTED;
@@ -54,8 +65,6 @@ public class AjExcelSheetExpanderTest {
     public void setUp() {
         dataSetService = Mockito.mock(AjDataSetService.class);
     }
-
-    // ========== 构造工具 ==========
 
     private static String cell(int r, int c, String text) {
         return "{\"r\":" + r + ",\"c\":" + c + ",\"v\":{\"v\":\"" + text + "\",\"m\":\"" + text + "\"}}";
@@ -105,8 +114,6 @@ public class AjExcelSheetExpanderTest {
         assertNotNull(cell, "(" + r + "," + c + ") 应该有单元格，实际有 " + cells.keySet());
         return cell.getJSONObject("v").getString("v");
     }
-
-    // ========== 静态单元格 ==========
 
     @Test
     public void testExpand_staticOnly_keepsStyledCellsAndDropsBlank() {
@@ -377,8 +384,6 @@ public class AjExcelSheetExpanderTest {
         }
     }
 
-    // ========== 动态单元格 ==========
-
     @Test
     public void testExpand_dynamicByRow_shiftsCellsBelow() {
         // 准备参数
@@ -493,8 +498,6 @@ public class AjExcelSheetExpanderTest {
         assertEquals("}#{emp.name}", text(cells, 2, 0));
         Mockito.verifyNoInteractions(dataSetService);
     }
-
-    // ========== 合并单元格 ==========
 
     @Test
     public void testExpand_staticMerge_positionAndMergeConfigFollowTheColumn() {
@@ -655,8 +658,6 @@ public class AjExcelSheetExpanderTest {
         assertEquals("=SUM(B3:C5)", cells.get("7,2").getJSONObject("v").getString("f"));
     }
 
-    // ========== 数据集与查询参数 ==========
-
     @Test
     public void testExpand_twoDataSets_withQueryParams() {
         // 准备参数
@@ -694,6 +695,7 @@ public class AjExcelSheetExpanderTest {
         verify(dataSetService).getDataSetDataPage("a", null);
 
         Mockito.clearInvocations(dataSetService);
+
         // 准备参数：配置了查询参数，但没有数据集 a 的条目
         sheets = sheets(cell(0, 0, "#{a.x}"));
 
@@ -740,7 +742,7 @@ public class AjExcelSheetExpanderTest {
         assertEquals(2, reparsed.getJSONObject(0).getJSONObject("config").getJSONObject("merge").getJSONObject("1_0").getIntValue("rs"));
     }
 
-    // ========== 上游跟进：字段名带点号、数值类型、公式引用 ==========
+    // 上游跟进：字段名带点号、数值类型、公式引用
 
     @Test
     public void testExpand_fieldLabelWithDots_splitAtFirstDot() {
@@ -899,7 +901,7 @@ public class AjExcelSheetExpanderTest {
         // 断言：计算链的行号同公式单元格的新位置
         JSONArray calcChain = sheets.get(0).getJSONArray("calcChain");
         assertEquals(Arrays.asList(4, 5, 0, 2), calcChain.stream().map(o -> ((JSONObject) o).getInteger("r"))
-                .collect(java.util.stream.Collectors.toList()));
+                .collect(Collectors.toList()));
     }
 
     @Test
@@ -999,6 +1001,8 @@ public class AjExcelSheetExpanderTest {
         // mock 方法：B2 只有 1 行，合并缩短为 1 行（A 列上移 2 行）
         List<JSONObject> shrink = sheets(merged, covered1, covered2, cell(1, 1, "#{s.v}"), formulas);
         mockData("s", rowOf("v", 1));
+
+        // 调用
         expander(null).expand(shrink);
         // 断言：合计上移到第 3 行；引用合并范围的都落在实际的 A2，没有负的、倒序的行号
         assertEquals("=COUNTA(A2:A2)+COUNTA(A2:A2)", formulaInColumn(shrink.get(0), 2, 0));
@@ -1006,12 +1010,14 @@ public class AjExcelSheetExpanderTest {
         // mock 方法：B2 有 5 行，合并变长为 5 行（A 列下移 2 行）
         List<JSONObject> grow = sheets(merged, covered1, covered2, cell(1, 1, "#{s.v}"), formulas);
         mockData("s", rowOf("v", 1), rowOf("v", 2), rowOf("v", 3), rowOf("v", 4), rowOf("v", 5));
+
+        // 调用
         expander(null).expand(grow);
         // 断言：合计下移到第 7 行；引用合并起始格的区间也延伸到实际的最后一行 A6
         assertEquals("=COUNTA(A2:A6)+COUNTA(A2:A6)", formulaInColumn(grow.get(0), 6, 0));
     }
 
-    // ========== 上游跟进：展开超过工作表行数 ==========
+    // 上游跟进：展开超过工作表行数
 
     @Test
     public void testExpand_rowCount_coversExpandedMergesAndKeepsLargerTemplate() {
@@ -1052,7 +1058,7 @@ public class AjExcelSheetExpanderTest {
         assertFalse(fits.get(0).containsKey("row"));
     }
 
-    // ========== 上游 I9AKF7：延迟生成，与流式写出的结果同逐格展开、内存写出 ==========
+    // 上游 I9AKF7：延迟生成，与流式写出的结果同逐格展开、内存写出
 
     /**
      * 延迟生成、流式写出用的纯表格模板：两层带样式的表头（合并、边框、行高、列宽）、数值 / 文本 / 日期格式 / 前后缀的动态列、
@@ -1155,7 +1161,7 @@ public class AjExcelSheetExpanderTest {
         assertTrue(AjXlsExportUtil.isStreamable(deferTemplate()));
         mockBigData(2600);
 
-        // 调用：原来的逐格展开 + 内存写出、延迟生成 + 流式写出
+        // 调用，并断言：原来的逐格展开 + 内存写出、延迟生成 + 流式写出
         try (XSSFWorkbook expected = inMemoryXlsx(expandBig(false));
              XSSFWorkbook actual = streamingXlsx(expandBig(true))) {
             // 断言：逐个单元格的值、显示文本、样式一致
@@ -1192,7 +1198,7 @@ public class AjExcelSheetExpanderTest {
                     + "]"));
         }
 
-        // 调用
+        // 调用，并断言
         try (XSSFWorkbook expected = inMemoryXlsx(eager);
              XSSFWorkbook actual = streamingXlsx(deferred)) {
             // 断言：逐个单元格（含只有边框的行）的值、样式、行高与内存写出一致
@@ -1414,8 +1420,6 @@ public class AjExcelSheetExpanderTest {
             dataSetService = Mockito.mock(AjDataSetService.class);
         }
 
-        // ========== 构造工具 ==========
-
         private static String cell(int r, int c, String text) {
             return "{\"r\":" + r + ",\"c\":" + c + ",\"v\":{\"v\":\"" + text + "\",\"m\":\"" + text + "\"}}";
         }
@@ -1471,8 +1475,6 @@ public class AjExcelSheetExpanderTest {
                     rowOf("region", "华南", "month", "2月", "amount", 7));
         }
 
-        // ========== 主从（已可表达） ==========
-
         @Test
         public void testExpand_masterDetail_twoDataSets() {
             // 准备参数：I5YB0O 的主从——主表一行（家庭地址、成员数量），明细两行（姓名、年龄），下方还有备注
@@ -1495,8 +1497,6 @@ public class AjExcelSheetExpanderTest {
             assertEquals(20L, ((Number) value(cells, 4, 1)).longValue());
             assertEquals("备注", value(cells, 6, 0));
         }
-
-        // ========== 横向扩展 ==========
 
         @Test
         public void testExpand_horizontal_shiftsRightCellsAndMerges() {
@@ -1690,8 +1690,6 @@ public class AjExcelSheetExpanderTest {
             return cell.getJSONObject("v").getString("f");
         }
 
-        // ========== 分组与交叉表 ==========
-
         @Test
         public void testExpand_crossTab() {
             // 准备参数：IDP517 的交叉表——月份横向分组、地区纵向分组、金额在交叉处；下方 B、C 列的说明在交叉表覆盖的列，D 列不在
@@ -1741,8 +1739,6 @@ public class AjExcelSheetExpanderTest {
             assertEquals(3, cells.get("0,0").getJSONObject("v").getJSONObject("mc").getIntValue("rs"));
             assertEquals(7, cells.size());
         }
-
-        // ========== 条件隐藏行 ==========
 
         @Test
         public void testExpand_hideIf() {

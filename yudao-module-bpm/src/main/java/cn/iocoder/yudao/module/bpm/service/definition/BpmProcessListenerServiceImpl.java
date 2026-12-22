@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.bpm.dal.mysql.definition.BpmProcessListenerMapper
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmProcessListenerTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmProcessListenerValueTypeEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.flowable.engine.delegate.JavaDelegate;
 import org.flowable.engine.delegate.TaskListener;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,8 @@ public class BpmProcessListenerServiceImpl implements BpmProcessListenerService 
         processListenerMapper.updateById(updateObj);
     }
 
-    private void validateCreateProcessListenerValue(BpmProcessListenerSaveReqVO createReqVO) {
+    @VisibleForTesting
+    void validateCreateProcessListenerValue(BpmProcessListenerSaveReqVO createReqVO) {
         // class 类型
         if (createReqVO.getValueType().equals(BpmProcessListenerValueTypeEnum.CLASS.getType())) {
             try {
@@ -83,7 +85,8 @@ public class BpmProcessListenerServiceImpl implements BpmProcessListenerService 
         processListenerMapper.deleteById(id);
     }
 
-    private void validateProcessListenerExists(Long id) {
+    @VisibleForTesting
+    void validateProcessListenerExists(Long id) {
         if (processListenerMapper.selectById(id) == null) {
             throw exception(PROCESS_LISTENER_NOT_EXISTS);
         }

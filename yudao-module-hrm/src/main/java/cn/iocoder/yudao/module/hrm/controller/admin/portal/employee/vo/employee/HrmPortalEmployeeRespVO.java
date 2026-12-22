@@ -15,7 +15,7 @@ public class HrmPortalEmployeeRespVO {
     @Schema(description = "员工姓名", example = "张三")
     private String name;
 
-    @Schema(description = "员工头像")
+    @Schema(description = "员工头像", example = "https://www.iocoder.cn/xx.png")
     private String avatar;
 
     @Schema(description = "工号", example = "HRM001")

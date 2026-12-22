@@ -24,26 +24,26 @@ public class AiLogAgentHook implements AiAgentHook {
 
     @Override
     public void beforeModel(AiHookContext context) {
-        log.info("[beforeModel][Agent({}) 会话({}) 助手消息({}) 系统指令 {} 字，用户输入 {} 字]", context.getAgentId(),
+        log.info("[beforeModel][Agent({}) 会话({}) 助手消息({}) 系统指令字数({}) 用户输入字数({})]", context.getAgentId(),
                 context.getSessionId(), context.getMessageId(), StrUtil.length(context.getSystemPrompt()),
                 StrUtil.length(context.getUserText()));
     }
 
     @Override
     public void afterModel(AiHookContext context) {
-        log.info("[afterModel][Agent({}) 会话({}) 助手消息({}) 回复 {} 字]", context.getAgentId(),
+        log.info("[afterModel][Agent({}) 会话({}) 助手消息({}) 回复字数({})]", context.getAgentId(),
                 context.getSessionId(), context.getMessageId(), StrUtil.length(context.getResponseText()));
     }
 
     @Override
     public void beforeTool(AiHookContext context) {
-        log.info("[beforeTool][Agent({}) 会话({}) 助手消息({}) 工具({}) 入参 {} 字]", context.getAgentId(),
+        log.info("[beforeTool][Agent({}) 会话({}) 助手消息({}) 工具({}) 入参字数({})]", context.getAgentId(),
                 context.getSessionId(), context.getMessageId(), context.getToolName(), StrUtil.length(context.getToolInput()));
     }
 
     @Override
     public void afterTool(AiHookContext context) {
-        log.info("[afterTool][Agent({}) 会话({}) 助手消息({}) 工具({}) 结果 {} 字]", context.getAgentId(),
+        log.info("[afterTool][Agent({}) 会话({}) 助手消息({}) 工具({}) 结果字数({})]", context.getAgentId(),
                 context.getSessionId(), context.getMessageId(), context.getToolName(), StrUtil.length(context.getToolResult()));
     }
 

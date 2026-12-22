@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmProductIssueStatusEnum;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -113,7 +114,8 @@ public class MesWmProductIssueDetailServiceImpl implements MesWmProductIssueDeta
     /**
      * 校验领料出库明细存在
      */
-    private void validateProductIssueDetailExists(Long id) {
+    @VisibleForTesting
+    void validateProductIssueDetailExists(Long id) {
         if (issueDetailMapper.selectById(id) == null) {
             throw exception(WM_PRODUCT_ISSUE_DETAIL_NOT_EXISTS);
         }
@@ -122,7 +124,8 @@ public class MesWmProductIssueDetailServiceImpl implements MesWmProductIssueDeta
     /**
      * 校验保存时的关联数据
      */
-    private void validateProductIssueDetailSaveData(MesWmProductIssueDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateProductIssueDetailSaveData(MesWmProductIssueDetailSaveReqVO reqVO) {
         // 校验父数据存在
         MesWmProductIssueLineDO line = issueLineService.validateProductIssueLineExists(reqVO.getLineId());
         if (ObjUtil.notEqual(line.getIssueId(), reqVO.getIssueId())) {
@@ -147,7 +150,8 @@ public class MesWmProductIssueDetailServiceImpl implements MesWmProductIssueDeta
     /**
      * 校验明细物料与行物料一致
      */
-    private void validateDetailItemMatch(Long detailItemId, Long lineItemId) {
+    @VisibleForTesting
+    void validateDetailItemMatch(Long detailItemId, Long lineItemId) {
         if (ObjUtil.notEqual(detailItemId, lineItemId)) {
             throw exception(WM_PRODUCT_ISSUE_DETAIL_ITEM_MISMATCH);
         }

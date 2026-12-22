@@ -53,6 +53,7 @@ public class AiSandboxDockerClientTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：显式失败，不返回截断的列表
         AiSandboxDockerException exception = assertThrows(AiSandboxDockerException.class,
                 () -> dockerClient.listContainerIds(1L, 2L, Paths.get("/data/2")));
+        // 断言
         assertTrue(exception.getMessage().contains("容器编号列表超过"), exception.getMessage());
         assertFalse(exception.isDefinite());
     }
@@ -77,6 +78,7 @@ public class AiSandboxDockerClientTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：提示无法确认运行状态，而不是镜像问题
         AiSandboxDockerException exception = assertThrows(AiSandboxDockerException.class,
                 () -> dockerClient.createContainer(spec));
+        // 断言
         assertTrue(exception.getMessage().contains("无法确认运行状态"), exception.getMessage());
         assertFalse(exception.getMessage().contains("镜像"), exception.getMessage());
         // 断言：新容器已删除，确认没有残留

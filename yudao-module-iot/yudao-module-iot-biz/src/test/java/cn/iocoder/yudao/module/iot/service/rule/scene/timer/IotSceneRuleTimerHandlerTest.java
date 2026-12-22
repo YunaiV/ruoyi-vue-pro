@@ -52,8 +52,7 @@ public class IotSceneRuleTimerHandlerTest {
 
         // 调用
         timerHandler.registerTimerTriggers(sceneRule);
-
-        // 验证
+        // 断言：验证
         verify(schedulerManager, times(1)).addOrUpdateJob(
                 eq(IotSceneRuleJob.class),
                 eq("iot_scene_rule_timer_" + sceneRuleId),
@@ -74,8 +73,7 @@ public class IotSceneRuleTimerHandlerTest {
 
         // 调用
         timerHandler.registerTimerTriggers(sceneRule);
-
-        // 验证 - 不应该调用调度器
+        // 断言：验证 - 不应该调用调度器
         verify(schedulerManager, never()).addOrUpdateJob(any(), any(), any(), any());
     }
 
@@ -94,8 +92,7 @@ public class IotSceneRuleTimerHandlerTest {
 
         // 调用
         timerHandler.registerTimerTriggers(sceneRule);
-
-        // 验证 - 不应该调用调度器
+        // 断言：验证 - 不应该调用调度器
         verify(schedulerManager, never()).addOrUpdateJob(any(), any(), any(), any());
     }
 
@@ -106,8 +103,7 @@ public class IotSceneRuleTimerHandlerTest {
 
         // 调用
         timerHandler.unregisterTimerTriggers(sceneRuleId);
-
-        // 验证
+        // 断言：验证
         verify(schedulerManager, times(1)).deleteJob("iot_scene_rule_timer_" + sceneRuleId);
     }
 
@@ -118,8 +114,7 @@ public class IotSceneRuleTimerHandlerTest {
 
         // 调用
         timerHandler.pauseTimerTriggers(sceneRuleId);
-
-        // 验证
+        // 断言：验证
         verify(schedulerManager, times(1)).pauseJob("iot_scene_rule_timer_" + sceneRuleId);
     }
 

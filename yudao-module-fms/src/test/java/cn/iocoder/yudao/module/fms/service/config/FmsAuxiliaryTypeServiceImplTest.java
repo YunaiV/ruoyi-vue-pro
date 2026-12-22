@@ -160,8 +160,6 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
                 1L, auxiliaryType.getId(), 10L), AUXILIARY_TYPE_SUBJECT_IN_USE, 1L);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsAuxiliaryTypeDO buildAuxiliaryType(Long accountSetId, String name, boolean systemPreset) {
         return randomPojo(FmsAuxiliaryTypeDO.class, auxiliaryType -> auxiliaryType.setId(null)
                 .setName(name).setSystemPreset(systemPreset).setAccountSetId(accountSetId)

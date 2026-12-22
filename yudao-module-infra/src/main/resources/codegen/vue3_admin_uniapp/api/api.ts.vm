@@ -142,7 +142,7 @@ export function get${simpleClassName}Page(params: ${pageReqVOType}) {
 
 /** 查询${table.classComment} */
 export function get${simpleClassName}(id: ${primaryTsType}) {
-  return http.get<${respVOType}>(`/${table.moduleName}/${simpleClassName_strikeCase}/get?id=#[[${]]#id#[[}]]#`)
+  return http.get<${respVOType} | null>(`/${table.moduleName}/${simpleClassName_strikeCase}/get?id=#[[${]]#id#[[}]]#`)
 }
 
 /** 新增${table.classComment} */
@@ -188,7 +188,7 @@ export function get${subSimpleClassName}Page(params: PageParam & { ${subJoinColu
 
 /** 查询${subTable.classComment} */
 export function get${subSimpleClassName}(id: ${subPrimaryTsType}) {
-  return http.get<${subSimpleClassName}>(`/${table.moduleName}/${simpleClassName_strikeCase}/${subSimpleClassName_strikeCase}/get?id=#[[${]]#id#[[}]]#`)
+  return http.get<${subSimpleClassName} | null>(`/${table.moduleName}/${simpleClassName_strikeCase}/${subSimpleClassName_strikeCase}/get?id=#[[${]]#id#[[}]]#`)
 }
 
 /** 新增${subTable.classComment} */

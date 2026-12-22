@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.overtime.OaOvertimeApplyDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.overtime.OaOvertimeApplyMapper;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -35,6 +36,7 @@ public class OaOvertimeApplyServiceImpl implements OaOvertimeApplyService {
 
     @Resource
     private OaOvertimeApplyMapper overtimeApplyMapper;
+
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
 
@@ -112,7 +114,8 @@ public class OaOvertimeApplyServiceImpl implements OaOvertimeApplyService {
      * @param userId 当前用户编号
      * @return 本人的未提交申请
      */
-    private OaOvertimeApplyDO validateOvertimeApplyEditable(Long id, Long userId) {
+    @VisibleForTesting
+    OaOvertimeApplyDO validateOvertimeApplyEditable(Long id, Long userId) {
         // 1. 查询申请
         OaOvertimeApplyDO overtimeApply = overtimeApplyMapper.selectById(id);
         if (overtimeApply == null) {
@@ -135,7 +138,8 @@ public class OaOvertimeApplyServiceImpl implements OaOvertimeApplyService {
      * @param id 申请编号
      * @return 申请
      */
-    private OaOvertimeApplyDO validateOvertimeApplyExists(Long id) {
+    @VisibleForTesting
+    OaOvertimeApplyDO validateOvertimeApplyExists(Long id) {
         OaOvertimeApplyDO overtimeApply = overtimeApplyMapper.selectById(id);
         if (overtimeApply == null) {
             throw exception(APPLY_NOT_EXISTS);

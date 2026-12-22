@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.RandomUtil;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
@@ -29,6 +28,7 @@ import org.mockito.Mock;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Date;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
 import static cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay.AlipayPayClientConfig.MODE_PUBLIC_KEY;
 import static org.junit.jupiter.api.Assertions.*;
@@ -165,7 +165,7 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
             o.setNotifyUrl(notifyUrl);
         });
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> client.unifiedRefund(refundReqDTO));
     }
 
@@ -179,8 +179,9 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
         String notifyUrl = randomURL();
         PayRefundUnifiedReqDTO refundReqDTO = randomPojo(PayRefundUnifiedReqDTO.class, o -> o.setNotifyUrl(notifyUrl));
 
-        // 调用，并断言
-        assertThrows(ServiceException.class, () -> client.unifiedRefund(refundReqDTO));
+        // 调用，并断言异常
+        assertServiceException(() -> client.unifiedRefund(refundReqDTO),
+                GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR);
     }
 
     @Test
@@ -193,7 +194,7 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
         String notifyUrl = randomURL();
         PayRefundUnifiedReqDTO refundReqDTO = randomPojo(PayRefundUnifiedReqDTO.class, o -> o.setNotifyUrl(notifyUrl));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(PayClientException.class, () -> client.unifiedRefund(refundReqDTO));
     }
 
@@ -330,7 +331,7 @@ public abstract class AbstractAlipayClientTest extends BaseMockitoUnitTest {
             o.setNotifyUrl(notifyUrl);
         });
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(ConstraintViolationException.class, () -> client.unifiedOrder(reqDTO));
     }
 

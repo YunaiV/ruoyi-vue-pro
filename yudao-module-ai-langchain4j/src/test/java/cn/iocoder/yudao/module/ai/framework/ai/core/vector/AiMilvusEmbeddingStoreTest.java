@@ -75,7 +75,7 @@ public class AiMilvusEmbeddingStoreTest extends BaseMockitoUnitTest {
         when(client.upsert(any(UpsertParam.class))).thenReturn(R.failed(R.Status.UnexpectedError, "dimension mismatch"));
         AiMilvusEmbeddingStore store = new AiMilvusEmbeddingStore(client, NAME, null);
 
-        // 调用，并断言：失败直接报错，不静默忽略
+        // 调用，并断言异常：失败直接报错，不静默忽略
         assertThrows(IllegalStateException.class, () -> store.add("a", Embedding.from(new float[]{1F, 0F, 0F})));
     }
 
@@ -84,9 +84,10 @@ public class AiMilvusEmbeddingStoreTest extends BaseMockitoUnitTest {
         // mock 方法：已有集合为 LangChain4j 默认的字段命名
         mockExistingCollection("id", "text", "metadata", "vector");
 
-        // 调用，并断言：字段不一致直接报错，避免误读误写
+        // 调用，并断言异常：字段不一致直接报错，避免误读误写
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> new AiMilvusEmbeddingStore(client, NAME, null));
+        // 断言
         assertTrue(exception.getMessage().contains("[content, embedding]"));
     }
 

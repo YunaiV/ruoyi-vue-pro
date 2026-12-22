@@ -35,6 +35,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.ai.tool.metadata.ToolMetadata;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,8 +56,6 @@ public class AiMcpToolSearchAdvisorTest {
     private final AtomicInteger orderCalls = new AtomicInteger();
     private final AtomicInteger weatherCalls = new AtomicInteger();
     private final AtomicInteger platformCalls = new AtomicInteger();
-
-    // ==================== 检索后按需加入 ====================
 
     @Test
     public void testCall_searchThenCallDeferred() {
@@ -122,8 +123,6 @@ public class AiMcpToolSearchAdvisorTest {
         assertEquals("\"天气 1\"", getLastToolResponse(chatModel.prompts.get(1)).responseData());
     }
 
-    // ==================== 检索工具经调用方包装 ====================
-
     @Test
     public void testCall_searchRecordedAndLimited() {
         assertSearchRecordedAndLimited(false);
@@ -179,8 +178,9 @@ public class AiMcpToolSearchAdvisorTest {
                 new AiToolCallCaptureManager(buildManager(), toolContext), null, DEFERRED,
                 callback -> AiToolCallbackRecorder.wrap(Collections.singletonList(callback), buffer, toolContext, 5, null).get(0));
 
-        // 调用，并断言：检索工具不执行，本轮中断，不再请求模型
+        // 调用，并断言异常：检索工具不执行，本轮中断，不再请求模型
         assertThrows(RuntimeException.class, () -> run(chatModel, advisor, false));
+        // 断言
         assertEquals(1, chatModel.prompts.size());
     }
 
@@ -201,21 +201,20 @@ public class AiMcpToolSearchAdvisorTest {
         assertEquals("工具检索暂不可用", getLastToolResponse(chatModel.prompts.get(1)).responseData());
     }
 
-    // ==================== 只挂一个工具循环 ====================
-
     @Test
     public void testChatClient_singleToolAdvisor() {
         // 准备参数：同时挂检索顾问与默认的工具循环
         ScriptedChatModel chatModel = new ScriptedChatModel(new AssistantMessage("不应到达"));
         AiMcpToolSearchAdvisor advisor = new AiMcpToolSearchAdvisor(buildManager(), null, DEFERRED, UnaryOperator.identity());
 
-        // 调用，并断言：ChatClient 拒绝两个工具循环，工具不可能被执行两次
+        // 调用，并断言异常：ChatClient 拒绝两个工具循环，工具不可能被执行两次
         assertThrows(RuntimeException.class, () -> ChatClient.create(chatModel).prompt(buildPrompt())
                 .advisors(advisor, ToolCallingAdvisor.builder().build()).call().content());
+        // 断言
         assertEquals(0, chatModel.prompts.size());
     }
 
-    // ==================== 普通工具与延迟加载工具的选择：会话（流式）与工作流（同步）共用 ====================
+    // 普通工具与延迟加载工具的选择：会话（流式）与工作流（同步）共用
 
     @Test
     public void testCall_buildToolCallingAdvisor_normal() {
@@ -303,8 +302,6 @@ public class AiMcpToolSearchAdvisorTest {
         assertTrue(AiMcpToolSearchAdvisor.TOOL_SEARCH_DEFINITION.inputSchema().contains("query"));
     }
 
-    // ==================== 辅助方法 ====================
-
     private String run(ScriptedChatModel chatModel, ToolCallingAdvisor advisor, boolean stream) {
         if (!stream) {
             return ChatClient.create(chatModel).prompt(buildPrompt()).advisors(advisor).call().content();
@@ -358,7 +355,7 @@ public class AiMcpToolSearchAdvisorTest {
         return new DelegatingToolCallback(delegate) {
 
             @Override
-            public String call(String toolInput, org.springframework.ai.chat.model.ToolContext toolContext) {
+            public String call(String toolInput, ToolContext toolContext) {
                 counter.incrementAndGet();
                 return super.call(toolInput, toolContext);
             }
@@ -370,7 +367,7 @@ public class AiMcpToolSearchAdvisorTest {
         return new DelegatingToolCallback(delegate) {
 
             @Override
-            public String call(String toolInput, org.springframework.ai.chat.model.ToolContext toolContext) {
+            public String call(String toolInput, ToolContext toolContext) {
                 super.call(toolInput, toolContext);
                 return result;
             }
@@ -387,12 +384,12 @@ public class AiMcpToolSearchAdvisorTest {
         }
 
         @Override
-        public org.springframework.ai.tool.definition.ToolDefinition getToolDefinition() {
+        public ToolDefinition getToolDefinition() {
             return delegate.getToolDefinition();
         }
 
         @Override
-        public org.springframework.ai.tool.metadata.ToolMetadata getToolMetadata() {
+        public ToolMetadata getToolMetadata() {
             return delegate.getToolMetadata();
         }
 
@@ -402,7 +399,7 @@ public class AiMcpToolSearchAdvisorTest {
         }
 
         @Override
-        public String call(String toolInput, org.springframework.ai.chat.model.ToolContext toolContext) {
+        public String call(String toolInput, ToolContext toolContext) {
             return delegate.call(toolInput, toolContext);
         }
 

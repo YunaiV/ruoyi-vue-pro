@@ -24,7 +24,7 @@ public class MesCalTeamMemberRespVO {
     @Schema(description = "电话", example = "13800138000")
     private String telephone;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

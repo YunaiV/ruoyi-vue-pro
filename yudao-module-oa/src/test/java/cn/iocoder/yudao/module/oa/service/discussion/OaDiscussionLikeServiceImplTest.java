@@ -71,7 +71,6 @@ public class OaDiscussionLikeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         discussionLikeService.deleteDiscussionLikesByReplyIds(Collections.emptyList());
-
         // 断言
         assertNotNull(discussionLikeMapper.selectById(like.getId()));
     }
@@ -92,7 +91,6 @@ public class OaDiscussionLikeServiceImplTest extends BaseDbUnitTest {
             discussionLikeService.createDiscussionLike(null, replyId, userId);
             discussionLikeService.deleteDiscussionLike(null, replyId, userId);
         }
-
         // 断言：业务查询不可见，物理记录仍保留
         assertEquals(0L, discussionLikeMapper.selectCount());
         assertEquals(2, new JdbcTemplate(dataSource).queryForObject(
@@ -111,6 +109,7 @@ public class OaDiscussionLikeServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> discussionLikeService.createDiscussionLike(null, replyId, randomLongId()),
                 DISCUSSION_LIKE_TARGET_INVALID);
+        // 断言
         assertEquals(0L, discussionLikeMapper.selectCount());
     }
 

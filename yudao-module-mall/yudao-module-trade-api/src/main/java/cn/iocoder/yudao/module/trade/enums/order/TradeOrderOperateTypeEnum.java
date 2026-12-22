@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.trade.enums.order;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 /**
  * 订单操作类型的枚举
@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
  * @author 陈賝
  * @since 2023/7/6 15:31
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum TradeOrderOperateTypeEnum {
 

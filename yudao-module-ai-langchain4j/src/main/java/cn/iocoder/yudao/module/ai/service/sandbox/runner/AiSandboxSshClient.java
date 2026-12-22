@@ -432,7 +432,7 @@ public class AiSandboxSshClient implements AutoCloseable {
         try {
             execute(command);
         } catch (RuntimeException e) {
-            log.warn("[executeQuietly][host({}) 清理命令执行失败：{}]", config.getHost(), e.getMessage());
+            log.warn("[executeQuietly][host({}) 清理命令执行失败({})]", config.getHost(), e.getMessage());
         }
     }
 
@@ -441,7 +441,7 @@ public class AiSandboxSshClient implements AutoCloseable {
         try {
             session.disconnect();
         } catch (Exception e) {
-            log.warn("[close][host({}) 断开 SSH 连接失败：{}]", config.getHost(), e.getClass().getSimpleName());
+            log.warn("[close][host({}) 断开 SSH 连接失败，异常类型({})]", config.getHost(), e.getClass().getSimpleName());
         }
     }
 

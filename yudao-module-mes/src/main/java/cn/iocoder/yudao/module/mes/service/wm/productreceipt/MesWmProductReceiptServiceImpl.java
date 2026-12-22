@@ -21,11 +21,12 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmProductReceiptStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -192,7 +193,7 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
         // 2. 遍历明细，每条明细产生 OUT（虚拟线边库扣减）+ IN（实际仓库增加）
         for (MesWmProductReceiptDetailDO detail : details) {
             // 2.1 先从虚拟线边库出库（库存减少）
-            Long outTransactionId = wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+            Long outTransactionId = wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                     .setType(MesWmTransactionTypeEnum.OUT.getType()).setItemId(detail.getItemId())
                     .setQuantity(detail.getQuantity().negate()) // 库存减少
                     .setBatchId(detail.getBatchId())
@@ -201,7 +202,7 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
                     .setBizType(MesBizTypeConstants.WM_PRODUCT_RECPT).setBizId(receipt.getId())
                     .setBizCode(receipt.getCode()).setBizLineId(detail.getLineId()));
             // 2.2 再入实际仓库（库存增加）
-            wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+            wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                     .setType(MesWmTransactionTypeEnum.IN.getType()).setItemId(detail.getItemId())
                     .setQuantity(detail.getQuantity()) // 库存增加
                     .setBatchId(detail.getBatchId())
@@ -242,7 +243,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
     /**
      * 校验产品收货单存在
      */
-    private MesWmProductReceiptDO validateProductReceiptExists(Long id) {
+    @VisibleForTesting
+    MesWmProductReceiptDO validateProductReceiptExists(Long id) {
         MesWmProductReceiptDO receipt = productReceiptMapper.selectById(id);
         if (receipt == null) {
             throw exception(WM_PRODUCT_RECPT_NOT_EXISTS);
@@ -253,7 +255,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
     /**
      * 校验产品收货单存在且为草稿状态
      */
-    private MesWmProductReceiptDO validateProductReceiptExistsAndDraft(Long id) {
+    @VisibleForTesting
+    MesWmProductReceiptDO validateProductReceiptExistsAndDraft(Long id) {
         MesWmProductReceiptDO receipt = validateProductReceiptExists(id);
         if (ObjUtil.notEqual(MesWmProductReceiptStatusEnum.PREPARE.getStatus(), receipt.getStatus())) {
             throw exception(WM_PRODUCT_RECPT_STATUS_NOT_PREPARE);
@@ -265,7 +268,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
      *
      * @return 工单对象（可能为 null）
      */
-    private MesProWorkOrderDO validateProductReceiptSaveData(MesWmProductReceiptSaveReqVO reqVO) {
+    @VisibleForTesting
+    MesProWorkOrderDO validateProductReceiptSaveData(MesWmProductReceiptSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验工单存在
@@ -276,7 +280,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
     /**
      * 校验产品收货单编码唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmProductReceiptDO receipt = productReceiptMapper.selectByCode(code);
         if (receipt == null) {
             return;

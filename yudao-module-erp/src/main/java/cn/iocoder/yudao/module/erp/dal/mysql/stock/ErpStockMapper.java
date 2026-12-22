@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.erp.dal.mysql.stock;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.stock.ErpStockPageReqVO;
@@ -12,8 +13,11 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * ERP 产品库存 Mapper
@@ -33,6 +37,12 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
     default ErpStockDO selectByProductIdAndWarehouseId(Long productId, Long warehouseId) {
         return selectOne(ErpStockDO::getProductId, productId,
                 ErpStockDO::getWarehouseId, warehouseId);
+    }
+
+    default List<ErpStockDO> selectListByProductIdsAndWarehouseIds(Collection<Long> productIds, Collection<Long> warehouseIds) {
+        return selectList(new LambdaQueryWrapperX<ErpStockDO>()
+                .in(ErpStockDO::getProductId, productIds)
+                .in(ErpStockDO::getWarehouseId, warehouseIds));
     }
 
     /**
@@ -72,7 +82,24 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
         if (CollUtil.isEmpty(result)) {
             return BigDecimal.ZERO;
         }
-        return BigDecimal.valueOf(MapUtil.getDouble(result.get(0), "sum_count", 0D));
+        return MapUtils.getBigDecimal(result.get(0), "sum_count", BigDecimal.ZERO);
+    }
+
+    /**
+     * 基于产品编号数组，查询每个产品在全部仓库的库存数量之和
+     *
+     * @param productIds 产品编号数组
+     * @return key：产品编号；value：库存数量之和。没有库存记录的产品不返回
+     */
+    default Map<Long, BigDecimal> selectCountSumMapByProductIds(Collection<Long> productIds) {
+        // SQL sum 查询
+        List<Map<String, Object>> result = selectMaps(new QueryWrapper<ErpStockDO>()
+                .select("product_id, SUM(count) AS sum_count")
+                .groupBy("product_id")
+                .in("product_id", productIds));
+        // 获得数量
+        return convertMap(result, obj -> MapUtil.getLong(obj, "product_id"),
+                obj -> MapUtils.getBigDecimal(obj, "sum_count", BigDecimal.ZERO));
     }
 
 }

@@ -20,7 +20,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
@@ -88,7 +95,7 @@ public class MesWmWarehouseLocationController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询库区精简列表", description = "可按仓库过滤")
-    public CommonResult<List<MesWmWarehouseLocationRespVO>> getWarehouseLocationSimpleList(
+    public CommonResult<List<MesWmWarehouseLocationRespVO>> getSimpleWarehouseLocationList(
             @Parameter(name = "warehouseId", description = "仓库编号") @RequestParam(value = "warehouseId", required = false) Long warehouseId) {
         List<MesWmWarehouseLocationDO> list = locationService.getWarehouseLocationListByWarehouseId(warehouseId);
         return success(buildWarehouseLocationRespVOList(list));

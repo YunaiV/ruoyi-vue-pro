@@ -1,9 +1,10 @@
 package cn.iocoder.yudao.module.oa.service.meetingroom;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.room.*;
-import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.*;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingScheduleReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.OaMeetingRoomBookingDO;
 import jakarta.validation.Valid;
 
 import java.time.LocalDateTime;

@@ -74,7 +74,7 @@ public class HrmRecruitPostRespVO {
     @Schema(description = "面试官姓名数组", example = "[\"张三\", \"李四\"]")
     private List<String> interviewEmployeeNames;
 
-    @Schema(description = "职位描述")
+    @Schema(description = "职位描述", example = "负责核心业务系统设计与开发")
     private String description;
 
     @Schema(description = "紧急程度", example = "1")

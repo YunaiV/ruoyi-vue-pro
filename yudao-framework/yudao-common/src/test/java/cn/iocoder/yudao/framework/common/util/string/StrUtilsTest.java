@@ -17,10 +17,13 @@ public class StrUtilsTest {
         assertEquals("张*", StrUtils.maskName("张三"));
         assertEquals("张*", StrUtils.maskName("张"));
         assertEquals("欧***", StrUtils.maskName("欧阳娜娜"));
+
         // 调用，并断言：去除首尾空白
         assertEquals("李*", StrUtils.maskName("  李四 "));
+
         // 调用，并断言：按码点截取，不拆开代理对
         assertEquals("𠮷*", StrUtils.maskName("𠮷野"));
+
         // 调用，并断言：为空时返回空字符串
         assertEquals("", StrUtils.maskName(null));
         assertEquals("", StrUtils.maskName(" "));

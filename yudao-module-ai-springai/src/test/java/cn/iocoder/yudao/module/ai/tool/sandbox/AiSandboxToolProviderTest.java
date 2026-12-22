@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -96,12 +97,10 @@ public class AiSandboxToolProviderTest {
         assertNull(provider.getSystemPrompt(noSandbox, ImmutableList.of()));
     }
 
-    // ========== Docker ==========
-
     @Test
     public void testGetToolCallbacks_docker() {
+        // 调用
         List<ToolCallback> callbacks = provider.getToolCallbacks(context);
-
         // 断言：Shell 与容器内的文件工具，均经过包装；没有 Glob、Grep 等宿主侧遍历工具
         assertEquals(TOOL_NAMES, convertSet(callbacks, callback -> callback.getToolDefinition().name()));
         assertTrue(callbacks.stream().allMatch(callback -> callback instanceof AiSandboxToolCallback));
@@ -152,10 +151,13 @@ public class AiSandboxToolProviderTest {
 
         // 调用：cat -n 格式，按 offset、limit 截取
         String result = getTools().get("Read").call(JsonUtils.toJsonString(ImmutableMap.of("file_path", "/workspace/a.txt", "offset", 2, "limit", 1)));
+        // 断言
         assertTrue(result.startsWith("     2\tsecond\n"), result);
         assertTrue(result.contains("已显示第 2-2 行"), result);
+
         // 调用：二进制文件不读取
         String binary = getTools().get("Read").call(JsonUtils.toJsonString(ImmutableMap.of("file_path", "b.bin")));
+        // 断言
         assertTrue(binary.contains("不是 UTF-8 文本"), binary);
     }
 
@@ -167,6 +169,7 @@ public class AiSandboxToolProviderTest {
 
         // 调用：内容只经标准输入传入，路径作为位置参数，不拼进命令文本
         String result = getTools().get("Write").call(JsonUtils.toJsonString(ImmutableMap.of("file_path", "out/a.sh", "content", content)));
+        // 断言
         assertTrue(result.startsWith("已写入 /workspace/out/a.sh"), result);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<String>> command = ArgumentCaptor.forClass(List.class);
@@ -175,8 +178,10 @@ public class AiSandboxToolProviderTest {
         assertEquals(ImmutableList.of("/bin/sh", "-c", AiSandboxDockerFileToolCallback.WRITE_SCRIPT, "write", "/workspace/out/a.sh", "/workspace"),
                 command.getValue());
         assertEquals(content, new String(stdin.getValue(), StandardCharsets.UTF_8));
+
         // 调用：技能目录只读、工作目录外拒绝，不执行
         clearInvocations(dockerClient);
+        // 断言
         assertTrue(getTools().get("Write").call(JsonUtils.toJsonString(ImmutableMap.of("file_path", "/skills/34/x/a.txt", "content", "x")))
                 .startsWith("Error: 只能写入本会话工作目录"));
         verifyNoInteractions(dockerClient);
@@ -194,6 +199,7 @@ public class AiSandboxToolProviderTest {
                 .contains("出现 2 次"));
         // 调用：唯一匹配时替换并写回
         String result = getTools().get("Edit").call(JsonUtils.toJsonString(ImmutableMap.of("file_path", "c.txt", "old_string", "b=1", "new_string", "b=2")));
+        // 断言
         assertTrue(result.startsWith("已编辑 /workspace/c.txt"), result);
         ArgumentCaptor<byte[]> stdin = ArgumentCaptor.forClass(byte[].class);
         verify(dockerClient, times(3)).exec(anyString(), anyString(), any(), stdin.capture(), anyInt(), anyLong());
@@ -206,8 +212,9 @@ public class AiSandboxToolProviderTest {
         sandbox.setSkillSnapshot(AiSandboxSkillSnapshotBO.builder().hostPath(tempDir.resolve("skills/12/34/abc"))
                 .path("/skills/34/abc").skills(ImmutableList.of(new AiSkillDO().setId(1L).setName("demo")))
                 .descriptions(ImmutableMap.of(1L, "演示技能")).build());
-        List<ToolCallback> callbacks = provider.getToolCallbacks(context);
 
+        // 调用
+        List<ToolCallback> callbacks = provider.getToolCallbacks(context);
         // 断言：技能清单指向容器内的只读快照，用 Read、Bash，不再提 read_skill，不暴露宿主路径
         String prompt = provider.getSystemPrompt(context, callbacks);
         assertTrue(prompt.contains("/skills/34/abc"), prompt);
@@ -235,8 +242,9 @@ public class AiSandboxToolProviderTest {
                 .sessionWorkspacePath(sessionDir).containerWorkingDirectory("/workspace/34")
                 .shellEnabled(true).readEnabled(true).writeEnabled(true).build();
         AiToolContext sharedContext = buildContext(sandbox);
-        List<ToolCallback> callbacks = provider.getToolCallbacks(sharedContext);
 
+        // 调用
+        List<ToolCallback> callbacks = provider.getToolCallbacks(sharedContext);
         // 断言：同样的工具集合
         assertEquals(TOOL_NAMES, convertSet(callbacks, callback -> callback.getToolDefinition().name()));
         // 断言：提示词说明工作目录与共用容器，不宣称会话间隔离
@@ -263,12 +271,10 @@ public class AiSandboxToolProviderTest {
         assertFalse(AiSandboxDockerFileToolCallback.isUnder("/workspace/345/a", "/workspace/34"));
         // 解码：截断在多字节字符中间时丢弃残缺部分；非 UTF-8 返回空
         byte[] bytes = "中文".getBytes(StandardCharsets.UTF_8);
-        assertEquals("中", AiSandboxDockerFileToolCallback.decodeText(java.util.Arrays.copyOf(bytes, 4), true));
-        assertNull(AiSandboxDockerFileToolCallback.decodeText(java.util.Arrays.copyOf(bytes, 4), false));
+        assertEquals("中", AiSandboxDockerFileToolCallback.decodeText(Arrays.copyOf(bytes, 4), true));
+        assertNull(AiSandboxDockerFileToolCallback.decodeText(Arrays.copyOf(bytes, 4), false));
         assertNull(AiSandboxDockerFileToolCallback.decodeText(new byte[]{(byte) 0xff, 'a'}, false));
     }
-
-    // ========== Runner ==========
 
     @Test
     public void testRunner_tools() throws Exception {
@@ -286,9 +292,10 @@ public class AiSandboxToolProviderTest {
                         .skills(ImmutableList.of(new AiSkillDO().setId(1L).setName("demo"))).descriptions(ImmutableMap.of()).build())
                 .shellEnabled(true).readEnabled(true).writeEnabled(true).build();
         AiToolContext runnerContext = buildContext(sandbox);
+
+        // 调用
         List<ToolCallback> callbacks = provider.getToolCallbacks(runnerContext);
         Map<String, ToolCallback> tools = convertMap(callbacks, callback -> callback.getToolDefinition().name());
-
         // 断言：同样的工具名，不访问 Docker
         assertEquals(TOOL_NAMES, tools.keySet());
 
@@ -392,8 +399,6 @@ public class AiSandboxToolProviderTest {
         }
     }
 
-    // ========== 公共 ==========
-
     @Test
     public void testTrackingExecBackend() {
         ExecBackend delegate = mock(ExecBackend.class);
@@ -404,6 +409,7 @@ public class AiSandboxToolProviderTest {
 
         // 调用：前台命令不登记，后台命令登记句柄
         backend.run(null);
+        // 断言
         assertTrue(handles.isEmpty());
         assertSame(handle, backend.start(null));
         assertEquals(ImmutableList.of(handle), handles);
@@ -426,14 +432,13 @@ public class AiSandboxToolProviderTest {
 
     @Test
     public void testGetSystemPrompt_allEnabled() {
-        // 断言：三个开关都开启时，独立实例的提示词与增加开关之前一致
+        // 调用，并断言：三个开关都开启时，独立实例的提示词与增加开关之前一致
         assertEquals("## 沙箱\n"
                 + "你可以在本会话专属的 Linux 容器中工作：\n"
                 + "- 工作目录是 /workspace，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到\n"
                 + "- Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束\n"
                 + "- Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录；查找、批量处理文件用 Bash\n"
                 + "- 不要尝试访问容器以外的资源，也不要在文件中写入密钥", provider.getSystemPrompt(context, provider.getToolCallbacks(context)));
-
         // 断言：共享实例
         AiSandboxRuntimeBO sandbox = context.getSandbox();
         sandbox.setShared(true).setContainerWorkingDirectory("/workspace/34");
@@ -465,6 +470,7 @@ public class AiSandboxToolProviderTest {
         // 调用：关闭命令执行，只提供文件工具；提示词不介绍 Bash，也不引导运行技能脚本
         sandbox.setShellEnabled(false);
         List<ToolCallback> callbacks = provider.getToolCallbacks(context);
+        // 断言
         assertEquals(ImmutableSet.of("Read", "Write", "Edit"), convertSet(callbacks, callback -> callback.getToolDefinition().name()));
         String prompt = provider.getSystemPrompt(context, callbacks);
         assertFalse(prompt.contains("Bash"), prompt);
@@ -498,6 +504,7 @@ public class AiSandboxToolProviderTest {
         // 调用：全部关闭，不提供工具，也不追加提示词
         sandbox.setShellEnabled(false);
         callbacks = provider.getToolCallbacks(context);
+        // 断言
         assertTrue(callbacks.isEmpty());
         assertNull(provider.getSystemPrompt(context, callbacks));
         verifyNoInteractions(dockerClient);
@@ -512,14 +519,15 @@ public class AiSandboxToolProviderTest {
         when(dockerClient.exec(anyString(), anyString(), any(), any(), anyInt(), anyLong()))
                 .thenReturn(new AiSandboxDockerClient.ExecBytesResult(0, "hello".getBytes(StandardCharsets.UTF_8), false, "", false));
 
-        // 调用：已关闭的工具下一次调用即失效，不进入容器
+        // 调用，并断言：已关闭的工具下一次调用即失效，不进入容器
         for (String name : ImmutableList.of("Bash", "BashOutput", "KillShell", "Write", "Edit")) {
             String result = tools.get(name).call(JsonUtils.toJsonString(ImmutableMap.of("command", "echo hello", "file_path", "a.txt")));
             assertTrue(result.startsWith("Error: 沙箱配置已关闭工具 " + name), result);
         }
         verifyNoInteractions(dockerClient);
         verifyNoInteractions(sandboxInstanceService);
-        // 调用：仍开启的工具照常执行
+
+        // 调用，并断言：仍开启的工具照常执行
         assertTrue(tools.get("Read").call(JsonUtils.toJsonString(ImmutableMap.of("file_path", "a.txt"))).contains("hello"));
     }
 
@@ -536,9 +544,11 @@ public class AiSandboxToolProviderTest {
 
         // 调用：列表外的命令不执行，原因返回给模型
         String result = callback.call(JsonUtils.toJsonString(ImmutableMap.of("command", "echo hello && rm -rf a")));
+        // 断言
         assertEquals("Error: 命令 rm 不在沙箱配置允许执行的命令里，允许的命令：echo、ls", result);
         assertTrue(callback.call(JsonUtils.toJsonString(ImmutableMap.of("command", "echo $(whoami)"))).startsWith("Error: 沙箱配置限制了可执行的命令"));
         verify(delegate, never()).call(anyString());
+
         // 调用：列表内的命令照常执行；入参不是 JSON 时交给库工具自己报错
         assertEquals("ok", callback.call(JsonUtils.toJsonString(ImmutableMap.of("command", "echo hello | ls -l 2>&1"))));
         assertEquals("ok", callback.call("not-json"));
@@ -546,6 +556,7 @@ public class AiSandboxToolProviderTest {
 
         // 调用：其它工具不受命令列表限制
         when(delegate.getToolDefinition()).thenReturn(ToolDefinition.builder().name("BashOutput").description("").inputSchema("{}").build());
+        // 断言
         assertEquals("ok", callback.call(JsonUtils.toJsonString(ImmutableMap.of("command", "rm -rf a"))));
     }
 
@@ -565,7 +576,9 @@ public class AiSandboxToolProviderTest {
         assertEquals("ok", callback.call("{}"));
         // 调用：工具抛出异常时同样刷新，且抛出的是工具的异常，不被刷新失败覆盖
         when(delegate.call(anyString())).thenThrow(new IllegalArgumentException("tool error"));
+        // 调用，并断言异常
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> callback.call("{}"));
+        // 断言
         assertEquals("tool error", ex.getMessage());
         verify(sandboxInstanceService, times(3)).updateSandboxActiveTime(same(sandbox));
     }

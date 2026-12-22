@@ -15,8 +15,9 @@ import cn.iocoder.yudao.module.wms.dal.mysql.order.movement.WmsMovementOrderMapp
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryChangeReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -151,7 +152,8 @@ public class WmsMovementOrderServiceImpl implements WmsMovementOrderService {
      *
      * @param reqVO 移库单保存信息
      */
-    private void validateMovementOrderSaveData(WmsMovementOrderSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateMovementOrderSaveData(WmsMovementOrderSaveReqVO reqVO) {
         // 校验移库单号唯一
         validateMovementOrderNoUnique(reqVO.getId(), reqVO.getNo());
         // 校验仓库存在
@@ -169,7 +171,8 @@ public class WmsMovementOrderServiceImpl implements WmsMovementOrderService {
      * @param id 移库单编号，新增时为空
      * @param no 移库单号
      */
-    private void validateMovementOrderNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateMovementOrderNoUnique(Long id, String no) {
         WmsMovementOrderDO order = movementOrderMapper.selectByNo(no);
         if (order == null) {
             return;
@@ -228,7 +231,8 @@ public class WmsMovementOrderServiceImpl implements WmsMovementOrderService {
      * @param id 移库单编号
      * @return 移库单
      */
-    private WmsMovementOrderDO validateMovementOrderExists(Long id) {
+    @VisibleForTesting
+    WmsMovementOrderDO validateMovementOrderExists(Long id) {
         WmsMovementOrderDO order = id == null ? null : movementOrderMapper.selectById(id);
         if (order == null) {
             throw exception(MOVEMENT_ORDER_NOT_EXISTS);
@@ -242,7 +246,8 @@ public class WmsMovementOrderServiceImpl implements WmsMovementOrderService {
      * @param id 移库单编号
      * @return 移库单
      */
-    private WmsMovementOrderDO validateMovementOrderPrepare(Long id) {
+    @VisibleForTesting
+    WmsMovementOrderDO validateMovementOrderPrepare(Long id) {
         WmsMovementOrderDO order = validateMovementOrderExists(id);
         if (ObjUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
             throw exception(MOVEMENT_ORDER_STATUS_NOT_PREPARE);
@@ -257,18 +262,18 @@ public class WmsMovementOrderServiceImpl implements WmsMovementOrderService {
      * @param details 移库单明细列表
      */
     private void changeInventory(WmsMovementOrderDO order, List<WmsMovementOrderDetailDO> details) {
-        List<WmsInventoryChangeReqDTO.Item> items = new ArrayList<>(details.size() * 2);
+        List<WmsInventoryChangeReqBO.Item> items = new ArrayList<>(details.size() * 2);
         for (WmsMovementOrderDetailDO detail : details) {
             BigDecimal detailTotalPrice = getDetailTotalPrice(detail.getQuantity(), detail.getPrice(),
                     detail.getTotalPrice());
-            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqDTO.Item.class)
+            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqBO.Item.class)
                     .setWarehouseId(detail.getSourceWarehouseId()).setQuantity(detail.getQuantity().negate())
                     .setTotalPrice(negate(detailTotalPrice)));
-            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqDTO.Item.class)
+            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqBO.Item.class)
                     .setWarehouseId(detail.getTargetWarehouseId()).setQuantity(detail.getQuantity())
                     .setTotalPrice(detailTotalPrice));
         }
-        inventoryService.changeInventory(new WmsInventoryChangeReqDTO()
+        inventoryService.changeInventory(new WmsInventoryChangeReqBO()
                 .setOrderId(order.getId()).setOrderNo(order.getNo())
                 .setOrderType(WmsOrderTypeEnum.MOVEMENT.getType()).setItems(items));
     }

@@ -319,8 +319,6 @@ public class PmsProjectGroupServiceImplTest extends BaseDbUnitTest {
         assertEquals(asList(101L), projectIds);
     }
 
-    // ========== 随机对象 ==========
-
     private static PmsProjectGroupDO randomProjectGroupDO(Long userId, String name, Integer sort, Integer type) {
         return randomPojo(PmsProjectGroupDO.class, group -> group.setUserId(userId)
                 .setName(name).setSort(sort).setType(type));

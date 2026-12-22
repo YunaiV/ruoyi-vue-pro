@@ -40,8 +40,6 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ImFacePackItemService facePackItemService;
 
-    // ========== validateFacePackExists ==========
-
     @Test
     public void testValidateFacePackExists_notFound() {
         // mock 方法（表情包不存在）
@@ -50,6 +48,7 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> service.validateFacePackExists(1L));
+        // 断言
         assertEquals(FACE_PACK_NOT_EXISTS.getCode(), exception.getCode());
     }
 
@@ -65,8 +64,6 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(pack, result);
     }
 
-    // ========== createFacePack ==========
-
     @Test
     public void testCreateFacePack_insert() {
         // 准备参数
@@ -81,8 +78,6 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("猫主子", captor.getValue().getName());
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), captor.getValue().getStatus());
     }
-
-    // ========== updateFacePack ==========
 
     @Test
     public void testUpdateFacePack_success() {
@@ -112,12 +107,11 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> service.updateFacePack(reqVO));
+        // 断言
         assertEquals(FACE_PACK_NOT_EXISTS.getCode(), exception.getCode());
         // 断言：没有更新
         verify(facePackMapper, never()).updateById(any(ImFacePackDO.class));
     }
-
-    // ========== deleteFacePack ==========
 
     @Test
     public void testDeleteFacePack_success() {
@@ -139,6 +133,7 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class, () -> service.deleteFacePack(1L));
+        // 断言
         assertEquals(FACE_PACK_HAS_ITEMS.getCode(), exception.getCode());
         // 断言：没有删除
         verify(facePackMapper, never()).deleteById(anyLong());
@@ -151,10 +146,9 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class, () -> service.deleteFacePack(99L));
+        // 断言
         assertEquals(FACE_PACK_NOT_EXISTS.getCode(), exception.getCode());
     }
-
-    // ========== deleteFacePackList ==========
 
     @Test
     public void testDeleteFacePackList_emptySkip() {
@@ -173,6 +167,7 @@ public class ImFacePackServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> service.deleteFacePackList(Arrays.asList(1L, 2L)));
+        // 断言
         assertEquals(FACE_PACK_HAS_ITEMS.getCode(), exception.getCode());
         // 断言：整批不删除
         verify(facePackMapper, never()).deleteByIds(any());

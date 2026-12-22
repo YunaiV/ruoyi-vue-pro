@@ -18,7 +18,7 @@ public class Demo03StudentErpSaveReqVO {
     @NotEmpty(message = "名字不能为空")
     private String name;
 
-    @Schema(description = "性别", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "性别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "性别不能为空")
     private Integer sex;
 

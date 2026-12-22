@@ -40,7 +40,10 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_PDF_IMPORT_FAILED;
@@ -355,6 +358,7 @@ public class AjPdfImporterTest {
         // 调用，并断言异常：不是 PDF
         assertServiceException(() -> AjPdfImporter.read("hello".getBytes(StandardCharsets.UTF_8), "a.pdf"),
                 AJ_PDF_IMPORT_FAILED, "不是 PDF 文件");
+
         // 调用，并断言异常：有打开密码
         byte[] encrypted;
         try (PDDocument document = Loader.loadPDF(basePdf(false))) {
@@ -399,8 +403,11 @@ public class AjPdfImporterTest {
             document.save(out);
             fullCropFullTurn = out.toByteArray();
         }
+
+        // 调用，并断言异常
         assertServiceException(() -> AjPdfImporter.read(negative, "a.pdf"), AJ_PDF_IMPORT_FAILED,
                 "第 2 页带旋转（90°），暂不支持这类底图，请先把 PDF 转正、去掉裁剪（或重新打印为 PDF）后再导入");
+        // 断言
         assertEquals(2, AjPdfImporter.read(fullCropFullTurn, "a.pdf").getPageCount());
     }
 

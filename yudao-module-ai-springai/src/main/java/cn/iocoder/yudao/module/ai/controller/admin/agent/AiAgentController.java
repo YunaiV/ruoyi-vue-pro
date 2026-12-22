@@ -8,7 +8,12 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
-import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.*;
+import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.AiAgentDraftGenerateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.AiAgentDraftRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.AiAgentPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.AiAgentRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.AiAgentSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.agent.vo.AiAgentUpdateStatusReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
@@ -23,7 +28,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
@@ -118,7 +130,7 @@ public class AiAgentController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询可用 Agent 精简列表", description = "会话工作台使用：启用，且已公开或属于自己；不因控制台权限返回他人的私有 Agent")
-    public CommonResult<List<AiAgentRespVO>> getAgentSimpleList() {
+    public CommonResult<List<AiAgentRespVO>> getSimpleAgentList() {
         List<AiAgentDO> list = agentService.getUsableAgentList(getLoginUserId());
         return success(convertList(list, agent -> new AiAgentRespVO().setId(agent.getId()).setCode(agent.getCode())
                 .setName(agent.getName())
@@ -168,7 +180,7 @@ public class AiAgentController {
                 .setName(agent.getName()).setAvatar(agent.getAvatar())));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private AiAgentRespVO buildAgentRespVO(AiAgentDO agent) {
         if (agent == null) {

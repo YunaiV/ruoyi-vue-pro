@@ -38,7 +38,7 @@ import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai.service.workflow.AiWorkflowService;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
@@ -184,7 +184,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 回填默认成功：消息仍在生成中
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
         // 默认是顶层会话，没有待注入的子 Agent 通知
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         // 上下文压缩使用真实组件，依赖与运行时共用同一组 mock
         AiSessionCompactor sessionCompactor = new AiSessionCompactor();
@@ -194,8 +194,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(sessionCompactor, "requestLogService", requestLogService);
         ReflectionTestUtils.setField(runtime, "sessionCompactor", sessionCompactor);
     }
-
-    // ========== 一次生成 ==========
 
     @Test
     public void testHandleTask_success() {
@@ -213,8 +211,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), captor.getValue().getStatus());
         assertEquals("你好，我是客服", captor.getValue().getParts().get(0).getText());
     }
-
-    // ========== 失败提示 ==========
 
     @Test
     public void testHandleTask_continuationImageUrlNotSupported() {
@@ -254,8 +250,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(chatModel).chat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
         assertEquals(JsonUtils.toJsonString(AiSessionStreamRuntime.FAILED_NOTICE), captureResultData("error"));
     }
-
-    // ========== 工具确认的续接 ==========
 
     @Test
     public void testHandleTask_toolConfirmContinuation() {
@@ -523,8 +517,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertNull(ask.getExecuteTime());
     }
 
-    // ========== 没有用户消息的续轮、接管 ==========
-
     @Test
     public void testHandleTask_modelOnlyNotice() {
         // 续轮：后台子 Agent 已结束、根会话空闲：上下文按历史还原，只追加一次通知，不补任何用户提问
@@ -591,8 +583,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertEquals(JsonUtils.toJsonString(AiSessionStreamRuntime.INTERRUPTED_MESSAGE), captureResultData("error"));
     }
 
-    // ========== 请求数与摘要 ==========
-
     @Test
     public void testHandleTask_compactionRequestLog() {
         // 回复开始前压缩：只覆盖较早的完整轮次，最近一轮与当前提问保留；摘要单独记一次请求，对话循环再记一次
@@ -642,8 +632,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertEquals(MESSAGE_ID, logCaptor.getAllValues().get(1).getBizId());
     }
 
-    // ========== 停止时等待中的工作流 ==========
-
     @Test
     public void testHandleTask_stopWhileWaitingWorkflow() {
         // 模型调用工作流工具，工具等待运行结束期间用户停止回复：生成线程被中断，工作流运行随之停止，消息按已停止收尾
@@ -690,8 +678,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 AiSessionMessageStatusEnum.STOPPED.getStatus().equals(message.getStatus())));
         assertFalse(Thread.currentThread().isInterrupted());
     }
-
-    // ========== OpenAI Responses 的输出项 ==========
 
     @Test
     public void testHandleTask_responsesToolLoopThenConfirm() throws Exception {
@@ -1094,8 +1080,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         return data.toString();
     }
 
-    // ========== 排队中的任务 ==========
-
     @Test
     public void testFailLostMessage_taskQueued() {
         // 本条任务在消费组游标之后、尚未投递给 worker：worker 繁忙排队，不是丢失；不抢执行锁，避免 worker 跳过任务
@@ -1209,8 +1193,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         }
         return records;
     }
-
-    // ========== 测试数据 ==========
 
     /**
      * 本轮生成的公共桩：会话、Agent、模型，以及按顺序回放正文增量的流式模型

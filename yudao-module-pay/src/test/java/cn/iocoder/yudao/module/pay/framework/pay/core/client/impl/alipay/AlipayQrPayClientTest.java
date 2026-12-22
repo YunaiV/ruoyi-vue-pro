@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay;
 
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.module.pay.framework.pay.core.client.dto.order.PayOrderRespDTO;
@@ -16,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatcher;
 import org.mockito.InjectMocks;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
 import static cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum.CLOSED;
 import static cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum.WAITING;
@@ -122,7 +122,7 @@ public class AlipayQrPayClientTest extends AbstractAlipayClientTest {
         // 准备请求参数
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(notifyUrl, outTradeNo,price);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(PayClientException.class, () -> client.unifiedOrder(reqDTO));
     }
 
@@ -140,8 +140,8 @@ public class AlipayQrPayClientTest extends AbstractAlipayClientTest {
         // 准备请求参数
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(notifyUrl, outTradeNo, price);
 
-        // 调用，并断言
-        assertThrows(ServiceException.class, () -> client.unifiedOrder(reqDTO));
+        // 调用，并断言异常
+        assertServiceException(() -> client.unifiedOrder(reqDTO), GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR);
     }
 
 }

@@ -10,13 +10,23 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioMusicReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.AiDramaImageGenerateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task.AiDramaTaskPageReqVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.*;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaAudioDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.music.AiMusicDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillFileDO;
-import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.*;
+import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaAudioMapper;
+import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaCharacterAppearanceMapper;
+import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaCharacterMapper;
+import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaLocationMapper;
+import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaMotionReferenceMapper;
+import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaVisualAssetMapper;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaAudioTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStyleEnum;
@@ -106,16 +116,14 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private FileApi fileApi;
 
-    // ========== 候选图、历史版本 ==========
-
     @Test
     public void testArchiveVisualAsset_shotFrame() {
         AiDramaVisualAssetDO current = new AiDramaVisualAssetDO().setId(5L).setProjectId(PROJECT_ID).setStoryboardId(7L)
                 .setKind(AiDramaVisualAssetKindEnum.SHOT_FRAME.getType()).setPrompt("提示词")
                 .setImageUrl("https://files.example.com/k.png").setStatus(AiDramaStatusEnum.SUCCESS.getStatus());
 
+        // 调用
         assetService.archiveVisualAsset(current);
-
         // 断言：复制为历史版本，指向当前版本
         ArgumentCaptor<AiDramaVisualAssetDO> captor = ArgumentCaptor.forClass(AiDramaVisualAssetDO.class);
         verify(visualAssetMapper).insert(captor.capture());
@@ -150,7 +158,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         AiDramaProjectDO project = new AiDramaProjectDO().setId(PROJECT_ID)
                 .setStyle(AiDramaStyleEnum.SCRIPT_TONE.getStyle()).setAestheticSkillId(5L);
 
-        // 断言：随剧本基调取基调；带上世界观；技能取媒体提示词段，而不是描述
+        // 调用，并断言：随剧本基调取基调；带上世界观；技能取媒体提示词段，而不是描述
         assertEquals("冷峻悬疑，世界观：近未来城市，35mm 胶片颗粒，低饱和", assetService.buildStyleText(project));
     }
 
@@ -177,8 +185,6 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         verify(appearanceMapper, never()).updateById(any(AiDramaCharacterAppearanceDO.class));
     }
 
-    // ========== 出图 ==========
-
     @Test
     public void testGenerateAppearanceImageMy_midjourney() {
         mockAppearanceOwner(appearance());
@@ -204,11 +210,11 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
                 .setStyle(AiDramaStyleEnum.REALISTIC.getStyle()));
         doNothing().when(assetService).executeImage(any(), any(), any(), any(), any(), any());
 
+        // 调用
         try (MockedStatic<SpringUtil> springUtil = mockStatic(SpringUtil.class)) {
             springUtil.when(() -> SpringUtil.getBean(any(Class.class))).thenReturn(assetService);
             assetService.generateAppearanceImageMy(USER_ID, imageReqVO());
         }
-
         // 断言：记录本次的模型，置为生成中
         ArgumentCaptor<AiDramaCharacterAppearanceDO> captor = ArgumentCaptor.forClass(AiDramaCharacterAppearanceDO.class);
         verify(appearanceMapper).updateById(captor.capture());
@@ -231,12 +237,12 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         AiDramaAssetServiceImpl.ImageClient client = new AiDramaAssetServiceImpl.ImageClient(
                 imageModel(AiPlatformEnum.OPENAI.getPlatform()), null, imageModel);
 
+        // 调用
         try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class)) {
             httpUtil.when(() -> HttpUtil.downloadBytes("https://provider.example.com/tmp.png")).thenReturn(new byte[]{1});
             assetService.executeImage(AiDramaTaskTypeEnum.APPEARANCE, APPEARANCE_ID, "task-1", client, "提示词",
                     Collections.emptyList());
         }
-
         // 断言：按模型、提示词，以正方形出图
         ArgumentCaptor<AiImageRequest> requestCaptor = ArgumentCaptor.forClass(AiImageRequest.class);
         verify(imageModel).call(requestCaptor.capture());
@@ -291,17 +297,19 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class)) {
             httpUtil.when(() -> HttpUtil.downloadBytes("https://provider.example.com/tmp.png")).thenReturn(new byte[]{1});
 
-            // 调用：旧任务上传完成后回写，不命中，新任务仍生成中
+            // 调用：旧任务上传完成后回写
             assetService.executeImage(AiDramaTaskTypeEnum.APPEARANCE, APPEARANCE_ID, "task-old", client, "提示词",
                     Collections.emptyList());
+            // 断言：不命中，新任务仍生成中
             assertTrue(written.isEmpty());
             assertEquals(AiDramaStatusEnum.IN_PROGRESS.getStatus(), dbStatus.get());
             assertEquals("task-new", dbTaskId.get());
+
             // 调用：新任务结束，回填新任务的占位
             assetService.executeImage(AiDramaTaskTypeEnum.APPEARANCE, APPEARANCE_ID, "task-new", client, "提示词",
                     Collections.emptyList());
         }
-
+        // 断言：只回填了新任务的结果
         assertEquals(1, written.size());
         assertEquals(AiDramaStatusEnum.SUCCESS.getStatus(), written.get(0).getStatus());
         assertEquals(ImmutableList.of("https://files.example.com/new.png"), written.get(0).getImageUrls());
@@ -355,10 +363,13 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：旧任务的失败不结束新任务
         assetService.executeImage(AiDramaTaskTypeEnum.VISUAL_ASSET, 5L, "task-old", client, "提示词", Collections.emptyList());
+        // 断言
         assertTrue(written.isEmpty());
         assertEquals(AiDramaStatusEnum.IN_PROGRESS.getStatus(), dbStatus.get());
+
         // 调用：新任务自身的结果正常写入
         assetService.executeImage(AiDramaTaskTypeEnum.VISUAL_ASSET, 5L, "task-new", client, "提示词", Collections.emptyList());
+        // 断言
         assertEquals(1, written.size());
         assertEquals(AiDramaStatusEnum.FAIL.getStatus(), written.get(0).getStatus());
     }
@@ -370,8 +381,6 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> assetService.resubmitAppearanceImage(APPEARANCE_ID), DRAMA_TASK_NOT_FAIL);
     }
 
-    // ========== 角色 ==========
-
     @Test
     public void testCreateCharacter_firstAppearance() {
         doAnswer(invocation -> {
@@ -379,16 +388,14 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
             return 1;
         }).when(characterMapper).insert(any(AiDramaCharacterDO.class));
 
+        // 调用，并断言
         assertEquals(CHARACTER_ID, assetService.createCharacter(new AiDramaCharacterDO().setProjectId(PROJECT_ID).setName("老周")));
-
         // 断言：同时创建第 1 个形象，序号从 0 开始
         ArgumentCaptor<AiDramaCharacterAppearanceDO> captor = ArgumentCaptor.forClass(AiDramaCharacterAppearanceDO.class);
         verify(appearanceMapper).insert(captor.capture());
         assertEquals(CHARACTER_ID, captor.getValue().getCharacterId());
         assertEquals(0, captor.getValue().getAppearanceIndex());
     }
-
-    // ========== 生成任务 ==========
 
     @Test
     public void testGetAppearanceTaskPage_projectWithoutCharacter() {
@@ -412,8 +419,8 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         when(appearanceMapper.selectById(APPEARANCE_ID)).thenReturn(appearance()
                 .setStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()).setTaskId("task-1"));
 
+        // 调用
         assetService.updateAppearanceFail(APPEARANCE_ID, "管理员标记失败");
-
         // 断言：以读取到的状态、任务编号为条件
         ArgumentCaptor<AiDramaCharacterAppearanceDO> captor = ArgumentCaptor.forClass(AiDramaCharacterAppearanceDO.class);
         verify(appearanceMapper).updateByIdAndStatusAndTaskId(eq(APPEARANCE_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
@@ -433,8 +440,8 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         // 已被重新提交：任务编号已变，不命中
         when(visualAssetMapper.updateByIdAndStatusAndTaskId(eq(400L), eq(inProgress), eq("task-2"), any())).thenReturn(0);
 
+        // 调用，并断言
         assertEquals(1, assetService.timeoutImage(LocalDateTime.now(), "任务超时"));
-
         // 断言：以查询到的状态、任务编号为条件
         ArgumentCaptor<AiDramaCharacterAppearanceDO> captor = ArgumentCaptor.forClass(AiDramaCharacterAppearanceDO.class);
         verify(appearanceMapper).updateByIdAndStatusAndTaskId(eq(APPEARANCE_ID), eq(inProgress), eq("task-1"), captor.capture());
@@ -455,8 +462,6 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         verify(audioMapper).deleteListByProjectId(PROJECT_ID);
         verify(motionReferenceMapper).deleteListByProjectId(PROJECT_ID);
     }
-
-    // ========== 音频 ==========
 
     @Test
     public void testCreateAudioMy_dialogueNotAllowed() {
@@ -556,8 +561,8 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         when(audioMapper.selectById(9L)).thenReturn(new AiDramaAudioDO().setId(9L).setProjectId(PROJECT_ID)
                 .setCharacterId(CHARACTER_ID).setType(AiDramaAudioTypeEnum.SAMPLE.getType()));
 
+        // 调用
         assetService.selectAudioMy(USER_ID, 9L);
-
         // 断言：记录为角色选用的样音，音频类型不变
         ArgumentCaptor<AiDramaCharacterDO> captor = ArgumentCaptor.forClass(AiDramaCharacterDO.class);
         verify(characterMapper).updateById(captor.capture());
@@ -583,8 +588,8 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setMusicId(3L);
         reqVO.setStoryboardIds(ImmutableList.of(7L));
 
+        // 调用
         assetService.createMusicAudioMy(USER_ID, reqVO);
-
         // 断言：作为配乐插入，复制音乐的地址、时长，并记录来源音乐
         ArgumentCaptor<AiDramaAudioDO> captor = ArgumentCaptor.forClass(AiDramaAudioDO.class);
         verify(audioMapper).insert(captor.capture());
@@ -608,8 +613,6 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         verify(audioMapper, never()).insert(any(AiDramaAudioDO.class));
     }
 
-    // ========== 动作参考 ==========
-
     @Test
     public void testValidateMotionVideo() {
         // 合规：5 秒、30fps、720x1280 H.264
@@ -624,8 +627,6 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         assertThrows(Exception.class, () -> AiDramaAssetServiceImpl.validateMotionVideo(
                 new AiFfmpegUtils.VideoInfo(5, 720, 1280, 30, "vp9")));
     }
-
-    // ========== 工具 ==========
 
     private void mockAppearanceOwner(AiDramaCharacterAppearanceDO appearance) {
         when(appearanceMapper.selectById(APPEARANCE_ID)).thenReturn(appearance);

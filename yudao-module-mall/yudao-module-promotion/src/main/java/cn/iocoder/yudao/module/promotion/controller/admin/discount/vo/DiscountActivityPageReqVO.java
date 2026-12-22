@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.promotion.controller.admin.discount.vo;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,6 +19,7 @@ public class DiscountActivityPageReqVO extends PageParam {
     private String name;
 
     @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", example = "1")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
     @Schema(description = "创建时间")

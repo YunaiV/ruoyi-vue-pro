@@ -28,7 +28,7 @@ import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiAgentTool;
 import cn.iocoder.yudao.module.ai.tool.AiHarnessNativeTool;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
@@ -184,7 +184,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .setId(MESSAGE_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole())
                 .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus()));
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         lenient().when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any()))
                 .thenAnswer(invocation -> new AiRequestLogCreateReqDTO());
@@ -272,7 +272,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockGenerate("结果未知，请核查");
         List<String> toolInputs = new ArrayList<>();
         mockConfirmToolProvider(toolInputs);
-        // mock 数据：同一次确认已被其他执行方认领（并发的 worker、接管）
+        // mock 方法：同一次确认已被其他执行方认领（并发的 worker、接管）
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
                 .setToolCallId("call_confirm").setToolName("send_notice").setArguments("{}")
                 .setContinuationMessageId(MESSAGE_ID);
@@ -336,8 +336,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertTrue(getText(getLastToolResult(requests.get(0)).getOutput()).contains("拒绝"));
     }
 
-    // ========== 固定占用估算 ==========
-
     @Test
     public void testGetPromptOverheadChars_deferredToolsNotCounted() {
         // 准备参数：阈值以上的大量 MCP 工具，入参结构都很大，全部延迟加载；另有一个直接可见的工具，启用 todo_write 与 tool_search
@@ -367,8 +365,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 断言
         assertTrue(allChars > 200L * 20000, String.valueOf(allChars));
     }
-
-    // ========== 失败提示 ==========
 
     @Test
     public void testHandleTask_continuationImageUrlNotSupported() {
@@ -461,8 +457,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertTrue(error.startsWith("思考配置不正确") && error.contains("store"), error);
     }
 
-    // ========== 停止 ==========
-
     @Test
     public void testRunContextCancel_interruptToolThreads() throws Exception {
         // 准备参数：worker 线程之外的工具线程（AgentScope 在 Reactor 线程执行工具）登记后阻塞等待
@@ -488,7 +482,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         // 调用
         context.cancel("已停止");
-
         // 断言：停止时一并中断工具线程
         assertTrue(interrupted.await(5, TimeUnit.SECONDS));
         toolThread.join(5_000);
@@ -504,12 +497,9 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         // 调用
         context.setToolThreads(toolThreads);
-
         // 断言：之后登记的工具不再执行
         assertThrows(CancellationException.class, toolThreads::enter);
     }
-
-    // ========== 排队中的任务 ==========
 
     @Test
     public void testFailLostMessage_taskQueued() {
@@ -624,8 +614,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         }
         return records;
     }
-
-    // ========== 测试数据 ==========
 
     /**
      * 会话、Agent、模型：假模型记录请求，回复一段正文

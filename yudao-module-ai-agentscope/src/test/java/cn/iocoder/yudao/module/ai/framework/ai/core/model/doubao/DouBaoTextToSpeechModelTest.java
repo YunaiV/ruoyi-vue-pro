@@ -286,17 +286,25 @@ public class DouBaoTextToSpeechModelTest {
     }
 
     @Test
-    public void testCall_validateBeforePaidCall() throws Exception {
+    public void testSynthesize_validateBeforePaidCall() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) -> SpeechMockServer.writeJson(out, 500, "{}"))) {
+            // 准备参数
             DouBaoTextToSpeechModel model = createModel(server, Duration.ofSeconds(5));
+
+            // 调用，并断言异常
             assertThrows(IllegalArgumentException.class, () -> call(model, prompt("你好", "wav", null)));
             assertThrows(IllegalArgumentException.class, () -> call(model, prompt("你好", "pcm", null)));
             assertThrows(IllegalArgumentException.class, () -> call(model, prompt("你好", null, 2.01)));
             assertThrows(IllegalArgumentException.class, () -> call(model, prompt("你好", null, 1.005)));
             assertThrows(IllegalArgumentException.class, () -> call(model, prompt(StrUtil.repeat("字", 10001), null, null)));
+            // 断言：未发出请求
             assertEquals(0, server.requests().size());
         }
-        // 声音复刻资源不在本次范围
+    }
+
+    @Test
+    public void testConstructor_unsupportedModel() {
+        // 调用，并断言异常：声音复刻资源不在本次范围
         assertThrows(IllegalArgumentException.class, () -> new DouBaoTextToSpeechModel(null, API_KEY, "seed-icl-2.0"));
     }
 

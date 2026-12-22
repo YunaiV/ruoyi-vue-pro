@@ -26,7 +26,7 @@ public class TongYiImagesModelTest {
     // TODO @芋艿：
     @Test
     @Disabled
-    public void imageCallTest() {
+    public void testCall() {
         // 准备参数
         ImageOptions options = DashScopeImageOptions.builder()
                 .model("wan2.7-image")

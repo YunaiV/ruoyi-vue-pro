@@ -30,7 +30,7 @@ public interface InfraStudentTeacherMapper extends BaseMapperX<InfraStudentTeach
         return delete(InfraStudentTeacherDO::getStudentId, studentId);
     }
 
-	default int deleteByStudentIds(List<Long> studentIds) {
+	default int deleteListByStudentIds(List<Long> studentIds) {
 	    return deleteBatch(InfraStudentTeacherDO::getStudentId, studentIds);
 	}
 

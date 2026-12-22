@@ -17,6 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * HRM 工资条 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalarySlipMapper extends BaseMapperX<HrmSalarySlipDO> {
 
@@ -43,8 +48,7 @@ public interface HrmSalarySlipMapper extends BaseMapperX<HrmSalarySlipDO> {
     }
 
     default List<HrmSalarySlipDO> selectListByEmployeeId(Long employeeId) {
-        return selectList(new LambdaQueryWrapperX<HrmSalarySlipDO>()
-                .eq(HrmSalarySlipDO::getEmployeeId, employeeId));
+        return selectList(HrmSalarySlipDO::getEmployeeId, employeeId);
     }
 
     default List<HrmSalarySlipDO> selectListByEmployeeId(

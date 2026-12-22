@@ -154,8 +154,6 @@ public class AiSpeechLiveSmokeTests {
         save(dir, "tencent", format, result.getAudio(), "taskId=" + taskId + "，requestId=" + result.getRequestId());
     }
 
-    // ========== 工具方法 ==========
-
     private static Path outputDir() throws IOException {
         return prepareOutputDir(env("AI_SPEECH_LIVE_OUTPUT_DIR"));
     }

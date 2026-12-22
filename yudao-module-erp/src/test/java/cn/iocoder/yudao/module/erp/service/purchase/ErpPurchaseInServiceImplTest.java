@@ -374,6 +374,18 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testUpdatePurchaseInPaymentPrice_sameValueDifferentScale() {
+        // mock 方法（入库单，库里的金额按 6 位小数存储）
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
+                .setTotalPrice(new BigDecimal("10.000000")).setPaymentPrice(new BigDecimal("1.000000")));
+
+        // 调用（数值相同、标度不同）
+        purchaseInService.updatePurchaseInPaymentPrice(1L, new BigDecimal("1.00"));
+        // 断言：付款金额没有变化，不更新
+        verify(purchaseInMapper, never()).updateById(any(ErpPurchaseInDO.class));
+    }
+
+    @Test
     public void testUpdatePurchaseInPaymentPrice_exceed() {
         // mock 方法（入库单）
         when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)

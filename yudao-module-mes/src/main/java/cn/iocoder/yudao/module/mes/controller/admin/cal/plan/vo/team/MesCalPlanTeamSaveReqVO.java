@@ -19,7 +19,7 @@ public class MesCalPlanTeamSaveReqVO {
     @NotNull(message = "班组不能为空")
     private Long teamId;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     }

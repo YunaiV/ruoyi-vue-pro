@@ -17,7 +17,7 @@ public class MesWmStockTakingTaskLineBatchUpdateReqVO {
     @NotNull(message = "任务编号不能为空")
     private Long taskId;
 
-    @Schema(description = "任务行列表")
+    @Schema(description = "任务行列表", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "任务行不能为空")
     @Valid
     private List<Item> items;

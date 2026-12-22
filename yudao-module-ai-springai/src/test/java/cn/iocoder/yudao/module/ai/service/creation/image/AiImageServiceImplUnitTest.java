@@ -5,7 +5,11 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageDrawReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageOptimizePromptReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.AiImageUpdateReqVO;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyActionReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyBlendReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyImagineReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyModalReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneySwapFaceReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.image.AiImageDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
@@ -50,7 +54,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -119,8 +126,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
             imageServer.stop(0);
         }
     }
-
-    // ========== drawImage ==========
 
     @Test
     public void testDrawImage_siliconFlow() {
@@ -318,8 +323,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         assertEquals("FAST_BLUE", options.getClipGuidancePreset());
     }
 
-    // ========== Seedream ==========
-
     @Test
     public void testBuildSeedreamRequest() {
         AiImageDO image = buildSeedreamImage(Arrays.asList("https://file/1.png", "https://file/2.png"));
@@ -411,8 +414,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 .setSeedreamOptions(new AiImageDO.SeedreamOptions().setSize("2K").setWatermark(false)
                         .setOptimizePromptMode("standard"));
     }
-
-    // ========== midjourneyImagine ==========
 
     @Test
     public void testMidjourneyImagine_success() {
@@ -526,8 +527,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 .setPrompt("一只猫").setVersion("--v 7").setAspectRatio("4:3");
     }
 
-    // ========== midjourneyBlend、midjourneySwapFace ==========
-
     @Test
     public void testMidjourneyBlend_success() throws IOException {
         // mock 方法
@@ -570,11 +569,9 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         verifyNoInteractions(midjourneyApi);
     }
 
-    // ========== midjourneyAction ==========
-
     @Test
     public void testMidjourneyAction_success() {
-        // mock 数据
+        // mock 方法
         AiImageDO source = buildSourceImage(USER_ID);
         when(imageMapper.selectById(IMAGE_ID)).thenReturn(source);
         // mock 方法：沿用来源记录的 API 密钥
@@ -635,14 +632,12 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         verify(imageMapper, never()).insert(any(AiImageDO.class));
     }
 
-    // ========== midjourneyModal ==========
-
     @Test
     public void testMidjourneyModal_actionThenModal() throws IOException {
-        // mock 数据
+        // 准备参数
         String maskUrl = startImageServer() + "/mask.png";
+        // mock 方法：来源图片存在；先执行 Inpaint 按钮，再用返回的任务编号提交蒙版
         when(imageMapper.selectById(IMAGE_ID)).thenReturn(buildSourceImage(USER_ID));
-        // mock 方法：先执行 Inpaint 按钮，再用返回的任务编号提交蒙版
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
         when(midjourneyApi.action(any(MidjourneyApi.ActionRequest.class))).thenReturn(
                 new MidjourneyApi.SubmitResponse("21", "窗口等待", null, "task-modal"));
@@ -694,8 +689,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         return new AiMidjourneyActionReqVO().setId(IMAGE_ID).setCustomId(CUSTOM_ID);
     }
 
-    // ========== midjourneySync ==========
-
     @Test
     public void testMidjourneySync_empty() {
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, null)); // 没有任务编号（提交失败前）的跳过
@@ -706,9 +699,8 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_groupByApiKey() {
-        // mock 数据：两个 API 密钥，相同的任务编号
+        // mock 方法：两个 API 密钥，相同的任务编号；两个中转返回不同的结果
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-same"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-same"));
-        // mock 方法：两个中转返回不同的结果
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
         when(midjourneyApi.getTaskList(ImmutableSet.of("task-same"))).thenReturn(Collections.singletonList(
                 buildNotify("task-same", "IN_PROGRESS", "45%", null)));
@@ -730,9 +722,8 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_apiKeyFail() {
-        // mock 数据
-        mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-b"));
         // mock 方法：PROVIDER_ID 的中转不可用
+        mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-b"));
         AiModelProviderDO provider = new AiModelProviderDO().setId(PROVIDER_ID);
         when(modelProviderService.validateModelProvider(PROVIDER_ID)).thenReturn(provider);
         when(modelService.getMidjourneyApi(provider)).thenReturn(midjourneyApi);
@@ -753,7 +744,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_cancelAndUnknownStatus() {
-        // mock 数据
+        // mock 方法
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-cancel"), buildSyncImage(2L, PROVIDER_ID, "task-unknown"));
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
         when(midjourneyApi.getTaskList(ImmutableSet.of("task-cancel", "task-unknown"))).thenReturn(Arrays.asList(
@@ -773,7 +764,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_successTransfer() throws IOException {
-        // mock 数据
+        // mock 方法
         String imageUrl = startImageServer() + "/mj.png";
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-a"));
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
@@ -793,11 +784,9 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                         && Objects.equals(update.getMidjourneyOptions().getButtons(), buttons)));
     }
 
-    // ========== midjourneyNotify ==========
-
     @Test
     public void testMidjourneyNotify_sameApiKey() {
-        // mock 数据：同一 API 密钥复用了任务编号（中转返回 21）
+        // mock 方法：同一 API 密钥复用了任务编号（中转返回 21）
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Arrays.asList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, PROVIDER_ID, "task-a")));
 
@@ -813,7 +802,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyNotify_multipleApiKeys() {
-        // mock 数据：不同 API 密钥（例如说：不同租户）的记录，任务编号相同
+        // mock 方法：不同 API 密钥（例如说：不同租户）的记录，任务编号相同
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Arrays.asList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-a")));
 
@@ -825,7 +814,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyNotify_otherApiKeyFinished() {
-        // mock 数据：其它 API 密钥的同一任务编号已结束，本密钥的记录仍在进行中
+        // mock 方法：其它 API 密钥的同一任务编号已结束，本密钥的记录仍在进行中
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Arrays.asList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a").setStatus(AiImageStatusEnum.SUCCESS.getStatus()),
                 buildSyncImage(2L, OTHER_PROVIDER_ID, "task-a")));
@@ -838,7 +827,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyNotify_notInProgress() {
-        // mock 数据：已超时失败的记录
+        // mock 方法：已超时失败的记录
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Collections.singletonList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a").setStatus(AiImageStatusEnum.FAIL.getStatus())));
 
@@ -853,7 +842,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
     public void testMidjourneyNotify_notExists() {
         // 调用：不存在的任务
         imageService.midjourneyNotify(buildNotify("task-x", "SUCCESS", "100%", null));
-
+        // 断言
         verify(imageMapper, never()).updateByIdAndStatus(any(), any(), any());
     }
 
@@ -880,11 +869,9 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 null, null, null, null, progress, failReason, null);
     }
 
-    // ========== timeoutImage ==========
-
     @Test
     public void testTimeoutImage() {
-        // mock 数据
+        // mock 方法
         when(imageMapper.selectListByStatusAndCreateTimeLt(eq(IN_PROGRESS), any(LocalDateTime.class))).thenReturn(Arrays.asList(
                 new AiImageDO().setId(1L), new AiImageDO().setId(2L)));
         when(imageMapper.updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), any(AiImageDO.class))).thenReturn(1);
@@ -898,8 +885,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 time.isBefore(LocalDateTime.now().minusMinutes(9))));
         verifyImageFail(1L, "生成超时：超过 10 分钟未完成");
     }
-
-    // ========== 我的、公开、管理 ==========
 
     @Test
     public void testGetImagePublic_notPublic() {
@@ -962,8 +947,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         verify(imageMapper, never()).deleteById(any(Long.class));
     }
 
-    // ========== optimizePrompt ==========
-
     @Test
     public void testOptimizePrompt_success() {
         // mock 方法
@@ -1000,8 +983,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 .setId(MODEL_ID).setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("gpt-4o-mini")
                 .setTemperature(0.7).setMaxOutputTokens(1024));
     }
-
-    // ========== 公共方法 ==========
 
     private AiModelDO mockModel(AiPlatformEnum platform, String model) {
         AiModelDO modelDO = new AiModelDO().setId(MODEL_ID).setName("绘图模型").setModel(model)

@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.tm.tool.vo.type;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.tm.MesTmMaintenTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -28,6 +30,7 @@ public class MesTmToolTypeSaveReqVO {
     private Boolean codeFlag;
 
     @Schema(description = "保养维护类型，参见 MesTmMaintenTypeEnum 枚举", example = "1")
+    @InEnum(MesTmMaintenTypeEnum.class)
     private Integer maintenType;
 
     @Schema(description = "保养周期", example = "30")

@@ -27,7 +27,7 @@ public class AiDramaSyncJob implements JobHandler {
     public String execute(String param) {
         int syncCount = storyboardService.syncStoryboardVideo();
         int timeoutCount = taskService.timeoutTasks();
-        log.info("[execute][同步镜头视频 ({}) 个，超时 ({}) 个]", syncCount, timeoutCount);
+        log.info("[execute][同步镜头视频({}) 个，超时({}) 个]", syncCount, timeoutCount);
         return String.format("同步镜头视频 %s 个，超时 %s 个", syncCount, timeoutCount);
     }
 

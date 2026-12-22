@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance;
 
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.vo.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.process.BpmProcessDefinitionRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRespVO;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -37,11 +37,13 @@ public class BpmApprovalDetailRespVO {
     /**
      * 所属流程定义信息
      */
+    @Schema(description = "所属流程定义信息")
     private BpmProcessDefinitionRespVO processDefinition;
 
     /**
      * 所属流程实例信息
      */
+    @Schema(description = "所属流程实例信息")
     private BpmProcessInstanceRespVO processInstance;
 
     @Schema(description = "活动节点信息")
@@ -104,10 +106,10 @@ public class BpmApprovalDetailRespVO {
         @Schema(description = "任务分配人", example = "2048")
         private UserSimpleRespVO assigneeUser;
 
-        @Schema(description = "退回修改的目标节点编号")
+        @Schema(description = "退回修改的目标节点编号", example = "StartUserNode")
         private String revisionTargetNode;
 
-        @Schema(description = "退回修改的目标节点名称")
+        @Schema(description = "退回修改的目标节点名称", example = "发起人")
         private String revisionTargetNodeName;
 
         @JsonIgnore

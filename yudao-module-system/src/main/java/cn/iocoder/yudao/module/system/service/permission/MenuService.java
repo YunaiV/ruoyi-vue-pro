@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.system.service.permission;
 
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuListReqVO;
-import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveVO;
+import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
 
 import java.util.Collection;
@@ -20,14 +20,14 @@ public interface MenuService {
      * @param createReqVO 菜单信息
      * @return 菜单编号
      */
-    Long createMenu(MenuSaveVO createReqVO);
+    Long createMenu(MenuSaveReqVO createReqVO);
 
     /**
      * 更新菜单
      *
      * @param updateReqVO 菜单信息
      */
-    void updateMenu(MenuSaveVO updateReqVO);
+    void updateMenu(MenuSaveReqVO updateReqVO);
 
     /**
      * 删除菜单
@@ -62,10 +62,10 @@ public interface MenuService {
     /**
      * 过滤掉关闭的菜单及其子菜单
      *
-     * @param list 菜单列表
+     * @param menus 菜单列表
      * @return 过滤后的菜单列表
      */
-    List<MenuDO> filterDisableMenus(List<MenuDO> list);
+    List<MenuDO> filterDisableMenus(List<MenuDO> menus);
 
     /**
      * 查询符合条件的菜单列表

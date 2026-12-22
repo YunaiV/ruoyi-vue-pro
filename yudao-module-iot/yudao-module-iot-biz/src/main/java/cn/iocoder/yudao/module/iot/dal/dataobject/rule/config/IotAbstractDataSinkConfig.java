@@ -25,6 +25,8 @@ import lombok.Data;
         @JsonSubTypes.Type(value = IotDataSinkRocketMQConfig.class, name = "30"),
         @JsonSubTypes.Type(value = IotDataSinkRabbitMQConfig.class, name = "31"),
         @JsonSubTypes.Type(value = IotDataSinkKafkaConfig.class, name = "32"),
+        @JsonSubTypes.Type(value = IotDataSinkDeviceConfig.class, name = "40"),
+        @JsonSubTypes.Type(value = IotDataSinkTopicConfig.class, name = "41"),
 })
 public abstract class IotAbstractDataSinkConfig {
 

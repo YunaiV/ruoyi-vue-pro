@@ -7,7 +7,10 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
-import cn.iocoder.yudao.module.ai.controller.admin.sandbox.vo.config.*;
+import cn.iocoder.yudao.module.ai.controller.admin.sandbox.vo.config.AiSandboxConfigPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.sandbox.vo.config.AiSandboxConfigRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.sandbox.vo.config.AiSandboxConfigSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.sandbox.vo.config.AiSandboxConfigTestRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.sandbox.AiSandboxInstanceDO;
@@ -22,7 +25,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
@@ -123,7 +133,7 @@ public class AiSandboxController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询沙箱配置精简列表（控制台）", description = "控制台筛选使用：同租户全部配置，含已停用的")
     @PreAuthorize("@ss.hasPermission('ai:sandbox:query')")
-    public CommonResult<List<AiSandboxConfigRespVO>> getSandboxConfigSimpleList() {
+    public CommonResult<List<AiSandboxConfigRespVO>> getSimpleSandboxConfigList() {
         return success(convertList(sandboxConfigService.getSandboxConfigList(), config -> new AiSandboxConfigRespVO()
                 .setId(config.getId()).setName(config.getName()).setBackendType(config.getBackendType()).setStatus(config.getStatus())));
     }

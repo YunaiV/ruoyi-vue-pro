@@ -27,7 +27,7 @@ public class HrmAttendanceClockSaveReqVO {
     @NotNull(message = "打卡时间不能为空")
     private LocalDateTime clockTime;
 
-    @Schema(description = "打卡类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "打卡类型，参见 HrmAttendanceClockTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "打卡类型不能为空")
     @InEnum(value = HrmAttendanceClockTypeEnum.class, message = "打卡类型必须是 {value}")
     private Integer type;

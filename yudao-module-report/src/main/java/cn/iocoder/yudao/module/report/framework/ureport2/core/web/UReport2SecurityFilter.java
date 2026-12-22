@@ -110,7 +110,7 @@ public class UReport2SecurityFilter extends OncePerRequestFilter {
             return;
         }
         if (ObjUtil.notEqual(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
-            log.warn("[doFilterInternal][User({}/{}) 非管理后台用户，无法访问 URL({}/{})]", loginUser.getId(),
+            log.warn("[doFilterInternal][User({}) userType({}) 非管理后台用户，无法访问 URL({}) method({})]", loginUser.getId(),
                     loginUser.getUserType(), request.getRequestURI(), request.getMethod());
             ServletUtils.writeJSON(response, CommonResult.error(FORBIDDEN));
             return;
@@ -137,7 +137,7 @@ public class UReport2SecurityFilter extends OncePerRequestFilter {
                 return;
             }
             if (!hasPermission) {
-                log.warn("[doFilterInternal][User({}) 没有 UReport2 权限({}/{})，无法访问 URL({}/{})]", loginUser.getId(),
+                log.warn("[doFilterInternal][User({}) 没有 UReport2 权限 design({}) query({})，无法访问 URL({}) method({})]", loginUser.getId(),
                         UREPORT2_DESIGN, UREPORT2_QUERY, request.getRequestURI(), request.getMethod());
                 ServletUtils.writeJSON(response, CommonResult.error(FORBIDDEN));
                 return;
@@ -165,7 +165,7 @@ public class UReport2SecurityFilter extends OncePerRequestFilter {
                                      LoginUser loginUser) {
         Long tenantId = loginUser.getTenantId();
         if (tenantId == null) {
-            log.error("[setTenantContext][User({}/{}) 未关联租户，无法访问 URL({}/{})]", loginUser.getId(),
+            log.error("[setTenantContext][User({}) userType({}) 未关联租户，无法访问 URL({}) method({})]", loginUser.getId(),
                     loginUser.getUserType(), request.getRequestURI(), request.getMethod());
             ServletUtils.writeJSON(response, CommonResult.error(BAD_REQUEST.getCode(), "请求的租户标识未传递，请进行排查"));
             return false;
@@ -175,7 +175,7 @@ public class UReport2SecurityFilter extends OncePerRequestFilter {
         String paramTenantId = request.getParameter(PARAMETER_TENANT_ID);
         if ((headerTenantId != null && ObjUtil.notEqual(headerTenantId, tenantId))
                 || (StrUtil.isNotEmpty(paramTenantId) && ObjUtil.notEqual(paramTenantId, String.valueOf(tenantId)))) {
-            log.error("[setTenantContext][租户({}) User({}/{}) 越权访问租户({}/{}) URL({}/{})]", tenantId,
+            log.error("[setTenantContext][租户({}) User({}) userType({}) 越权访问租户 header({}) param({}) URL({}) method({})]", tenantId,
                     loginUser.getId(), loginUser.getUserType(), headerTenantId, paramTenantId,
                     request.getRequestURI(), request.getMethod());
             ServletUtils.writeJSON(response, CommonResult.error(FORBIDDEN.getCode(), "您无权访问该租户的数据"));

@@ -16,7 +16,7 @@ public class IotOtaFirmwareRespVO implements VO {
     @Schema(description = "固件名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "OTA 固件")
     private String name;
 
-    @Schema(description = "固件描述")
+    @Schema(description = "固件描述", example = "某品牌型号固件，测试用")
     private String description;
 
     @Schema(description = "版本号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1.0.0")

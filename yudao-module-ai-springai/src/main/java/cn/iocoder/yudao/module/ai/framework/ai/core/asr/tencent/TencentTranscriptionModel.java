@@ -35,6 +35,7 @@ import java.util.regex.Pattern;
  * 4. 凭证格式为 SecretId|SecretKey；关闭 OkHttp 的连接失败重试，失败不自动重试
  *
  * @see <a href="https://cloud.tencent.com/document/api/1093/35646">一句话识别</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -143,7 +144,7 @@ public class TencentTranscriptionModel implements TranscriptionModel {
     private IllegalStateException buildException(TencentCloudSDKException ex) {
         String code = StrUtil.blankToDefault(ex.getErrorCode(), "-");
         String requestId = StrUtil.blankToDefault(ex.getRequestId(), "-");
-        log.warn("[TencentTranscription][识别失败，code {}，requestId {}]", code, requestId);
+        log.warn("[buildException][TencentTranscription 识别失败，code({})，requestId({})]", code, requestId);
         if (ex.getCause() instanceof IOException) {
             return new IllegalStateException(StrUtil.format("腾讯云语音识别失败：网络异常（{}）",
                     ex.getCause().getClass().getSimpleName()));

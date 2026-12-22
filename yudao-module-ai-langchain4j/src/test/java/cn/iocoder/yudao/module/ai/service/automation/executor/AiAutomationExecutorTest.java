@@ -99,7 +99,6 @@ public class AiAutomationExecutorTest extends BaseMockitoUnitTest {
 
         // 调用：调用方线程没有租户
         automationExecutor.execute(TENANT_ID, 1L);
-
         // 断言：在独立的执行线程池、任务所属租户下执行并回写成功
         assertTrue(finished.await(5, TimeUnit.SECONDS));
         assertTrue(threadName.get().startsWith("ai-automation-execute-"), threadName.get());
@@ -126,7 +125,6 @@ public class AiAutomationExecutorTest extends BaseMockitoUnitTest {
         automationExecutor.execute(TENANT_ID, 1L);
         CALLER_CONTEXT.set("second");
         automationExecutor.execute(TENANT_ID, 2L);
-
         // 断言
         assertTrue(finished.await(5, TimeUnit.SECONDS));
         assertEquals("first", contexts.get(0));
@@ -152,8 +150,9 @@ public class AiAutomationExecutorTest extends BaseMockitoUnitTest {
         // 第二个执行排队
         automationExecutor.execute(TENANT_ID, 2L);
 
-        // 调用，并断言：线程、队列都满时直接拒绝，不在调用方线程执行
+        // 调用，并断言异常：线程、队列都满时直接拒绝，不在调用方线程执行
         assertThrows(TaskRejectedException.class, () -> automationExecutor.execute(TENANT_ID, 3L));
+        // 断言
         assertEquals(1, threadNames.size());
 
         // 调用：释放后排队的执行继续
@@ -198,7 +197,6 @@ public class AiAutomationExecutorTest extends BaseMockitoUnitTest {
 
         // 调用：停机
         automationExecutor.stop();
-
         // 断言：执行中的被中断并回写失败
         verify(automationService).updateAutomationLogFinished(same(runningLog), argThat(updateObj ->
                 AiAutomationLogStatusEnum.FAILED.getStatus().equals(updateObj.getStatus())
@@ -236,12 +234,9 @@ public class AiAutomationExecutorTest extends BaseMockitoUnitTest {
 
         // 调用
         automationExecutor.stop();
-
         // 断言：不再改写已结束的记录
         verify(automationService, never()).updateAutomationLogFinished(any(), any());
     }
-
-    // ========== 测试数据 ==========
 
     private static AiAutomationLogDO buildRunningLog(Long id) {
         return new AiAutomationLogDO().setId(id).setAutomationId(AUTOMATION_ID)

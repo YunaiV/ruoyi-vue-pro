@@ -31,7 +31,7 @@ public interface Demo03GradeErpMapper extends BaseMapperX<Demo03GradeDO> {
         return delete(Demo03GradeDO::getStudentId, studentId);
     }
 
-    default int deleteByStudentIds(List<Long> studentIds) {
+    default int deleteListByStudentIds(List<Long> studentIds) {
         return deleteBatch(Demo03GradeDO::getStudentId, studentIds);
     }
 

@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.thingmodel.IotThingModelDO;
 import cn.iocoder.yudao.module.iot.dal.mysql.device.IotDeviceModbusPointMapper;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -94,7 +95,8 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
      * @param id 物模型编号
      * @return 物模型
      */
-    private IotThingModelDO validateThingModelExists(Long id) {
+    @VisibleForTesting
+    IotThingModelDO validateThingModelExists(Long id) {
         IotThingModelDO thingModel = thingModelService.getThingModel(id);
         if (thingModel == null) {
             throw exception(THING_MODEL_NOT_EXISTS);
@@ -115,7 +117,8 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
      *
      * @param id 点位编号
      */
-    private void validateDeviceModbusPointExists(Long id) {
+    @VisibleForTesting
+    void validateDeviceModbusPointExists(Long id) {
         IotDeviceModbusPointDO point = modbusPointMapper.selectById(id);
         if (point == null) {
             throw exception(DEVICE_MODBUS_POINT_NOT_EXISTS);
@@ -129,7 +132,8 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
      * @param identifier 物模型标识符
      * @param excludeId  排除的点位编号，新增时为空
      */
-    private void validateDeviceModbusPointUnique(Long deviceId, String identifier, Long excludeId) {
+    @VisibleForTesting
+    void validateDeviceModbusPointUnique(Long deviceId, String identifier, Long excludeId) {
         IotDeviceModbusPointDO point = modbusPointMapper.selectByDeviceIdAndIdentifier(deviceId, identifier);
         if (point != null && ObjUtil.notEqual(point.getId(), excludeId)) {
             throw exception(DEVICE_MODBUS_POINT_EXISTS);
@@ -139,7 +143,8 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
     /**
      * 校验位索引：只用于从 FC03/FC04 的单个寄存器里取一位，作为 BOOLEAN 点位（与网关、前端的位点位规则一致）
      */
-    private void validateBitIndex(IotDeviceModbusPointSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateBitIndex(IotDeviceModbusPointSaveReqVO reqVO) {
         if (reqVO.getBitIndex() == null) {
             return;
         }

@@ -85,7 +85,7 @@ public class AiKnowledgeElasticsearchClient {
         try {
             return request(Method.GET, "/", null, null).isSuccess();
         } catch (Exception ex) {
-            log.warn("[ping][Elasticsearch({}) 不可用: {}]", baseUrl, ex.getMessage());
+            log.warn("[ping][Elasticsearch({}) 不可用，原因({})]", baseUrl, ex.getMessage());
             return false;
         }
     }
@@ -163,7 +163,7 @@ public class AiKnowledgeElasticsearchClient {
                 }
             }
         } catch (Exception ex) {
-            log.warn("[resolveAnalyzer][检测 ik 插件失败，使用 standard: {}]", ex.getMessage());
+            log.warn("[resolveAnalyzer][检测 ik 插件失败，使用 standard，原因({})]", ex.getMessage());
         }
         return ANALYZER_STANDARD;
     }
@@ -181,7 +181,7 @@ public class AiKnowledgeElasticsearchClient {
                 return ANALYZER_IK;
             }
         } catch (Exception ex) {
-            log.warn("[readIndexAnalyzer][读取索引映射失败: {}]", ex.getMessage());
+            log.warn("[readIndexAnalyzer][读取索引映射失败({})]", ex.getMessage());
         }
         return ANALYZER_STANDARD;
     }

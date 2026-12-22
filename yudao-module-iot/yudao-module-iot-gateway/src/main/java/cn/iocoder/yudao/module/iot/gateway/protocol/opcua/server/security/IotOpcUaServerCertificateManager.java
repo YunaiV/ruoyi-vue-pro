@@ -89,7 +89,7 @@ public class IotOpcUaServerCertificateManager {
             KeyPair keyPair = loadOrCreateKeyStore(pkiDir.resolve("own").resolve("server.pfx"));
             this.trustListManager = FileBasedTrustListManager.createAndInitialize(pkiDir);
             this.certificateManager = buildCertificateManager(pkiDir, keyPair);
-            log.info("[initialize][OPC UA Server 证书已加载，PKI 目录: {}，应用 URI: {}]", pkiDir, applicationUri);
+            log.info("[initialize][OPC UA Server 证书已加载，PKI 目录({})，应用 URI({})]", pkiDir, applicationUri);
         } catch (Exception e) {
             close();
             throw exception(OPC_UA_SERVER_SECURITY_INIT_FAILED, e.getMessage());
@@ -191,7 +191,7 @@ public class IotOpcUaServerCertificateManager {
         this.certificate = cert;
         this.certificateChain = new X509Certificate[]{cert};
         this.applicationUri = uri;
-        log.info("[loadOrCreateKeyStore][已生成 OPC UA Server 证书: {}]", file);
+        log.info("[loadOrCreateKeyStore][已生成 OPC UA Server 证书({})]", file);
         return keyPair;
     }
 

@@ -270,7 +270,7 @@ public class AiSandboxDockerClient {
         if (result.isSuccess() || isNoSuchContainer(result)) {
             return true;
         }
-        log.warn("[removeContainer][容器({}) 删除失败：{}]", containerIdOrName, result.getError());
+        log.warn("[removeContainer][容器({}) 删除失败，原因({})]", containerIdOrName, result.getError());
         return false;
     }
 
@@ -311,7 +311,7 @@ public class AiSandboxDockerClient {
         CommandResult result = execute(Arrays.asList(DOCKER_COMMAND, "exec", containerId, "/bin/sh", "-c",
                 "kill -9 -1 2>/dev/null; true"), CONTROL_TIMEOUT_MILLIS);
         if (!result.isSuccess()) {
-            log.warn("[killContainerProcesses][容器({}) 清理进程失败：{}]", containerId, result.getError());
+            log.warn("[killContainerProcesses][容器({}) 清理进程失败，原因({})]", containerId, result.getError());
         }
     }
 

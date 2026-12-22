@@ -28,7 +28,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -120,7 +127,7 @@ public class FmsSubjectController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询科目精简列表")
-    public CommonResult<List<FmsSubjectRespVO>> getSubjectSimpleList(@Valid FmsSubjectListReqVO listReqVO) {
+    public CommonResult<List<FmsSubjectRespVO>> getSimpleSubjectList(@Valid FmsSubjectListReqVO listReqVO) {
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(listReqVO, getLoginUserId());
         return success(convertList(subjects, subject -> new FmsSubjectRespVO()
                 .setId(subject.getId()).setParentId(subject.getParentId())
@@ -134,7 +141,7 @@ public class FmsSubjectController {
     @Operation(summary = "导出科目 Excel")
     @PreAuthorize("@ss.hasPermission('fms:config:subject:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportSubject(@Valid FmsSubjectListReqVO listReqVO,
+    public void exportSubjectExcel(@Valid FmsSubjectListReqVO listReqVO,
             HttpServletResponse response) throws IOException {
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(listReqVO, getLoginUserId());
         ExcelUtils.write(response, "科目设置.xlsx", "科目设置", FmsSubjectRespVO.class,
@@ -145,7 +152,7 @@ public class FmsSubjectController {
     @Operation(summary = "下载科目导入模板")
     @PreAuthorize("@ss.hasPermission('fms:config:subject:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void getSubjectImportTemplate(HttpServletResponse response) throws IOException {
+    public void importTemplate(HttpServletResponse response) throws IOException {
         List<FmsSubjectImportExcelVO> list = Arrays.asList(
                 FmsSubjectImportExcelVO.builder().code("1001").name("库存现金")
                         .parentSubjectCode("0").balanceDirection("借").categoryName("流动资产").build(),
@@ -163,7 +170,7 @@ public class FmsSubjectController {
     })
     @PreAuthorize("@ss.hasPermission('fms:config:subject:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.IMPORT)
-    public CommonResult<FmsSubjectImportRespVO> importSubject(
+    public CommonResult<FmsSubjectImportRespVO> importExcel(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
             @RequestParam("file") MultipartFile file) throws IOException {
         List<FmsSubjectImportExcelVO> importSubjects = ExcelUtils.read(file, FmsSubjectImportExcelVO.class);

@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderBomService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -111,7 +112,8 @@ public class MesWmOutsourceIssueLineServiceImpl implements MesWmOutsourceIssueLi
     /**
      * 校验外协发料单行存在
      */
-    private void validateOutsourceIssueLineExists(Long id) {
+    @VisibleForTesting
+    void validateOutsourceIssueLineExists(Long id) {
         if (outsourceIssueLineMapper.selectById(id) == null) {
             throw exception(WM_OUTSOURCE_ISSUE_LINE_NOT_EXISTS);
         }
@@ -120,7 +122,8 @@ public class MesWmOutsourceIssueLineServiceImpl implements MesWmOutsourceIssueLi
     /**
      * 校验外协发料单行的保存数据：发料单存在，物料存在且启用，物料在工单 BOM 中
      */
-    private void validateOutsourceIssueLineSaveData(MesWmOutsourceIssueLineSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateOutsourceIssueLineSaveData(MesWmOutsourceIssueLineSaveReqVO saveReqVO) {
         // 校验关联的发料单存在
         MesWmOutsourceIssueDO issue = outsourceIssueService.getOutsourceIssue(saveReqVO.getIssueId());
         if (issue == null) {
@@ -135,7 +138,8 @@ public class MesWmOutsourceIssueLineServiceImpl implements MesWmOutsourceIssueLi
     /**
      * 校验物料在外协工单的 BOM 中；发料单没有关联工单，或工单没有 BOM 时不校验
      */
-    private void validateItemInWorkOrderBom(Long workOrderId, Long itemId) {
+    @VisibleForTesting
+    void validateItemInWorkOrderBom(Long workOrderId, Long itemId) {
         if (workOrderId == null) {
             return;
         }

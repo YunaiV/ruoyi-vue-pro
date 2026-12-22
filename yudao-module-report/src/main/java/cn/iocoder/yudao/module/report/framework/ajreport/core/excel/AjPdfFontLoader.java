@@ -71,7 +71,7 @@ public final class AjPdfFontLoader {
             try {
                 return loadFile(document, candidate);
             } catch (IOException | RuntimeException ex) {
-                log.debug("[load][系统字体({}) 不可用：{}]", candidate, ex.getMessage());
+                log.debug("[load][系统字体({}) 不可用，原因({})]", candidate, ex.getMessage());
             }
         }
         // 3. 都不可用

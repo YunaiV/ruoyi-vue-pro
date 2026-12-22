@@ -32,15 +32,15 @@ public class IotAlertConfigSaveReqVO {
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
-    @Schema(description = "关联的场景联动规则编号数组")
+    @Schema(description = "关联的场景联动规则编号数组", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "关联的场景联动规则编号数组不能为空")
     private List<Long> sceneRuleIds;
 
-    @Schema(description = "接收的用户编号数组")
+    @Schema(description = "接收的用户编号数组", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "接收的用户编号数组不能为空")
     private List<Long> receiveUserIds;
 
-    @Schema(description = "接收的类型数组，参见 IotAlertReceiveTypeEnum 枚举")
+    @Schema(description = "接收的类型数组，参见 IotAlertReceiveTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "接收的类型数组不能为空")
     private List<Integer> receiveTypes;
 

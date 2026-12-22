@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.system.dal.mysql.sms.SmsCodeMapper;
 import cn.iocoder.yudao.module.system.dal.redis.sms.SmsCodeRedisDAO;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import cn.iocoder.yudao.module.system.framework.sms.config.SmsCodeProperties;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -131,7 +132,8 @@ public class SmsCodeServiceImpl implements SmsCodeService {
      * @param scene 发送场景
      * @return 校验通过的验证码记录
      */
-    private SmsCodeDO validateSmsCode0(String mobile, String code, Integer scene) {
+    @VisibleForTesting
+    SmsCodeDO validateSmsCode0(String mobile, String code, Integer scene) {
         // 1. 获得最后一个验证码，只有最后一个验证码有效，避免错误次数分散到历史验证码上
         SmsCodeDO lastSmsCode = smsCodeMapper.selectLastByMobile(mobile, null, scene);
         // 2.1 若验证码不存在，抛出异常

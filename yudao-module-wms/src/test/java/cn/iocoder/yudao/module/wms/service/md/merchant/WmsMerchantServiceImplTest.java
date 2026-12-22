@@ -168,6 +168,7 @@ public class WmsMerchantServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：客户不能作为供应商
         assertServiceException(() -> merchantService.validateSupplierMerchantExists(customer.getId()),
                 MERCHANT_NOT_SUPPLIER);
+
         // 调用，并断言异常：往来企业不存在
         assertServiceException(() -> merchantService.validateSupplierMerchantExists(999L), MERCHANT_NOT_EXISTS);
     }
@@ -190,6 +191,7 @@ public class WmsMerchantServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：供应商不能作为客户
         assertServiceException(() -> merchantService.validateCustomerMerchantExists(supplier.getId()),
                 MERCHANT_NOT_CUSTOMER);
+
         // 调用，并断言异常：往来企业不存在
         assertServiceException(() -> merchantService.validateCustomerMerchantExists(999L), MERCHANT_NOT_EXISTS);
     }

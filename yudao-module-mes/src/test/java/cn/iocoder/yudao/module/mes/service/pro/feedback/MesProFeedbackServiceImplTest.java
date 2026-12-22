@@ -63,8 +63,6 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private MesWmProductProduceLineService produceLineService;
 
-    // ==================== updateFeedbackWhenIpqcFinish 测试 ====================
-
     @Test
     public void testUpdateFeedbackWhenIpqcFinish_success_withUnqualified() {
         // 准备参数：各个数量互不相同，传错位置就能被发现
@@ -99,7 +97,7 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
         // 调用
         feedbackService.updateFeedbackWhenIpqcFinish(feedback.getId(), sourceLineId,
                 qualifiedQty, unqualifiedQty, laborScrapQty, materialScrapQty, otherScrapQty);
-        // 断言 1：调用了 splitPendingAndFinishProduce
+        // 断言：1：调用了 splitPendingAndFinishProduce
         verify(productProduceService).splitPendingAndFinishProduce(
                 eq(feedback.getId()), eq(sourceLineId), eq(qualifiedQty), eq(unqualifiedQty));
         // 断言 2：报工单状态更新为已完成
@@ -144,7 +142,7 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
         feedbackService.updateFeedbackWhenIpqcFinish(feedback.getId(), randomLongId(),
                 BigDecimal.valueOf(50), BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
-        // 断言 1：报工单状态为已完成
+        // 断言：1：报工单状态为已完成
         MesProFeedbackDO updatedFeedback = feedbackMapper.selectById(feedback.getId());
         assertEquals(MesProFeedbackStatusEnum.FINISHED.getStatus(), updatedFeedback.getStatus());
         // 断言 2：合格品数量正确，不合格品和废品为 0
@@ -207,8 +205,6 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
         verify(workOrderService, never()).updateWorkOrderQuantityProducedIncr(anyLong(), any());
     }
 
-    // ==================== approveFeedback 测试 ====================
-
     @Test
     public void testApproveFeedback_keyNonCheck_success() {
         // 准备参数
@@ -246,7 +242,7 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         boolean result = feedbackService.approveFeedback(feedback.getId());
-        // 断言 1：返回 true（已完成）
+        // 断言：1：返回 true（已完成）
         assertTrue(result);
         // 断言 2：状态为已完成，uncheckQuantity 清零
         MesProFeedbackDO updated = feedbackMapper.selectById(feedback.getId());
@@ -285,7 +281,7 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         boolean result = feedbackService.approveFeedback(feedback.getId());
-        // 断言 1：返回 false（待检验）
+        // 断言：1：返回 false（待检验）
         assertFalse(result);
         // 断言 2：状态为待检验
         MesProFeedbackDO updated = feedbackMapper.selectById(feedback.getId());
@@ -321,7 +317,7 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         boolean result = feedbackService.approveFeedback(feedback.getId());
-        // 断言 1：返回 true（已完成）
+        // 断言：1：返回 true（已完成）
         assertTrue(result);
         // 断言 2：状态为已完成
         MesProFeedbackDO updated = feedbackMapper.selectById(feedback.getId());
@@ -387,7 +383,7 @@ public class MesProFeedbackServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         boolean result = feedbackService.approveFeedback(feedback.getId());
-        // 断言 1：返回 true（直接完成，不走 UNCHECK）
+        // 断言：1：返回 true（直接完成，不走 UNCHECK）
         assertTrue(result);
         // 断言 2：状态为已完成，uncheckQuantity 被清零
         MesProFeedbackDO updated = feedbackMapper.selectById(feedback.getId());

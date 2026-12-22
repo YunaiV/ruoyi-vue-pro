@@ -65,8 +65,6 @@ public class AiKnowledgeChunkSplitterTest {
         return new AiKnowledgeDocumentDO().setChunkStrategy(strategy).setChunkMaxTokens(800).setUrl("https://x/a.txt");
     }
 
-    // ========== 联动校验 ==========
-
     @Test
     public void testValidate_defaultAuto_clearsIrrelevantFields() {
         AiKnowledgeDocumentDO rule = rule(null).setDelimiter("\n").setChunkRegex("a").setChunkModelId(MODEL_ID);
@@ -126,8 +124,6 @@ public class AiKnowledgeChunkSplitterTest {
         assertNull(rule.getChunkRegex());
     }
 
-    // ========== 分段 ==========
-
     @Test
     public void testSplit_auto_recordsSplitter() {
         AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(rule(1), "一段普通的文本。\n\n另一段文本。");
@@ -175,8 +171,6 @@ public class AiKnowledgeChunkSplitterTest {
     public void testSplit_blankContent() {
         assertTrue(chunkSplitter.split(rule(1), "  ").getChunks().isEmpty());
     }
-
-    // ========== 智能 ==========
 
     @Test
     public void testSplit_smart_callsModelWithoutSnapshot() {

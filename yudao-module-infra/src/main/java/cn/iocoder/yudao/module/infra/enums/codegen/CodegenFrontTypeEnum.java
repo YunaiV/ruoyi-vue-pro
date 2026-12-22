@@ -1,7 +1,10 @@
 package cn.iocoder.yudao.module.infra.enums.codegen;
 
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Arrays;
 
 /**
  * 代码生成的前端类型枚举
@@ -10,7 +13,7 @@ import lombok.Getter;
  */
 @AllArgsConstructor
 @Getter
-public enum CodegenFrontTypeEnum {
+public enum CodegenFrontTypeEnum implements ArrayValuable<Integer> {
 
     VUE2_ELEMENT_UI(10), // Vue2 Element UI 标准模版
 
@@ -30,9 +33,16 @@ public enum CodegenFrontTypeEnum {
     VUE3_ADMIN_UNIAPP_WOT(60), // Vue3 Admin + Uniapp + WOT 标准模版
     ;
 
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(CodegenFrontTypeEnum::getType).toArray(Integer[]::new);
+
     /**
      * 类型
      */
     private final Integer type;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
 
 }

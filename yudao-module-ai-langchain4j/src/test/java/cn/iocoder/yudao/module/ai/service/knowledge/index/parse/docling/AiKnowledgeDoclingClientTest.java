@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -59,7 +60,7 @@ public class AiKnowledgeDoclingClientTest {
     @BeforeEach
     public void setUp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+        server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/", this::handle);
         server.start();
 
@@ -139,8 +140,6 @@ public class AiKnowledgeDoclingClientTest {
                 .setOcrLang(ImmutableList.of("ch_sim", "en")).setPdfBackend("dlparse_v4");
     }
 
-    // ========== 成功流程 ==========
-
     @Test
     public void testConvert_success_submitPollResult() {
         JsonNode result = newClient().convertDocument("a.pdf", "PDFDATA".getBytes(StandardCharsets.UTF_8), options());
@@ -195,8 +194,6 @@ public class AiKnowledgeDoclingClientTest {
 
         assertEquals(ImmutableList.of("null"), receivedApiKeys.get("/v1/convert/file/async"));
     }
-
-    // ========== 失败映射 ==========
 
     @Test
     public void testConvert_unauthorized() {
@@ -293,8 +290,6 @@ public class AiKnowledgeDoclingClientTest {
         assertEquals(5, submittedBodies.size());
         assertTrue(maxActive.get() <= 2, "同时提交的文档数不能超过并发上限，实际 " + maxActive.get());
     }
-
-    // ========== 健康检查 ==========
 
     @Test
     public void testCheck_ok_withVersionAndMaskedKey() {

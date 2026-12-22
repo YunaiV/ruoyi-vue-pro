@@ -1,10 +1,14 @@
 package cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.oa.enums.supply.*;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyUseTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -21,7 +25,7 @@ public class OaSupplyApplySaveReqVO {
     @NotNull(message = "领用日期不能为空")
     private LocalDateTime applyTime;
 
-    @Schema(description = "使用类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "使用类型，参见 OaSupplyUseTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "使用类型不能为空")
     @InEnum(value = OaSupplyUseTypeEnum.class, message = "使用类型必须是 {value}")
     private Integer useType;

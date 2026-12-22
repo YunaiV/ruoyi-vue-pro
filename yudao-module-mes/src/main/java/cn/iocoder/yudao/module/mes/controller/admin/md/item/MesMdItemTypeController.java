@@ -15,7 +15,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -74,7 +81,7 @@ public class MesMdItemTypeController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询物料产品分类精简列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
-    public CommonResult<List<MesMdItemTypeRespVO>> getItemTypeSimpleList() {
+    public CommonResult<List<MesMdItemTypeRespVO>> getSimpleItemTypeList() {
         List<MesMdItemTypeDO> list = itemTypeService.getItemTypeList(
                 new MesMdItemTypeListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
         return success(convertList(list, itemType -> new MesMdItemTypeRespVO()

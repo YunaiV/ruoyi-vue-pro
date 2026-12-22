@@ -90,14 +90,14 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
         aiProperties.getCustomTool().setJavascriptEnabled(false);
         AiToolSaveReqVO reqVO = buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE);
 
-        // 调用，并断言：拒绝保存
+        // 调用，并断言异常：拒绝保存
         assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), SCRIPT_JAVASCRIPT_DISABLED);
     }
 
     @Test
     public void testCreateToolMy_codeDuplicate() {
         toolService.createToolMy(buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), USER_ID);
-        // 调用，并断言：标识在租户内唯一
+        // 调用，并断言异常：标识在租户内唯一
         assertServiceException(() -> toolService.createToolMy(
                 buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), OTHER_ID), TOOL_CODE_DUPLICATE, "js_sum");
     }
@@ -194,6 +194,8 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
         assertEquals("sum=3", toolService.executeTool(tool, "{\"a\":1,\"b\":2}"));
         // 平台关闭后，已保存的 Groovy 脚本也不再执行
         aiProperties.getCustomTool().setGroovyEnabled(false);
+
+        // 调用，并断言异常
         assertServiceException(() -> toolService.executeTool(tool, "{\"a\":1,\"b\":2}"), SCRIPT_GROOVY_DISABLED);
     }
 

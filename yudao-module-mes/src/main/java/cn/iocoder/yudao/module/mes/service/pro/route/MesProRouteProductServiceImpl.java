@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.pro.route.vo.product.MesProR
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.route.MesProRouteProductDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.route.MesProRouteProductMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,7 +81,8 @@ public class MesProRouteProductServiceImpl implements MesProRouteProductService 
     /**
      * 校验工艺路线产品存在
      */
-    private void validateRouteProductExists(Long id) {
+    @VisibleForTesting
+    void validateRouteProductExists(Long id) {
         if (routeProductMapper.selectById(id) == null) {
             throw exception(PRO_ROUTE_PRODUCT_NOT_EXISTS);
         }
@@ -89,7 +91,8 @@ public class MesProRouteProductServiceImpl implements MesProRouteProductService 
     /**
      * 校验已查出的工艺路线产品不为空
      */
-    private void validateRouteProductExists(MesProRouteProductDO routeProduct) {
+    @VisibleForTesting
+    void validateRouteProductExists(MesProRouteProductDO routeProduct) {
         if (routeProduct == null) {
             throw exception(PRO_ROUTE_PRODUCT_NOT_EXISTS);
         }
@@ -98,7 +101,8 @@ public class MesProRouteProductServiceImpl implements MesProRouteProductService 
     /**
      * 校验产品唯一：一个产品只能关联一条工艺路线
      */
-    private void validateItemUnique(Long id, Long itemId) {
+    @VisibleForTesting
+    void validateItemUnique(Long id, Long itemId) {
         MesProRouteProductDO existing = routeProductMapper.selectByItemId(itemId);
         if (existing == null) {
             return;

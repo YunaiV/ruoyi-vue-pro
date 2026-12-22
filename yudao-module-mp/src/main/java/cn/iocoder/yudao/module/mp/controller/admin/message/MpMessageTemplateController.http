@@ -41,4 +41,4 @@ tenant-id: {{adminTenantId}}
   }
 }
 
-//  "miniprogram": "{\"appid\":\"wx1234567890\",\"pagepath\":\"pages/index/index\"}",
+//  "miniprogram": "{\"appid\":\"wx1234567890\",\"pagePath\":\"pages/index/index\"}",

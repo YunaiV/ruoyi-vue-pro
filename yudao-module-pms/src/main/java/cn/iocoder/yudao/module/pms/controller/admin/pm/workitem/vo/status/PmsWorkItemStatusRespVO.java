@@ -28,7 +28,7 @@ public class PmsWorkItemStatusRespVO {
     @Schema(description = "所属看板列名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "处理中")
     private String boardName;
 
-    @Schema(description = "是否初始状态", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否初始状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean defaultStatus;
 
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

@@ -78,7 +78,7 @@ public class IotOpcUaServerNodeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateOpcUaServerNode_thingModelInvalid() {
-        // 断言：非属性、其它产品的物模型都不能暴露
+        // 调用，并断言异常：非属性、其它产品的物模型都不能暴露
         assertServiceException(() -> opcUaServerNodeService.createOpcUaServerNode(newSaveReqVO(2001L, "reboot")),
                 OPC_UA_SERVER_NODE_THING_MODEL_INVALID);
         assertServiceException(() -> opcUaServerNodeService.createOpcUaServerNode(newSaveReqVO(3001L, "other")),
@@ -89,6 +89,7 @@ public class IotOpcUaServerNodeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateOpcUaServerNode_duplicate() {
+        // 调用
         opcUaServerNodeService.createOpcUaServerNode(newSaveReqVO(1001L, "temperature"));
         // 断言：同一配置下浏览名称唯一
         assertServiceException(() -> opcUaServerNodeService.createOpcUaServerNode(newSaveReqVO(1002L, "temperature")),
@@ -104,7 +105,8 @@ public class IotOpcUaServerNodeServiceImplTest extends BaseDbUnitTest {
         IotOpcUaServerNodeSaveReqVO reqVO = newSaveReqVO(1001L, "temperature");
         reqVO.setId(id);
         reqVO.setConfigId(2L);
-        // 断言：不能把节点改到其它配置下
+
+        // 调用，并断言异常：不能把节点改到其它配置下
         assertServiceException(() -> opcUaServerNodeService.updateOpcUaServerNode(reqVO), OPC_UA_SERVER_NODE_CONFIG_MISMATCH);
     }
 
@@ -113,8 +115,9 @@ public class IotOpcUaServerNodeServiceImplTest extends BaseDbUnitTest {
         opcUaServerNodeService.createOpcUaServerNode(newSaveReqVO(1001L, "temperature"));
         IotOpcUaServerNodeSaveReqVO disabled = newSaveReqVO(1002L, "humidity");
         disabled.setStatus(CommonStatusEnum.DISABLE.getStatus());
-        opcUaServerNodeService.createOpcUaServerNode(disabled);
 
+        // 调用
+        opcUaServerNodeService.createOpcUaServerNode(disabled);
         // 断言：只返回启用的节点
         Map<Long, List<IotOpcUaServerNodeDO>> map = opcUaServerNodeService.getEnabledOpcUaServerNodeMapByConfigIds(Collections.singleton(CONFIG_ID));
         assertEquals(1, map.get(CONFIG_ID).size());

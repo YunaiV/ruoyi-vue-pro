@@ -41,8 +41,6 @@ public class TencentTtsApiTest {
         request.headers().values().forEach(value -> assertFalse(value.contains(SECRET_KEY)));
     }
 
-    // ========== createTask ==========
-
     @Test
     public void testCreateTask_success() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) ->
@@ -164,8 +162,6 @@ public class TencentTtsApiTest {
         }
     }
 
-    // ========== getTask ==========
-
     @Test
     public void testGetTask_pendingAndFailed() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) -> {
@@ -266,8 +262,6 @@ public class TencentTtsApiTest {
         }
     }
 
-    // ========== waitTask ==========
-
     @Test
     public void testWaitTask_untilSuccess() throws Exception {
         byte[] mp3 = SpeechMockServer.mp3(64);
@@ -320,22 +314,31 @@ public class TencentTtsApiTest {
         }
     }
 
-    // ========== 凭证、地址、语速 ==========
-
     @Test
     public void testParseCredential() {
+        // 调用，并断言
         assertArrayEquals(new String[]{SECRET_ID, SECRET_KEY}, TencentTtsApi.parseCredential(API_KEY));
         assertArrayEquals(new String[]{SECRET_ID, SECRET_KEY}, TencentTtsApi.parseCredential(" " + SECRET_ID + " | " + SECRET_KEY + " "));
+
         for (String invalid : new String[]{null, "", SECRET_ID, SECRET_ID + "|", "|" + SECRET_KEY, "a|b|c",
                 "{\"secretId\":\"a\",\"secretKey\":\"b\"}"}) {
+            // 调用，并断言异常
             IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> TencentTtsApi.parseCredential(invalid));
+            // 断言：提示格式要求，且不包含凭证原文
             assertTrue(ex.getMessage().contains("SecretId|SecretKey"));
             if (invalid != null && !invalid.isEmpty()) {
                 assertFalse(ex.getMessage().contains(invalid));
             }
         }
+    }
+
+    @Test
+    public void testConstructor_endpoint() {
+        // 调用，并断言异常：地址带路径、协议不支持
         assertThrows(IllegalArgumentException.class, () -> new TencentTtsApi(API_KEY, "https://tts.tencentcloudapi.com/path"));
         assertThrows(IllegalArgumentException.class, () -> new TencentTtsApi(API_KEY, "ftp://tts.tencentcloudapi.com"));
+
+        // 调用：合法地址与空地址可正常创建
         new TencentTtsApi(API_KEY, "https://tts.tencentcloudapi.com");
         new TencentTtsApi(API_KEY, "");
     }

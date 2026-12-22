@@ -26,7 +26,14 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -210,7 +217,7 @@ public class AiKnowledgeKeywordIndexer {
             return true;
         } catch (Exception ex) {
             // 3. 失败：下次写入前重新确认索引，并把库置为失败，等待重建
-            log.warn("[doIndexChunks][knowledgeId({}) 写入全文索引失败: {}]", knowledge.getId(), ex.getMessage());
+            log.warn("[doIndexChunks][knowledgeId({}) 写入全文索引失败({})]", knowledge.getId(), ex.getMessage());
             getClient().resetIndexReady();
             markUnavailable();
             updateIndexStatus(knowledge.getId(), AiKnowledgeSearchIndexStatusEnum.FAILED);
@@ -271,7 +278,7 @@ public class AiKnowledgeKeywordIndexer {
         // 2. 写入；版本冲突只记录，不算失败
         int conflicts = client.bulk(lines, refresh);
         if (conflicts > 0) {
-            log.warn("[writeChunks][{} 条分段因版本过期被忽略]", conflicts);
+            log.warn("[writeChunks][分段数({}) 因版本过期被忽略]", conflicts);
         }
     }
 
@@ -318,7 +325,7 @@ public class AiKnowledgeKeywordIndexer {
                     buildClause("term", "knowledge_id", knowledgeId),
                     buildClause("terms", "chunk_id", chunkIds))));
         } catch (Exception ex) {
-            log.warn("[doDeleteChunks][knowledgeId({}) 删除全文索引失败: {}]", knowledgeId, ex.getMessage());
+            log.warn("[doDeleteChunks][knowledgeId({}) 删除全文索引失败({})]", knowledgeId, ex.getMessage());
             markUnavailable();
             updateIndexStatus(knowledgeId, AiKnowledgeSearchIndexStatusEnum.FAILED);
         } finally {
@@ -343,7 +350,7 @@ public class AiKnowledgeKeywordIndexer {
                 getClient().deleteByQuery(buildBoolFilterQuery(Collections.singletonList(
                         buildClause("term", "knowledge_id", knowledgeId))));
             } catch (Exception ex) {
-                log.warn("[deleteKnowledge][knowledgeId({}) 删除全文索引失败: {}]", knowledgeId, ex.getMessage());
+                log.warn("[deleteKnowledge][knowledgeId({}) 删除全文索引失败({})]", knowledgeId, ex.getMessage());
                 markUnavailable();
             } finally {
                 lock.unlock();
@@ -384,7 +391,7 @@ public class AiKnowledgeKeywordIndexer {
             }
             return result;
         } catch (ElasticsearchException ex) {
-            log.warn("[search][knowledgeId({}) 全文检索失败: {}]", knowledge.getId(), ex.getMessage());
+            log.warn("[search][knowledgeId({}) 全文检索失败({})]", knowledge.getId(), ex.getMessage());
             markUnavailable();
             throw exception(KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
         }
@@ -554,7 +561,7 @@ public class AiKnowledgeKeywordIndexer {
         try {
             knowledgeMapper.updateById(new AiKnowledgeDO().setId(knowledgeId).setSearchIndexStatus(status.getValue()));
         } catch (Exception ex) {
-            log.warn("[updateIndexStatus][knowledgeId({}) 更新索引状态失败: {}]", knowledgeId, ex.getMessage());
+            log.warn("[updateIndexStatus][knowledgeId({}) 更新索引状态失败({})]", knowledgeId, ex.getMessage());
         }
     }
 

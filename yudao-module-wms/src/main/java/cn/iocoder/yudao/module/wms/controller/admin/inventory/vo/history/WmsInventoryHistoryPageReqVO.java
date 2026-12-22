@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.wms.controller.admin.inventory.vo.history;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -35,6 +37,7 @@ public class WmsInventoryHistoryPageReqVO extends PageParam {
     private String orderNo;
 
     @Schema(description = "单据类型，参见 WmsOrderTypeEnum 枚举", example = "1")
+    @InEnum(WmsOrderTypeEnum.class)
     private Integer orderType;
 
     @Schema(description = "操作时间")

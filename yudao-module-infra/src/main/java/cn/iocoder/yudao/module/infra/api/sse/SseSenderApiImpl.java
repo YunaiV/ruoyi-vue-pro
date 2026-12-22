@@ -2,14 +2,14 @@ package cn.iocoder.yudao.module.infra.api.sse;
 
 import cn.iocoder.yudao.framework.sse.core.sender.SseMessageSender;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * SSE 发送器的 API 实现类
  *
  * @author 芋道源码
  */
-@Component
+@Service
 public class SseSenderApiImpl implements SseSenderApi {
 
     @SuppressWarnings("SpringJavaAutowiredFieldsWarningInspection")

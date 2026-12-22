@@ -43,6 +43,8 @@ public class AiSandboxSkillSnapshotManagerTest {
     @Test
     public void testBuildFingerprint() throws Exception {
         AiSkillDO skill = new AiSkillDO().setId(1L).setName("demo");
+
+        // 调用
         String v1 = AiSandboxSkillSnapshotManager.buildFingerprint(ImmutableList.of(new AiSandboxSkillSnapshotManager.SkillFiles(skill,
                 AiSandboxSkillSnapshotManager.buildFilePaths(ImmutableList.of(file(1L, 0L, "SKILL.md").setContent("a"))), null)));
         String same = AiSandboxSkillSnapshotManager.buildFingerprint(ImmutableList.of(new AiSandboxSkillSnapshotManager.SkillFiles(skill,

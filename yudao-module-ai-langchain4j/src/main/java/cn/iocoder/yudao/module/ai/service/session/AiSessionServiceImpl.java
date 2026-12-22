@@ -28,8 +28,8 @@ import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
-import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceBO;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceRespBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionEventManager;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
@@ -100,17 +100,18 @@ public class AiSessionServiceImpl implements AiSessionService {
     @Resource
     private AiModelService modelService;
     @Resource
-    private YudaoAiProperties aiProperties;
-    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionMessageService sessionMessageService;
+    @Resource
+    private AiSandboxInstanceService sandboxInstanceService;
+
+    @Resource
+    private YudaoAiProperties aiProperties;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionStreamRuntime sessionStreamRuntime;
     @Resource
     private AiSessionEventManager sessionEventManager;
-    @Resource
-    private AiSandboxInstanceService sandboxInstanceService;
 
     // ========== 我的 ==========
 
@@ -246,7 +247,7 @@ public class AiSessionServiceImpl implements AiSessionService {
                 .setWritable(isWorkspaceWritable(session, agent)).setFiles(new ArrayList<>());
 
         // 2. 会话的工作目录：还没有使用过沙箱时没有，不创建
-        AiSandboxWorkspaceBO workspace;
+        AiSandboxWorkspaceRespBO workspace;
         try {
             workspace = sandboxInstanceService.getSessionWorkspace(session, agent, false);
         } catch (ServiceException e) {
@@ -270,7 +271,7 @@ public class AiSessionServiceImpl implements AiSessionService {
         String name = AiSessionWorkspaceUtils.validateFileName(file.getOriginalFilename());
 
         // 2. 会话的工作目录：还没有使用过沙箱时分配实例
-        AiSandboxWorkspaceBO workspace = getWorkspaceForWrite(session);
+        AiSandboxWorkspaceRespBO workspace = getWorkspaceForWrite(session);
         Path root = workspace.getSessionWorkspacePath();
         // Docker：新建的目录、文件交给容器用户，沙箱里的命令可以改写
         Consumer<Path> onCreate = AiSandboxBackendTypeEnum.isDocker(workspace.getBackendType())
@@ -362,8 +363,8 @@ public class AiSessionServiceImpl implements AiSessionService {
     /**
      * 获得会话已有的工作目录：没有时抛出异常
      */
-    private AiSandboxWorkspaceBO getWorkspaceForRead(AiSessionDO session) {
-        AiSandboxWorkspaceBO workspace = sandboxInstanceService.getSessionWorkspace(session,
+    private AiSandboxWorkspaceRespBO getWorkspaceForRead(AiSessionDO session) {
+        AiSandboxWorkspaceRespBO workspace = sandboxInstanceService.getSessionWorkspace(session,
                 agentService.getAgent(session.getAgentId()), false);
         if (workspace == null) {
             throw exception(SESSION_WORKSPACE_UNAVAILABLE, "会话还没有工作目录");
@@ -377,10 +378,10 @@ public class AiSessionServiceImpl implements AiSessionService {
      * 分配实例要求同一会话串行：多个文件并发上传时用会话级的锁串行，持锁后重读会话；等待不限时，可被中断。
      * 回复生成中时生成链路自己会分配，这里不抢着分配，提示稍后再试
      */
-    private AiSandboxWorkspaceBO getWorkspaceForWrite(AiSessionDO session) {
+    private AiSandboxWorkspaceRespBO getWorkspaceForWrite(AiSessionDO session) {
         AiAgentDO agent = agentService.getAgent(session.getAgentId());
         // 1. 已有工作目录：直接使用
-        AiSandboxWorkspaceBO workspace = sandboxInstanceService.getSessionWorkspace(session, agent, false);
+        AiSandboxWorkspaceRespBO workspace = sandboxInstanceService.getSessionWorkspace(session, agent, false);
         if (workspace != null) {
             return workspace;
         }
@@ -452,7 +453,7 @@ public class AiSessionServiceImpl implements AiSessionService {
     // ========== 子 Agent：链路 ==========
 
     @Override
-    public AiSessionSubAgentChainBO getSubAgentChain(AiSessionDO session) {
+    public AiSessionSubAgentChainRespBO getSubAgentChain(AiSessionDO session) {
         // 沿父会话逐层向上；超出最大深度仍未到根，说明链路异常，按已达上限处理（不再提供 call_agent）
         int maxDepth = aiProperties.getSession().getSubAgent().getMaxDepth();
         int depth = 0;
@@ -465,7 +466,7 @@ public class AiSessionServiceImpl implements AiSessionService {
             current = parent;
             depth++;
         }
-        return new AiSessionSubAgentChainBO().setDepth(current.getParentSessionId() == null ? depth : maxDepth)
+        return new AiSessionSubAgentChainRespBO().setDepth(current.getParentSessionId() == null ? depth : maxDepth)
                 .setRootSessionId(current.getId());
     }
 

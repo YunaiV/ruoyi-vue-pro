@@ -99,6 +99,7 @@ public class AiSkillToolProviderTest extends BaseMockitoUnitTest {
         when(skillService.getUsableSkillList(context.getAgent(), USER_ID))
                 .thenReturn(Collections.singletonList(buildSkill()));
         List<ToolCallback> callbacks = skillToolProvider.getToolCallbacks(context);
+        // 断言
         assertEquals(1, callbacks.size());
         assertEquals(AiSkillToolCallback.NAME, callbacks.get(0).getToolDefinition().name());
     }

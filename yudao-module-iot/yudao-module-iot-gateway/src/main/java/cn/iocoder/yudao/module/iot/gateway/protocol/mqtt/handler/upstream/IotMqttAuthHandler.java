@@ -77,8 +77,8 @@ public class IotMqttAuthHandler extends IotMqttAbstractHandler {
             // 2.2 解析设备信息
             IotDeviceIdentity deviceInfo = IotDeviceAuthUtils.parseUsername(username);
             Assert.notNull(deviceInfo, "解析设备信息失败");
-            // 2.3 获取设备信息
-            IotDeviceRespDTO device = deviceService.getDeviceFromCache(deviceInfo.getProductKey(), deviceInfo.getDeviceName());
+            // 2.3 获取设备信息：连接会绑定它的编号和租户，所以查询最新的，避免缓存还是已删除的同名设备
+            IotDeviceRespDTO device = deviceService.refreshDevice(deviceInfo.getProductKey(), deviceInfo.getDeviceName());
             Assert.notNull(device, "设备不存在");
 
             // 3.1 注册连接
@@ -100,6 +100,7 @@ public class IotMqttAuthHandler extends IotMqttAbstractHandler {
     private void registerConnection(MqttEndpoint endpoint, IotDeviceRespDTO device, String clientId) {
         IotMqttConnectionManager.ConnectionInfo connectionInfo = new IotMqttConnectionManager.ConnectionInfo()
                 .setDeviceId(device.getId())
+                .setTenantId(device.getTenantId())
                 .setProductKey(device.getProductKey())
                 .setDeviceName(device.getDeviceName())
                 .setRemoteAddress(connectionManager.getEndpointAddress(endpoint));
@@ -113,7 +114,7 @@ public class IotMqttAuthHandler extends IotMqttAbstractHandler {
         IotDeviceMessage onlineMessage = IotDeviceMessage.buildStateUpdateOnline();
         deviceMessageService.sendDeviceStateMessage(onlineMessage, device.getProductKey(),
                 device.getDeviceName(), serverId);
-        log.info("[sendOnlineMessage][设备上线，设备 ID: {}，设备名称: {}]", device.getId(), device.getDeviceName());
+        log.info("[sendOnlineMessage][设备上线，设备 ID({})，设备名称({})]", device.getId(), device.getDeviceName());
     }
 
 }

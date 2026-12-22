@@ -60,7 +60,7 @@ public interface HrmRecruitCandidateService {
      * @param ids 候选人编号集合
      * @return 候选人列表
      */
-    List<HrmRecruitCandidateDO> getRecruitCandidateListByIds(Collection<Long> ids);
+    List<HrmRecruitCandidateDO> getRecruitCandidateList(Collection<Long> ids);
 
     /**
      * 获得招聘候选人 Map
@@ -69,7 +69,7 @@ public interface HrmRecruitCandidateService {
      * @return 候选人 Map
      */
     default Map<Long, HrmRecruitCandidateDO> getRecruitCandidateMap(Collection<Long> ids) {
-        return convertMap(getRecruitCandidateListByIds(ids), HrmRecruitCandidateDO::getId);
+        return convertMap(getRecruitCandidateList(ids), HrmRecruitCandidateDO::getId);
     }
 
     /**

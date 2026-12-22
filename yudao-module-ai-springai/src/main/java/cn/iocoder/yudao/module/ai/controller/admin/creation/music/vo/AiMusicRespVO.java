@@ -75,7 +75,7 @@ public class AiMusicRespVO {
     @Schema(description = "进度（0-100）", example = "62")
     private Integer progress;
 
-    @Schema(description = "错误信息")
+    @Schema(description = "错误信息", example = "服务商审核未通过")
     private String errorMessage;
 
     @Schema(description = "是否公开", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")

@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.promotion.service.reward;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.product.api.category.ProductCategoryApi;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityPageReqVO;
@@ -11,39 +11,42 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.reward.RewardActivityMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionConditionTypeEnum;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.time.Duration;
+import jakarta.annotation.Resource;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
-import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.addTime;
+import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.REWARD_ACTIVITY_NOT_EXISTS;
+import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 
 /**
  * {@link RewardActivityServiceImpl} 的单元测试类
  *
  * @author 芋道源码
  */
-@Disabled // TODO 芋艿：后续 fix 补充的单测
-public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
+@Import(RewardActivityServiceImpl.class)
+public class RewardActivityServiceImplTest extends BaseDbUnitTest {
 
-    @InjectMocks
+    @Resource
     private RewardActivityServiceImpl rewardActivityServiceImpl;
 
-    @Mock
+    @Resource
     private RewardActivityMapper rewardActivityMapper;
-    @Mock
+
+    @MockitoBean
     private ProductCategoryApi productCategoryApi;
-    @Mock
+    @MockitoBean
     private ProductSpuApi productSpuApi;
 
     @Test
@@ -51,9 +54,8 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
             o.setConditionType(randomEle(PromotionConditionTypeEnum.values()).getType());
-            o.setProductScope(randomEle(PromotionProductScopeEnum.values()).getScope());
-            // 用于触发进行中的状态
-            o.setStartTime(addTime(Duration.ofDays(1))).setEndTime(addTime(Duration.ofDays(2)));
+            o.setProductScope(PromotionProductScopeEnum.SPU.getScope()).setProductScopeValues(asList(1L, 2L));
+            o.setStartTime(buildTime(2099, 1, 1)).setEndTime(buildTime(2099, 1, 31));
         });
 
         // 调用
@@ -63,50 +65,55 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         // 校验记录的属性是否正确
         RewardActivityDO rewardActivity = rewardActivityMapper.selectById(rewardActivityId);
         assertPojoEquals(reqVO, rewardActivity, "id", "rules");
-        assertEquals(rewardActivity.getStatus(), CommonStatusEnum.DISABLE.getStatus());
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(), rewardActivity.getStatus());
+        assertEquals(reqVO.getRules().size(), rewardActivity.getRules().size());
         for (int i = 0; i < reqVO.getRules().size(); i++) {
             assertPojoEquals(reqVO.getRules().get(i), rewardActivity.getRules().get(i));
         }
+        // 断言：校验了商品 SPU 范围
+        verify(productSpuApi).validateSpuList(eq(asList(1L, 2L)));
     }
 
     @Test
     public void testUpdateRewardActivity_success() {
         // mock 数据
-        RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         rewardActivityMapper.insert(dbRewardActivity);// @Sql: 先插入出一条存在的数据
         // 准备参数
         RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class, o -> {
             o.setId(dbRewardActivity.getId()); // 设置更新的 ID
             o.setConditionType(randomEle(PromotionConditionTypeEnum.values()).getType());
-            o.setProductScope(randomEle(PromotionProductScopeEnum.values()).getScope());
-            // 用于触发进行中的状态
-            o.setStartTime(addTime(Duration.ofDays(1))).setEndTime(addTime(Duration.ofDays(2)));
+            o.setProductScope(PromotionProductScopeEnum.CATEGORY.getScope()).setProductScopeValues(asList(10L, 20L));
+            o.setStartTime(buildTime(2099, 2, 1)).setEndTime(buildTime(2099, 2, 28));
         });
 
         // 调用
         rewardActivityServiceImpl.updateRewardActivity(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         RewardActivityDO rewardActivity = rewardActivityMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, rewardActivity, "rules");
-        assertEquals(rewardActivity.getStatus(), CommonStatusEnum.DISABLE.getStatus());
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(), rewardActivity.getStatus());
+        assertEquals(reqVO.getRules().size(), rewardActivity.getRules().size());
         for (int i = 0; i < reqVO.getRules().size(); i++) {
             assertPojoEquals(reqVO.getRules().get(i), rewardActivity.getRules().get(i));
         }
+        // 断言：校验了商品分类范围
+        verify(productCategoryApi).validateCategoryList(eq(asList(10L, 20L)));
     }
 
     @Test
     public void testCloseRewardActivity() {
         // mock 数据
-        RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        RewardActivityDO dbRewardActivity = randomPojo(RewardActivityDO.class, o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         rewardActivityMapper.insert(dbRewardActivity);// @Sql: 先插入出一条存在的数据
         // 准备参数
         Long id = dbRewardActivity.getId();
 
         // 调用
         rewardActivityServiceImpl.closeRewardActivity(id);
-        // 校验状态
+        // 断言：校验状态
         RewardActivityDO rewardActivity = rewardActivityMapper.selectById(id);
-        assertEquals(rewardActivity.getStatus(), CommonStatusEnum.DISABLE.getStatus());
+        assertEquals(CommonStatusEnum.DISABLE.getStatus(), rewardActivity.getStatus());
     }
 
     @Test
@@ -114,7 +121,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         RewardActivitySaveReqVO reqVO = randomPojo(RewardActivitySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> rewardActivityServiceImpl.updateRewardActivity(reqVO), REWARD_ACTIVITY_NOT_EXISTS);
     }
 
@@ -128,7 +135,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         rewardActivityServiceImpl.deleteRewardActivity(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(rewardActivityMapper.selectById(id));
     }
 
@@ -137,7 +144,7 @@ public class RewardActivityServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> rewardActivityServiceImpl.deleteRewardActivity(id), REWARD_ACTIVITY_NOT_EXISTS);
     }
 

@@ -40,7 +40,7 @@ public interface HrmAttendanceHolidayService {
     void deleteAttendanceHoliday(Long id);
 
     /**
-     * 获得考勤节假日
+     * 查询考勤节假日
      *
      * @param id 节假日编号
      * @return 节假日

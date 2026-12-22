@@ -89,7 +89,7 @@ public class FileTypeUtilsTest {
 
         };
 
-        // 调用，并断言：直接抛出，不按文件名兜底，避免后续输出缺失头部的内容
+        // 调用，并断言异常：直接抛出，不按文件名兜底，避免后续输出缺失头部的内容
         assertThrows(IOException.class, () -> FileTypeUtils.getMineType(input, "a.txt"));
     }
 
@@ -118,7 +118,7 @@ public class FileTypeUtilsTest {
 
         };
 
-        // 调用，并断言：直接抛出，不按文件名兜底
+        // 调用，并断言异常：直接抛出，不按文件名兜底
         assertThrows(IOException.class, () -> FileTypeUtils.getMineType(input, "a.txt"));
     }
 
@@ -127,6 +127,8 @@ public class FileTypeUtilsTest {
         // 准备参数：与 Tika 默认相同，组合全部 Detector，其中一个与 Tika 4 接口不兼容
         Tika tika = new Tika(new CompositeDetector(new IncompatibleDetector()));
         byte[] image = ResourceUtil.readBytes("file/erweima.jpg");
+
+        // 调用，并断言异常
         assertThrows(AbstractMethodError.class, () -> tika.detect(image, "二维码.jpg"));
 
         // 调用，并断言：不抛出，按扩展名识别；扩展名不区分大小写
@@ -134,6 +136,7 @@ public class FileTypeUtilsTest {
         assertEquals("application/pdf", FileTypeUtils.detectContent(tika, image, "2026/11/REPORT.PDF"));
         assertEquals("application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 FileTypeUtils.detectContent(tika, image, "合同.docx"));
+
         // 调用，并断言：没有文件名、没有扩展名、扩展名未知时，返回 application/octet-stream
         assertEquals("application/octet-stream", FileTypeUtils.detectContent(tika, image, null));
         assertEquals("application/octet-stream", FileTypeUtils.detectContent(tika, image, ""));

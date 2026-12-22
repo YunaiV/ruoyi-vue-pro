@@ -29,7 +29,7 @@ public class MemberPointApiImpl implements MemberPointApi {
         Assert.isTrue(point > 0);
         MemberPointBizTypeEnum bizTypeEnum = MemberPointBizTypeEnum.getByType(bizType);
         if (bizTypeEnum == null) {
-            log.error("[addPoint][userId({}) point({}) bizType({}) bizId({}) {}]", userId, point, bizType, bizId,
+            log.error("[addPoint][userId({}) point({}) bizType({}) bizId({}) 错误码({})]", userId, point, bizType, bizId,
                     POINT_RECORD_BIZ_NOT_SUPPORT);
             return;
         }

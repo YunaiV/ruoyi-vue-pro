@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai.service.requestlog.model.AiRequestLogModel;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
+import com.google.common.annotations.VisibleForTesting;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
@@ -68,12 +69,12 @@ public class AiMindMapServiceImpl implements AiMindMapService {
             + "除此之外不要任何解释性语句。\n";
 
     @Resource
+    private AiMindMapMapper mindMapMapper;
+
+    @Resource
     private AiModelService modalService;
     @Resource
     private AiRequestLogService requestLogService;
-
-    @Resource
-    private AiMindMapMapper mindMapMapper;
 
     @Override
     public Flux<CommonResult<AiMindMapGenerateRespVO>> generateMindMap(AiMindMapGenerateReqVO generateReqVO,
@@ -140,7 +141,8 @@ public class AiMindMapServiceImpl implements AiMindMapService {
      * @param modelId 模型编号
      * @return 模型
      */
-    private AiModelDO validateChatModel(Long modelId) {
+    @VisibleForTesting
+    AiModelDO validateChatModel(Long modelId) {
         AiModelDO model = modalService.validateModel(modelId);
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
             throw exception(MODEL_USE_TYPE_ERROR);
@@ -212,7 +214,8 @@ public class AiMindMapServiceImpl implements AiMindMapService {
     /**
      * 校验思维导图存在
      */
-    private void validateMindMapExists(Long id) {
+    @VisibleForTesting
+    void validateMindMapExists(Long id) {
         if (mindMapMapper.selectById(id) == null) {
             throw exception(MIND_MAP_NOT_EXISTS);
         }

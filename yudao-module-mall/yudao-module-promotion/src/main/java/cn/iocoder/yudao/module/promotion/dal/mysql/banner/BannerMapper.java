@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * Banner Mapper
+ * 营销 Banner Mapper
  *
  * @author xia
  */
@@ -33,7 +33,7 @@ public interface BannerMapper extends BaseMapperX<BannerDO> {
     }
 
     default List<BannerDO> selectListByPosition(Integer position) {
-        return selectList(new LambdaQueryWrapperX<BannerDO>().eq(BannerDO::getPosition, position));
+        return selectList(BannerDO::getPosition, position);
     }
 
 }

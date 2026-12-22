@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
 import cn.iocoder.yudao.module.product.api.spu.dto.ProductSpuRespDTO;
 import cn.iocoder.yudao.module.promotion.api.combination.dto.CombinationRecordCreateReqDTO;
 import cn.iocoder.yudao.module.promotion.api.combination.dto.CombinationValidateJoinRespDTO;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.recrod.CombinationRecordReqPageVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.recrod.CombinationRecordPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.combination.vo.record.AppCombinationRecordPageReqVO;
 import cn.iocoder.yudao.module.promotion.convert.combination.CombinationActivityConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationActivityDO;
@@ -304,7 +304,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     }
 
     @Override
-    public PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordReqPageVO pageReqVO) {
+    public PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordPageReqVO pageReqVO) {
         return combinationRecordMapper.selectPage(pageReqVO);
     }
 
@@ -343,7 +343,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
                     keyValue.setValue(keyValue.getValue() + 1);
                 }
             } catch (Exception e) { // 处理异常继续循环
-                log.error("[expireCombinationRecord][record({}) 处理异常，请进行处理！record 数据是：{}]",
+                log.error("[expireCombinationRecord][record({}) 处理异常，请进行处理！record 数据({})]",
                         record.getId(), JsonUtils.toJsonString(record), e);
             }
         }

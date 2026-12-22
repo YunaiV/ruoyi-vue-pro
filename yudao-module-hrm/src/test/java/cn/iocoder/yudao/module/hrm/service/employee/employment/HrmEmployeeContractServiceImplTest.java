@@ -63,7 +63,6 @@ public class HrmEmployeeContractServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = contractService.createContract(reqVO);
-
         // 断言
         assertNotNull(id);
         HrmEmployeeContractDO contract = contractMapper.selectById(id);
@@ -92,7 +91,6 @@ public class HrmEmployeeContractServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contractService.updateContract(reqVO);
-
         // 断言
         HrmEmployeeContractDO contract = contractMapper.selectById(dbRecord.getId());
         assertPojoEquals(reqVO, contract, "employeeId", "term", "startTime", "endTime", "signTime");
@@ -113,7 +111,6 @@ public class HrmEmployeeContractServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contractService.deleteContract(id);
-
         // 断言
         assertNull(contractMapper.selectById(id));
     }
@@ -142,7 +139,6 @@ public class HrmEmployeeContractServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmEmployeeContractDO> result = contractService.getContractListByEmployeeId(employeeId);
-
         // 断言
         assertEquals(2, result.size());
         assertEquals(secondRecord.getId(), result.get(0).getId());
@@ -192,7 +188,6 @@ public class HrmEmployeeContractServiceImplTest extends BaseDbUnitTest {
         Long expireEmployeeCount = contractService.getExpireEmployeeCountInMonth(
                 new LocalDateTime[]{monthStartDate.atStartOfDay(),
                         monthStartDate.plusMonths(1).atStartOfDay().minusNanos(1)});
-
         // 断言
         assertEquals(1L, expireEmployeeCount);
     }

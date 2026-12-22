@@ -32,7 +32,7 @@ public class ErpStockCheckPageReqVO extends PageParam {
     @Schema(description = "备注", example = "随便")
     private String remark;
 
-    @Schema(description = "创建者")
+    @Schema(description = "创建者", example = "666")
     private String creator;
 
     @Schema(description = "产品编号", example = "1")

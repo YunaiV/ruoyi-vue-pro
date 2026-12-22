@@ -73,7 +73,7 @@ export const getStudentPage = async (params: InfraStudentPageReqVO) => {
 
 /** 查询学生 */
 export const getStudent = async (id: number) => {
-  return await request.get<InfraStudentRespVO>({ url: `/infra/student/get?id=` + id })
+  return await request.get<InfraStudentRespVO | null>({ url: `/infra/student/get?id=` + id })
 }
 
 /** 新增学生 */
@@ -108,7 +108,7 @@ export const getStudentContactPage = async (params: PageParam & { studentId: num
 
 /** 查询学生联系人 */
 export const getStudentContact = async (id: number) => {
-  return await request.get<StudentContact>({ url: `/infra/student/student-contact/get?id=` + id })
+  return await request.get<StudentContact | null>({ url: `/infra/student/student-contact/get?id=` + id })
 }
 
 /** 新增学生联系人 */
@@ -138,7 +138,7 @@ export const getStudentTeacherPage = async (params: PageParam & { studentId: num
 
 /** 查询学生班主任 */
 export const getStudentTeacher = async (id: number) => {
-  return await request.get<StudentTeacher>({ url: `/infra/student/student-teacher/get?id=` + id })
+  return await request.get<StudentTeacher | null>({ url: `/infra/student/student-teacher/get?id=` + id })
 }
 
 /** 新增学生班主任 */

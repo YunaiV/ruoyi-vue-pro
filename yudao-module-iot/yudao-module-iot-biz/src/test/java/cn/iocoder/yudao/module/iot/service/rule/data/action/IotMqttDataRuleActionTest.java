@@ -41,7 +41,6 @@ class IotMqttDataRuleActionTest {
 
         // 调用
         mqttDataRuleAction.closeProducer(mqttClient);
-
         // 断言：先 disconnect 再 close
         verify(mqttClient, times(1)).disconnect();
         verify(mqttClient, times(1)).close();
@@ -54,7 +53,6 @@ class IotMqttDataRuleActionTest {
 
         // 调用
         mqttDataRuleAction.closeProducer(mqttClient);
-
         // 断言：跳过 disconnect，仅 close
         verify(mqttClient, never()).disconnect();
         verify(mqttClient, times(1)).close();

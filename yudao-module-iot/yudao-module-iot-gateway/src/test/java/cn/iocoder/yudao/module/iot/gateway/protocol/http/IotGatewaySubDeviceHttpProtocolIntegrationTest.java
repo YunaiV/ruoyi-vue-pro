@@ -45,7 +45,7 @@ public class IotGatewaySubDeviceHttpProtocolIntegrationTest {
     private static final String SERVER_HOST = "127.0.0.1";
     private static final int SERVER_PORT = 8092;
 
-    // ===================== 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String DEVICE_NAME = "chazuo-it";
@@ -55,8 +55,6 @@ public class IotGatewaySubDeviceHttpProtocolIntegrationTest {
      * 网关子设备 Token：从 {@link #testAuth()} 方法获取后，粘贴到这里
      */
     private static final String TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcm9kdWN0S2V5IjoiakF1ZkVNVEYxVzZ3blBobiIsImV4cCI6MTc2OTg3MTI3NCwiZGV2aWNlTmFtZSI6ImNoYXp1by1pdCJ9.99sAlRalzMU3CqRlGStDzCwWSBJq6u3PJw48JQ3NpzQ";
-
-    // ===================== 认证测试 =====================
 
     /**
      * 子设备认证测试：获取子设备 Token
@@ -72,17 +70,15 @@ public class IotGatewaySubDeviceHttpProtocolIntegrationTest {
                 .setPassword(authInfo.getPassword());
         String payload = JsonUtils.toJsonString(authReqDTO);
         // 1.2 输出请求
-        log.info("[testAuth][请求 URL: {}]", url);
-        log.info("[testAuth][请求体: {}]", payload);
+        log.info("[testAuth][请求 URL({})]", url);
+        log.info("[testAuth][请求体({})]", payload);
 
         // 2.1 发送请求
         String response = HttpUtil.post(url, payload);
         // 2.2 输出结果
-        log.info("[testAuth][响应体: {}]", response);
+        log.info("[testAuth][响应体({})]", response);
         log.info("[testAuth][请将返回的 token 复制到 TOKEN 常量中]");
     }
-
-    // ===================== 子设备属性上报测试 =====================
 
     /**
      * 子设备属性上报测试
@@ -103,8 +99,8 @@ public class IotGatewaySubDeviceHttpProtocolIntegrationTest {
                 .build());
         // 1.2 输出请求
         log.info("[testPropertyPost][子设备属性上报 - 请求实际由 Gateway 代为转发]");
-        log.info("[testPropertyPost][请求 URL: {}]", url);
-        log.info("[testPropertyPost][请求体: {}]", payload);
+        log.info("[testPropertyPost][请求 URL({})]", url);
+        log.info("[testPropertyPost][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -112,11 +108,9 @@ public class IotGatewaySubDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testPropertyPost][响应体: {}]", httpResponse.body());
+            log.info("[testPropertyPost][响应体({})]", httpResponse.body());
         }
     }
-
-    // ===================== 子设备事件上报测试 =====================
 
     /**
      * 子设备事件上报测试
@@ -141,8 +135,8 @@ public class IotGatewaySubDeviceHttpProtocolIntegrationTest {
                 .build());
         // 1.2 输出请求
         log.info("[testEventPost][子设备事件上报 - 请求实际由 Gateway 代为转发]");
-        log.info("[testEventPost][请求 URL: {}]", url);
-        log.info("[testEventPost][请求体: {}]", payload);
+        log.info("[testEventPost][请求 URL({})]", url);
+        log.info("[testEventPost][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -150,7 +144,7 @@ public class IotGatewaySubDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testEventPost][响应体: {}]", httpResponse.body());
+            log.info("[testEventPost][响应体({})]", httpResponse.body());
         }
     }
 

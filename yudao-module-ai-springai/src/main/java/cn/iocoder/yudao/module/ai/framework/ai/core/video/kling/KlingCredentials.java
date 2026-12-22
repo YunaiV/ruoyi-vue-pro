@@ -19,6 +19,7 @@ import java.util.Base64;
  * 凭证只保存在内存中，{@link #toString()} 不输出
  *
  * @see <a href="https://kling.ai/document-api/api/get-started/authentication">可灵鉴权</a>
+ *
  * @author 芋道源码
  */
 public class KlingCredentials {

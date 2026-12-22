@@ -23,7 +23,13 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 向用户提问的工具提供者：复用自有 Agent Utils 的 {@link AskUserQuestionTool}（题目结构、入参 schema 与校验），提供 ask_question

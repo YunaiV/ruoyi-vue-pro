@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.miscissue.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmMiscIssueTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +26,7 @@ public class MesWmMiscIssueSaveReqVO {
 
     @Schema(description = "杂项类型，参见 MesWmMiscIssueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "杂项类型不能为空")
+    @InEnum(MesWmMiscIssueTypeEnum.class)
     private Integer type;
 
     @Schema(description = "来源单据类型", example = "PURCHASE_ORDER")

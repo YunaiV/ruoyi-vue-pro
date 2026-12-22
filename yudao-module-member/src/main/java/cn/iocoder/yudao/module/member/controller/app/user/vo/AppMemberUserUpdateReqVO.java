@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.member.controller.app.user.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.system.enums.common.SexEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
@@ -28,7 +30,8 @@ public class AppMemberUserUpdateReqVO {
     @Size(max = 50, message = "邮箱长度不能超过 50 个字符")
     private String email;
 
-    @Schema(description = "性别，参见 SexEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "性别，参见 SexEnum 枚举", example = "1")
+    @InEnum(SexEnum.class)
     private Integer sex;
 
     @Schema(description = "生日，毫秒时间戳", example = "1786032000000")

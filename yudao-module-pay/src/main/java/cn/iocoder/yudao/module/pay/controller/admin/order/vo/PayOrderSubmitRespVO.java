@@ -12,7 +12,8 @@ public class PayOrderSubmitRespVO {
 
     @Schema(description = "展示模式，参见 PayOrderDisplayModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "url")
     private String displayMode;
-    @Schema(description = "展示内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "展示内容", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "https://openapi-sandbox.dl.alipaydev.com/gateway.do?sign=EXAMPLE_SIGN")
     private String displayContent;
 
 }

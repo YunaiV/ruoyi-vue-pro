@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.pms.service.kb.interaction.PmsKnowledgeViewRecord
 import cn.iocoder.yudao.module.pms.service.kb.library.PmsKnowledgeLibraryMemberService;
 import cn.iocoder.yudao.module.pms.service.kb.recycle.PmsKnowledgeRecycleService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -347,7 +348,8 @@ public class PmsKnowledgeDocumentServiceImpl implements PmsKnowledgeDocumentServ
      * @param id 文档编号
      * @return 文档
      */
-    private PmsKnowledgeDocumentDO validateDocumentExists(Long id) {
+    @VisibleForTesting
+    PmsKnowledgeDocumentDO validateDocumentExists(Long id) {
         PmsKnowledgeDocumentDO document = documentMapper.selectById(id);
         if (document == null || PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus().equals(document.getStatus())) {
             throw exception(KNOWLEDGE_DOCUMENT_NOT_EXISTS);

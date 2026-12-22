@@ -27,7 +27,7 @@ public class FmsTrialBalanceRespVO {
     @Schema(description = "本年累计差额", requiredMode = Schema.RequiredMode.REQUIRED, example = "0.00")
     private BigDecimal yearDifferenceAmount;
 
-    @Schema(description = "是否平衡", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否平衡", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean balanced;
 
 }

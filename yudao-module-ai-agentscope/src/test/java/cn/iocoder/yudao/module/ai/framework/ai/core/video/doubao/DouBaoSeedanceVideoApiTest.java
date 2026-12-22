@@ -37,8 +37,6 @@ public class DouBaoSeedanceVideoApiTest {
                 .setResolution("480p").setRatio("16:9").setDuration(2).setWatermark(false);
     }
 
-    // ========== 参数 ==========
-
     @Test
     public void testBuildRequestBody_t2vAndFrames() {
         ObjectNode body = DouBaoSeedanceVideoApi.buildRequestBody(t2v().setSeed(7L).setCameraFixed(true));
@@ -153,8 +151,6 @@ public class DouBaoSeedanceVideoApiTest {
                 .setPrompt("x").setRatio("16:9")).get("ratio").asText());
     }
 
-    // ========== 提交 ==========
-
     @Test
     public void testCreateTask() throws Exception {
         try (VideoMockServer server = new VideoMockServer()) {
@@ -215,8 +211,6 @@ public class DouBaoSeedanceVideoApiTest {
             assertEquals(1, server.requests().size());
         }
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetTask_statuses() throws Exception {

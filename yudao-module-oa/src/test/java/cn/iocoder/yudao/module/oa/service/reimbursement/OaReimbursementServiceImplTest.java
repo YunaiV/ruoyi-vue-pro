@@ -51,7 +51,7 @@ import static org.mockito.Mockito.*;
 public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaReimbursementService reimbursementService;
+    private OaReimbursementServiceImpl reimbursementService;
 
     @Resource
     private OaReimbursementMapper reimbursementMapper;
@@ -79,11 +79,14 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
         Long id = reimbursementService.createReimbursement(randomReimbursementSaveReqVO());
         OaReimbursementSaveReqVO reqVO = randomReimbursementSaveReqVO().setId(id).setTitle("修改后的草稿");
 
-        // 调用，并断言：他人不能修改、提交
+        // 调用，并断言异常：他人不能修改、提交
         assertServiceException(() -> reimbursementService.updateReimbursement(reqVO, 99L), APPLY_ACCESS_DENIED);
         assertServiceException(() -> reimbursementService.submitReimbursement(new OaReimbursementSubmitReqVO()
                 .setId(id), 99L), APPLY_ACCESS_DENIED);
+
+        // 调用
         reimbursementService.updateReimbursement(reqVO, 10L);
+        // 断言
         assertEquals("修改后的草稿", reimbursementMapper.selectById(id).getTitle());
         assertEquals(-1, reimbursementMapper.selectById(id).getStatus());
         verifyNoInteractions(processInstanceApi);
@@ -119,7 +122,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
         assertNull(reimbursementMapper.selectById(id).getProcessInstanceId());
         verifyNoInteractions(processInstanceApi);
         reimbursementService.submitReimbursement(new OaReimbursementSubmitReqVO().setId(id), 10L);
-
         // 断言
         OaReimbursementDO application = reimbursementMapper.selectById(id);
         assertEquals("10", application.getCreator());
@@ -159,7 +161,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         OaReimbursementDO result = reimbursementService.getReimbursement(application.getId());
-
         // 断言
         assertEquals(application.getId(), result.getId());
         verifyNoInteractions(processInstanceApi);
@@ -167,10 +168,8 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetReimbursement_notExists() {
-
         // 调用
         OaReimbursementDO result = reimbursementService.getReimbursement(1024L);
-
         // 断言
         assertNull(result);
         verifyNoInteractions(processInstanceApi);
@@ -189,7 +188,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         reimbursementService.submitReimbursement(new OaReimbursementSubmitReqVO().setId(id), 10L);
-
         // 断言
         OaReimbursementDO reimbursement = reimbursementMapper.selectById(id);
         assertEquals(2, reimbursement.getStatus());
@@ -210,7 +208,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaReimbursementDO> page = reimbursementService.getReimbursementPage(10L, reqVO);
-
         // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(application.getId(), CollUtil.getFirst(page.getList()).getId());
@@ -225,7 +222,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
         // 调用
         OaReimbursementDO reimbursement = reimbursementService.getReimbursement(id);
         PageResult<OaReimbursementDO> page = reimbursementService.getReimbursementPage(10L, new OaReimbursementPageReqVO());
-
         // 断言：使用 Spring 主 ObjectMapper，详情、列表读取明细时间，库中保持毫秒时间戳
         assertSame(objectMapper, Jackson3TypeHandler.getObjectMapper());
         assertEquals(expenseTime, CollUtil.getFirst(reimbursement.getItems()).getExpenseTime());
@@ -245,7 +241,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaReimbursementDO> page = reimbursementService.getReimbursementPage(10L, new OaReimbursementPageReqVO());
-
         // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(LocalDateTime.of(2026, 9, 13, 8, 0),
@@ -261,14 +256,12 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
         // 调用
         reimbursementService.updateReimbursementStatus(application.getId(), 2);
         reimbursementService.updateReimbursementStatus(application.getId(), 2);
-
         // 断言
         assertEquals(2, reimbursementMapper.selectById(application.getId()).getStatus());
     }
 
     @Test
     public void testUpdateReimbursementStatus_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> reimbursementService.updateReimbursementStatus(1024L, 2), APPLY_NOT_EXISTS);
     }
@@ -283,7 +276,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         reimbursementService.updateReimbursement(reqVO, 10L);
-
         // 断言
         OaReimbursementDO reimbursement = reimbursementMapper.selectById(id);
         assertEquals(new BigDecimal("25.50"), reimbursement.getTotalPrice());
@@ -305,7 +297,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = reimbursementService.createReimbursement(reqVO);
-
         // 断言
         OaReimbursementDO reimbursement = reimbursementMapper.selectById(id);
         assertEquals(new BigDecimal("20.00"), reimbursement.getTotalPrice());
@@ -314,8 +305,6 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
         verify(adminUserApi).validateUser(reqVO.getWitnessUserId());
         verifyNoInteractions(processInstanceApi);
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造申请参数，固定业务字段的合法取值。

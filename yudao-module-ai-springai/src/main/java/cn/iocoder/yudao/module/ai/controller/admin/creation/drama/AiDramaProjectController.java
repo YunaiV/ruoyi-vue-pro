@@ -7,15 +7,32 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.*;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.character.*;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.location.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.audio.AiDramaAudioRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.character.AiDramaAppearanceRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.character.AiDramaCharacterRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.location.AiDramaLocationRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.motion.AiDramaMotionReferenceRespVO;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.visualAsset.*;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.asset.visualAsset.AiDramaVisualAssetRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaComposeReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectDetailRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectMyPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectPublicPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectUpdatePublicReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaPublicRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDramaScriptRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardRespVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.*;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaAudioDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaLocationDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaMotionReferenceDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaAssetService;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaProjectService;
@@ -30,9 +47,18 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -170,7 +196,7 @@ public class AiDramaProjectController {
         return success(true);
     }
 
-    // ================ 构建 ================
+    // ========== VO 拼装 ==========
 
     private List<AiDramaProjectRespVO> buildProjectList(List<AiDramaProjectDO> list) {
         if (CollUtil.isEmpty(list)) {
@@ -226,22 +252,25 @@ public class AiDramaProjectController {
                 .setComposeStale(composeStaleReason != null).setComposeStaleReason(composeStaleReason);
 
         // 2. 拼接
-        return new AiDramaProjectDetailRespVO()
+        AiDramaProjectDetailRespVO respVO = new AiDramaProjectDetailRespVO()
                 .setProject(projectVO)
                 .setScript(BeanUtils.toBean(script, AiDramaScriptRespVO.class))
                 .setCharacters(BeanUtils.toBean(characters, AiDramaCharacterRespVO.class, character -> character
                         .setAppearances(BeanUtils.toBean(appearanceMap.getOrDefault(character.getId(), Collections.emptyList()),
                                 AiDramaAppearanceRespVO.class))
                         .setAudios(BeanUtils.toBean(audioMap.getOrDefault(character.getId(), Collections.emptyList()),
-                                AiDramaAudioRespVO.class))))
-                .setLocations(BeanUtils.toBean(assetService.getLocationListByProjectId(project.getId()), AiDramaLocationRespVO.class))
-                .setVisualAssets(BeanUtils.toBean(assetService.getVisualAssetListByProjectId(project.getId()), AiDramaVisualAssetRespVO.class))
-                .setAudios(BeanUtils.toBean(filterList(assetService.getAudioListByProjectId(project.getId()), audio ->
-                        audio.getCharacterId() == null), AiDramaAudioRespVO.class))
-                .setMotionReferences(BeanUtils.toBean(assetService.getMotionReferenceListByProjectId(project.getId()),
-                        AiDramaMotionReferenceRespVO.class))
-                .setStoryboards(BeanUtils.toBean(filterList(storyboards,
-                        storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)), AiDramaStoryboardRespVO.class));
+                                AiDramaAudioRespVO.class))));
+        List<AiDramaLocationDO> locations = assetService.getLocationListByProjectId(project.getId());
+        respVO.setLocations(BeanUtils.toBean(locations, AiDramaLocationRespVO.class));
+        List<AiDramaVisualAssetDO> visualAssets = assetService.getVisualAssetListByProjectId(project.getId());
+        respVO.setVisualAssets(BeanUtils.toBean(visualAssets, AiDramaVisualAssetRespVO.class));
+        List<AiDramaAudioDO> audios = assetService.getAudioListByProjectId(project.getId());
+        respVO.setAudios(BeanUtils.toBean(filterList(audios, audio ->
+                audio.getCharacterId() == null), AiDramaAudioRespVO.class));
+        List<AiDramaMotionReferenceDO> motionReferences = assetService.getMotionReferenceListByProjectId(project.getId());
+        respVO.setMotionReferences(BeanUtils.toBean(motionReferences, AiDramaMotionReferenceRespVO.class));
+        return respVO.setStoryboards(BeanUtils.toBean(filterList(storyboards,
+                storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)), AiDramaStoryboardRespVO.class));
     }
 
     private static String getSelectedUrl(List<String> imageUrls, Integer selectedIndex) {

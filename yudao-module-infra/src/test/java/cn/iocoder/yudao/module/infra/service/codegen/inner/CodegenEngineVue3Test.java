@@ -108,7 +108,6 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         String root = "yudao-ui-admin-vue3/src/views/infra/demo/";
         String index = result.get(root + "index.vue");
         String form = result.get(root + "modules/form.vue");
-
         // 断言：列表页的同职责入口与样本一致，不再使用对象式 API
         assertTrue(index.contains("async function handleRefresh() {"));
         assertTrue(index.contains(tree
@@ -182,10 +181,13 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n"
                     + "      await nextTick()\n      const [data] = await Promise.all([\n        getStudent(id),\n"
                     + "        studentContactFormRef.value!.load(id),\n        studentTeacherFormRef.value!.load(id)\n      ])\n"
-                    + "      formData.value = data\n"));
+                    + "      if (!data) {\n"));
         } else {
-            assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n      formData.value = await get"));
+            assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n      const data = await get"));
         }
+        // 详情查无记录时先提示再关闭弹窗，不回填空表单
+        assertTrue(form.contains("      if (!data) {\n        message.warning('记录不存在或已删除')\n"
+                + "        dialogVisible.value = false\n        return\n      }\n      formData.value = data\n"), form);
         assertTrue(form.contains("dialogVisible.value = false\n      throw error"));
         // 字段校验失败或表单实例缺失时中止提交，其它异常继续抛出
         assertTrue(form.contains("  // 校验表单\n  const valid = await formRef.value?.validate(() => undefined)\n"
@@ -237,6 +239,9 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
             assertTrue(contactForm.contains("async function open(id: number | undefined, studentId: number) {"));
             assertTrue(contactForm.contains("'新增'}学生联系人`)"));
             assertTrue(contactForm.contains("await updateStudentContact(data)"));
+            assertTrue(contactForm.contains("      const data = await getStudentContact(id)\n      if (!data) {\n"
+                    + "        message.warning('记录不存在或已删除')\n        dialogVisible.value = false\n        return\n      }\n"
+                    + "      formData.value = data\n"), contactForm);
             assertTrue(contactForm.contains("const valid = await formRef.value?.validate(() => undefined)\n"
                     + "  if (!valid) {\n    return\n  }\n"));
             String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");

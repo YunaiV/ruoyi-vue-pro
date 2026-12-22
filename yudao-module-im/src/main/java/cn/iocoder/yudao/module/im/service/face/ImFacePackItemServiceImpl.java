@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.im.controller.admin.manager.face.vo.item.ImFacePa
 import cn.iocoder.yudao.module.im.dal.dataobject.face.ImFacePackItemDO;
 import cn.iocoder.yudao.module.im.dal.mysql.face.ImFacePackItemMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -112,7 +113,8 @@ public class ImFacePackItemServiceImpl implements ImFacePackItemService {
     /**
      * 校验表情包项存在
      */
-    private void validateFacePackItemExists(Long id) {
+    @VisibleForTesting
+    void validateFacePackItemExists(Long id) {
         if (facePackItemMapper.selectById(id) == null) {
             throw exception(FACE_PACK_ITEM_NOT_EXISTS);
         }

@@ -15,7 +15,7 @@ public class ProductBrandRespVO {
     @Schema(description = "品牌名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "苹果")
     private String name;
 
-    @Schema(description = "品牌图片", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "品牌图片", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/xx.png")
     private String picUrl;
 
     @Schema(description = "品牌排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

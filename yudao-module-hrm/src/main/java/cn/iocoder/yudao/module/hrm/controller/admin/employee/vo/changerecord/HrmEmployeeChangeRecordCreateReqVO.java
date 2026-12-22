@@ -20,12 +20,12 @@ public class HrmEmployeeChangeRecordCreateReqVO {
     @NotNull(message = "员工编号不能为空")
     private Long employeeId;
 
-    @Schema(description = "异动类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
+    @Schema(description = "异动类型，参见 HrmEmployeeChangeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
     @NotNull(message = "异动类型不能为空")
     @InEnum(value = HrmEmployeeChangeTypeEnum.class, message = "异动类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "异动原因", example = "1")
+    @Schema(description = "异动原因，参见 HrmEmployeeChangeReasonEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeChangeReasonEnum.class, message = "异动原因必须是 {value}")
     private Integer reason;
 

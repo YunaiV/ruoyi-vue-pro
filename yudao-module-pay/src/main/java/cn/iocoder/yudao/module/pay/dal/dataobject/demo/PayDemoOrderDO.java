@@ -4,7 +4,10 @@ import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
@@ -64,7 +67,7 @@ public class PayDemoOrderDO extends BaseDO {
     /**
      * 支付渠道
      *
-     * 对应 PayChannelEnum 枚举
+     * 枚举 {@link cn.iocoder.yudao.module.pay.enums.PayChannelEnum}
      */
     private String payChannelCode;
 

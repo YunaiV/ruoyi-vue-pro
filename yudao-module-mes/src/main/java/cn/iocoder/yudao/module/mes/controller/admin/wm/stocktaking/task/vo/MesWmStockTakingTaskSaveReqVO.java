@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.stocktaking.task.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmStockTakingTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -27,6 +29,7 @@ public class MesWmStockTakingTaskSaveReqVO {
 
     @Schema(description = "盘点类型，参见 MesWmStockTakingTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "盘点类型不能为空")
+    @InEnum(MesWmStockTakingTypeEnum.class)
     private Integer type;
 
     @Schema(description = "盘点人 ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -43,11 +46,11 @@ public class MesWmStockTakingTaskSaveReqVO {
     @Schema(description = "结束时间")
     private LocalDateTime endTime;
 
-    @Schema(description = "是否盲盘", example = "false")
+    @Schema(description = "是否盲盘", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @NotNull(message = "是否盲盘不能为空")
     private Boolean blindFlag;
 
-    @Schema(description = "是否冻结库存", example = "false")
+    @Schema(description = "是否冻结库存", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @NotNull(message = "是否冻结库存不能为空")
     private Boolean frozen;
 

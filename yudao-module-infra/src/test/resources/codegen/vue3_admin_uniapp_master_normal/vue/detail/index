@@ -56,7 +56,7 @@ async function getDetail() {
       getStudentContactListByStudentId(id),
       getStudentTeacherByStudentId(id),
     ])
-    detailData.value = data
+    detailData.value = data ?? undefined
     studentContacts.value = studentContactData
     studentTeacher.value = studentTeacherData || null
   } catch (error) {
@@ -64,6 +64,11 @@ async function getDetail() {
     throw error
   } finally {
     toast.close()
+  }
+  // 等加载提示关闭后，再提示记录不存在并返回
+  if (!detailData.value) {
+    toast.warning('记录不存在或已删除')
+    delay(handleBack)
   }
 }
 

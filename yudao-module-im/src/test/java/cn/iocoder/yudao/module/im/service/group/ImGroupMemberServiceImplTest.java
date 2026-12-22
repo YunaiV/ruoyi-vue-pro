@@ -15,9 +15,16 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.GROUP_MEMBER_NOT_IN_GROUP;
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,8 +48,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ImGroupMessageService groupMessageService;
 
-    // ========== addGroupMember ==========
-
     @Test
     public void testAddGroupMember_newInsert() {
         // 准备：成员记录不存在
@@ -50,7 +55,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImGroupMemberDO result = groupMemberService.addGroupMember(10L, 1L);
-
         // 断言：执行了 insert，返回记录的 status 为 ENABLE
         assertNotNull(result);
         assertEquals(10L, result.getGroupId());
@@ -104,12 +108,10 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：冲突后降级 select
         ImGroupMemberDO result = groupMemberService.addGroupMember(10L, 1L);
-
+        // 断言
         assertNotNull(result);
         assertEquals(80L, result.getId());
     }
-
-    // ========== addGroupMemberList ==========
 
     @Test
     public void testAddGroupMemberList_mixedInsertAndUpdate() {
@@ -196,7 +198,74 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         verify(groupMemberMapper, times(2)).insert(any(ImGroupMemberDO.class));
     }
 
-    // ========== validateMemberInGroup ==========
+    @Test
+    public void testAddGroupMember_evictUserIdsCache() {
+        // 调用，并断言：不传角色的重载
+        assertUserIdsCacheEvicted(service -> service.addGroupMember(10L, 2L));
+    }
+
+    @Test
+    public void testAddGroupMember_withRole_evictUserIdsCache() {
+        // 调用，并断言：传角色的重载
+        assertUserIdsCacheEvicted(service -> service.addGroupMember(10L, 2L, ImGroupMemberRoleEnum.ADMIN.getRole()));
+    }
+
+    @Test
+    public void testAddGroupMemberList_evictUserIdsCache() {
+        // 调用，并断言：不传加入来源的批量重载
+        assertUserIdsCacheEvicted(service -> service.addGroupMemberList(10L, ListUtil.of(2L)));
+    }
+
+    /**
+     * 断言群 10 添加用户 2 后，只失效该群的成员编号缓存
+     *
+     * 缓存注解依赖 Spring 代理，所以从容器中获取 Service，不使用 {@link #groupMemberService}
+     *
+     * @param addAction 添加成员的操作
+     */
+    private void assertUserIdsCacheEvicted(Consumer<ImGroupMemberService> addAction) {
+        // mock 方法（群 10 首次查询只有用户 1，再次查询才有用户 2）
+        ImGroupMemberDO member1 = ImGroupMemberDO.builder().groupId(10L).userId(1L).build();
+        ImGroupMemberDO member2 = ImGroupMemberDO.builder().groupId(10L).userId(2L).build();
+        when(groupMemberMapper.selectListByGroupIdAndStatus(10L, CommonStatusEnum.ENABLE.getStatus()))
+                .thenReturn(ListUtil.of(member1)).thenReturn(ListUtil.of(member1, member2));
+        // mock 方法（群 20 作为不应失效的对照）
+        ImGroupMemberDO otherMember = ImGroupMemberDO.builder().groupId(20L).userId(3L).build();
+        when(groupMemberMapper.selectListByGroupIdAndStatus(20L, CommonStatusEnum.ENABLE.getStatus()))
+                .thenReturn(ListUtil.of(otherMember));
+
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.register(CacheConfiguration.class);
+            context.registerBean(ImGroupMemberMapper.class, () -> groupMemberMapper);
+            context.registerBean(ImGroupMemberServiceImpl.class);
+            context.refresh();
+            ImGroupMemberService service = context.getBean(ImGroupMemberService.class);
+
+            // 调用，并断言：预热缓存，第二次查询命中缓存
+            assertEquals(ListUtil.of(1L), service.getActiveGroupMemberUserIdsByGroupId(10L));
+            assertEquals(ListUtil.of(1L), service.getActiveGroupMemberUserIdsByGroupId(10L));
+            assertEquals(ListUtil.of(3L), service.getActiveGroupMemberUserIdsByGroupId(20L));
+
+            // 调用：添加成员
+            addAction.accept(service);
+            // 断言：群 10 重新查询到新成员
+            assertEquals(ListUtil.of(1L, 2L), service.getActiveGroupMemberUserIdsByGroupId(10L));
+            // 断言：群 20 仍命中缓存，只查询过一次
+            assertEquals(ListUtil.of(3L), service.getActiveGroupMemberUserIdsByGroupId(20L));
+            verify(groupMemberMapper).selectListByGroupIdAndStatus(20L, CommonStatusEnum.ENABLE.getStatus());
+        }
+    }
+
+    @Configuration
+    @EnableCaching
+    public static class CacheConfiguration {
+
+        @Bean
+        public CacheManager cacheManager() {
+            return new ConcurrentMapCacheManager();
+        }
+
+    }
 
     @Test
     public void testValidateMemberInGroup_notInGroup() {
@@ -228,8 +297,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(50L, result.getId());
     }
 
-    // ========== updateGroupMember ==========
-
     @Test
     public void testUpdateGroupMember_success() {
         // mock 方法（成员存在）
@@ -254,8 +321,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         verify(groupMessageService).sendGroupMessage(eq(1L), eq(ListUtil.of(1L)),
                 any(ImGroupMessageSendDTO.class));
     }
-
-    // ========== updateGroupMemberQuit ==========
 
     @Test
     public void testUpdateGroupMemberQuit_success() {
@@ -282,12 +347,11 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMemberService.updateGroupMemberQuit(10L, 1L));
+        // 断言
         assertEquals(GROUP_MEMBER_NOT_IN_GROUP.getCode(), exception.getCode());
         // 断言：不更新成员
         verify(groupMemberMapper, never()).updateById(any(ImGroupMemberDO.class));
     }
-
-    // ========== updateGroupMemberListQuitByGroupIdAndUserIds ==========
 
     @Test
     public void testUpdateGroupMemberListQuitByGroupIdAndUserIds() {
@@ -316,8 +380,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         assertNotNull(captor.getValue().getQuitTime());
     }
 
-    // ========== updateGroupMemberMuteEndTime ==========
-
     @Test
     public void testUpdateGroupMemberMuteEndTime_cancel() {
         // mock 方法（有效成员）
@@ -331,8 +393,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         verify(groupMemberMapper).updateMuteEndTimeToNullById(50L);
         verify(groupMemberMapper, never()).updateById(any(ImGroupMemberDO.class));
     }
-
-    // ========== getActiveGroupMemberUserIdsByGroupId ==========
 
     @Test
     public void testGetActiveGroupMemberUserIdsByGroupId_extractsUserIds() {
@@ -350,7 +410,6 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         List<Long> userIds = groupMemberService.getActiveGroupMemberUserIdsByGroupId(10L);
-
         // 断言：只返回 userId、顺序保留
         assertEquals(ListUtil.of(1L, 2L, 3L), userIds);
     }

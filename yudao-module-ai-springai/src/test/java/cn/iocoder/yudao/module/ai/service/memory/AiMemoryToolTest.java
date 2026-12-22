@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.service.memory;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.memory.AiAgentMemoryDO;
@@ -19,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -89,7 +91,7 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
     public void testGenerate_modelNotChat() {
         // mock 方法
         when(modelService.validateChatModel(1L, 2L)).thenThrow(
-                cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception(MODEL_TYPE_NOT_CHAT));
+                ServiceExceptionUtil.exception(MODEL_TYPE_NOT_CHAT));
 
         // 调用，并断言异常
         assertServiceException(() -> memoryTool.generate(buildAgent(), 100L, null, ImmutableList.of(), 2000), MODEL_TYPE_NOT_CHAT);
@@ -114,7 +116,7 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         assertEquals("## 用户画像\n- 程序员", memory);
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).call(promptCaptor.capture());
-        List<org.springframework.ai.chat.messages.Message> instructions = promptCaptor.getValue().getInstructions();
+        List<Message> instructions = promptCaptor.getValue().getInstructions();
         assertEquals(2, instructions.size());
         assertInstanceOf(SystemMessage.class, instructions.get(0));
         assertInstanceOf(UserMessage.class, instructions.get(1));
@@ -177,8 +179,6 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         verify(requestLogService).createRequestLogAsync(argThatLog(AiRequestLogStatusEnum.FAIL));
     }
 
-    // ========== mock 方法 ==========
-
     private void mockChat(String content) {
         AiModelDO model = new AiModelDO().setId(2L).setProviderId(1L).setPlatform(AiPlatformEnum.OPENAI.getPlatform())
                 .setModel("gpt-4o").setType(1);
@@ -195,8 +195,6 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         return org.mockito.ArgumentMatchers.argThat(log -> status.getStatus().equals(log.getStatus())
                 && Long.valueOf(1L).equals(log.getAgentId()));
     }
-
-    // ========== 测试数据 ==========
 
     private static AiAgentDO buildAgent() {
         return new AiAgentDO().setId(1L).setProviderId(1L).setModelId(2L);

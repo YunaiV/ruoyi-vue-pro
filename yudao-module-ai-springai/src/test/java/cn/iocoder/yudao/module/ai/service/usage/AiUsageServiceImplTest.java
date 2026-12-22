@@ -151,6 +151,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
 
         // 调用：汇总
         AiUsageSummaryRespVO summary = usageService.getUsageSummary(new AiUsageReqVO());
+        // 断言
         assertEquals(1L, summary.getActiveUserCount());
         assertEquals(1L, summary.getSessionCount());
         assertEquals(4L, summary.getMessageCount());
@@ -160,6 +161,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         AiUsageReqVO reqVO = new AiUsageReqVO();
         reqVO.setBeginTime(new LocalDateTime[]{LocalDateTime.of(2026, 11, 20, 0, 0, 0), LocalDateTime.of(2026, 11, 20, 23, 59, 59)});
         List<AiUsageTrendRespVO> list = usageService.getUsageTrendList(reqVO);
+        // 断言
         assertEquals(1, list.size());
         assertEquals(1L, list.get(0).getActiveUserCount());
         assertEquals(1L, list.get(0).getSessionCount());
@@ -170,6 +172,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         reqVO.setDimension(AiUsageReqVO.DIMENSION_USER);
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         PageResult<AiUsageDetailRespVO> page = usageService.getUsageDetailPage(reqVO);
+        // 断言
         assertEquals(2L, page.getTotal());
         AiUsageDetailRespVO user1 = page.getList().get(0);
         assertEquals(1L, user1.getUserId());
@@ -268,6 +271,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         AiUsageReqVO reqVO = new AiUsageReqVO();
         reqVO.setBeginTime(new LocalDateTime[]{getDayBeginTime(endTime.minusDays(999)), endTime});
         List<AiUsageTrendRespVO> list = usageService.getUsageTrendList(reqVO);
+        // 断言
         assertEquals(1000, list.size());
         assertEquals("2026-11-21", list.get(999).getTime());
         assertEquals(3L, list.get(999).getMessageCount());
@@ -275,6 +279,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 调用：按日 1001 个点，只返回有数据的两天
         reqVO.setBeginTime(new LocalDateTime[]{getDayBeginTime(endTime.minusDays(1000)), endTime});
         list = usageService.getUsageTrendList(reqVO);
+        // 断言
         assertEquals(2, list.size());
         assertEquals("2026-11-20", list.get(0).getTime());
         assertEquals(2L, list.get(0).getMessageCount());
@@ -289,6 +294,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         reqVO.setGranularity(AiUsageReqVO.GRANULARITY_HOUR);
         reqVO.setBeginTime(new LocalDateTime[]{LocalDateTime.of(2026, 10, 1, 0, 0, 0), LocalDateTime.of(2026, 11, 30, 23, 59, 59)});
         list = usageService.getUsageTrendList(reqVO);
+        // 断言
         assertEquals(2, list.size());
         assertEquals("2026-11-20 10:00", list.get(0).getTime());
         assertEquals("2026-11-21 10:00", list.get(1).getTime());
@@ -413,6 +419,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         reqVO.setDimension(AiUsageReqVO.DIMENSION_AGENT);
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         PageResult<AiUsageDetailRespVO> page = usageService.getUsageDetailPage(reqVO);
+        // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(1L, page.getList().get(0).getAgentId());
         assertEquals(5L, page.getList().get(0).getMessageCount());
@@ -421,6 +428,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 调用：按模型，会话侧只有助手消息有模型
         reqVO.setDimension(AiUsageReqVO.DIMENSION_MODEL);
         page = usageService.getUsageDetailPage(reqVO);
+        // 断言
         assertEquals(2L, page.getTotal());
         assertEquals(7L, page.getList().get(0).getModelId());
         assertEquals(2L, page.getList().get(0).getMessageCount());
@@ -429,6 +437,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 调用：按日期，日期倒序
         reqVO.setDimension(AiUsageReqVO.DIMENSION_DATE);
         page = usageService.getUsageDetailPage(reqVO);
+        // 断言
         assertEquals(2L, page.getTotal());
         assertEquals("2026-11-21", page.getList().get(0).getDate());
         assertEquals(3L, page.getList().get(0).getMessageCount());
@@ -446,13 +455,16 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
 
         // 调用：汇总包含没有 Agent 的日志
         AiUsageSummaryRespVO summary = usageService.getUsageSummary(new AiUsageReqVO());
+        // 断言
         assertEquals(2L, summary.getRequestCount());
         assertEquals(12L, summary.getTotalTokens());
         assertEquals(1L, summary.getActiveAgentCount());
+
         // 调用：按 Agent 明细只有一组
         AiUsageReqVO reqVO = new AiUsageReqVO();
         reqVO.setDimension(AiUsageReqVO.DIMENSION_AGENT);
         PageResult<AiUsageDetailRespVO> page = usageService.getUsageDetailPage(reqVO);
+        // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(1L, page.getList().get(0).getAgentId());
         assertEquals(1L, page.getList().get(0).getRequestCount());
@@ -538,6 +550,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 调用：只有缓存读取未返回的请求
         insertCacheLog(1L, 1L, DAY_1, 100L, 10L, null);
         AiUsageSummaryRespVO summary = usageService.getUsageSummary(new AiUsageReqVO());
+        // 断言
         assertEquals(0L, summary.getCacheCoveredRequestCount());
         assertEquals(1L, summary.getCacheEligibleRequestCount());
         assertNull(summary.getCacheHitRate());
@@ -547,6 +560,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 调用：再加一条输入为 0、缓存读取明确为 0 的请求
         insertCacheLog(1L, 1L, DAY_1, 0L, 0L, 0L);
         summary = usageService.getUsageSummary(new AiUsageReqVO());
+        // 断言
         assertEquals(1L, summary.getCacheCoveredRequestCount());
         assertEquals(0L, summary.getCacheReadInputTokens());
         assertEquals(0L, summary.getCacheCoveredInputTokens());

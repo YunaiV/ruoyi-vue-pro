@@ -71,7 +71,7 @@ public interface MesWmProductSalesService {
      * @param id 编号
      * @return 是否匹配
      */
-    boolean checkProductSalesQuantity(Long id);
+    boolean isProductSalesQuantityMatched(Long id);
 
     /**
      * 执行拣货（待拣货 → 待填写运单）

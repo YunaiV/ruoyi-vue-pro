@@ -63,6 +63,7 @@ import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.ILogRecordService;
 import com.mzt.logapi.service.impl.DiffParseFunction;
@@ -165,14 +166,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
     private HrmEmployeeMapper employeeMapper;
 
     @Resource
-    private AdminUserApi adminUserApi;
-    @Resource
-    private DeptApi deptApi;
-    @Resource
-    private NotifyMessageSendApi notifyMessageSendApi;
-    @Resource
     private ILogRecordService logRecordService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private HrmRecruitChannelService recruitChannelService;
@@ -194,6 +188,14 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private HrmRecruitCandidateService recruitCandidateService;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private DeptApi deptApi;
+    @Resource
+    private NotifyMessageSendApi notifyMessageSendApi;
+
     @Resource
     private TransactionTemplate transactionTemplate;
 
@@ -620,10 +622,10 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public List<Long> createEmployeeList(List<HrmEmployeeCreateFromUserReqVO> createReqVOList) {
+    public List<Long> createEmployeeList(List<HrmEmployeeCreateFromUserReqVO> createReqVOs) {
         // 1.1 校验后台用户，并一次性加载用户资料
         Set<Long> userIds = new HashSet<>();
-        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOList) {
+        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOs) {
             if (!userIds.add(employeeReqVO.getUserId())) {
                 throw exception(EMPLOYEE_CREATE_USER_LIST_DUPLICATE);
             }
@@ -635,7 +637,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         Set<String> jobNumbers = new HashSet<>();
         Set<String> mobiles = new HashSet<>();
         List<HrmEmployeeSaveReqVO> saveReqVOList = new ArrayList<>();
-        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOList) {
+        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOs) {
             AdminUserRespDTO user = userMap.get(employeeReqVO.getUserId());
             if (user == null) {
                 throw exception(EMPLOYEE_CREATE_USER_NOT_EXISTS);
@@ -804,7 +806,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
             return;
         }
         Set<Long> employeeIds = new HashSet<>(ids);
-        if (getEmployeeListByIds(employeeIds).size() != employeeIds.size()) {
+        if (getEmployeeList(employeeIds).size() != employeeIds.size()) {
             throw exception(EMPLOYEE_NOT_EXISTS);
         }
     }
@@ -815,7 +817,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
             return;
         }
         Set<Long> employeeIds = new HashSet<>(ids);
-        List<HrmEmployeeDO> employees = getEmployeeListByIds(employeeIds);
+        List<HrmEmployeeDO> employees = getEmployeeList(employeeIds);
         if (employees.size() != employeeIds.size()) {
             throw exception(EMPLOYEE_NOT_EXISTS);
         }
@@ -840,7 +842,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
     }
 
     @Override
-    public List<HrmEmployeeDO> getEmployeeListByIds(Collection<Long> ids) {
+    public List<HrmEmployeeDO> getEmployeeList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
@@ -1141,7 +1143,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
                 BeanUtils.toBean(employee, HrmPortalEmployeeUpdateReqVO.class));
     }
 
-    private HrmEmployeeDO validateEmployeeForCreateOrUpdate(Long id, HrmEmployeeSaveReqVO reqVO) {
+    @VisibleForTesting
+    HrmEmployeeDO validateEmployeeForCreateOrUpdate(Long id, HrmEmployeeSaveReqVO reqVO) {
         // 1. 校验员工档案是否存在
         HrmEmployeeDO employee = id != null ? validateEmployeeExists(id) : null;
         // 2. 校验工号、后台用户和手机号的唯一性
@@ -1162,7 +1165,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         return employee;
     }
 
-    private void validatePositionChange(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType,
+    @VisibleForTesting
+    void validatePositionChange(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType,
                                         Long newDeptId, Long newLeaderEmployeeId) {
         // 1. 校验员工处于在职状态
         validateEmployeeInService(employee, changeType);
@@ -1170,13 +1174,15 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         validateDeptAndLeader(employee.getId(), newDeptId, newLeaderEmployeeId);
     }
 
-    private void validateEmployeeInService(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType) {
+    @VisibleForTesting
+    void validateEmployeeInService(HrmEmployeeDO employee, HrmEmployeeChangeTypeEnum changeType) {
         if (!HrmEmployeeEntryStatusEnum.ACTIVE_STATUSES.contains(employee.getEntryStatus())) {
             throw exception(EMPLOYEE_CHANGE_STATUS_INVALID, changeType.getName());
         }
     }
 
-    private void validateDeptAndLeader(Long employeeId, Long deptId, Long leaderEmployeeId) {
+    @VisibleForTesting
+    void validateDeptAndLeader(Long employeeId, Long deptId, Long leaderEmployeeId) {
         // 1. 校验部门是否存在
         if (deptId != null) {
             deptApi.validateDeptList(Collections.singleton(deptId));
@@ -1196,7 +1202,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         }
     }
 
-    private void validateEmployeeUnique(Long id, HrmEmployeeSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateEmployeeUnique(Long id, HrmEmployeeSaveReqVO reqVO) {
         // 1. 校验工号唯一
         validateJobNumberUnique(id, reqVO.getJobNumber());
         // 2. 校验后台用户唯一
@@ -1205,7 +1212,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         validateMobileUnique(id, reqVO.getMobile());
     }
 
-    private void validateJobNumberUnique(Long id, String jobNumber) {
+    @VisibleForTesting
+    void validateJobNumberUnique(Long id, String jobNumber) {
         if (StrUtil.isBlank(jobNumber)) {
             return;
         }
@@ -1218,7 +1226,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         }
     }
 
-    private void validateUserUnique(Long id, Long userId) {
+    @VisibleForTesting
+    void validateUserUnique(Long id, Long userId) {
         if (userId == null) {
             return;
         }
@@ -1231,7 +1240,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         }
     }
 
-    private void validateMobileUnique(Long id, String mobile) {
+    @VisibleForTesting
+    void validateMobileUnique(Long id, String mobile) {
         if (StrUtil.isBlank(mobile)) {
             return;
         }
@@ -1313,7 +1323,8 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
      * @param importEmployee 导入员工
      * @param schemeId 社保方案编号
      */
-    private void validateImportedEmployeeResources(HrmEmployeeImportExcelVO importEmployee, Long schemeId) {
+    @VisibleForTesting
+    void validateImportedEmployeeResources(HrmEmployeeImportExcelVO importEmployee, Long schemeId) {
         HrmEmployeeSalaryCardSaveReqVO salaryCard = buildImportedSalaryCard(0L, importEmployee);
         if (salaryCard != null) {
             ValidationUtils.validate(salaryCard);

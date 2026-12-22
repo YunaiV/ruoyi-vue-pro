@@ -209,7 +209,7 @@ public class OpenAiResponsesDelegateChatModelTest {
         OpenAiResponsesDelegateChatModel openAi = buildModel(false);
         OpenAiResponsesDelegateChatModel azure = buildModel(true);
 
-        // 断言：官方推理型号去掉 temperature 时，top_p 一起去掉；非推理型号原样保留
+        // 调用，并断言：官方推理型号去掉 temperature 时，top_p 一起去掉；非推理型号原样保留
         GenerateOptions reasoning = openAi.buildResponsesOptions(GenerateOptions.builder().modelName("gpt-5")
                 .temperature(0.7).topP(0.9).build());
         assertNull(reasoning.getTemperature());
@@ -241,7 +241,7 @@ public class OpenAiResponsesDelegateChatModelTest {
         OpenAiResponsesDelegateChatModel openAi = buildModel(false);
         OpenAiResponsesDelegateChatModel azure = buildModel(true);
 
-        // 断言：默认会推理的官方型号请求摘要；非推理型号、推理强度为 none 时不请求（没有任何请求体参数），temperature 原样保留
+        // 调用，并断言：默认会推理的官方型号请求摘要；非推理型号、推理强度为 none 时不请求（没有任何请求体参数），temperature 原样保留
         // GenerateOptions 把置空的请求体参数读成空 Map，按「为空」断言
         assertEquals("auto", getBodyParam(openAi, GenerateOptions.builder().modelName("gpt-5-2025-08-07").build(),
                 "reasoning.summary"));
@@ -280,10 +280,12 @@ public class OpenAiResponsesDelegateChatModelTest {
                     GenerateOptions.builder().modelName("gpt-5").additionalBodyParams(params).build()));
             assertTrue(e.getMessage().contains("OpenAI Responses 不支持思考参数"), e.getMessage());
         }
-        // 调用，并断言：reasoning.effort 与 reasoning_effort 不一致时报错，一致时可以
+
+        // 调用，并断言异常：reasoning.effort 与 reasoning_effort 不一致时报错，一致时可以
         assertThrows(IllegalArgumentException.class, () -> model.buildResponsesOptions(GenerateOptions.builder()
                 .modelName("gpt-5").reasoningEffort("high")
                 .additionalBodyParams(ImmutableMap.<String, Object>of("reasoning", ImmutableMap.of("effort", "low"))).build()));
+        // 断言
         assertEquals("high", model.buildResponsesOptions(GenerateOptions.builder().modelName("gpt-5").reasoningEffort("high")
                 .additionalBodyParams(ImmutableMap.<String, Object>of("reasoning", ImmutableMap.of("effort", "high"))).build())
                 .getReasoningEffort());
@@ -327,8 +329,6 @@ public class OpenAiResponsesDelegateChatModelTest {
             assertTrue(server.getRequests().isEmpty());
         }
     }
-
-    // ========== 工具方法 ==========
 
     private static OpenAiResponsesDelegateChatModel buildModel(boolean azure) {
         return OpenAiResponsesDelegateChatModel.build("http://127.0.0.1:1/v1", API_KEY, null, "gpt-5-mini", azure);

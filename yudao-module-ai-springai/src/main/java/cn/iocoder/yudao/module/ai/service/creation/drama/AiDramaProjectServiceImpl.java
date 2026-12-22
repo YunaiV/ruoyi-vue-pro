@@ -8,7 +8,12 @@ import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaComposeReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectMyPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectPublicPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.project.AiDramaProjectUpdatePublicReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task.AiDramaTaskPageReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaAudioDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
@@ -27,6 +32,7 @@ import cn.iocoder.yudao.module.ai.util.AiFfmpegUtils.ComposeRequest;
 import cn.iocoder.yudao.module.ai.util.AiFfmpegUtils.ComposeResult;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
@@ -36,7 +42,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -281,7 +293,8 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
      *
      * @param project 项目
      */
-    private static void validateComposeNotRunning(AiDramaProjectDO project) {
+    @VisibleForTesting
+    static void validateComposeNotRunning(AiDramaProjectDO project) {
         if (AiDramaStatusEnum.isRunning(project.getComposeStatus())) {
             throw exception(DRAMA_TASK_RUNNING);
         }
@@ -292,7 +305,8 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
      *
      * @param storyboard 镜头
      */
-    private static void validateStoryboardSuccess(AiDramaStoryboardDO storyboard) {
+    @VisibleForTesting
+    static void validateStoryboardSuccess(AiDramaStoryboardDO storyboard) {
         if (ObjUtil.notEqual(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())
                 || StrUtil.isEmpty(storyboard.getVideoUrl())) {
             throw exception(DRAMA_COMPOSE_STORYBOARD_NOT_SUCCESS,

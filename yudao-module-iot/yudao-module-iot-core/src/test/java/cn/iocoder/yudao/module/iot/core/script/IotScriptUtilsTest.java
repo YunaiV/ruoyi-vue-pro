@@ -65,7 +65,8 @@ public class IotScriptUtilsTest {
         IotDeviceMessage reply = IotScriptUtils.validateDecode(
                 "{\"method\":\"thing.property.set\",\"requestId\":\"req-1\",\"code\":0}", request);
         assertEquals(0, reply.getCode());
-        // 调用 + 断言：requestId 不一致、不是回执、没有输出
+
+        // 调用，并断言异常：requestId 不一致、不是回执、没有输出
         assertThrows(IotScriptException.class, () -> IotScriptUtils.validateDecode(
                 "{\"method\":\"thing.property.set\",\"requestId\":\"req-2\",\"code\":0}", request));
         assertThrows(IotScriptException.class, () -> IotScriptUtils.validateDecode(

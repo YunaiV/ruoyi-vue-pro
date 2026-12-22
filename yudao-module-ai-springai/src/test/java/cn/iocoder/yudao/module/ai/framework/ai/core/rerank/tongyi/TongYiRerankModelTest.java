@@ -91,8 +91,6 @@ public class TongYiRerankModelTest {
         return JsonUtils.parseObject(lastBody, Map.class);
     }
 
-    // ========== 原生协议 ==========
-
     @Test
     @SuppressWarnings("unchecked")
     public void testCall_nativeProtocol() {
@@ -118,8 +116,6 @@ public class TongYiRerankModelTest {
         assertEquals(Arrays.asList("第二段", "第一段"), texts(results));
     }
 
-    // ========== OpenAI 兼容协议 ==========
-
     @Test
     public void testCall_compatibleProtocol() {
         TongYiRerankModel model = newModel("sk-test", baseUrl + "/compatible-api/v1/reranks", null);
@@ -137,8 +133,6 @@ public class TongYiRerankModelTest {
         assertEquals(Arrays.asList("第三段"), texts(results));
     }
 
-    // ========== 请求地址 ==========
-
     @Test
     public void testBuildEndpoint() {
         String defaultUrl = "https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank";
@@ -155,8 +149,6 @@ public class TongYiRerankModelTest {
         assertEquals(compatibleUrl, newModel("sk-test", compatibleUrl, null).buildEndpoint());
         assertEquals(compatibleUrl + "/", newModel("sk-test", compatibleUrl + "/", null).buildEndpoint());
     }
-
-    // ========== 失败 ==========
 
     @Test
     public void testCall_httpError_withoutLeakingBody() {

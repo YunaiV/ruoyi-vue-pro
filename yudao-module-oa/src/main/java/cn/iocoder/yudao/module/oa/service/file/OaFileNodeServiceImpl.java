@@ -8,7 +8,13 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.object.PageUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.*;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeCopyReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeMoveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeRenameReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileStorageRespVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.file.OaFileFavoriteDO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.file.OaFileNodeDO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.file.OaFilePermissionDO;
@@ -22,13 +28,23 @@ import cn.iocoder.yudao.module.oa.enums.file.OaFileSubjectTypeEnum;
 import cn.iocoder.yudao.module.oa.framework.config.OaProperties;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -44,9 +60,6 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaFileNodeServiceImpl implements OaFileNodeService {
 
     @Resource
-    private OaProperties properties;
-
-    @Resource
     private OaFileNodeMapper fileNodeMapper;
 
     @Resource
@@ -60,6 +73,9 @@ public class OaFileNodeServiceImpl implements OaFileNodeService {
     private FileApi fileApi;
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private OaProperties properties;
 
     @Override
     public OaFileStorageRespVO getFileStorage(Long userId) {
@@ -548,7 +564,8 @@ public class OaFileNodeServiceImpl implements OaFileNodeService {
      * @param node 文件节点
      * @param userId 当前用户编号
      */
-    private void validateOwner(OaFileNodeDO node, Long userId) {
+    @VisibleForTesting
+    void validateOwner(OaFileNodeDO node, Long userId) {
         if (ObjUtil.notEqual(userId.toString(), node.getCreator())) {
             throw exception(FILE_NODE_ACCESS_DENIED);
         }
@@ -666,7 +683,8 @@ public class OaFileNodeServiceImpl implements OaFileNodeService {
      * @param id 节点编号
      * @return 文件节点
      */
-    private OaFileNodeDO validateFileNodeExists(Long id) {
+    @VisibleForTesting
+    OaFileNodeDO validateFileNodeExists(Long id) {
         OaFileNodeDO node = fileNodeMapper.selectById(id);
         if (node == null) {
             throw exception(FILE_NODE_NOT_EXISTS);

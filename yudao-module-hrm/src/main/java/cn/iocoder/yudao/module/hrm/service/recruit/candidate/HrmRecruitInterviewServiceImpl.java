@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.hrm.enums.recruit.candidate.HrmRecruitInterviewRe
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -62,10 +63,12 @@ public class HrmRecruitInterviewServiceImpl implements HrmRecruitInterviewServic
 
     @Resource
     private HrmRecruitInterviewMapper recruitInterviewMapper;
+
     @Resource
     private HrmRecruitCandidateService recruitCandidateService;
     @Resource
     private HrmEmployeeService employeeService;
+
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
 
@@ -269,13 +272,15 @@ public class HrmRecruitInterviewServiceImpl implements HrmRecruitInterviewServic
         LogRecordContext.putVariable("recruitInterview", recruitInterview);
     }
 
-    private void validateCandidateCanArrangeInterview(HrmRecruitCandidateDO recruitCandidate) {
+    @VisibleForTesting
+    void validateCandidateCanArrangeInterview(HrmRecruitCandidateDO recruitCandidate) {
         if (!HrmRecruitCandidateStatusEnum.INTERVIEW_ARRANGE_STATUSES.contains(recruitCandidate.getStatus())) {
             throw exception(RECRUIT_INTERVIEW_STATE_INVALID);
         }
     }
 
-    private void validateCurrentInterview(HrmRecruitCandidateDO recruitCandidate,
+    @VisibleForTesting
+    void validateCurrentInterview(HrmRecruitCandidateDO recruitCandidate,
                                           HrmRecruitInterviewDO recruitInterview) {
         HrmRecruitInterviewDO latestInterview = recruitInterviewMapper
                 .selectLatestByCandidateId(recruitCandidate.getId());
@@ -302,7 +307,8 @@ public class HrmRecruitInterviewServiceImpl implements HrmRecruitInterviewServic
                 candidateId, status, latestInterview.getStageNumber());
     }
 
-    private HrmRecruitInterviewDO validateRecruitInterviewExists(Long id) {
+    @VisibleForTesting
+    HrmRecruitInterviewDO validateRecruitInterviewExists(Long id) {
         HrmRecruitInterviewDO interview = recruitInterviewMapper.selectById(id);
         if (interview == null) {
             throw exception(RECRUIT_INTERVIEW_NOT_EXISTS);
@@ -310,7 +316,8 @@ public class HrmRecruitInterviewServiceImpl implements HrmRecruitInterviewServic
         return interview;
     }
 
-    private void validateInterviewEmployees(HrmRecruitInterviewSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateInterviewEmployees(HrmRecruitInterviewSaveReqVO reqVO) {
         // 1. 其他面试官按首次出现顺序去重，并排除主面试官
         Set<Long> otherEmployeeIds = new LinkedHashSet<>(
                 CollUtil.emptyIfNull(reqVO.getOtherInterviewEmployeeIds()));

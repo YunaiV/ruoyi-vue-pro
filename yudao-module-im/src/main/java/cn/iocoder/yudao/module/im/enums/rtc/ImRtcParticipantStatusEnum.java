@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.im.enums.rtc;
 
 import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 import java.util.List;
@@ -20,7 +20,7 @@ import java.util.Objects;
  *
  * @author 芋道源码
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum ImRtcParticipantStatusEnum implements ArrayValuable<Integer> {
 

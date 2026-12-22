@@ -11,7 +11,12 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -106,7 +111,7 @@ public class AjDataSetResultCache {
         // 2. 行数超过单条上限时不缓存，避免一条大结果挤掉其它缓存
         List<JSONObject> rows = result.getList() == null ? Collections.emptyList() : result.getList();
         if (rows.size() > properties.getMaxEntryRows()) {
-            log.debug("[put][数据集({}) 结果 {} 行，超过 max-entry-rows，不缓存]", dataSetId, rows.size());
+            log.debug("[put][数据集({}) 结果行数({}) 超过 max-entry-rows，不缓存]", dataSetId, rows.size());
             return;
         }
         // 3. 存入副本：过期时刻按本条的时长计算；调用方之后改动结果不影响缓存

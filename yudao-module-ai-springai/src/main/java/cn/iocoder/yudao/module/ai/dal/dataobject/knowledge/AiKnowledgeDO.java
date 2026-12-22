@@ -3,7 +3,12 @@ package cn.iocoder.yudao.module.ai.dal.dataobject.knowledge;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
-import cn.iocoder.yudao.module.ai.enums.knowledge.*;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupActionEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupStrategyEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeFusionStrategyEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeParseEngineEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeRetrievalModeEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeSearchIndexStatusEnum;
 import cn.iocoder.yudao.module.ai.util.AiKnowledgeUtils;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -63,7 +68,7 @@ public class AiKnowledgeDO extends TenantBaseDO {
     /**
      * 创建用户编号
      *
-     * 关联 AdminUserDO 的 id 字段；创建时取登录用户
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}；创建时取登录用户
      */
     private Long userId;
     /**

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.qc.iqc.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.qc.MesQcCheckResultEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -26,6 +28,7 @@ public class MesQcIqcPageReqVO extends PageParam {
     private Long itemId;
 
     @Schema(description = "检测结果，参见 MesQcCheckResultEnum 枚举", example = "1")
+    @InEnum(MesQcCheckResultEnum.class)
     private Integer checkResult;
 
     @Schema(description = "检测人员用户 ID", example = "1")

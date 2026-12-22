@@ -16,6 +16,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 员工合同 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmEmployeeContractMapper extends BaseMapperX<HrmEmployeeContractDO> {
 

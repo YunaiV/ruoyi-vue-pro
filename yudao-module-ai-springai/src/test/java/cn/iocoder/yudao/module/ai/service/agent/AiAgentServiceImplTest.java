@@ -105,8 +105,6 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiAutomationService automationService;
 
-    // ========== 可见性 ==========
-
     @Test
     public void testValidateAgentUsable_public() {
         AiAgentDO agent = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
@@ -217,8 +215,6 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals(101, enabled.size());
         assertFalse(convertSet(enabled, AiAgentDO::getId).contains(disabled.getId()));
     }
-
-    // ========== 创建、修改、删除 ==========
 
     @Test
     public void testCreateAgentMy_ownerAndPrivate() {
@@ -396,6 +392,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         // 调用：新增挂载工作流 6，只校验新增的是否已公开
         agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setWorkflowEnabled(true)
                 .setWorkflowIds(ImmutableList.of(5L, 6L)), OWNER_ID);
+        // 断言
         verify(workflowService).validateWorkflowListPublic(eq(ImmutableList.of(6L)));
     }
 
@@ -495,8 +492,6 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
                 AGENT_NOT_ACCESSIBLE, agent.getName());
         assertNotNull(agentMapper.selectById(agent.getId()));
     }
-
-    // ========== 草稿生成 ==========
 
     @Test
     public void testGenerateAgentDraft_success() {
@@ -635,8 +630,6 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage(text))));
     }
 
-    // ========== 引用统计 ==========
-
     @Test
     public void testGetAgentCountBySkillIdsAndMcpIds() {
         // mock 数据：两个 Agent 分别引用不同的技能、MCP
@@ -645,6 +638,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         AiAgentDO second = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
         agentMapper.updateById(new AiAgentDO().setId(second.getId()).setSkillIds(ImmutableList.of(2L)).setMcpIds(ImmutableList.of(5L, 6L)));
 
+        // 调用，并断言
         // 技能：按编号精确匹配，多个编号命中任意一个即计数
         assertEquals(1L, agentService.getAgentCountBySkillIds(Collections.singleton(12L)));
         assertEquals(2L, agentService.getAgentCountBySkillIds(ImmutableList.of(1L, 2L)));
@@ -656,8 +650,6 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals(0L, agentService.getAgentCountByMcpIds(Collections.singleton(7L)));
         assertEquals(0L, agentService.getAgentCountByMcpIds(Collections.emptyList()));
     }
-
-    // ========== 工具方法 ==========
 
     @Test
     public void testCreateAgentMy_sandboxValidated() {
@@ -680,9 +672,12 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         // 调用：未改动的旧绑定同样校验；配置已停用（不可用）时不能保存，须清空或改选
         doThrow(exception(SANDBOX_CONFIG_NOT_USABLE, "开发沙箱")).when(sandboxConfigService)
                 .validateSandboxConfigUsable(eq(8L), eq(OWNER_ID));
+        // 调用，并断言异常
         assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSandboxConfigId(8L), OWNER_ID),
                 SANDBOX_CONFIG_NOT_USABLE, "开发沙箱");
+        // 断言
         assertEquals(8L, agentMapper.selectById(agent.getId()).getSandboxConfigId());
+
         // 调用：选择「无」时置空，不校验沙箱
         agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSandboxConfigId(null), OWNER_ID);
         assertNull(agentMapper.selectById(agent.getId()).getSandboxConfigId());
@@ -721,8 +716,10 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals(8L, agent.getSensitiveWordConfigId());
         // 调用：关闭过滤、改选配置时校验新配置
         doThrow(exception(SENSITIVE_WORD_CONFIG_NOT_EXISTS)).when(sensitiveWordConfigService).validateSensitiveWordConfigUsable(eq(7L));
+        // 调用，并断言异常
         assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(id).setSensitiveWordConfigId(7L), OWNER_ID),
                 SENSITIVE_WORD_CONFIG_NOT_EXISTS);
+
         // 调用：清空选择时置空
         agentService.updateAgentMy(buildSaveReqVO().setId(id), OWNER_ID);
         assertNull(agentMapper.selectById(id).getSensitiveWordConfigId());

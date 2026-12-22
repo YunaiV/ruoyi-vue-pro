@@ -87,7 +87,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<HrmEmployeeDO> result =
                 salaryEmployeeInfoService.getSalaryEmployeeInfoPage(reqVO);
-
         // 断言
         assertTrue(result.getList().isEmpty());
         assertEquals(0L, result.getTotal());
@@ -107,7 +106,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryEmployeeInfoService.getSalaryEmployeeInfoPage(reqVO);
-
         // 断言
         ArgumentCaptor<HrmEmployeePageReqVO> reqVOCaptor =
                 ArgumentCaptor.forClass(HrmEmployeePageReqVO.class);
@@ -129,7 +127,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Integer, Long> countMap =
                 salaryEmployeeInfoService.getSalaryEmployeeInfoStatusCount(reqVO);
-
         // 断言
         assertEquals(expectedCountMap, countMap);
     }
@@ -147,7 +144,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long changeRecordId = salaryEmployeeInfoService.updateSalaryEmployeeInfo(reqVO);
-
         // 断言
         assertEquals(99L, changeRecordId);
         HrmSalaryEmployeeInfoDO salaryEmployeeInfo =
@@ -175,15 +171,14 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         HrmSalaryEmployeeInfoUpdateReqVO reqVO = buildSetSalaryReqVO(employee.getId(),
                 new BigDecimal("8000"), new BigDecimal("2000"), new BigDecimal("6000"));
 
-        // 调用，并断言加班工资、考勤扣款不能作为定薪项
+        // 调用，并断言：加班工资、考勤扣款不能作为定薪项
         for (Integer code : Arrays.asList(180101, 190101, 190102, 190103, 190104, 190105, 190106)) {
             reqVO.setSalaryOptions(Collections.singletonList(
                     optionValue(code, "系统计算项", new BigDecimal("100"))));
             assertServiceException(() -> salaryEmployeeInfoService.updateSalaryEmployeeInfo(reqVO),
                     SALARY_DATA_ILLEGAL);
         }
-
-        // 断言未写入薪资档案和调薪记录
+        // 断言：未写入薪资档案和调薪记录
         assertEquals(0L, salaryEmployeeInfoMapper.selectCount());
         verify(salaryChangeRecordService, never()).createSalaryChangeRecord(any());
     }
@@ -197,15 +192,14 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         HrmSalaryEmployeeInfoUpdateReqVO reqVO = buildSetSalaryReqVO(employee.getId(),
                 new BigDecimal("8000"), new BigDecimal("2000"), new BigDecimal("6000"));
 
-        // 调用，并断言加班工资、考勤扣款不能作为定薪项
+        // 调用，并断言：加班工资、考勤扣款不能作为定薪项
         for (Integer code : Arrays.asList(180101, 190101, 190102, 190103, 190104, 190105, 190106)) {
             reqVO.setProbationSalaryOptions(Collections.singletonList(
                     optionValue(code, "系统计算项", new BigDecimal("100"))));
             assertServiceException(() -> salaryEmployeeInfoService.updateSalaryEmployeeInfo(reqVO),
                     SALARY_DATA_ILLEGAL);
         }
-
-        // 断言未写入薪资档案和调薪记录
+        // 断言：未写入薪资档案和调薪记录
         assertEquals(0L, salaryEmployeeInfoMapper.selectCount());
         verify(salaryChangeRecordService, never()).createSalaryChangeRecord(any());
     }
@@ -223,7 +217,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryEmployeeInfoService.updateSalaryEmployeeInfo(reqVO);
-
         // 断言
         assertAmount("10000.00", salaryEmployeeInfoMapper
                 .selectByEmployeeId(employee.getId()).getRegularSalary());
@@ -249,7 +242,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryEmployeeInfoService.updateSalaryEmployeeInfo(reqVO);
-
         // 断言
         HrmSalaryEmployeeInfoDO salaryEmployeeInfo =
                 salaryEmployeeInfoMapper.selectByEmployeeId(employee.getId());
@@ -284,7 +276,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryEmployeeInfoService.updateSalaryEmployeeInfoList(reqVO);
-
         // 断言
         HrmSalaryEmployeeInfoDO salaryEmployeeInfo = salaryEmployeeInfoMapper
                 .selectByEmployeeId(employee.getId());
@@ -313,7 +304,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryEmployeeInfoService.updateSalaryEmployeeInfoList(reqVO);
-
         // 断言
         HrmSalaryEmployeeInfoDO salaryEmployeeInfo = salaryEmployeeInfoMapper
                 .selectByEmployeeId(employee.getId());
@@ -367,7 +357,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmSalaryOptionDO> result =
                 salaryEmployeeInfoService.getSalaryImportOptionList();
-
         // 断言
         assertEquals(2, result.size());
         assertEquals(Arrays.asList(10101, 10102),
@@ -391,7 +380,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         HrmSalaryEmployeeInfoImportRespVO result =
                 salaryEmployeeInfoService.importFixSalaryList(
                         Arrays.asList(successRow, failureRow));
-
         // 断言
         assertEquals(Collections.singletonList(employee.getJobNumber()),
                 result.getSuccessJobNumbers());
@@ -425,7 +413,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<Long> employeeIds =
                 salaryEmployeeInfoService.applyDueSalaryChanges(LocalDate.now());
-
         // 断言
         assertEquals(Collections.singletonList(employeeId), employeeIds);
         assertAmount("11000.00", salaryEmployeeInfoMapper
@@ -452,7 +439,6 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<Long> employeeIds = salaryEmployeeInfoService.applyDueSalaryChanges(LocalDate.now());
-
         // 断言
         assertTrue(employeeIds.isEmpty());
         assertAmount("10000.00", salaryEmployeeInfoMapper
@@ -464,12 +450,9 @@ public class HrmSalaryEmployeeInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmSalaryEmployeeInfoDO> result =
                 salaryEmployeeInfoService.getSalaryEmployeeInfoList(Collections.emptyList());
-
         // 断言
         assertTrue(result.isEmpty());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmEmployeeDO mockEmployee(Long id, Integer status) {
         HrmEmployeeDO employee = HrmEmployeeDO.builder()

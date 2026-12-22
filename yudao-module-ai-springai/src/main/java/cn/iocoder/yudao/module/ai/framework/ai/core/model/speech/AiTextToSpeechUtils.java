@@ -308,7 +308,7 @@ public class AiTextToSpeechUtils {
             throw new IllegalStateException("服务商返回的音频地址不正确");
         }
         String scheme = uri.getScheme();
-        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme) || StrUtil.isEmpty(uri.getHost())) {
+        if (!StrUtil.equalsIgnoreCase("https", scheme) && !StrUtil.equalsIgnoreCase("http", scheme) || StrUtil.isEmpty(uri.getHost())) {
             throw new IllegalStateException("服务商返回的音频地址不正确");
         }
         WebClient client = buildWebClient(null, maxSize, null);

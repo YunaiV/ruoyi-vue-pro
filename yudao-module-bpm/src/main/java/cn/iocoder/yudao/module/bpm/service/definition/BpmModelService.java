@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.service.definition;
 
+import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelExportRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelUpdateReqVO;
@@ -54,7 +55,7 @@ public interface BpmModelService {
      * @param id 编号
      * @return 导出的流程模型
      */
-    BpmModelSaveReqVO exportModel(String id);
+    BpmModelExportRespVO exportModel(String id);
 
     /**
      * 查询流程模型

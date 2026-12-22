@@ -220,7 +220,7 @@ public class IotModbusTcpServerPendingRequestManager {
                 }
             }
             if (removed > 0) {
-                log.debug("[cleanupExpired][设备 {} 清理了 {} 个过期请求]", entry.getKey(), removed);
+                log.debug("[cleanupExpired][设备({}) 清理过期请求数量({})]", entry.getKey(), removed);
             }
         }
     }

@@ -19,6 +19,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 public class AppBrokerageWithdrawCreateReqVO {
 
     @Schema(description = "提现方式，参见 BrokerageWithdrawTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "提现方式不能为空")
     @InEnum(value = BrokerageWithdrawTypeEnum.class, message = "提现方式必须是 {value}")
     private Integer type;
 

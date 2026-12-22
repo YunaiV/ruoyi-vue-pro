@@ -1,6 +1,11 @@
 package cn.iocoder.yudao.module.iot.service.device;
 
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
+import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
+import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceUpdateGroupReqVO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
@@ -28,6 +33,8 @@ import cn.iocoder.yudao.module.iot.service.rule.scene.IotSceneRuleService;
 import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.IotSceneRuleMatcherManager;
 import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.condition.IotDeviceStateConditionMatcher;
 import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.trigger.IotDeviceStateUpdateTriggerMatcher;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,8 +57,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -69,6 +79,7 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Import({IotDeviceServiceImpl.class, IotDeviceMessageServiceImpl.class, IotDeviceServiceImplTest.CacheConfiguration.class,
+        IotDeviceServiceImplTest.TenantConfiguration.class,
         IotSceneRuleMatcherManager.class, IotDeviceStateUpdateTriggerMatcher.class, IotDeviceStateConditionMatcher.class})
 public class IotDeviceServiceImplTest extends BaseDbUnitTest {
 
@@ -90,6 +101,8 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
     private CacheManager cacheManager;
     @Resource
     private IotSceneRuleMatcherManager sceneRuleMatcherManager;
+    @Resource
+    private TenantLineInnerInterceptor tenantLineInnerInterceptor; // 单测开启懒加载，注入后才会创建并挂载租户拦截器
 
     @MockitoBean
     private IotProductService productService;
@@ -120,6 +133,29 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         @Bean
         public CacheManager cacheManager() {
             return new TransactionAwareCacheManagerProxy(new ConcurrentMapCacheManager());
+        }
+
+    }
+
+    /**
+     * 挂载租户拦截器：只有设置了租户上下文的用例才会带租户条件，不影响其它用例
+     */
+    @Configuration
+    public static class TenantConfiguration {
+
+        @Bean
+        public TenantLineInnerInterceptor tenantLineInnerInterceptor(MybatisPlusInterceptor interceptor) {
+            TenantLineInnerInterceptor inner = new TenantLineInnerInterceptor(
+                    new TenantDatabaseInterceptor(new TenantProperties()) {
+
+                        @Override
+                        public boolean ignoreTable(String tableName) {
+                            return TenantContextHolder.getTenantId() == null || super.ignoreTable(tableName);
+                        }
+
+                    });
+            MyBatisUtils.addInterceptor(interceptor, inner, 0);
+            return inner;
         }
 
     }
@@ -187,7 +223,62 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         verify(deviceGroupService).validateDeviceGroupList(reqVO.getGroupIds());
     }
 
-    // ========== 设备状态：条件更新 ==========
+    @Test
+    public void testGetDeviceCountMapByGroupIds() {
+        // mock 数据（分组重叠，其中两台的分组相同、存储顺序不同）
+        deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(1L)));
+        deviceMapper.insert(buildDevice().setGroupIds(new LinkedHashSet<>(Arrays.asList(1L, 2L))));
+        deviceMapper.insert(buildDevice().setGroupIds(new LinkedHashSet<>(Arrays.asList(2L, 1L))));
+        // mock 数据（同时属于查询范围外的分组 3）
+        deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(2L, 3L)));
+        // mock 数据（编号包含 1、2，但不是分组 1、2）
+        deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(11L, 12L, 21L)));
+        // mock 数据（没有分组）
+        deviceMapper.insert(buildDevice());
+        deviceMapper.insert(buildDevice().setGroupIds(Collections.emptySet()));
+        // mock 数据（已删除）
+        IotDeviceDO deletedDevice = buildDevice().setGroupIds(SetUtils.asSet(1L, 4L));
+        deviceMapper.insert(deletedDevice);
+        deviceMapper.deleteById(deletedDevice.getId());
+
+        // 调用
+        Map<Long, Long> result = deviceService.getDeviceCountMapByGroupIds(Arrays.asList(1L, 2L, 4L));
+        // 断言：不包含没有设备的分组 4、查询范围外的分组 3
+        assertEquals(2, result.size());
+        assertEquals(3L, result.get(1L));
+        assertEquals(3L, result.get(2L));
+    }
+
+    @Test
+    public void testGetDeviceCountMapByGroupIds_empty() {
+        // 调用
+        Map<Long, Long> result = deviceService.getDeviceCountMapByGroupIds(Collections.emptyList());
+        // 断言
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    public void testGetDeviceCountMapByGroupIds_tenantIsolation() {
+        // mock 数据（租户 1 一台，租户 2 两台）
+        TenantUtils.execute(1L, () -> {
+            deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(1L, 2L)));
+        });
+        TenantUtils.execute(2L, () -> {
+            deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(1L)));
+            deviceMapper.insert(buildDevice().setGroupIds(SetUtils.asSet(2L)));
+        });
+        // 准备参数
+        List<Long> groupIds = Arrays.asList(1L, 2L);
+
+        // 调用
+        Map<Long, Long> result = TenantUtils.execute(1L, () -> {
+            return deviceService.getDeviceCountMapByGroupIds(groupIds);
+        });
+        // 断言：多个分组的 OR 条件，不会带出租户 2 的设备
+        assertEquals(2, result.size());
+        assertEquals(1L, result.get(1L));
+        assertEquals(1L, result.get(2L));
+    }
 
     @Test
     public void testUpdateDeviceState_firstOnline() {
@@ -225,15 +316,17 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 数据：已在线
         IotDeviceDO device = insertDevice(IotDeviceStateEnum.ONLINE.getState(), T0, null);
 
-        // 调用：网关连接的重复上线（refresh = true），推进上线时间，但不算状态变化
+        // 调用，并断言：网关连接的重复上线（refresh = true），推进上线时间，但不算状态变化
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.ONLINE.getState(),
                 T0.plusMinutes(1), true));
         assertEquals(T0.plusMinutes(1), deviceMapper.selectById(device.getId()).getOnlineTime());
-        // 调用：其它来源的重复上线（refresh = false），不推进上线时间
+
+        // 调用，并断言：其它来源的重复上线（refresh = false），不推进上线时间
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.ONLINE.getState(),
                 T0.plusMinutes(2), false));
         assertEquals(T0.plusMinutes(1), deviceMapper.selectById(device.getId()).getOnlineTime());
-        // 调用：更早的上线，不回退上线时间
+
+        // 调用，并断言：更早的上线，不回退上线时间
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.ONLINE.getState(),
                 T0, true));
         assertEquals(T0.plusMinutes(1), deviceMapper.selectById(device.getId()).getOnlineTime());
@@ -305,17 +398,16 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 数据：已离线，离线时间为 T0
         IotDeviceDO device = insertDevice(IotDeviceStateEnum.OFFLINE.getState(), null, T0);
 
-        // 调用：更晚的离线，推进离线水位，但不算状态变化
+        // 调用，并断言：更晚的离线，推进离线水位，但不算状态变化
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.OFFLINE.getState(),
                 T0.plusMinutes(5), false));
         assertEquals(T0.plusMinutes(5), deviceMapper.selectById(device.getId()).getOfflineTime());
-        // 调用：更早的离线，不回退离线水位
+
+        // 调用，并断言：更早的离线，不回退离线水位
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.OFFLINE.getState(),
                 T0, false));
         assertEquals(T0.plusMinutes(5), deviceMapper.selectById(device.getId()).getOfflineTime());
     }
-
-    // ========== 设备状态：状态事务 ==========
 
     @Test
     public void testHandleStateUpdate_commit() {
@@ -397,6 +489,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：显式失败，而不是静默回滚
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> deviceMessageService.handleUpstreamDeviceMessage(message, device));
+        // 断言
         assertEquals("状态事务已被标记回滚", ex.getMessage());
         // 断言：状态已回滚
         assertEquals(IotDeviceStateEnum.OFFLINE.getState(), deviceMapper.selectById(device.getId()).getState());
@@ -420,6 +513,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：显式失败
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> deviceMessageService.handleUpstreamDeviceMessage(message, gateway));
+        // 断言
         assertEquals("状态事务已被标记回滚", ex.getMessage());
         // 断言：网关状态已回滚，不联动子设备
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
@@ -474,13 +568,11 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：规则访问数据失败
         doThrow(new QueryTimeoutException("rule data access failed")).when(dataRuleService).executeDataRule(any());
 
-        // 调用
+        // 调用，并断言异常
         assertThrows(QueryTimeoutException.class, () -> deviceMessageService.handleUpstreamDeviceMessage(message, device));
         // 断言：回滚后，缓存没有被清理（与数据库一致）
         assertNotNull(getDeviceCache().get(device.getId()));
     }
-
-    // ========== 设备状态：网关下线联动子设备 ==========
 
     @Test
     public void testHandleStateUpdate_gatewayOffline() {
@@ -551,7 +643,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：网关的规则访问数据失败
         doThrow(new QueryTimeoutException("rule data access failed")).when(sceneRuleService).executeSceneRuleByDevice(any());
 
-        // 调用
+        // 调用，并断言异常
         assertThrows(QueryTimeoutException.class, () -> deviceMessageService.handleUpstreamDeviceMessage(message, gateway));
         // 断言：网关状态回滚，不联动子设备
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
@@ -593,8 +685,6 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(subDevice.getId()).getState());
     }
 
-    // ========== 设备状态：规则匹配的数据访问异常 ==========
-
     @Test
     public void testHandleStateUpdate_triggerMatchDataAccessExceptionRollback() {
         // mock 数据：网关在线；子设备在线
@@ -619,6 +709,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(subDevice.getId()).getState());
         verify(deviceMessageProducer, never()).sendDeviceMessage(any());
+
         // 调用：非事务内，与原逻辑一致，按不匹配处理
         assertFalse(sceneRuleMatcherManager.isMatched(message, trigger));
     }
@@ -647,6 +738,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(gateway.getId()).getState());
         assertEquals(IotDeviceStateEnum.ONLINE.getState(), deviceMapper.selectById(subDevice.getId()).getState());
         verify(deviceMessageProducer, never()).sendDeviceMessage(any());
+
         // 调用：非事务内，与原逻辑一致，按不匹配处理
         assertFalse(sceneRuleMatcherManager.isConditionMatched(message, condition));
     }
@@ -673,8 +765,6 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
                         && String.valueOf(IotDeviceStateEnum.OFFLINE.getState()).equals(IotDeviceMessageUtils.getIdentifier(subMessage))
                         && subMessage.getReportTime() != null));
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 模拟 Local 总线：发布的消息，在发布线程上同步处理；订阅者的异常被吞掉（与 IotLocalMessageBus 一致）

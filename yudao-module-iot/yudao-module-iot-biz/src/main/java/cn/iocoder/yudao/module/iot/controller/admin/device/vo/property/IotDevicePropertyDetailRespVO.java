@@ -10,7 +10,7 @@ import java.util.List;
 @Data
 public class IotDevicePropertyDetailRespVO extends IotDevicePropertyRespVO {
 
-    @Schema(description = "属性名称", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "属性名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "温度")
     private String name;
 
     @Schema(description = "数据类型，参见 IotDataSpecsDataTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "int")

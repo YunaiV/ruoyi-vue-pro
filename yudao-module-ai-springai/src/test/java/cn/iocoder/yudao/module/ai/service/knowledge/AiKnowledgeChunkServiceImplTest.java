@@ -90,8 +90,6 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         return chunk;
     }
 
-    // ========== 创建 ==========
-
     @Test
     public void testCreateKnowledgeChunk_savedCountedAndIndexed() {
         insertChunk("已有", 3, 0, "");
@@ -141,8 +139,6 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         assertTrue(chunkService.createKnowledgeChunkList(document, ImmutableList.of(), 10).isEmpty());
         verifyNoInteractions(indexService); // 只入库，索引由调用方（文档处理）触发
     }
-
-    // ========== 更新 ==========
 
     @Test
     public void testUpdateKnowledgeChunk_deletesOldVectorBeforeSaveThenReindexes() {
@@ -219,8 +215,6 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, chunkMapper.selectById(chunk.getId()).getStatus()); // 状态没有更新
         verify(indexService, never()).reindexKnowledgeChunk(any(), any());
     }
-
-    // ========== 删除 ==========
 
     @Test
     public void testDeleteKnowledgeChunk_refreshesCountAndDeletesIndex() {

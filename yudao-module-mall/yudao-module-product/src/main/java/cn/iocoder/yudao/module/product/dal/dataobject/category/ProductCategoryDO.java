@@ -5,7 +5,10 @@ import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * 商品分类 DO
@@ -53,7 +56,7 @@ public class ProductCategoryDO extends BaseDO {
      */
     private Integer sort;
     /**
-     * 开启状态
+     * 状态
      *
      * 枚举 {@link CommonStatusEnum}
      */

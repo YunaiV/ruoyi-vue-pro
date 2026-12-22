@@ -21,7 +21,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
@@ -111,7 +118,7 @@ public class MesTmToolController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询工具精简列表")
     @PreAuthorize("@ss.hasPermission('mes:tm-tool:query')")
-    public CommonResult<List<MesTmToolRespVO>> getToolSimpleList() {
+    public CommonResult<List<MesTmToolRespVO>> getSimpleToolList() {
         List<MesTmToolDO> list = toolService.getToolList();
         return success(BeanUtils.toBean(list, MesTmToolRespVO.class));
     }

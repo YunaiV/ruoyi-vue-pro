@@ -220,7 +220,8 @@ public class AiSpeechServiceImpl implements AiSpeechService {
     /**
      * 校验本人的语音存在：不是本人的，按不存在处理
      */
-    private AiSpeechDO validateMySpeechExists(Long id, Long userId) {
+    @VisibleForTesting
+    AiSpeechDO validateMySpeechExists(Long id, Long userId) {
         AiSpeechDO speech = speechMapper.selectById(id);
         if (speech == null || ObjUtil.notEqual(speech.getUserId(), userId)) {
             throw exception(SPEECH_NOT_EXISTS);
@@ -251,7 +252,8 @@ public class AiSpeechServiceImpl implements AiSpeechService {
     /**
      * 校验语音存在
      */
-    private AiSpeechDO validateSpeechExists(Long id) {
+    @VisibleForTesting
+    AiSpeechDO validateSpeechExists(Long id) {
         AiSpeechDO speech = speechMapper.selectById(id);
         if (speech == null) {
             throw exception(SPEECH_NOT_EXISTS);
@@ -262,7 +264,8 @@ public class AiSpeechServiceImpl implements AiSpeechService {
     /**
      * 校验语音已结束：仍在生成中时抛出
      */
-    private static void validateSpeechFinished(AiSpeechDO speech) {
+    @VisibleForTesting
+    static void validateSpeechFinished(AiSpeechDO speech) {
         if (ObjUtil.equals(speech.getStatus(), AiSpeechStatusEnum.IN_PROGRESS.getStatus())) {
             throw exception(SPEECH_STATUS_NOT_FINISHED);
         }

@@ -1,8 +1,6 @@
 package cn.iocoder.yudao.module.oa.controller.admin.supply.vo.item;
 
-import cn.iocoder.yudao.module.oa.enums.supply.*;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
 import lombok.Data;
 
 import java.math.BigDecimal;

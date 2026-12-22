@@ -132,7 +132,7 @@ public class AiAutomationExecutor implements SmartLifecycle {
         // 3. 等待执行中的任务回写结果
         try {
             if (!executePool.awaitTermination(SHUTDOWN_AWAIT_SECONDS, TimeUnit.SECONDS)) {
-                log.warn("[stop][定时任务执行线程池在 {} 秒内没有结束，仍在执行的记录由超时收尾]", SHUTDOWN_AWAIT_SECONDS);
+                log.warn("[stop][定时任务执行线程池在({}) 秒内没有结束，仍在执行的记录由超时收尾]", SHUTDOWN_AWAIT_SECONDS);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -321,7 +321,7 @@ public class AiAutomationExecutor implements SmartLifecycle {
         try {
             channelService.sendChannelMessage(automation.getNotifyChannelId(), automation.getUserId(), title, content);
         } catch (Exception e) {
-            log.warn("[notifyChannel][定时任务({}) 推送到渠道({}) 失败：{}]", automation.getId(),
+            log.warn("[notifyChannel][定时任务({}) 推送到渠道({}) 失败({})]", automation.getId(),
                     automation.getNotifyChannelId(), e.getMessage());
             String notice = "通知推送失败：" + AiCommonUtils.getErrorMessage(e);
             updateObj.setOutputSummary(StrUtil.isEmpty(updateObj.getOutputSummary()) ? notice

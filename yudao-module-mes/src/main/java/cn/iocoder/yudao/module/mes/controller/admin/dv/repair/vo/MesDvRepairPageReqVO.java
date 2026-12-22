@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.mes.controller.admin.dv.repair.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.dv.MesDvRepairResultEnum;
+import cn.iocoder.yudao.module.mes.enums.dv.MesDvRepairStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,9 +26,11 @@ public class MesDvRepairPageReqVO extends PageParam {
     private Long machineryId;
 
     @Schema(description = "维修结果，参见 MesDvRepairResultEnum 枚举", example = "1")
+    @InEnum(MesDvRepairResultEnum.class)
     private Integer result;
 
     @Schema(description = "状态，参见 MesDvRepairStatusEnum 枚举", example = "0")
+    @InEnum(MesDvRepairStatusEnum.class)
     private Integer status;
 
     @Schema(description = "报修日期")

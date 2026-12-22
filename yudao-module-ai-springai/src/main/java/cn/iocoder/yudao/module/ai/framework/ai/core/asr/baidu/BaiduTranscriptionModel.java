@@ -29,6 +29,7 @@ import java.util.Map;
  *
  * @see <a href="https://ai.baidu.com/ai-doc/SPEECH/Jlbxdezuf">百度短语音识别标准版</a>
  * @see <a href="https://cloud.baidu.com/doc/AI_REFERENCE/s/Hm5us339w">百度 API Key 鉴权</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -105,7 +106,7 @@ public class BaiduTranscriptionModel implements TranscriptionModel {
                     root.has("err_no") ? root.path("err_no").asText() : root.path("error_code").asText(""),
                     root.has("err_msg") ? root.path("err_msg").asText() : root.path("error_msg").asText("")).trim()
                     : "返回格式不正确";
-            log.warn("[BaiduTranscription][识别失败，HTTP {}]", result.getStatus());
+            log.warn("[call][BaiduTranscription 识别失败，HTTP({})]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("百度语音识别失败（HTTP {}）：{}",
                     result.getStatus(), AiTextToSpeechUtils.sanitize(message, apiKey)));
         }

@@ -72,8 +72,10 @@ public class AiWorkflowConditionNodeHandlerTest {
         assertEquals("default", AiWorkflowRunGraph.getConditionHandle(result.getOutputs()));
 
         // 需要比较数字时不是数字：节点失败
-        assertThrows(ServiceException.class,
+        ServiceException exception = assertThrows(ServiceException.class,
                 () -> handler.execute(context(node, ImmutableMap.of("level", "高", "tags", ImmutableList.of(), "name", "")), null));
+        assertEquals(WORKFLOW_EXECUTE_FAIL.getCode(), exception.getCode());
+        assertTrue(exception.getMessage().startsWith("比较方式(GTE)要求两边都是数字"), exception.getMessage());
     }
 
     private static AiWorkflowNodeContext context(AiWorkflowRunGraph.Node node, Map<String, Object> startOutput) {

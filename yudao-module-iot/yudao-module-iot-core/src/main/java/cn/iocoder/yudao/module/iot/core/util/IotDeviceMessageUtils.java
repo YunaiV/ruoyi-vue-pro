@@ -1,18 +1,23 @@
 package cn.iocoder.yudao.module.iot.core.util;
 
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ClassUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.system.SystemUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.enums.IotProtocolTypeEnum;
 import cn.iocoder.yudao.module.iot.core.enums.device.IotDeviceStateEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 
+import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -300,6 +305,30 @@ public class IotDeviceMessageUtils {
     }
 
     /**
+     * 复制属性上报消息，只保留指定的属性，不修改原消息
+     *
+     * 同时清空 {@link IotDeviceMessage#getRaw()}、{@link IotDeviceMessage#getData()}、{@link IotDeviceMessage#getMsg()}，
+     * 避免带出未保留的属性：后两个是响应字段，属性上报用不到，但设备可能带上
+     *
+     * @param message     属性上报消息
+     * @param identifiers 保留的属性标识符集合
+     * @return 新的属性上报消息，消息编号、上报时间等字段与原消息一致
+     */
+    public static IotDeviceMessage copyWithProperties(IotDeviceMessage message, Set<String> identifiers) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        Map<String, Object> params = parseParamsToMap(message.getParams());
+        if (params != null) {
+            params.forEach((identifier, value) -> {
+                if (identifiers.contains(identifier)) {
+                    properties.put(identifier, value);
+                }
+            });
+        }
+        return BeanUtils.toBean(message, IotDeviceMessage.class).setParams(properties)
+                .setRaw(null).setData(null).setMsg(null);
+    }
+
+    /**
      * 判断消息中是否包含指定的标识符
      * <p>
      * 对于不同消息类型的处理：
@@ -528,6 +557,104 @@ public class IotDeviceMessageUtils {
      */
     public static String buildGatewayServerAliveKey(String serverId) {
         return String.format(GATEWAY_SERVER_ALIVE_KEY, serverId);
+    }
+
+    // ========== 公共 Topic 相关 ==========
+
+    /**
+     * 公共 Topic 的前缀，完整格式：/broadcast/{productId}/{后缀}
+     *
+     * 同租户的 MQTT、EMQX 设备都可以订阅，由数据流转「转发到 Topic」发布；
+     * 使用产品编号，是因为不同租户的产品标识可能相同，会导致 Topic 相同
+     *
+     * @see <a href="https://help.aliyun.com/zh/iot/user-guide/broadcast-communication">阿里云 - 广播通信</a>
+     */
+    private static final String BROADCAST_TOPIC_PREFIX = "/broadcast/";
+
+    /**
+     * 公共 Topic 后缀的格式：一段或多段，每段只允许字母、数字、下划线、中划线、点，所以不会包含通配符
+     */
+    public static final String BROADCAST_TOPIC_SUFFIX_REGEX = "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$";
+
+    /**
+     * 公共 Topic 后缀的最大长度
+     */
+    public static final int BROADCAST_TOPIC_SUFFIX_MAX_LENGTH = 128;
+
+    /**
+     * 公共 Topic 消息的有效时间（秒）：超过后网关不再推送，避免网关停止期间积压的旧消息在重启后推送给设备
+     */
+    private static final long BROADCAST_MESSAGE_EXPIRE_SECONDS = 60;
+
+    /**
+     * 构建公共 Topic
+     *
+     * @param productId 产品编号
+     * @param suffix    Topic 后缀
+     * @return 公共 Topic
+     */
+    public static String buildBroadcastTopic(Long productId, String suffix) {
+        return BROADCAST_TOPIC_PREFIX + productId + "/" + suffix;
+    }
+
+    /**
+     * 是否是公共 Topic：只判断前缀，不校验格式
+     *
+     * @param topic Topic
+     * @return 是否
+     */
+    public static boolean isBroadcastTopic(String topic) {
+        return StrUtil.startWith(topic, BROADCAST_TOPIC_PREFIX);
+    }
+
+    /**
+     * 从公共 Topic 中解析产品编号
+     *
+     * @param topic Topic
+     * @return 产品编号；格式不正确（例如说包含通配符）时，返回 null
+     */
+    public static Long parseBroadcastTopicProductId(String topic) {
+        if (!isBroadcastTopic(topic)) {
+            return null;
+        }
+        String content = topic.substring(BROADCAST_TOPIC_PREFIX.length());
+        int index = content.indexOf('/');
+        if (index <= 0) {
+            return null;
+        }
+        Long productId = Convert.toLong(content.substring(0, index), null);
+        String suffix = content.substring(index + 1);
+        if (productId == null || productId <= 0
+                || suffix.length() > BROADCAST_TOPIC_SUFFIX_MAX_LENGTH
+                || !ReUtil.isMatch(BROADCAST_TOPIC_SUFFIX_REGEX, suffix)) {
+            return null;
+        }
+        // 重新构建后必须一致：排除前导零、小数、超出范围等写法
+        return topic.equals(buildBroadcastTopic(productId, suffix)) ? productId : null;
+    }
+
+    /**
+     * 判断公共 Topic 的消息是否已经过期
+     *
+     * @param message 设备消息
+     * @return 是否过期
+     */
+    public static boolean isBroadcastMessageExpired(IotDeviceMessage message) {
+        return message.getReportTime().plusSeconds(BROADCAST_MESSAGE_EXPIRE_SECONDS).isBefore(LocalDateTime.now());
+    }
+
+    /**
+     * 构建公共 Topic 推送给设备的内容：不带租户编号、Topic，不修改原消息
+     *
+     * 不同设备的序列化类型可能不同，所以统一使用 JSON 格式
+     *
+     * @param message 设备消息
+     * @return 推送内容
+     */
+    public static byte[] buildBroadcastPayload(IotDeviceMessage message) {
+        // 本地消息总线的多个订阅者会收到同一个消息对象，所以需要复制
+        return JsonUtils.toJsonByte(BeanUtils.toBean(message, IotDeviceMessage.class)
+                .setTenantId(null).setTopic(null));
     }
 
 }

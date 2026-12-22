@@ -33,8 +33,6 @@ public class MiniMaxH3VideoApiTest {
                 .setResolution("480P").setDuration(4).setRatio("16:9");
     }
 
-    // ========== 参数 ==========
-
     @Test
     public void testBuildRequestBody_t2v() {
         ObjectNode body = MiniMaxH3VideoApi.buildRequestBody(t2v());
@@ -97,8 +95,6 @@ public class MiniMaxH3VideoApiTest {
                 .setDuration(5).setPromptExpansionMode("disabled"));
         assertEquals("disabled", body.get("extra").get("prompt_expansion_mode").asText());
     }
-
-    // ========== 提交 ==========
 
     @Test
     public void testCreateTask_success() throws Exception {
@@ -169,8 +165,6 @@ public class MiniMaxH3VideoApiTest {
             assertEquals(0, server.requests().size());
         }
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetTask_statuses() throws Exception {

@@ -93,14 +93,14 @@ public class IotModbusTcpClientDownstreamSubscriber extends AbstractIotProtocolD
                 if (ar.succeeded()) {
                     tx.complete(ar.result());
                 } else {
-                    log.warn("[handleRawMessage][设备 {} 透传失败]", message.getDeviceId(), ar.cause());
+                    log.warn("[handleRawMessage][设备({}) 透传失败]", message.getDeviceId(), ar.cause());
                     tx.fail(IotModbusTcpClientUtils.toRawFailure(ar.cause()));
                 }
             });
         } catch (RuntimeException e) {
             // 2.3 提交或注册完成回调被同步拒绝（例如 Context 已关闭）：先让返回的 Future 失败，再结束事务释放名额；
             //     完成回调已经执行过（事务已是终态）时，两步都不生效，不会重复释放
-            log.warn("[handleRawMessage][设备 {} 透传无法提交到连接的 Context]", message.getDeviceId(), e);
+            log.warn("[handleRawMessage][设备({}) 透传无法提交到连接的 Context]", message.getDeviceId(), e);
             terminal.tryFail(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
             tx.fail(DEVICE_OFFLINE_OR_WRITE_FAILED);
         }

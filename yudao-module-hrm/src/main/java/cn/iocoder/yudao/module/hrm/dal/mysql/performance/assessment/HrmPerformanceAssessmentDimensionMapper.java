@@ -37,7 +37,7 @@ public interface HrmPerformanceAssessmentDimensionMapper
         delete(HrmPerformanceAssessmentDimensionDO::getAssessmentId, assessmentId);
     }
 
-    default void deleteByAssessmentIds(Collection<Long> assessmentIds) {
+    default void deleteListByAssessmentIds(Collection<Long> assessmentIds) {
         delete(new LambdaQueryWrapperX<HrmPerformanceAssessmentDimensionDO>()
                 .in(HrmPerformanceAssessmentDimensionDO::getAssessmentId, assessmentIds));
     }

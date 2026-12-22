@@ -61,7 +61,7 @@ public class AiChannelUtils {
             throw exception(CHANNEL_CONFIG_INVALID, "Webhook 地址格式不正确");
         }
         String scheme = uri.getScheme();
-        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+        if (!StrUtil.equalsIgnoreCase("http", scheme) && !StrUtil.equalsIgnoreCase("https", scheme)) {
             throw exception(CHANNEL_CONFIG_INVALID, "Webhook 地址只支持 http / https");
         }
         if (StrUtil.isBlank(uri.getHost())) {

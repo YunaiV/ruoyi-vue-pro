@@ -43,8 +43,6 @@ public class VertexVeoVideoApiTest {
         return new VertexVeoVideoApi(PROJECT, "us-central1", () -> TOKEN, server.url(), timeout, 0);
     }
 
-    // ========== 参数 ==========
-
     @Test
     public void testBuildRequestBody() {
         ObjectNode body = VertexVeoVideoApi.buildRequestBody(t2v());
@@ -108,8 +106,6 @@ public class VertexVeoVideoApiTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new VertexVeoVideoApi(PROJECT, null, null)).isInstanceOf(IllegalArgumentException.class);
     }
-
-    // ========== 提交 ==========
 
     @Test
     public void testCreateTask() throws Exception {
@@ -177,8 +173,6 @@ public class VertexVeoVideoApiTest {
             assertEquals(1, server.requests().size());
         }
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetTask() throws Exception {

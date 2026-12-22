@@ -268,14 +268,14 @@ public class FmsIncomeStatementServiceImpl implements FmsIncomeStatementService 
         Integer fromPeriod = reportCommonService.parsePeriod(listReqVO.getStartMonth());
         Integer toPeriod = reportCommonService.parsePeriod(listReqVO.getEndMonth());
         Integer periodType = reportCommonService.getPeriodType(fromPeriod, toPeriod);
-        List<FmsIncomeStatementReportDO> reports = incomeStatementReportMapper.selectListByPeriod(
+        List<FmsIncomeStatementReportDO> reports = incomeStatementReportMapper.selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(
                 listReqVO.getAccountSetId(), fromPeriod, toPeriod, periodType);
         if (CollUtil.isNotEmpty(reports) || CollUtil.isEmpty(configs)) {
             return reports;
         }
         // 2. 锁定账套后二次查询，避免并发首次查询重复生成期间快照
         accountSetService.lockAccountSet(listReqVO.getAccountSetId());
-        reports = incomeStatementReportMapper.selectListByPeriod(
+        reports = incomeStatementReportMapper.selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(
                 listReqVO.getAccountSetId(), fromPeriod, toPeriod, periodType);
         if (CollUtil.isNotEmpty(reports)) {
             return reports;

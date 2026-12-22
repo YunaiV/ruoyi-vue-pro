@@ -24,7 +24,7 @@ public class BpmModelSaveReqVO extends BpmModelMetaInfoVO {
     @Schema(description = "流程分类", example = "1")
     private String category;
 
-    @Schema(description = "BPMN XML")
+    @Schema(description = "BPMN XML", example = BPMN_XML_EXAMPLE)
     private String bpmnXml;
 
     @Schema(description = "仿钉钉流程设计模型对象")

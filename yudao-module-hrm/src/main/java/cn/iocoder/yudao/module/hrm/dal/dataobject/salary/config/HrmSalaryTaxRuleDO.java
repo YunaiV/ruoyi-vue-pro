@@ -28,6 +28,9 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class HrmSalaryTaxRuleDO extends BaseDO {
 
+    /**
+     * 编号
+     */
     @TableId
     private Long id;
     /**

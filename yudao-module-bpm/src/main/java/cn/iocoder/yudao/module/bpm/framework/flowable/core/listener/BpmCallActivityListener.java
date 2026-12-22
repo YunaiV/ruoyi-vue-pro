@@ -90,7 +90,7 @@ public class BpmCallActivityListener implements ExecutionListener {
                     List<Long> formFieldValues = JsonUtils.parseArray(formFieldValue, Long.class);
                     FlowableUtils.setAuthenticatedUserId(formFieldValues.get(0));
                 } catch (Exception e) {
-                    log.error("[notify][监听器：{}，子流程监听器设置流程的发起人字符串转 Long 失败，字符串：{}]",
+                    log.error("[notify][监听器({}) 子流程监听器设置流程的发起人字符串转 Long 失败，字符串({})]",
                             DELEGATE_EXPRESSION, formFieldValue);
                     FlowableUtils.setAuthenticatedUserId(Long.parseLong(processInstance.getStartUserId()));
                 }

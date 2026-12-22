@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.pro.card.MesProCardProcessDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.card.MesProCardProcessMapper;
 import cn.iocoder.yudao.module.mes.service.pro.process.MesProProcessService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -85,7 +86,8 @@ public class MesProCardProcessServiceImpl implements MesProCardProcessService {
     /**
      * 校验流转卡工序记录存在
      */
-    private void validateCardProcessExists(Long id) {
+    @VisibleForTesting
+    void validateCardProcessExists(Long id) {
         if (cardProcessMapper.selectById(id) == null) {
             throw exception(PRO_CARD_PROCESS_NOT_EXISTS);
         }
@@ -94,7 +96,8 @@ public class MesProCardProcessServiceImpl implements MesProCardProcessService {
     /**
      * 校验流转卡工序记录的保存数据：流转卡存在且为草稿；填了工序时，工序存在且启用
      */
-    private void validateCardProcessSaveData(MesProCardProcessSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCardProcessSaveData(MesProCardProcessSaveReqVO reqVO) {
         // 校验流转卡存在 + 草稿状态
         cardService.validateCardExistsAndPrepare(reqVO.getCardId());
         // 校验工序存在

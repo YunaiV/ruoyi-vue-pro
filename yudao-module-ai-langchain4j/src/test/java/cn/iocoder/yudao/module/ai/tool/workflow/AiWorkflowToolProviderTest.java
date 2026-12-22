@@ -97,8 +97,6 @@ public class AiWorkflowToolProviderTest {
         return AiWorkflowToolProvider.buildWorkflowTool(mine, GRAPH);
     }
 
-    // ========== 注册 ==========
-
     @Test
     public void testGetToolCallbacks_orderAndTitle() {
         List<?> callbacks = provider.getToolCallbacks(context);
@@ -152,8 +150,6 @@ public class AiWorkflowToolProviderTest {
         AiWorkflowToolProvider.WorkflowTool empty = AiWorkflowToolProvider.buildWorkflowTool(mine, "{\"nodes\":[],\"edges\":[]}");
         assertEquals("{\"type\":\"object\",\"properties\":{}}", empty.getInputSchema());
     }
-
-    // ========== 调用 ==========
 
     @Test
     public void testExecute_success() {
@@ -226,6 +222,7 @@ public class AiWorkflowToolProviderTest {
 
         // 调用，并断言异常：没有停止成功时不说已停止
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.execute(context, tool(), ImmutableMap.of()));
+        // 断言
         assertEquals("工作流运行超过 0 秒没有结束，停止未成功，请到「工作流 → 运行记录」中查看（运行编号 91）", ex.getMessage());
     }
 

@@ -17,13 +17,11 @@ import java.util.Collection;
 public interface PmsKnowledgeDocumentShareMapper extends BaseMapperX<PmsKnowledgeDocumentShareDO> {
 
     default PmsKnowledgeDocumentShareDO selectByDocumentId(Long documentId) {
-        return selectOne(new LambdaQueryWrapperX<PmsKnowledgeDocumentShareDO>()
-                .eq(PmsKnowledgeDocumentShareDO::getDocumentId, documentId));
+        return selectOne(PmsKnowledgeDocumentShareDO::getDocumentId, documentId);
     }
 
     default PmsKnowledgeDocumentShareDO selectByToken(String token) {
-        return selectOne(new LambdaQueryWrapperX<PmsKnowledgeDocumentShareDO>()
-                .eq(PmsKnowledgeDocumentShareDO::getToken, token));
+        return selectOne(PmsKnowledgeDocumentShareDO::getToken, token);
     }
 
     /**

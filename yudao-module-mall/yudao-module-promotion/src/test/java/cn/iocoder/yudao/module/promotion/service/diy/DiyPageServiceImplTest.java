@@ -79,7 +79,7 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         diyPageService.updateDiyPage(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         DiyPageDO diyPage = diyPageMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, diyPage);
     }
@@ -103,7 +103,7 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         diyPageService.deleteDiyPage(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(diyPageMapper.selectById(id));
     }
 

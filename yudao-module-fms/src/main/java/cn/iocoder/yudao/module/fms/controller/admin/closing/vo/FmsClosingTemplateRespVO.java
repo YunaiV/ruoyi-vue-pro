@@ -26,7 +26,7 @@ public class FmsClosingTemplateRespVO {
     @Schema(description = "模板分类，参见 FmsClosingTemplateCategoryEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer category;
 
-    @Schema(description = "是否期末结转", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否期末结转", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean periodEnd;
 
     @Schema(description = "来源科目编号", example = "1024")

@@ -21,7 +21,7 @@ public class WalletRechargePackageRespVO {
     @Schema(description = "赠送金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "20887")
     private Integer bonusPrice;
 
-    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Byte status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

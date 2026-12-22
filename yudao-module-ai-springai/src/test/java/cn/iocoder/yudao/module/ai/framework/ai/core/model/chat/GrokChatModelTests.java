@@ -41,7 +41,7 @@ public class GrokChatModelTests {
             .build());
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Grok API 密钥并访问外网，手动执行")
     public void testCall() {
         validateModelProvider(API_KEY);
         // 准备参数
@@ -57,7 +57,7 @@ public class GrokChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 Grok API 密钥并访问外网，手动执行")
     public void testStream() {
         validateModelProvider(API_KEY);
         // 准备参数

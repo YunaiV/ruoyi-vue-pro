@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiFileTypeUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrImage;
 import org.springframework.stereotype.Service;
@@ -104,7 +105,8 @@ public class AiOcrServiceImpl implements AiOcrService {
     /**
      * 校验识别记录存在，且属于该用户；不属于时同样按不存在处理
      */
-    private AiOcrDO validateOcrMyExists(Long id, Long userId) {
+    @VisibleForTesting
+    AiOcrDO validateOcrMyExists(Long id, Long userId) {
         AiOcrDO ocr = ocrMapper.selectById(id);
         if (ocr == null || ObjUtil.notEqual(ocr.getUserId(), userId)) {
             throw exception(OCR_NOT_EXISTS);
@@ -135,7 +137,8 @@ public class AiOcrServiceImpl implements AiOcrService {
     /**
      * 校验识别记录存在
      */
-    private void validateOcrExists(Long id) {
+    @VisibleForTesting
+    void validateOcrExists(Long id) {
         if (ocrMapper.selectById(id) == null) {
             throw exception(OCR_NOT_EXISTS);
         }

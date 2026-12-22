@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.mes.controller.admin.wm.miscreceipt;
 
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
@@ -18,7 +19,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.List;
@@ -109,7 +117,7 @@ public class MesWmMiscReceiptController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportMiscReceiptExcel(@Valid MesWmMiscReceiptPageReqVO pageReqVO,
                                        HttpServletResponse response) throws IOException {
-        pageReqVO.setPageSize(Integer.MAX_VALUE);
+        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<MesWmMiscReceiptDO> list = miscReceiptService.getMiscReceiptPage(pageReqVO).getList();
         ExcelUtils.write(response, "杂项入库单.xls", "数据", MesWmMiscReceiptRespVO.class,
                 BeanUtils.toBean(list, MesWmMiscReceiptRespVO.class));

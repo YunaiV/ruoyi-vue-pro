@@ -48,7 +48,7 @@ public class AiWriteRespVO {
     @Schema(description = "场景参数")
     private AiWriteGenerateReqVO.SceneParams sceneParams;
 
-    @Schema(description = "错误信息")
+    @Schema(description = "错误信息", example = "服务商审核未通过")
     private String errorMessage;
 
     @Schema(description = "请求编号", example = "0b4f6c0e-7d3c-4f0e-9a3c-1f2a3b4c5d6e")

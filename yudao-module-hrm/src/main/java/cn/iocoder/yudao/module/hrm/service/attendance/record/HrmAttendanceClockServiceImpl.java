@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.hrm.enums.attendance.record.HrmAttendanceClockTyp
 import cn.iocoder.yudao.module.hrm.service.attendance.config.HrmAttendanceGroupService;
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -61,6 +62,7 @@ public class HrmAttendanceClockServiceImpl implements HrmAttendanceClockService 
 
     @Resource
     private HrmAttendanceClockMapper attendanceClockMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
     @Resource
@@ -221,7 +223,8 @@ public class HrmAttendanceClockServiceImpl implements HrmAttendanceClockService 
         return attendanceClockMapper.selectList(reqVO);
     }
 
-    private HrmAttendanceClockDO validateAttendanceClockExists(Long id) {
+    @VisibleForTesting
+    HrmAttendanceClockDO validateAttendanceClockExists(Long id) {
         HrmAttendanceClockDO clock = id == null ? null : attendanceClockMapper.selectById(id);
         if (clock == null) {
             throw exception(ATTENDANCE_CLOCK_NOT_EXISTS);
@@ -229,7 +232,8 @@ public class HrmAttendanceClockServiceImpl implements HrmAttendanceClockService 
         return clock;
     }
 
-    private void validateAttendanceClockManual(HrmAttendanceClockDO clock) {
+    @VisibleForTesting
+    void validateAttendanceClockManual(HrmAttendanceClockDO clock) {
         if (ObjUtil.notEqual(clock.getSourceType(), HrmAttendanceClockSourceEnum.MANUAL.getSource())) {
             throw exception(ATTENDANCE_CLOCK_NON_MANUAL_MODIFY_FORBIDDEN);
         }
@@ -247,7 +251,8 @@ public class HrmAttendanceClockServiceImpl implements HrmAttendanceClockService 
      *
      * @param reqVO 打卡信息
      */
-    private void validateAttendanceClockTime(HrmAttendanceClockSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateAttendanceClockTime(HrmAttendanceClockSaveReqVO reqVO) {
         LocalDate attendanceDate = reqVO.getAttendanceTime().toLocalDate();
         List<LocalDate> candidateDates = Arrays.asList(attendanceDate, attendanceDate.minusDays(1));
         if (candidateDates.stream().noneMatch(candidateDate ->
@@ -492,7 +497,8 @@ public class HrmAttendanceClockServiceImpl implements HrmAttendanceClockService 
      *
      * 仅开启定位时必须命中地点；仅开启 WiFi 时必须命中 WiFi；两者都开时满足其一即可。
      */
-    private void validateMobileClockLocationAndWifi(
+    @VisibleForTesting
+    void validateMobileClockLocationAndWifi(
             HrmAttendanceGroupDO group, HrmPortalAttendanceClockCreateReqVO createReqVO) {
         boolean openPoint = Boolean.TRUE.equals(group.getOpenPointCard());
         boolean openWifi = Boolean.TRUE.equals(group.getOpenWifiCard());

@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.report.controller.admin.goview.vo.project;
 
-import lombok.*;
+import lombok.Data;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotEmpty;
 
 @Schema(description = "管理后台 - GoView 项目创建 Request VO")
 @Data

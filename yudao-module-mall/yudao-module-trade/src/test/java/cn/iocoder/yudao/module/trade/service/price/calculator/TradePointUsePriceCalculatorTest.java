@@ -293,7 +293,6 @@ public class TradePointUsePriceCalculatorTest extends BaseMockitoUnitTest {
 
         // 调用
         tradePointUsePriceCalculator.calculate(param, result);
-
         // 断言：没有使用积分
         assertNotUsePoint(result);
     }

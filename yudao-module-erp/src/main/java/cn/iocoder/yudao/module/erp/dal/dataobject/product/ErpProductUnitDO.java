@@ -1,10 +1,14 @@
 package cn.iocoder.yudao.module.erp.dal.dataobject.product;
 
-import lombok.*;
-import java.util.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 import java.time.LocalDateTime;
-import com.baomidou.mybatisplus.annotation.*;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 
 /**

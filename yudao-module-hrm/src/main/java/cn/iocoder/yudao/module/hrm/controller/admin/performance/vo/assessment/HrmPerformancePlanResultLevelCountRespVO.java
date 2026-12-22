@@ -7,10 +7,10 @@ import lombok.Data;
 @Data
 public class HrmPerformancePlanResultLevelCountRespVO {
 
-    @Schema(description = "等级名称")
+    @Schema(description = "等级名称", example = "A")
     private String levelName;
 
-    @Schema(description = "数量")
+    @Schema(description = "数量", example = "10")
     private Long count;
 
 }

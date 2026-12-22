@@ -21,6 +21,7 @@ import java.util.Map;
  * 3. 随机种子、引导系数、步数、采样方法、CLIP 引导预设未传递时，使用与前端一致的默认值；风格预设只在传递时提交
  *
  * @see <a href="https://platform.stability.ai/docs/api-reference#tag/SDXL-and-SD1.6/operation/textToImage">Stability AI 文生图</a>
+ *
  * @author 芋道源码
  */
 public class StabilityAiImageModel extends AbstractAiImageModel {

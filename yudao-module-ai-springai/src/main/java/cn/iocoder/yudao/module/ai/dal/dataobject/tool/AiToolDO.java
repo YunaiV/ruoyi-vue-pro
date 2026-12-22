@@ -84,7 +84,7 @@ public class AiToolDO extends TenantBaseDO {
     /**
      * 所属用户编号
      *
-     * 关联 AdminUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
     /**

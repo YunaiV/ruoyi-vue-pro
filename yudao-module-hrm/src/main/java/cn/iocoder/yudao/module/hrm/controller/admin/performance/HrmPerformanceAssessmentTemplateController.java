@@ -85,7 +85,7 @@ public class HrmPerformanceAssessmentTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得绩效考核模板")
+    @Operation(summary = "查询绩效考核模板")
     @Parameter(name = "id", description = "模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:performance:assessment-template:query')")
     public CommonResult<HrmPerformanceAssessmentTemplateRespVO> getPerformanceAssessmentTemplate(
@@ -115,13 +115,13 @@ public class HrmPerformanceAssessmentTemplateController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得绩效考核模板精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:performance:assessment-template:query')")
-    public CommonResult<List<HrmPerformanceAssessmentTemplateRespVO>> getPerformanceAssessmentTemplateSimpleList() {
+    public CommonResult<List<HrmPerformanceAssessmentTemplateRespVO>> getSimplePerformanceAssessmentTemplateList() {
         List<HrmPerformanceAssessmentTemplateDO> templates = assessmentTemplateService
                 .getPerformanceAssessmentTemplateListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(BeanUtils.toBean(templates, HrmPerformanceAssessmentTemplateRespVO.class));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmPerformanceAssessmentTemplateRespVO buildAssessmentTemplateRespVO(
             HrmPerformanceAssessmentTemplateDO template) {

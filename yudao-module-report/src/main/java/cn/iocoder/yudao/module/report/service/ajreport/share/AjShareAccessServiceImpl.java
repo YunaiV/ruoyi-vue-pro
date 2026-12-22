@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperti
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,13 +99,14 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Resource
     private AjShareMapper shareMapper;
+
+    @Resource
+    private AjShareVerifyRedisDAO shareVerifyRedisDAO;
+
     @Resource
     private AjReportService reportService;
     @Resource
     private AjDashboardService dashboardService;
-
-    @Resource
-    private AjShareVerifyRedisDAO shareVerifyRedisDAO;
 
     @Resource
     private AjReportProperties properties;
@@ -153,12 +155,12 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Override
     public AjReportDO validateAccess(String accessToken, String expectedReportType) {
-        return validateAccess(accessToken, Collections.singletonList(expectedReportType));
+        return validateAccessByReportTypes(accessToken, Collections.singletonList(expectedReportType));
     }
 
     @Override
     public AjReportDO validateDocumentAccess(String accessToken) {
-        return validateAccess(accessToken, AjReportTypeEnum.DOCUMENT_TYPES);
+        return validateAccessByReportTypes(accessToken, AjReportTypeEnum.DOCUMENT_TYPES);
     }
 
     /**
@@ -170,7 +172,8 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
      * @param expectedReportTypes 本接口接受的报表类型
      * @return 分享的报表
      */
-    private AjReportDO validateAccess(String accessToken, Collection<String> expectedReportTypes) {
+    @VisibleForTesting
+    AjReportDO validateAccessByReportTypes(String accessToken, Collection<String> expectedReportTypes) {
         // 1. 按令牌里的 shareId 查出当前租户的分享，用它的种子校验签名、解析访问令牌
         Long shareId = getUnverifiedShareId(accessToken);
         AjShareDO share = shareId == null ? null : shareMapper.selectById(shareId);
@@ -222,7 +225,8 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     /**
      * 校验匿名大屏取数：访问令牌对应一个有效的大屏分享，数据集必须是这张大屏登记过的（保存设计时由组件推导）
      */
-    private void validateDashboardDataAccess(String accessToken, AjDashboardGetDataReqVO reqVO) {
+    @VisibleForTesting
+    void validateDashboardDataAccess(String accessToken, AjDashboardGetDataReqVO reqVO) {
         // 1. 校验访问令牌
         AjReportDO report = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
         // 2. 校验数据集：用校验令牌时读到的那一行的登记，不再按编码另查
@@ -255,7 +259,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
      *
      * 分享记录没有类型（升级前创建的旧分享）时不可访问，不按当前报表的类型补绑定。
      * 报表经 AjReportService 删除时它的分享已一并撤销，同编码重建后旧链接查不到分享；
-     * 已签发的令牌另按报表编号校验（见 {@link #validateAccess}），是不依赖撤销的底层防线
+     * 已签发的令牌另按报表编号校验（见 {@link #validateAccessByReportTypes}），是不依赖撤销的底层防线
      */
     private AjReportDO getAvailableReport(AjShareDO share) {
         AjReportDO report = reportService.getReportByCode(share.getReportCode());
@@ -459,7 +463,8 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     /**
      * 校验分享所属的租户可用：不存在、禁用、过期，统一抛「链接已失效」
      */
-    private Long validateShareTenant(Long tenantId) {
+    @VisibleForTesting
+    Long validateShareTenant(Long tenantId) {
         if (tenantId == null) {
             throw exception(AJ_SHARE_LINK_INVALID);
         }

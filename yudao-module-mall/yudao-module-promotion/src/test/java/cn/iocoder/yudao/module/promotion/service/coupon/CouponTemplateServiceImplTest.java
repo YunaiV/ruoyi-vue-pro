@@ -102,7 +102,7 @@ public class CouponTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         couponTemplateService.updateCouponTemplate(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         CouponTemplateDO couponTemplate = couponTemplateMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, couponTemplate);
     }
@@ -179,7 +179,7 @@ public class CouponTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         couponTemplateService.deleteCouponTemplate(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(couponTemplateMapper.selectById(id));
     }
 

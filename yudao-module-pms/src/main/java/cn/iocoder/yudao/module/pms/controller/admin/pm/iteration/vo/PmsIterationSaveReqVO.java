@@ -39,7 +39,7 @@ public class PmsIterationSaveReqVO {
     @Size(max = 255, message = "迭代目标长度不能超过 255 个字符")
     private String target;
 
-    @Schema(description = "迭代描述")
+    @Schema(description = "迭代描述", example = "完成登录模块开发")
     private String description;
 
     @Schema(hidden = true)

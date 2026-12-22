@@ -83,8 +83,9 @@ public class OpenAiCompatibleImageModelTest {
         // mock 方法：返回 400
         server.respond(400, "{\"error\":{\"message\":\"size 不支持\",\"type\":\"invalid_request_error\"}}");
 
-        // 调用，并断言：带上 HTTP 状态码与平台的错误说明，不重试
+        // 调用，并断言异常：带上 HTTP 状态码与平台的错误说明，不重试
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> imageModel.generate("一只猫"));
+        // 断言
         assertEquals("绘图服务返回 HTTP 400：size 不支持", ex.getMessage());
         assertEquals(1, server.getRequests().size());
     }

@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @Mapper
 public interface FmsClosingPeriodMapper extends BaseMapperX<FmsClosingPeriodDO> {
 
-    default FmsClosingPeriodDO selectByPeriod(Long accountSetId,
+    default FmsClosingPeriodDO selectByAccountSetIdAndPeriod(Long accountSetId,
             LocalDateTime beginTime, LocalDateTime endTime) {
         return selectOne(new LambdaQueryWrapperX<FmsClosingPeriodDO>()
                 .eq(FmsClosingPeriodDO::getAccountSetId, accountSetId)

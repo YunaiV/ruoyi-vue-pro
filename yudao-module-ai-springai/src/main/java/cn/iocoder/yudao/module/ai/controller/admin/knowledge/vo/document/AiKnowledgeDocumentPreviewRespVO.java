@@ -33,10 +33,10 @@ public class AiKnowledgeDocumentPreviewRespVO {
     @Schema(description = "预览类型：ORIGINAL、MARKDOWN、SUMMARY", requiredMode = Schema.RequiredMode.REQUIRED, example = "ORIGINAL")
     private String type;
 
-    @Schema(description = "解析后的纯文本（ORIGINAL）")
+    @Schema(description = "解析后的纯文本（ORIGINAL）", example = "员工手册第一章：考勤制度")
     private String content;
 
-    @Schema(description = "Markdown 内容（MARKDOWN）")
+    @Schema(description = "Markdown 内容（MARKDOWN）", example = "# 员工手册\n\n## 考勤制度")
     private String mdContent;
 
     @Schema(description = "Markdown 来源（MARKDOWN）：DOCLING Docling 产出；ORIGINAL Markdown 源文件原文", example = "ORIGINAL")
@@ -52,25 +52,25 @@ public class AiKnowledgeDocumentPreviewRespVO {
     @Data
     public static class Summary {
 
-        @Schema(description = "页数")
+        @Schema(description = "页数", example = "12")
         private Integer pageCount;
 
-        @Schema(description = "结构元素数")
+        @Schema(description = "结构元素数", example = "186")
         private Integer elementCount;
 
-        @Schema(description = "表格数")
+        @Schema(description = "表格数", example = "3")
         private Integer tableCount;
 
-        @Schema(description = "图片数")
+        @Schema(description = "图片数", example = "5")
         private Integer imageCount;
 
-        @Schema(description = "分段数")
+        @Schema(description = "分段数", example = "24")
         private Integer chunkCount;
 
-        @Schema(description = "内容长度")
+        @Schema(description = "内容长度", example = "18000")
         private Integer contentLength;
 
-        @Schema(description = "Token 数")
+        @Schema(description = "Token 数", example = "9600")
         private Integer tokens;
 
         @Schema(description = "本次处理实际使用的解析配置快照")

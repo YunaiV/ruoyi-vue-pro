@@ -79,7 +79,6 @@ public class IotDeviceOpcUaPointServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = opcUaPointService.createDeviceOpcUaPoint(reqVO);
-
         // 断言
         IotDeviceOpcUaPointDO point = opcUaPointMapper.selectById(id);
         assertPojoEquals(reqVO, point, "id");
@@ -145,6 +144,7 @@ public class IotDeviceOpcUaPointServiceImplTest extends BaseDbUnitTest {
         when(productService.getProduct(eq(PRODUCT_ID))).thenReturn(null);
         assertServiceException(() -> opcUaPointService.createDeviceOpcUaPoint(newSaveReqVO()),
                 DEVICE_OPC_UA_CONFIG_PROTOCOL_INVALID);
+        // 断言
         assertTrue(opcUaPointMapper.selectList().isEmpty());
     }
 
@@ -155,10 +155,13 @@ public class IotDeviceOpcUaPointServiceImplTest extends BaseDbUnitTest {
         opcUaPointMapper.insert(first);
         opcUaPointMapper.insert(BeanUtils.toBean(newSaveReqVO(), IotDeviceOpcUaPointDO.class));
 
-        // 调用：查询不抛 TooManyResultsException，按已存在处理；修改第一条（排除自己）不受影响
+        // 调用，并断言异常：查询不抛 TooManyResultsException，按已存在处理；修改第一条（排除自己）不受影响
         assertServiceException(() -> opcUaPointService.createDeviceOpcUaPoint(newSaveReqVO()),
                 DEVICE_OPC_UA_POINT_EXISTS);
+
+        // 调用
         opcUaPointService.updateDeviceOpcUaPoint(newSaveReqVO().setId(first.getId()).setNodeId("ns=2;i=7"));
+        // 断言
         assertEquals("ns=2;i=7", opcUaPointMapper.selectById(first.getId()).getNodeId());
     }
 
@@ -191,10 +194,11 @@ public class IotDeviceOpcUaPointServiceImplTest extends BaseDbUnitTest {
         assertEquals(COLLECT_POLL, point.getCollectMode());
         assertEquals(500, point.getCollectInterval());
 
-        // 调用：改成其它点位已使用的物模型属性
+        // 调用，并断言异常：改成其它点位已使用的物模型属性
         assertServiceException(() -> opcUaPointService.updateDeviceOpcUaPoint(newSaveReqVO().setId(otherId)),
                 DEVICE_OPC_UA_POINT_EXISTS);
-        // 调用：不存在
+
+        // 调用，并断言异常：不存在
         assertServiceException(() -> opcUaPointService.updateDeviceOpcUaPoint(newSaveReqVO().setId(-1L)),
                 DEVICE_OPC_UA_POINT_NOT_EXISTS);
     }
@@ -233,7 +237,6 @@ public class IotDeviceOpcUaPointServiceImplTest extends BaseDbUnitTest {
         reqVO.setDeviceId(DEVICE_ID);
         reqVO.setNodeId("Temperature");
         PageResult<IotDeviceOpcUaPointDO> page = opcUaPointService.getDeviceOpcUaPointPage(reqVO);
-
         // 断言
         assertEquals(1, page.getTotal());
         assertEquals("nsu=urn:plc;s=Temperature", page.getList().get(0).getNodeId());
@@ -255,14 +258,11 @@ public class IotDeviceOpcUaPointServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, List<IotDeviceOpcUaPointDO>> result = opcUaPointService.getEnabledDeviceOpcUaPointMapByDeviceIds(
                 Arrays.asList(DEVICE_ID, 2L));
-
         // 断言
         assertEquals(1, result.size());
         assertEquals(1, result.get(DEVICE_ID).size());
         assertEquals(enabledId, result.get(DEVICE_ID).get(0).getId());
     }
-
-    // ========== 工具方法 ==========
 
     private void mockThingModel(Long id, Long productId, Integer type) {
         when(thingModelService.getThingModel(eq(id))).thenReturn(IotThingModelDO.builder().id(id)

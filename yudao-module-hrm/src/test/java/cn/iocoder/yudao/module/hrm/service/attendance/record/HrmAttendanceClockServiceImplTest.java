@@ -1,10 +1,10 @@
 package cn.iocoder.yudao.module.hrm.service.attendance.record;
 
 import cn.iocoder.yudao.module.hrm.service.attendance.config.HrmAttendanceGroupService;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.clock.HrmAttendanceClockPageReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.clock.HrmAttendanceClockSaveReqVO;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.portal.attendance.vo.clock.HrmPortalAttendanceClockCreateReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.portal.attendance.vo.clock.HrmPortalAttendanceClockDetailRespVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.attendance.config.HrmAttendanceGroupDO;
@@ -28,12 +28,14 @@ import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.ATTENDANCE_CLOCK_NON_MANUAL_MODIFY_FORBIDDEN;
+import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.ATTENDANCE_CLOCK_NOT_EXISTS;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.ATTENDANCE_CLOCK_POINT_INVALID;
+import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.ATTENDANCE_CLOCK_TIME_INVALID;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.ATTENDANCE_CLOCK_WIFI_INVALID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -67,13 +69,12 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long manualId = attendanceClockService.createAttendanceClock(createReqVO);
-
         // 断言：管理端新增不能伪造来源和状态
         HrmAttendanceClockDO manualClock = attendanceClockMapper.selectById(manualId);
         assertEquals(HrmAttendanceClockSourceEnum.MANUAL.getSource(), manualClock.getSourceType());
         assertEquals(HrmAttendanceClockStatusEnum.LATE.getStatus(), manualClock.getStatus());
 
-        // ========== 非手工打卡记录 ==========
+        // 非手工打卡记录
         HrmAttendanceClockDO mobileClock = HrmAttendanceClockDO.builder()
                 .employeeId(employee.getId()).type(1)
                 .attendanceTime(LocalDateTime.of(2026, 7, 18, 9, 0))
@@ -86,10 +87,13 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         updateReqVO.setId(mobileClock.getId());
 
         // 调用，并断言异常：非手工记录不能修改、删除，批量删除不会部分成功
-        assertThrows(ServiceException.class, () -> attendanceClockService.updateAttendanceClock(updateReqVO));
-        assertThrows(ServiceException.class, () -> attendanceClockService.deleteAttendanceClock(mobileClock.getId()));
-        assertThrows(ServiceException.class, () -> attendanceClockService.deleteAttendanceClockList(
-                Arrays.asList(manualId, mobileClock.getId())));
+        assertServiceException(() -> attendanceClockService.updateAttendanceClock(updateReqVO),
+                ATTENDANCE_CLOCK_NON_MANUAL_MODIFY_FORBIDDEN);
+        assertServiceException(() -> attendanceClockService.deleteAttendanceClock(mobileClock.getId()),
+                ATTENDANCE_CLOCK_NON_MANUAL_MODIFY_FORBIDDEN);
+        assertServiceException(() -> attendanceClockService.deleteAttendanceClockList(
+                Arrays.asList(manualId, mobileClock.getId())), ATTENDANCE_CLOCK_NON_MANUAL_MODIFY_FORBIDDEN);
+        // 断言
         assertNotNull(attendanceClockMapper.selectById(manualId));
         assertNotNull(attendanceClockMapper.selectById(mobileClock.getId()));
     }
@@ -106,7 +110,8 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
                 2, HrmAttendanceClockStatusEnum.EARLY.getStatus());
         attendanceClockMapper.insert(lateClock);
         attendanceClockMapper.insert(earlyClock);
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.singletonList(employee));
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class)))
+                .thenReturn(Collections.singletonList(employee));
 
         // 准备参数
         HrmAttendanceClockPageReqVO pageReqVO = new HrmAttendanceClockPageReqVO();
@@ -114,9 +119,12 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         pageReqVO.setDeptIds(Collections.singletonList(employee.getDeptId()));
         pageReqVO.setAddress("总部");
 
-        // 调用，并断言异常
+        // 调用，并断言：分页总数
         assertEquals(2, attendanceClockService.getAttendanceClockPage(pageReqVO).getTotal());
+
+        // 调用：列表
         List<HrmAttendanceClockDO> clockList = attendanceClockService.getAttendanceClockList(pageReqVO);
+        // 断言
         assertEquals(2, clockList.size());
         assertEquals(employee.getId(), clockList.get(0).getEmployeeId());
     }
@@ -141,7 +149,6 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         List<HrmAttendanceClockDO> result = attendanceClockService
                 .getAttendanceClockListByEmployeeIdAndClockTime(
                         employeeId, new LocalDateTime[]{beginTime, endTime});
-
         // 断言：开始、结束边界都包含
         assertEquals(3, result.size());
         assertEquals(beginBoundaryClock.getId(), result.get(0).getId());
@@ -165,13 +172,12 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         attendanceClockService.deleteAttendanceClockList(Arrays.asList(firstId, firstId, secondId));
-
         // 断言
         assertNull(attendanceClockMapper.selectById(firstId));
         assertNull(attendanceClockMapper.selectById(secondId));
         assertNotNull(attendanceClockMapper.selectById(retainedId));
-        assertThrows(ServiceException.class, () -> attendanceClockService.deleteAttendanceClockList(
-                Arrays.asList(retainedId, Long.MAX_VALUE)));
+        assertServiceException(() -> attendanceClockService.deleteAttendanceClockList(
+                Arrays.asList(retainedId, Long.MAX_VALUE)), ATTENDANCE_CLOCK_NOT_EXISTS);
         assertNotNull(attendanceClockMapper.selectById(retainedId));
     }
 
@@ -189,11 +195,12 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         HrmAttendanceClockSaveReqVO invalidClockTimeReqVO = createClockReqVO(employee.getId(),
                 LocalDateTime.of(2026, 7, 18, 7, 59), LocalDateTime.of(2026, 7, 18, 9, 0), 1);
 
-        // 调用、断言
-        assertThrows(ServiceException.class,
-                () -> attendanceClockService.createAttendanceClock(invalidScheduledTimeReqVO));
-        assertThrows(ServiceException.class,
-                () -> attendanceClockService.createAttendanceClock(invalidClockTimeReqVO));
+        // 调用，并断言异常
+        assertServiceException(() -> attendanceClockService.createAttendanceClock(invalidScheduledTimeReqVO),
+                ATTENDANCE_CLOCK_TIME_INVALID);
+        assertServiceException(() -> attendanceClockService.createAttendanceClock(invalidClockTimeReqVO),
+                ATTENDANCE_CLOCK_TIME_INVALID);
+        // 断言
         Long boundaryClockId = attendanceClockService.createAttendanceClock(createClockReqVO(employee.getId(),
                 LocalDateTime.of(2026, 7, 18, 8, 0), LocalDateTime.of(2026, 7, 18, 9, 0), 1));
         assertNotNull(attendanceClockMapper.selectById(boundaryClockId));
@@ -213,7 +220,6 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         // 调用：7 月 18 日夜班的下班卡发生在次日
         Long clockId = attendanceClockService.createAttendanceClock(createClockReqVO(employee.getId(),
                 LocalDateTime.of(2026, 7, 19, 6, 30), LocalDateTime.of(2026, 7, 19, 6, 0), 2));
-
         // 断言
         HrmAttendanceClockDO clock = attendanceClockMapper.selectById(clockId);
         assertNotNull(clock);
@@ -233,7 +239,6 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         // 调用
         Long clockId = attendanceClockService.createMyAttendanceClock(userId,
                 new HrmPortalAttendanceClockCreateReqVO());
-
         // 断言：归属本人，来源固定手机端
         HrmAttendanceClockDO clock = attendanceClockMapper.selectById(clockId);
         assertNotNull(clock);
@@ -260,6 +265,8 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         HrmPortalAttendanceClockCreateReqVO invalidReqVO = new HrmPortalAttendanceClockCreateReqVO();
         invalidReqVO.setLatitude(new BigDecimal("30.280000"));
         invalidReqVO.setLongitude(new BigDecimal("120.160000"));
+
+        // 调用，并断言异常
         assertServiceException(() -> attendanceClockService.createMyAttendanceClock(userId, invalidReqVO),
                 ATTENDANCE_CLOCK_POINT_INVALID);
 
@@ -268,8 +275,9 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         validReqVO.setLatitude(new BigDecimal("30.270050"));
         validReqVO.setLongitude(new BigDecimal("120.150050"));
         validReqVO.setAddress("总部门口");
-        Long clockId = attendanceClockService.createMyAttendanceClock(userId, validReqVO);
 
+        // 调用
+        Long clockId = attendanceClockService.createMyAttendanceClock(userId, validReqVO);
         // 断言
         HrmAttendanceClockDO clock = attendanceClockMapper.selectById(clockId);
         assertNotNull(clock);
@@ -293,14 +301,17 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         HrmPortalAttendanceClockCreateReqVO invalidReqVO = new HrmPortalAttendanceClockCreateReqVO();
         invalidReqVO.setSsid("guest_wifi");
         invalidReqVO.setMac("AA:BB:CC:DD:EE:FF");
+
+        // 调用，并断言异常
         assertServiceException(() -> attendanceClockService.createMyAttendanceClock(userId, invalidReqVO),
                 ATTENDANCE_CLOCK_WIFI_INVALID);
 
         // 准备参数：MAC 精确命中
         HrmPortalAttendanceClockCreateReqVO validReqVO = new HrmPortalAttendanceClockCreateReqVO();
         validReqVO.setMac("00:11:22:33:44:55");
-        Long clockId = attendanceClockService.createMyAttendanceClock(userId, validReqVO);
 
+        // 调用
+        Long clockId = attendanceClockService.createMyAttendanceClock(userId, validReqVO);
         // 断言
         HrmAttendanceClockDO clock = attendanceClockMapper.selectById(clockId);
         assertNotNull(clock);
@@ -330,15 +341,12 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
         // 调用
         HrmPortalAttendanceClockDetailRespVO detail =
                 attendanceClockService.getMyAttendanceClockDetail(userId);
-
         // 断言：次日下班卡归属昨日班次，并进入更新打卡状态
         assertEquals(now.toLocalDate().minusDays(1), detail.getAttendanceDate());
         assertEquals(HrmAttendanceClockButtonStatusEnum.UPDATE.getStatus(),
                 detail.getNextClock().getButtonStatus());
         assertEquals(offDutyClock.getClockTime(), detail.getTimeline().get(1).getClockTime());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmEmployeeDO createEmployee(Long id, String name, Long deptId) {
         return new HrmEmployeeDO().setId(id).setName(name).setJobNumber("NO-" + name)

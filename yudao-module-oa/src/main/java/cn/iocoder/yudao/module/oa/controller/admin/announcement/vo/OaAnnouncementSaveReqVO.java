@@ -16,12 +16,12 @@ public class OaAnnouncementSaveReqVO {
     @Schema(description = "公告编号", example = "1024")
     private Long id;
 
-    @Schema(description = "公告类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "公告类型，参见 OaAnnouncementTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "公告类型不能为空")
     @InEnum(value = OaAnnouncementTypeEnum.class, message = "公告类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "优先级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "优先级，参见 OaPriorityEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "优先级不能为空")
     @InEnum(value = OaPriorityEnum.class, message = "优先级必须是 {value}")
     private Integer priority;

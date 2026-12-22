@@ -25,8 +25,9 @@ public class OaMailProviderServiceImpl implements OaMailProviderService {
 
     @Resource
     private OaMailProviderMapper mailProviderMapper;
+
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private OaMailAccountService mailAccountService;
 
     @Override

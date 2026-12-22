@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.barcode.MesWmBarcodeConfigD
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.barcode.MesWmBarcodeDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.barcode.MesWmBarcodeMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -97,7 +98,8 @@ public class MesWmBarcodeServiceImpl implements MesWmBarcodeService {
      * @param bizId 业务编号
      * @return 条码配置
      */
-    private MesWmBarcodeConfigDO validateBarcodeSaveData(Long id, Integer bizType, Long bizId) {
+    @VisibleForTesting
+    MesWmBarcodeConfigDO validateBarcodeSaveData(Long id, Integer bizType, Long bizId) {
         // 1. 校验条码配置
         MesWmBarcodeConfigDO config = barcodeConfigService.validateBarcodeConfigByBizType(bizType);
         // 2. 校验业务对象唯一性
@@ -112,7 +114,8 @@ public class MesWmBarcodeServiceImpl implements MesWmBarcodeService {
      * @param bizType 业务类型
      * @param bizId 业务编号
      */
-    private void validateBarcodeUnique(Long id, Integer bizType, Long bizId) {
+    @VisibleForTesting
+    void validateBarcodeUnique(Long id, Integer bizType, Long bizId) {
         MesWmBarcodeDO barcode = barcodeMapper.selectByBizTypeAndBizId(bizType, bizId);
         if (barcode == null) {
             return;
@@ -179,7 +182,8 @@ public class MesWmBarcodeServiceImpl implements MesWmBarcodeService {
     /**
      * 校验条码清单存在
      */
-    private MesWmBarcodeDO validateBarcodeExists(Long id) {
+    @VisibleForTesting
+    MesWmBarcodeDO validateBarcodeExists(Long id) {
         MesWmBarcodeDO barcode = barcodeMapper.selectById(id);
         if (barcode == null) {
             throw exception(WM_BARCODE_NOT_EXISTS);

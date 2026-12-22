@@ -28,7 +28,14 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.List;
@@ -141,7 +148,7 @@ public class AiSkillController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询可用技能精简列表", description = "当前用户可绑定的技能：启用，且已公开或属于自己；不返回文件内容")
-    public CommonResult<List<AiSkillRespVO>> getSkillSimpleList() {
+    public CommonResult<List<AiSkillRespVO>> getSimpleSkillList() {
         List<AiSkillDO> list = skillService.getUsableSkillList(getLoginUserId());
         return success(convertList(list, skill -> new AiSkillRespVO().setId(skill.getId()).setName(skill.getName())
                 .setDescription(skill.getDescription()).setPublicStatus(skill.getPublicStatus()).setUserId(skill.getUserId())));
@@ -178,7 +185,7 @@ public class AiSkillController {
         return success(true);
     }
 
-    // ========== 拼接 VO ==========
+    // ========== VO 拼装 ==========
 
     private PageResult<AiSkillRespVO> buildSkillPage(PageResult<AiSkillDO> pageResult, Long userId) {
         if (CollUtil.isEmpty(pageResult.getList())) {

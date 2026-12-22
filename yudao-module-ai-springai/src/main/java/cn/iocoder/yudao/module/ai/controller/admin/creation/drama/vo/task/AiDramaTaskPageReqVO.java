@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.task;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaTaskTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -20,6 +21,7 @@ public class AiDramaTaskPageReqVO extends PageParam {
     private Integer type;
 
     @Schema(description = "状态，参见 AiDramaStatusEnum 枚举", example = "50")
+    @InEnum(AiDramaStatusEnum.class)
     private Integer status;
 
     @Schema(description = "用户编号", example = "1")

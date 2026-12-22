@@ -24,11 +24,11 @@ public class AiKnowledgeDocumentCreateListReqVO extends AiKnowledgeChunkRuleReqV
     @NotNull(message = "知识库编号不能为空")
     private Long knowledgeId;
 
-    @Schema(description = "导入预览时的去重策略，取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "2")
+    @Schema(description = "导入预览时的去重策略，参见 AiKnowledgeDedupStrategyEnum 枚举；取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "2")
     @InEnum(AiKnowledgeDedupStrategyEnum.class)
     private Integer expectedDedupStrategy;
 
-    @Schema(description = "导入预览时的冲突动作，取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "1")
+    @Schema(description = "导入预览时的冲突动作，参见 AiKnowledgeDedupActionEnum 枚举；取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "1")
     @InEnum(AiKnowledgeDedupActionEnum.class)
     private Integer expectedDedupAction;
 

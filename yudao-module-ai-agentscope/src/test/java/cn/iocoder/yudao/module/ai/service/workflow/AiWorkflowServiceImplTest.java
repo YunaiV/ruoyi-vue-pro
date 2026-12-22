@@ -5,39 +5,62 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowPublishReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.version.AiWorkflowVersionRespVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.channel.AiChannelDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.mcp.AiMcpDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.tool.AiToolDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowVersionDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.workflow.AiWorkflowMapper;
 import cn.iocoder.yudao.module.ai.dal.mysql.workflow.AiWorkflowVersionMapper;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.automation.AiAutomationService;
+import cn.iocoder.yudao.module.ai.service.channel.AiChannelService;
+import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
+import cn.iocoder.yudao.module.ai.service.mcp.AiMcpService;
+import cn.iocoder.yudao.module.ai.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai.service.tool.AiToolService;
 import cn.iocoder.yudao.module.ai.service.workflow.graph.AiWorkflowGraphError;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
  * {@link AiWorkflowServiceImpl} 的单元测试类
  *
  * 重点：工作流标识唯一、分页筛选、保存前的图结构校验（空图草稿边界、畸形图）、validate 校验；
- * 归属（只能改、删、发布自己的）、发布与版本（版本号递增、草稿不变不重复发布、恢复为草稿）、公开与广场、复制、正式运行的可用校验
+ * 归属（只能改、删、发布自己的）、发布与版本（版本号递增、草稿不变不重复发布、恢复为草稿）、公开与广场、复制、正式运行的可用校验；
+ * 图引用的资源名称（不按资源状态、归属过滤，跨图批量查询后按图取名称，只认对应节点的资源字段）
  *
  * @author 芋道源码
  */
@@ -102,8 +125,16 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
     private AiAgentService agentService;
     @MockitoBean
     private AiAutomationService automationService;
-
-    // ========== 新增、修改、删除 ==========
+    @MockitoBean
+    private AiModelService modelService;
+    @MockitoBean
+    private AiKnowledgeService knowledgeService;
+    @MockitoBean
+    private AiMcpService mcpService;
+    @MockitoBean
+    private AiToolService toolService;
+    @MockitoBean
+    private AiChannelService channelService;
 
     @Test
     public void testCreateWorkflow_success() {
@@ -180,13 +211,16 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":\"bad\",\"edges\":[]}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
         assertServiceException(() -> workflowService.createWorkflow(
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":{},\"edges\":[]}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
+
         // 调用，并断言异常：edges 类型非法
         assertServiceException(() -> workflowService.createWorkflow(
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":\"bad\"}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
+
         // 调用，并断言异常：节点为空、但边非空
         assertServiceException(() -> workflowService.createWorkflow(buildSaveReqVO(null, "bad", "畸形",
                         "{\"nodes\":[],\"edges\":[{\"id\":\"e1\",\"source\":\"a\",\"target\":\"b\"}]}"), USER_ID),
                 WORKFLOW_GRAPH_INVALID, "缺少节点");
+
         // 调用，并断言异常：空数组但带其它字段，不是空图草稿
         assertServiceException(() -> workflowService.createWorkflow(
                 buildSaveReqVO(null, "bad", "畸形", "{\"nodes\":[],\"edges\":[],\"foo\":1}"), USER_ID), WORKFLOW_GRAPH_INVALID, "缺少节点");
@@ -332,6 +366,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：没有被删除
         assertServiceException(() -> workflowService.deleteWorkflow(dbWorkflow.getId(), USER_ID), WORKFLOW_USED_BY_AGENT);
+        // 断言
         assertNotNull(workflowMapper.selectById(dbWorkflow.getId()));
     }
 
@@ -345,6 +380,8 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 所有者可以挂载已发布的；未发布、不存在的不行；他人不能挂载未公开的
         workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId()), USER_ID);
         workflowService.validateWorkflowListUsable(Collections.emptyList(), USER_ID);
+
+        // 调用，并断言异常
         assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(published.getId(), draft.getId()), USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", draft.getId());
         assertServiceException(() -> workflowService.validateWorkflowListUsable(ImmutableList.of(1024L), USER_ID),
@@ -364,8 +401,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> workflowService.deleteWorkflow(1024L, USER_ID), WORKFLOW_NOT_EXISTS);
     }
-
-    // ========== 查询、校验 ==========
 
     @Test
     public void testGetWorkflowPage() {
@@ -429,8 +464,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
                 workflowService.validateWorkflowGraph("{\"nodes\":[],\"edges\":[]}"));
     }
 
-    // ========== 归属 ==========
-
     @Test
     public void testUpdateAndDeleteWorkflow_notOwner() {
         // mock 数据
@@ -466,8 +499,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
         assertTrue(workflowService.isWorkflowDraftChanged(workflow));
     }
-
-    // ========== 发布、版本 ==========
 
     @Test
     public void testPublishWorkflow_success() {
@@ -552,8 +583,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(VUE_FLOW_GRAPH, workflowService.getWorkflowVersion(dbWorkflow.getId(), 1).getGraph());
     }
 
-    // ========== 公开、广场、复制 ==========
-
     @Test
     public void testUpdateWorkflowPublicStatus() {
         // mock 数据
@@ -563,6 +592,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：没有发布时不能公开
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false), WORKFLOW_NOT_PUBLISHED);
         workflowService.publishWorkflow(buildPublishReqVO(id), USER_ID);
+
         // 调用，并断言异常：他人、管理员都不能代为公开
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, true, OTHER_USER_ID, true), WORKFLOW_NOT_OWNER);
@@ -572,6 +602,7 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertTrue(workflowMapper.selectById(id).getPublicStatus());
         // 调用，并断言异常：他人不能取消公开
         assertServiceException(() -> workflowService.updateWorkflowPublicStatus(id, false, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
+
         // 调用：管理员强制下架
         workflowService.updateWorkflowPublicStatus(id, false, OTHER_USER_ID, true);
         assertFalse(workflowMapper.selectById(id).getPublicStatus());
@@ -583,31 +614,38 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
         Long id = dbWorkflow.getId();
 
-        // 私有：所有者、管理员可读，他人不可读；没有发布时不能正式运行
+        // 调用，并断言：私有时所有者、管理员可读
         assertNotNull(workflowService.validateWorkflowReadable(id, USER_ID, false));
         assertNotNull(workflowService.validateWorkflowReadable(id, OTHER_USER_ID, true));
+
+        // 调用，并断言异常：私有时他人不可读；没有发布时不能正式运行
         assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_NOT_PUBLISHED);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
 
-        // 发布后：所有者可以正式运行，他人仍不可用
+        // 调用：发布
         workflowService.publishWorkflow(buildPublishReqVO(id), USER_ID);
+        // 断言：所有者可以正式运行，他人仍不可用
         assertEquals(1, workflowService.validateWorkflowUsable(id, USER_ID).getVersion());
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, null), WORKFLOW_NOT_OWNER);
 
-        // 公开后：他人可读、可以正式运行，出现在可用列表里（不含图）
+        // 调用：公开
         workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false);
+        // 断言：他人可读、可以正式运行，出现在可用列表里（不含图）
         assertNotNull(workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false));
         assertNotNull(workflowService.validateWorkflowUsable(id, OTHER_USER_ID));
         List<AiWorkflowDO> usableList = workflowService.getUsableWorkflowList(OTHER_USER_ID);
         assertEquals(1, usableList.size());
         assertNull(usableList.get(0).getGraph());
 
-        // 停用后：他人不可读，所有人都不能正式运行
+        // mock 数据：停用
         workflowMapper.updateById(new AiWorkflowDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常：他人不可读，所有人都不能正式运行
         assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_DISABLED);
+        // 断言
         assertTrue(workflowService.getUsableWorkflowList(USER_ID).isEmpty());
     }
 
@@ -633,7 +671,10 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowPageReqVO marketReqVO = new AiWorkflowPageReqVO();
         marketReqVO.setPublicStatus(true);
         marketReqVO.setPublished(true);
+
+        // 调用
         PageResult<AiWorkflowDO> marketResult = workflowService.getWorkflowPage(marketReqVO);
+        // 断言
         assertEquals(1, marketResult.getTotal());
         assertEquals(published.getId(), marketResult.getList().get(0).getId());
         // 控制台：全部
@@ -665,6 +706,221 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         // 断言：没有已发布的工作流时返回空
         assertTrue(workflowService.getWorkflowOnlineVersionList(ImmutableList.of(workflowMapper.selectById(c.getId()))).isEmpty());
         assertTrue(workflowService.getWorkflowOnlineVersionList(Collections.emptyList()).isEmpty());
+    }
+
+    @Test
+    public void testFillWorkflowResourceNames_allResourceTypes() {
+        // 准备参数：六类资源各引用一次；模型 12 被两个节点引用，模型 13 在循环体内
+        String graph = buildResourceGraph(
+                buildResourceNode("llm_1", "llm", "{\"modelId\":12}"),
+                buildResourceNode("intent_1", "intent", "{\"modelId\":12}"),
+                buildResourceNode("loop_1", "loop", "{}"),
+                "{\"id\":\"llm_2\",\"type\":\"llm\",\"parentNode\":\"loop_1\",\"data\":{\"config\":{\"modelId\":13}}}",
+                buildResourceNode("agent_1", "agent", "{\"agentId\":34}"),
+                buildResourceNode("knowledge_1", "knowledge", "{\"knowledgeId\":56}"),
+                buildResourceNode("mcp_1", "mcp", "{\"mcpId\":78}"),
+                buildResourceNode("tool_1", "tool", "{\"toolId\":90}"),
+                buildResourceNode("channel_1", "channel", "{\"channelId\":21}"));
+        // mock 方法：模型；他人公开的 Agent、工具，自己私有的 MCP、渠道
+        when(modelService.getModelList(eq(asSet(12L, 13L)))).thenReturn(ImmutableList.of(
+                buildModel(12L, "DeepSeek V3", CommonStatusEnum.ENABLE.getStatus(), 1L),
+                buildModel(13L, "通义千问", CommonStatusEnum.ENABLE.getStatus(), 1L)));
+        when(agentService.getAgentList(eq(asSet(34L)))).thenReturn(ImmutableList.of(new AiAgentDO().setId(34L).setName("客服")
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPublicStatus(true).setUserId(OTHER_USER_ID)));
+        when(knowledgeService.getKnowledgeList(eq(asSet(56L)))).thenReturn(
+                ImmutableList.of(new AiKnowledgeDO().setId(56L).setName("产品手册")));
+        when(mcpService.getMcpList(eq(asSet(78L)))).thenReturn(ImmutableList.of(new AiMcpDO().setId(78L).setName("高德地图")
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPublicStatus(false).setUserId(USER_ID)));
+        when(toolService.getToolList(eq(asSet(90L)))).thenReturn(ImmutableList.of(new AiToolDO().setId(90L).setName("查询订单")
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPublicStatus(true).setUserId(OTHER_USER_ID)));
+        when(channelService.getChannelList(eq(asSet(21L)))).thenReturn(ImmutableList.of(new AiChannelDO().setId(21L)
+                .setName("运营群").setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(USER_ID)));
+        mockResourceMapRealMethods();
+
+        // 调用
+        AiWorkflowRespVO workflow = new AiWorkflowRespVO().setGraph(graph);
+        workflowService.fillWorkflowResourceNames(workflow);
+        // 断言：名称按资源编号填充，重复引用只出现一次，循环体内的节点同样解析
+        assertEquals(ImmutableMap.of(12L, "DeepSeek V3", 13L, "通义千问"), workflow.getModels());
+        assertEquals(ImmutableMap.of(34L, "客服"), workflow.getAgents());
+        assertEquals(ImmutableMap.of(56L, "产品手册"), workflow.getKnowledges());
+        assertEquals(ImmutableMap.of(78L, "高德地图"), workflow.getMcps());
+        assertEquals(ImmutableMap.of(90L, "查询订单"), workflow.getTools());
+        assertEquals(ImmutableMap.of(21L, "运营群"), workflow.getChannels());
+        // 断言：每类资源只批量查询一次
+        verify(modelService).getModelList(eq(asSet(12L, 13L)));
+        verify(agentService).getAgentList(eq(asSet(34L)));
+        verify(knowledgeService).getKnowledgeList(eq(asSet(56L)));
+        verify(mcpService).getMcpList(eq(asSet(78L)));
+        verify(toolService).getToolList(eq(asSet(90L)));
+        verify(channelService).getChannelList(eq(asSet(21L)));
+    }
+
+    @Test
+    public void testFillWorkflowResourceNames_ignoreStatusAndOwner() {
+        // 准备参数：模型 15、Agent 36 不存在
+        String graph = buildResourceGraph(
+                buildResourceNode("llm_1", "llm", "{\"modelId\":12}"),
+                buildResourceNode("llm_2", "llm", "{\"modelId\":13}"),
+                buildResourceNode("llm_3", "llm", "{\"modelId\":14}"),
+                buildResourceNode("llm_4", "llm", "{\"modelId\":15}"),
+                buildResourceNode("agent_1", "agent", "{\"agentId\":34}"),
+                buildResourceNode("agent_2", "agent", "{\"agentId\":35}"),
+                buildResourceNode("agent_3", "agent", "{\"agentId\":36}"),
+                buildResourceNode("knowledge_1", "knowledge", "{\"knowledgeId\":56}"),
+                buildResourceNode("mcp_1", "mcp", "{\"mcpId\":78}"),
+                buildResourceNode("tool_1", "tool", "{\"toolId\":90}"),
+                buildResourceNode("channel_1", "channel", "{\"channelId\":21}"),
+                buildResourceNode("channel_2", "channel", "{\"channelId\":22}"));
+        // mock 方法（模型）：12 的供应商不可用，13 已停用，14 已启用
+        when(modelService.getModelList(eq(asSet(12L, 13L, 14L, 15L)))).thenReturn(ImmutableList.of(
+                buildModel(12L, "供应商停用", CommonStatusEnum.ENABLE.getStatus(), 1L),
+                buildModel(13L, "模型停用", CommonStatusEnum.DISABLE.getStatus(), 2L),
+                buildModel(14L, "启用模型", CommonStatusEnum.ENABLE.getStatus(), 2L)));
+        // mock 方法（其它资源）：他人私有、自己已停用、他人私有并停用的知识库、公开但已停用、他人的渠道、自己已停用的渠道
+        when(agentService.getAgentList(eq(asSet(34L, 35L, 36L)))).thenReturn(ImmutableList.of(
+                new AiAgentDO().setId(34L).setName("他人私有").setStatus(CommonStatusEnum.ENABLE.getStatus())
+                        .setPublicStatus(false).setUserId(OTHER_USER_ID),
+                new AiAgentDO().setId(35L).setName("自己停用").setStatus(CommonStatusEnum.DISABLE.getStatus())
+                        .setPublicStatus(true).setUserId(USER_ID)));
+        when(knowledgeService.getKnowledgeList(eq(asSet(56L)))).thenReturn(ImmutableList.of(new AiKnowledgeDO().setId(56L)
+                .setName("他人知识库").setStatus(CommonStatusEnum.DISABLE.getStatus()).setPublicStatus(false).setUserId(OTHER_USER_ID)));
+        when(mcpService.getMcpList(eq(asSet(78L)))).thenReturn(ImmutableList.of(new AiMcpDO().setId(78L).setName("他人私有")
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setPublicStatus(false).setUserId(OTHER_USER_ID)));
+        when(toolService.getToolList(eq(asSet(90L)))).thenReturn(ImmutableList.of(new AiToolDO().setId(90L).setName("公开停用")
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()).setPublicStatus(true).setUserId(OTHER_USER_ID)));
+        when(channelService.getChannelList(eq(asSet(21L, 22L)))).thenReturn(ImmutableList.of(
+                new AiChannelDO().setId(21L).setName("他人渠道").setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(OTHER_USER_ID),
+                new AiChannelDO().setId(22L).setName("自己停用").setStatus(CommonStatusEnum.DISABLE.getStatus()).setUserId(USER_ID)));
+        mockResourceMapRealMethods();
+
+        // 调用
+        AiWorkflowVersionRespVO version = new AiWorkflowVersionRespVO().setGraph(graph);
+        AiWorkflowVersionRespVO otherVersion = new AiWorkflowVersionRespVO().setGraph(
+                buildResourceGraph(buildResourceNode("agent_1", "agent", "{\"agentId\":34}")));
+        workflowService.fillWorkflowVersionResourceNames(Arrays.asList(version, otherVersion));
+        // 断言：名称不按资源状态、归属、供应商过滤，不存在的模型 15、Agent 36 省略
+        assertEquals(ImmutableMap.of(12L, "供应商停用", 13L, "模型停用", 14L, "启用模型"), version.getModels());
+        assertEquals(ImmutableMap.of(34L, "他人私有", 35L, "自己停用"), version.getAgents());
+        assertEquals(ImmutableMap.of(56L, "他人知识库"), version.getKnowledges());
+        assertEquals(ImmutableMap.of(78L, "他人私有"), version.getMcps());
+        assertEquals(ImmutableMap.of(90L, "公开停用"), version.getTools());
+        assertEquals(ImmutableMap.of(21L, "他人渠道", 22L, "自己停用"), version.getChannels());
+        // 断言：另一份图只引用 Agent 34，只填充它，不带上前一份图的其它名称
+        assertEquals(ImmutableMap.of(34L, "他人私有"), otherVersion.getAgents());
+        assertNull(otherVersion.getModels());
+        assertNull(otherVersion.getKnowledges());
+        assertNull(otherVersion.getMcps());
+        assertNull(otherVersion.getTools());
+        assertNull(otherVersion.getChannels());
+        // 断言：两份图引用的 Agent 合并后只查询一次
+        verify(agentService).getAgentList(eq(asSet(34L, 35L, 36L)));
+    }
+
+    @Test
+    public void testFillWorkflowResourceNames_draftAndVersionIsolated() {
+        // 准备参数：版本 1 的图与草稿相同、引用 Agent 34 和模型 12，版本 2、3 的图相同、引用 Agent 35 和模型 13
+        String draftGraph = buildResourceGraph(buildResourceNode("agent_1", "agent", "{\"agentId\":34}"),
+                buildResourceNode("llm_1", "llm", "{\"modelId\":12}"));
+        String versionGraph = buildResourceGraph(buildResourceNode("agent_1", "agent", "{\"agentId\":35}"),
+                buildResourceNode("llm_1", "llm", "{\"modelId\":13}"));
+        List<AiWorkflowVersionRespVO> versions = Arrays.asList(new AiWorkflowVersionRespVO().setGraph(draftGraph),
+                new AiWorkflowVersionRespVO().setGraph(versionGraph), new AiWorkflowVersionRespVO().setGraph(versionGraph));
+        // mock 方法
+        when(agentService.getAgentList(eq(asSet(34L, 35L)))).thenReturn(ImmutableList.of(
+                new AiAgentDO().setId(34L).setName("草稿 Agent").setStatus(CommonStatusEnum.ENABLE.getStatus())
+                        .setPublicStatus(false).setUserId(USER_ID),
+                new AiAgentDO().setId(35L).setName("版本 Agent").setStatus(CommonStatusEnum.ENABLE.getStatus())
+                        .setPublicStatus(false).setUserId(USER_ID)));
+        when(modelService.getModelList(eq(asSet(12L, 13L)))).thenReturn(ImmutableList.of(
+                buildModel(12L, "DeepSeek V3", CommonStatusEnum.ENABLE.getStatus(), 1L),
+                buildModel(13L, "通义千问", CommonStatusEnum.DISABLE.getStatus(), 1L)));
+        // mock 方法：只引用了 Agent、模型，它们的 Map 走真实的 default 实现
+        doCallRealMethod().when(agentService).getAgentMap(any());
+        doCallRealMethod().when(modelService).getModelMap(any());
+
+        // 调用
+        workflowService.fillWorkflowVersionResourceNames(versions);
+        // 断言：跨图只查询一次，每个版本只填充自己的图引用的，不串名
+        assertEquals(ImmutableMap.of(34L, "草稿 Agent"), versions.get(0).getAgents());
+        assertEquals(ImmutableMap.of(12L, "DeepSeek V3"), versions.get(0).getModels());
+        for (AiWorkflowVersionRespVO version : versions.subList(1, 3)) {
+            assertEquals(ImmutableMap.of(35L, "版本 Agent"), version.getAgents());
+            assertEquals(ImmutableMap.of(13L, "通义千问"), version.getModels());
+        }
+        verify(agentService).getAgentList(eq(asSet(34L, 35L)));
+        verify(modelService).getModelList(eq(asSet(12L, 13L)));
+    }
+
+    @Test
+    public void testFillWorkflowResourceNames_noReference() {
+        // 准备参数：空、非 JSON 对象、缺少或畸形的节点数组、没有引用资源的图
+        List<String> graphs = Arrays.asList(null, "", "{}", "abc", "[1]", "{\"nodes\":\"bad\"}",
+                "{\"nodes\":[1,\"x\",{\"id\":\"a\"},{\"id\":\"b\",\"type\":\"llm\",\"data\":\"bad\"}]}",
+                VUE_FLOW_GRAPH, VUE_FLOW_INCOMPLETE_GRAPH, NOT_VUE_FLOW_GRAPH);
+
+        // 调用
+        List<AiWorkflowVersionRespVO> versions = convertList(graphs, graph -> new AiWorkflowVersionRespVO().setGraph(graph));
+        workflowService.fillWorkflowVersionResourceNames(versions);
+        workflowService.fillWorkflowVersionResourceNames(Collections.emptyList());
+        // 断言：不填充资源名称，也不查询资源
+        versions.forEach(AiWorkflowServiceImplTest::assertNoResourceNames);
+        verifyNoInteractions(modelService, agentService, knowledgeService, mcpService, toolService, channelService);
+    }
+
+    @Test
+    public void testFillWorkflowResourceNames_ignoreUnrelatedConfig() {
+        // 准备参数：其它节点里的同名字段、节点里的其它资源字段、不是正整数的编号、未知类型的节点
+        String graph = buildResourceGraph(
+                buildResourceNode("template_1", "template", "{\"modelId\":12,\"template\":\"你好\"}"),
+                buildResourceNode("search_1", "search", "{\"modelId\":12,\"agentId\":34}"),
+                buildResourceNode("llm_1", "llm", "{\"modelId\":\"12\",\"toolId\":90,\"knowledgeId\":56}"),
+                buildResourceNode("agent_1", "agent", "{\"agentId\":-1,\"modelId\":12}"),
+                buildResourceNode("knowledge_1", "knowledge", "{\"knowledgeId\":1.5}"),
+                buildResourceNode("mcp_1", "mcp", "{\"mcpId\":0}"),
+                buildResourceNode("tool_1", "tool", "{\"toolId\":true}"),
+                buildResourceNode("channel_1", "channel", "{\"channelId\":null}"),
+                buildResourceNode("unknown_1", "unknown", "{\"mcpId\":78}"));
+
+        // 调用
+        AiWorkflowVersionRespVO version = new AiWorkflowVersionRespVO().setGraph(graph);
+        workflowService.fillWorkflowVersionResourceNames(Collections.singletonList(version));
+        // 断言：都不算资源引用，不查询资源
+        assertNoResourceNames(version);
+        verifyNoInteractions(modelService, agentService, knowledgeService, mcpService, toolService, channelService);
+    }
+
+    private static void assertNoResourceNames(AiWorkflowVersionRespVO version) {
+        assertNull(version.getModels());
+        assertNull(version.getAgents());
+        assertNull(version.getKnowledges());
+        assertNull(version.getMcps());
+        assertNull(version.getTools());
+        assertNull(version.getChannels());
+    }
+
+    /**
+     * 六类资源的 Map 走真实的 default 实现：基于已 mock 的列表方法组装，不直接模拟 Map 结果
+     */
+    private void mockResourceMapRealMethods() {
+        doCallRealMethod().when(modelService).getModelMap(any());
+        doCallRealMethod().when(agentService).getAgentMap(any());
+        doCallRealMethod().when(knowledgeService).getKnowledgeMap(any());
+        doCallRealMethod().when(mcpService).getMcpMap(any());
+        doCallRealMethod().when(toolService).getToolMap(any());
+        doCallRealMethod().when(channelService).getChannelMap(any());
+    }
+
+    private static String buildResourceGraph(String... nodes) {
+        return "{\"nodes\":[" + String.join(",", nodes) + "],\"edges\":[]}";
+    }
+
+    private static String buildResourceNode(String id, String type, String config) {
+        return "{\"id\":\"" + id + "\",\"type\":\"" + type + "\",\"data\":{\"config\":" + config + "}}";
+    }
+
+    private static AiModelDO buildModel(Long id, String name, Integer status, Long providerId) {
+        return new AiModelDO().setId(id).setName(name).setStatus(status).setProviderId(providerId);
     }
 
     private static AiWorkflowPublishReqVO buildPublishReqVO(Long id) {

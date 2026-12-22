@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai.controller.admin.creation.asr.vo;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.asr.AiAsrStatusEnum;
+import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -19,6 +20,7 @@ public class AiAsrPageReqVO extends PageParam {
     private Long userId;
 
     @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "TENCENT")
+    @InEnum(AiPlatformEnum.class)
     private String platform;
 
     @Schema(description = "识别状态，参见 AiAsrStatusEnum 枚举", example = "20")

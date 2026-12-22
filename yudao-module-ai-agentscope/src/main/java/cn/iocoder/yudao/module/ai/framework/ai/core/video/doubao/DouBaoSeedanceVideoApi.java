@@ -33,6 +33,7 @@ import java.util.Map;
  *
  * @see <a href="https://www.volcengine.com/docs/82379/1520757">创建视频生成任务</a>
  * @see <a href="https://www.volcengine.com/docs/82379/1521309">查询视频生成任务</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -364,7 +365,7 @@ public class DouBaoSeedanceVideoApi {
         String message = StrUtil.blankToDefault(AiVideoUtils.text(error, "message"), "返回格式不正确");
         boolean unknown = submit && (result.getStatus() >= 500 || error == null);
         String requestId = getRequestId(result);
-        log.warn("[DouBaoSeedance][{}失败，HTTP {}，code {}，requestId {}]", submit ? "提交" : "查询",
+        log.warn("[buildException][操作({}) 失败，HTTP({}) code({}) requestId({})]", submit ? "提交" : "查询",
                 result.getStatus(), code, requestId);
         return new AiVideoException(
                 StrUtil.format("豆包 Seedance 视频任务{}失败（HTTP {}，{}）：{}{}", submit ? "提交" : "查询", result.getStatus(),

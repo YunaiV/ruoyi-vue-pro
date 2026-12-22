@@ -3,8 +3,18 @@ package cn.iocoder.yudao.module.iot.service.rule.action.databridge;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotDataSinkDO;
-import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.*;
-import cn.iocoder.yudao.module.iot.service.rule.data.action.*;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotAbstractDataSinkConfig;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotDataSinkHttpConfig;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotDataSinkKafkaConfig;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotDataSinkRabbitMQConfig;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotDataSinkRedisConfig;
+import cn.iocoder.yudao.module.iot.dal.dataobject.rule.config.IotDataSinkRocketMQConfig;
+import cn.iocoder.yudao.module.iot.service.rule.data.action.IotDataRuleAction;
+import cn.iocoder.yudao.module.iot.service.rule.data.action.IotHttpDataSinkAction;
+import cn.iocoder.yudao.module.iot.service.rule.data.action.IotKafkaDataRuleAction;
+import cn.iocoder.yudao.module.iot.service.rule.data.action.IotRabbitMQDataRuleAction;
+import cn.iocoder.yudao.module.iot.service.rule.data.action.IotRedisRuleAction;
+import cn.iocoder.yudao.module.iot.service.rule.data.action.IotRocketMQDataRuleAction;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -25,7 +35,7 @@ import static org.mockito.Mockito.when;
  *
  * @author HUIHUI
  */
-@Disabled // 默认禁用，需要手动启用测试
+@Disabled("需要先补充测试设备消息，并本地启动 Kafka、RabbitMQ、Redis、RocketMQ，手动执行")
 @Slf4j
 public class IotDataBridgeExecuteTest extends BaseMockitoUnitTest {
 
@@ -144,10 +154,10 @@ public class IotDataBridgeExecuteTest extends BaseMockitoUnitTest {
      */
     private void executeAndVerifyCache(IotDataRuleAction action, IotAbstractDataSinkConfig config, String type)
             throws Exception {
-        log.info("[test{}DataBridge][第一次执行，应该会创建新的 producer]", type);
+        log.info("[executeAndVerifyCache][类型({}) 第一次执行，应该会创建新的 producer]", type);
         action.execute(message, new IotDataSinkDO().setType(action.getType()).setConfig(config));
 
-        log.info("[test{}DataBridge][第二次执行，应该会复用缓存的 producer]", type);
+        log.info("[executeAndVerifyCache][类型({}) 第二次执行，应该会复用缓存的 producer]", type);
         action.execute(message, new IotDataSinkDO().setType(action.getType()).setConfig(config));
     }
 

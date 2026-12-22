@@ -3,7 +3,11 @@ package cn.iocoder.yudao.module.oa.controller.admin.mail.vo.account;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.ToString;
@@ -30,7 +34,7 @@ public class OaMailAccountSaveReqVO {
     @Size(max = 255, message = "登录用户名长度不能超过 {max} 个字符")
     private String username;
 
-    @Schema(description = "密码或授权码，新增时必填，修改时留空表示不变", accessMode = Schema.AccessMode.WRITE_ONLY)
+    @Schema(description = "密码或授权码，新增时必填，修改时留空表示不变", example = "EXAMPLE_AUTH_CODE", accessMode = Schema.AccessMode.WRITE_ONLY)
     @ToString.Exclude
     @Size(max = 4096, message = "密码或授权码长度不能超过 {max} 个字符")
     private String password;
@@ -39,7 +43,7 @@ public class OaMailAccountSaveReqVO {
     @NotNull(message = "是否默认发件账号不能为空")
     private Boolean defaultStatus;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;

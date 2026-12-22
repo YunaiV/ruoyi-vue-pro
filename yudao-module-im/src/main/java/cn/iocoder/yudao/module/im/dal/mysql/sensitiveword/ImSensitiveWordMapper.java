@@ -29,8 +29,7 @@ public interface ImSensitiveWordMapper extends BaseMapperX<ImSensitiveWordDO> {
     }
 
     default List<ImSensitiveWordDO> selectListByStatus(Integer status) {
-        return selectList(new LambdaQueryWrapperX<ImSensitiveWordDO>()
-                .eq(ImSensitiveWordDO::getStatus, status));
+        return selectList(ImSensitiveWordDO::getStatus, status);
     }
 
     default ImSensitiveWordDO selectByWord(String word) {

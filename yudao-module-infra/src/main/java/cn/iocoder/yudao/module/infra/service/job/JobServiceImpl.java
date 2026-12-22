@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.infra.dal.dataobject.job.JobDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.job.JobMapper;
 import cn.iocoder.yudao.module.infra.enums.job.JobStatusEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.SchedulerException;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
@@ -102,7 +103,8 @@ public class JobServiceImpl implements JobService {
      *
      * @param handlerName 处理器名字
      */
-    private void validateJobHandlerExists(String handlerName) {
+    @VisibleForTesting
+    void validateJobHandlerExists(String handlerName) {
         try {
             Object handler = SpringUtil.getBean(handlerName);
             if (!(handler instanceof JobHandler)) {
@@ -202,7 +204,8 @@ public class JobServiceImpl implements JobService {
      * @param id 任务编号
      * @return 定时任务
      */
-    private JobDO validateJobExists(Long id) {
+    @VisibleForTesting
+    JobDO validateJobExists(Long id) {
         JobDO job = jobMapper.selectById(id);
         if (job == null) {
             throw exception(JOB_NOT_EXISTS);
@@ -215,7 +218,8 @@ public class JobServiceImpl implements JobService {
      *
      * @param cronExpression CRON 表达式
      */
-    private void validateCronExpression(String cronExpression) {
+    @VisibleForTesting
+    void validateCronExpression(String cronExpression) {
         if (!CronUtils.isValid(cronExpression)) {
             throw exception(JOB_CRON_EXPRESSION_VALID);
         }

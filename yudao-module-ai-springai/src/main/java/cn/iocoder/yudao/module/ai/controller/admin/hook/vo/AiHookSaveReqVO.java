@@ -24,7 +24,15 @@ public class AiHookSaveReqVO {
     @Size(max = 512, message = "说明长度不能超过 512 个字符")
     private String description;
 
-    @Schema(description = "Groovy 脚本：一个实现 AiAgentHook 的类", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Groovy 脚本：一个实现 AiAgentHook 的类", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "import cn.iocoder.yudao.module.ai.hook.AiAgentHook;\n"
+                    + "import cn.iocoder.yudao.module.ai.hook.AiHookContext;\n"
+                    + "public class DemoHook implements AiAgentHook {\n"
+                    + "    @Override\n"
+                    + "    public void beforeModel(AiHookContext context) {\n"
+                    + "        context.setSystemPrompt(context.getSystemPrompt() + \"|请用中文回答\");\n"
+                    + "    }\n"
+                    + "}\n")
     @NotBlank(message = "脚本代码不能为空")
     @Size(max = 20000, message = "脚本代码长度不能超过 20000 个字符")
     private String scriptCode;

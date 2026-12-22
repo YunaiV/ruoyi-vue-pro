@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.mes.service.qc.iqc.MesQcIqcLineService;
 import cn.iocoder.yudao.module.mes.service.qc.oqc.MesQcOqcLineService;
 import cn.iocoder.yudao.module.mes.service.qc.rqc.MesQcRqcLineService;
 import cn.iocoder.yudao.module.mes.service.qc.template.MesQcTemplateIndicatorService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -46,19 +47,14 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
     @Lazy // 延迟加载，避免循环依赖
     private MesProTaskIssueService taskIssueService;
     @Resource
-    @Lazy
     private MesQcTemplateIndicatorService templateIndicatorService;
     @Resource
-    @Lazy
     private MesQcIqcLineService iqcLineService;
     @Resource
-    @Lazy
     private MesQcOqcLineService oqcLineService;
     @Resource
-    @Lazy
     private MesQcIpqcLineService ipqcLineService;
     @Resource
-    @Lazy
     private MesQcRqcLineService rqcLineService;
 
     @Override
@@ -119,7 +115,8 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
     /**
      * 校验计量单位存在
      */
-    private void validateUnitMeasureExists(Long id) {
+    @VisibleForTesting
+    void validateUnitMeasureExists(Long id) {
         if (unitMeasureMapper.selectById(id) == null) {
             throw exception(MD_UNIT_MEASURE_NOT_EXISTS);
         }
@@ -128,7 +125,8 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
     /**
      * 校验计量单位编码唯一
      */
-    private void validateUnitMeasureCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateUnitMeasureCodeUnique(Long id, String code) {
         MesMdUnitMeasureDO unitMeasure = unitMeasureMapper.selectByCode(code);
         if (unitMeasure == null) {
             return;

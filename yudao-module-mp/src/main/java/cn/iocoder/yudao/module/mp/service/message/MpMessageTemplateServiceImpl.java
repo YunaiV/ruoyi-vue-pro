@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.mp.framework.mp.core.MpServiceFactory;
 import cn.iocoder.yudao.module.mp.service.account.MpAccountService;
 import cn.iocoder.yudao.module.mp.service.user.MpUserService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.error.WxErrorException;
 import me.chanjar.weixin.mp.bean.template.WxMpTemplate;
@@ -77,7 +78,8 @@ public class MpMessageTemplateServiceImpl implements MpMessageTemplateService {
      * @param id 编号
      * @return 模版消息
      */
-    private MpMessageTemplateDO validateMessageTemplateExists(Long id) {
+    @VisibleForTesting
+    MpMessageTemplateDO validateMessageTemplateExists(Long id) {
         MpMessageTemplateDO template = mpMessageTemplateMapper.selectById(id);
         if (template == null) {
             throw exception(MESSAGE_TEMPLATE_NOT_EXISTS);

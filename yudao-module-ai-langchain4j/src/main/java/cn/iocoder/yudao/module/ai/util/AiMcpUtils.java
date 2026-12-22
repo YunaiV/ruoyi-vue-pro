@@ -264,7 +264,7 @@ public class AiMcpUtils {
             throw exception(MCP_URL_NOT_ALLOWED, "地址格式不正确");
         }
         String scheme = uri.getScheme();
-        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+        if (!StrUtil.equalsIgnoreCase("http", scheme) && !StrUtil.equalsIgnoreCase("https", scheme)) {
             throw exception(MCP_URL_NOT_ALLOWED, "只支持 http / https");
         }
         if (StrUtil.isBlank(uri.getHost())) {

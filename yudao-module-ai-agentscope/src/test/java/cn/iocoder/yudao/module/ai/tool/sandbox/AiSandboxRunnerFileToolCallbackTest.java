@@ -52,8 +52,10 @@ public class AiSandboxRunnerFileToolCallbackTest {
 
         // 调用：相对路径按会话目录解析，cat -n 格式，按 offset、limit 截取
         String result = call("Read", ImmutableMap.of("file_path", "a.txt", "offset", 2, "limit", 1));
+        // 断言
         assertTrue(result.startsWith("     2\tsecond\n"), result);
         assertTrue(result.contains("已显示第 2-2 行"), result);
+
         // 调用：技能快照可读
         assertTrue(call("Read", ImmutableMap.of("file_path", skillDir.resolve("demo/SKILL.md").toString())).contains("技能说明"));
         // 调用：会话目录之外、不存在的文件、目录
@@ -63,7 +65,9 @@ public class AiSandboxRunnerFileToolCallbackTest {
         assertTrue(call("Read", ImmutableMap.of("file_path", ".")).startsWith("Error: 文件不存在，或不是普通文件"));
         // 调用：二进制文件不读取
         Files.write(sessionDir.resolve("b.bin"), new byte[]{'a', 0, 'b'});
+        // 断言
         assertTrue(call("Read", ImmutableMap.of("file_path", "b.bin")).contains("不是 UTF-8 文本"));
+
         // 调用：参数不合法
         assertEquals("Error: 参数格式不正确", tools.get("Read").call("not-json"));
         assertTrue(call("Read", ImmutableMap.of("file_path", "a\nb")).startsWith("Error: 路径(a\nb)不合法"));
@@ -73,12 +77,16 @@ public class AiSandboxRunnerFileToolCallbackTest {
     public void testWrite() throws Exception {
         // 调用：不存在时创建（含上级目录）
         String result = call("Write", ImmutableMap.of("file_path", "out/sub/a.txt", "content", "中文"));
+        // 断言
         assertTrue(result.startsWith("已写入 "), result);
         assertEquals("中文", new String(Files.readAllBytes(sessionDir.resolve("out/sub/a.txt")), StandardCharsets.UTF_8));
+
         // 调用：已存在时整体覆盖，不留下临时文件
         call("Write", ImmutableMap.of("file_path", "out/sub/a.txt", "content", "v2"));
+        // 断言
         assertEquals("v2", new String(Files.readAllBytes(sessionDir.resolve("out/sub/a.txt")), StandardCharsets.UTF_8));
         assertEquals(1, sessionDir.resolve("out/sub").toFile().list().length);
+
         // 调用：技能快照只读、会话目录之外、会话目录本身、目录
         assertTrue(call("Write", ImmutableMap.of("file_path", skillDir.resolve("demo/x.txt").toString(), "content", "x"))
                 .startsWith("Error: 只能写入本会话工作目录"));
@@ -114,17 +122,20 @@ public class AiSandboxRunnerFileToolCallbackTest {
     public void testEdit() throws Exception {
         Path file = Files.write(sessionDir.resolve("c.txt"), "a=1\nb=1\n".getBytes(StandardCharsets.UTF_8));
 
-        // 调用：多处匹配时要求 replace_all
+        // 调用，并断言：多处匹配时要求 replace_all
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "=1", "new_string", "=2")).contains("出现 2 次"));
         assertEquals("a=1\nb=1\n", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-        // 调用：唯一匹配时替换并写回
+
+        // 调用，并断言：唯一匹配时替换并写回
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "b=1", "new_string", "b=2")).contains("替换 1 处"));
         assertEquals("a=1\nb=2\n", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-        // 调用：replace_all 替换全部
+
+        // 调用，并断言：replace_all 替换全部
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "=", "new_string", ":", "replace_all", true))
                 .contains("替换 2 处"));
         assertEquals("a:1\nb:2\n", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-        // 调用：找不到原文、参数不合法、文件不存在
+
+        // 调用，并断言：找不到原文、参数不合法、文件不存在
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "none", "new_string", "x")).contains("找不到 old_string"));
         assertEquals("Error: new_string 必须与 old_string 不同",
                 call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "a", "new_string", "a")));

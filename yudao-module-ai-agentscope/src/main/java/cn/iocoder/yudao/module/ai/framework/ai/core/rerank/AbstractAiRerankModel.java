@@ -90,13 +90,13 @@ public abstract class AbstractAiRerankModel implements AiRerankModel {
             // 2. 解析结果
             return new AiRerankResponse(parseResults(StrUtil.utf8Str(response.bodyBytes()), documents));
         } catch (AiRerankException ex) {
-            log.warn("[call][重排模型({}) 调用失败: {}]", model, ex.getMessage());
+            log.warn("[call][重排模型({}) 调用失败({})]", model, ex.getMessage());
             throw ex;
         } catch (IORuntimeException | HttpException ex) { // hutool 把连接失败、超时包装成这两类运行时异常
-            log.warn("[call][重排模型({}) 调用失败: {}]", model, ex.getClass().getSimpleName());
+            log.warn("[call][重排模型({}) 调用失败，异常类型({})]", model, ex.getClass().getSimpleName());
             throw new AiRerankException("重排服务不可达或超时");
         } catch (RuntimeException ex) { // 地址不合法、响应无法解析等
-            log.warn("[call][重排模型({}) 重排失败: {}]", model, ex.getMessage());
+            log.warn("[call][重排模型({}) 重排失败({})]", model, ex.getMessage());
             throw new AiRerankException("重排失败");
         }
     }

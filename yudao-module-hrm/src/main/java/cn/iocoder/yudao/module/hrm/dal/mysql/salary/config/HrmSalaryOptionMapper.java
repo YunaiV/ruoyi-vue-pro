@@ -10,6 +10,11 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/**
+ * HRM 工资表薪资项 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalaryOptionMapper extends BaseMapperX<HrmSalaryOptionDO> {
 

@@ -28,10 +28,15 @@ public class AjDocumentDesignRespVO {
     @Schema(description = "数据集编码", example = "[\"set_a\", \"set_b\"]")
     private List<String> setCodes;
 
-    @Schema(description = "数据集查询参数 JSON；预览时是本次实际使用的参数")
+    @Schema(description = "数据集查询参数 JSON；预览时是本次实际使用的参数", example = "{\"set_a\":{\"year\":\"2024\"}}")
     private String setParam;
 
-    @Schema(description = "设计内容：报表类型对应的 Univer 快照的 JSON 串；设计详情原样返回保存的内容，预览返回填好数据的快照")
+    @Schema(description = "设计内容：报表类型对应的 Univer 快照的 JSON 串；设计详情原样返回保存的内容，预览返回填好数据的快照",
+            example = "{\"id\":\"w\",\"sheetOrder\":[\"a\"],\"styles\":{},"
+                    + "\"custom\":{\"ajFormat\":{\"type\":\"univer\",\"version\":1}},"
+                    + "\"sheets\":{\"a\":{\"id\":\"a\",\"name\":\"A\","
+                    + "\"cellData\":{\"0\":{\"0\":{\"v\":\"x\",\"t\":1},"
+                    + "\"1\":{\"v\":\"y\",\"t\":1,\"s\":{\"vt\":2}}}}}}}")
     private String content;
 
     @Schema(description = "版本号，保存设计时带回", example = "0")

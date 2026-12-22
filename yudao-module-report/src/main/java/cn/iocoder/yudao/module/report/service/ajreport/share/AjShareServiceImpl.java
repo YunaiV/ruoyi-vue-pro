@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -169,7 +170,8 @@ public class AjShareServiceImpl implements AjShareService {
      *
      * @param report 报表，类型取自报表目录
      */
-    private void validateSharePermission(AjReportDO report) {
+    @VisibleForTesting
+    void validateSharePermission(AjReportDO report) {
         // 按功能域校验分享权限：大屏域、打印域、文档域各认自己的；全部类型都可以分享
         String permission = AjReportTypeEnum.SCREEN_TYPES.contains(report.getType()) ? AJ_DASHBOARD_SHARE
                 : AjReportTypeEnum.PRINT_TYPES.contains(report.getType()) ? AJ_PRINT_SHARE : AJ_DOCUMENT_SHARE;
@@ -286,7 +288,8 @@ public class AjShareServiceImpl implements AjShareService {
      * @param id 分享编号，为空时按不存在处理
      * @return 分享
      */
-    private AjShareDO validateShareExists(Long id) {
+    @VisibleForTesting
+    AjShareDO validateShareExists(Long id) {
         AjShareDO share = id == null ? null : shareMapper.selectById(id);
         if (share == null) {
             throw exception(AJ_SHARE_NOT_EXISTS);

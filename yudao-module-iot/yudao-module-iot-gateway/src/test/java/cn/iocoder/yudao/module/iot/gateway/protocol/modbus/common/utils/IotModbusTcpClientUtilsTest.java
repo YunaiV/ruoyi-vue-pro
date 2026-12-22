@@ -121,7 +121,7 @@ public class IotModbusTcpClientUtilsTest {
                 IotModbusTcpClientUtils.toRawFailure(new ConnectException("Connection refused")).getCode());
     }
 
-    // ========== 标准读写：保持原逻辑，超时不关闭共享连接 ==========
+    // 标准读写：保持原逻辑，超时不关闭共享连接
 
     @Test
     public void testExecuteBlocking_standardTimeoutKeepSharedConnection() throws Exception {
@@ -135,7 +135,6 @@ public class IotModbusTcpClientUtilsTest {
         }));
         // 调用：之后从站 2 的标准读取
         Future<int[]> next = await(IotModbusTcpClientUtils.read(connection, SLAVE_ID + 1, 3, 0x10, 2));
-
         // 断言：超时照常失败，但不关闭、不重连共享的物理连接；从站 2 的读取照常完成
         assertTrue(timeout.failed());
         assertTrue(IotModbusTcpClientUtils.isTransportFailure(timeout.cause()));
@@ -152,7 +151,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<int[]> result = await(IotModbusTcpClientUtils.read(connection, SLAVE_ID, 3, 0x10, 2));
-
         // 断言：排队中的标准任务不再执行，直接 115，不会重新连上被关闭的连接
         assertTrue(result.failed());
         assertInstanceOf(ServiceException.class, result.cause());
@@ -161,8 +159,6 @@ public class IotModbusTcpClientUtilsTest {
         verify(tcpConnection, never()).connect();
     }
 
-    // ========== executeRaw：传输失败 ==========
-
     @Test
     public void testExecuteRaw_timeoutCloseInOrderedTask() throws Exception {
         // mock 方法：读响应超时（j2mod 的 ModbusTCPTransport 把 SocketTimeoutException 转为 ModbusIOException）
@@ -170,15 +166,12 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<byte[]> result = executeRaw();
-
         // 断言：只尝试 1 次；透传的守卫在本有序任务内关闭连接（迟到的响应不会被下一个事务读到），转换为 110
         assertTrue(result.failed());
         assertEquals(MODBUS_TIMEOUT.getCode(), IotModbusTcpClientUtils.toRawFailure(result.cause()).getCode());
         verify(transport, times(1)).writeRequest(any(ModbusRequest.class));
         verify(tcpConnection, times(1)).close();
     }
-
-    // ========== executeRaw：正常响应 ==========
 
     @Test
     public void testExecuteRaw_normalUseSavedIdentity() throws Exception {
@@ -187,7 +180,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<byte[]> result = executeRaw();
-
         // 断言：用 execute 之前保存的身份核对通过；j2mod 已在 execute 之后把请求的事务号自增
         assertTrue(result.succeeded());
         assertArrayEquals(HexUtil.decodeHex("030400FA0258"), result.result());
@@ -204,7 +196,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<byte[]> result = executeRaw();
-
         // 断言：114，并在本有序任务内关闭连接
         assertFailedWith(result, MODBUS_RESPONSE_INVALID.getCode());
         verify(tcpConnection, times(1)).close();
@@ -217,7 +208,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<byte[]> result = executeRaw();
-
         // 断言：传输失败，守卫在本有序任务内关闭连接；不重发
         assertTrue(result.failed());
         assertFalse(result.cause() instanceof ServiceException);
@@ -232,13 +222,10 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<byte[]> result = executeRaw();
-
         // 断言
         assertFailedWith(result, MODBUS_RESPONSE_INVALID.getCode());
         verify(tcpConnection, times(1)).close();
     }
-
-    // ========== executeRaw：异常响应 ==========
 
     @Test
     public void testExecuteRaw_exceptionCorrelated() throws Exception {
@@ -247,7 +234,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<byte[]> result = executeRaw();
-
         // 断言：取 transaction.getResponse() 的真实异常响应，还原为 83 02，作为成功结果；链路正常不关闭
         assertTrue(result.succeeded());
         assertArrayEquals(HexUtil.decodeHex("8302"), result.result());
@@ -261,7 +247,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<byte[]> result = executeRaw();
-
         // 断言：不按当前功能码 + 异常码拼出归属：114，并关闭连接
         assertFailedWith(result, MODBUS_RESPONSE_INVALID.getCode());
         verify(tcpConnection, times(1)).close();
@@ -279,12 +264,12 @@ public class IotModbusTcpClientUtilsTest {
         // mock 方法：功能码不对（FC03 的请求收到 84 02）
         mockResponse(0, SLAVE_ID, "8402");
 
-        // 调用 + 断言
+        // 调用，并断言
         assertFailedWith(executeRaw(), MODBUS_RESPONSE_INVALID.getCode());
         verify(tcpConnection, times(2)).close();
     }
 
-    // ========== writeBit：寄存器位写入（读-改-写） ==========
+    // writeBit：寄存器位写入（读-改-写）
 
     @Test
     public void testWriteBit_readModifyWrite() throws Exception {
@@ -293,7 +278,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用：置第 10 位
         Future<Boolean> result = await(IotModbusTcpClientUtils.writeBit(connection, SLAVE_ID, randomBitPoint(10), true));
-
         // 断言：先 FC03 读 1 个寄存器，再 FC06 写回只改了第 10 位的值
         assertTrue(result.succeeded());
         ArgumentCaptor<ModbusRequest> captor = ArgumentCaptor.forClass(ModbusRequest.class);
@@ -315,7 +299,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<Boolean> result = await(IotModbusTcpClientUtils.writeBit(connection, SLAVE_ID, randomBitPoint(10), true));
-
         // 断言：失败直接返回调用方；FC06 只写出 1 次，不用旧的读取结果重发
         assertTrue(result.failed());
         assertTrue(IotModbusTcpClientUtils.isTimeoutFailure(result.cause()));
@@ -334,7 +317,6 @@ public class IotModbusTcpClientUtilsTest {
 
         // 调用
         Future<Boolean> result = await(IotModbusTcpClientUtils.writeBit(connection, SLAVE_ID, randomBitPoint(10), true));
-
         // 断言：读取失败不写回；设备异常响应说明链路正常，不关闭连接
         assertTrue(result.failed());
         verify(transport, times(1)).writeRequest(any(ReadMultipleRegistersRequest.class));
@@ -404,8 +386,6 @@ public class IotModbusTcpClientUtilsTest {
             }
         }
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * mock 传输层的读响应：事务号 = 写出的事务号 + transactionIdOffset

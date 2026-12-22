@@ -23,7 +23,13 @@ public enum HrmEmployeeImportDuplicateStrategyEnum implements ArrayValuable<Inte
     public static final Integer[] ARRAYS = Arrays.stream(values())
             .map(HrmEmployeeImportDuplicateStrategyEnum::getStrategy).toArray(Integer[]::new);
 
+    /**
+     * 策略
+     */
     private final Integer strategy;
+    /**
+     * 名字
+     */
     private final String name;
 
     @Override

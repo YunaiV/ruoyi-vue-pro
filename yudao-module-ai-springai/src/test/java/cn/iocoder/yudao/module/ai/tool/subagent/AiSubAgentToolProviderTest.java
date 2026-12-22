@@ -200,8 +200,6 @@ public class AiSubAgentToolProviderTest {
         verifyNoInteractions(sessionService);
     }
 
-    // ========== 工具方法 ==========
-
     private AiToolContext mockCandidate() {
         AiAgentDO parent = buildParentAgent(2L);
         when(agentService.getAgentMap(parent.getSubAgentIds())).thenReturn(ImmutableMap.of(2L, buildAgent(2L, "调研")));

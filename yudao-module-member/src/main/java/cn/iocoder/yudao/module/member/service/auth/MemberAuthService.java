@@ -1,6 +1,13 @@
 package cn.iocoder.yudao.module.member.service.auth;
 
-import cn.iocoder.yudao.module.member.controller.app.auth.vo.*;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginRespVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthRegisterReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSmsLoginReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSmsSendReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSmsValidateReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSocialLoginReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthWeixinMiniAppLoginReqVO;
 
 import jakarta.validation.Valid;
 

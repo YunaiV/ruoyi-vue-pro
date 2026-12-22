@@ -14,7 +14,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -73,7 +80,7 @@ public class WmsItemCategoryController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询商品分类精简列表", description = "主要用于前端下拉")
     @PreAuthorize("@ss.hasPermission('wms:item-category:query')")
-    public CommonResult<List<WmsItemCategoryRespVO>> getItemCategorySimpleList() {
+    public CommonResult<List<WmsItemCategoryRespVO>> getSimpleItemCategoryList() {
         List<WmsItemCategoryDO> list = categoryService.getItemCategoryList(new WmsItemCategoryListReqVO());
         return success(BeanUtils.toBean(list, WmsItemCategoryRespVO.class));
     }

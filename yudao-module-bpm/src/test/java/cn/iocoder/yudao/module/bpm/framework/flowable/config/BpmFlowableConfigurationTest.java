@@ -51,7 +51,6 @@ public class BpmFlowableConfigurationTest extends BaseMockitoUnitTest {
 
         // 调用
         configure(configuration);
-
         // 断言：按 PostgreSQL 处理，并关闭连接
         assertEquals(AbstractEngineConfiguration.DATABASE_TYPE_POSTGRES, configuration.getDatabaseType());
         verify(connection).close();
@@ -66,7 +65,6 @@ public class BpmFlowableConfigurationTest extends BaseMockitoUnitTest {
 
         // 调用
         configure(configuration);
-
         // 断言：按 PostgreSQL 处理，并关闭连接
         assertEquals(AbstractEngineConfiguration.DATABASE_TYPE_POSTGRES, configuration.getDatabaseType());
         verify(connection).close();
@@ -81,7 +79,6 @@ public class BpmFlowableConfigurationTest extends BaseMockitoUnitTest {
 
         // 调用
         configure(configuration);
-
         // 断言：按 Oracle 处理，并关闭连接
         assertEquals(AbstractEngineConfiguration.DATABASE_TYPE_ORACLE, configuration.getDatabaseType());
         verify(connection).close();
@@ -96,7 +93,6 @@ public class BpmFlowableConfigurationTest extends BaseMockitoUnitTest {
 
         // 调用
         configure(configuration);
-
         // 断言：不处理，仍由 Flowable 自动识别
         assertNull(configuration.getDatabaseType());
         verify(connection).close();
@@ -109,7 +105,6 @@ public class BpmFlowableConfigurationTest extends BaseMockitoUnitTest {
 
         // 调用
         configure(configuration);
-
         // 断言：不覆盖，且不获取连接
         assertEquals(AbstractEngineConfiguration.DATABASE_TYPE_MYSQL, configuration.getDatabaseType());
         verify(dataSource, never()).getConnection();
@@ -124,7 +119,6 @@ public class BpmFlowableConfigurationTest extends BaseMockitoUnitTest {
 
         // 调用
         configure(configuration);
-
         // 断言：不处理，由 Flowable 自动识别时报错
         assertNull(configuration.getDatabaseType());
     }

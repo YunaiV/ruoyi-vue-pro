@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.pms.dal.dataobject.pm.workitem.PmsWorkItemComment
 import cn.iocoder.yudao.module.pms.dal.dataobject.pm.workitem.PmsWorkItemDO;
 import cn.iocoder.yudao.module.pms.dal.mysql.pm.workitem.PmsWorkItemCommentMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -118,7 +119,8 @@ public class PmsWorkItemCommentServiceImpl implements PmsWorkItemCommentService 
      * @param id 评论编号
      * @return 工作项评论
      */
-    private PmsWorkItemCommentDO validateCommentExists(Long id) {
+    @VisibleForTesting
+    PmsWorkItemCommentDO validateCommentExists(Long id) {
         PmsWorkItemCommentDO comment = commentMapper.selectById(id);
         if (comment == null) {
             throw exception(WORK_ITEM_COMMENT_NOT_EXISTS);
@@ -132,7 +134,8 @@ public class PmsWorkItemCommentServiceImpl implements PmsWorkItemCommentService 
      * @param comment 工作项评论
      * @param userId 后台用户编号
      */
-    private void validateCommentOwner(PmsWorkItemCommentDO comment, Long userId) {
+    @VisibleForTesting
+    void validateCommentOwner(PmsWorkItemCommentDO comment, Long userId) {
         if (ObjUtil.notEqual(userId, comment.getUserId())) {
             throw exception(WORK_ITEM_COMMENT_ACCESS_DENIED);
         }

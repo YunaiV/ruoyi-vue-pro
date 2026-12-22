@@ -9,6 +9,9 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * AI 知识库-基础信息 Service 接口
@@ -89,6 +92,16 @@ public interface AiKnowledgeService {
      * @return 知识库列表
      */
     List<AiKnowledgeDO> getKnowledgeList(Collection<Long> ids);
+
+    /**
+     * 获得知识库 Map
+     *
+     * @param ids 编号集合
+     * @return 知识库 Map，key 为编号
+     */
+    default Map<Long, AiKnowledgeDO> getKnowledgeMap(Collection<Long> ids) {
+        return convertMap(getKnowledgeList(ids), AiKnowledgeDO::getId);
+    }
 
     /**
      * 校验知识库可读：管理员可读全部；否则需属于当前用户或已公开

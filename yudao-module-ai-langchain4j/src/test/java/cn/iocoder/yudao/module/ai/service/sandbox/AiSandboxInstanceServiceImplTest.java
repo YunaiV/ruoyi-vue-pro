@@ -18,7 +18,7 @@ import cn.iocoder.yudao.module.ai.enums.sandbox.AiSandboxInstanceStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
-import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceBO;
+import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxWorkspaceRespBO;
 import cn.iocoder.yudao.module.ai.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillFileService;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillService;
@@ -120,15 +120,13 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.clear();
     }
 
-    // ========== 工作目录 ==========
-
     @Test
     public void testGetSessionWorkspace_createWithoutContainer() {
         AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), false);
         AiSessionDO session = insertSession();
 
         // 调用：会话还没有使用过沙箱，上传前创建工作目录
-        AiSandboxWorkspaceBO workspaceBO = sandboxInstanceService.getSessionWorkspace(session, buildAgent(config), true);
+        AiSandboxWorkspaceRespBO workspaceBO = sandboxInstanceService.getSessionWorkspace(session, buildAgent(config), true);
         // 断言：只分配实例、创建目录，实例保持「初始化」，不启动容器
         AiSessionDO dbSession = sessionMapper.selectById(session.getId());
         AiSandboxInstanceDO instance = sandboxInstanceMapper.selectById(dbSession.getSandboxInstanceId());
@@ -159,7 +157,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         insertMessage(session1.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
 
         // 调用：会话 2 上传，复用同一共享实例
-        AiSandboxWorkspaceBO workspaceBO = sandboxInstanceService.getSessionWorkspace(session2, buildAgent(config), true);
+        AiSandboxWorkspaceRespBO workspaceBO = sandboxInstanceService.getSessionWorkspace(session2, buildAgent(config), true);
         // 断言：只补建会话 2 的子目录，不接管、不删除、不创建容器
         Long instanceId = sessionMapper.selectById(session2.getId()).getSandboxInstanceId();
         assertEquals(session1.getSandboxInstanceId(), instanceId);
@@ -182,16 +180,16 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：按会话的实际用户校验配置
         assertSandboxUnavailable(() -> sandboxInstanceService.getSessionWorkspace(session, buildAgent(otherUserConfig), true));
+
         // 调用，并断言异常：配置已停用
         ServiceException ex = assertSandboxUnavailable(
                 () -> sandboxInstanceService.getSessionWorkspace(session, buildAgent(disabledConfig), true));
+        // 断言
         assertEquals("沙箱不可用：沙箱配置已停用", ex.getMessage());
         // 断言：不分配实例
         assertTrue(sandboxInstanceMapper.selectList().isEmpty());
         assertNull(sessionMapper.selectById(session.getId()).getSandboxInstanceId());
     }
-
-    // ========== 已删除会话的目录清理 ==========
 
     @Test
     public void testClean_sharedWorkspaceMissing() throws Exception {
@@ -213,8 +211,6 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         assertTrue(sessionMapper.selectListByDeletedAndSandboxInstanceIdNotNull().isEmpty());
     }
 
-    // ========== 远程 Runner ==========
-
     @Test
     public void testEnsure_runnerRemote() {
         ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
@@ -233,7 +229,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         assertEquals("10.0.0.2", runtime.getRemoteConfig().getHost());
         assertFalse(runtime.toString().contains("secret-pwd"), runtime.toString());
         // 断言：文件面板与上传使用同一个本机会话目录
-        AiSandboxWorkspaceBO workspaceBO = sandboxInstanceService.getSessionWorkspace(sessionMapper.selectById(session.getId()),
+        AiSandboxWorkspaceRespBO workspaceBO = sandboxInstanceService.getSessionWorkspace(sessionMapper.selectById(session.getId()),
                 buildAgent(config), false);
         assertEquals(runtime.getSessionWorkspacePath(), workspaceBO.getSessionWorkspacePath());
         assertEquals(runtime.getSessionWorkspacePath().toString(), workspaceBO.getWorkingDirectory());
@@ -247,8 +243,9 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         AiSandboxConfigDO config = insertRunnerConfig(AiSandboxBackendTypeEnum.RUNNER_REMOTE.getType(), null);
         AiSessionDO session = insertSession();
 
-        // 调用：缺少连接配置时不可用，不分配实例，也不改走本机或 Docker
+        // 调用，并断言异常：缺少连接配置时不可用，不分配实例，也不改走本机或 Docker
         assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(session, buildAgent(config)));
+        // 断言
         assertTrue(sandboxInstanceMapper.selectList().isEmpty());
         verifyNoInteractions(dockerClient);
     }
@@ -279,13 +276,11 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         sandboxConfigMapper.deleteById(config.getId());
         insertDeletedSession(instance.getId());
 
-        // 调用：配置已删除，无法确认是 Runner，仍按标签核对残留容器后置为「已回收」
+        // 调用，并断言：配置已删除，无法确认是 Runner，仍按标签核对残留容器后置为「已回收」
         assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaceList());
         verify(dockerClient).listContainerIds(TENANT_ID, instance.getId(), Paths.get(instance.getWorkspacePath()));
         assertEquals(AiSandboxInstanceStatusEnum.RECYCLED.getStatus(), sandboxInstanceMapper.selectById(instance.getId()).getStatus());
     }
-
-    // ========== 辅助方法 ==========
 
     private AiSandboxConfigDO insertRunnerConfig(Integer backendType, AiSandboxConfigDO.BackendConfig backendConfig) {
         AiSandboxConfigDO config = new AiSandboxConfigDO().setName("runner-" + System.nanoTime()).setReuseEnabled(true)

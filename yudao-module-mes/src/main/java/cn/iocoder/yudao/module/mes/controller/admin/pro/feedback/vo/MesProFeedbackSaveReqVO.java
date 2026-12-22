@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.pro.feedback.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesProFeedbackTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -20,6 +22,7 @@ public class MesProFeedbackSaveReqVO {
 
     @Schema(description = "报工类型，参见 MesProFeedbackTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "报工类型不能为空")
+    @InEnum(MesProFeedbackTypeEnum.class)
     private Integer type;
 
     @Schema(description = "工作站编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

@@ -18,13 +18,15 @@ public class AjPrintRespVO {
     @Schema(description = "模板名称", example = "发货单")
     private String name;
 
-    @Schema(description = "模板内容 JSON；分页列表不返回")
+    @Schema(description = "模板内容 JSON；分页列表不返回",
+            example = "{\"paper\":{\"width\":210,\"height\":297},"
+                    + "\"template\":{\"panels\":[{\"printElements\":[{\"printElementType\":{\"type\":\"text\"},\"options\":{\"field\":\"order.orderNo\"}}]}]}}")
     private String content;
 
     @Schema(description = "关联的数据集编码；为空时数据只由调用方传入", example = "order_list")
     private String setCode;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "你猜")
     private String remark;
 
     @Schema(description = "版本号", example = "0")

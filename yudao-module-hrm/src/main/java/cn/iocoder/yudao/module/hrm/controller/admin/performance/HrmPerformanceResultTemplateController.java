@@ -85,7 +85,7 @@ public class HrmPerformanceResultTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得绩效结果模板")
+    @Operation(summary = "查询绩效结果模板")
     @Parameter(name = "id", description = "模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:performance:result-template:query')")
     public CommonResult<HrmPerformanceResultTemplateRespVO> getPerformanceResultTemplate(
@@ -115,14 +115,14 @@ public class HrmPerformanceResultTemplateController {
     @Operation(summary = "获得绩效结果模板精简列表")
     @Parameter(name = "status", description = "状态", example = "0")
     @PreAuthorize("@ss.hasPermission('hrm:performance:result-template:query')")
-    public CommonResult<List<HrmPerformanceResultTemplateRespVO>> getPerformanceResultTemplateSimpleList(
+    public CommonResult<List<HrmPerformanceResultTemplateRespVO>> getSimplePerformanceResultTemplateList(
             @RequestParam(value = "status", required = false) Integer status) {
         List<HrmPerformanceResultTemplateDO> templates =
                 resultTemplateService.getPerformanceResultTemplateList(status);
         return success(BeanUtils.toBean(templates, HrmPerformanceResultTemplateRespVO.class));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmPerformanceResultTemplateRespVO buildResultTemplateRespVO(
             HrmPerformanceResultTemplateDO template) {

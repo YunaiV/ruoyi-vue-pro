@@ -112,7 +112,7 @@ public class HrmRecruitPostController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得招聘职位精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:recruit:post:query')")
-    public CommonResult<List<HrmRecruitPostRespVO>> getRecruitPostSimpleList() {
+    public CommonResult<List<HrmRecruitPostRespVO>> getSimpleRecruitPostList() {
         return success(convertList(recruitPostService.getRecruitPostSimpleList(), post ->
                 new HrmRecruitPostRespVO().setId(post.getId()).setPostName(post.getPostName())
                         .setStatus(post.getStatus())));
@@ -129,7 +129,7 @@ public class HrmRecruitPostController {
                         countMap.getOrDefault(status.getStatus(), 0L))));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmRecruitPostRespVO buildRecruitPostRespVO(HrmRecruitPostDO recruitPost) {
         if (recruitPost == null) {

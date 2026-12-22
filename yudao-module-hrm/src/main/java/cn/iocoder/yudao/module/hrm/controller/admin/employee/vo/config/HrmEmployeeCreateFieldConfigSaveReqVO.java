@@ -16,7 +16,7 @@ import java.util.List;
 @Data
 public class HrmEmployeeCreateFieldConfigSaveReqVO {
 
-    @Schema(description = "入职状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "入职状态，参见 HrmEmployeeEntryStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "入职状态不能为空")
     @InEnum(value = HrmEmployeeEntryStatusEnum.class, message = "入职状态必须是 {value}")
     @Range(min = 1, max = 2, message = "入职状态必须是 1 或 2")

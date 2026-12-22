@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.hrm.enums.salary.config.HrmSalaryOptionCodeEnum;
 import cn.iocoder.yudao.module.hrm.enums.salary.slip.HrmSalarySlipTemplateCategoryEnum;
 import cn.iocoder.yudao.module.hrm.enums.salary.slip.HrmSalarySlipTemplateOptionTypeEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -51,6 +52,7 @@ public class HrmSalarySlipTemplateServiceImpl implements HrmSalarySlipTemplateSe
 
     @Resource
     private HrmSalarySlipTemplateMapper salarySlipTemplateMapper;
+
     @Resource
     private HrmSalaryOptionService salaryOptionService;
 
@@ -262,7 +264,8 @@ public class HrmSalarySlipTemplateServiceImpl implements HrmSalarySlipTemplateSe
 
     // ==================== 校验 ====================
 
-    private HrmSalarySlipTemplateDO validateSalarySlipTemplateExists(Long id) {
+    @VisibleForTesting
+    HrmSalarySlipTemplateDO validateSalarySlipTemplateExists(Long id) {
         HrmSalarySlipTemplateDO template = getSalarySlipTemplateByIdIncludingGlobalDefault(id);
         if (template == null) {
             throw exception(SALARY_SLIP_TEMPLATE_NOT_EXISTS);

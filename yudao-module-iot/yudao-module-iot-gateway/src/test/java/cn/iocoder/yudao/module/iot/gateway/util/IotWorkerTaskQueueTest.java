@@ -91,7 +91,6 @@ public class IotWorkerTaskQueueTest {
             return list;
         });
         assertTrue(done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-
         // 断言：按提交顺序逐个执行（同一时刻只有一个在执行）、逐个完成，结果回到 context 线程
         assertEquals(Arrays.asList(0, 1, 2, 3, 4), started);
         assertEquals(Arrays.asList(0, 1, 2, 3, 4), completed);
@@ -251,8 +250,6 @@ public class IotWorkerTaskQueueTest {
             release.countDown();
         }
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 在 context 线程上执行（与 Vert.x 处理器一致），等待并返回结果

@@ -137,7 +137,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Future<Void> first = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, RAW_POST_TOPIC, PAYLOAD));
         Future<Void> second = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, RAW_POST_TOPIC, PAYLOAD));
-
         // 断言：只记日志，照常完成（照常确认），与原来一致
         await(first);
         await(second);
@@ -157,7 +156,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         await(callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, topic, payload)));
-
         // 断言：反序列化后按标准路径发送，不走透传
         verify(deviceMessageService).sendDeviceMessage(same(message), eq(PRODUCT_KEY), eq(DEVICE_NAME), eq(SERVER_ID),
                 eq(IotProtocolTypeEnum.MQTT));
@@ -181,7 +179,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Future<Void> standard = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, topic, payload));
         Future<Void> raw = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, RAW_POST_TOPIC, PAYLOAD));
-
         // 断言：都失败（不确认），交给调用方断开连接
         await(standard);
         await(raw);
@@ -206,7 +203,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Future<Void> standard = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, topic, payload));
         Future<Void> raw = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, RAW_POST_TOPIC, PAYLOAD));
-
         // 断言：都失败（不确认），不能误发成功的 PUBACK / PUBREC
         await(standard);
         await(raw);
@@ -227,7 +223,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
                 RAW_POST_TOPIC, PAYLOAD));
         Future<Void> empty = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue,
                 RAW_POST_TOPIC, new byte[0]));
-
         // 断言：只记日志，照常完成（照常确认），不处理
         await(forged);
         await(unknown);
@@ -257,7 +252,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
         Future<Void> first = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, RAW_POST_TOPIC, PAYLOAD));
         Future<Void> empty = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue,
                 RAW_POST_TOPIC, new byte[0]));
-
         try {
             // 断言：不处理的消息也排在前一条之后完成，确认（PUBACK）不越过前一条
             assertTrue(entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
@@ -266,6 +260,7 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
         } finally {
             release.countDown();
         }
+        // 断言：释放后两条都完成，空载荷没有透传
         await(first);
         await(empty);
         assertTrue(empty.succeeded());
@@ -303,8 +298,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
             release.countDown();
         }
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 在连接所在的 context 线程上执行（与 MQTT 的 publishHandler 一致），等待并返回结果

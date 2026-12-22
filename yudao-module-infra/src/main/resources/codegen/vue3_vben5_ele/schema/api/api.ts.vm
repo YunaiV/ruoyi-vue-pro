@@ -175,7 +175,9 @@ export function get${simpleClassName}List(params?: ${queryReqVOType}) {
 
 /** 查询${table.classComment} */
 export function get${simpleClassName}(id: number) {
-  return requestClient.get<${respVOType}>(`${baseURL}/get?id=${id}`);
+  return requestClient.get<null | ${respVOType}>(
+    `${baseURL}/get?id=${id}`,
+  );
 }
 
 /** 新增${table.classComment} */
@@ -264,7 +266,7 @@ export function get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.j
 
 /** 查询${subTable.classComment} */
 export function get${subSimpleClassName}(id: number) {
-  return requestClient.get<${subSimpleClassName}>(
+  return requestClient.get<null | ${subSimpleClassName}>(
     `${baseURL}/${subSimpleClassName_strikeCase}/get?id=${id}`,
   );
 }

@@ -48,7 +48,7 @@ public class AiKnowledgeChunkRespVO {
     @Schema(description = "来源，参见 AiKnowledgeChunkSourceEnum 枚举", example = "10")
     private Integer source;
 
-    @Schema(description = "内容哈希（SHA-256）")
+    @Schema(description = "内容哈希（SHA-256）", example = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     private String contentHash;
 
     @Schema(description = "创建时间")

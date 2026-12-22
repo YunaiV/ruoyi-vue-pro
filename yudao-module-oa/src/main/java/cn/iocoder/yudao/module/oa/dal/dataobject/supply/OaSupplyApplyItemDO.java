@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.oa.dal.dataobject.supply;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.oa.enums.supply.*;
-import com.baomidou.mybatisplus.annotation.*;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyApplyItemStatusEnum;
+import cn.iocoder.yudao.module.oa.enums.supply.OaSupplyManageTypeEnum;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 

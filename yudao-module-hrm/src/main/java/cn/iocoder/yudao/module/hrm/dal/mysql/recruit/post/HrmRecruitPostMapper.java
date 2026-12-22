@@ -14,6 +14,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 招聘职位 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmRecruitPostMapper extends BaseMapperX<HrmRecruitPostDO> {
 

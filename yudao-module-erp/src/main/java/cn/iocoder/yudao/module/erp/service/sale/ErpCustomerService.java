@@ -96,10 +96,10 @@ public interface ErpCustomerService {
     /**
      * 导入客户
      *
-     * @param list           Excel 数据
+     * @param importCustomers Excel 数据
      * @param updateSupport 是否支持更新已存在的客户
      * @return 导入结果
      */
-    ErpImportRespVO importCustomerList(List<ErpCustomerImportExcelVO> list, boolean updateSupport);
+    ErpImportRespVO importCustomerList(List<ErpCustomerImportExcelVO> importCustomers, boolean updateSupport);
 
 }

@@ -13,7 +13,13 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDr
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDramaScriptUpdateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardImportReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardSaveReqVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.*;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterAppearanceDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaCharacterDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaLocationDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaProjectDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaStoryboardDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaVisualAssetDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.creation.drama.AiDramaScriptMapper;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaChatTypeEnum;
@@ -50,7 +56,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -85,8 +93,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private TransactionTemplate transactionTemplate;
 
-    // ========== parseJson ==========
-
     @Test
     public void testParseJson_markdownFence() {
         JsonNode node = AiDramaScriptServiceImpl.parseJson("生成剧本",
@@ -104,8 +110,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> AiDramaScriptServiceImpl.parseJson("生成剧本", "{\"title\": }"),
                 DRAMA_CHAT_FAIL, "生成剧本", "模型返回的内容不是 JSON");
     }
-
-    // ========== 生成、打磨 ==========
 
     @Test
     public void testGenerateScriptMy_createWhenNotExists() {
@@ -159,8 +163,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setProjectId(PROJECT_ID);
         reqVO.setNote("结尾加反转");
 
+        // 调用
         scriptService.polishScriptMy(USER_ID, reqVO);
-
         // 断言：新增一个版本，带上修改说明，沿用世界观；原版本不修改
         ArgumentCaptor<AiDramaScriptDO> captor = ArgumentCaptor.forClass(AiDramaScriptDO.class);
         verify(scriptMapper).insert(captor.capture());
@@ -186,8 +190,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> scriptService.polishScriptMy(USER_ID, reqVO), DRAMA_SCRIPT_NOT_EXISTS);
     }
 
-    // ========== 保存剧本 ==========
-
     @Test
     public void testUpdateScriptMy_outlineOmitted() {
         when(scriptMapper.selectById(SCRIPT_ID)).thenReturn(new AiDramaScriptDO().setId(SCRIPT_ID).setProjectId(PROJECT_ID)
@@ -200,8 +202,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setTitle("末班地铁");
         reqVO.setContent("第一场 车厢");
 
+        // 调用，并断言
         assertEquals(SCRIPT_ID, scriptService.updateScriptMy(USER_ID, reqVO));
-
         // 断言：更新该版本；未传大纲不视为修改，项目状态不变
         verify(scriptMapper).updateById(argThat((AiDramaScriptDO script) -> SCRIPT_ID.equals(script.getId())));
         verify(scriptMapper, never()).insert(any(AiDramaScriptDO.class));
@@ -219,8 +221,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setProjectId(PROJECT_ID);
         reqVO.setTitle("末班地铁");
 
+        // 调用
         scriptService.updateScriptMy(USER_ID, reqVO);
-
         // 断言：未传正文不视为修改，项目状态不变
         verify(scriptMapper).updateById(argThat((AiDramaScriptDO script) -> script.getContent() == null));
         verify(projectService, never()).updateProjectStatus(any(), any());
@@ -236,8 +238,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setProjectId(PROJECT_ID);
         reqVO.setContent("改过的旧剧本");
 
+        // 调用
         scriptService.updateScriptMy(USER_ID, reqVO);
-
         // 断言：只更新该历史版本，不覆盖当前剧本，项目状态不变
         verify(scriptMapper).updateById(argThat((AiDramaScriptDO script) -> Long.valueOf(SCRIPT_ID - 1).equals(script.getId())));
         verify(projectService, never()).updateProjectStatus(any(), any());
@@ -268,14 +270,12 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setProjectId(PROJECT_ID);
         reqVO.setContent("新剧本");
 
+        // 调用，并断言
         assertEquals(Long.valueOf(SCRIPT_ID + 1), scriptService.updateScriptMy(USER_ID, reqVO));
-
         // 断言：新增手动编写的版本，项目置为剧本已修改
         verify(scriptMapper).insert(argThat((AiDramaScriptDO script) -> "新剧本".equals(script.getContent())));
         verify(projectService).updateProjectStatus(PROJECT_ID, AiDramaProjectStatusEnum.SCRIPT_CHANGED.getStatus());
     }
-
-    // ========== 分析资产 ==========
 
     @Test
     public void testAnalyzeAssetListMy_skipExisting() {
@@ -298,8 +298,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         verify(assetService, times(1)).createLocation(any(AiDramaLocationDO.class));
         verify(assetService, times(1)).createVisualAsset(any(AiDramaVisualAssetDO.class));
     }
-
-    // ========== 拆分分镜 ==========
 
     @Test
     public void testGenerateStoryboardListMy_running() {
@@ -372,8 +370,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         assertNull(((DeepSeekChatOptions) promptCaptor.getValue().getOptions()).getResponseFormat());
     }
 
-    // ========== 摄影规则、表演指导、关键帧规划 ==========
-
     @Test
     @SuppressWarnings("unchecked")
     public void testGenerateStoryboardDetailMy_actingNotes() {
@@ -387,8 +383,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         mockChat("[{\"panelNumber\":2,\"characters\":[]},"
                 + "{\"panelNumber\":1,\"characters\":[{\"name\":\"林夏\",\"acting\":\"攥紧车票，目光躲闪\"},{\"name\":\"老周\"}]}]");
 
+        // 调用
         scriptService.generateStoryboardDetailMy(USER_ID, chatReqVO(), AiDramaChatTypeEnum.ACTING_NOTES);
-
         // 断言：按镜头序号对应当前剧本的分镜；缺少表演的角色忽略
         ArgumentCaptor<List<AiDramaStoryboardDO>> captor = ArgumentCaptor.forClass(List.class);
         verify(storyboardService).updateStoryboardList(captor.capture());
@@ -411,8 +407,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                         .setContinuity(new AiDramaStoryboardDO.Continuity().setKeyframeDirective("人物居中"))));
         mockChat("[{\"panelNumber\":1,\"imagePrompt\":\"林夏站在车门边\",\"frameFocus\":\"车票\"}]");
 
+        // 调用
         scriptService.generateStoryboardDetailMy(USER_ID, chatReqVO(), AiDramaChatTypeEnum.FRAME_PLAN);
-
         // 断言：写入关键帧画面描述、画面焦点，保留原有的连续性设置
         verify(storyboardService).updateStoryboardList(argThat(list -> {
             AiDramaStoryboardDO updateObj = list.get(0);
@@ -445,8 +441,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                 AiDramaChatTypeEnum.PHOTOGRAPHY_RULES), DRAMA_STORYBOARD_EMPTY);
     }
 
-    // ========== 规划、导入分镜 ==========
-
     @Test
     @SuppressWarnings("unchecked")
     public void testImportStoryboardListMy_success() {
@@ -460,8 +454,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setScriptId(SCRIPT_ID);
         reqVO.setStoryboards(ImmutableList.of(item));
 
+        // 调用
         scriptService.importStoryboardListMy(USER_ID, reqVO);
-
         // 断言：替换当前剧本的分镜，不沿用传入的编号，缺省场次按顺序；项目置为分镜就绪
         ArgumentCaptor<List<AiDramaStoryboardDO>> captor = ArgumentCaptor.forClass(List.class);
         verify(storyboardService).updateStoryboardList(eq(PROJECT_ID), eq(SCRIPT_ID), captor.capture());
@@ -483,7 +477,11 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setScriptId(SCRIPT_ID);
         reqVO.setStoryboards(ImmutableList.of(first, new AiDramaStoryboardSaveReqVO()));
 
-        assertThrows(ServiceException.class, () -> scriptService.importStoryboardListMy(USER_ID, reqVO));
+        // 调用，并断言异常
+        ServiceException exception = assertServiceExceptionCode(() -> scriptService.importStoryboardListMy(USER_ID, reqVO),
+                BAD_REQUEST);
+        // 断言：提示重复的序号，不替换分镜
+        assertEquals("镜头序号 2 重复，请调整后再导入", exception.getMessage());
         verify(storyboardService, never()).updateStoryboardList(any(), any(), any());
     }
 
@@ -496,11 +494,11 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setScriptId(SCRIPT_ID - 1);
         reqVO.setStoryboards(ImmutableList.of(new AiDramaStoryboardSaveReqVO()));
 
-        assertThrows(ServiceException.class, () -> scriptService.importStoryboardListMy(USER_ID, reqVO));
+        ServiceException exception = assertServiceExceptionCode(() -> scriptService.importStoryboardListMy(USER_ID, reqVO),
+                BAD_REQUEST);
+        assertEquals("剧本已有新版本，请重新规划分镜", exception.getMessage());
         verify(storyboardService, never()).updateStoryboardList(any(), any(), any());
     }
-
-    // ========== 思考档位 ==========
 
     @Test
     public void testGenerateScriptMy_reasoningHttpRoute() {
@@ -556,8 +554,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         verify(chatModel).call(captor.capture());
         assertEquals(Boolean.TRUE, ((DashScopeChatOptions) captor.getValue().getOptions()).getEnableThinking());
     }
-
-    // ========== 从故事想法创建项目 ==========
 
     @Test
     public void testCreateProjectStreamMy_success() {
@@ -657,8 +653,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         verify(chatModel, times(1)).stream(any(Prompt.class));
     }
 
-    // ========== 工具 ==========
-
     private void mockChatStream(String... texts) {
         AiModelDO model = chatModelDO(AiPlatformEnum.OPENAI, "gpt-4o");
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(model);
@@ -733,8 +727,6 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         return reqVO;
     }
 
-    // ========== 逐场规划、形象匹配 ==========
-
     @Test
     public void testSplitScriptScenes_headings() {
         String content = "开场前的说明\n"
@@ -746,8 +738,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                 + "内景 出租屋 日\n"
                 + "两人对坐。";
 
+        // 调用
         List<String> scenes = AiDramaScriptServiceImpl.splitScriptScenes(content);
-
         // 断言：标题前的内容并入第一场；「第一场雪」是正文，不切分
         assertEquals(3, scenes.size());
         assertTrue(scenes.get(0).startsWith("开场前的说明"));
@@ -767,9 +759,9 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                 + "[第3场] 出租屋\n"
                 + "两人对坐。";
 
+        // 调用
         List<String> scenes = AiDramaScriptServiceImpl.splitScriptScenes(content);
         int[] budgets = AiDramaScriptServiceImpl.estimateSceneSeconds(scenes);
-
         // 断言：三场；前言并入第一场，预算仍取真实标题的「预计 N 秒」
         assertEquals(3, scenes.size());
         assertTrue(scenes.get(0).startsWith("本剧讲述"));
@@ -836,9 +828,9 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         when(chatModel.call(any(Prompt.class))).thenAnswer(invocation ->
                 invocation.getArgument(0, Prompt.class).getContents().contains("本次只拆第 1 场") ? firstScene : secondScene);
 
+        // 调用
         List<AiDramaStoryboardPlanRespBO> plans = scriptService.planStoryboardListMy(USER_ID, chatReqVO());
         List<AiDramaStoryboardDO> storyboards = plans.stream().map(AiDramaStoryboardPlanRespBO::getStoryboard).collect(Collectors.toList());
-
         // 断言：逐场调用，每场只带本场原文，按原场次顺序合并；场次以切分为准
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel, times(2)).call(promptCaptor.capture());
@@ -871,8 +863,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         when(response.getResult().getOutput().getText()).thenReturn("[{\"title\":\"镜头\"}]");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
+        // 调用
         scriptService.generateStoryboardListMy(USER_ID, chatReqVO());
-
         // 断言：每场一次调用，预算取标题；合并后替换当前剧本的分镜
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel, times(2)).call(promptCaptor.capture());

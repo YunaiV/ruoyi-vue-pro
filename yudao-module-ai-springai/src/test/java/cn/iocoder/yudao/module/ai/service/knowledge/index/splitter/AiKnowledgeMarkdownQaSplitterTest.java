@@ -16,8 +16,6 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class AiKnowledgeMarkdownQaSplitterTest {
 
-    // ========== 空内容、降级切分 ==========
-
     @Test
     public void testSplitText_empty() {
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
@@ -47,8 +45,6 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         assertEquals(ImmutableList.of(text), new AiKnowledgeMarkdownQaSplitter(4).splitText(text));
         assertEquals(ImmutableList.of("hello world", "foo bar"), new AiKnowledgeMarkdownQaSplitter(3).splitText(text));
     }
-
-    // ========== 标题识别 ==========
 
     @Test
     public void testSplitText_shortQaKeptWhole() {
@@ -134,8 +130,6 @@ public class AiKnowledgeMarkdownQaSplitterTest {
         assertEquals(body.trim(), result.get(0));
         assertEquals("## 问题\n答案", result.get(1));
     }
-
-    // ========== 长答案切分 ==========
 
     @Test
     public void testSplitText_longAnswerByParagraph() {

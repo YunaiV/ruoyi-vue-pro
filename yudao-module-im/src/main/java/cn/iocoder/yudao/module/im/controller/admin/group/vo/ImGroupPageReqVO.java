@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.im.controller.admin.group.vo;
 
-import lombok.*;
+import lombok.Data;
 import io.swagger.v3.oas.annotations.media.Schema;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -18,7 +18,7 @@ public class ImGroupPageReqVO extends PageParam {
     @Schema(description = "群主用户编号", example = "31460")
     private Long ownerUserId;
 
-    @Schema(description = "群公告")
+    @Schema(description = "群公告", example = "欢迎加入")
     private String notice;
 
     @Schema(description = "创建时间")

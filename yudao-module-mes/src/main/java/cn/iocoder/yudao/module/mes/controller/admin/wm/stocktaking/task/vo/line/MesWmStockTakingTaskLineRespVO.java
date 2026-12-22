@@ -66,7 +66,7 @@ public class MesWmStockTakingTaskLineRespVO {
     @Schema(description = "库位名称", example = "A-01")
     private String areaName;
 
-    @Schema(description = "状态，参见 MesWmStockTakingTaskLineStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmStockTakingTaskLineStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

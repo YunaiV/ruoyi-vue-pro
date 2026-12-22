@@ -109,7 +109,7 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
      */
     private Mono<? extends Throwable> buildException(ClientResponse response) {
         return response.bodyToMono(String.class).defaultIfEmpty("").map(body -> {
-            log.error("[AiDeepSeekWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.statusCode(), body);
+            log.error("[buildException][AiDeepSeekWebSearchClient 调用失败！状态码({})，响应数据({})]", response.statusCode(), body);
             ErrorResponse error = JsonUtils.parseObjectQuietly(body, ErrorResponse.class);
             String message = error != null && error.getError() != null ? error.getError().getMessage() : null;
             return new IllegalStateException(String.format("[AiDeepSeekWebSearchClient] 调用失败！status = %s, message = %s",

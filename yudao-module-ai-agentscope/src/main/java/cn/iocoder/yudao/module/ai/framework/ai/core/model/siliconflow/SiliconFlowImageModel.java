@@ -11,6 +11,7 @@ import java.util.Map;
  * 硅基流动的绘图模型：{@code POST {baseUrl}/v1/images/generations}，平台地址已带 /v1 时不重复拼接
  *
  * @see <a href="https://docs.siliconflow.cn/cn/api-reference/images/images-generations">硅基流动 图片生成</a>
+ *
  * @author 芋道源码
  */
 public class SiliconFlowImageModel extends AbstractAiImageModel {

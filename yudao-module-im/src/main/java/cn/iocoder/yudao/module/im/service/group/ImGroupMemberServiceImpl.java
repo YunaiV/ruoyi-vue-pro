@@ -21,7 +21,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -110,11 +115,13 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     }
 
     @Override
+    @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
     public ImGroupMemberDO addGroupMember(Long groupId, Long userId) {
         return addGroupMember(groupId, userId, ImGroupMemberRoleEnum.NORMAL.getRole(), null, null);
     }
 
     @Override
+    @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
     public ImGroupMemberDO addGroupMember(Long groupId, Long userId, Integer role) {
         return addGroupMember(groupId, userId, role, null, null);
     }
@@ -158,6 +165,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     }
 
     @Override
+    @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
     public void addGroupMemberList(Long groupId, Collection<Long> userIds) {
         addGroupMemberList(groupId, userIds, null, null);
     }

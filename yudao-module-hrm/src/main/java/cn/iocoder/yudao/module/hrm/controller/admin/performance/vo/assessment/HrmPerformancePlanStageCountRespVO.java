@@ -7,10 +7,10 @@ import lombok.Data;
 @Data
 public class HrmPerformancePlanStageCountRespVO {
 
-    @Schema(description = "阶段状态")
+    @Schema(description = "阶段状态", example = "2")
     private Integer stageType;
 
-    @Schema(description = "数量")
+    @Schema(description = "数量", example = "10")
     private Long count;
 
 }

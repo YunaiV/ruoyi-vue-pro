@@ -55,8 +55,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(toolProvider, "aiProperties", new YudaoAiProperties());
     }
 
-    // ========== 工具名规则 ==========
-
     @Test
     public void testBuildTools_chineseNames() {
         List<AiToolCallback> callbacks = buildTools(ImmutableList.of(buildMcp(1L, "高德地图"), buildMcp(2L, "百度地图")), ImmutableList.of("search"));
@@ -161,8 +159,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableList.of(names.get(1), names.get(0)), names(reversed));
         assertEquals("second", call(reversed.get(0), "{}"));
     }
-
-    // ========== 允许工具、复查、失败跳过 ==========
 
     @Test
     public void testGetToolCallbacks_allowedToolsFilter() {
@@ -318,11 +314,14 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：Agent 的绑定在确认之后有变化，不执行
         AiToolExecutionException ex = assertThrows(AiToolExecutionException.class, () -> call(callback, "{}"));
+        // 断言
         assertTrue(ex.getMessage().contains("没有执行"), ex.getMessage());
+
         // 调用，并断言异常：Agent 没变、MCP 的设置（名称、连接）在确认之后有变化，同样不执行
         context.getAgent().setUpdateTime(before);
         swapped.setUpdateTime(after);
         assertThrows(AiToolExecutionException.class, () -> call(callback, "{}"));
+
         // 调用，并断言异常：同一秒内的修改（库中的时间可能截掉毫秒）也按有变化处理
         swapped.setUpdateTime(LocalDateTimeUtil.of(confirmTime).withNano(0));
         assertThrows(AiToolExecutionException.class, () -> call(callback, "{}"));
@@ -338,8 +337,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         assertEquals("ok", call(callback, "{}"));
         verify(mcpService, times(2)).callMcpTool(swapped, "search", ImmutableMap.of());
     }
-
-    // ========== Tool Search ==========
 
     @Test
     public void testGetToolCallbacks_belowThresholdExposesDirectly() {
@@ -434,10 +431,12 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
                     () -> call(callbacks.get(1), "{\"name\":\"a__x\",\"arguments\":" + arguments + "}"));
             assertTrue(ex.getMessage().contains("arguments 必须是 JSON 对象"), ex.getMessage());
         }
+
         // 调用，并断言异常：入参 JSON 解析失败，检索、代理都作为工具错误返回
         assertThrows(AiToolExecutionException.class, () -> call(callbacks.get(0), "{bad"));
         assertThrows(AiToolExecutionException.class, () -> call(callbacks.get(1), "{bad"));
         verify(mcpService, never()).validateToolCallable(any(), any(), any(), any());
+
         // 调用：省略 arguments 时按空对象调用
         assertEquals("ok", call(callbacks.get(1), "{\"name\":\"a__x\"}"));
     }
@@ -478,8 +477,6 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         assertTrue(context.getConfirmToolNames().isEmpty());
         verify(mcpService, never()).callMcpTool(any(), any(), any());
     }
-
-    // ========== 测试数据 ==========
 
     private List<AiToolCallback> buildTools(List<AiMcpDO> mcps, List<String> toolNames) {
         when(mcpService.getUsableMcpList(any(AiAgentDO.class), eq(USER_ID))).thenReturn(mcps);

@@ -17,7 +17,7 @@ public class KeFuMessageListReqVO {
 
     private static final Integer LIMIT = 10;
 
-    @Schema(description = "会话编号", example = "12580")
+    @Schema(description = "会话编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "12580")
     @NotNull(message = "会话编号不能为空")
     private Long conversationId;
 

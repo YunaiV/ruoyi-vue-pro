@@ -15,7 +15,7 @@ import java.util.Map;
 @NoArgsConstructor
 public class PmsWorkItemImportRespVO {
 
-    @Schema(description = "导入成功数量", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "导入成功数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer successCount;
 
     @Schema(description = "导入失败行及原因", requiredMode = Schema.RequiredMode.REQUIRED)

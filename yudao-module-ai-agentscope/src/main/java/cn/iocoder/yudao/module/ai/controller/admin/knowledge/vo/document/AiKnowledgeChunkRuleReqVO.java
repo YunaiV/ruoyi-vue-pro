@@ -12,7 +12,7 @@ import lombok.Data;
 @Data
 public class AiKnowledgeChunkRuleReqVO {
 
-    @Schema(description = "分段方式：1 自动、2 按分隔符、3 正则、4 智能，缺省 1", example = "1")
+    @Schema(description = "分段方式，参见 AiKnowledgeChunkStrategyEnum 枚举，缺省 1", example = "1")
     @InEnum(AiKnowledgeChunkStrategyEnum.class)
     private Integer chunkStrategy;
 

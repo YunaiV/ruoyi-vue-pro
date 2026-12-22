@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.pay.enums.refund;
 
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -12,11 +14,13 @@ import java.util.Objects;
  */
 @Getter
 @AllArgsConstructor
-public enum PayRefundStatusEnum {
+public enum PayRefundStatusEnum implements ArrayValuable<Integer> {
 
     WAITING(0, "未退款"),
     SUCCESS(10, "退款成功"),
     FAILURE(20, "退款失败");
+
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(PayRefundStatusEnum::getStatus).toArray(Integer[]::new);
 
     /**
      * 状态
@@ -26,6 +30,11 @@ public enum PayRefundStatusEnum {
      * 状态名
      */
     private final String name;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
 
     public static boolean isSuccess(Integer status) {
         return Objects.equals(status, SUCCESS.getStatus());

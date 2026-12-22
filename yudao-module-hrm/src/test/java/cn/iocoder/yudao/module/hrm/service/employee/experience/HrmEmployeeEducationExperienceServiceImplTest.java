@@ -55,7 +55,6 @@ public class HrmEmployeeEducationExperienceServiceImplTest extends BaseDbUnitTes
 
         // 调用
         Long id = educationExperienceService.createEducationExperience(reqVO);
-
         // 断言
         assertNotNull(id);
         HrmEmployeeEducationExperienceDO educationExperience = educationExperienceMapper.selectById(id);
@@ -84,7 +83,6 @@ public class HrmEmployeeEducationExperienceServiceImplTest extends BaseDbUnitTes
 
         // 调用
         educationExperienceService.updateEducationExperience(reqVO);
-
         // 断言
         HrmEmployeeEducationExperienceDO educationExperience = educationExperienceMapper.selectById(dbRecord.getId());
         assertPojoEquals(reqVO, educationExperience, "employeeId", "admissionTime", "graduationTime");
@@ -105,7 +103,6 @@ public class HrmEmployeeEducationExperienceServiceImplTest extends BaseDbUnitTes
 
         // 调用
         educationExperienceService.deleteEducationExperience(id);
-
         // 断言
         assertNull(educationExperienceMapper.selectById(id));
     }

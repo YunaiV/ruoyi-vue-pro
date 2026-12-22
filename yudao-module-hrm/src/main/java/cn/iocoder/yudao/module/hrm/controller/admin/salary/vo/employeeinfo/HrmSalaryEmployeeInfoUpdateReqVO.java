@@ -24,12 +24,12 @@ public class HrmSalaryEmployeeInfoUpdateReqVO {
     @NotNull(message = "员工不能为空")
     private Long employeeId;
 
-    @Schema(description = "记录类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "记录类型，参见 HrmSalaryChangeRecordTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "记录类型不能为空")
     @InEnum(value = HrmSalaryChangeRecordTypeEnum.class, message = "记录类型必须是 {value}")
     private Integer recordType;
 
-    @Schema(description = "调整原因", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "调整原因，参见 HrmSalaryChangeReasonEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "调整原因不能为空")
     @InEnum(value = HrmSalaryChangeReasonEnum.class, message = "调整原因必须是 {value}")
     private Integer changeReason;

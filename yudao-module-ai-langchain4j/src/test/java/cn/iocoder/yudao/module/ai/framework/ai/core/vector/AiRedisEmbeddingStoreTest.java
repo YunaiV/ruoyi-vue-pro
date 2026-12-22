@@ -101,9 +101,10 @@ public class AiRedisEmbeddingStoreTest extends BaseMockitoUnitTest {
         when(jedis.ftInfo(NAME)).thenReturn(info);
         AiRedisEmbeddingStore store = new AiRedisEmbeddingStore(jedis, NAME, Collections.<String>emptyList(), null);
 
-        // 调用，并断言：写入维度不同的向量直接报错；检索维度不同的查询向量返回空
+        // 调用，并断言异常：写入维度不同的向量直接报错；检索维度不同的查询向量返回空
         assertThrows(IllegalStateException.class, () -> store.addAll(Collections.singletonList("a"),
                 Collections.singletonList(Embedding.from(new float[]{1F, 0F})), null));
+        // 断言
         assertTrue(store.search(EmbeddingSearchRequest.builder()
                 .queryEmbedding(Embedding.from(new float[]{1F, 0F})).build()).matches().isEmpty());
         verify(jedis, never()).ftCreate(any(String.class), any(FTCreateParams.class), any(Iterable.class));
@@ -115,7 +116,7 @@ public class AiRedisEmbeddingStoreTest extends BaseMockitoUnitTest {
         // 准备参数：按维度 2 创建索引
         AiRedisEmbeddingStore store = new AiRedisEmbeddingStore(jedis, NAME, Collections.singletonList("knowledgeId"), 2);
 
-        // 调用，并断言：同一批中第二条维度不同，整批报错，第一条也不写入
+        // 调用，并断言异常：同一批中第二条维度不同，整批报错，第一条也不写入
         assertThrows(IllegalStateException.class, () -> store.addAll(Arrays.asList("a", "b"),
                 Arrays.asList(Embedding.from(new float[]{1F, 0F}), Embedding.from(new float[]{1F, 0F, 0F})), null));
         verify(jedis, never()).hset(any(byte[].class), anyMap());
@@ -133,7 +134,6 @@ public class AiRedisEmbeddingStoreTest extends BaseMockitoUnitTest {
                 Collections.singletonList(TextSegment.from("hello", new Metadata().put("knowledgeId", "1"))));
         store.add("a", Embedding.from(new float[]{0F, 1F}));
         store.addAll(Collections.singletonList("a"), Collections.singletonList(Embedding.from(new float[]{1F, 1F})), null);
-
         // 断言：每次覆盖都是同一个 key 的一次 HSET；没有文本时文本、元数据、可过滤字段都写空串，清除旧值
         ArgumentCaptor<byte[]> keyCaptor = ArgumentCaptor.forClass(byte[].class);
         ArgumentCaptor<Map<byte[], byte[]>> hashCaptor = ArgumentCaptor.forClass(Map.class);
@@ -171,7 +171,6 @@ public class AiRedisEmbeddingStoreTest extends BaseMockitoUnitTest {
         // 调用
         List<EmbeddingMatch<TextSegment>> matches = store.search(EmbeddingSearchRequest.builder()
                 .queryEmbedding(Embedding.from(new float[]{1F, 0F})).maxResults(5).build()).matches();
-
         // 断言：没有文本时 embedded 为 null，不构造空文本的 TextSegment
         assertEquals(1, matches.size());
         assertEquals("a", matches.get(0).embeddingId());
@@ -186,7 +185,8 @@ public class AiRedisEmbeddingStoreTest extends BaseMockitoUnitTest {
         // 调用，并断言：AND 用空格连接，TAG 值的特殊字符转义
         assertEquals("(@knowledgeId:{1} @documentId:{a\\-b})", AiRedisEmbeddingStore.buildFilterExpression(filter));
         assertEquals("*", AiRedisEmbeddingStore.buildFilterExpression(null));
-        // 不支持的条件直接报错，不静默忽略
+
+        // 调用，并断言异常：不支持的条件直接报错，不静默忽略
         assertThrows(UnsupportedOperationException.class, () -> AiRedisEmbeddingStore.buildFilterExpression(
                 metadataKey("knowledgeId").isNotEqualTo("1")));
     }

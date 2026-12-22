@@ -9,7 +9,13 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeParseEngineEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Schema(description = "管理后台 - AI 知识库新增/修改 Request VO")
@@ -42,12 +48,12 @@ public class AiKnowledgeSaveReqVO {
     @Schema(description = "图片文字识别（OCR）模型编号", example = "3")
     private Long ocrModelId;
 
-    @Schema(description = "检索模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
+    @Schema(description = "检索模式，参见 AiKnowledgeRetrievalModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "VECTOR")
     @NotBlank(message = "检索模式不能为空")
     @InEnum(AiKnowledgeRetrievalModeEnum.class)
     private String retrievalMode;
 
-    @Schema(description = "是否启用", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "是否启用不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.ai.enums.model;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 import java.util.List;
@@ -16,7 +16,7 @@ import java.util.List;
  * @author 芋道源码
  */
 @Getter
-@RequiredArgsConstructor
+@AllArgsConstructor
 public enum AiModelInputModalityEnum implements ArrayValuable<String> {
 
     TEXT("text", "文本"),

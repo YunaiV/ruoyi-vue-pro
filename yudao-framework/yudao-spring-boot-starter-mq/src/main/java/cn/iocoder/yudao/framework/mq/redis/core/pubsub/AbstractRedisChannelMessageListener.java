@@ -85,14 +85,12 @@ public abstract class AbstractRedisChannelMessageListener<T extends AbstractRedi
     }
 
     private void consumeMessageBefore(AbstractRedisMessage message) {
-        assert redisMQTemplate != null;
         List<RedisMessageInterceptor> interceptors = redisMQTemplate.getInterceptors();
         // 正序
         interceptors.forEach(interceptor -> interceptor.consumeMessageBefore(message));
     }
 
     private void consumeMessageAfter(AbstractRedisMessage message) {
-        assert redisMQTemplate != null;
         List<RedisMessageInterceptor> interceptors = redisMQTemplate.getInterceptors();
         // 倒序
         for (int i = interceptors.size() - 1; i >= 0; i--) {

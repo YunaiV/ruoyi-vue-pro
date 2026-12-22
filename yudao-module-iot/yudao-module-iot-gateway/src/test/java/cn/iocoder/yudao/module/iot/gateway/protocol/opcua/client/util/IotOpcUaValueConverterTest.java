@@ -84,8 +84,6 @@ public class IotOpcUaValueConverterTest {
         assertNull(IotOpcUaValueConverter.convert(new Object()));
     }
 
-    // ========== 写入 ==========
-
     @Test
     public void testResolveWritableDataType() {
         // 内置标量类型

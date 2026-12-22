@@ -271,8 +271,6 @@ public class OpenAiResponsesDelegateStreamingChatModelTest {
         assertEquals("{}", items.get(1).getArguments());
     }
 
-    // ========== 辅助 ==========
-
     private static void assertOutputItem(OpenAiResponsesOutputItem item, String type, String id) {
         assertEquals(type, item.getType());
         assertEquals(id, item.getId());

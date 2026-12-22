@@ -109,7 +109,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Map<String, Object> inputs = handler.buildInputs(context);
         AiWorkflowNodeResult result = handler.execute(context, inputs);
-
         // 断言：只执行上限内的 2 次，超出的那次返回上限提示
         assertEquals("已查到订单", result.getOutputs().get("text"));
         assertEquals(2, tool.callCount.get());
@@ -182,7 +181,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
-
         // 断言：首次请求只有检索工具，检索后工具可见
         assertEquals("已查到订单", result.getOutputs().get("text"));
         assertEquals(Collections.singletonList("tool_search"), chatModel.toolNames.get(0));

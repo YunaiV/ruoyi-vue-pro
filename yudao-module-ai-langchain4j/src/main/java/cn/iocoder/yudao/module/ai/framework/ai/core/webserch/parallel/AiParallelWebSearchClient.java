@@ -272,7 +272,7 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
                     .timeout(CLOSE_TIMEOUT)
                     .block();
         } catch (RuntimeException ex) {
-            log.warn("[closeSession][关闭 Parallel MCP 会话失败，error = {}]",
+            log.warn("[closeSession][关闭 Parallel MCP 会话失败，error({})]",
                     Exceptions.unwrap(ex) instanceof TimeoutException ? "timeout" : "request failed");
         }
     }
@@ -331,7 +331,7 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
     }
 
     private static IllegalStateException buildException(String tool, String error) {
-        log.error("[AiParallelWebSearchClient] 调用失败！工具: [{}]，错误: [{}]", tool, error);
+        log.error("[buildException][调用失败！工具({}) 错误({})]", tool, error);
         return new IllegalStateException(String.format("[AiParallelWebSearchClient] 调用失败！tool = %s, error = %s",
                 tool, error));
     }

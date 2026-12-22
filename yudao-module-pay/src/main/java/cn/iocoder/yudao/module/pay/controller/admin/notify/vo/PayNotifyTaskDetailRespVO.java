@@ -21,13 +21,13 @@ public class PayNotifyTaskDetailRespVO extends PayNotifyTaskRespVO {
         @Schema(description = "日志编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "8848")
         private Long id;
 
-        @Schema(description = "通知状态，参见 PayNotifyStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "通知状态，参见 PayNotifyStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
         private Byte status;
 
-        @Schema(description = "当前通知次数", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "当前通知次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Byte notifyTimes;
 
-        @Schema(description = "HTTP 响应结果", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "HTTP 响应结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"code\":0,\"data\":true,\"msg\":\"\"}")
         private String response;
 
         @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

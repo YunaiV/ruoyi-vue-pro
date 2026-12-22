@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.config.HrmSalaryOptionD
 import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.config.HrmSalaryOptionTemplateDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.salary.config.HrmSalaryOptionMapper;
 import cn.iocoder.yudao.module.hrm.dal.mysql.salary.config.HrmSalaryOptionTemplateMapper;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -206,7 +207,8 @@ public class HrmSalaryOptionServiceImpl implements HrmSalaryOptionService {
         return maxCode == null ? firstCode : Math.max(firstCode, maxCode + 1);
     }
 
-    private HrmSalaryOptionDO validateSalaryOptionExists(Long id) {
+    @VisibleForTesting
+    HrmSalaryOptionDO validateSalaryOptionExists(Long id) {
         HrmSalaryOptionDO option = salaryOptionMapper.selectById(id);
         if (option == null) {
             throw exception(SALARY_OPTION_NOT_EXISTS);
@@ -214,7 +216,8 @@ public class HrmSalaryOptionServiceImpl implements HrmSalaryOptionService {
         return option;
     }
 
-    private HrmSalaryOptionDO validateSalaryOptionCategory(Integer code) {
+    @VisibleForTesting
+    HrmSalaryOptionDO validateSalaryOptionCategory(Integer code) {
         HrmSalaryOptionDO category = salaryOptionMapper.selectByCodeForUpdate(code);
         // 1. 校验薪资项分类存在
         if (category == null) {
@@ -234,7 +237,8 @@ public class HrmSalaryOptionServiceImpl implements HrmSalaryOptionService {
         return category;
     }
 
-    private void validateCustomSalaryOption(HrmSalaryOptionDO option) {
+    @VisibleForTesting
+    void validateCustomSalaryOption(HrmSalaryOptionDO option) {
         // 1. 系统默认项不允许删除
         if (Boolean.TRUE.equals(option.getSystemFlag())) {
             throw exception(SALARY_OPTION_STANDARD_CANNOT_MODIFY);

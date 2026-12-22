@@ -166,7 +166,7 @@ public class AiRedisVectorIndex extends AbstractAiExternalVectorIndex {
     static Integer findDimension(Object attributes) {
         if (attributes instanceof Map) {
             for (Map.Entry<?, ?> entry : ((Map<?, ?>) attributes).entrySet()) {
-                if ("dim".equalsIgnoreCase(toString(entry.getKey()))) {
+                if (StrUtil.equalsIgnoreCase("dim", toString(entry.getKey()))) {
                     return Integer.valueOf(toString(entry.getValue()));
                 }
                 Integer dimension = findDimension(entry.getValue());
@@ -182,7 +182,7 @@ public class AiRedisVectorIndex extends AbstractAiExternalVectorIndex {
         List<?> list = (List<?>) attributes;
         for (int i = 0; i < list.size(); i++) {
             Object item = list.get(i);
-            if (i + 1 < list.size() && "dim".equalsIgnoreCase(toString(item))) {
+            if (i + 1 < list.size() && StrUtil.equalsIgnoreCase("dim", toString(item))) {
                 return Integer.valueOf(toString(list.get(i + 1)));
             }
             Integer dimension = findDimension(item);

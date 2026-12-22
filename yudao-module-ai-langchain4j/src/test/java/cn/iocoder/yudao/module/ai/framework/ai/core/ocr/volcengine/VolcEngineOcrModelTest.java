@@ -102,6 +102,7 @@ public class VolcEngineOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(API_KEY, server).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.RATE_LIMITED, ex.getType());
         assertEquals("50429", ex.getVendorCode());
         assertEquals("req-volc-2", ex.getRequestId());
@@ -116,6 +117,7 @@ public class VolcEngineOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(API_KEY, server).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("SignatureDoesNotMatch", ex.getVendorCode());
         assertEquals("req-volc-3", ex.getRequestId());
@@ -130,6 +132,7 @@ public class VolcEngineOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(API_KEY, server).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.UPSTREAM_ERROR, ex.getType());
         assertEquals("50500", ex.getVendorCode());
         assertEquals("req-volc-4", ex.getRequestId());
@@ -144,6 +147,7 @@ public class VolcEngineOcrModelTest {
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.TIMEOUT, ex.getType());
         assertFalse(ex.getMessage().contains(SECRET_ACCESS_KEY));
     }
@@ -188,6 +192,7 @@ public class VolcEngineOcrModelTest {
         byte[] tooLarge = new byte[(int) (VolcEngineOcrModel.MAX_ENCODED_LENGTH / 4 * 3) + 3];
         assertEquals(OcrException.Type.INVALID_IMAGE, assertThrows(OcrException.class, () -> buildModel(API_KEY, server)
                 .call(buildPrompt(MimeTypeUtils.IMAGE_PNG, tooLarge))).getType());
+
         // 调用，并断言异常：类型不支持
         assertEquals(OcrException.Type.INVALID_IMAGE, assertThrows(OcrException.class, () -> buildModel(API_KEY, server)
                 .call(buildPrompt(MimeTypeUtils.IMAGE_GIF, IMAGE))).getType());

@@ -28,7 +28,7 @@ public class MesCalTeamRespVO {
     @ExcelProperty("班组类型")
     private Integer calendarType;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     @ExcelProperty("备注")
     private String remark;
 

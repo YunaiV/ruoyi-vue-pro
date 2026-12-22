@@ -7,7 +7,10 @@ import cn.iocoder.yudao.module.im.enums.group.ImGroupMemberRoleEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
@@ -43,7 +46,7 @@ public class ImGroupMemberDO extends BaseDO {
     /**
      * 用户编号
      * <p>
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
     /**
@@ -83,7 +86,7 @@ public class ImGroupMemberDO extends BaseDO {
     /**
      * 邀请人用户编号
      * <p>
-     * 关联 AdminUserDO 的 id 字段；用户主动申请进群时为 NULL
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}；用户主动申请进群时为 NULL
      */
     private Long inviterUserId;
     /**

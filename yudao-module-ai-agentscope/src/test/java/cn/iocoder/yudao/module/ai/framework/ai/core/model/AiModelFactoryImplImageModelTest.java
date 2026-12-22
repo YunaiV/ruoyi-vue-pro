@@ -97,9 +97,10 @@ public class AiModelFactoryImplImageModelTest {
 
     @Test
     public void testGetOrCreateImageModel_unknownPlatform() {
-        // 调用，并断言：Midjourney 走自己的客户端，不在绘图模型的范围内
+        // 调用，并断言异常：Midjourney 走自己的客户端，不在绘图模型的范围内
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> modelFactory.getOrCreateImageModel(AiPlatformEnum.MIDJOURNEY, "sk-test", null, null));
+        // 断言
         assertEquals("未知平台(" + AiPlatformEnum.MIDJOURNEY + ")", ex.getMessage());
     }
 

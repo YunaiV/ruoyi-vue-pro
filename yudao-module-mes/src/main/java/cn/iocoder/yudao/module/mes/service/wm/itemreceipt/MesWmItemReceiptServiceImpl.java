@@ -20,8 +20,9 @@ import cn.iocoder.yudao.module.mes.service.md.vendor.MesMdVendorService;
 import cn.iocoder.yudao.module.mes.service.qc.iqc.MesQcIqcService;
 import cn.iocoder.yudao.module.mes.service.wm.arrivalnotice.MesWmArrivalNoticeService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,7 +88,8 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
     /**
      * 校验采购入库单的保存数据：编码唯一，供应商存在且启用；关联到货通知单时，通知单可入库且供应商一致；关联来料检验单时，检验单存在
      */
-    private void validateItemReceiptSaveData(MesWmItemReceiptSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateItemReceiptSaveData(MesWmItemReceiptSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验供应商存在
@@ -198,7 +200,7 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
      */
     private void createTransactionList(MesWmItemReceiptDO receipt) {
         List<MesWmItemReceiptDetailDO> details = itemReceiptDetailService.getItemReceiptDetailListByReceiptId(receipt.getId());
-        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
+        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqBO()
                 .setType(MesWmTransactionTypeEnum.IN.getType()).setItemId(detail.getItemId())
                 .setQuantity(detail.getQuantity()) // 入库数量为正数
                 .setBatchId(detail.getBatchId())
@@ -237,7 +239,8 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
     /**
      * 校验采购入库单存在
      */
-    private MesWmItemReceiptDO validateItemReceiptExists(Long id) {
+    @VisibleForTesting
+    MesWmItemReceiptDO validateItemReceiptExists(Long id) {
         MesWmItemReceiptDO receipt = itemReceiptMapper.selectById(id);
         if (receipt == null) {
             throw exception(WM_ITEM_RECEIPT_NOT_EXISTS);
@@ -248,7 +251,8 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
     /**
      * 校验采购入库单存在且为草稿状态
      */
-    private MesWmItemReceiptDO validateItemReceiptExistsAndDraft(Long id) {
+    @VisibleForTesting
+    MesWmItemReceiptDO validateItemReceiptExistsAndDraft(Long id) {
         MesWmItemReceiptDO receipt = validateItemReceiptExists(id);
         if (ObjUtil.notEqual(MesWmItemReceiptStatusEnum.PREPARE.getStatus(), receipt.getStatus())) {
             throw exception(WM_ITEM_RECEIPT_STATUS_NOT_PREPARE);
@@ -259,7 +263,8 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
     /**
      * 校验采购入库单编码唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmItemReceiptDO receipt = itemReceiptMapper.selectByCode(code);
         if (receipt == null) {
             return;

@@ -23,8 +23,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
     private static final LocalDateTime FAR_PAST = LocalDateTime.of(2000, 1, 1, 0, 0, 0);
 
-    // ========== selectListByMinId ==========
-
     @Test
     public void testSelectListByMinId() {
         // 准备：用户 1 发给用户 2
@@ -39,7 +37,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用：用户 1 从 id=0 拉取
         List<ImPrivateMessageDO> result = mapper.selectListByMinId(1L, 0L, FAR_PAST, 100);
-
         // 断言：只包含与用户 1 相关的 2 条
         assertEquals(2, result.size());
         assertTrue(result.stream().allMatch(m ->
@@ -56,7 +53,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用：从 msg1.id 之后拉取
         List<ImPrivateMessageDO> result = mapper.selectListByMinId(1L, msg1.getId(), FAR_PAST, 100);
-
         // 断言：只有 msg2
         assertEquals(1, result.size());
         assertEquals(msg2.getId(), result.get(0).getId());
@@ -71,7 +67,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用：limit 2
         List<ImPrivateMessageDO> result = mapper.selectListByMinId(1L, 0L, FAR_PAST, 2);
-
         // 断言
         assertEquals(2, result.size());
     }
@@ -89,13 +84,10 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
         // 调用：窗口起点 = 30 天前
         List<ImPrivateMessageDO> result = mapper.selectListByMinId(1L, 0L,
                 LocalDateTime.now().minusDays(30), 100);
-
         // 断言：只返回窗口内的消息
         assertEquals(1, result.size());
         assertEquals(newMsg.getId(), result.get(0).getId());
     }
-
-    // ========== selectHistoryList ==========
 
     @Test
     public void testSelectHistoryList_basic() {
@@ -110,7 +102,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用
         List<ImPrivateMessageDO> result = mapper.selectHistoryList(1L, 2L, null, 100);
-
         // 断言：只有与用户 2 对话的 2 条，按 id 倒序
         assertEquals(2, result.size());
         assertTrue(result.get(0).getId() > result.get(1).getId());
@@ -126,7 +117,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用
         List<ImPrivateMessageDO> result = mapper.selectHistoryList(1L, 2L, null, 100);
-
         // 断言：撤回消息一并返回
         assertEquals(2, result.size());
         assertEquals(msg2.getId(), result.get(0).getId());
@@ -145,7 +135,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用：从 msg3 往前拉
         List<ImPrivateMessageDO> result = mapper.selectHistoryList(1L, 2L, msg3.getId(), 100);
-
         // 断言：只有 msg1 和 msg2
         assertEquals(2, result.size());
         assertTrue(result.stream().allMatch(m -> m.getId() < msg3.getId()));
@@ -160,7 +149,6 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用：limit 2
         List<ImPrivateMessageDO> result = mapper.selectHistoryList(1L, 2L, null, 2);
-
         // 断言
         assertEquals(2, result.size());
     }
@@ -173,13 +161,10 @@ public class ImPrivateMessageMapperTest extends BaseDbUnitTest {
 
         // 调用：以用户 1 的视角查
         List<ImPrivateMessageDO> result = mapper.selectHistoryList(1L, 2L, null, 100);
-
         // 断言：能查到对方发来的消息
         assertEquals(1, result.size());
         assertEquals(2L, result.get(0).getSenderId());
     }
-
-    // ========== 工具方法 ==========
 
     private ImPrivateMessageDO buildMessage(Long senderId, Long receiverId, ImMessageStatusEnum status) {
         return ImPrivateMessageDO.builder()

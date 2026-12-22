@@ -57,7 +57,7 @@ public class IotOpcUaServerConfigServiceImplTest extends BaseDbUnitTest {
         other.setTenantId(2L);
         opcUaServerConfigMapper.insert(other);
 
-        // 调用，并断言：凭据别名跨租户唯一
+        // 调用，并断言异常：凭据别名跨租户唯一
         assertServiceException(() -> opcUaServerConfigService.createOpcUaServerConfig(newSaveReqVO("scada-a")),
                 OPC_UA_SERVER_CONFIG_CREDENTIAL_ALIAS_EXISTS);
     }
@@ -77,7 +77,7 @@ public class IotOpcUaServerConfigServiceImplTest extends BaseDbUnitTest {
         opcUaServerNodeMapper.insert(IotOpcUaServerNodeDO.builder().configId(id).deviceId(1L).thingModelId(1L)
                 .browseName("temperature").status(CommonStatusEnum.ENABLE.getStatus()).build());
 
-        // 调用，并断言：有节点时不能删除
+        // 调用，并断言异常：有节点时不能删除
         assertServiceException(() -> opcUaServerConfigService.deleteOpcUaServerConfig(id), OPC_UA_SERVER_CONFIG_HAS_NODES);
     }
 
@@ -95,7 +95,7 @@ public class IotOpcUaServerConfigServiceImplTest extends BaseDbUnitTest {
         insertConfig("b", CommonStatusEnum.DISABLE.getStatus(), 1L);
         insertConfig("c", CommonStatusEnum.ENABLE.getStatus(), 2L);
 
-        // 断言：返回全部租户启用的，按编号升序
+        // 调用，并断言：返回全部租户启用的，按编号升序
         List<IotOpcUaServerConfigDO> list = opcUaServerConfigService.getEnabledOpcUaServerConfigList();
         assertEquals(2, list.size());
         assertEquals("a", list.get(0).getCredentialAlias());

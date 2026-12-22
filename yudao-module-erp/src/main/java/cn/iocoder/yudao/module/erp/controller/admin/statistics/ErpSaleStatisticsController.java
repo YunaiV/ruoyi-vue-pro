@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.erp.controller.admin.statistics;
 
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.statistics.vo.sale.ErpSaleSummaryRespVO;
@@ -18,10 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
-import static cn.hutool.core.date.DatePattern.NORM_MONTH_PATTERN;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
 @Tag(name = "管理后台 - ERP 销售统计")
@@ -55,15 +52,7 @@ public class ErpSaleStatisticsController {
     @PreAuthorize("@ss.hasPermission('erp:statistics:query')")
     public CommonResult<List<ErpSaleTimeSummaryRespVO>> getSaleTimeSummary(
             @RequestParam(value = "count", defaultValue = "6") Integer count) {
-        List<ErpSaleTimeSummaryRespVO> summaryList = new ArrayList<>();
-        for (int i = count - 1; i >= 0; i--) {
-            LocalDateTime startTime = LocalDateTimeUtils.beginOfMonth(LocalDateTime.now().minusMonths(i));
-            LocalDateTime endTime = LocalDateTimeUtils.endOfMonth(startTime);
-            summaryList.add(new ErpSaleTimeSummaryRespVO()
-                    .setTime(LocalDateTimeUtil.format(startTime, NORM_MONTH_PATTERN))
-                    .setPrice(saleStatisticsService.getSalePrice(startTime, endTime)));
-        }
-        return success(summaryList);
+        return success(saleStatisticsService.getSaleTimeSummaryList(LocalDateTime.now(), count));
     }
 
 }

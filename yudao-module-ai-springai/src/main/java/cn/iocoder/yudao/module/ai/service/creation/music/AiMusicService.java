@@ -2,7 +2,16 @@ package cn.iocoder.yudao.module.ai.service.creation.music;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicConcatReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicExtendReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicGenerateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicLyricReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicLyricRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicPublicPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUpdateMyReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUpdateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.music.vo.AiMusicUploadReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.music.AiMusicDO;
 
 import java.util.List;

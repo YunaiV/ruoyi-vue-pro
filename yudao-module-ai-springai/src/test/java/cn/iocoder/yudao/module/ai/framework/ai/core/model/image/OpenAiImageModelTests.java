@@ -26,7 +26,7 @@ public class OpenAiImageModelTests {
             .build());
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 OpenAI 中转地址与密钥，会真实生成图片，手动执行")
     public void testCall() {
         validateModelProvider(API_KEY);
         // 准备参数

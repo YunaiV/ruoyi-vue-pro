@@ -85,8 +85,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.clear();
     }
 
-    // ========== 生成：同步合成 ==========
-
     @Test
     public void testGenerateSpeech_sync_success() {
         // mock 方法（模型、密钥）
@@ -160,6 +158,8 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         // 通义：超过 600 字、不支持 mp3、不支持调节语速。使用真实的模型校验，不发请求
         AiTextToSpeechModel tongYi = mockSpeechModel(AiPlatformEnum.ALIBABA, "qwen3-tts-flash",
                 spy(new TongYiTextToSpeechModel(null, "test-key", "qwen3-tts-flash")));
+
+        // 调用，并断言异常
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO(StrUtil.repeat("字", 601), "Cherry", "wav", null)), "朗读文本长度(601)超过上限(600)");
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
@@ -185,7 +185,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
                 spy(new TencentTextToSpeechModel(new TencentTtsApi("test-id|test-key", null))));
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "zhiyu", "mp3", null)), "必须是正整数 VoiceType");
-
         // 断言：都在付费调用前拒绝，没有调用服务商，也没有插入记录
         for (AiTextToSpeechModel speechModel : Arrays.asList(tongYi, miniMax, baidu, tencent)) {
             verify(speechModel, never()).synthesize(any(), any(), any(), any(), any());
@@ -195,38 +194,46 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGenerateSpeech_modelInvalid() {
-        // 类型不是语音
+        // mock 方法：类型不是语音
         AiModelDO model = buildModel(MODEL_ID, AiPlatformEnum.MINIMAX, "speech-2.8-hd", KEY_ID)
                 .setType(AiModelTypeEnum.CHAT.getType());
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(model);
+
+        // 调用，并断言异常
         assertServiceException(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "v", "mp3", null)), MODEL_USE_TYPE_ERROR);
-        // 平台不支持语音合成：创建模型时报错
+
+        // mock 方法：平台不支持语音合成，创建模型时报错
         AiModelProviderDO openAiKey = mockModelAndProvider(AiPlatformEnum.OPENAI, "tts-1");
         when(modelService.getTextToSpeechModel(same(openAiKey), eq("tts-1")))
                 .thenThrow(new IllegalArgumentException("平台(OPENAI)不支持语音合成"));
+
+        // 调用，并断言异常
         assertServiceException(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "v", "mp3", null)), SPEECH_MODEL_NOT_SUPPORTED, "tts-1", "平台(OPENAI)不支持语音合成");
-        // 模型与密钥的平台不一致
+
+        // mock 方法：模型与密钥的平台不一致
         when(modelService.validateModel(eq(MODEL_ID)))
                 .thenReturn(buildModel(MODEL_ID, AiPlatformEnum.BYTEDANCE, "seed-tts-2.0", KEY_ID));
         when(modelProviderService.validateModelProvider(eq(KEY_ID))).thenReturn(buildProvider(KEY_ID, AiPlatformEnum.ALIBABA));
+
+        // 调用，并断言异常
         assertServiceException(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "v", "mp3", null)), SPEECH_MODEL_PLATFORM_MISMATCH,
                 AiPlatformEnum.BYTEDANCE.getPlatform(), AiPlatformEnum.ALIBABA.getPlatform());
-        // 凭证格式不正确：创建客户端时报错，不插入记录
+
+        // mock 方法：凭证格式不正确，创建客户端时报错
         AiModelProviderDO provider = mockModelAndProvider(AiPlatformEnum.TENCENT, "tencent-tts");
         when(modelService.getTextToSpeechModel(same(provider), eq("tencent-tts")))
                 .thenThrow(new IllegalArgumentException("腾讯云语音合成的密钥格式不正确，应为 SecretId|SecretKey"));
+
+        // 调用，并断言异常
         assertServiceException(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "101001", "mp3", null)), SPEECH_MODEL_NOT_SUPPORTED,
                 "tencent-tts", "腾讯云语音合成的密钥格式不正确，应为 SecretId|SecretKey");
-
         // 断言：没有插入记录
         assertEquals(0, speechMapper.selectCount());
     }
-
-    // ========== 生成：异步任务（腾讯云） ==========
 
     @Test
     public void testGenerateSpeech_task_success() {
@@ -427,8 +434,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         assertEquals(100L, TenantContextHolder.getTenantId());
     }
 
-    // ========== 我的语音 ==========
-
     @Test
     public void testGetSpeechMyPage() {
         // mock 数据
@@ -482,8 +487,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         assertNotNull(speechMapper.selectById(running.getId()));
         assertNotNull(speechMapper.selectById(other.getId()));
     }
-
-    // ========== 语音生成管理 ==========
 
     @Test
     public void testGetSpeechPage() {
@@ -565,8 +568,6 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         assertEquals("语音生成失败，请稍后重试", AiSpeechServiceImpl.buildErrorMessage(new IllegalStateException(" ")));
         assertEquals("失败 Bearer ***", AiSpeechServiceImpl.buildErrorMessage(new IllegalStateException("失败 Bearer abc")));
     }
-
-    // ========== 私有方法 ==========
 
     private AiModelProviderDO mockModelAndProvider(AiPlatformEnum platform, String model) {
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(buildModel(MODEL_ID, platform, model, KEY_ID));

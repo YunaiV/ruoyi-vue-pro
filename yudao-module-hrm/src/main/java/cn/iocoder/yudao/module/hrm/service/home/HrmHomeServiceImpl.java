@@ -56,6 +56,7 @@ import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.enums.common.SexEnum;
 import cn.iocoder.yudao.module.hrm.enums.recruit.candidate.HrmRecruitInterviewResultEnum;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -610,7 +611,8 @@ public class HrmHomeServiceImpl implements HrmHomeService {
                 .thenComparing(HrmHomeCalendarItemRespVO::getContent));
     }
 
-    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+    @VisibleForTesting
+    void validateDateRange(LocalDate startDate, LocalDate endDate) {
         if (startDate == null || endDate == null || endDate.isBefore(startDate)
                 || ChronoUnit.DAYS.between(startDate, endDate) > 370) {
             throw exception(HOME_CALENDAR_DATE_RANGE_ILLEGAL);

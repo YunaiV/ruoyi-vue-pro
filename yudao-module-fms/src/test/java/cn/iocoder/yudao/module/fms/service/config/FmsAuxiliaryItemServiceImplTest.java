@@ -206,7 +206,7 @@ public class FmsAuxiliaryItemServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testImportAuxiliaryItemList_inventory() {
-        // mock 数据
+        // mock 方法
         when(auxiliaryTypeService.validateAuxiliaryTypeList(eq(1L), anyCollection()))
                 .thenReturn(Collections.singletonList(new FmsAuxiliaryTypeDO()
                         .setId(16L).setAccountSetId(1L).setName("存货").setSystemPreset(true)
@@ -225,8 +225,6 @@ public class FmsAuxiliaryItemServiceImplTest extends BaseDbUnitTest {
         assertEquals("标准版", item.getSpecification());
         assertEquals("台", item.getUnit());
     }
-
-    // ========== 随机对象 ==========
 
     private void mockAuxiliaryType(Long accountSetId, Long auxiliaryTypeId) {
         when(auxiliaryTypeService.validateAuxiliaryTypeList(eq(accountSetId), anyCollection()))

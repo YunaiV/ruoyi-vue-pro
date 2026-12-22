@@ -79,7 +79,6 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> leaveService.createLeave(1L, reqVO));
-
         // 断言
         assertEquals(0, leaveMapper.selectCount());
     }
@@ -157,6 +156,7 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> leaveService.updateLeave(new BpmOALeaveUpdateReqVO()
                 .setId(leave.getId()).setReason("新的原因")), OA_LEAVE_UPDATE_NOT_ALLOWED);
+        // 断言
         assertEquals("原因", leaveMapper.selectById(leave.getId()).getReason());
         verifyNoInteractions(processInstanceApi);
     }
@@ -185,6 +185,7 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> leaveService.updateLeave(
                 new BpmOALeaveUpdateReqVO().setId(leave.getId())
                         .setStartTime(leave.getEndTime().plusDays(1))));
+        // 断言
         assertEquals(GlobalErrorCodeConstants.BAD_REQUEST.getCode(), ex.getCode());
         BpmOALeaveDO dbLeave = leaveMapper.selectById(leave.getId());
         assertEquals(leave.getStartTime(), dbLeave.getStartTime());
@@ -194,14 +195,18 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateReqVO_validate() {
-        // 断言：开始、结束时间都修改时，结束时间需要在开始时间之后
+        // 准备参数
         LocalDateTime startTime = LocalDateTime.of(2026, 11, 1, 9, 0);
+
+        // 调用，并断言异常：开始、结束时间都修改时，结束时间需要在开始时间之后
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(new BpmOALeaveUpdateReqVO()
                 .setId(1L).setStartTime(startTime).setEndTime(startTime.minusDays(1))));
-        // 断言：修改原因时，不能为空白
+
+        // 调用，并断言异常：修改原因时，不能为空白
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(new BpmOALeaveUpdateReqVO()
                 .setId(1L).setReason("  ")));
-        // 断言：只修改部分字段时，校验通过
+
+        // 调用，并断言：只修改部分字段时，校验通过
         assertDoesNotThrow(() -> ValidationUtils.validate(new BpmOALeaveUpdateReqVO()
                 .setId(1L).setStartTime(startTime)));
     }

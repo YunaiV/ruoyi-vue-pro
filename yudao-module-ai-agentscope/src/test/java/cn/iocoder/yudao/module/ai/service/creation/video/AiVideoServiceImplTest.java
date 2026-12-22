@@ -18,7 +18,11 @@ import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoModeEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoTypeEnum;
-import cn.iocoder.yudao.module.ai.framework.ai.core.video.*;
+import cn.iocoder.yudao.module.ai.framework.ai.core.video.AiVideoException;
+import cn.iocoder.yudao.module.ai.framework.ai.core.video.AiVideoOutput;
+import cn.iocoder.yudao.module.ai.framework.ai.core.video.AiVideoTaskRef;
+import cn.iocoder.yudao.module.ai.framework.ai.core.video.AiVideoTaskResult;
+import cn.iocoder.yudao.module.ai.framework.ai.core.video.AiVideoTaskStatus;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiVideoUtils;
@@ -38,7 +42,12 @@ import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -75,8 +84,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
     private AiModelProviderService modelProviderService;
     @Mock
     private FileApi fileApi;
-
-    // ========== generateVideo ==========
 
     @Test
     public void testGenerateVideo_success() {
@@ -241,8 +248,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("余额不足", update.getErrorMessage());
     }
 
-    // ========== buildVideoSubmitter ==========
-
     @Test
     public void testBuildVideoSubmitter_veoText() {
         AiVideoDO video = veoVideo("veo-3.1-fast-generate-001");
@@ -299,8 +304,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
                 VIDEO_PARAMS_INVALID, "模型(MiniMax-Hailuo-02)的主体参考图最多 1 张");
     }
 
-    // ========== filterInputUrls ==========
-
     @Test
     public void testFilterInputUrls_avatar() {
         // 准备参数
@@ -329,8 +332,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         // 断言：只保留人物图片、动作视频
         assertEquals(new HashSet<>(Arrays.asList("image", "video")), result.keySet());
     }
-
-    // ========== fetchVideo ==========
 
     @Test
     public void testFetchVideo_running() {
@@ -422,8 +423,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         verify(videoService, never()).getVideoTask(any(), any());
     }
 
-    // ========== timeoutVideo ==========
-
     @Test
     public void testTimeoutVideo() {
         // mock 方法
@@ -437,8 +436,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(AiVideoStatusEnum.FAIL.getStatus(), update.getStatus());
         assertEquals("任务超时", update.getErrorMessage());
     }
-
-    // ========== 可见、修改、删除 ==========
 
     @Test
     public void testGetVideoDetail_otherPrivate() {
@@ -511,8 +508,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         verify(videoMapper, never()).deleteById(any(Long.class));
     }
 
-    // ========== 工具方法 ==========
-
     private void mockVideoModel(String platform) {
         when(modelService.validateModel(MODEL_ID)).thenReturn(new AiModelDO().setId(MODEL_ID).setProviderId(PROVIDER_ID)
                 .setType(AiModelTypeEnum.VIDEO.getType()).setPlatform(platform).setModel("MiniMax-H3"));
@@ -572,8 +567,6 @@ public class AiVideoServiceImplTest extends BaseMockitoUnitTest {
         verify(videoMapper).updateByIdAndStatus(eq(VIDEO_ID), eq(whereStatus), captor.capture());
         return captor.getValue();
     }
-
-    // ========== 实际数据库 ==========
 
     /**
      * 在 H2 中验证 Mapper 的查询条件与条件更新：公开作品过滤、本人分页按类型、超时只处理未结束的

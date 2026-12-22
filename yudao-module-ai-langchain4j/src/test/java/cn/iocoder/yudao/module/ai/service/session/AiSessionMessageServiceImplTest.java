@@ -116,15 +116,13 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 .setId(invocation.getArgument(1)).setAgentId(AGENT_ID).setUserId(USER_ID));
     }
 
-    // ========== 发送 ==========
-
     @Test
     public void testSendSessionMessageStream_success() {
         mockSession(AiSessionDO.TITLE_DEFAULT);
         mockAgent(false);
 
+        // 调用
         SseEmitter emitter = sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setContent("你好，介绍一下自己"));
-
         // 断言：返回结果流
         assertSame(openEmitter, emitter);
         // 断言：用户消息（完成，text part）+ 助手占位（生成中）
@@ -153,8 +151,8 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("底价是多少"))).thenReturn("***是多少");
 
+        // 调用
         sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setContent("底价是多少"));
-
         // 断言：落库与投递的都是替换后的内容
         List<AiSessionMessageDO> messages = sessionMessageMapper.selectListBySessionId(SESSION_ID);
         assertEquals("***是多少", messages.get(0).getParts().get(0).getText());
@@ -167,8 +165,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         when(sensitiveWordConfigService.filterSensitiveWord(any(), any())).thenThrow(exception(SENSITIVE_WORD_BLOCKED));
 
-        // 断言：返回错误流，不落库、不投递
+        // 调用，并断言：返回错误流，不落库、不投递
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setContent("底价是多少")));
+        // 断言
         verify(sessionStreamRuntime).error(SENSITIVE_WORD_BLOCKED.getMsg());
         assertTrue(sessionMessageMapper.selectListBySessionId(SESSION_ID).isEmpty());
         verify(sessionStreamRuntime, never()).submit(any(), any(), any(), any(), any());
@@ -369,8 +368,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(true);
 
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setModelId(MODEL_ID));
-        sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setWebSearch(true).setReasoningLevel(" high "));
 
+        // 调用
+        sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setWebSearch(true).setReasoningLevel(" high "));
         // 断言：用户消息记录本轮快照：锁内读取的会话模型、联网、思考档位
         AiSessionMessageDO userMessage = sessionMessageMapper.selectListBySessionId(SESSION_ID).get(0);
         assertEquals(MODEL_ID, userMessage.getModelId());
@@ -387,8 +387,8 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         String reasoningLevel = StrUtil.repeat("x", 33);
 
+        // 调用
         sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setReasoningLevel(reasoningLevel));
-
         // 断言：超过 32 个字符的档位原样保存，不截断、不置空；无效档位在执行时回退模型默认档位
         AiSessionMessageDO userMessage = sessionMessageMapper.selectListBySessionId(SESSION_ID).get(0);
         assertEquals(reasoningLevel, userMessage.getReasoningLevel());
@@ -422,6 +422,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
             return null;
         }).when(sessionService).touchSession(SESSION_ID);
 
+        // 调用，并断言
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO()));
         // 断言：第二个请求返回明确错误，不落库用户消息与第二条占位，也不投递生成任务
         verify(sessionStreamRuntime).error(SESSION_MESSAGE_GENERATING.getMsg());
@@ -436,14 +437,13 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime)
                 .submit(any(), any(), any(), any(), any());
 
+        // 调用，并断言
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO()));
         verify(sessionStreamRuntime).error("会话提交失败，请稍后重试");
         // 断言：助手占位回填为失败，不会一直停留在生成中
         AiSessionMessageDO assistantMessage = sessionMessageMapper.selectListBySessionId(SESSION_ID).get(1);
         assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), assistantMessage.getStatus());
     }
-
-    // ========== 续传、停止 ==========
 
     @Test
     public void testResumeSessionMessageStream_notAssistant() {
@@ -561,8 +561,6 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         return message;
     }
 
-    // ========== 查询、删除 ==========
-
     @Test
     public void testGetSessionMessagePage_latestPageAscending() {
         for (int i = 0; i < 3; i++) {
@@ -598,7 +596,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, sessionMessageMapper.selectCount());
     }
 
-    // ========== 发送补偿、标题、续传；追加新一轮（重新生成、编辑后重发） ==========
+    // 发送补偿、标题、续传；追加新一轮（重新生成、编辑后重发）
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2})
@@ -1027,8 +1025,6 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         assertNull(sessionMessageService.getNextAssistantMessage(SESSION_ID, third.getId()));
     }
 
-    // ========== 工具方法 ==========
-
     private AiSessionMessageDO insertSummary(Long coveredThroughMessageId, Long baseSummaryMessageId, String requestId) {
         AiSessionMessageDO summary = buildSummary(coveredThroughMessageId, baseSummaryMessageId, requestId);
         sessionMessageMapper.insert(summary);
@@ -1057,23 +1053,28 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         return message;
     }
 
-    // ========== 回答提问 ==========
-
     @Test
     public void testAnswerSessionMessage_sensitiveWord() {
         mockSession("已有标题");
         mockAgent(false);
         AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
 
-        // 断言：自定义回答被阻断时不登记回答、不投递
+        // mock 方法：敏感词拦截自定义回答
         when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("底价"))).thenThrow(exception(SENSITIVE_WORD_BLOCKED));
+
+        // 调用，并断言异常
         assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
                 buildAnswerReqVO(message.getId(), ImmutableList.of("A"), "底价")), SENSITIVE_WORD_BLOCKED);
+        // 断言：自定义回答被阻断时不登记回答、不投递
         assertEquals(1, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
         verify(sessionStreamRuntime, never()).submitContinuation(any(), any(), any());
-        // 断言：登记的是替换后的自定义回答
+
+        // mock 方法：敏感词替换自定义回答
         when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("成本价"))).thenReturn("***");
+
+        // 调用
         sessionMessageService.answerSessionMessage(USER_ID, buildAnswerReqVO(message.getId(), ImmutableList.of("A"), "成本价"));
+        // 断言：登记的是替换后的自定义回答
         AiSessionMessageDO.Ask ask = sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall().getAsk();
         assertEquals("***", ask.getAnswers().get(0).getText());
     }
@@ -1084,9 +1085,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
 
+        // 调用
         Long continuationId = sessionMessageService.answerSessionMessage(USER_ID,
                 buildAnswerReqVO(message.getId(), ImmutableList.of("A"), "  尽快  "));
-
         // 断言：登记回答（选项 + 去空白的自定义回答），创建续接占位并投递；不打开 SSE 连接，也不新增用户消息
         List<AiSessionMessageDO> messages = sessionMessageMapper.selectListBySessionId(SESSION_ID);
         assertEquals(2, messages.size());
@@ -1115,9 +1116,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
         String text = "用中文🚀、\"引号\"\n换行";
 
+        // 调用
         Long continuationId = sessionMessageService.answerSessionMessage(USER_ID,
                 buildAnswerReqVO(message.getId(), null, text));
-
         // 断言：多字节、emoji、转义字符原样落库，投递续接
         AiSessionMessageDO.Ask ask = sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall().getAsk();
         assertEquals(text, ask.getAnswers().get(0).getText());
@@ -1325,8 +1326,6 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 ImmutableList.of(buildAnswer(null, "其他"))).get(0).getText());
     }
 
-    // ========== 确认工具调用 ==========
-
     @Test
     public void testConfirmSessionMessageTool_approved() {
         mockSession("已有标题");
@@ -1417,12 +1416,10 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
 
-        // 断言：工具调用确认不能走回答提问的接口
+        // 调用，并断言异常：工具调用确认不能走回答提问的接口
         assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
                 buildAnswerReqVO(message.getId(), ImmutableList.of("A"), null)), SESSION_MESSAGE_ASK_NOT_PENDING);
     }
-
-    // ========== 已允许工具的认领与结果 ==========
 
     @Test
     public void testClaimApprovedToolCall_success() {
@@ -1441,6 +1438,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         assertNotNull(ask.getExecuteTime());
         assertEquals(ask.getExecuteTime(), getConfirmAsk(message.getId()).getExecuteTime());
         assertEquals(1, checked.get());
+
         // 调用：重复投递、接管时再次认领
         assertNull(sessionMessageService.claimApprovedToolCall(message.getId(), continuation.getId(),
                 SESSION_ID, "call_1", checked::incrementAndGet));
@@ -1480,7 +1478,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         AiSessionMessageDO continuation = insertGeneratingAssistant(SESSION_ID);
         AiSessionMessageDO message = insertApprovedConfirmMessage(continuation.getId());
 
-        // 调用：等行锁期间失去执行权（被接管、已停止）
+        // 调用，并断言异常：等行锁期间失去执行权（被接管、已停止）
         assertThrows(IllegalStateException.class, () -> sessionMessageService.claimApprovedToolCall(message.getId(),
                 continuation.getId(), SESSION_ID, "call_1", () -> {
                     throw new IllegalStateException("生成任务执行权已失效");
@@ -1544,12 +1542,15 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 ask.getExecuteTime() + 1, "其他执行方的结果", () -> { }));
         assertFalse(sessionMessageService.updateApprovedToolCallResult(message.getId(), "call_2",
                 ask.getExecuteTime(), "其他执行方的结果", () -> { }));
-        // 调用，并断言：失去执行权时不写
+
+        // 调用，并断言异常：失去执行权时不写
         assertThrows(IllegalStateException.class, () -> sessionMessageService.updateApprovedToolCallResult(message.getId(),
                 "call_1", ask.getExecuteTime(), "旧执行方的结果", () -> {
                     throw new IllegalStateException("生成任务执行权已失效");
                 }));
+        // 断言
         assertNull(getConfirmAsk(message.getId()).getResult());
+
         // 调用，并断言：这次认领写入结果；已有结果时不覆盖
         assertTrue(sessionMessageService.updateApprovedToolCallResult(message.getId(), "call_1",
                 ask.getExecuteTime(), "已发送给法务部", () -> { }));

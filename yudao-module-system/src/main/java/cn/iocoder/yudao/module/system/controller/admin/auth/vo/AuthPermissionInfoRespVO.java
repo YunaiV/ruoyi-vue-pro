@@ -95,6 +95,7 @@ public class AuthPermissionInfoRespVO {
         /**
          * 子路由
          */
+        @Schema(description = "子路由")
         private List<MenuVO> children;
 
     }

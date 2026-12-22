@@ -81,7 +81,6 @@ public class TradeDiscountActivityPriceCalculator implements TradePriceCalculato
                 // 更新 SKU 优惠金额
                 orderItem.setDiscountPrice(orderItem.getDiscountPrice() + discountPrice);
             } else {
-                assert level != null;
                 TradePriceCalculatorHelper.addPromotion(result, orderItem,
                         level.getId(), level.getName(), PromotionTypeEnum.MEMBER_LEVEL.getType(),
                         String.format("会员等级折扣：省 %s 元", formatPrice(vipPrice)),

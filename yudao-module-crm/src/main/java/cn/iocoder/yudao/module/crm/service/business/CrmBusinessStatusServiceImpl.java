@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.crm.dal.dataobject.business.CrmBusinessStatusType
 import cn.iocoder.yudao.module.crm.dal.mysql.business.CrmBusinessStatusMapper;
 import cn.iocoder.yudao.module.crm.dal.mysql.business.CrmBusinessStatusTypeMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -115,7 +116,8 @@ public class CrmBusinessStatusServiceImpl implements CrmBusinessStatusService {
      *
      * @param id 商机状态组编号
      */
-    private void validateBusinessStatusTypeExists(Long id) {
+    @VisibleForTesting
+    void validateBusinessStatusTypeExists(Long id) {
         if (businessStatusTypeMapper.selectById(id) == null) {
             throw exception(BUSINESS_STATUS_TYPE_NOT_EXISTS);
         }
@@ -127,7 +129,8 @@ public class CrmBusinessStatusServiceImpl implements CrmBusinessStatusService {
      * @param name 名称
      * @param id   商机状态组编号；新增时为空
      */
-    private void validateBusinessStatusTypeNameUnique(String name, Long id) {
+    @VisibleForTesting
+    void validateBusinessStatusTypeNameUnique(String name, Long id) {
         CrmBusinessStatusTypeDO statusType = businessStatusTypeMapper.selectByName(name);
         if (statusType == null
                 || statusType.getId().equals(id)) {

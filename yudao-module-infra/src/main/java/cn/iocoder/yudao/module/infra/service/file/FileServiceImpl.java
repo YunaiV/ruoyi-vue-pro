@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.infra.framework.file.core.utils.FileTypeUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.mime.MimeTypes;
 import org.springframework.stereotype.Service;
 
@@ -46,6 +47,7 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
  * @author 芋道源码
  */
 @Service
+@Slf4j
 public class FileServiceImpl implements FileService {
 
     /**
@@ -214,7 +216,8 @@ public class FileServiceImpl implements FileService {
      * @param type 文件内容探测的类型
      * @param name 文件名
      */
-    private void validateContentType(String type, String name) {
+    @VisibleForTesting
+    void validateContentType(String type, String name) {
         String nameType = StrUtil.isNotEmpty(FileUtil.extName(name)) ? validateFileType(name) : null;
         if (!isAllowedFileType(type, name)
                 // 图片、二进制文件（例如说 .bin 固件）：内容识别的类型，必须与后缀一致
@@ -346,7 +349,8 @@ public class FileServiceImpl implements FileService {
      * @param name 文件名
      * @return 文件类型
      */
-    private String validateFileType(String name) {
+    @VisibleForTesting
+    String validateFileType(String name) {
         String type = FileTypeUtils.getMineType(name);
         if (!isAllowedFileType(type, name)) {
             throw exception(FILE_TYPE_NOT_ALLOWED);
@@ -434,7 +438,8 @@ public class FileServiceImpl implements FileService {
      * @param id 文件编号
      * @return 文件
      */
-    private FileDO validateFileExists(Long id) {
+    @VisibleForTesting
+    FileDO validateFileExists(Long id) {
         FileDO fileDO = fileMapper.selectById(id);
         if (fileDO == null) {
             throw exception(FILE_NOT_EXISTS);
@@ -452,6 +457,24 @@ public class FileServiceImpl implements FileService {
         Assert.notNull(client, "客户端({}) 不能为空", configId);
         // 2.2 获取文件内容
         return client.getContent(path);
+    }
+
+    @Override
+    public byte[] getFileContentByUrl(String url, long maxBytes) {
+        // 1. 按访问地址查文件记录，同一地址有多条时取查询结果的最后一条；记录的大小超过上限时不读取。查库异常直接抛出
+        FileDO file = CollUtil.getLast(fileMapper.selectList(FileDO::getUrl, url));
+        if (file == null || (file.getSize() != null && file.getSize() > maxBytes)) {
+            return null;
+        }
+
+        // 2. 经文件存储器读取内容，实际内容超过上限时丢弃；读取失败时返回 null。日志只记文件编号，地址可能带签名参数
+        try {
+            byte[] content = getFileContent(file.getConfigId(), file.getPath());
+            return content == null || content.length > maxBytes ? null : content;
+        } catch (Exception ex) {
+            log.warn("[getFileContentByUrl][fileId({}) 读取文件存储失败]", file.getId(), ex);
+            return null;
+        }
     }
 
     @Override

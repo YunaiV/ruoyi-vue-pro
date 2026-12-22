@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants;
 import cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum;
 import cn.iocoder.yudao.module.pay.framework.pay.core.client.dto.order.PayOrderRespDTO;
 import cn.iocoder.yudao.module.pay.framework.pay.core.client.dto.order.PayOrderUnifiedReqDTO;
@@ -22,6 +22,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum.CLOSED;
 import static cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum.WAITING;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -67,7 +68,7 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         extraParam.put("auth_code", authCode);
         reqDTO.setChannelExtras(extraParam);
 
-        // 调用方法
+        // 调用
         PayOrderRespDTO resp = client.unifiedOrder(reqDTO);
         // 断言
         assertEquals(WAITING.getStatus(), resp.getStatus());
@@ -107,6 +108,7 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         extraParam.put("auth_code", authCode);
         reqDTO.setChannelExtras(extraParam);
 
+        // 调用
         // 下单请求
         PayOrderRespDTO resp = client.unifiedOrder(reqDTO);
         // 断言
@@ -128,8 +130,8 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         // 准备参数
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(randomURL(), randomString(), randomInteger());
 
-        // 调用，并断言
-        assertThrows(ServiceException.class, () -> client.unifiedOrder(reqDTO));
+        // 调用，并断言异常
+        assertServiceExceptionCode(() -> client.unifiedOrder(reqDTO), GlobalErrorCodeConstants.BAD_REQUEST);
     }
 
     @Test
@@ -152,7 +154,7 @@ public class AlipayBarPayClientTest extends AbstractAlipayClientTest {
         extraParam.put("auth_code", authCode);
         reqDTO.setChannelExtras(extraParam);
 
-        // 调用方法
+        // 调用
         PayOrderRespDTO resp = client.unifiedOrder(reqDTO);
         // 断言
         assertEquals(CLOSED.getStatus(), resp.getStatus());

@@ -3,7 +3,11 @@ package cn.iocoder.yudao.module.oa.controller.admin.vehicle.vo;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.oa.enums.vehicle.OaVehicleStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -70,7 +74,7 @@ public class OaVehicleSaveReqVO {
     @NotNull(message = "显示顺序不能为空")
     private Integer sort;
 
-    @Schema(description = "车辆状态", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "车辆状态，参见 OaVehicleStatusEnum 枚举", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "车辆状态不能为空")
     @InEnum(value = OaVehicleStatusEnum.class, message = "车辆状态必须是 {value}")
     private Integer status;

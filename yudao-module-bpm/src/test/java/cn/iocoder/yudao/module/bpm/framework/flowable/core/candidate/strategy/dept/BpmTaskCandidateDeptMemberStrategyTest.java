@@ -39,7 +39,7 @@ public class BpmTaskCandidateDeptMemberStrategyTest extends BaseMockitoUnitTest 
 
         // 调用
         Set<Long> userIds = strategy.calculateUsers(param);
-        // 断言结果
+        // 断言：结果
         assertEquals(Sets.newLinkedHashSet(11L, 21L), userIds);
     }
 

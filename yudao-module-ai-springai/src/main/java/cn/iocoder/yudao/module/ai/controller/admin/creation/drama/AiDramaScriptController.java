@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDr
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.script.AiDramaScriptUpdateReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardImportReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.creation.drama.vo.storyboard.AiDramaStoryboardRespVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.drama.AiDramaScriptDO;
 import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaChatTypeEnum;
 import cn.iocoder.yudao.module.ai.service.creation.drama.AiDramaScriptService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,7 +21,13 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -48,7 +55,8 @@ public class AiDramaScriptController {
     @Operation(summary = "查询【我的】项目的剧本版本列表", description = "新的在前，第一条为当前剧本；只读查看，不支持回滚")
     @Parameter(name = "projectId", required = true, description = "项目编号", example = "1024")
     public CommonResult<List<AiDramaScriptRespVO>> getScriptList(@RequestParam("projectId") Long projectId) {
-        return success(BeanUtils.toBean(scriptService.getScriptListMy(getLoginUserId(), projectId), AiDramaScriptRespVO.class));
+        List<AiDramaScriptDO> scripts = scriptService.getScriptListMy(getLoginUserId(), projectId);
+        return success(BeanUtils.toBean(scripts, AiDramaScriptRespVO.class));
     }
 
     @PostMapping("/generate")

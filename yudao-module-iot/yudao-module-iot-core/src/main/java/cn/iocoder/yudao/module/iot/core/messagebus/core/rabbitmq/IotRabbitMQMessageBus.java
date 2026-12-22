@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageBus;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageSubscriber;
 import jakarta.annotation.PreDestroy;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.AcknowledgeMode;
@@ -26,8 +25,8 @@ import org.springframework.amqp.rabbit.listener.api.ChannelAwareMessageListener;
 
 import java.lang.reflect.Type;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -55,10 +54,10 @@ public class IotRabbitMQMessageBus implements IotMessageBus {
      */
     private final Duration confirmTimeout;
 
-    @Getter
-    private final List<IotMessageSubscriber<?>> subscribers = new ArrayList<>();
-
-    private final List<SimpleMessageListenerContainer> containers = new ArrayList<>();
+    /**
+     * 订阅者对应的消费容器
+     */
+    private final Map<IotMessageSubscriber<?>, SimpleMessageListenerContainer> containers = new ConcurrentHashMap<>();
 
     public IotRabbitMQMessageBus(RabbitTemplate rabbitTemplate, RabbitAdmin rabbitAdmin, Duration confirmTimeout) {
         this.rabbitTemplate = rabbitTemplate;
@@ -174,10 +173,10 @@ public class IotRabbitMQMessageBus implements IotMessageBus {
                 boolean requeue = !message.getMessageProperties().isRedelivered()
                         && ExceptionUtil.isCausedBy(ex, ConfirmException.class);
                 if (requeue) {
-                    log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 确认发送失败，重新入队]",
+                    log.error("[register][topic({}) group({}) message({}) 消费者({}) 确认发送失败，重新入队]",
                             subscriber.getTopic(), subscriber.getGroup(), message, subscriber.getClass().getName(), ex);
                 } else {
-                    log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 处理异常]",
+                    log.error("[register][topic({}) group({}) message({}) 消费者({}) 处理异常]",
                             subscriber.getTopic(), subscriber.getGroup(), message, subscriber.getClass().getName(), ex);
                 }
                 channel.basicNack(message.getMessageProperties().getDeliveryTag(), false, requeue);
@@ -186,13 +185,23 @@ public class IotRabbitMQMessageBus implements IotMessageBus {
         container.start();
 
         // 2. 保存消费者引用
-        containers.add(container);
-        subscribers.add(subscriber);
+        containers.put(subscriber, container);
+    }
+
+    @Override
+    public void unregister(IotMessageSubscriber<?> subscriber) {
+        SimpleMessageListenerContainer container = containers.remove(subscriber);
+        if (container == null) {
+            return;
+        }
+        container.stop();
+        container.destroy();
+        log.info("[unregister][topic({}) group({}) 取消注册成功]", subscriber.getTopic(), subscriber.getGroup());
     }
 
     @PreDestroy
     public void destroy() {
-        for (SimpleMessageListenerContainer container : containers) {
+        for (SimpleMessageListenerContainer container : containers.values()) {
             try {
                 container.stop();
                 container.destroy();

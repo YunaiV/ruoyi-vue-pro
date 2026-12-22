@@ -207,8 +207,6 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> skillService.validateSkillReadable(otherPrivate.getId(), USER_ID, false), SKILL_NOT_EXISTS);
     }
 
-    // ========== 辅助方法 ==========
-
     /**
      * 只模拟 {@link AiSkillUtils#fetchGit} 的网络拉取，parseFiles 等其它静态方法仍走真实逻辑
      */

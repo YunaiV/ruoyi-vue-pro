@@ -57,7 +57,6 @@ public class TradeBargainActivityPriceCalculatorTest extends BaseMockitoUnitTest
 
         // 调用：100 - 30 * 1 = 70 优惠
         tradeBargainActivityPriceCalculator.calculate(param, result);
-
         // 断言：订单价格
         TradePriceCalculateRespBO.Price price = result.getPrice();
         assertEquals(price.getTotalPrice(), 100);
@@ -96,7 +95,6 @@ public class TradeBargainActivityPriceCalculatorTest extends BaseMockitoUnitTest
 
         // 调用：非砍价订单，直接跳过，不会调用 API
         tradeBargainActivityPriceCalculator.calculate(param, result);
-
         // 断言：未产生促销
         assertEquals(result.getPromotions().size(), 0);
     }

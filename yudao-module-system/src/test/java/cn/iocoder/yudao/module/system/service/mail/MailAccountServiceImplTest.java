@@ -96,7 +96,7 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         MailAccountSaveReqVO reqVO = randomPojo(MailAccountSaveReqVO.class, o -> o.setMail(randomEmail()));
 
-        // 断言：0 与 65535 为有效边界
+        // 调用，并断言：0 与 65535 为有效边界
         assertTrue(validator.validateProperty(reqVO.setTimeout(0), "timeout").isEmpty());
         assertTrue(validator.validateProperty(reqVO.setTimeout(65535), "timeout").isEmpty());
         // 断言：为空、小于 0、大于 65535 均不通过

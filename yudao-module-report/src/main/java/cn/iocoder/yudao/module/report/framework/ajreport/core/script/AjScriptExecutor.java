@@ -378,7 +378,7 @@ public class AjScriptExecutor {
                 Object factory = factoryClass.getDeclaredConstructor().newInstance();
                 return (ScriptEngine) factoryClass.getMethod("getScriptEngine", filterClass).invoke(factory, classFilter);
             } catch (ReflectiveOperationException | LinkageError ex) {
-                log.warn("[createJsEngine][{} 创建 Nashorn 引擎失败]", pkg, ex);
+                log.warn("[createJsEngine][包({}) 创建 Nashorn 引擎失败]", pkg, ex);
             }
         }
         throw exception(AJ_SCRIPT_EXECUTE_ERROR, "当前 JDK 没有可用的 Nashorn JavaScript 引擎");
@@ -411,7 +411,7 @@ public class AjScriptExecutor {
             // 2. 每次新建实例，脚本类里的字段不会在两次取数之间共享；没有实现处理器接口时原样返回
             Object instance = clazz.getDeclaredConstructor().newInstance();
             if (!(instance instanceof AjGroovyHandler)) {
-                log.warn("[transformGroovy][脚本类 {} 没有实现 AjGroovyHandler，原样返回数据]", clazz.getName());
+                log.warn("[transformGroovy][脚本类({}) 没有实现 AjGroovyHandler，原样返回数据]", clazz.getName());
                 return data;
             }
             // 3. 调用 transform

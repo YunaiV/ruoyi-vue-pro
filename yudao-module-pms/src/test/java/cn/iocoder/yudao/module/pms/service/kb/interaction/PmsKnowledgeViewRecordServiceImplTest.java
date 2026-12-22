@@ -144,8 +144,6 @@ public class PmsKnowledgeViewRecordServiceImplTest extends BaseDbUnitTest {
         assertEquals(sourceLibraryId, viewRecordMapper.selectById(otherRecord.getId()).getLibraryId());
     }
 
-    // ========== 随机对象 ==========
-
     private PmsKnowledgeViewRecordDO randomViewRecordDO(Long userId, Long libraryId, Integer type,
                                                         Long entityId, LocalDateTime createTime) {
         return randomPojo(PmsKnowledgeViewRecordDO.class, record -> record.setId(null).setLibraryId(libraryId)

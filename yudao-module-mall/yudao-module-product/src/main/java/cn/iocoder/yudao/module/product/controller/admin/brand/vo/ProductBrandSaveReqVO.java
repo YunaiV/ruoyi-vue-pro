@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.product.controller.admin.brand.vo;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -15,7 +17,7 @@ public class ProductBrandSaveReqVO {
     @NotNull(message = "品牌名称不能为空")
     private String name;
 
-    @Schema(description = "品牌图片", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "品牌图片", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/xx.png")
     @NotNull(message = "品牌图片不能为空")
     private String picUrl;
 
@@ -28,6 +30,7 @@ public class ProductBrandSaveReqVO {
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
 }

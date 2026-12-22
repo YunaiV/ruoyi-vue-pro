@@ -161,7 +161,6 @@ public class IotOpcUaClientSessionManagerTest {
             sessionManager.applyConfigs(Arrays.asList(device1, device2, device3), Collections.emptySet());
             return null;
         });
-
         // 断言：重试间隔相同的设备共用会话，不同的分到两个会话；每个会话的重试间隔确定
         List<IotOpcUaClientSession> sessions = callOnContext(() -> sessionManager.getSessions().stream()
                 .sorted(Comparator.comparing(s -> s.getDevices().size()))
@@ -173,8 +172,6 @@ public class IotOpcUaClientSessionManagerTest {
                 .sorted().collect(Collectors.toList())));
         assertEquals(10000, callOnContext(() -> sessions.get(1).getAnyDeviceConfig().getRetryInterval()));
     }
-
-    // ========== 工具方法 ==========
 
     private static IotOpcUaDeviceConfigRespDTO newDevice(Long deviceId, Integer retryInterval) {
         IotOpcUaDeviceConfigRespDTO device = new IotOpcUaDeviceConfigRespDTO();

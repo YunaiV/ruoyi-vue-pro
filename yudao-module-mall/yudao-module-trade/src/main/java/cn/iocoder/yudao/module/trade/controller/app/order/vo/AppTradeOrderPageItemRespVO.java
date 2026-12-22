@@ -48,6 +48,7 @@ public class AppTradeOrderPageItemRespVO {
     /**
      * 订单项数组
      */
+    @Schema(description = "订单项数组")
     private List<AppTradeOrderItemRespVO> items;
 
     // ========== 营销基本信息 ==========

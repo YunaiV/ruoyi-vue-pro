@@ -41,12 +41,12 @@ public class HrmEmployeeCreateFromUserReqVO {
     @Schema(description = "直属上级员工编号", example = "1")
     private Long leaderEmployeeId;
 
-    @Schema(description = "聘用形式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "聘用形式，参见 HrmEmployeeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "聘用形式不能为空")
     @InEnum(value = HrmEmployeeTypeEnum.class, message = "聘用形式必须是 {value}")
     private Integer type;
 
-    @Schema(description = "员工状态；非正式员工必填", example = "3")
+    @Schema(description = "员工状态，参见 HrmEmployeeStatusEnum 枚举；非正式员工必填", example = "3")
     @InEnum(value = HrmEmployeeStatusEnum.class, message = "员工状态必须是 {value}")
     private Integer status;
 

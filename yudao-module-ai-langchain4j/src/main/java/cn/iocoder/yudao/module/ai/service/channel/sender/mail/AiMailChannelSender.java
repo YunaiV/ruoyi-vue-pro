@@ -166,7 +166,7 @@ public class AiMailChannelSender implements AiChannelSender {
      */
     private AiChannelSendResult buildFailResult(String prefix, Exception e, AiChannelConfig config) {
         String message = AiChannelUtils.buildMessage(prefix + ExceptionUtil.getRootCauseMessage(e), config);
-        log.warn("[buildFailResult][邮件渠道 {}]", message);
+        log.warn("[buildFailResult][邮件渠道({})]", message);
         return new AiChannelSendResult(false, message);
     }
 

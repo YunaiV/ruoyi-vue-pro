@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.md.item.MesMdProductSipDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.md.item.MesMdProductSipMapper;
 import cn.iocoder.yudao.module.mes.service.pro.process.MesProProcessService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -57,7 +58,8 @@ public class MesMdProductSipServiceImpl implements MesMdProductSipService {
     /**
      * 校验产品 SIP 的保存数据：同一产品下排列顺序唯一；填了工序时，工序存在且启用
      */
-    private void validateProductSipSaveData(MesMdProductSipSaveReqVO reqVO, Long excludeId) {
+    @VisibleForTesting
+    void validateProductSipSaveData(MesMdProductSipSaveReqVO reqVO, Long excludeId) {
         // 校验排列顺序的唯一性
         validateSortUnique(reqVO.getItemId(), reqVO.getSort(), excludeId);
         // 校验工序存在
@@ -77,7 +79,8 @@ public class MesMdProductSipServiceImpl implements MesMdProductSipService {
     /**
      * 校验产品 SIP 存在
      */
-    private void validateProductSipExists(Long id) {
+    @VisibleForTesting
+    void validateProductSipExists(Long id) {
         if (productSipMapper.selectById(id) == null) {
             throw exception(MD_PRODUCT_SIP_NOT_EXISTS);
         }
@@ -86,7 +89,8 @@ public class MesMdProductSipServiceImpl implements MesMdProductSipService {
     /**
      * 校验同一产品下排列顺序唯一；excludeId 是更新时要排除的自身编号
      */
-    private void validateSortUnique(Long itemId, Integer sort, Long excludeId) {
+    @VisibleForTesting
+    void validateSortUnique(Long itemId, Integer sort, Long excludeId) {
         Long count = productSipMapper.selectCountByItemIdAndSort(itemId, sort, excludeId);
         if (count > 0) {
             throw exception(MD_PRODUCT_SIP_SORT_DUPLICATE);

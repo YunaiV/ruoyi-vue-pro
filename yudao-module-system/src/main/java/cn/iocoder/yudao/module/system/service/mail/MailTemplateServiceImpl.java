@@ -126,7 +126,8 @@ public class MailTemplateServiceImpl implements MailTemplateService {
      *
      * @param id 模版编号
      */
-    private void validateMailTemplateExists(Long id) {
+    @VisibleForTesting
+    void validateMailTemplateExists(Long id) {
         if (mailTemplateMapper.selectById(id) == null) {
             throw exception(MAIL_TEMPLATE_NOT_EXISTS);
         }

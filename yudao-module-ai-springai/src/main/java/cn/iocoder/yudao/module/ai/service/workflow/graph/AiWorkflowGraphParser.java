@@ -860,6 +860,27 @@ public class AiWorkflowGraphParser {
     }
 
     /**
+     * 列出图中的全部节点：只做最小解析、不校验，用于读取节点配置引用的资源；循环体内的节点同样在 nodes 中
+     *
+     * @param graph 工作流图（JSON 文本），可为空
+     * @return 节点列表，按画布顺序；图不是 JSON 对象或没有节点数组时返回空列表，不是对象的节点跳过
+     */
+    public static List<Node> findNodeList(String graph) {
+        JSONObject json = parseJson(graph);
+        if (json == null || !(json.get(NODES_KEY) instanceof JSONArray)) {
+            return Collections.emptyList();
+        }
+        List<Node> nodeList = new ArrayList<>();
+        for (Object item : (JSONArray) json.get(NODES_KEY)) {
+            if (item instanceof JSONObject) {
+                JSONObject nodeObj = (JSONObject) item;
+                nodeList.add(buildNode(nodeObj.getString("id"), nodeObj));
+            }
+        }
+        return nodeList;
+    }
+
+    /**
      * @param branch 并行分支的节点编号，按执行顺序
      * @return 分支在 LangGraph4j 主图中的节点编号：1 个节点时为该节点，顺序链时为子图节点 branch(首个节点编号)
      */

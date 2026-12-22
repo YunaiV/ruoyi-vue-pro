@@ -23,6 +23,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class HrmSalaryConfigDO extends BaseDO {
 
+    /**
+     * 编号
+     */
     @TableId
     private Long id;
     /**

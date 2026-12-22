@@ -28,7 +28,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -58,8 +63,11 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private AiKnowledgeServiceImpl knowledgeService;
-    @Resource
+    @MockitoSpyBean // 真实读写 H2，同时模拟第二次更新失败
     private AiKnowledgeMapper knowledgeMapper;
+
+    @Resource
+    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private AiModelService modelService;
@@ -103,7 +111,14 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         return knowledge;
     }
 
-    // ========== 创建 ==========
+    /**
+     * 在独立的新事务里查询知识库：只能读到已提交的数据
+     */
+    private AiKnowledgeDO getCommittedKnowledge(Long id) {
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return transactionTemplate.execute(status -> knowledgeMapper.selectById(id));
+    }
 
     @Test
     public void testCreateKnowledgeMy_fillsDefaults() {
@@ -216,8 +231,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
                 KNOWLEDGE_SEARCH_CONFIG_INVALID, "重排候选数不能小于 topK");
     }
 
-    // ========== 更新 ==========
-
     @Test
     public void testUpdateKnowledgeMy_onlyOwner_keepsUserAndPublic() {
         AiKnowledgeDO knowledge = insertKnowledge(OWNER_ID, true, 0);
@@ -269,6 +282,75 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateKnowledgeMy_reindexAfterCommit() {
+        // mock 数据
+        Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO(), OWNER_ID);
+        // mock 方法（触发重建时，记录已提交的向量模型）
+        List<Long> committedModelIds = new ArrayList<>();
+        doAnswer(invocation -> committedModelIds.add(getCommittedKnowledge(id).getEmbeddingModelId()))
+                .when(indexService).reindexKnowledgeChunkByKnowledgeIdAsync(id, EMBEDDING_MODEL_ID);
+
+        // 调用
+        knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(id).setEmbeddingModelId(EMBEDDING_MODEL_ID_2), OWNER_ID);
+        // 断言：只触发一次，且触发时新的向量模型已提交
+        assertEquals(Collections.singletonList(EMBEDDING_MODEL_ID_2), committedModelIds);
+    }
+
+    @Test
+    public void testUpdateKnowledgeMy_rebuildKeywordIndexAfterCommit() {
+        // mock 数据
+        Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO(), OWNER_ID);
+        // mock 方法（触发重建时，记录已提交的检索模式）
+        List<String> committedModes = new ArrayList<>();
+        doAnswer(invocation -> committedModes.add(getCommittedKnowledge(id).getRetrievalMode()))
+                .when(indexService).rebuildKnowledgeKeywordIndexAsync(id);
+
+        // 调用
+        knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(id)
+                .setRetrievalMode(AiKnowledgeRetrievalModeEnum.HYBRID.getValue()), OWNER_ID);
+        // 断言：只触发一次，且触发时新的检索模式已提交
+        assertEquals(Collections.singletonList(AiKnowledgeRetrievalModeEnum.HYBRID.getValue()), committedModes);
+    }
+
+    @Test
+    public void testUpdateKnowledgeMy_outerTransactionRollback() {
+        // mock 数据：分别用于更换向量模型、切换检索模式
+        Long embeddingId = knowledgeService.createKnowledgeMy(buildSaveReqVO(), OWNER_ID);
+        Long keywordId = knowledgeService.createKnowledgeMy(buildSaveReqVO(), OWNER_ID);
+
+        // 调用：两次更新都成功，之后调用方的事务回滚
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(embeddingId)
+                    .setEmbeddingModelId(EMBEDDING_MODEL_ID_2), OWNER_ID);
+            knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(keywordId)
+                    .setRetrievalMode(AiKnowledgeRetrievalModeEnum.HYBRID.getValue()), OWNER_ID);
+            status.setRollbackOnly();
+        });
+        // 断言：配置恢复原状，两种重建都不触发
+        assertEquals(EMBEDDING_MODEL_ID, knowledgeMapper.selectById(embeddingId).getEmbeddingModelId());
+        assertEquals(AiKnowledgeRetrievalModeEnum.VECTOR.getValue(), knowledgeMapper.selectById(keywordId).getRetrievalMode());
+        verifyNoInteractions(indexService);
+    }
+
+    @Test
+    public void testUpdateKnowledgeMy_updateNullableFieldsFail() {
+        // mock 数据
+        Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO(), OWNER_ID);
+        // mock 方法（第二次更新失败）
+        doThrow(new IllegalStateException("更新可空字段失败")).when(knowledgeMapper).updateNullableFields(any());
+
+        // 调用，并断言异常
+        assertThrows(IllegalStateException.class, () -> knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(id)
+                .setName("新名称").setEmbeddingModelId(EMBEDDING_MODEL_ID_2), OWNER_ID));
+        // 断言：第一次更新已执行并回滚，不触发重建
+        verify(knowledgeMapper).updateById(any(AiKnowledgeDO.class));
+        AiKnowledgeDO knowledge = knowledgeMapper.selectById(id);
+        assertEquals("知识库", knowledge.getName());
+        assertEquals(EMBEDDING_MODEL_ID, knowledge.getEmbeddingModelId());
+        verifyNoInteractions(indexService);
+    }
+
+    @Test
     public void testRebuildKnowledgeIndexMy_keywordOnly_buildingThenRebuild() {
         when(keywordIndexer.isAvailable()).thenReturn(true);
         Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO()
@@ -317,8 +399,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         verify(indexService, never()).rebuildKnowledgeKeywordIndexAsync(any());
     }
 
-    // ========== 保存为库配置 ==========
-
     @Test
     public void testUpdateKnowledgeSearchConfigMy_mergesFieldByField() {
         Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO().setRerankModelId(RERANK_MODEL_ID), OWNER_ID);
@@ -354,7 +434,27 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
                 KNOWLEDGE_SEARCH_CONFIG_INVALID, "重排候选数不能小于 topK");
     }
 
-    // ========== 删除 ==========
+    @Test
+    public void testUpdateKnowledgeSearchConfigMy_updateNullableFieldsFail() {
+        // mock 数据
+        Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO().setRerankModelId(RERANK_MODEL_ID), OWNER_ID);
+        // 准备参数
+        AiKnowledgeSaveReqVO.SearchConfig override = new AiKnowledgeSaveReqVO.SearchConfig();
+        override.setTopK(8);
+        AiKnowledgeUpdateSearchConfigReqVO reqVO = new AiKnowledgeUpdateSearchConfigReqVO().setId(id)
+                .setSearchConfig(override).setRerankModelId(null);
+        // mock 方法（第二次更新失败）
+        doThrow(new IllegalStateException("更新可空字段失败")).when(knowledgeMapper).updateNullableFields(any());
+
+        // 调用，并断言异常
+        assertThrows(IllegalStateException.class, () -> knowledgeService.updateKnowledgeSearchConfigMy(reqVO, OWNER_ID));
+        // 断言：第一次更新已执行并回滚，检索配置与重排模型都是旧值
+        verify(knowledgeMapper).updateById(any(AiKnowledgeDO.class));
+        AiKnowledgeDO knowledge = knowledgeMapper.selectById(id);
+        assertEquals(5, knowledge.getSearchConfig().getTopK());
+        assertEquals(RERANK_MODEL_ID, knowledge.getRerankModelId());
+        assertEquals("gte-rerank", knowledge.getRerankModel());
+    }
 
     @Test
     public void testDeleteKnowledgeMy_cascades() {
@@ -378,8 +478,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> knowledgeService.deleteKnowledgeMy(knowledge.getId(), OTHER_ID), KNOWLEDGE_NOT_OWNER);
         assertNotNull(knowledgeMapper.selectById(knowledge.getId()));
     }
-
-    // ========== 归属与公开 ==========
 
     @Test
     public void testValidateKnowledgeReadable() {
@@ -440,8 +538,6 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         knowledgeService.updateKnowledgePublicStatus(enabled.getId(), false);
         assertFalse(knowledgeMapper.selectById(enabled.getId()).getPublicStatus());
     }
-
-    // ========== 可用范围 ==========
 
     @Test
     public void testGetUsableKnowledgeList() {
@@ -505,13 +601,11 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         knowledgeService.validateKnowledgeListUsable(ImmutableList.of(mine.getId()), OWNER_ID);
     }
 
-    // ========== 分页 ==========
-
     @Test
     public void testGetKnowledgePage_filters() {
         insertKnowledge(OWNER_ID, false, 0);
-        insertKnowledge(OWNER_ID, true, 0);
-        insertKnowledge(OTHER_ID, true, 0);
+        AiKnowledgeDO ownerPublic = insertKnowledge(OWNER_ID, true, 0);
+        AiKnowledgeDO otherPublic = insertKnowledge(OTHER_ID, true, 0);
 
         AiKnowledgePageReqVO my = new AiKnowledgePageReqVO();
         my.setUserId(OWNER_ID);
@@ -522,6 +616,9 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         market.setStatus(0);
         PageResult<AiKnowledgeDO> marketPage = knowledgeService.getKnowledgePage(market);
         assertEquals(2, marketPage.getTotal());
+        assertEquals(2, marketPage.getList().size());
+        assertEquals(ImmutableSet.of(ownerPublic.getId(), otherPublic.getId()),
+                ImmutableSet.copyOf(marketPage.getList().stream().map(AiKnowledgeDO::getId).collect(Collectors.toList())));
     }
 
 }

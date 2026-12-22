@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -24,6 +25,7 @@ public class AiVideoPageReqVO extends PageParam {
     private Integer type;
 
     @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "MINIMAX")
+    @InEnum(AiPlatformEnum.class)
     private String platform;
 
     @Schema(description = "状态，参见 AiVideoStatusEnum 枚举", example = "40")

@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.pms.controller.admin.kb.content.vo.label.PmsKnowl
 import cn.iocoder.yudao.module.pms.controller.admin.kb.content.vo.label.PmsKnowledgeDocumentLabelRespVO;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.content.vo.label.PmsKnowledgeDocumentLabelSaveReqVO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.content.PmsKnowledgeDocumentDO;
+import cn.iocoder.yudao.module.pms.dal.dataobject.kb.content.PmsKnowledgeDocumentLabelDO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.library.PmsKnowledgeLibraryDO;
 import cn.iocoder.yudao.module.pms.service.kb.content.PmsKnowledgeDocumentLabelService;
 import cn.iocoder.yudao.module.pms.service.kb.library.PmsKnowledgeLibraryService;
@@ -86,16 +87,16 @@ public class PmsKnowledgeDocumentLabelController {
     @Parameter(name = "id", description = "文档标签编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeDocumentLabelRespVO> getDocumentLabel(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(documentLabelService.getDocumentLabel(id),
-                PmsKnowledgeDocumentLabelRespVO.class));
+        PmsKnowledgeDocumentLabelDO documentLabel = documentLabelService.getDocumentLabel(id);
+        return success(BeanUtils.toBean(documentLabel, PmsKnowledgeDocumentLabelRespVO.class));
     }
 
     @GetMapping("/list")
     @Operation(summary = "查询文档标签列表")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<List<PmsKnowledgeDocumentLabelRespVO>> getDocumentLabelList() {
-        return success(BeanUtils.toBean(documentLabelService.getDocumentLabelList(),
-                PmsKnowledgeDocumentLabelRespVO.class));
+        List<PmsKnowledgeDocumentLabelDO> documentLabels = documentLabelService.getDocumentLabelList();
+        return success(BeanUtils.toBean(documentLabels, PmsKnowledgeDocumentLabelRespVO.class));
     }
 
     @GetMapping("/document-page")

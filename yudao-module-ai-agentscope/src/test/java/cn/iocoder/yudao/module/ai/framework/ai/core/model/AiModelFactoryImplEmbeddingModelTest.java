@@ -127,7 +127,7 @@ public class AiModelFactoryImplEmbeddingModelTest {
         // 准备参数
         String apiKey = fakeApiKey();
 
-        // 调用，并断言：部署名为空、endpoint 为空或带查询参数、部署名为相对路径或带斜杠时直接拒绝
+        // 调用，并断言异常：部署名为空、endpoint 为空或带查询参数、部署名为相对路径或带斜杠时直接拒绝
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE,
                 apiKey, "https://demo.openai.azure.com", null, " "));
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE,
@@ -139,8 +139,6 @@ public class AiModelFactoryImplEmbeddingModelTest {
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE,
                 apiKey, "https://demo.openai.azure.com", null, "a/b"));
     }
-
-    // ========== 工具方法 ==========
 
     private static String fakeApiKey() {
         return "fake-" + IdUtil.fastSimpleUUID();

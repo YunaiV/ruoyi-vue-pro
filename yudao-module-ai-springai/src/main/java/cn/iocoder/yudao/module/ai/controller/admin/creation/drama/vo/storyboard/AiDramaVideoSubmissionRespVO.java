@@ -19,7 +19,7 @@ public class AiDramaVideoSubmissionRespVO {
     @Schema(description = "分镜编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long storyboardId;
 
-    @Schema(description = "参数哈希", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "参数哈希", requiredMode = Schema.RequiredMode.REQUIRED, example = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     private String parametersHash;
 
     @Schema(description = "视频模型编号", example = "1")
@@ -40,7 +40,7 @@ public class AiDramaVideoSubmissionRespVO {
     @Schema(description = "视频尾帧地址", example = "https://www.iocoder.cn/1.png")
     private String lastFrameUrl;
 
-    @Schema(description = "失败原因")
+    @Schema(description = "失败原因", example = "生成失败")
     private String errorMessage;
 
     @Schema(description = "提交前的视频")

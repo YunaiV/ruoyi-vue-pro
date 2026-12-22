@@ -54,10 +54,10 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
     private AiModelService modelService;
 
     @Resource
-    private YudaoAiProperties aiProperties;
+    private FileApi fileApi;
 
     @Resource
-    private FileApi fileApi;
+    private YudaoAiProperties aiProperties;
 
     @Override
     public List<AiKnowledgeDocumentImageDO> saveKnowledgeDocumentImageList(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,
@@ -109,7 +109,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
             try {
                 bytes = HttpUtil.downloadBytes(url);
             } catch (Exception ex) {
-                log.warn("[resolveUrl][documentId({}) url({}) 第 {} 张外链图片下载失败，已跳过]",
+                log.warn("[resolveUrl][documentId({}) url({}) 第({}) 张外链图片下载失败，已跳过]",
                         document.getId(), url, sort, ex);
                 return null;
             }
@@ -120,7 +120,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
         }
         // 2. 校验大小
         if (bytes.length > maxBytes) {
-            log.warn("[resolveUrl][documentId({}) 第 {} 张图片 {} 字节超过上限 {}，已跳过]",
+            log.warn("[resolveUrl][documentId({}) 第({}) 张图片字节数({}) 超过上限({})，已跳过]",
                     document.getId(), sort, bytes.length, maxBytes);
             return null;
         }
@@ -131,7 +131,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
             mimeType = AiFileTypeUtils.getMineType(bytes);
         }
         if (!StrUtil.startWith(mimeType, "image/")) {
-            log.warn("[resolveUrl][documentId({}) 第 {} 张不是图片内容，已跳过]", document.getId(), sort);
+            log.warn("[resolveUrl][documentId({}) 第({}) 张不是图片内容，已跳过]", document.getId(), sort);
             return null;
         }
         // 4. 上传到文件服务的默认目录
@@ -140,7 +140,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
             return fileApi.createFile(bytes, "doc" + document.getId() + "-" + sort + "." + extension,
                     null, mimeType);
         } catch (Exception ex) {
-            log.warn("[resolveUrl][documentId({}) 第 {} 张上传失败: {}]", document.getId(), sort, ex.getMessage());
+            log.warn("[resolveUrl][documentId({}) 第({}) 张上传失败，原因({})]", document.getId(), sort, ex.getMessage());
             return null;
         }
     }
@@ -193,7 +193,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
         try {
             return modelService.getOcrModel(modelId);
         } catch (Exception ex) {
-            log.warn("[getOcrModelQuietly][OCR 模型({}) 不可用，仅使用图注: {}]", modelId, ex.getMessage());
+            log.warn("[getOcrModelQuietly][OCR 模型({}) 不可用，仅使用图注，原因({})]", modelId, ex.getMessage());
             return null;
         }
     }
@@ -210,7 +210,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
             image.setOcrText(StrUtil.trim(text)); // 无文字时为空串，表示已识别过
             imageMapper.updateById(new AiKnowledgeDocumentImageDO().setId(image.getId()).setOcrText(image.getOcrText()));
         } catch (Exception ex) {
-            log.warn("[recognizeQuietly][imageId({}) OCR 失败: {}]", image.getId(), ex.getMessage());
+            log.warn("[recognizeQuietly][imageId({}) OCR 失败({})]", image.getId(), ex.getMessage());
         }
     }
 

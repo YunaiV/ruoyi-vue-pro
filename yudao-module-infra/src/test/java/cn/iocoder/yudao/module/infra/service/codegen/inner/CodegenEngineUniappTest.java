@@ -59,7 +59,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertTrue(searchForm.contains(":columns=\"getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)\""));
         assertTrue(searchForm.contains(":columns=\"getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)\""));
 
-        // 调用并断言字符串字典
+        // 调用，并断言：字符串字典
         columns.stream().filter(column -> "sex".equals(column.getJavaField())).findFirst().orElseThrow()
                 .setJavaType("String");
         result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
@@ -185,7 +185,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         List<CodegenColumnDO> crmItemColumns = getColumnList("contact");
         List<CodegenColumnDO> erpItemColumns = getColumnList("contact");
 
-        // 调用
+        // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> codegenEngine.execute(DbType.MYSQL, table, columns,
                         Arrays.asList(crmItemTable, erpItemTable), Arrays.asList(crmItemColumns, erpItemColumns)));
@@ -266,7 +266,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         CodegenEngine.registerGeneratedSource(generatedSources, "same.vue", "form_sub.vm", bindingMap);
         bindingMap.put("subIndex", 1);
 
-        // 调用
+        // 调用，并断言异常
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> CodegenEngine.registerGeneratedSource(generatedSources, "same.vue", "form_sub.vm", bindingMap));
         // 断言
@@ -303,6 +303,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         if (stringPrimaryKey) {
             columns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().get().setJavaType("String");
         }
+
         // 调用
         Map<String, String> result;
         if (templateType == CodegenTemplateTypeEnum.ONE || tree) {
@@ -321,7 +322,6 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         String index = result.get(root + "index.vue");
         String form = result.get(root + "form/index.vue");
         String detail = result.get(root + "detail/index.vue");
-
         // 断言：列表页的同职责入口与样本一致
         assertTrue(index.contains("function handleRefresh() {"));
         assertTrue(index.contains("function handleForm("));
@@ -344,6 +344,15 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
         assertTrue(form.contains("if (props.id != null && !formData.value.id) return"));
         assertFalse(form.contains("props.id !== undefined"));
+        // 断言：详情查无记录时先提示再延迟返回，留出提示展示时间，也不回填空表单
+        assertTrue(form.contains("    if (!data) {\n      toast.warning('记录不存在或已删除')\n"
+                + "      return delay(handleBack)\n    }\n"
+                + "    formData.value = data\n"), form);
+        assertEquals(1, StrUtil.count(form, "import { delay, navigateBackPlus } from '@/utils'"), form);
+        assertEquals(1, StrUtil.count(form, "from '@/utils'\n"), form);
+        assertEquals(1, StrUtil.count(form, "toast.warning('记录不存在或已删除')"), form);
+        assertFalse(form.contains("uni.showToast"), form);
+        assertFalse(form.contains("showRecordNotFound"), form);
         // 断言：列表、详情的普通字段原样展示，不逐字段补「-」占位
         for (String page : new String[]{index, detail}) {
             assertFalse(page.contains("|| '-'"), page);
@@ -373,7 +382,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             // ERP：主表详情加载后刷新子表分页；子表独立新增、编辑、删除
             int loading = detail.indexOf("toast.loading('加载中...')");
             int refresh = detail.indexOf("nextTick(handleStudentContactRefresh)");
-            int load = detail.indexOf("detailData.value = await getStudent(id)");
+            int load = detail.indexOf("detailData.value = (await getStudent(id)) ?? undefined");
             assertTrue(loading > 0 && loading < refresh && refresh < load, "子表刷新放在加载提示之后、主表请求之前");
             assertTrue(detail.contains("async function getDetail() {"));
             assertTrue(detail.contains("function handleStudentContactRefresh() {"));
@@ -392,6 +401,15 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             String subForm = result.get(root + "student-contact/form/index.vue");
             assertTrue(subForm.contains("  if (props.id == null) {\n    if (!formData.value.studentId) handleBack()\n    return\n  }\n"));
             assertTrue(subForm.contains("if (props.id != null && !formData.value.id) return"));
+            assertTrue(subForm.contains("    const data = await getStudentContact(id)\n    if (!data) {\n"
+                    + "      toast.warning('记录不存在或已删除')\n      return delay(handleBack)\n    }\n"
+                    + "    formData.value = data\n"), subForm);
+            assertEquals(1, StrUtil.count(subForm, "import { delay, navigateBackPlus } from '@/utils'"), subForm);
+            assertEquals(1, StrUtil.count(subForm, "from '@/utils'\n"), subForm);
+            assertEquals(1, StrUtil.count(subForm, "toast.warning('记录不存在或已删除')"), subForm);
+            assertFalse(subForm.contains("uni.showToast"), subForm);
+            assertFalse(subForm.contains("showRecordNotFound"), subForm);
+            assertFalse(subForm.contains("if (!data) return handleBack()"));
         }
     }
 

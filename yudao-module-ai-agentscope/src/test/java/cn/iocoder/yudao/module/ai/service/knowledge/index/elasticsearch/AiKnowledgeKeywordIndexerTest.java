@@ -54,6 +54,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -203,8 +204,6 @@ public class AiKnowledgeKeywordIndexerTest {
         return AiKnowledgeSearchIndexStatusEnum.ofValue(captor.getValue().getSearchIndexStatus());
     }
 
-    // ========== isAvailable ==========
-
     @Test
     public void testIsAvailable() {
         assertTrue(indexer.isAvailable());
@@ -219,8 +218,6 @@ public class AiKnowledgeKeywordIndexerTest {
 
         assertFalse(indexer.isAvailable());
     }
-
-    // ========== indexChunks ==========
 
     @Test
     public void testIndexChunks_createsIkIndexAndWritesBulkWithVersion() {
@@ -338,8 +335,6 @@ public class AiKnowledgeKeywordIndexerTest {
         assertEquals(TENANT_ID, bulkDocs().get(0)[1].path("tenant_id").asLong());
     }
 
-    // ========== delete ==========
-
     @Test
     public void testDeleteChunks_deleteByQueryOfKnowledge() {
         indexer.deleteChunks(KNOWLEDGE_ID, Arrays.asList(5L, 6L));
@@ -371,8 +366,6 @@ public class AiKnowledgeKeywordIndexerTest {
                 .path("term").path("knowledge_id").asLong());
     }
 
-    // ========== 并发 ==========
-
     @Test
     public void testIndexChunks_rereadsCommittedChunk_sameSecondStaleSnapshotNotWritten() {
         // 调用方持有同一秒（版本号相同）的旧快照；锁内重新读取，写入的是数据库中已提交的最新内容
@@ -383,8 +376,6 @@ public class AiKnowledgeKeywordIndexerTest {
 
         assertEquals("已提交的新内容 FRESH", bulkDocs().get(0)[1].path("content").asText());
     }
-
-    // ========== 事务时机 ==========
 
     /**
      * 模拟一次事务：action 在“事务内”执行，结束前不允许访问索引；然后按提交或回滚触发事务同步
@@ -528,8 +519,6 @@ public class AiKnowledgeKeywordIndexerTest {
         }
     }
 
-    // ========== search ==========
-
     @Test
     public void testSearch_buildsIsolatedQuery_andParsesHits() {
         searchResponse = "{\"hits\":{\"hits\":["
@@ -619,11 +608,11 @@ public class AiKnowledgeKeywordIndexerTest {
         indexer.search(knowledge("HYBRID"), "abc", 5);
         // ES 返回错误
         searchStatus = 500;
-        assertThrows(ServiceException.class, () -> indexer.search(knowledge("HYBRID"), "abc", 5));
+        assertServiceException(() -> indexer.search(knowledge("HYBRID"), "abc", 5), KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
         assertFalse(indexer.isAvailable());
         // 未启用
         es.setEnabled(false);
-        assertThrows(ServiceException.class, () -> indexer.search(knowledge("HYBRID"), "abc", 5));
+        assertServiceException(() -> indexer.search(knowledge("HYBRID"), "abc", 5), KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
         assertFalse(indexer.isAvailable());
 
         verifyNoInteractions(chunkMapper, knowledgeMapper);
@@ -658,8 +647,6 @@ public class AiKnowledgeKeywordIndexerTest {
         assertEquals(KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE.getCode(), ex.getCode());
         assertFalse(indexer.isAvailable()); // 缓存期内保持不可用，供召回编排降级
     }
-
-    // ========== rebuild ==========
 
     @Test
     public void testRebuild_success_overwriteThenCleanupStale() {
@@ -811,8 +798,6 @@ public class AiKnowledgeKeywordIndexerTest {
         assertTrue(requests.isEmpty());
     }
 
-    // ========== 实际 Spring 事务 ==========
-
     /**
      * 在实际 Spring 事务中的写入时机测试
      *
@@ -882,8 +867,6 @@ public class AiKnowledgeKeywordIndexerTest {
             return statuses;
         }
 
-        // ========== 写分段 ==========
-
         @Test
         public void testIndexChunks_commit_writesAfterCommit() {
             AiKnowledgeChunkDO[] created = new AiKnowledgeChunkDO[1];
@@ -950,8 +933,6 @@ public class AiKnowledgeKeywordIndexerTest {
             assertEquals("没有事务 IMMEDIATE", bulkDocs().get(0)[1].path("content").asText());
         }
 
-        // ========== 删分段 ==========
-
         @Test
         public void testDeleteChunks_commit_deletesAfterCommit() {
             AiKnowledgeChunkDO chunk = insertChunk("将被删除");
@@ -983,8 +964,6 @@ public class AiKnowledgeKeywordIndexerTest {
             assertNotNull(chunkMapper.selectById(chunk.getId()));
         }
 
-        // ========== 删整库 ==========
-
         @Test
         public void testDeleteKnowledge_commit_deletesAfterCommit() {
             transactionTemplate.executeWithoutResult(status -> {
@@ -1011,8 +990,6 @@ public class AiKnowledgeKeywordIndexerTest {
             assertTrue(requests.isEmpty(), "回滚后索引保持不变");
             assertNotNull(knowledgeMapper.selectById(knowledge.getId()));
         }
-
-        // ========== 提交后回调失败时的索引状态 ==========
 
         @Test
         public void testIndexChunks_failureAfterCommit_indexStatus() throws SQLException {
@@ -1055,8 +1032,6 @@ public class AiKnowledgeKeywordIndexerTest {
         }
 
     }
-
-    // ========== 真实 Elasticsearch ==========
 
     /**
      * 真实 Elasticsearch 集成测试

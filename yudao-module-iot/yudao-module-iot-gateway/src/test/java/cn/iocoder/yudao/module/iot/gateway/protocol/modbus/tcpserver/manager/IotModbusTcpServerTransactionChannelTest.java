@@ -79,8 +79,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         vertx.close().toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
     }
 
-    // ========== 透传：提交与名额 ==========
-
     @Test
     public void testSubmitRaw_singleOwner() throws Exception {
         // 准备参数
@@ -103,7 +101,6 @@ public class IotModbusTcpServerTransactionChannelTest {
             submitter.join();
         }
         awaitOwner();
-
         // 断言：写出和登记待响应请求都只发生在 owner 上
         assertEquals(20, writeThreads.size());
         writeThreads.forEach(thread -> assertSame(ownerThread, thread));
@@ -123,7 +120,6 @@ public class IotModbusTcpServerTransactionChannelTest {
             channel.submitRaw(newTx(channel, result));
         }
         awaitOwner();
-
         // 断言
         assertEquals(IotModbusTcpServerTransactionChannel.MAX_RAW_OUTSTANDING, writeThreads.size());
         assertFailures(result, MODBUS_QUEUE_FULL);
@@ -147,12 +143,13 @@ public class IotModbusTcpServerTransactionChannelTest {
         assertEquals(1, channel.allocateTransactionId());
         // 调用 + 断言：2 号被轮询请求占用，跳过
         assertEquals(3, channel.allocateTransactionId());
-        // 调用 + 断言：RTU 帧格式没有事务号
+
+        // 调用，并断言：RTU 帧格式没有事务号
         assertNull(createChannel(IotModbusFrameFormatEnum.MODBUS_RTU, transactionIdCounter, REQUEST_TIMEOUT)
                 .allocateTransactionId());
     }
 
-    // ========== 标准轮询、标准写：保持原逻辑，不受透传影响 ==========
+    // 标准轮询、标准写：保持原逻辑，不受透传影响
 
     @Test
     public void testPollPoint_notLimitedByRawQueue() throws Exception {
@@ -170,7 +167,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         // 调用：照常轮询两次
         pollScheduler.pollPoint(DEVICE_ID, POINT_ID);
         pollScheduler.pollPoint(DEVICE_ID, POINT_ID);
-
         // 断言：轮询不排队、不受透传名额限制，直接写出，并按原逻辑登记属于本连接的待响应请求
         assertEquals(3, writeThreads.size());
         List<PendingRequest> polls = pendingRequestManager.getPolls();
@@ -196,7 +192,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         channel.onCleanup();
         channel.onCleanup();
         awaitOwner();
-
         // 断言：R 只以 110 收尾一次，不断开连接
         assertFailures(result, MODBUS_TIMEOUT);
         verify(socket, never()).close();
@@ -223,12 +218,12 @@ public class IotModbusTcpServerTransactionChannelTest {
         // 调用
         Future<Map<String, IotDevicePropertySetResultDTO>> future = downstreamHandler.handle(message);
         awaitOwner();
-
         // 断言：作为事务写出 FC06 请求，登记待响应请求；设备回显之前不返回结果
         List<Buffer> writes = captureWrites(1);
         assertArrayEquals(HexUtil.decodeHex("06000000DC"), writes.get(0).getBytes(7, 12));
         assertEquals(1, pendingRequestManager.added.size());
         assertFalse(future.isComplete());
+
         // 调用：设备回显写请求
         int transactionId = pendingRequestManager.added.get(0).getTransactionId();
         receive(channel, IotModbusFrameFormatEnum.MODBUS_TCP, new IotModbusFrame().setSlaveId(SLAVE_ID)
@@ -255,7 +250,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         // 调用
         Future<Map<String, IotDevicePropertySetResultDTO>> future = downstreamHandler.handle(message);
         awaitOwner();
-
         // 断言：发送前核对不通过，不写出旧地址，结果为点位已变化
         verify(socket, never()).write(any(Buffer.class));
         assertTrue(pendingRequestManager.added.isEmpty());
@@ -281,15 +275,12 @@ public class IotModbusTcpServerTransactionChannelTest {
         Thread.sleep(5);
         channel.onCleanup();
         awaitOwner();
-
         // 断言：属性写入失败（超时）
         Map<String, IotDevicePropertySetResultDTO> results = future.toCompletionStage().toCompletableFuture()
                 .get(5, TimeUnit.SECONDS);
         assertFalse(results.get("temperature").succeeded());
         assertEquals(MODBUS_TIMEOUT.getCode(), results.get("temperature").getCode());
     }
-
-    // ========== 透传：响应关联 ==========
 
     @Test
     public void testOnRawResponse_tcpNormalAndException() throws Exception {
@@ -307,7 +298,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         // 调用：先回第 2 个的异常响应，再回第 1 个的正常响应
         receive(channel, IotModbusFrameFormatEnum.MODBUS_TCP, exceptionFrame(transactionId2));
         receive(channel, IotModbusFrameFormatEnum.MODBUS_TCP, readResponseFrame(transactionId1));
-
         // 断言：按事务号各自回到原请求
         assertResponse(result1, "030400FA0258");
         assertResponse(result2, "8302");
@@ -326,7 +316,6 @@ public class IotModbusTcpServerTransactionChannelTest {
 
         // 调用：设备回 83 02
         receive(channel, IotModbusFrameFormatEnum.MODBUS_RTU, exceptionFrame(null));
-
         // 断言：R 排在最前面，设备的真实异常响应回到透传请求；轮询的待响应请求不被提前消费
         assertResponse(result, "8302");
         assertSame(poll, pendingRequestManager.matchResponse(DEVICE_ID, readResponseFrame(null),
@@ -349,7 +338,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         owner.runOnContext(v -> matched.set(pendingRequestManager.matchResponse(DEVICE_ID, exceptionFrame(null),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channel)));
         awaitOwner();
-
         // 断言：照旧丢弃，不跳过 P 去收尾 R；R 仍在途
         assertNull(matched.get());
         assertTrue(result.responses.isEmpty());
@@ -360,8 +348,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         receive(channel, IotModbusFrameFormatEnum.MODBUS_RTU, readResponseFrame(null));
         assertResponse(result, "030400FA0258");
     }
-
-    // ========== 透传：唯一终态 ==========
 
     @Test
     public void testOnRawWriteFailed_releaseOnceAndKeepConnection() throws Exception {
@@ -374,7 +360,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         // 调用
         channel.submitRaw(newTx(channel, result));
         awaitOwner();
-
         // 断言：只以 106 收尾一次，按引用移除待响应请求，不主动关闭连接
         assertFailures(result, DEVICE_OFFLINE_OR_WRITE_FAILED);
         assertFalse(pendingRequestManager.containsTransactionId(DEVICE_ID, channel,
@@ -406,7 +391,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         channel.onCleanup();
         channel.onCleanup();
         awaitOwner();
-
         // 断言：在途的 R1、排队的 R2 都只以 110 收尾一次；R2 从未写出
         assertFailures(result1, MODBUS_TIMEOUT);
         assertFailures(result2, MODBUS_TIMEOUT);
@@ -432,7 +416,6 @@ public class IotModbusTcpServerTransactionChannelTest {
         channel.onClose();
         channel.onCleanup();
         awaitOwner();
-
         // 断言：每个透传都只以 115 收尾一次；本连接的待响应请求全部清理
         for (TxResult result : Arrays.asList(resultA, resultB, resultC)) {
             assertFailures(result, MODBUS_DISCONNECTED);
@@ -466,14 +449,11 @@ public class IotModbusTcpServerTransactionChannelTest {
         // 调用：旧连接 A 关闭
         channelA.onClose();
         awaitOwner();
-
         // 断言：A 以 115 收尾；B 的待响应请求仍在，响应照常回到 B 的透传
         assertFailures(resultA, MODBUS_DISCONNECTED);
         receive(channelB, IotModbusFrameFormatEnum.MODBUS_TCP, readResponseFrame(transactionIdB));
         assertResponse(resultB, "030400FA0258");
     }
-
-    // ========== 辅助方法 ==========
 
     private IotModbusTcpServerTransactionChannel createChannel(IotModbusFrameFormatEnum frameFormat,
                                                                AtomicInteger transactionIdCounter,

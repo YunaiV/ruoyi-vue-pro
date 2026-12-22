@@ -35,10 +35,10 @@ public class AppBrokerageWithdrawRespVO {
     @Schema(description = "转账单编号", example = "1024")
     private Long payTransferId;
 
-    @Schema(description = "渠道 package 信息")
+    @Schema(description = "渠道 package 信息", example = "EXAMPLE_PACKAGE_INFO")
     private String transferChannelPackageInfo;
 
-    @Schema(description = "渠道商户号")
+    @Schema(description = "渠道商户号", example = "1900000000")
     private String transferChannelMchId;
 
 }

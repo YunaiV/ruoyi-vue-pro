@@ -27,7 +27,7 @@ public class OaVehiclePageReqVO extends PageParam {
     @Schema(description = "分类", example = "公务用车")
     private String category;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 OaVehicleStatusEnum 枚举", example = "0")
     @InEnum(value = OaVehicleStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

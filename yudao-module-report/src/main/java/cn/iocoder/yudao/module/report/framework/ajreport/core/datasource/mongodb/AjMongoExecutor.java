@@ -173,7 +173,7 @@ public class AjMongoExecutor implements AjDataSourceExecutor {
         try (MongoClient client = MongoClients.create(buildSettings(config))) {
             client.getDatabase(config.getDatabase()).runCommand(new Document("ping", 1));
         } catch (MongoException | IllegalArgumentException ex) {
-            log.warn("[testConnection][MongoDB({}) 测试连接失败：{}]", config, AjJdbcManager.brief(ex));
+            log.warn("[testConnection][MongoDB({}) 测试连接失败，原因({})]", config, AjJdbcManager.brief(ex));
             throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, AjJdbcManager.brief(ex));
         }
     }
@@ -253,10 +253,10 @@ public class AjMongoExecutor implements AjDataSourceExecutor {
         } catch (MongoExecutionTimeoutException ex) {
             throw exception(AJ_DATA_SOURCE_QUERY_TIMEOUT, timeoutSeconds);
         } catch (MongoTimeoutException | MongoSecurityException ex) {
-            log.warn("[query][MongoDB({}) 连接失败：{}]", config, AjJdbcManager.brief(ex));
+            log.warn("[query][MongoDB({}) 连接失败，原因({})]", config, AjJdbcManager.brief(ex));
             throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, AjJdbcManager.brief(ex));
         } catch (MongoException | IllegalArgumentException ex) {
-            log.warn("[query][MongoDB({}) 查询失败：{}]", config, AjJdbcManager.brief(ex));
+            log.warn("[query][MongoDB({}) 查询失败，原因({})]", config, AjJdbcManager.brief(ex));
             throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, AjJdbcManager.brief(ex));
         }
     }

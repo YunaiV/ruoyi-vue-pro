@@ -23,7 +23,7 @@ public class MesMdWorkstationToolSaveReqVO {
     @NotNull(message = "数量不能为空")
     private Integer quantity;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

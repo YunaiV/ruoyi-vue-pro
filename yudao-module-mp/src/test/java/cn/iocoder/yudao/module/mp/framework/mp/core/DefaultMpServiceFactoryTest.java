@@ -108,8 +108,8 @@ public class DefaultMpServiceFactoryTest extends BaseMockitoUnitTest {
         mpServiceFactory.init(Arrays.asList(account, otherAccount));
         // tearDown 只关闭 APP_ID 的路由，另一个公众号的路由在用例结束时关闭
         WxMpMessageRouter otherRouter = mpServiceFactory.getMpMessageRouter("wx_other");
+        // 断言：按编号和 appId 取到的是同一个 WxMpService，凭证取自对应的账号
         try {
-            // 断言：按编号和 appId 取到的是同一个 WxMpService，凭证取自对应的账号
             WxMpService mpService = mpServiceFactory.getMpService(1L);
             assertSame(mpService, mpServiceFactory.getMpService(APP_ID));
             WxMpConfigStorage configStorage = mpService.getWxMpConfigStorage();

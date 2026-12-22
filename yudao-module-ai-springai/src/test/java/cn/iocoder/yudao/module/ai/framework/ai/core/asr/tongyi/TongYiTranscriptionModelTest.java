@@ -73,6 +73,7 @@ public class TongYiTranscriptionModelTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel("qwen3-asr-flash").call(prompt(SpeechMockServer.wav(64))));
+        // 断言
         assertTrue(ex.getMessage().contains("HTTP 400"), ex.getMessage());
         assertTrue(ex.getMessage().contains("InvalidParameter The audio is too long"), ex.getMessage());
     }
@@ -81,7 +82,7 @@ public class TongYiTranscriptionModelTest {
     public void testCall_invalidAudio() {
         TongYiTranscriptionModel model = buildModel(null);
 
-        // 非 WAV
+        // 调用，并断言异常：非 WAV
         assertThrows(IllegalArgumentException.class,
                 () -> model.call(prompt("OggS-opus".getBytes(StandardCharsets.US_ASCII))));
         // 空音频

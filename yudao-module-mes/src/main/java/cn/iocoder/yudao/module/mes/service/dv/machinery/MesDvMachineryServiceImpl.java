@@ -23,13 +23,21 @@ import cn.iocoder.yudao.module.mes.service.dv.repair.MesDvRepairService;
 import cn.iocoder.yudao.module.mes.service.md.workstation.MesMdWorkshopService;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -136,7 +144,8 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
     /**
      * 校验设备台账编码唯一；编码为空时不校验
      */
-    private void validateMachineryCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateMachineryCodeUnique(Long id, String code) {
         if (code == null) {
             return;
         }
@@ -198,10 +207,10 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MesDvMachineryImportRespVO importMachineryList(List<MesDvMachineryImportExcelVO> importMachineryList,
+    public MesDvMachineryImportRespVO importMachineryList(List<MesDvMachineryImportExcelVO> importMachineries,
                                                           boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importMachineryList)) {
+        if (CollUtil.isEmpty(importMachineries)) {
             throw exception(DV_MACHINERY_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -218,7 +227,7 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
                 .createCodes(new ArrayList<>()).updateCodes(new ArrayList<>())
                 .failureCodes(new LinkedHashMap<>()).build();
         AtomicInteger index = new AtomicInteger(1);
-        importMachineryList.forEach(importItem -> {
+        importMachineries.forEach(importItem -> {
             int currentIndex = index.getAndIncrement();
             // 3.1 校验必填字段
             String key = StrUtil.blankToDefault(importItem.getCode(), "第 " + currentIndex + " 行");

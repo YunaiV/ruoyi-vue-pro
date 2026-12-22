@@ -66,7 +66,7 @@ public class OaFileFavoriteServiceImpl implements OaFileFavoriteService {
         if (CollUtil.isEmpty(nodeIds)) {
             return;
         }
-        fileFavoriteMapper.deleteByNodeIds(nodeIds);
+        fileFavoriteMapper.deleteListByNodeIds(nodeIds);
     }
 
 }

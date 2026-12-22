@@ -108,6 +108,7 @@ public class TongYiOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.AUTH_FAILED, ex.getType());
         assertEquals("InvalidApiKey", ex.getVendorCode());
         assertEquals("req-401", ex.getRequestId());
@@ -126,6 +127,7 @@ public class TongYiOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.RATE_LIMITED, ex.getType());
         assertTrue(ex.getType().isRetryable());
         assertEquals("Throttling.RateQuota", ex.getVendorCode());
@@ -139,6 +141,7 @@ public class TongYiOcrModelTest {
         // 调用，并断言异常：非 JSON 的响应体不进异常消息
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.UPSTREAM_ERROR, ex.getType());
         assertTrue(ex.getMessage().contains("HTTP 502"));
         assertFalse(ex.getMessage().contains("<html>"));
@@ -153,6 +156,7 @@ public class TongYiOcrModelTest {
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class, () -> model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.TIMEOUT, ex.getType());
         assertFalse(ex.getMessage().contains(server.hostAndPort()));
         assertNull(ex.getCause());
@@ -168,6 +172,7 @@ public class TongYiOcrModelTest {
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)));
+        // 断言
         assertEquals(OcrException.Type.UPSTREAM_ERROR, ex.getType());
     }
 
@@ -176,6 +181,7 @@ public class TongYiOcrModelTest {
         // 调用，并断言异常：类型不支持
         assertEquals(OcrException.Type.INVALID_IMAGE, assertThrows(OcrException.class,
                 () -> buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_GIF, IMAGE))).getType());
+
         // 调用，并断言异常：base64 后约 10MB + data URL 前缀，超过上限
         byte[] tooLarge = new byte[(int) (TongYiOcrModel.MAX_DATA_URL_LENGTH / 4 * 3)];
         assertEquals(OcrException.Type.INVALID_IMAGE, assertThrows(OcrException.class,

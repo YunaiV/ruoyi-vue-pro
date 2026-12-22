@@ -96,8 +96,6 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
         when(agentService.getAgentCountByHookIds(any())).thenReturn(0L);
     }
 
-    // ========== 内置 Hook ==========
-
     @Test
     public void testGetHookPage_syncBuiltin() {
         // 调用：查询两次
@@ -130,12 +128,10 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiHookDO builtin = hookService.getEnabledHookList().get(0);
 
-        // 调用，并断言：内置 Hook 不能修改、删除
+        // 调用，并断言异常：内置 Hook 不能修改、删除
         assertServiceException(() -> hookService.updateHook(buildReqVO().setId(builtin.getId())), HOOK_BUILTIN_READ_ONLY);
         assertServiceException(() -> hookService.deleteHook(builtin.getId()), HOOK_BUILTIN_READ_ONLY);
     }
-
-    // ========== 自定义 Hook ==========
 
     @Test
     public void testCreateHook() {
@@ -191,9 +187,10 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveReqVO_invalid() {
-        // 断言：请求结构合法时通过
+        // 调用，并断言：请求结构合法时通过
         ValidationUtils.validate(buildReqVO());
-        // 断言：名称、脚本代码必填
+
+        // 调用，并断言异常：名称、脚本代码必填
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO().setName(" ")));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO().setScriptCode("")));
     }
@@ -222,7 +219,10 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：仍被 Agent 选用时禁止删除
         when(agentService.getAgentCountByHookIds(Collections.singleton(id))).thenReturn(1L);
+
+        // 调用，并断言异常
         assertServiceException(() -> hookService.deleteHook(id), HOOK_USED_BY_AGENT);
+
         // 调用，并断言：没有 Agent 选用时可以删除
         when(agentService.getAgentCountByHookIds(Collections.singleton(id))).thenReturn(0L);
         hookService.deleteHook(id);
@@ -250,17 +250,17 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言
         hookService.validateHookListUsable(Collections.emptyList());
         hookService.validateHookListUsable(Collections.singletonList(enabledId));
+
+        // 调用，并断言异常
         assertServiceException(() -> hookService.validateHookListUsable(Arrays.asList(enabledId, disabledId)),
                 HOOK_NOT_USABLE, "已停用");
         assertServiceException(() -> hookService.validateHookListUsable(Collections.singletonList(disabledId + 100)),
                 HOOK_NOT_USABLE, disabledId + 100);
     }
 
-    // ========== 运行时 ==========
-
     @Test
     public void testBuildAgentHookChain_empty() {
-        // 断言：没有选用、选用的都不可用时是空链
+        // 调用，并断言：没有选用、选用的都不可用时是空链
         assertTrue(hookService.buildAgentHookChain(new AiAgentDO().setId(1L), 2L, 3L, 4L).isEmpty());
         Long disabledId = hookService.createHook(buildReqVO().setStatus(CommonStatusEnum.DISABLE.getStatus()));
         assertTrue(hookService.buildAgentHookChain(new AiAgentDO().setId(1L)

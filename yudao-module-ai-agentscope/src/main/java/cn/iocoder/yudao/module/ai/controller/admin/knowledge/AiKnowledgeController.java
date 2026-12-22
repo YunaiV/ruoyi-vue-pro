@@ -6,7 +6,10 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
-import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.*;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgePageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgeRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgeSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgeUpdateSearchConfigReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
@@ -23,7 +26,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
@@ -122,7 +132,7 @@ public class AiKnowledgeController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得可用知识库的精简列表", description = "当前用户可绑定的知识库：启用，且已公开或属于自己")
-    public CommonResult<List<AiKnowledgeRespVO>> getKnowledgeSimpleList() {
+    public CommonResult<List<AiKnowledgeRespVO>> getSimpleKnowledgeList() {
         List<AiKnowledgeDO> list = knowledgeService.getUsableKnowledgeList(getLoginUserId());
         return success(convertList(list, knowledge -> new AiKnowledgeRespVO().setId(knowledge.getId()).setName(knowledge.getName())
                 .setDescription(knowledge.getDescription()).setAvatar(knowledge.getAvatar())
@@ -159,7 +169,7 @@ public class AiKnowledgeController {
         return success(true);
     }
 
-    // ========== 拼接 VO ==========
+    // ========== VO 拼装 ==========
 
     private PageResult<AiKnowledgeRespVO> buildKnowledgePage(PageResult<AiKnowledgeDO> pageResult, boolean console) {
         if (CollUtil.isEmpty(pageResult.getList())) {

@@ -19,7 +19,11 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -480,7 +484,7 @@ public class AiFfmpegUtils {
         }
         if (process.exitValue() != 0) {
             String content = FileUtil.readString(output, StandardCharsets.UTF_8);
-            log.error("[execute][命令({}) 执行失败，输出：{}]", command, content);
+            log.error("[execute][命令({}) 执行失败，输出({})]", command, content);
             List<String> lines = StrUtil.split(StrUtil.trim(content), '\n');
             throw new IllegalStateException("FFmpeg 执行失败：" + (lines.isEmpty() ? "exit " + process.exitValue()
                     : StrUtil.trim(lines.get(lines.size() - 1))));

@@ -29,7 +29,7 @@ public class FastGPTChatModelTests {
             .build();
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 FastGPT 应用密钥并访问外网，手动执行")
     public void testCall() {
         // 准备参数
         List<Message> messages = new ArrayList<>();
@@ -44,7 +44,7 @@ public class FastGPTChatModelTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要可用的 FastGPT 应用密钥并访问外网，手动执行")
     public void testStream() {
         // 准备参数
         List<Message> messages = new ArrayList<>();

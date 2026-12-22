@@ -192,8 +192,6 @@ public class AjHttpExecutorAuthTest {
         return new AjDataSourceQuery().setQuery("{}").setParams(params);
     }
 
-    // ========== 取数 ==========
-
     @Test
     public void testQuery_authInjectsToken() {
         // 准备参数
@@ -291,6 +289,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         // 断言：不发业务请求
         assertEquals(1, tokenHits.get());
@@ -306,6 +305,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         // 断言
         assertEquals(0, dataHits.get());
@@ -320,6 +320,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_AUTH_FAILED);
+        // 断言
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         // 断言
         assertEquals(0, dataHits.get());
@@ -404,6 +405,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(ex.getMessage().contains("302"), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_TOKEN), ex.getMessage());
         assertFalse(ex.getMessage().contains(otherBase), ex.getMessage());
@@ -449,6 +451,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException ex = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, config, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(ex.getMessage().contains("500"), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_ERROR_BODY), ex.getMessage());
         assertFalse(ex.getMessage().contains(FIXTURE_TOKEN), ex.getMessage());
@@ -460,6 +463,7 @@ public class AjHttpExecutorAuthTest {
         ServiceException noAuthEx = assertServiceExceptionCode(
                 () -> executor.query(1L, AjDataSourceTypeEnum.HTTP, noAuth, buildQuery(new HashMap<>())),
                 AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言
         assertTrue(noAuthEx.getMessage().contains(FIXTURE_ERROR_BODY), noAuthEx.getMessage());
     }
 
@@ -502,6 +506,8 @@ public class AjHttpExecutorAuthTest {
         // 已保存的配置绕过了保存时的校验：没有固定主机、只有原始 authority（解析不出主机）
         String[][] cases = {{"http:///${p}", "127.0.0.1:" + server.getAddress().getPort() + "/data"},
                 {"http://under_score.example/data", ""}};
+
+        // 调用，并断言
         for (String[] item : cases) {
             JSONObject config = buildConfig(item[0], "", "/token");
             Map<String, Object> params = new HashMap<>();
@@ -513,8 +519,6 @@ public class AjHttpExecutorAuthTest {
         assertEquals(0, tokenHits.get());
         assertEquals(0, dataHits.get());
     }
-
-    // ========== 测试连接 ==========
 
     @Test
     public void testTestConnection_withAuth() {
@@ -553,15 +557,13 @@ public class AjHttpExecutorAuthTest {
         assertEquals(0, dataHits.get());
     }
 
-    // ========== 校验配置 ==========
-
     @Test
     public void testValidateConfig_success() {
         // 准备参数：保存后再解析，同 AjDataSourceServiceImpl
         JSONObject config = JSON.parseObject(buildConfig(base + "/data?q=${q}", "{\"X-Q\":\"${q}\"}", "/token").toJSONString());
 
-        // 调用，不抛出异常
-        executor.validateConfig(AjDataSourceTypeEnum.HTTP, config);
+        // 调用，并断言
+        assertDoesNotThrow(() -> executor.validateConfig(AjDataSourceTypeEnum.HTTP, config));
     }
 
     @Test

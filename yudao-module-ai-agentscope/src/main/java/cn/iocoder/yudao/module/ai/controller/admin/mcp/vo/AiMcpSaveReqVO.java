@@ -29,7 +29,7 @@ public class AiMcpSaveReqVO {
     @Size(max = 100, message = "名称长度不能超过 100 个字符")
     private String name;
 
-    @Schema(description = "传输方式；只更新允许的工具时不传", example = "http")
+    @Schema(description = "传输方式，参见 AiMcpTransportEnum 枚举；只更新允许的工具时不传", example = "http")
     @InEnum(AiMcpTransportEnum.class)
     private String transport;
 
@@ -43,7 +43,7 @@ public class AiMcpSaveReqVO {
     @Schema(description = "完整 MCP 配置，JSON 对象；本地必填 command", example = "{\"transport\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"xxx\"]}")
     private String config;
 
-    @Schema(description = "状态；只更新允许的工具时不传", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举；只更新允许的工具时不传", example = "0")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

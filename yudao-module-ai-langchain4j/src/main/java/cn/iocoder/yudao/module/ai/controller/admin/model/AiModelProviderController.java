@@ -20,7 +20,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -88,7 +95,7 @@ public class AiModelProviderController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得模型供应商精简列表", description = "包含禁用的供应商；只返回展示字段，不返回密钥、地址、请求头")
-    public CommonResult<List<AiModelProviderRespVO>> getModelProviderSimpleList() {
+    public CommonResult<List<AiModelProviderRespVO>> getSimpleModelProviderList() {
         List<AiModelProviderDO> list = modelProviderService.getModelProviderList();
         return success(convertList(list, provider -> new AiModelProviderRespVO().setId(provider.getId())
                 .setName(provider.getName()).setPlatform(provider.getPlatform())

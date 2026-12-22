@@ -4,7 +4,11 @@ import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.*;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppPageItemRespVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppPageReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppRespVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppSaveReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppUpdateStatusReqVO;
 import cn.iocoder.yudao.module.pay.convert.app.PayAppConvert;
 import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.channel.PayChannelDO;
@@ -17,7 +21,14 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -101,6 +112,14 @@ public class PayAppController {
     public CommonResult<List<PayAppRespVO>> getAppList() {
         List<PayAppDO> list = appService.getAppList();
         return success(PayAppConvert.INSTANCE.convertList(list));
+    }
+
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询支付应用精简列表", description = "包含被禁用的支付应用，主要用于前端的下拉选项")
+    public CommonResult<List<PayAppRespVO>> getSimpleAppList() {
+        List<PayAppDO> list = appService.getAppList();
+        return success(convertList(list, app -> // 只返回 id、name 字段
+                new PayAppRespVO().setId(app.getId()).setName(app.getName())));
     }
 
 }

@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.dal.mysql.note.OaNoteReceiverMapper;
 import cn.iocoder.yudao.module.oa.enums.note.OaNoteTypeEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,9 +46,11 @@ public class OaNoteServiceImpl implements OaNoteService {
     private OaNoteMapper noteMapper;
     @Resource
     private OaNoteReceiverMapper noteReceiverMapper;
+
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private OaNoteCategoryService noteCategoryService;
+
     @Resource
     private AdminUserApi adminUserApi;
 
@@ -214,7 +217,7 @@ public class OaNoteServiceImpl implements OaNoteService {
 
         // 2.1 删除笔记接收人
         Collection<Long> noteIds = convertSet(notes, OaNoteDO::getId);
-        noteReceiverMapper.deleteByNoteIds(noteIds);
+        noteReceiverMapper.deleteListByNoteIds(noteIds);
         // 2.2 删除笔记
         noteMapper.deleteByIds(noteIds);
     }
@@ -226,7 +229,8 @@ public class OaNoteServiceImpl implements OaNoteService {
      * @param userId 用户编号
      * @return 笔记
      */
-    private OaNoteDO validateNoteOwner(Long id, Long userId) {
+    @VisibleForTesting
+    OaNoteDO validateNoteOwner(Long id, Long userId) {
         OaNoteDO note = getNote(id, userId);
         if (ObjectUtil.notEqual(NumberUtils.parseLong(note.getCreator()), userId)) {
             throw exception(NOTE_ACCESS_DENIED);
@@ -240,7 +244,8 @@ public class OaNoteServiceImpl implements OaNoteService {
      * @param id 笔记编号
      * @return 笔记
      */
-    private OaNoteDO validateNoteExists(Long id) {
+    @VisibleForTesting
+    OaNoteDO validateNoteExists(Long id) {
         OaNoteDO note = noteMapper.selectById(id);
         if (note == null) {
             throw exception(NOTE_NOT_EXISTS);

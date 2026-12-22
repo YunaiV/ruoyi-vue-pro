@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiSkillUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import io.agentscope.core.model.ChatResponse;
@@ -37,7 +38,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -104,10 +110,11 @@ public class AiSkillServiceImpl implements AiSkillService {
     @Resource
     private AiModelService modelService;
     @Resource
-    private TransactionTemplate transactionTemplate;
-    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+
+    @Resource
+    private TransactionTemplate transactionTemplate;
 
     // ========== 我的 ==========
 
@@ -320,7 +327,8 @@ public class AiSkillServiceImpl implements AiSkillService {
     /**
      * 逐个校验技能存在且满足条件；不满足时抛出资源不可用
      */
-    private void validateSkillList(Collection<Long> ids, Predicate<AiSkillDO> predicate) {
+    @VisibleForTesting
+    void validateSkillList(Collection<Long> ids, Predicate<AiSkillDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }

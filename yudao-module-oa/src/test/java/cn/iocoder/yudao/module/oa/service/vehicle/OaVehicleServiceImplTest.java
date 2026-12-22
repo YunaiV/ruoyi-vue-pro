@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 public class OaVehicleServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaVehicleService vehicleService;
+    private OaVehicleServiceImpl vehicleService;
 
     @Resource
     private OaVehicleMapper vehicleMapper;
@@ -53,6 +53,7 @@ public class OaVehicleServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> vehicleService.deleteVehicle(record.getId()), VEHICLE_IN_USE);
+        // 断言
         assertNotNull(vehicleMapper.selectById(record.getId()));
     }
 
@@ -96,7 +97,6 @@ public class OaVehicleServiceImplTest extends BaseDbUnitTest {
         // 调用
         vehicleService.updateVehicle(reqVO);
         vehicleService.updateVehicle(reqVO);
-
         // 断言
         assertEquals(2, vehicleMapper.selectById(vehicle.getId()).getStatus());
     }
@@ -109,7 +109,6 @@ public class OaVehicleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         vehicleService.deleteVehicle(vehicle.getId());
-
         // 断言
         assertNull(vehicleMapper.selectById(vehicle.getId()));
         assertServiceException(() -> vehicleService.validateVehicleExists(vehicle.getId()), VEHICLE_NOT_EXISTS);
@@ -117,7 +116,6 @@ public class OaVehicleServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteVehicle_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> vehicleService.deleteVehicle(-1L), VEHICLE_NOT_EXISTS);
     }
@@ -214,15 +212,16 @@ public class OaVehicleServiceImplTest extends BaseDbUnitTest {
         vehicleMapper.insert(vehicle);
         OaVehicleSaveReqVO reqVO = BeanUtils.toBean(vehicle, OaVehicleSaveReqVO.class).setId(null);
 
-        // 调用，并断言：有效车牌仍由后端查重
+        // 调用，并断言异常：有效车牌仍由后端查重
         assertServiceException(() -> vehicleService.createVehicle(reqVO), VEHICLE_NO_DUPLICATE);
+
+        // 调用
         vehicleService.deleteVehicle(vehicle.getId());
         Long newId = vehicleService.createVehicle(reqVO);
+        // 断言
         assertEquals(vehicle.getNo(), vehicleMapper.selectById(newId).getNo());
         assertNotEquals(vehicle.getId(), newId);
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造可用车辆。

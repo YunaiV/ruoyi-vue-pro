@@ -85,7 +85,7 @@ public class FmsDigestController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询常用摘要精简列表")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
-    public CommonResult<List<FmsDigestRespVO>> getDigestSimpleList(
+    public CommonResult<List<FmsDigestRespVO>> getSimpleDigestList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
         List<FmsDigestDO> list = digestService.getDigestList(accountSetId, getLoginUserId());
         return success(convertList(list, digest -> new FmsDigestRespVO()

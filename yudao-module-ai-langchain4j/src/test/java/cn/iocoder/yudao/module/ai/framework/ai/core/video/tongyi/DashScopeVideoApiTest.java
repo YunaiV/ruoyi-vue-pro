@@ -38,8 +38,6 @@ public class DashScopeVideoApiTest {
 
     private static final String API_KEY = "sk-test-dashscope";
 
-    // ========== HappyHorse 参数 ==========
-
     @Test
     public void testHappyHorse_t2v() {
         ObjectNode body = HappyHorseVideoApi.buildRequestBody(new HappyHorseVideoRequest().setModel("happyhorse-1.1-t2v")
@@ -107,8 +105,6 @@ public class DashScopeVideoApiTest {
         assertThatThrownBy(() -> HappyHorseVideoApi.buildRequestBody(new HappyHorseVideoRequest().setModel("happyhorse-1.1-t2v")
                 .setPrompt(StrUtil.repeat('猫', 1000) + StrUtil.repeat('a', 3001)))).isInstanceOf(IllegalArgumentException.class);
     }
-
-    // ========== 通义万相参数 ==========
 
     @Test
     public void testWan_families() {
@@ -209,8 +205,6 @@ public class DashScopeVideoApiTest {
                 .setFirstFrame("https://a.com/1.png").setPrompt(StrUtil.repeat('a', 1501)))).isInstanceOf(IllegalArgumentException.class);
     }
 
-    // ========== 提交、查询 ==========
-
     @Test
     public void testSubmit() throws Exception {
         try (VideoMockServer server = new VideoMockServer()) {
@@ -276,7 +270,7 @@ public class DashScopeVideoApiTest {
         }
     }
 
-    // ========== SDK 适配契约：实际发出的请求、不重发、地域隔离 ==========
+    // SDK 适配契约：实际发出的请求、不重发、地域隔离
 
     @Test
     public void testSubmit_sdkRequestBody() throws Exception {

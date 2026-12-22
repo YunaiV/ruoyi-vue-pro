@@ -2,13 +2,15 @@ package cn.iocoder.yudao.module.oa.service.seal;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.*;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.OaSealPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.OaSealSaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.seal.OaSealMapper;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,19 +30,19 @@ import static java.util.Collections.singleton;
 public class OaSealServiceImpl implements OaSealService {
 
     @Resource
+    private OaSealMapper sealMapper;
+
+    @Resource
     private OaNoRedisDAO noRedisDAO;
 
     @Resource
-    private OaSealMapper sealMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private OaSealApplyService sealApplyService;
 
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private DeptApi deptApi;
-
-    @Resource
-    @Lazy // 延迟，避免循环依赖报错
-    private OaSealApplyService sealApplyService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -110,7 +112,8 @@ public class OaSealServiceImpl implements OaSealService {
      *
      * @param no 业务编号
      */
-    private void validateSealNoUnique(String no) {
+    @VisibleForTesting
+    void validateSealNoUnique(String no) {
         OaSealDO seal = sealMapper.selectByNo(no);
         if (seal != null) {
             throw exception(SEAL_NO_DUPLICATE);

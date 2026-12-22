@@ -35,7 +35,7 @@ public class SmsChannelDO extends BaseDO {
      */
     private String code;
     /**
-     * 启用状态
+     * 状态
      *
      * 枚举 {@link CommonStatusEnum}
      */

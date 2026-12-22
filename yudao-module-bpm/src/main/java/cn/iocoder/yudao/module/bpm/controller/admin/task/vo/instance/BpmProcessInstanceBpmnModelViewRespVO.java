@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance;
 
+import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -20,7 +21,8 @@ public class BpmProcessInstanceBpmnModelViewRespVO {
     @Schema(description = "任务列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<BpmTaskRespVO> tasks;
 
-    @Schema(description = "BPMN XML", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "BPMN XML", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = BpmModelMetaInfoVO.BPMN_XML_EXAMPLE)
     private String bpmnXml;
 
     @Schema(description = "SIMPLE 模型")

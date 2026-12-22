@@ -48,7 +48,6 @@ public class HrmEmployeePersonalNoteServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = personalNoteService.createPersonalNote(employeeId, reqVO);
-
         // 断言
         assertNotNull(id);
         HrmEmployeePersonalNoteDO personalNote = personalNoteMapper.selectById(id);
@@ -67,7 +66,6 @@ public class HrmEmployeePersonalNoteServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         personalNoteService.deletePersonalNote(employeeId, personalNote.getId());
-
         // 断言
         assertNull(personalNoteMapper.selectById(personalNote.getId()));
     }
@@ -105,7 +103,6 @@ public class HrmEmployeePersonalNoteServiceImplTest extends BaseDbUnitTest {
         List<HrmEmployeePersonalNoteDO> result =
                 personalNoteService.getPersonalNoteList(
                         employeeId, new LocalDateTime[]{beginTime, beginTime.plusDays(1)});
-
         // 断言
         assertEquals(3, result.size());
         assertEquals(firstNote.getId(), result.get(0).getId());

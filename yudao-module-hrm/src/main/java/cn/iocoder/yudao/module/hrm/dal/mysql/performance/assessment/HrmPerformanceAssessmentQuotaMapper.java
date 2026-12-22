@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * HRM 员工绩效考核指标 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformanceAssessmentQuotaMapper extends BaseMapperX<HrmPerformanceAssessmentQuotaDO> {
 
@@ -28,7 +33,7 @@ public interface HrmPerformanceAssessmentQuotaMapper extends BaseMapperX<HrmPerf
                 .orderByAsc(HrmPerformanceAssessmentQuotaDO::getId));
     }
 
-    default void deleteByAssessmentIds(Collection<Long> assessmentIds) {
+    default void deleteListByAssessmentIds(Collection<Long> assessmentIds) {
         delete(new LambdaQueryWrapperX<HrmPerformanceAssessmentQuotaDO>()
                 .in(HrmPerformanceAssessmentQuotaDO::getAssessmentId, assessmentIds));
     }

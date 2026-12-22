@@ -24,7 +24,15 @@ public class AiHookRespVO {
     @Schema(description = "内置 Hook 的类全名", example = "cn.iocoder.yudao.module.ai.hook.builtin.AiLogAgentHook")
     private String className;
 
-    @Schema(description = "自定义 Hook 的 Groovy 脚本")
+    @Schema(description = "自定义 Hook 的 Groovy 脚本",
+            example = "import cn.iocoder.yudao.module.ai.hook.AiAgentHook;\n"
+                    + "import cn.iocoder.yudao.module.ai.hook.AiHookContext;\n"
+                    + "public class DemoHook implements AiAgentHook {\n"
+                    + "    @Override\n"
+                    + "    public void beforeModel(AiHookContext context) {\n"
+                    + "        context.setSystemPrompt(context.getSystemPrompt() + \"|请用中文回答\");\n"
+                    + "    }\n"
+                    + "}\n")
     private String scriptCode;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")

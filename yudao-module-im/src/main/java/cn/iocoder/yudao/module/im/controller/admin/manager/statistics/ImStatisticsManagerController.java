@@ -3,7 +3,11 @@ package cn.iocoder.yudao.module.im.controller.admin.manager.statistics;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
-import cn.iocoder.yudao.module.im.controller.admin.manager.statistics.vo.*;
+import cn.iocoder.yudao.module.im.controller.admin.manager.statistics.vo.ImStatisticsManagerGroupSizeRespVO;
+import cn.iocoder.yudao.module.im.controller.admin.manager.statistics.vo.ImStatisticsManagerMessageTypeRespVO;
+import cn.iocoder.yudao.module.im.controller.admin.manager.statistics.vo.ImStatisticsManagerOverviewRespVO;
+import cn.iocoder.yudao.module.im.controller.admin.manager.statistics.vo.ImStatisticsManagerTopSenderRespVO;
+import cn.iocoder.yudao.module.im.controller.admin.manager.statistics.vo.ImStatisticsManagerTrendRespVO;
 import cn.iocoder.yudao.module.im.service.statistics.ImStatisticsManagerService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
@@ -22,7 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;

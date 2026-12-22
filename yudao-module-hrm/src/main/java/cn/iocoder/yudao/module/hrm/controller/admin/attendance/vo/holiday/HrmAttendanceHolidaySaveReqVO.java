@@ -19,7 +19,7 @@ public class HrmAttendanceHolidaySaveReqVO {
     @NotNull(message = "日期不能为空")
     private LocalDateTime date;
 
-    @Schema(description = "节假日类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "节假日类型，参见 HrmAttendanceHolidayTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "类型不能为空")
     @InEnum(value = HrmAttendanceHolidayTypeEnum.class, message = "节假日类型必须是 {value}")
     private Integer type;

@@ -193,7 +193,7 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
     }
 
     private static IllegalStateException buildException(String uri, String error) {
-        log.error("[AiKeenableWebSearchClient] 调用失败！接口: [{}]，错误: [{}]", uri, error);
+        log.error("[buildException][调用失败！接口({}) 错误({})]", uri, error);
         return new IllegalStateException(String.format("[AiKeenableWebSearchClient] 调用失败！uri = %s, error = %s",
                 uri, error));
     }

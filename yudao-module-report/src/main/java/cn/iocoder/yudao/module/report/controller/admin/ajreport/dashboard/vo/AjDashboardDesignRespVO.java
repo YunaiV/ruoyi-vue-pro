@@ -16,7 +16,7 @@ public class AjDashboardDesignRespVO {
     @Schema(description = "报表版本号：报表存在时返回（还没保存过设计时为 0）；保存设计时带回", example = "0")
     private Integer version;
 
-    @Schema(description = "设计内容：原样返回保存设计请求里的 content（{dashboard, widgets} JSON 串）；还没保存过设计时为空")
+    @Schema(description = "设计内容：原样返回保存设计请求里的 content（{dashboard, widgets} JSON 串）；还没保存过设计时为空", example = "{\"dashboard\":{},\"widgets\":[]}")
     private String content;
 
 }

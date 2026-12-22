@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo03.inner.Demo03CourseInn
 import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo03.inner.Demo03GradeInnerMapper;
 import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo03.inner.Demo03StudentInnerMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -94,14 +95,16 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
         deleteDemo03GradeByStudentIds(ids);
     }
 
-    private void validateDemo03StudentExists(List<Long> ids) {
+    @VisibleForTesting
+    void validateDemo03StudentExists(List<Long> ids) {
         List<Demo03StudentDO> list = demo03StudentInnerMapper.selectByIds(ids);
         if (CollUtil.isEmpty(list) || list.size() != ids.size()) {
             throw exception(DEMO03_STUDENT_NOT_EXISTS);
         }
     }
 
-    private void validateDemo03StudentExists(Long id) {
+    @VisibleForTesting
+    void validateDemo03StudentExists(Long id) {
         if (demo03StudentInnerMapper.selectById(id) == null) {
             throw exception(DEMO03_STUDENT_NOT_EXISTS);
         }
@@ -156,7 +159,7 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
     }
 
     private void deleteDemo03CourseByStudentIds(List<Long> studentIds) {
-        demo03CourseInnerMapper.deleteByStudentIds(studentIds);
+        demo03CourseInnerMapper.deleteListByStudentIds(studentIds);
     }
 
     @Override
@@ -185,7 +188,7 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
     }
 
     private void deleteDemo03GradeByStudentIds(List<Long> studentIds) {
-        demo03GradeInnerMapper.deleteByStudentIds(studentIds);
+        demo03GradeInnerMapper.deleteListByStudentIds(studentIds);
     }
 
 }

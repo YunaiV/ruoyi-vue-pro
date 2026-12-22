@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.config.HrmSalaryCo
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.monthrecord.HrmSalaryMonthRecordCreateReqVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.config.HrmSalaryConfigDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.salary.config.HrmSalaryConfigMapper;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -79,13 +80,15 @@ public class HrmSalaryConfigServiceImpl implements HrmSalaryConfigService {
         return salaryConfigMapper.selectFirst();
     }
 
-    private void validateSalaryConfigNotExists() {
+    @VisibleForTesting
+    void validateSalaryConfigNotExists() {
         if (salaryConfigMapper.selectFirst() != null) {
             throw exception(SALARY_CONFIG_EXISTS);
         }
     }
 
-    private HrmSalaryConfigDO validateSalaryConfigExists() {
+    @VisibleForTesting
+    HrmSalaryConfigDO validateSalaryConfigExists() {
         HrmSalaryConfigDO config = salaryConfigMapper.selectFirst();
         if (config == null) {
             throw exception(SALARY_CONFIG_NOT_EXISTS);

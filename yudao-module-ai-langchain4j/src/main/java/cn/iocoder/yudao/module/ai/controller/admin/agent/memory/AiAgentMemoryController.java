@@ -22,7 +22,13 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
@@ -52,7 +58,8 @@ public class AiAgentMemoryController {
     @Operation(summary = "获得【我的】长期记忆", description = "不存在时返回空")
     @Parameter(name = "agentId", description = "Agent 编号", required = true, example = "1")
     public CommonResult<AiAgentMemoryRespVO> getMemoryMy(@RequestParam("agentId") Long agentId) {
-        return success(BeanUtils.toBean(memoryService.getMemoryMy(getLoginUserId(), agentId), AiAgentMemoryRespVO.class));
+        AiAgentMemoryDO memory = memoryService.getMemoryMy(getLoginUserId(), agentId);
+        return success(BeanUtils.toBean(memory, AiAgentMemoryRespVO.class));
     }
 
     @PutMapping("/update-my")
@@ -115,7 +122,7 @@ public class AiAgentMemoryController {
         return success(new PageResult<>(buildMemoryRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private AiAgentMemoryRespVO buildMemoryRespVO(AiAgentMemoryDO memory) {
         if (memory == null) {

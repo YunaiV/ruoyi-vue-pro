@@ -29,6 +29,7 @@ import java.util.Set;
  * 3. 不支持调节语速；失败不自动重试
  *
  * @see <a href="https://api-docs.deepseek.com/zh-cn/guides/tts">DeepSeek 语音合成</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -88,7 +89,7 @@ public class DeepSeekTextToSpeechModel extends AbstractAiTextToSpeechModel {
         if (!result.is2xx()) {
             JsonNode root = AiTextToSpeechUtils.parseJson(result.getBody());
             String message = root != null ? root.path("error").path("message").asText("") : "";
-            log.warn("[DeepSeekSpeech][合成失败，HTTP {}]", result.getStatus());
+            log.warn("[doCall][DeepSeekSpeech 合成失败，HTTP({})]", result.getStatus());
             throw new IllegalStateException(StrUtil.format("DeepSeek 语音合成失败（HTTP {}）：{}",
                     result.getStatus(), AiTextToSpeechUtils.sanitize(message, apiKey)));
         }

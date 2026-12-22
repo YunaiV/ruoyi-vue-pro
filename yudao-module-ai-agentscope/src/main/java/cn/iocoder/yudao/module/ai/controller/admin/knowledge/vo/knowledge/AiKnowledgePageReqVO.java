@@ -18,7 +18,7 @@ public class AiKnowledgePageReqVO extends PageParam {
     @Schema(description = "知识库名称", example = "芋艿")
     private String name;
 
-    @Schema(description = "是否启用", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

@@ -34,11 +34,11 @@ public class FmsLedgerGeneralRespVO {
     @ExcelProperty("摘要")
     private String digest;
 
-    @Schema(description = "借方金额")
+    @Schema(description = "借方金额", example = "205.00")
     @ExcelProperty("借方")
     private BigDecimal debitAmount;
 
-    @Schema(description = "贷方金额")
+    @Schema(description = "贷方金额", example = "205.00")
     @ExcelProperty("贷方")
     private BigDecimal creditAmount;
 
@@ -46,7 +46,7 @@ public class FmsLedgerGeneralRespVO {
     @ExcelProperty("方向")
     private String balanceDirection;
 
-    @Schema(description = "余额")
+    @Schema(description = "余额", example = "100.00")
     @ExcelProperty("余额")
     private BigDecimal balance;
 

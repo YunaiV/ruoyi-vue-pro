@@ -38,6 +38,9 @@ public class HrmSalaryGroupDO extends BaseDO {
      */
     public static final String DEFAULT_CHANGE_RULE = "按转正/调薪前后的工资混合计算";
 
+    /**
+     * 编号
+     */
     @TableId
     private Long id;
     /**

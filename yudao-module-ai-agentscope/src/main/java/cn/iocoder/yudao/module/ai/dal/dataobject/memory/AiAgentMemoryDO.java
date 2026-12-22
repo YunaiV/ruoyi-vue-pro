@@ -6,7 +6,10 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * AI 长期记忆 DO
@@ -38,7 +41,7 @@ public class AiAgentMemoryDO extends TenantBaseDO {
     /**
      * 用户编号
      *
-     * 关联 AdminUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
     /**

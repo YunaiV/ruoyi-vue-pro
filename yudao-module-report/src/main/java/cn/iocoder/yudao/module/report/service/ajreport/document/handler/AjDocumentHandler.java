@@ -4,7 +4,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDo
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentImportRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DOCUMENT_PRINT_UNSUPPORTED;
@@ -45,12 +45,12 @@ public interface AjDocumentHandler {
      *
      * @param exportType 导出的文件格式，见 AjExcelExportTypeEnum；只导出本格式的类型可不传
      */
-    AjDocumentExportBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share);
+    AjDocumentExportRespBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share);
 
     /**
      * 打印：返回浏览器里直接打开的 PDF。默认不支持
      */
-    default AjDocumentExportBO print(AjReportDO report, String setParam, boolean restricted, boolean share) {
+    default AjDocumentExportRespBO print(AjReportDO report, String setParam, boolean restricted, boolean share) {
         throw exception(AJ_DOCUMENT_PRINT_UNSUPPORTED);
     }
 

@@ -11,6 +11,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -255,7 +257,7 @@ class AjUniverSnapshotAdapterTest {
     private static String resolveStyles(JSONObject snapshot, String sheetId, boolean explicitGeneralAlign) {
         JSONObject styles = snapshot.getJSONObject("styles");
         JSONObject cellData = (JSONObject) AjUniverSnapshotUtil.copy(snapshot.getJSONObject("sheets").getJSONObject(sheetId).getJSONObject("cellData"));
-        java.util.TreeMap<String, Object> sorted = new java.util.TreeMap<>();
+        TreeMap<String, Object> sorted = new TreeMap<>();
         for (String r : cellData.keySet()) {
             JSONObject row = cellData.getJSONObject(r);
             for (String c : row.keySet()) {
@@ -275,7 +277,7 @@ class AjUniverSnapshotAdapterTest {
                     JSONObject body = document.getJSONObject("body");
                     cell.put("p", body.getString("dataStream") + body.getJSONArray("textRuns"));
                 }
-                sorted.put(r + "_" + c, new java.util.TreeMap<>(cell));
+                sorted.put(r + "_" + c, new TreeMap<>(cell));
             }
         }
         return JSON.toJSONString(sorted);
@@ -285,9 +287,9 @@ class AjUniverSnapshotAdapterTest {
      * 对象的键逐层排序，比较时不受键顺序影响
      */
     private static Object sorted(Object value) {
-        if (value instanceof java.util.Map) {
-            java.util.TreeMap<String, Object> map = new java.util.TreeMap<>();
-            for (java.util.Map.Entry<?, ?> entry : ((java.util.Map<?, ?>) value).entrySet()) {
+        if (value instanceof Map) {
+            TreeMap<String, Object> map = new TreeMap<>();
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
                 map.put(String.valueOf(entry.getKey()), sorted(entry.getValue()));
             }
             return map;
@@ -379,7 +381,7 @@ class AjUniverSnapshotAdapterTest {
 
     @Test
     void testParse_invalid() {
-        // 顶层是数组（如改造前的工作表数组）、没有格式版本标记、版本不认识、工作表缺失
+        // 调用，并断言异常：顶层是数组（如改造前的工作表数组）、没有格式版本标记、版本不认识、工作表缺失
         assertEquals("顶层不是 JSON 对象", assertThrows(IllegalArgumentException.class,
                 () -> AjUniverSnapshotUtil.parse("[{\"name\":\"s\"}]")).getMessage());
         assertThrows(IllegalArgumentException.class, () -> AjUniverSnapshotUtil.parse("{bad"));
@@ -429,8 +431,8 @@ class AjUniverSnapshotAdapterTest {
         sheet.getJSONObject("columnData").put("20", JSON.parseObject("{\"s\":\"wholeColumnBg\"}"));
         sheet.put("defaultStyle", "sheetDefault");
 
-        // 调用：读成内部模型再写出（预览、模板两种）
         for (boolean preview : new boolean[]{true, false}) {
+            // 调用：读成内部模型再写出（预览、模板两种）
             List<JSONObject> internal = AjUniverSnapshotReader.read(snapshot);
             JSONObject written = preview ? AjUniverSnapshotWriter.writePreview(internal) : write(internal);
             // 断言：行、列、默认样式仍是编号，都能在新的样式表里查到，内容不变；内容相同的行列样式共用一个编号；查不到的编号去掉

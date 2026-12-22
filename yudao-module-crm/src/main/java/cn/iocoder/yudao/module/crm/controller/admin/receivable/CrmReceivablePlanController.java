@@ -31,7 +31,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -97,13 +104,6 @@ public class CrmReceivablePlanController {
         return success(buildReceivablePlanDetail(receivablePlan));
     }
 
-    private CrmReceivablePlanRespVO buildReceivablePlanDetail(CrmReceivablePlanDO receivablePlan) {
-        if (receivablePlan == null) {
-            return null;
-        }
-        return buildReceivablePlanDetailList(Collections.singletonList(receivablePlan)).get(0);
-    }
-
     @GetMapping("/page")
     @Operation(summary = "查询回款计划分页")
     @PreAuthorize("@ss.hasPermission('crm:receivable-plan:query')")
@@ -131,6 +131,39 @@ public class CrmReceivablePlanController {
         // 导出 Excel
         ExcelUtils.write(response, "回款计划.xls", "数据", CrmReceivablePlanRespVO.class,
                 buildReceivablePlanDetailList(list));
+    }
+
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询回款计划精简列表", description = "只包含 id、期数、金额等精简字段的回款计划，主要用于前端的下拉选项")
+    @Parameters({
+            @Parameter(name = "customerId", description = "客户编号", required = true),
+            @Parameter(name = "contractId", description = "合同编号", required = true)
+    })
+    @PreAuthorize("@ss.hasPermission('crm:receivable-plan:query')")
+    public CommonResult<List<CrmReceivablePlanRespVO>> getSimpleReceivablePlanList(@RequestParam("customerId") Long customerId,
+                                                                                   @RequestParam("contractId") Long contractId) {
+        CrmReceivablePlanPageReqVO pageReqVO = new CrmReceivablePlanPageReqVO().setCustomerId(customerId).setContractId(contractId);
+        pageReqVO.setPageSize(PAGE_SIZE_NONE);
+        PageResult<CrmReceivablePlanDO> pageResult = receivablePlanService.getReceivablePlanPageByCustomerId(pageReqVO);
+        return success(convertList(pageResult.getList(), receivablePlan -> new CrmReceivablePlanRespVO() // 只返回 id、period 等信息
+                .setId(receivablePlan.getId()).setPeriod(receivablePlan.getPeriod()).setReceivableId(receivablePlan.getReceivableId())
+                .setPrice(receivablePlan.getPrice()).setReturnType(receivablePlan.getReturnType())));
+    }
+
+    @GetMapping("/remind-count")
+    @Operation(summary = "查询待回款提醒数量")
+    @PreAuthorize("@ss.hasPermission('crm:receivable-plan:query')")
+    public CommonResult<Long> getReceivablePlanRemindCount() {
+        return success(receivablePlanService.getReceivablePlanRemindCount(getLoginUserId()));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private CrmReceivablePlanRespVO buildReceivablePlanDetail(CrmReceivablePlanDO receivablePlan) {
+        if (receivablePlan == null) {
+            return null;
+        }
+        return buildReceivablePlanDetailList(Collections.singletonList(receivablePlan)).get(0);
     }
 
     private List<CrmReceivablePlanRespVO> buildReceivablePlanDetailList(List<CrmReceivablePlanDO> receivablePlanList) {
@@ -161,30 +194,6 @@ public class CrmReceivablePlanController {
             // 2.4 拼接回款信息
             receivablePlanVO.setReceivable(BeanUtils.toBean(receivableMap.get(receivablePlanVO.getReceivableId()), CrmReceivableRespVO.class));
         });
-    }
-
-    @GetMapping("/simple-list")
-    @Operation(summary = "查询回款计划精简列表", description = "只包含 id、期数、金额等精简字段的回款计划，主要用于前端的下拉选项")
-    @Parameters({
-            @Parameter(name = "customerId", description = "客户编号", required = true),
-            @Parameter(name = "contractId", description = "合同编号", required = true)
-    })
-    @PreAuthorize("@ss.hasPermission('crm:receivable-plan:query')")
-    public CommonResult<List<CrmReceivablePlanRespVO>> getReceivablePlanSimpleList(@RequestParam("customerId") Long customerId,
-                                                                                   @RequestParam("contractId") Long contractId) {
-        CrmReceivablePlanPageReqVO pageReqVO = new CrmReceivablePlanPageReqVO().setCustomerId(customerId).setContractId(contractId);
-        pageReqVO.setPageNo(PAGE_SIZE_NONE);
-        PageResult<CrmReceivablePlanDO> pageResult = receivablePlanService.getReceivablePlanPageByCustomerId(pageReqVO);
-        return success(convertList(pageResult.getList(), receivablePlan -> new CrmReceivablePlanRespVO() // 只返回 id、period 等信息
-                .setId(receivablePlan.getId()).setPeriod(receivablePlan.getPeriod()).setReceivableId(receivablePlan.getReceivableId())
-                .setPrice(receivablePlan.getPrice()).setReturnType(receivablePlan.getReturnType())));
-    }
-
-    @GetMapping("/remind-count")
-    @Operation(summary = "查询待回款提醒数量")
-    @PreAuthorize("@ss.hasPermission('crm:receivable-plan:query')")
-    public CommonResult<Long> getReceivablePlanRemindCount() {
-        return success(receivablePlanService.getReceivablePlanRemindCount(getLoginUserId()));
     }
 
 }

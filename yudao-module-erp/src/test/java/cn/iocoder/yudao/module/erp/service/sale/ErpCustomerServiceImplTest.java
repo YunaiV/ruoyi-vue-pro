@@ -19,6 +19,7 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -61,6 +62,15 @@ public class ErpCustomerServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> customerService.validateCustomer(1L), CUSTOMER_NOT_ENABLE, "芋道");
+    }
+
+    @Test
+    public void testGetCustomerList_empty() {
+        // 调用
+        List<ErpCustomerDO> list = customerService.getCustomerList(Collections.emptySet());
+        // 断言：空集合不查库
+        assertTrue(list.isEmpty());
+        verify(customerMapper, never()).selectByIds(any());
     }
 
     @Test

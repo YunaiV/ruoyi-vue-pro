@@ -32,6 +32,7 @@ public class HrmEmployeeEducationExperienceServiceImpl implements HrmEmployeeEdu
 
     @Resource
     private HrmEmployeeEducationExperienceMapper educationExperienceMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
 

@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
  * 3. 失败不自动重试，也不降级到其它模型
  *
  * @see <a href="https://platform.minimax.cn/docs/api-reference/speech-t2a-http">MiniMax 同步语音合成 HTTP</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -123,7 +124,7 @@ public class MiniMaxTextToSpeechModel extends AbstractAiTextToSpeechModel {
             if (root == null) {
                 message = "返回格式不正确";
             }
-            log.warn("[MiniMaxSpeech][合成失败，HTTP {}，status_code {}，traceId {}]", result.getStatus(), code, traceId);
+            log.warn("[doCall][MiniMaxSpeech 合成失败，HTTP({})，status_code({})，traceId({})]", result.getStatus(), code, traceId);
             throw new IllegalStateException(StrUtil.format("MiniMax 语音合成失败（HTTP {}，status_code={}）：{}，trace_id={}",
                     result.getStatus(), code, AiTextToSpeechUtils.sanitize(message, apiKey), StrUtil.blankToDefault(traceId, "-")));
         }

@@ -72,7 +72,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = contactService.createContact(reqVO, userId);
-
         // 断言：创建人由平台填充，随后可按创建人查询和访问
         assertEquals(userId.toString(), contactMapper.selectById(id).getCreator());
         assertEquals(id, contactService.getContact(id, userId).getId());
@@ -94,6 +93,7 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> contactService.deleteContact(contact.getId(), randomLongId()),
                 CONTACT_ACCESS_DENIED);
+        // 断言
         assertEquals(contact.getCreator(), contactMapper.selectById(contact.getId()).getCreator());
     }
 
@@ -115,7 +115,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.updateContact(reqVO, userId);
-
         // 断言
         OaContactDO updatedContact = contactMapper.selectById(contact.getId());
         assertEquals("李四", updatedContact.getName());
@@ -144,7 +143,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.shareContact(contact.getId(), Arrays.asList(existingUserId, newUserId), userId);
-
         // 断言
         List<OaContactShareDO> shares = contactShareMapper.selectListByContactIds(
                 Collections.singleton(contact.getId()));
@@ -169,7 +167,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.handleContactShare(contact.getId(), 20L, receiverUserId);
-
         // 断言
         OaContactShareDO updatedShare = contactShareMapper.selectById(share.getId());
         assertTrue(updatedShare.getHandleStatus());
@@ -193,7 +190,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.deleteReceivedContact(contact.getId(), receiverUserId);
-
         // 断言
         assertNull(contactShareMapper.selectByContactIdAndUserId(contact.getId(), receiverUserId));
         assertEquals(contact.getName(), contactMapper.selectById(contact.getId()).getName());
@@ -237,7 +233,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<OaContactDO> contacts = contactService.getMyContactPage(pageReqVO, userId).getList();
-
         // 断言
         assertEquals(2, contacts.size());
         assertTrue(contacts.stream().anyMatch(contact -> contact.getId().equals(ownedContact.getId())));
@@ -278,7 +273,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<OaContactShareDO> page =
                 contactService.getSharedContactPage(reqVO, ownerId);
-
         // 断言：按关系分页，同一联系人保留两行，排除本人初始化行和他人转发
         assertEquals(2L, page.getTotal());
         assertEquals(1, page.getList().size());
@@ -325,7 +319,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<OaContactShareDO> contacts = contactService.getSharedContactPage(pageReqVO, userId).getList();
-
         // 断言
         assertEquals(1, contacts.size());
         assertEquals(sharedContact.getId(), CollUtil.getFirst(contacts).getContactId());
@@ -361,7 +354,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<OaContactDO> contacts = contactService.getReceivedContactPage(pageReqVO, userId).getList();
-
         // 断言
         assertEquals(2, contacts.size());
         assertTrue(contacts.stream().anyMatch(contact -> contact.getId().equals(pendingContact.getId())));
@@ -377,7 +369,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<Long, List<OaContactShareDO>> shares = contactService.getContactShareListMap(Collections.singleton(10L));
-
         // 断言
         assertEquals(1, shares.size());
         assertEquals(share.getId(), CollUtil.getFirst(shares.get(10L)).getId());
@@ -410,7 +401,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.handleContactShare(contact.getId(), null, userId);
-
         // 断言
         assertNull(contactShareMapper.selectById(share.getId()).getCategoryId());
         assertTrue(contactShareMapper.selectById(share.getId()).getHandleStatus());
@@ -445,7 +435,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.clearContactCategoryId(10L);
-
         // 断言
         assertNull(contactMapper.selectById(contact.getId()).getCategoryId());
         assertNull(contactShareMapper.selectById(share.getId()).getCategoryId());
@@ -480,9 +469,10 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
                 .setUserId(userId).setCategoryId(10L).setHandleStatus(true);
         contactShareMapper.insert(share);
 
-        // 调用，并断言：本人分类应走联系人编辑，主表与关系表均不变
+        // 调用，并断言异常：本人分类应走联系人编辑，主表与关系表均不变
         assertServiceException(() -> contactService.handleContactShare(contact.getId(), 20L, userId),
                 CONTACT_ACCESS_DENIED);
+        // 断言
         assertEquals(10L, contactMapper.selectById(contact.getId()).getCategoryId());
         assertEquals(10L, contactShareMapper.selectById(share.getId()).getCategoryId());
     }
@@ -522,6 +512,7 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> contactService.handleContactShare(share.getContactId(), categoryId, userId),
                 CONTACT_CATEGORY_NOT_EXISTS);
+        // 断言
         assertFalse(contactShareMapper.selectById(share.getId()).getHandleStatus());
         assertNull(contactShareMapper.selectById(share.getId()).getCategoryId());
     }
@@ -561,7 +552,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用：创建人退出，不影响其他持有人
         contactService.deleteContact(id, ownerId);
-
         // 断言
         assertServiceException(() -> contactService.getContact(id, ownerId), CONTACT_ACCESS_DENIED);
         assertEquals(id, contactService.getContact(id, receiverId).getId());
@@ -585,7 +575,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.shareContact(id, Collections.singleton(nextReceiverId), receiverId);
-
         // 断言：关系 creator 是本次共享人，联系人 creator 不变
         assertEquals(receiverId.toString(), contactShareMapper.selectByContactIdAndUserId(id, nextReceiverId).getCreator());
         assertEquals(ownerId.toString(), contactMapper.selectById(id).getCreator());
@@ -595,8 +584,6 @@ public class OaContactServiceImplTest extends BaseDbUnitTest {
         assertEquals(id, contactService.getContact(id, ownerId).getId());
         assertEquals(1L, contactService.getReceivedContactPage(new OaContactPageReqVO(), ownerId).getTotal());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造性别在合法范围内的联系人。

@@ -51,6 +51,7 @@ import java.util.regex.Pattern;
  * @see <a href="https://doc.newapi.pro/api/suno-music/">New API · Suno 音乐接口</a>
  * @see <a href="https://apimax.ai/zh/docs/suno-submit-music">apimax · Suno 音乐生成</a>
  * @see <a href="https://github.com/QuantumNous/new-api-plugins/blob/main/plugins/tasks/sunoapi/1.1.0/plugin.js">New API 官方 SunoAPI 插件</a>
+ *
  * @author xiaoxin
  */
 @Slf4j
@@ -215,7 +216,7 @@ public class SunoApi {
     private static Task parseTask(JsonNode node) {
         String taskId = node != null && node.isObject() ? getText(node, "task_id") : null;
         if (StrUtil.isBlank(taskId)) {
-            log.warn("[suno-api][parseTask][任务缺少 task_id，跳过：{}]", buildLogText(String.valueOf(node)));
+            log.warn("[parseTask][任务缺少 task_id，跳过 node({})]", buildLogText(String.valueOf(node)));
             return null;
         }
         return new Task(taskId, getText(node, "action"), getText(node, "status"), getText(node, "fail_reason"),
@@ -242,7 +243,7 @@ public class SunoApi {
             try {
                 clips.add(JsonUtils.parseObject(normalizeClip((ObjectNode) node).toString(), Clip.class));
             } catch (Exception e) {
-                log.warn("[suno-api][parseClips][task({}) 歌曲格式不正确，跳过]", taskId, e);
+                log.warn("[parseClips][suno-api task({}) 歌曲格式不正确，跳过]", taskId, e);
             }
         }
         return clips;
@@ -317,13 +318,13 @@ public class SunoApi {
                 .block();
         JsonNode root = StrUtil.isBlank(response) || !JsonUtils.isJsonObject(response) ? null : JsonUtils.parseTree(response);
         if (root == null) {
-            log.error("[suno-api][post][uri({}) 响应不是 JSON 对象：{}]", uri, buildLogText(response));
+            log.error("[post][uri({}) 响应不是 JSON 对象，response({})]", uri, buildLogText(response));
             throw new IllegalStateException("中转返回格式不正确");
         }
         String code = root.path("code").asText(null);
         if (!CODE_SUCCESS.equalsIgnoreCase(code)) {
             String message = parseMessage(response);
-            log.error("[suno-api][post][uri({}) 返回失败：{}]", uri, buildLogText(message));
+            log.error("[post][uri({}) 返回失败，message({})]", uri, buildLogText(message));
             throw new IllegalStateException(message);
         }
         return root.get("data");

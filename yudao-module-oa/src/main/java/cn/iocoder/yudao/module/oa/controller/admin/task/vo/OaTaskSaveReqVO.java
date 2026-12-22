@@ -22,12 +22,12 @@ public class OaTaskSaveReqVO {
     @Schema(description = "任务编号", example = "1024")
     private Long id;
 
-    @Schema(description = "任务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "任务类型，参见 OaTaskTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "任务类型不能为空")
     @InEnum(value = OaTaskTypeEnum.class, message = "任务类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "任务状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "任务状态，参见 OaTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "任务状态不能为空")
     @InEnum(value = OaTaskStatusEnum.class, message = "任务状态必须是 {value}")
     private Integer status;

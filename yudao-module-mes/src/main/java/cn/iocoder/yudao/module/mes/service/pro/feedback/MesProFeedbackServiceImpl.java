@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.mes.service.wm.itemconsume.MesWmItemConsumeServic
 import cn.iocoder.yudao.module.mes.service.wm.productproduce.MesWmProductProduceLineService;
 import cn.iocoder.yudao.module.mes.service.wm.productproduce.MesWmProductProduceService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -230,7 +231,8 @@ public class MesProFeedbackServiceImpl implements MesProFeedbackService {
     /**
      * 校验报工单存在，且为草稿状态
      */
-    private MesProFeedbackDO validateFeedbackStatusPrepare(Long id) {
+    @VisibleForTesting
+    MesProFeedbackDO validateFeedbackStatusPrepare(Long id) {
         MesProFeedbackDO feedback = validateFeedbackExists(id);
         if (ObjUtil.notEqual(feedback.getStatus(), MesProFeedbackStatusEnum.PREPARE.getStatus())) {
             throw exception(PRO_FEEDBACK_NOT_PREPARE);
@@ -241,7 +243,8 @@ public class MesProFeedbackServiceImpl implements MesProFeedbackService {
     /**
      * 校验报工单存在，且为审批中状态
      */
-    private MesProFeedbackDO validateFeedbackStatusApproving(Long id) {
+    @VisibleForTesting
+    MesProFeedbackDO validateFeedbackStatusApproving(Long id) {
         MesProFeedbackDO feedback = validateFeedbackExists(id);
         if (ObjUtil.notEqual(feedback.getStatus(), MesProFeedbackStatusEnum.APPROVING.getStatus())) {
             throw exception(PRO_FEEDBACK_NOT_APPROVING);
@@ -255,7 +258,8 @@ public class MesProFeedbackServiceImpl implements MesProFeedbackService {
      * @param reqVO 报工请求
      * @return 关联的生产任务
      */
-    private MesProTaskDO validateFeedbackData(MesProFeedbackSaveReqVO reqVO) {
+    @VisibleForTesting
+    MesProTaskDO validateFeedbackData(MesProFeedbackSaveReqVO reqVO) {
         // 1. 校验工作站存在
         MesMdWorkstationDO workstation = workstationService.validateWorkstationExists(reqVO.getWorkstationId());
         if (ObjUtil.notEqual(workstation.getProcessId(), reqVO.getProcessId())) {
@@ -300,7 +304,8 @@ public class MesProFeedbackServiceImpl implements MesProFeedbackService {
     /**
      * 校验生产任务与报工单一致：同一工单、同一工作站、同一工艺路线工序、同一物料
      */
-    private void validateTaskRelation(MesProTaskDO task, MesMdWorkstationDO workstation,
+    @VisibleForTesting
+    void validateTaskRelation(MesProTaskDO task, MesMdWorkstationDO workstation,
                                       MesProWorkOrderDO workOrder, MesProFeedbackSaveReqVO reqVO) {
         if (ObjUtil.notEqual(task.getWorkOrderId(), workOrder.getId())) {
             throw exception(PRO_TASK_WORK_ORDER_MISMATCH);

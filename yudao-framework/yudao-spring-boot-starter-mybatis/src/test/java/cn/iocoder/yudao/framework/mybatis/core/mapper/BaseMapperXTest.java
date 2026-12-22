@@ -64,9 +64,10 @@ public class BaseMapperXTest {
     public void testSelectListLimitN_negative() {
         FakeMapper fake = new FakeMapper(List.of("a"));
 
-        // 调用，并断言：分页插件会把负数的 size 视为不分页，因此直接拒绝
+        // 调用，并断言异常：分页插件会把负数的 size 视为不分页，因此直接拒绝
         assertThrows(IllegalArgumentException.class,
                 () -> fake.mapper.selectListLimitN(new QueryWrapper<String>().orderByDesc("id"), -1));
+        // 断言
         assertEquals(0, fake.invocations);
     }
 

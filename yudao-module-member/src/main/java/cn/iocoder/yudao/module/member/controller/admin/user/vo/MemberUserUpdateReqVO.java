@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.member.controller.admin.user.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.system.enums.common.SexEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
@@ -50,6 +52,7 @@ public class MemberUserUpdateReqVO {
     private String name;
 
     @Schema(description = "用户性别，参见 SexEnum 枚举", example = "1")
+    @InEnum(SexEnum.class)
     private Integer sex;
 
     @Schema(description = "所在地编号", example = "4371")

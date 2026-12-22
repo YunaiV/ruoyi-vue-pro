@@ -41,7 +41,7 @@ import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai.tool.ask.AiAskQuestionToolProvider;
@@ -119,12 +119,14 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -221,7 +223,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 回填默认成功：消息仍在生成中
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
         // 默认是顶层会话，没有待注入的子 Agent 通知
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         // 上下文压缩使用真实组件，依赖与运行时共用同一组 mock
         sessionCompactor = new AiSessionCompactor();
@@ -231,8 +233,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(sessionCompactor, "requestLogService", requestLogService);
         ReflectionTestUtils.setField(runtime, "sessionCompactor", sessionCompactor);
     }
-
-    // ========== SSE 转发 ==========
 
     @Test
     public void testStreamResult_disconnectedMustNotComplete() throws Exception {
@@ -326,8 +326,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.invokeMethod(runtime, "streamResult", mock(SseEmitter.class), MESSAGE_ID, null, TENANT_ID, true);
         verify(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
     }
-
-    // ========== 跟随会话 ==========
 
     @Test
     public void testOpenFollow_waitThenNewReply() throws Exception {
@@ -617,8 +615,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(taskLock).unlock();
     }
 
-    // ========== 任务消费：生成 ==========
-
     @Test
     public void testHandleTask_withoutTenant() {
         // 任务没有租户时，在无租户上下文中生成
@@ -736,7 +732,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         // 调用
         runtime.handleTask(RECORD_ID, buildTaskFields());
-
         // 断言：第一次请求只发检索工具，检索后加入订单工具；订单工具只执行一次
         assertEquals(3, prompts.size());
         assertEquals(ImmutableList.of(AiMcpToolSearchAdvisor.TOOL_SEARCH_NAME), getToolNames(prompts.get(0)));
@@ -833,8 +828,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertInstanceOf(AssistantMessage.class, messages.get(4));
         assertEquals("你好", messages.get(5).getText());
     }
-
-    // ========== 上下文压缩 ==========
 
     @Test
     public void testHandleTask_compactBeforeRequest() {
@@ -1729,8 +1722,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 AiSessionMessageStatusEnum.SUCCESS.getStatus().equals(message.getStatus())));
     }
 
-    // ========== 任务消费：并发与恢复 ==========
-
     @Test
     public void testHandleTask_locked() {
         when(taskLock.tryLock()).thenReturn(false);
@@ -1773,8 +1764,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(taskStream, never()).ack(any(), any());
         verify(taskLock).unlock();
     }
-
-    // ========== 同步子 Agent ==========
 
     @Test
     public void testRunSubAgent_parentFinished() {
@@ -1970,8 +1959,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableList.of("error", "done"), captureResultTypes());
         verify(taskStream).ack("ai-session-workers", RECORD_ID);
     }
-
-    // ========== 停止 ==========
 
     @Test
     public void testHandleTask_stoppedWhileQueued() {
@@ -2171,8 +2158,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertEquals(AiSessionStreamRuntime.TERMINATED_NOTICE, context.finish());
     }
 
-    // ========== 孤儿生成 ==========
-
     @Test
     public void testFailStaleMessage_notStale() {
         // 未超时时不加锁，避免 worker 误判为在途
@@ -2240,8 +2225,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(resultStream, never()).add(any());
         verify(taskLock, never()).unlock();
     }
-
-    // ========== 沙箱 ==========
 
     @Test
     public void testHandleTask_sandboxEnsureAndRelease() {
@@ -2313,8 +2296,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verifyNoInteractions(sandboxInstanceService);
     }
 
-    // ========== 工具：ask_question ==========
-
     @Test
     public void testHandleTask_askQuestionInterrupt() {
         // ask_question：记录模型的原始调用并登记提问，InterruptAdvisor 在下一次模型请求之前结束本轮，按成功收尾
@@ -2380,8 +2361,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(textChunk, toolCallChunk),
                 Flux.just(buildChunk("不应再请求模型")));
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildTaskFields());
-
         // 断言：按成功收尾；正文在前、提问分块在后
         verify(chatModel, times(1)).stream(any(Prompt.class));
         ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
@@ -2455,8 +2436,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         AtomicInteger checked = new AtomicInteger();
         mockClaim(ask, checked);
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
-
         // 断言：先按本条续接与原 tool call 认领（认领时校验执行权），再按原始入参执行一次，最后写回这次认领的结果
         verify(sessionMessageService).claimApprovedToolCall(eq(asked.getId()), eq(MESSAGE_ID), eq(SESSION_ID),
                 eq("call_confirm"), any());
@@ -2498,8 +2479,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockConfirmMessages(ask);
         when(sessionMessageService.claimApprovedToolCall(any(), any(), any(), any(), any())).thenReturn(null);
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
-
         // 断言：不执行、不写回结果；回放的工具结果说明结果未知，本条照常结束
         assertTrue(toolInputs.isEmpty());
         verify(sessionMessageService, never()).updateApprovedToolCallResult(any(), any(), any(), any(), any());
@@ -2530,8 +2511,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
             return ask.setExecuteTime(System.currentTimeMillis());
         });
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
-
         // 断言：没有执行工具、没有请求模型；失去执行权的旧执行方不回填终态
         assertTrue(toolInputs.isEmpty());
         verify(sessionMessageService, never()).updateApprovedToolCallResult(any(), any(), any(), any(), any());
@@ -2558,8 +2539,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
             return ask.setResult(invocation.getArgument(3)) != null;
         }).when(sessionMessageService).updateApprovedToolCallResult(any(), any(), any(), any(), any());
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
-
         // 断言：工具只执行一次；结果没有写回；没有请求模型，不回填终态
         assertEquals(ImmutableList.of("{}"), toolInputs);
         assertNull(ask.getResult());
@@ -2589,8 +2570,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockConfirmMessages(ask);
         mockClaim(ask, new AtomicInteger());
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
-
         // 断言：原工具没有执行；写回、回放的结果说明入参被改写、没有执行
         assertTrue(toolInputs.isEmpty());
         assertTrue(ask.getResult().contains("没有执行"), ask.getResult());
@@ -2612,8 +2593,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .setContinuationMessageId(MESSAGE_ID).setExecuteTime(System.currentTimeMillis());
         mockConfirmMessages(ask);
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
-
         // 断言：不认领、不执行、不改写原确认
         assertTrue(toolInputs.isEmpty());
         verify(sessionMessageService, never()).claimApprovedToolCall(any(), any(), any(), any(), any());
@@ -2636,8 +2617,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .setContinuationMessageId(MESSAGE_ID);
         mockConfirmMessages(ask);
 
+        // 调用
         runtime.handleTask(RECORD_ID, buildContinuationTaskFields());
-
         // 断言：不认领、不执行；回放的工具结果是拒绝说明
         assertTrue(toolInputs.isEmpty());
         verify(sessionMessageService, never()).claimApprovedToolCall(any(), any(), any(), any(), any());
@@ -2845,7 +2826,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 && "qwen-max".equals(message.getModel())));
     }
 
-    // ========== OpenAI Responses ==========
     // 本机 HTTP 服务模拟 OpenAI Responses / Chat Completions 的 SSE，经 SDK 真实编解码；断言实际出站的完整请求体
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -3251,7 +3231,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .map(AiSessionMessageDO.Part::getText).collect(Collectors.joining());
     }
 
-    private static int indexOf(JsonNode items, java.util.function.Predicate<JsonNode> predicate) {
+    private static int indexOf(JsonNode items, Predicate<JsonNode> predicate) {
         for (int i = 0; i < items.size(); i++) {
             if (predicate.test(items.get(i))) {
                 return i;
@@ -3260,7 +3240,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         return -1;
     }
 
-    private static long countOf(JsonNode items, java.util.function.Predicate<JsonNode> predicate) {
+    private static long countOf(JsonNode items, Predicate<JsonNode> predicate) {
         long count = 0;
         for (JsonNode item : items) {
             if (predicate.test(item)) {
@@ -3291,8 +3271,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                         .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask))));
     }
 
-    // ========== mock 方法 ==========
-
     /**
      * mock 一次成功的生成：会话、Agent、模型、历史、请求日志与流式输出
      */
@@ -3312,8 +3290,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         }
         lenient().when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.fromIterable(responses));
     }
-
-    // ========== 排队中的任务 ==========
 
     @Test
     public void testFailLostMessage_taskQueued() {
@@ -3429,8 +3405,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         return records;
     }
 
-    // ========== 测试数据 ==========
-
     private static AiModelDO buildModel(Long id, String model) {
         return new AiModelDO().setId(id).setProviderId(1L).setModel(model).setName(model)
                 .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setType(AiModelTypeEnum.CHAT.getType());
@@ -3463,8 +3437,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .setParts(text.isEmpty() ? new ArrayList<>() : ImmutableList.of(AiSessionMessageDO.Part.builder().id("p1").type("text").text(text).build()))
                 .setStatus(status.getStatus());
     }
-
-    // ========== 断言工具 ==========
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private List<String> captureResultTypes() {
@@ -3648,18 +3620,18 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
             }
 
             @Override
-            public java.util.Optional<String> code() {
-                return java.util.Optional.ofNullable(code);
+            public Optional<String> code() {
+                return Optional.ofNullable(code);
             }
 
             @Override
-            public java.util.Optional<String> param() {
-                return java.util.Optional.empty();
+            public Optional<String> param() {
+                return Optional.empty();
             }
 
             @Override
-            public java.util.Optional<String> type() {
-                return java.util.Optional.empty();
+            public Optional<String> type() {
+                return Optional.empty();
             }
         };
     }

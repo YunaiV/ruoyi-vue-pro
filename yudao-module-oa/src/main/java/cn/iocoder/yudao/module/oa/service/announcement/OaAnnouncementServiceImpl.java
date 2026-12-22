@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.oa.dal.mysql.announcement.OaAnnouncementReceiverM
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -195,7 +196,8 @@ public class OaAnnouncementServiceImpl implements OaAnnouncementService {
      * @return 公告
      */
     @SuppressWarnings("UnusedReturnValue")
-    private OaAnnouncementDO validateAnnouncementPublisher(Long id, Long userId) {
+    @VisibleForTesting
+    OaAnnouncementDO validateAnnouncementPublisher(Long id, Long userId) {
         OaAnnouncementDO announcement = validateAnnouncementExists(id);
         if (ObjUtil.notEqual(announcement.getCreator(), userId.toString())) {
             throw exception(ANNOUNCEMENT_ACCESS_DENIED);
@@ -210,7 +212,8 @@ public class OaAnnouncementServiceImpl implements OaAnnouncementService {
      * @param userId 用户编号
      * @return 公告接收关系
      */
-    private OaAnnouncementReceiverDO validateAnnouncementReceiver(Long announcementId, Long userId) {
+    @VisibleForTesting
+    OaAnnouncementReceiverDO validateAnnouncementReceiver(Long announcementId, Long userId) {
         OaAnnouncementReceiverDO receiver = announcementReceiverMapper.selectByAnnouncementIdAndReceiverUserId(announcementId, userId);
         if (receiver == null) {
             throw exception(ANNOUNCEMENT_RECEIVER_NOT_EXISTS);
@@ -224,7 +227,8 @@ public class OaAnnouncementServiceImpl implements OaAnnouncementService {
      * @param id 公告编号
      * @return 公告
      */
-    private OaAnnouncementDO validateAnnouncementExists(Long id) {
+    @VisibleForTesting
+    OaAnnouncementDO validateAnnouncementExists(Long id) {
         OaAnnouncementDO announcement = announcementMapper.selectById(id);
         if (announcement == null) {
             throw exception(ANNOUNCEMENT_NOT_EXISTS);

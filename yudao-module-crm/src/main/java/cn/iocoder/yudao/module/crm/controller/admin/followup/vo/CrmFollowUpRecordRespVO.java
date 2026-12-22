@@ -30,7 +30,7 @@ public class CrmFollowUpRecordRespVO {
     @DictFormat(CRM_FOLLOW_UP_TYPE)
     private Integer type;
 
-    @Schema(description = "跟进内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "跟进内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "电话沟通产品报价")
     private String content;
 
     @Schema(description = "下次联系时间", requiredMode = Schema.RequiredMode.REQUIRED)

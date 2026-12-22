@@ -21,7 +21,7 @@ public class MesCalHolidaySaveReqVO {
     @NotNull(message = "日期类型不能为空")
     private Integer type;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

@@ -24,10 +24,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.function.Consumer;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
@@ -63,8 +66,6 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
     private ProductSkuService productSkuService;
     @MockitoBean
     private MemberUserApi memberUserApi;
-
-    // ========== 管理后台添加虚拟评价 ==========
 
     @Test
     public void testCreateComment_success() {
@@ -123,10 +124,9 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> productCommentService.createComment(reqVO), SKU_NOT_EXISTS);
+        // 断言
         assertEquals(0L, productCommentMapper.selectCount());
     }
-
-    // ========== 会员评价订单项 ==========
 
     @Test
     public void testCreateCommentByMember_success() {
@@ -170,11 +170,10 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> productCommentService.createComment(reqDTO), COMMENT_ORDER_EXISTS);
+        // 断言
         assertEquals(1L, productCommentMapper.selectCount());
         verify(memberUserApi, never()).getUser(any());
     }
-
-    // ========== 查询评价 ==========
 
     @Test
     public void testGetComment_success() {
@@ -252,7 +251,8 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
         ProductCommentDO negativeComment = cloneIgnoreId(goodComment, o -> o.setScores(ProductCommentScoresEnum.ONE.getScores()));
         productCommentMapper.insert(negativeComment);
         // 测试 visible 不匹配
-        productCommentMapper.insert(cloneIgnoreId(mediocreComment, o -> o.setVisible(Boolean.FALSE)));
+        ProductCommentDO hiddenComment = cloneIgnoreId(mediocreComment, o -> o.setVisible(Boolean.FALSE));
+        productCommentMapper.insert(hiddenComment);
         // 测试 spuId 不匹配
         productCommentMapper.insert(cloneIgnoreId(mediocreComment, o -> o.setSpuId(2L)));
 
@@ -260,6 +260,9 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
         PageResult<ProductCommentDO> allResult = productCommentService.getCommentPage(
                 new AppCommentPageReqVO().setSpuId(1L), Boolean.TRUE);
         assertEquals(3, allResult.getTotal());
+        assertEquals(3, allResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(goodComment.getId(), mediocreComment.getId(), negativeComment.getId())),
+                convertSet(allResult.getList(), ProductCommentDO::getId));
         // 调用 + 断言：好评
         PageResult<ProductCommentDO> goodResult = productCommentService.getCommentPage(
                 new AppCommentPageReqVO().setSpuId(1L).setType(AppCommentPageReqVO.GOOD_COMMENT), Boolean.TRUE);
@@ -275,13 +278,15 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
                 new AppCommentPageReqVO().setSpuId(1L).setType(AppCommentPageReqVO.NEGATIVE_COMMENT), Boolean.TRUE);
         assertEquals(1, negativeResult.getTotal());
         assertPojoEquals(negativeComment, negativeResult.getList().get(0));
-        // 调用 + 断言：不过滤可见性时，包含隐藏的中评
+
+        // 调用，并断言：不过滤可见性时，包含隐藏的中评
         PageResult<ProductCommentDO> mediocreAllResult = productCommentService.getCommentPage(
                 new AppCommentPageReqVO().setSpuId(1L).setType(AppCommentPageReqVO.MEDIOCRE_COMMENT), null);
         assertEquals(2, mediocreAllResult.getTotal());
+        assertEquals(2, mediocreAllResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(mediocreComment.getId(), hiddenComment.getId())),
+                convertSet(mediocreAllResult.getList(), ProductCommentDO::getId));
     }
-
-    // ========== 更新评价 ==========
 
     @Test
     public void testUpdateCommentVisible_success() {
@@ -344,8 +349,6 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> productCommentService.replyComment(reqVO, randomLongId()), COMMENT_NOT_EXISTS);
     }
-
-    // ========== 随机对象 ==========
 
     private ProductSkuDO mockSku(Long skuId) {
         ProductSkuDO sku = randomPojo(ProductSkuDO.class, o -> o.setId(skuId)

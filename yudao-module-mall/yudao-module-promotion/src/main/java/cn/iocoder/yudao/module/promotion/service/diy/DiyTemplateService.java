@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePropertyUpdateRequestVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePropertyUpdateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyTemplateDO;
 
@@ -65,7 +65,7 @@ public interface DiyTemplateService {
      *
      * @param updateReqVO 更新信息
      */
-    void updateDiyTemplateProperty(DiyTemplatePropertyUpdateRequestVO updateReqVO);
+    void updateDiyTemplateProperty(DiyTemplatePropertyUpdateReqVO updateReqVO);
 
     /**
      * 查询使用中的装修模板

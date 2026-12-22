@@ -27,7 +27,11 @@ import org.flowable.engine.repository.ProcessDefinitionQuery;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.addIfNotNull;
@@ -48,10 +52,10 @@ import static java.util.Collections.emptyList;
 public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionService {
 
     @Resource
-    private RepositoryService repositoryService;
+    private BpmProcessDefinitionInfoMapper processDefinitionMapper;
 
     @Resource
-    private BpmProcessDefinitionInfoMapper processDefinitionMapper;
+    private RepositoryService repositoryService;
 
     @Resource
     private AdminUserApi adminUserApi;

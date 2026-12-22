@@ -15,10 +15,16 @@ import cn.iocoder.yudao.module.iot.enums.thingmodel.IotThingModelTypeEnum;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
@@ -84,7 +90,8 @@ public class IotOpcUaServerNodeServiceImpl implements IotOpcUaServerNodeService 
      * @param id 节点编号
      * @return 节点
      */
-    private IotOpcUaServerNodeDO validateOpcUaServerNodeExists(Long id) {
+    @VisibleForTesting
+    IotOpcUaServerNodeDO validateOpcUaServerNodeExists(Long id) {
         IotOpcUaServerNodeDO node = opcUaServerNodeMapper.selectById(id);
         if (node == null) {
             throw exception(OPC_UA_SERVER_NODE_NOT_EXISTS);
@@ -98,7 +105,8 @@ public class IotOpcUaServerNodeServiceImpl implements IotOpcUaServerNodeService 
      * @param reqVO     保存信息
      * @param excludeId 唯一性校验时排除的节点编号，新增时为空
      */
-    private void validateOpcUaServerNode(IotOpcUaServerNodeSaveReqVO reqVO, Long excludeId) {
+    @VisibleForTesting
+    void validateOpcUaServerNode(IotOpcUaServerNodeSaveReqVO reqVO, Long excludeId) {
         // 1. 校验配置、设备存在（都在当前租户下）
         opcUaServerConfigService.validateOpcUaServerConfigExists(reqVO.getConfigId());
         IotDeviceDO device = deviceService.validateDeviceExists(reqVO.getDeviceId());

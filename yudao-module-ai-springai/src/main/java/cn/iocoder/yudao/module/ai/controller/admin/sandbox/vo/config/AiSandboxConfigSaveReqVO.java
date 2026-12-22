@@ -8,7 +8,16 @@ import cn.iocoder.yudao.module.ai.enums.sandbox.AiSandboxSshAuthTypeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.ToString;
 
@@ -135,12 +144,13 @@ public class AiSandboxConfigSaveReqVO {
         @InEnum(AiSandboxSshAuthTypeEnum.class)
         private String authType;
 
-        @Schema(description = "登录密码：认证方式为密码时必填")
+        @Schema(description = "登录密码：认证方式为密码时必填", example = "example-password")
         @Size(max = 256, message = "登录密码长度不能超过 256 个字符")
         @ToString.Exclude
         private String password;
 
-        @Schema(description = "私钥全文（OpenSSH 或 PEM 格式）：认证方式为私钥时必填")
+        @Schema(description = "私钥全文（OpenSSH 或 PEM 格式）：认证方式为私钥时必填",
+                example = "-----BEGIN OPENSSH PRIVATE KEY-----\n（示例私钥，非真实密钥）\n-----END OPENSSH PRIVATE KEY-----")
         @Size(max = 16384, message = "私钥长度不能超过 16384 个字符")
         @ToString.Exclude
         private String privateKey;

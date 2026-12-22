@@ -37,6 +37,7 @@ import java.util.Map;
  * @see <a href="https://kling.ai/document-api/api/video/2-6/text-to-video">Kling 2.6 文生视频</a>
  * @see <a href="https://kling.ai/document-api/api/video/2-6/image-to-video">Kling 2.6 图生视频</a>
  * @see <a href="https://kling.ai/document-api/api/get-started/error-codes">错误码</a>
+ *
  * @author 芋道源码
  */
 @Slf4j
@@ -391,7 +392,7 @@ public class KlingVideoApi {
         String message = StrUtil.blankToDefault(AiVideoUtils.text(root, "message"), "返回格式不正确");
         String requestId = AiVideoUtils.text(root, "request_id");
         boolean unknown = submit && (result.getStatus() >= 500 || code == null);
-        log.warn("[Kling][{}失败，HTTP {}，code {}，requestId {}]", submit ? "提交" : "查询", result.getStatus(), code, requestId);
+        log.warn("[checkResult][操作({}) 失败，HTTP({}) code({}) requestId({})]", submit ? "提交" : "查询", result.getStatus(), code, requestId);
         throw new AiVideoException(
                 StrUtil.format("可灵视频任务{}失败（HTTP {}，code={}）：{}{}", submit ? "提交" : "查询", result.getStatus(),
                         code != null ? code : "-", AiVideoUtils.sanitize(message, credentials.secrets()),

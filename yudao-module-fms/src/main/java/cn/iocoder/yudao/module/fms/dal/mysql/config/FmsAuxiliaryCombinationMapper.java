@@ -18,8 +18,7 @@ import java.util.List;
 public interface FmsAuxiliaryCombinationMapper extends BaseMapperX<FmsAuxiliaryCombinationDO> {
 
     default List<FmsAuxiliaryCombinationDO> selectListByAccountSetId(Long accountSetId) {
-        return selectList(new LambdaQueryWrapperX<FmsAuxiliaryCombinationDO>()
-                .eq(FmsAuxiliaryCombinationDO::getAccountSetId, accountSetId));
+        return selectList(FmsAuxiliaryCombinationDO::getAccountSetId, accountSetId);
     }
 
     default Long selectCountByAccountSetIdAndSubjectIds(

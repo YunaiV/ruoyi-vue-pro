@@ -36,7 +36,7 @@ public class BpmOALeaveDO extends BaseDO {
     /**
      * 申请人的用户编号
      *
-     * 关联 AdminUserDO 的 id 属性
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
     /**

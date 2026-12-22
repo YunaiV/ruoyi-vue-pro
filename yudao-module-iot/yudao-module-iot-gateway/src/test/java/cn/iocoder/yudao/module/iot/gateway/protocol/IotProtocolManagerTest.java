@@ -75,7 +75,6 @@ public class IotProtocolManagerTest {
         long before = System.currentTimeMillis();
         protocolManager.start();
         long after = System.currentTimeMillis();
-
         // 断言：启动后立即上报一次，一次批量包含全部运行中的非 EMQX 协议实例
         Map<String, Long> startTimes = awaitFirstWriteAlive().getStartTimes();
         assertEquals(new HashSet<>(Arrays.asList("server-mqtt", "server-tcp")), startTimes.keySet());
@@ -238,7 +237,7 @@ public class IotProtocolManagerTest {
         IllegalStateException stopException = new IllegalStateException("停止失败");
         doThrow(stopException).when(tcpProtocol).stop();
 
-        // 调用
+        // 调用，并断言异常
         LinkageError error = assertThrows(LinkageError.class, () -> protocolManager.start());
         // 断言：原样抛出原 Error，不因自抑制丢失；其它清理失败附加在上面
         assertSame(startError, error);
@@ -253,8 +252,6 @@ public class IotProtocolManagerTest {
         protocolManager.writeAlive();
         verify(deviceApi, never()).keepAliveGatewayServers(any());
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 等待启动后立即执行的那一轮上报，并清空调用记录；下一轮在 20 秒后，不会干扰后续断言

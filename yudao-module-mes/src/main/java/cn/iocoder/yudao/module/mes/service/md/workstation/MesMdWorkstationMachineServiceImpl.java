@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.md.workstation.MesMdWorkstatio
 import cn.iocoder.yudao.module.mes.dal.mysql.md.workstation.MesMdWorkstationMachineMapper;
 import cn.iocoder.yudao.module.mes.service.dv.machinery.MesDvMachineryService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -48,7 +49,8 @@ public class MesMdWorkstationMachineServiceImpl implements MesMdWorkstationMachi
     /**
      * 校验设备资源的保存数据：设备存在，且还没有分配给任何工作站（一台设备只能分配到一个工作站）
      */
-    private void validateWorkstationMachineSaveData(MesMdWorkstationMachineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateWorkstationMachineSaveData(MesMdWorkstationMachineSaveReqVO reqVO) {
         // 校验设备是否存在
         machineryService.validateMachineryExists(reqVO.getMachineryId());
         // 校验该设备是否已分配到其他工作站（一台设备只能分配到一个工作站）

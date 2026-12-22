@@ -40,8 +40,23 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.vector.AiVectorStore;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
-import java.util.concurrent.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -97,7 +112,6 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeDocumentService knowledgeDocumentService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
@@ -105,6 +119,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
     private AiModelService modelService;
     @Resource
     private AiKnowledgeDocumentImageService knowledgeDocumentImageService;
+
     @Resource
     private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
 
@@ -178,7 +193,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
             }
             // 两路都失败则报错；单路失败返回另一路，并标记降级
             if (vectorError != null && keywordError != null) {
-                log.warn("[searchKnowledgeChunk][知识库({}) 混合检索两路均失败，向量：{}，全文：{}]", knowledge.getId(),
+                log.warn("[searchKnowledgeChunk][知识库({}) 混合检索两路均失败，向量检索原因({}) 全文检索原因({})]", knowledge.getId(),
                         vectorError.getMessage(), keywordError.getMessage());
                 throw exception(KNOWLEDGE_SEARCH_FAIL, "向量检索与全文检索均失败（向量：" + getErrorMessage(vectorError)
                         + "；全文：" + getErrorMessage(keywordError) + "）");
@@ -275,8 +290,8 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
 
         // 5.2 累加召回次数：只统计命中分段，邻近扩展内容不计
         if (!items.isEmpty()) {
-            knowledgeChunkService.updateKnowledgeChunkRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getChunkId));
-            knowledgeDocumentService.updateKnowledgeDocumentRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getDocumentId));
+            knowledgeChunkService.updateKnowledgeChunkListRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getChunkId));
+            knowledgeDocumentService.updateKnowledgeDocumentListRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getDocumentId));
         }
         costMs.put("total", System.currentTimeMillis() - totalStart);
         return respVO;
@@ -546,7 +561,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         } catch (AiRerankException ex) { // 重排模型调用失败：模型层已记录日志，消息已脱敏
             return degradedRerank(ids, topN, ex.getMessage());
         } catch (Exception ex) { // 模型不存在、已禁用等
-            log.warn("[rerank][modelId({}) 重排失败: {}]", rerankModelId, ex.getMessage());
+            log.warn("[rerank][modelId({}) 重排失败({})]", rerankModelId, ex.getMessage());
             boolean notRerankModel = ex instanceof ServiceException
                     && ObjUtil.equals(((ServiceException) ex).getCode(), MODEL_USE_TYPE_ERROR.getCode());
             return degradedRerank(ids, topN, notRerankModel ? "所选模型不是重排序模型" : "重排失败");

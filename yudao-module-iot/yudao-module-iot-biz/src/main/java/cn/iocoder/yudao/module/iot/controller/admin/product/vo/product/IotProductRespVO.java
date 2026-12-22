@@ -23,11 +23,11 @@ public class IotProductRespVO {
     @ExcelProperty("产品名称")
     private String name;
 
-    @Schema(description = "产品标识", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "产品标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "12345abc")
     @ExcelProperty("产品标识")
     private String productKey;
 
-    @Schema(description = "产品密钥", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "产品密钥", requiredMode = Schema.RequiredMode.REQUIRED, example = "1a2b3c4d5e6f7890abcdef1234567890")
     private String productSecret;
 
     @Schema(description = "是否开启动态注册", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
@@ -77,7 +77,7 @@ public class IotProductRespVO {
     @DictFormat(DictTypeConstants.SERIALIZE_TYPE)
     private String serializeType;
 
-    @Schema(description = "数据解析脚本（JS ES5）")
+    @Schema(description = "数据解析脚本（JS ES5）", example = "function decode(ctx) { return {method: 'thing.property.post', params: {sum: ctx.bytes[0] + ctx.bytes[1] + ctx.bytes[2], hex: ctx.hex}}; }")
     private String scriptContent;
 
     @Schema(description = "是否启用数据解析脚本", example = "false")

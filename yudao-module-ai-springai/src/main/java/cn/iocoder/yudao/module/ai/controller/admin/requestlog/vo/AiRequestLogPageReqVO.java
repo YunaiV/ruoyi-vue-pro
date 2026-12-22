@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai.controller.admin.requestlog.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -33,6 +34,7 @@ public class AiRequestLogPageReqVO extends PageParam {
     private Long sessionId;
 
     @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "ALIBABA")
+    @InEnum(value = AiPlatformEnum.class, message = "平台必须是 {value}")
     private String platform;
 
     @Schema(description = "模型编号", example = "2048")

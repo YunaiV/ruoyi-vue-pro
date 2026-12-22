@@ -21,7 +21,7 @@ public class OaVehicleReturnPageReqVO extends PageParam {
     @Schema(description = "用车申请编号", example = "1024")
     private Long applyId;
 
-    @Schema(description = "审批状态", example = "-1")
+    @Schema(description = "审批状态，参见 BpmProcessInstanceStatusEnum 枚举", example = "-1")
     @InEnum(value = BpmProcessInstanceStatusEnum.class, message = "审批状态必须是 {value}")
     private Integer status;
 

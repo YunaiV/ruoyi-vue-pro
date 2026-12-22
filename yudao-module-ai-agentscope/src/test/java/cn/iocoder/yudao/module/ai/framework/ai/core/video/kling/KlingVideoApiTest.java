@@ -38,8 +38,6 @@ public class KlingVideoApiTest {
                 .setResolution("720p").setAspectRatio("16:9").setDuration(5);
     }
 
-    // ========== 鉴权 ==========
-
     @Test
     public void testJwt() {
         Clock clock = Clock.fixed(Instant.ofEpochSecond(1763020800L), ZoneOffset.UTC);
@@ -59,8 +57,6 @@ public class KlingVideoApiTest {
         assertEquals("Bearer " + API_KEY, KlingCredentials.ofApiKey(API_KEY).getAuthorization());
         assertThatThrownBy(() -> KlingCredentials.ofAccessKey("ak", " ")).isInstanceOf(IllegalArgumentException.class);
     }
-
-    // ========== 新版参数 ==========
 
     @Test
     public void testBuildRequestBody_t2v() {
@@ -116,8 +112,6 @@ public class KlingVideoApiTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    // ========== 旧版参数 ==========
-
     @Test
     public void testBuildLegacyRequestBody() {
         Object[] built = KlingVideoApi.buildLegacyRequestBody(new KlingVideoRequest().setModel("kling-v2-1").setPrompt("一只猫")
@@ -139,8 +133,6 @@ public class KlingVideoApiTest {
         assertThatThrownBy(() -> KlingVideoApi.buildLegacyRequestBody(new KlingVideoRequest().setModel("kling-v2-1")
                 .setPrompt("x").setCfgScale(2.0))).isInstanceOf(IllegalArgumentException.class);
     }
-
-    // ========== 提交 ==========
 
     @Test
     public void testCreateTask() throws Exception {
@@ -255,8 +247,6 @@ public class KlingVideoApiTest {
             Thread.sleep(20);
         }
     }
-
-    // ========== 查询 ==========
 
     @Test
     public void testGetTask_new() throws Exception {

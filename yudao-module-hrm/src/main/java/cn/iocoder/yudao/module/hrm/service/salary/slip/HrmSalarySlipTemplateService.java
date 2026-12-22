@@ -37,10 +37,10 @@ public interface HrmSalarySlipTemplateService {
     void deleteSalarySlipTemplate(Long id);
 
     /**
-     * 获得工资条模板详情
+     * 查询工资条模板
      *
      * @param id 工资条模板编号
-     * @return 工资条模板详情
+     * @return 工资条模板
      */
     HrmSalarySlipTemplateDO getSalarySlipTemplate(Long id);
 

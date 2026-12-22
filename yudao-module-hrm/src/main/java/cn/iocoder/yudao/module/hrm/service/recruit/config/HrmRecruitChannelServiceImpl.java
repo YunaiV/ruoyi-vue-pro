@@ -45,6 +45,7 @@ public class HrmRecruitChannelServiceImpl implements HrmRecruitChannelService {
 
     @Resource
     private HrmRecruitChannelMapper recruitChannelMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
     @Resource

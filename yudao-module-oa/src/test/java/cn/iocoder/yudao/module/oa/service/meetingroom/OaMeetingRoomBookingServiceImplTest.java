@@ -1,11 +1,14 @@
 package cn.iocoder.yudao.module.oa.service.meetingroom;
 
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
-import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.*;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingScheduleReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.OaMeetingRoomBookingDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.meetingroom.OaMeetingRoomDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.meetingroom.OaMeetingRoomBookingMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
@@ -23,6 +26,7 @@ import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -41,8 +45,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({OaMeetingRoomBookingServiceImpl.class, OaMeetingRoomBookingStatusListener.class})
-public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
+@Import({OaMeetingRoomBookingServiceImpl.class, OaMeetingRoomBookingStatusListener.class, OaNoRedisDAO.class})
+public class OaMeetingRoomBookingServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ApplicationEventPublisher eventPublisher;
@@ -53,12 +57,13 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
     @Resource
     private OaMeetingRoomBookingMapper meetingRoomBookingMapper;
 
+    @MockitoSpyBean
+    private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private OaMeetingRoomService meetingRoomService;
     @MockitoBean
     private AdminUserApi adminUserApi;
-    @MockitoBean
-    private OaNoRedisDAO noRedisDAO;
     @MockitoBean
     private BpmProcessInstanceApi processInstanceApi;
     @MockitoBean
@@ -76,6 +81,7 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> meetingRoomBookingService.startMeetingRoomBooking(booking.getId(), 1L),
                 MEETING_ROOM_NOT_AVAILABLE);
+        // 断言
         assertEquals(0, meetingRoomBookingMapper.selectById(booking.getId()).getUseStatus());
     }
 
@@ -94,6 +100,29 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateMeetingRoomBooking() {
+        // 准备参数
+        OaMeetingRoomBookingSaveReqVO reqVO = BeanUtils.toBean(randomMeetingRoomBookingDO(), OaMeetingRoomBookingSaveReqVO.class)
+                .setId(null);
+        // mock 方法
+        when(adminUserApi.validateUser(1L)).thenReturn(
+                new AdminUserRespDTO().setId(1L).setDeptId(10L));
+
+        // 调用
+        Long id = meetingRoomBookingService.createMeetingRoomBooking(reqVO, 1L);
+        // 断言
+        OaMeetingRoomBookingDO booking = meetingRoomBookingMapper.selectById(id);
+        assertTrue(booking.getNo().matches("HY\\d{14}"), booking.getNo());
+        assertEquals(reqVO.getTitle(), booking.getTitle());
+        assertEquals(10L, booking.getDeptId());
+        assertEquals(-1, booking.getStatus());
+        assertEquals(0, booking.getUseStatus());
+        assertFalse(booking.getReminded());
+        verify(noRedisDAO).generate(OaNoRedisDAO.MEETING_ROOM_BOOKING_NO_PREFIX);
+        verifyNoMoreInteractions(noRedisDAO);
+    }
+
+    @Test
     public void testCreateMeetingRoomBooking_noDuplicate() {
         // mock 数据
         OaMeetingRoomBookingDO booking = randomMeetingRoomBookingDO().setNo("HY20260916000001");
@@ -103,17 +132,17 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(adminUserApi.validateUser(1L)).thenReturn(
                 new AdminUserRespDTO().setId(1L).setDeptId(10L));
-        when(noRedisDAO.generate(OaNoRedisDAO.MEETING_ROOM_BOOKING_NO_PREFIX)).thenReturn(booking.getNo());
+        doReturn(booking.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.MEETING_ROOM_BOOKING_NO_PREFIX);
 
         // 调用，并断言异常
         assertServiceException(() -> meetingRoomBookingService.createMeetingRoomBooking(reqVO, 1L),
                 MEETING_ROOM_BOOKING_NO_DUPLICATE);
+        // 断言
         assertEquals(1L, meetingRoomBookingMapper.selectCount());
     }
 
     @Test
     public void testGetMeetingRoomBooking_notExists() {
-
         // 调用，并断言
         assertNull(meetingRoomBookingService.getMeetingRoomBooking(-1L));
     }
@@ -129,7 +158,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String processInstanceId = meetingRoomBookingService.submitMeetingRoomBooking(booking.getId(), 1L);
-
         // 断言
         OaMeetingRoomBookingDO actual = meetingRoomBookingMapper.selectById(booking.getId());
         assertNull(processInstanceId);
@@ -151,7 +179,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         String processInstanceId = meetingRoomBookingService.submitMeetingRoomBooking(booking.getId(), 1L);
-
         // 断言
         assertEquals("process-1", processInstanceId);
         OaMeetingRoomBookingDO actual = meetingRoomBookingMapper.selectById(booking.getId());
@@ -174,6 +201,7 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> meetingRoomBookingService.submitMeetingRoomBooking(booking.getId(), 1L),
                 MEETING_ROOM_BOOKING_TIME_CONFLICT);
+        // 断言
         assertEquals(-1, meetingRoomBookingMapper.selectById(booking.getId()).getStatus());
         verifyNoInteractions(processInstanceApi);
     }
@@ -191,7 +219,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         meetingRoomBookingService.submitMeetingRoomBooking(booking.getId(), 1L);
-
         // 断言
         assertEquals(2, meetingRoomBookingMapper.selectById(booking.getId()).getStatus());
     }
@@ -233,8 +260,9 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
                 .setNeedApproval(true));
         when(processInstanceApi.createProcessInstance(eq(1L), any())).thenThrow(new IllegalStateException("流程未部署"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> meetingRoomBookingService.submitMeetingRoomBooking(booking.getId(), 1L));
+        // 断言
         assertEquals(-1, meetingRoomBookingMapper.selectById(booking.getId()).getStatus());
     }
 
@@ -246,7 +274,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         meetingRoomBookingService.cancelMeetingRoomBooking(booking.getId(), 1L);
-
         // 断言
         OaMeetingRoomBookingDO actual = meetingRoomBookingMapper.selectById(booking.getId());
         assertEquals(2, actual.getStatus());
@@ -264,7 +291,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         meetingRoomBookingService.updateMeetingRoomBookingStatus(booking.getId(), 3);
-
         // 断言
         assertEquals(3, meetingRoomBookingMapper.selectById(booking.getId()).getUseStatus());
         assertFalse(meetingRoomBookingService.hasActiveMeetingRoomBooking(booking.getRoomId()));
@@ -280,7 +306,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         // 调用
         meetingRoomBookingService.updateMeetingRoomBookingStatus(booking.getId(), 2);
         meetingRoomBookingService.updateMeetingRoomBookingStatus(booking.getId(), 3);
-
         // 断言
         OaMeetingRoomBookingDO actual = meetingRoomBookingMapper.selectById(booking.getId());
         assertEquals(2, actual.getStatus());
@@ -305,7 +330,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         meetingRoomBookingService.submitMeetingRoomBooking(booking.getId(), 1L);
-
         // 断言
         OaMeetingRoomBookingDO actual = meetingRoomBookingMapper.selectById(booking.getId());
         assertEquals(2, actual.getStatus());
@@ -500,7 +524,7 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         when(notifyMessageSendApi.sendSingleMessageToAdmin(any()))
                 .thenThrow(new IllegalStateException("站内信发送失败")).thenReturn(10L);
 
-        // 调用
+        // 调用，并断言
         try (MockedStatic<LocalDateTime> timeMock = mockStatic(LocalDateTime.class, CALLS_REAL_METHODS)) {
             timeMock.when(LocalDateTime::now).thenReturn(remindTime);
         // 断言
@@ -525,9 +549,10 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         when(notifyMessageSendApi.sendSingleMessageToAdmin(any()))
                 .thenReturn(10L).thenThrow(new IllegalStateException("发送失败")).thenReturn(11L);
 
-        // 调用，并断言：回滚提醒标记，重试完整会议
+        // 调用，并断言异常：回滚提醒标记，重试完整会议
         assertThrows(IllegalStateException.class,
                 () -> meetingRoomBookingService.sendMeetingRoomBookingReminder(booking.getId(), remindTime));
+        // 断言
         assertFalse(meetingRoomBookingMapper.selectById(booking.getId()).getReminded());
         assertTrue(meetingRoomBookingService.sendMeetingRoomBookingReminder(booking.getId(), remindTime));
         verify(notifyMessageSendApi, times(4)).sendSingleMessageToAdmin(any());
@@ -602,8 +627,6 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, result.getStatus());
         assertEquals(3, result.getUseStatus());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造测试数据，固定业务字段的合法取值。

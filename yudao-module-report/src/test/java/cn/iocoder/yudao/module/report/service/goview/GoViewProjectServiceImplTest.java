@@ -62,7 +62,7 @@ public class GoViewProjectServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         goViewProjectService.updateProject(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         GoViewProjectDO goViewProject = goViewProjectMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, goViewProject);
     }
@@ -72,7 +72,7 @@ public class GoViewProjectServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         GoViewProjectUpdateReqVO reqVO = randomPojo(GoViewProjectUpdateReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> goViewProjectService.updateProject(reqVO), GO_VIEW_PROJECT_NOT_EXISTS);
     }
 
@@ -86,7 +86,7 @@ public class GoViewProjectServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         goViewProjectService.deleteProject(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(goViewProjectMapper.selectById(id));
     }
 
@@ -95,7 +95,7 @@ public class GoViewProjectServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> goViewProjectService.deleteProject(id), GO_VIEW_PROJECT_NOT_EXISTS);
     }
 

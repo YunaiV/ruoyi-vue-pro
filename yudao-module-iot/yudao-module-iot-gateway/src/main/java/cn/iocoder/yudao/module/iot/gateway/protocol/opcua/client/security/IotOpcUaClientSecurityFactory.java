@@ -140,7 +140,7 @@ public class IotOpcUaClientSecurityFactory {
             this.trustListManager = FileBasedTrustListManager.createAndInitialize(pkiDir);
             this.certificateValidator = new DefaultClientCertificateValidator(trustListManager,
                     FileBasedCertificateQuarantine.create(pkiDir.resolve("rejected")));
-            log.info("[initialize][OPC UA 客户端证书已加载，PKI 目录: {}，应用 URI: {}]", pkiDir, applicationUri);
+            log.info("[initialize][OPC UA 客户端证书已加载，PKI 目录({})，应用 URI({})]", pkiDir, applicationUri);
         } catch (Exception e) {
             close();
             throw exception(OPC_UA_SECURITY_INIT_FAILED, e.getMessage());
@@ -217,7 +217,7 @@ public class IotOpcUaClientSecurityFactory {
         this.certificate = cert;
         this.certificateChain = new X509Certificate[]{cert};
         this.applicationUri = uri;
-        log.info("[loadOrCreateKeyStore][已生成 OPC UA 客户端证书: {}]", file);
+        log.info("[loadOrCreateKeyStore][已生成 OPC UA 客户端证书({})]", file);
     }
 
     /**
@@ -241,11 +241,11 @@ public class IotOpcUaClientSecurityFactory {
             }
             Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(file);
             if (!OWNER_ONLY_PERMISSIONS.containsAll(permissions)) {
-                log.warn("[warnIfPermissive][OPC UA 客户端 keystore {} 的权限为 {}，包含客户端私钥，建议改为 600]",
+                log.warn("[warnIfPermissive][OPC UA 客户端 keystore({}) 的权限({})，包含客户端私钥，建议改为 600]",
                         file, PosixFilePermissions.toString(permissions));
             }
         } catch (IOException e) {
-            log.debug("[warnIfPermissive][读取 keystore 权限失败: {}]", file, e);
+            log.debug("[warnIfPermissive][读取 keystore({}) 权限失败]", file, e);
         }
     }
 
@@ -536,7 +536,7 @@ public class IotOpcUaClientSecurityFactory {
         }
         try {
             URI uri = new URI(endpointUrl);
-            if (!"opc.tcp".equalsIgnoreCase(uri.getScheme()) || StrUtil.isEmpty(uri.getHost())
+            if (!StrUtil.equalsIgnoreCase("opc.tcp", uri.getScheme()) || StrUtil.isEmpty(uri.getHost())
                     || uri.getUserInfo() != null || uri.getPort() == 0 || uri.getPort() > 65535
                     || uri.getRawQuery() != null || uri.getRawFragment() != null) {
                 return null;

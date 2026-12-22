@@ -61,8 +61,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private FileApi fileApi;
 
-    // ========== recognizeAsr ==========
-
     @Test
     public void testRecognizeAsr_success() {
         // mock 方法：按预签名地址下载，识别出文字
@@ -145,7 +143,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRecognizeAsr_typeError() {
-        // mock 数据：语音生成模型
+        // mock 方法：语音生成模型
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(
                 buildModel(AiPlatformEnum.DEEPSEEK, "deepseek-tts").setType(AiModelTypeEnum.VOICE.getType()));
 
@@ -158,7 +156,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRecognizeAsr_platformMismatch() {
-        // mock 数据：模型是百度，密钥是阿里云
+        // mock 方法：模型是百度，密钥是阿里云
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(buildModel(AiPlatformEnum.BAIDU, "1537"));
         when(modelProviderService.validateModelProvider(eq(KEY_ID))).thenReturn(buildProvider(AiPlatformEnum.ALIBABA));
 
@@ -172,7 +170,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRecognizeAsr_notSupported() {
-        // mock 数据：平台不支持语音识别
+        // mock 方法：平台不支持语音识别
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(buildModel(AiPlatformEnum.MINIMAX, "speech-asr"));
         AiModelProviderDO provider = buildProvider(AiPlatformEnum.MINIMAX);
         when(modelProviderService.validateModelProvider(eq(KEY_ID))).thenReturn(provider);
@@ -185,8 +183,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verifyNoInteractions(fileApi, asrMapper);
     }
-
-    // ========== getAsrMyPage、getAsrMy ==========
 
     @Test
     public void testGetAsrMyPage() {
@@ -227,8 +223,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> asrService.getAsrMy(ASR_ID, USER_ID), ASR_NOT_EXISTS);
     }
 
-    // ========== deleteAsrMy ==========
-
     @Test
     public void testDeleteAsrMy_success() {
         // mock 数据
@@ -250,8 +244,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(asrMapper, never()).deleteById(ASR_ID);
     }
-
-    // ========== 语音识别管理 ==========
 
     @Test
     public void testGetAsrPage() {
@@ -295,8 +287,6 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(asrMapper, never()).deleteById(ASR_ID);
     }
-
-    // ========== 工具方法 ==========
 
     /**
      * 调用识别：文件服务返回预签名地址，按预签名地址下载出音频

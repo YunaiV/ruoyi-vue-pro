@@ -22,6 +22,7 @@ import java.util.Objects;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.CUSTOMER_LIMIT_CONFIG_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -86,6 +87,26 @@ public class CrmCustomerLimitConfigServiceImplTest extends BaseMockitoUnitTest {
         // 断言：未更新
         verify(customerLimitConfigMapper, never()).updateById(any(CrmCustomerLimitConfigDO.class));
         verifyNoInteractions(deptApi, adminUserApi);
+    }
+
+    @Test
+    public void testGetCustomerLimitConfig_success() {
+        // mock 方法（客户限制配置）
+        CrmCustomerLimitConfigDO limitConfig = new CrmCustomerLimitConfigDO().setId(1L);
+        when(customerLimitConfigMapper.selectById(1L)).thenReturn(limitConfig);
+
+        // 调用
+        CrmCustomerLimitConfigDO result = customerLimitConfigService.getCustomerLimitConfig(1L);
+        // 断言
+        assertSame(limitConfig, result);
+    }
+
+    @Test
+    public void testGetCustomerLimitConfig_notExists() {
+        // 调用
+        CrmCustomerLimitConfigDO result = customerLimitConfigService.getCustomerLimitConfig(1L);
+        // 断言
+        assertNull(result);
     }
 
     @Test

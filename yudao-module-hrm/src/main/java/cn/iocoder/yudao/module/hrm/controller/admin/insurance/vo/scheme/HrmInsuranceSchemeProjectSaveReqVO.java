@@ -20,7 +20,7 @@ public class HrmInsuranceSchemeProjectSaveReqVO {
     @Schema(description = "社保方案项目编号", example = "1024")
     private Long id;
 
-    @Schema(description = "项目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "项目类型，参见 HrmInsuranceProjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "项目类型不能为空")
     @InEnum(value = HrmInsuranceProjectTypeEnum.class, message = "项目类型必须是 {value}")
     private Integer type;

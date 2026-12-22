@@ -38,8 +38,8 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateRecruitPostTypeExists_null() {
-        // 调用，无需断言
-        recruitPostTypeService.validateRecruitPostTypeExists(null);
+        // 调用，并断言：编号为空时跳过校验
+        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExists(null));
     }
 
     @Test
@@ -48,8 +48,8 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
         HrmRecruitPostTypeDO dbPostType = randomRecruitPostTypeDO();
         recruitPostTypeMapper.insert(dbPostType);
 
-        // 调用，无需断言
-        recruitPostTypeService.validateRecruitPostTypeExists(dbPostType.getId());
+        // 调用，并断言
+        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExists(dbPostType.getId()));
     }
 
     @Test
@@ -78,14 +78,13 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeList(
                 CommonStatusEnum.ENABLE.getStatus());
-
         // 断言
         assertEquals(asList(firstPostType.getId(), secondPostType.getId()),
                 convertList(postTypes, HrmRecruitPostTypeDO::getId));
     }
 
     @Test
-    public void testGetRecruitPostTypeListByIds() {
+    public void testGetRecruitPostTypeList_ids() {
         // mock 数据
         HrmRecruitPostTypeDO firstPostType = randomRecruitPostTypeDO();
         recruitPostTypeMapper.insert(firstPostType);
@@ -97,23 +96,19 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
         List<Long> ids = asList(firstPostType.getId(), secondPostType.getId());
 
         // 调用
-        List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeListByIds(ids);
-
+        List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeList(ids);
         // 断言
         assertEquals(2, postTypes.size());
         assertEquals(new HashSet<>(ids), convertSet(postTypes, HrmRecruitPostTypeDO::getId));
     }
 
     @Test
-    public void testGetRecruitPostTypeListByIds_empty() {
+    public void testGetRecruitPostTypeList_emptyIds() {
         // 调用
-        List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeListByIds(emptyList());
-
+        List<HrmRecruitPostTypeDO> postTypes = recruitPostTypeService.getRecruitPostTypeList(emptyList());
         // 断言
         assertTrue(postTypes.isEmpty());
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static HrmRecruitPostTypeDO randomRecruitPostTypeDO(

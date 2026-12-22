@@ -15,6 +15,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 员工月度社保记录 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmInsuranceMonthEmployeeRecordMapper extends BaseMapperX<HrmInsuranceMonthEmployeeRecordDO> {
 

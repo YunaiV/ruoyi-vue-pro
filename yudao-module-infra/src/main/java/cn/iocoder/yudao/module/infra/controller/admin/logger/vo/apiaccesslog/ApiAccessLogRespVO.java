@@ -44,11 +44,11 @@ public class ApiAccessLogRespVO {
     @ExcelProperty("请求地址")
     private String requestUrl;
 
-    @Schema(description = "请求参数")
+    @Schema(description = "请求参数", example = "{\"query\":{\"id\":\"1024\"},\"body\":null}")
     @ExcelProperty("请求参数")
     private String requestParams;
 
-    @Schema(description = "响应结果")
+    @Schema(description = "响应结果", example = "{\"code\":0,\"data\":true,\"msg\":\"\"}")
     @ExcelProperty("响应结果")
     private String responseBody;
 

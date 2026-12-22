@@ -14,6 +14,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 薪资组 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalaryGroupMapper extends BaseMapperX<HrmSalaryGroupDO> {
 

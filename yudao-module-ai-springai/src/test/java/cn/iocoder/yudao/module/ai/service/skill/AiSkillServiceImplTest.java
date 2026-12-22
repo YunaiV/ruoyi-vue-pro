@@ -93,8 +93,6 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         when(transactionTemplate.execute(any())).thenAnswer(invocation -> ((TransactionCallback<Object>) invocation.getArgument(0)).doInTransaction(null));
     }
 
-    // ========== 我的 ==========
-
     @Test
     public void testCreateSkillMy_success() {
         // 准备参数
@@ -258,6 +256,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常：无法确定覆盖哪一个
         ServiceException ex = assertThrows(ServiceException.class, () -> skillService.importSkillZipMy(zip, USER_ID, true, true));
+        // 断言
         assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
         assertTrue(ex.getMessage().contains("无法确定覆盖哪一个"), ex.getMessage());
         verify(skillFileService, never()).deleteSkillFileListBySkillId(any());
@@ -320,6 +319,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
 
         // mock 数据：我也有了同名技能
         insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
+
         // 调用，并断言
         assertTrue(skillService.previewSkillZipImportMy(zip, USER_ID).getExists());
     }
@@ -425,10 +425,11 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         AiSkillSaveReqVO reqVO = buildSaveReqVO("admin-skill", "其它简介");
         reqVO.setId(adminSkill.getId());
 
-        // 断言：他人不可修改、不可读取，个人精简列表只含公开技能
+        // 调用，并断言异常：他人不可修改、不可读取，个人精简列表只含公开技能
         assertServiceException(() -> skillService.updateSkillMy(reqVO, OTHER_USER_ID), SKILL_NOT_OWNER);
         assertServiceException(() -> skillService.validateSkillReadable(adminSkill.getId(), OTHER_USER_ID, false),
                 SKILL_NOT_EXISTS);
+        // 断言
         assertEquals(singletonList(otherPublic.getId()),
                 skillService.getUsableSkillList(OTHER_USER_ID).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         // 断言：控制台精简列表、控制台 Agent 保存只认公开技能
@@ -484,11 +485,10 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：他人私有、公开但停用，按不存在处理
         assertServiceException(() -> skillService.validateSkillReadable(otherPrivate.getId(), USER_ID, false), SKILL_NOT_EXISTS);
         assertServiceException(() -> skillService.validateSkillReadable(otherPublicDisable.getId(), USER_ID, false), SKILL_NOT_EXISTS);
+
         // 调用：拥有审核权限的管理员可读全部
         assertNotNull(skillService.validateSkillReadable(otherPrivate.getId(), 99L, true));
     }
-
-    // ========== 公开与下架 ==========
 
     @Test
     public void testUpdateSkillPublicStatus() {
@@ -497,9 +497,12 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
 
         // 调用：公开
         skillService.updateSkillPublicStatus(skill.getId(), true);
+        // 断言
         assertTrue(skillMapper.selectById(skill.getId()).getPublicStatus());
+
         // 调用：下架
         skillService.updateSkillPublicStatus(skill.getId(), false);
+        // 断言
         assertFalse(skillMapper.selectById(skill.getId()).getPublicStatus());
     }
 
@@ -515,8 +518,6 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：不存在
         assertServiceException(() -> skillService.updateSkillPublicStatus(9999L, true), SKILL_NOT_EXISTS);
     }
-
-    // ========== Agent 绑定 ==========
 
     @Test
     public void testValidateSkillListUsable() {
@@ -534,6 +535,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "disable");
         assertServiceException(() -> skillService.validateSkillListUsable(singletonList(9999L), USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 9999L);
+
         // 调用，并断言异常：空用户不拥有私有技能
         assertServiceException(() -> skillService.validateSkillListUsable(singletonList(mine.getId()), null),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "mine");
@@ -558,8 +560,6 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 本人私有技能仍可被本人的私有 Agent 绑定
         skillService.validateSkillListUsable(singletonList(mine.getId()), USER_ID);
     }
-
-    // ========== 对话 ==========
 
     @Test
     public void testGetUsableSkillList() {
@@ -687,8 +687,6 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         verify(skillFileService, times(2)).readSkillFile(any(), any());
     }
 
-    // ========== AI 生成 ==========
-
     @Test
     public void testGenerateSkillDraft_generate() {
         // mock 数据
@@ -771,9 +769,10 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testOptimizeSkillDraft_contentRequired() {
-        // 断言：优化必须带非空的当前内容
+        // 调用，并断言异常：优化必须带非空的当前内容
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildOptimizeReqVO(1L, "更简洁", null)));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildOptimizeReqVO(1L, "更简洁", " \n ")));
+        // 断言
         assertDoesNotThrow(() -> ValidationUtils.validate(buildOptimizeReqVO(1L, null, "# 正文")));
     }
 
@@ -807,14 +806,13 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
                 SKILL_DRAFT_FAIL);
         assertServiceException(() -> skillService.optimizeSkillDraft(USER_ID, buildOptimizeReqVO(skill.getId(), null, "# 旧正文")),
                 SKILL_DRAFT_FAIL);
+
         // 调用，并断言异常：只有所有者可调用，公开的他人技能不行
         assertServiceException(() -> skillService.generateSkillDraft(USER_ID, buildDraftReqVO(other.getId(), null)),
                 SKILL_NOT_OWNER);
         assertServiceException(() -> skillService.optimizeSkillDraft(USER_ID, buildOptimizeReqVO(other.getId(), null, "# 旧正文")),
                 SKILL_NOT_OWNER);
     }
-
-    // ========== 辅助方法 ==========
 
     private ChatModel mockChatModel(String text) {
         AiModelDO model = new AiModelDO().setId(7L).setModel("gpt-test").setPlatform(AiPlatformEnum.OPENAI.getPlatform());

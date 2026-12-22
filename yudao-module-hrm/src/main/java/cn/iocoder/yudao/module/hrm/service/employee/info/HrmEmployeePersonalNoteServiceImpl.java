@@ -26,6 +26,7 @@ public class HrmEmployeePersonalNoteServiceImpl implements HrmEmployeePersonalNo
 
     @Resource
     private HrmEmployeePersonalNoteMapper personalNoteMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
 

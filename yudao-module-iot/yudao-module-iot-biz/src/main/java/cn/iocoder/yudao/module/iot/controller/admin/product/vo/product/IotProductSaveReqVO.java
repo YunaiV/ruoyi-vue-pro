@@ -45,7 +45,7 @@ public class IotProductSaveReqVO {
     @NotNull(message = "设备类型不能为空")
     private Integer deviceType;
 
-    @Schema(description = "联网方式，参见 IotNetTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "联网方式，参见 IotNetTypeEnum 枚举（直连设备、网关设备时必填，网关子设备可不传）", example = "0")
     @InEnum(value = IotNetTypeEnum.class, message = "联网方式必须是 {value}")
     private Integer netType;
 
@@ -59,7 +59,7 @@ public class IotProductSaveReqVO {
     @NotEmpty(message = "序列化类型不能为空")
     private String serializeType;
 
-    @Schema(description = "是否开启动态注册", example = "false")
+    @Schema(description = "是否开启动态注册", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @NotNull(message = "是否开启动态注册不能为空")
     private Boolean registerEnabled;
 

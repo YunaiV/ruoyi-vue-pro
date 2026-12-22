@@ -37,7 +37,7 @@ public interface HrmSalaryChangeTemplateService {
     void deleteSalaryChangeTemplate(Long id);
 
     /**
-     * 获得调薪模板
+     * 查询调薪模板
      *
      * @param id 调薪模板编号
      * @return 调薪模板

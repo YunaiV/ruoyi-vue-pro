@@ -36,7 +36,7 @@ public interface OaDiscussionLikeMapper extends BaseMapperX<OaDiscussionLikeDO> 
         delete(OaDiscussionLikeDO::getDiscussionId, discussionId);
     }
 
-    default void deleteByReplyIds(Collection<Long> replyIds) {
+    default void deleteListByReplyIds(Collection<Long> replyIds) {
         delete(new LambdaQueryWrapperX<OaDiscussionLikeDO>().in(OaDiscussionLikeDO::getReplyId, replyIds));
     }
 

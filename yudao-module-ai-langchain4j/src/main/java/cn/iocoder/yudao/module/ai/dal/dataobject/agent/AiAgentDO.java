@@ -20,13 +20,16 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * AI Agent DO
+ * AI Agent DO：Agent 的归属、模型参数、能力挂载与运行配置
  *
  * @author 芋道源码
  */
@@ -88,7 +91,7 @@ public class AiAgentDO extends TenantBaseDO {
     /**
      * 所属用户编号
      *
-     * 关联 AdminUserDO 的 id 编号；创建时取登录用户，管理员上架不改变归属
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}；创建时取登录用户，管理员上架不改变归属
      */
     private Long userId;
     /**
@@ -174,7 +177,7 @@ public class AiAgentDO extends TenantBaseDO {
     /**
      * 工具编号集合
      *
-     * 关联 AiToolDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.ai.dal.dataobject.tool.AiToolDO#getId()}
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> toolIds;
@@ -185,7 +188,7 @@ public class AiAgentDO extends TenantBaseDO {
     /**
      * 工作流编号集合：已发布的工作流挂载为可调用的工具
      *
-     * 关联 AiWorkflowDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowDO#getId()}
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> workflowIds;

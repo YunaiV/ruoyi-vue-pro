@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productreceipt.MesWmProduct
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.productreceipt.MesWmProductReceiptLineMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,7 +98,8 @@ public class MesWmProductReceiptLineServiceImpl implements MesWmProductReceiptLi
     /**
      * 校验产品收货单行存在
      */
-    private MesWmProductReceiptLineDO validateProductReceiptLineExists(Long id) {
+    @VisibleForTesting
+    MesWmProductReceiptLineDO validateProductReceiptLineExists(Long id) {
         MesWmProductReceiptLineDO line = productReceiptLineMapper.selectById(id);
         if (line == null) {
             throw exception(WM_PRODUCT_RECPT_LINE_NOT_EXISTS);
@@ -108,7 +110,8 @@ public class MesWmProductReceiptLineServiceImpl implements MesWmProductReceiptLi
     /**
      * 校验行保存时的关联数据
      */
-    private void validateProductReceiptLineSaveData(MesWmProductReceiptLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateProductReceiptLineSaveData(MesWmProductReceiptLineSaveReqVO reqVO) {
         // 校验父单据存在且为可编辑状态
         productReceiptService.validateProductReceiptEditable(reqVO.getReceiptId());
         // 校验物料存在

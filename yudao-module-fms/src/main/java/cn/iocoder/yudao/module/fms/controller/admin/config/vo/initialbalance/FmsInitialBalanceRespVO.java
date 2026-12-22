@@ -16,28 +16,28 @@ public class FmsInitialBalanceRespVO {
     @Schema(description = "科目编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long subjectId;
 
-    @Schema(description = "科目编码", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "科目编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "1001")
     private String subjectCode;
 
-    @Schema(description = "科目名称", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "科目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "库存现金")
     private String subjectName;
 
     @Schema(description = "上级科目编号", example = "1024")
     private Long parentId;
 
-    @Schema(description = "科目类型，参见 FmsSubjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "科目类型，参见 FmsSubjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "余额方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "余额方向，参见 FmsDebitCreditDirectionEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer balanceDirection;
 
-    @Schema(description = "是否启用数量核算", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否启用数量核算", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean quantityAccounting;
 
-    @Schema(description = "数量单位")
+    @Schema(description = "数量单位", example = "件")
     private String quantityUnit;
 
-    @Schema(description = "是否启用辅助核算", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否启用辅助核算", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean auxiliaryAccounting;
 
     @Schema(description = "期初金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1000.00")
@@ -83,10 +83,10 @@ public class FmsInitialBalanceRespVO {
         @Schema(description = "辅助核算类别编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
         private Long auxiliaryTypeId;
 
-        @Schema(description = "辅助核算类型，参见 FmsAuxiliaryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "辅助核算类型，参见 FmsAuxiliaryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer type;
 
-        @Schema(description = "辅助核算类别名称", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "辅助核算类别名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "客户")
         private String name;
 
     }
@@ -137,7 +137,7 @@ public class FmsInitialBalanceRespVO {
     @Data
     public static class AuxiliaryItem {
 
-        @Schema(description = "辅助核算类型，参见 FmsAuxiliaryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "辅助核算类型，参见 FmsAuxiliaryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         private Integer type;
 
         @Schema(description = "辅助核算类别编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -146,7 +146,7 @@ public class FmsInitialBalanceRespVO {
         @Schema(description = "辅助核算项目编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
         private Long itemId;
 
-        @Schema(description = "辅助核算项目名称", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "辅助核算项目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "示例客户有限公司")
         private String name;
 
     }

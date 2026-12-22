@@ -7,7 +7,7 @@ import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuListReqVO;
-import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveVO;
+import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
 import cn.iocoder.yudao.module.system.dal.mysql.permission.MenuMapper;
 import cn.iocoder.yudao.module.system.enums.permission.MenuTypeEnum;
@@ -26,7 +26,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -69,10 +75,11 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         menuMapper.insert(menuDO);
         Long parentId = menuDO.getId();
         // 准备参数
-        MenuSaveVO reqVO = randomPojo(MenuSaveVO.class, o -> {
+        MenuSaveReqVO reqVO = randomPojo(MenuSaveReqVO.class, o -> {
             o.setParentId(parentId);
             o.setName("testSonName");
             o.setType(MenuTypeEnum.MENU.getType());
+            o.setStatus(CommonStatusEnum.DISABLE.getStatus());
         }).setId(null); // 防止 id 被赋值
 
         // 调用
@@ -88,11 +95,12 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         MenuDO sonMenuDO = createParentAndSonMenu();
         Long sonId = sonMenuDO.getId();
         // 准备参数
-        MenuSaveVO reqVO = randomPojo(MenuSaveVO.class, o -> {
+        MenuSaveReqVO reqVO = randomPojo(MenuSaveReqVO.class, o -> {
             o.setId(sonId);
             o.setName("testSonName"); // 修改名字
             o.setParentId(sonMenuDO.getParentId());
             o.setType(MenuTypeEnum.MENU.getType());
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
 
         // 调用
@@ -105,7 +113,7 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateMenu_sonIdNotExist() {
         // 准备参数
-        MenuSaveVO reqVO = randomPojo(MenuSaveVO.class);
+        MenuSaveReqVO reqVO = randomPojo(MenuSaveReqVO.class);
 
         // 调用，并断言异常
         assertServiceException(() -> menuService.updateMenu(reqVO), MENU_NOT_EXISTS);
@@ -277,6 +285,7 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
             assertEquals(superAdmin ? asSet(100L, 101L) : asSet(100L), convertSet(result, MenuDO::getId));
             assertEquals(121L, TenantContextHolder.getTenantId());
         });
+        // 断言
         verify(permissionService).hasAnyRoles(10L, RoleCodeEnum.SUPER_ADMIN.getCode());
     }
 
@@ -377,8 +386,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long parentId = menuDO.getId();
 
-        // 调用，无需断言
-        menuService.validateParentMenu(parentId, null);
+        // 调用，并断言
+        assertDoesNotThrow(() -> menuService.validateParentMenu(parentId, null));
     }
 
     @Test
@@ -417,8 +426,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         Long otherSonMenuId = randomLongId();
         String otherSonMenuName = randomString();
 
-        // 调用，无需断言
-        menuService.validateMenuName(parentId, otherSonMenuName, otherSonMenuId);
+        // 调用，并断言
+        assertDoesNotThrow(() -> menuService.validateMenuName(parentId, otherSonMenuName, otherSonMenuId));
     }
 
     @Test
@@ -434,8 +443,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> menuService.validateMenuName(parentId, otherSonMenuName, otherSonMenuId),
                 MENU_NAME_DUPLICATE);
     }
-
-    // ====================== 初始化方法 ======================
 
     /**
      * 插入父子菜单，返回子菜单

@@ -13,6 +13,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -219,7 +220,7 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/dashboard.json", utf8("{\"k\":\"" + StrUtil.repeat("0123456789abcdef", 4096) + "\"}"));
         byte[] zip = zip(entries);
-        byte[] truncated = java.util.Arrays.copyOf(zip, zip.length / 2);
+        byte[] truncated = Arrays.copyOf(zip, zip.length / 2);
 
         // 调用，并断言异常
         assertServiceException(() -> AjDashboardZipUtils.unzip(new ByteArrayInputStream(truncated), tmpDir),

@@ -187,6 +187,7 @@ public class AiWorkflowLlmNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常：原样抛出，由执行器按重试次数重试
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> handler.execute(context, inputs));
+        // 断言
         assertSame(error, ex);
         // 断言：请求日志为失败，带错误信息
         verify(requestLogService).createRequestLog(requestLog);
@@ -217,6 +218,7 @@ public class AiWorkflowLlmNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () -> handler.execute(context, inputs));
+        // 断言
         assertEquals(WORKFLOW_EXECUTE_FAIL.getCode(), ex.getCode());
         assertEquals("用户提示词渲染后为空", ex.getMessage());
         // 断言

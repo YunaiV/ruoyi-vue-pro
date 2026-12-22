@@ -69,7 +69,10 @@ async function getDetail() {
   formLoading.value = true
   try {
     const data = await getStudentTeacher(id)
-    if (!data) return handleBack()
+    if (!data) {
+      toast.warning('记录不存在或已删除')
+      return delay(handleBack)
+    }
     formData.value = data
   } catch (error) {
     handleBack()

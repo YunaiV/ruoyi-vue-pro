@@ -14,7 +14,7 @@ import lombok.Data;
 @Data
 public class AuthQrcodeConfirmReqVO {
 
-    @Schema(description = "二维码编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "二维码编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "a5e1d0c3b8f94e2d9c7b6a5f4e3d2c1b")
     @NotEmpty(message = "二维码编号不能为空")
     @Pattern(regexp = "[a-f0-9]{32}", message = "二维码编号格式不正确")
     private String qrcodeId;

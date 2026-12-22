@@ -29,7 +29,7 @@ public class SeckillActivityRespVO {
     @Schema(description = "活动结束时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
 
-    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 
     @Schema(description = "秒杀时段编号数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "[1,2,3]")

@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.infra.controller.admin.demo.demo01.vo.Demo01Conta
 import cn.iocoder.yudao.module.infra.dal.dataobject.demo.demo01.Demo01ContactDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo01.Demo01ContactMapper;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -62,14 +63,16 @@ public class Demo01ContactServiceImpl implements Demo01ContactService {
         demo01ContactMapper.deleteByIds(ids);
     }
 
-    private void validateDemo01ContactExists(List<Long> ids) {
+    @VisibleForTesting
+    void validateDemo01ContactExists(List<Long> ids) {
         List<Demo01ContactDO> list = demo01ContactMapper.selectByIds(ids);
         if (CollUtil.isEmpty(list) || list.size() != ids.size()) {
             throw exception(DEMO01_CONTACT_NOT_EXISTS);
         }
     }
 
-    private void validateDemo01ContactExists(Long id) {
+    @VisibleForTesting
+    void validateDemo01ContactExists(Long id) {
         if (demo01ContactMapper.selectById(id) == null) {
             throw exception(DEMO01_CONTACT_NOT_EXISTS);
         }

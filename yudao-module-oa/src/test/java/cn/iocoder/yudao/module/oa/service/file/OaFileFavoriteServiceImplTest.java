@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 public class OaFileFavoriteServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaFileFavoriteService fileFavoriteService;
+    private OaFileFavoriteServiceImpl fileFavoriteService;
 
     @Resource
     private OaFileFavoriteMapper fileFavoriteMapper;
@@ -112,8 +112,6 @@ public class OaFileFavoriteServiceImplTest extends BaseDbUnitTest {
         assertNull(fileFavoriteMapper.selectById(second.getId()));
         assertNotNull(fileFavoriteMapper.selectById(retained.getId()));
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造文件收藏关系。

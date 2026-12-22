@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.dal.mysql.contact.OaContactMapper;
 import cn.iocoder.yudao.module.oa.dal.mysql.contact.OaContactShareMapper;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.annotation.Transactional;
@@ -246,7 +247,8 @@ public class OaContactServiceImpl implements OaContactService {
      * @param userId 用户编号
      * @return 联系人
      */
-    private OaContactDO validateContactOwner(Long id, Long userId) {
+    @VisibleForTesting
+    OaContactDO validateContactOwner(Long id, Long userId) {
         OaContactDO contact = getContact(id, userId);
         if (ObjectUtil.notEqual(NumberUtils.parseLong(contact.getCreator()), userId)) {
             throw exception(CONTACT_ACCESS_DENIED);
@@ -260,7 +262,8 @@ public class OaContactServiceImpl implements OaContactService {
      * @param id 联系人编号
      * @return 联系人
      */
-    private OaContactDO validateContactExists(Long id) {
+    @VisibleForTesting
+    OaContactDO validateContactExists(Long id) {
         OaContactDO contact = contactMapper.selectById(id);
         if (contact == null) {
             throw exception(CONTACT_NOT_EXISTS);

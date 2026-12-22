@@ -50,8 +50,6 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private AiDramaProjectService projectService;
 
-    // ========== 画布 ==========
-
     @Test
     public void testSaveCanvasMy_firstConcurrent() {
         when(canvasMapper.insert(any(AiDramaCanvasDO.class))).thenThrow(new DuplicateKeyException("uk_project_id"));
@@ -91,8 +89,6 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> AiDramaCanvasServiceImpl.validateCanvasDocument(JsonUtils.parseTree(
                 JsonUtils.toJsonString(document))), DRAMA_CANVAS_INVALID, "连线端点无效");
     }
-
-    // ========== 3D 导演 ==========
 
     @Test
     public void testSaveDirectorMy_nodeNotInCanvas() {
@@ -203,8 +199,6 @@ public class AiDramaCanvasServiceImplTest extends BaseMockitoUnitTest {
         }
 
     }
-
-    // ========== 工具 ==========
 
     private static Map<String, Object> document() {
         return ImmutableMap.of("schema", 1, "nodes", ImmutableList.of(node("a", "text"), node("b", "previs")),

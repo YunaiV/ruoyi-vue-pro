@@ -261,6 +261,7 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：原异常抛出
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> mindMapService.generateMindMap(buildReqVO(), USER_ID));
+        // 断言
         assertEquals("sync-error", ex.getMessage());
         // 断言：失败状态，用量未知
         assertFinish(AiRequestLogStatusEnum.FAIL, null, "sync-error", null, null, null);
@@ -281,8 +282,6 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
         // 断言：仍尝试创建一次日志，业务结果与用量照常更新
         assertFinish(AiRequestLogStatusEnum.SUCCESS, "kept", null, 2L, 1L, 3L);
     }
-
-    // ========== 调用 ==========
 
     private List<CommonResult<AiMindMapGenerateRespVO>> generate(Flux<ChatResponse> stream) {
         when(chatModel.stream(any(Prompt.class))).thenReturn(stream);
@@ -329,8 +328,6 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
     private static String joinData(List<CommonResult<AiMindMapGenerateRespVO>> results) {
         return results.stream().map(result -> result.getData().getContent()).collect(Collectors.joining());
     }
-
-    // ========== 断言 ==========
 
     /**
      * 断言流式返回的一帧：业务编号、本次内容片段、当前用量快照

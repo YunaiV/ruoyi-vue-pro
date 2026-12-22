@@ -59,7 +59,6 @@ public class AiAutomationServiceImpl implements AiAutomationService {
 
     @Resource
     private AiAutomationLogService automationLogService;
-
     @Resource
     private AiAgentService agentService;
     @Resource
@@ -69,7 +68,6 @@ public class AiAutomationServiceImpl implements AiAutomationService {
 
     @Resource
     private AiAutomationExecutor automationExecutor;
-
     @Resource
     private YudaoAiProperties aiProperties;
 

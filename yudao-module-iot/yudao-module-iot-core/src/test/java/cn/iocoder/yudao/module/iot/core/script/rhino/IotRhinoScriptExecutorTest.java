@@ -109,7 +109,7 @@ public class IotRhinoScriptExecutorTest {
             assertEquals(IotScriptResult.Status.TIMEOUT, invoke(content, IotScriptUtils.FUNCTION_DECODE).getStatus());
         }
 
-        // 调用 + 断言：之后直接拒绝；其它脚本不受影响
+        // 调用，并断言：之后直接拒绝；其它脚本不受影响
         assertTrue(executor.isOpen(IotScriptSource.of(1L, content)));
         assertEquals(IotScriptResult.Status.REJECTED, invoke(content, IotScriptUtils.FUNCTION_DECODE).getStatus());
         assertEquals(IotScriptResult.Status.SUCCESS, invoke("function decode(ctx) { return null; }",
@@ -174,14 +174,14 @@ public class IotRhinoScriptExecutorTest {
             ScheduledFuture<?> budgetTimer = timer.schedule(() -> { }, 1, TimeUnit.HOURS);
             task.setBudgetTimer(budgetTimer);
 
-            // 调用 + 断言：第一次终结成功，并取消预算计时器
+            // 调用，并断言：第一次终结成功，并取消预算计时器
             assertTrue(task.finish());
             assertTrue(task.isFinished());
             assertTrue(budgetTimer.isCancelled());
-            // 调用 + 断言：重复终结失败（迟到的结果直接丢弃）
+            // 调用，并断言：重复终结失败（迟到的结果直接丢弃）
             assertFalse(task.finish());
 
-            // 调用 + 断言：排队中已被终结的任务，之后不能再开始
+            // 调用，并断言：排队中已被终结的任务，之后不能再开始
             IotRhinoScriptExecutor.IotScriptTask pending = new IotRhinoScriptExecutor.IotScriptTask(source);
             assertTrue(pending.finish());
             assertFalse(pending.markRunning());

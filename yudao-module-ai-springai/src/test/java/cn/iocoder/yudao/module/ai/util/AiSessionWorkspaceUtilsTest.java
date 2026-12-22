@@ -130,7 +130,9 @@ public class AiSessionWorkspaceUtilsTest {
         assertEquals("报告.md", AiSessionWorkspaceUtils.validateFileName("dir/报告.md"));
         // 为空、空白、点段、空字符
         for (String name : Arrays.asList(null, "", "  ", ".", "..", "a/..", "a\\.", "dir/", "dir/  ", "a\0b")) {
-            assertThrows(ServiceException.class, () -> AiSessionWorkspaceUtils.validateFileName(name), name);
+            ServiceException exception = assertThrows(ServiceException.class,
+                    () -> AiSessionWorkspaceUtils.validateFileName(name), name);
+            assertEquals(SESSION_WORKSPACE_PATH_INVALID.getCode(), exception.getCode(), name);
         }
     }
 
@@ -181,10 +183,19 @@ public class AiSessionWorkspaceUtilsTest {
         assertEquals("3,4,5", new String(Files.readAllBytes(target), StandardCharsets.UTF_8));
         assertEquals(Arrays.asList(root.resolve("data"), directory, target), created);
 
-        // 调用，并断言异常：同名位置是文件时不能当目录用；同名位置是目录时不能写成文件
-        assertThrows(ServiceException.class, () -> AiSessionWorkspaceUtils.createDirectories(root, target.resolve("sub"), null));
-        assertThrows(ServiceException.class, () -> AiSessionWorkspaceUtils.writeFile(root, directory,
+        // 调用，并断言异常：同名位置是文件时不能当目录用
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> AiSessionWorkspaceUtils.createDirectories(root, target.resolve("sub"), null));
+        // 断言
+        assertEquals(SESSION_WORKSPACE_PATH_INVALID.getCode(), exception.getCode());
+        assertEquals("路径不正确：「data/2026/a.csv」不是目录", exception.getMessage());
+
+        // 调用，并断言异常：同名位置是目录时不能写成文件
+        exception = assertThrows(ServiceException.class, () -> AiSessionWorkspaceUtils.writeFile(root, directory,
                 new ByteArrayInputStream(new byte[0]), null));
+        // 断言
+        assertEquals(SESSION_WORKSPACE_PATH_INVALID.getCode(), exception.getCode());
+        assertEquals("路径不正确：已存在同名目录「data/2026」", exception.getMessage());
     }
 
     @Test
@@ -208,6 +219,7 @@ public class AiSessionWorkspaceUtilsTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> AiSessionWorkspaceUtils.writeFile(root, target, in, null));
+        // 断言
         assertEquals(SESSION_WORKSPACE_FILE_OPERATE_FAIL.getCode(), exception.getCode());
         // 断言：写了一半的文件被删除
         assertFalse(Files.exists(target, LinkOption.NOFOLLOW_LINKS));
@@ -305,7 +317,11 @@ public class AiSessionWorkspaceUtilsTest {
         Path zipPath = buildZip(StandardCharsets.UTF_8, "link/evil.txt=evil");
 
         // 调用，并断言异常
-        assertThrows(ServiceException.class, () -> AiSessionWorkspaceUtils.unzip(root, root, zipPath, null));
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> AiSessionWorkspaceUtils.unzip(root, root, zipPath, null));
+        // 断言
+        assertEquals(SESSION_WORKSPACE_PATH_INVALID.getCode(), exception.getCode());
+        assertEquals("路径不正确：不支持符号链接", exception.getMessage());
         assertFalse(Files.exists(outside.resolve("evil.txt")));
     }
 
@@ -343,9 +359,10 @@ public class AiSessionWorkspaceUtilsTest {
         Files.write(root.resolve("报告.md"), "# 报告".getBytes(StandardCharsets.UTF_8));
         Files.createSymbolicLink(root.resolve("link"), outside.resolve("secret.txt"));
 
-        // 调用：全部
+        // 调用，并断言：全部
         assertEquals(Arrays.asList("empty/", "src/", "src/a.py=print(1)", "报告.md=# 报告"), zipEntries(Collections.emptyList()));
-        // 调用：目录与其下的文件都选中时只写一次；不存在的跳过
+
+        // 调用，并断言：目录与其下的文件都选中时只写一次；不存在的跳过
         assertEquals(Arrays.asList("src/", "src/a.py=print(1)"),
                 zipEntries(Arrays.asList(root.resolve("src"), root.resolve("src").resolve("a.py"), root.resolve("none"))));
     }

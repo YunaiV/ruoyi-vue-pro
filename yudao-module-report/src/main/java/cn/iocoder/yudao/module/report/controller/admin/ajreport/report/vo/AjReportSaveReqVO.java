@@ -39,15 +39,15 @@ public class AjReportSaveReqVO {
     @InEnum(value = AjReportTypeEnum.class, message = "报表类型必须是 {value}")
     private String type;
 
-    @Schema(description = "缩略图，宿主文件服务返回的完整地址")
+    @Schema(description = "缩略图，宿主文件服务返回的完整地址", example = "https://www.iocoder.cn/xx.png")
     @Size(max = 512, message = "缩略图地址长度不能超过 512")
     private String picUrl;
 
-    @Schema(description = "报表描述")
+    @Schema(description = "报表描述", example = "销售数据大屏")
     @Size(max = 255, message = "报表描述长度不能超过 255")
     private String description;
 
-    @Schema(description = "报表作者")
+    @Schema(description = "报表作者", example = "admin")
     @Size(max = 512, message = "报表作者长度不能超过 512")
     private String author;
 

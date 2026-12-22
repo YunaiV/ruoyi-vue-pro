@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.ai.service.session.runtime;
 
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
@@ -21,8 +20,9 @@ import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDT
 import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.AfterEach;
@@ -69,7 +69,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.dal.redis.RedisKeyConstants.*;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -145,7 +147,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         }).when(sessionMessageService).updateGeneratingAssistantMessage(any());
         lenient().when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
         // 顶层会话，没有待读取的子 Agent 通知
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         // 开关与库表一样非空（运行时直接拆箱）：不启用工具、记忆、子 Agent，开启上下文压缩
         AiAgentDO agent = new AiAgentDO().setId(1L).setName("客服").setProviderId(1L).setModelId(2L)
@@ -390,7 +392,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableList.of("ping", "compaction"), resultTypes());
         // 重复停止不改写标记；删除会话的取消在压缩中仍被拒绝，也不改写标记
         secondWorker.cancel(SESSION_ID, true);
-        assertThrows(ServiceException.class, () -> secondWorker.cancel(SESSION_ID, false));
+        assertServiceException(() -> secondWorker.cancel(SESSION_ID, false), SESSION_MESSAGE_COMPACTING);
         assertEquals(phaseValue + ":stop", stopBucket.get());
 
         // 释放摘要调用
@@ -467,6 +469,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         secondWorker.start();
         try {
             taskStream.delete();
+            // 调用：投递任务并放行生成
             addTask();
             release.countDown();
 
@@ -481,8 +484,6 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
             secondWorker.stop();
         }
     }
-
-    // ========== 测试数据 ==========
 
     private RedissonClient createClient() {
         Config config = new Config().setLockWatchdogTimeout(1500);
@@ -555,7 +556,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     private static AiSessionMessageDO historyMessage(Long id, AiSessionMessageRoleEnum role, String text) {
         return new AiSessionMessageDO().setId(id).setSessionId(SESSION_ID).setRole(role.getRole())
-                .setParts(cn.iocoder.yudao.module.ai.util.AiSessionUtils.buildTextParts(text))
+                .setParts(AiSessionUtils.buildTextParts(text))
                 .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus());
     }
 
@@ -569,7 +570,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
     private static final class AiSessionMessageDOTexts {
 
         static String text(AiSessionMessageDO message) {
-            return cn.iocoder.yudao.module.ai.util.AiSessionUtils.getText(message.getParts());
+            return AiSessionUtils.getText(message.getParts());
         }
 
     }

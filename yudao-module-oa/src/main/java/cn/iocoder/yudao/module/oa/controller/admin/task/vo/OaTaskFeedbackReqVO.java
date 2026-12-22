@@ -19,7 +19,7 @@ public class OaTaskFeedbackReqVO {
     @NotNull(message = "反馈场景不能为空")
     private Boolean publisher;
 
-    @Schema(description = "任务状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "任务状态，参见 OaTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     @NotNull(message = "任务状态不能为空")
     @InEnum(value = OaTaskStatusEnum.class, message = "任务状态必须是 {value}")
     private Integer status;

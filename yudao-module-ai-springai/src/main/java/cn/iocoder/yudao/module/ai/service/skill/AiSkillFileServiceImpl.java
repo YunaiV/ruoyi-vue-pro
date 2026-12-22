@@ -14,13 +14,25 @@ import cn.iocoder.yudao.module.ai.dal.mysql.skill.AiSkillFileMapper;
 import cn.iocoder.yudao.module.ai.enums.skill.AiSkillFileTypeEnum;
 import cn.iocoder.yudao.module.ai.util.AiSkillUtils;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -371,7 +383,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
     /**
      * 校验技能文件节点存在
      */
-    private AiSkillFileDO validateSkillFileExists(Long id) {
+    @VisibleForTesting
+    AiSkillFileDO validateSkillFileExists(Long id) {
         AiSkillFileDO skillFile = skillFileMapper.selectById(id);
         if (skillFile == null) {
             throw exception(SKILL_FILE_NOT_EXISTS);
@@ -382,7 +395,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
     /**
      * 校验节点未被锁定；锁定时抛出，并提示不允许的操作
      */
-    private static void validateSkillFileNotLocked(AiSkillFileDO skillFile, String operation) {
+    @VisibleForTesting
+    static void validateSkillFileNotLocked(AiSkillFileDO skillFile, String operation) {
         if (Boolean.TRUE.equals(skillFile.getLocked())) {
             throw exception(SKILL_FILE_LOCKED, operation);
         }
@@ -393,7 +407,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
      *
      * @return 去除首尾空白后的名称
      */
-    private static String validateSkillFileName(String name) {
+    @VisibleForTesting
+    static String validateSkillFileName(String name) {
         String trimmed = StrUtil.trim(name);
         if (StrUtil.isEmpty(trimmed) || trimmed.length() > NAME_MAX_LENGTH || StrUtil.equalsAny(trimmed, ".", "..")
                 || StrUtil.containsAny(trimmed, '/', '\\') || trimmed.chars().anyMatch(Character::isISOControl)) {
@@ -407,7 +422,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
      *
      * @return 小写的扩展名
      */
-    private static String validateFileType(String name) {
+    @VisibleForTesting
+    static String validateFileType(String name) {
         String fileType = StrUtil.nullToEmpty(FileUtil.getSuffix(name)).toLowerCase(Locale.ROOT);
         if (!FILE_TYPES.contains(fileType)) {
             throw exception(SKILL_FILE_TYPE_NOT_SUPPORTED, name, String.join("、", FILE_TYPES));
@@ -418,7 +434,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
     /**
      * 校验父目录：根级直接通过；否则必须是同一技能下的目录
      */
-    private void validateParentDirectory(Long skillId, Long parentId) {
+    @VisibleForTesting
+    void validateParentDirectory(Long skillId, Long parentId) {
         if (ObjUtil.equals(parentId, AiSkillFileDO.PARENT_ID_ROOT)) {
             return;
         }
@@ -434,7 +451,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
     /**
      * 校验同级下名称唯一：文件与目录共用命名空间，忽略大小写
      */
-    private void validateSkillFileNameUnique(Long id, Long skillId, Long parentId, String name) {
+    @VisibleForTesting
+    void validateSkillFileNameUnique(Long id, Long skillId, Long parentId, String name) {
         // 同级文件、目录共用一个命名空间，且忽略大小写（文件与目录同名、仅大小写不同都视为重名）
         for (AiSkillFileDO sibling : skillFileMapper.selectListBySkillIdAndParentId(skillId, parentId)) {
             if (ObjUtil.notEqual(sibling.getId(), id) && name.equalsIgnoreCase(sibling.getName())) {
@@ -450,7 +468,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
      * @param excludeId 被替换内容的文件编号；新建时为空
      * @param size      新内容的字节数
      */
-    private void validateSkillFileSize(Long skillId, Long excludeId, int size) {
+    @VisibleForTesting
+    void validateSkillFileSize(Long skillId, Long excludeId, int size) {
         if (size > FILE_SIZE_MAX) {
             throw exception(SKILL_FILE_SIZE_EXCEED, FILE_SIZE_MAX / 1024, (size + 1023) / 1024);
         }
@@ -467,6 +486,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
      *
      * @return 头信息中的 description
      */
+    @VisibleForTesting
     static String validateSkillFrontmatter(AiSkillDO skill, String content) {
         return validateFrontmatter(skill.getName(), content);
     }

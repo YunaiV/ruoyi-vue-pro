@@ -228,13 +228,10 @@ public class IotModbusTcpServerUpstreamHandlerTest extends BaseMockitoUnitTest {
         // 调用：旧连接的下线消息
         Future<Void> offline = callOnOwner(() -> upstreamHandler.sendOfflineMessage(connectionInfo));
         await(offline);
-
         // 断言：执行时设备已在新连接上线，不发送下线消息
         assertTrue(offline.succeeded());
         verify(messageService, never()).sendDeviceMessage(any(), any(), any(), any());
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 点位：FC03 读 1 个寄存器（INT16）

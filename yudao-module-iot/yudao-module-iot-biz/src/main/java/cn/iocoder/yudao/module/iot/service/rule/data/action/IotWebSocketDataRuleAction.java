@@ -62,8 +62,7 @@ public class IotWebSocketDataRuleAction extends
         );
         // 2.2 连接服务器
         webSocketClient.connect();
-        log.info("[initProducer][WebSocket 客户端创建并连接成功，服务器: {}，数据格式: {}]",
-                config.getServerUrl(), config.getDataFormat());
+        log.info("[initProducer][WebSocket 客户端创建并连接成功，数据格式({})]", config.getDataFormat());
         return webSocketClient;
     }
 
@@ -88,11 +87,11 @@ public class IotWebSocketDataRuleAction extends
             // 2.1 发送消息
             webSocketClient.sendMessage(message);
             // 2.2 记录发送成功日志
-            log.info("[execute][message({}) config({}) 发送成功，WebSocket 服务器: {}]",
-                    message, config, config.getServerUrl());
+            log.info("[execute][messageId({}) WebSocket 发送成功]", message.getId());
         } catch (Exception e) {
-            log.error("[execute][message({}) config({}) 发送失败，WebSocket 服务器: {}]",
-                    message, config, config.getServerUrl(), e);
+            // 异常信息可能包含服务器地址中的凭据，只记录异常类型
+            log.error("[execute][messageId({}) WebSocket 发送失败，异常类型({})]",
+                    message.getId(), e.getClass().getName());
             throw e;
         }
     }
@@ -115,7 +114,7 @@ public class IotWebSocketDataRuleAction extends
             }
             // 双重检查：获取锁后再次检查连接状态，避免重复连接
             if (!webSocketClient.isConnected()) {
-                log.warn("[reconnectWithLock][WebSocket 连接已断开，尝试重新连接，服务器: {}]", config.getServerUrl());
+                log.warn("[reconnectWithLock][WebSocket 连接已断开，尝试重新连接]");
                 webSocketClient.connect();
             }
         } catch (InterruptedException e) {

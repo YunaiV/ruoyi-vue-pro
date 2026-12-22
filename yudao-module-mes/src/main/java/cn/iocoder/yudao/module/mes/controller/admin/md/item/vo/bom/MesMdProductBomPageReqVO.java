@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.bom;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -14,6 +16,7 @@ public class MesMdProductBomPageReqVO extends PageParam {
     private Long itemId;
 
     @Schema(description = "是否启用，参见 CommonStatusEnum 枚举", example = "0")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
 }

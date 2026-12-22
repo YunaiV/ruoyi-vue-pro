@@ -57,7 +57,15 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -114,8 +122,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, AiModelDO.class);
     }
-
-    // ========== 创建模型 ==========
 
     @Test
     public void testCreateModel_inputModalities() {
@@ -300,11 +306,9 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 AiPlatformEnum.STABILITYAI.getPlatform());
     }
 
-    // ========== 更新模型 ==========
-
     @Test
     public void testUpdateModel_inputModalities() {
-        // mock 数据：库里原有 image、video
+        // mock 方法：库里原有 image、video
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.CHAT.getType())
                 .setInputModalities(asList("text", "image", "video")));
@@ -327,6 +331,8 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 准备参数：同类型模型改挂到其他供应商
         AiModelSaveReqVO reqVO = buildUpdateReqVO(PROVIDER_ID + 1, AiModelTypeEnum.CHAT);
+
+        // 调用，并断言异常
         assertServiceException(() -> modelService.updateModel(reqVO), MODEL_NOT_BELONG_PROVIDER);
         // 断言：未校验新供应商，也未更新
         verifyNoInteractions(modelProviderService, agentService, knowledgeService);
@@ -337,6 +343,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateModel_typeCannotChange() {
         mockModel(AiModelTypeEnum.CHAT);
 
+        // 调用，并断言异常
         assertServiceException(() -> modelService.updateModel(buildUpdateReqVO(PROVIDER_ID, AiModelTypeEnum.EMBEDDING)),
                 MODEL_TYPE_UPDATE_NOT_ALLOWED);
         // 断言：类型直接不可变，不查询引用、不校验供应商，也未更新
@@ -349,6 +356,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         mockModel(AiModelTypeEnum.CHAT);
         mockProvider(PROVIDER_ID, AiPlatformEnum.OPENAI);
 
+        // 调用
         modelService.updateModel(buildUpdateReqVO(PROVIDER_ID, AiModelTypeEnum.CHAT));
         // 断言：改名等操作不查询引用
         verifyNoInteractions(agentService, knowledgeService);
@@ -371,7 +379,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModel_ocrClearChatFields() {
-        // mock 数据
+        // mock 方法
         when(modelMapper.selectById(MODEL_ID)).thenReturn(new AiModelDO().setId(MODEL_ID).setProviderId(PROVIDER_ID)
                 .setType(AiModelTypeEnum.OCR.getType()));
         // mock 方法
@@ -403,7 +411,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModel_reasoningNull_clears() {
         mockUpdateForSaveCallRealMethod();
-        // mock 数据：库里已配置思考
+        // mock 方法：库里已配置思考
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(buildConfiguredModel(id));
         // 准备参数：不提交思考配置，与创建一致视为未配置
@@ -422,7 +430,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModel_nullableFieldsCleared() {
         mockUpdateForSaveCallRealMethod();
-        // mock 数据：库里原有简介、图标、温度等
+        // mock 方法：库里原有简介、图标、温度等
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.EMBEDDING.getType()).setDescription("旧简介").setTemperature(0.5));
         // 准备参数：可空字段全部不提交，表示清空；模型改为向量类型，它不要求 Token 上限
@@ -466,7 +474,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModel_reasoningEmpty_clears() {
         mockUpdateForSaveCallRealMethod();
-        // mock 数据
+        // mock 方法
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.CHAT.getType()));
         // 准备参数：档位为空表示清空思考配置
@@ -485,7 +493,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModel_reasoningConfigured_replaces() {
         mockUpdateForSaveCallRealMethod();
-        // mock 数据
+        // mock 方法
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.CHAT.getType()));
         // 准备参数
@@ -503,7 +511,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModel_reasoningReordered_replaces() {
         mockUpdateForSaveCallRealMethod();
-        // mock 数据：库里已配置思考
+        // mock 方法：库里已配置思考
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(buildConfiguredModel(id));
         // 准备参数：只调整档位顺序
@@ -522,7 +530,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModel_reasoningPlatformMismatch() {
-        // mock 数据
+        // mock 方法
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.CHAT.getType()));
         // 准备参数：提交思考配置，但换成另一个平台的 API 密钥
@@ -540,7 +548,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModel_reasoningEmptyPlatformNotSupported_clears() {
         mockUpdateForSaveCallRealMethod();
-        // mock 数据：库里已配置思考
+        // mock 方法：库里已配置思考
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(buildConfiguredModel(id));
         // 准备参数：同时改成不支持的平台，并提交空档位清空思考配置
@@ -554,8 +562,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 断言：清空时不做平台校验，走单条 UPDATE
         assertNull(assertUpdateForSave(1).getReasoningConfig());
     }
-
-    // ========== 删除模型 ==========
 
     @Test
     public void testDeleteModel_usedByAgent() {
@@ -585,8 +591,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         modelService.deleteModel(MODEL_ID);
         verify(modelMapper).deleteById(MODEL_ID);
     }
-
-    // ========== 保存参数校验、VO 与 DO 转换 ==========
 
     @Test
     public void testSaveReqVO_inputModalitiesValid() {
@@ -709,6 +713,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertReasoningInvalid(buildReasoningConfigReqVO(longLevel, buildReasoningLevelReqVO(longLevel)), LEVEL_PATTERN_INVALID);
         assertReasoningInvalid(buildReasoningConfigReqVO("off", buildReasoningLevelReqVO("off"),
                 buildReasoningLevelReqVO("")), LEVEL_PATTERN_INVALID);
+
         // 调用，并断言异常：档位值为 null、档位为 null、重复
         assertReasoningInvalid(buildReasoningConfigReqVO("off", buildReasoningLevelReqVO("off"),
                 buildReasoningLevelReqVO(null)), "思考档位值不能为空");
@@ -807,8 +812,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 JsonUtils.parseTree(JsonUtils.toJsonString(respVO)).get("reasoningConfig"));
     }
 
-    // ========== 校验模型 ==========
-
     @Test
     public void testValidateChatModel_notBelongProvider() {
         mockModel(AiModelTypeEnum.CHAT);
@@ -892,8 +895,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> modelService.validateReasoningPlatform(model), MODEL_REASONING_PLATFORM_MISMATCH,
                 AiPlatformEnum.DEEPSEEK.getPlatform(), AiPlatformEnum.ZHIPU.getPlatform());
     }
-
-    // ========== 查询模型 ==========
 
     @Test
     @SuppressWarnings("unchecked")
@@ -1001,8 +1002,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 MODEL_DEFAULT_NOT_EXISTS);
     }
 
-    // ========== 对话模型 ==========
-
     @Test
     public void testGetChatModel_providerDisable() {
         mockModel(AiModelTypeEnum.CHAT);
@@ -1031,7 +1030,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetChatModel_noSession() {
-        // mock 数据
+        // mock 方法
         Long id = randomLongId();
         Long providerId = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setProviderId(providerId)
@@ -1048,7 +1047,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetChatModel_withSession() {
-        // mock 数据
+        // mock 方法
         Long id = randomLongId();
         Long providerId = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setProviderId(providerId)
@@ -1062,8 +1061,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         verify(modelFactory).getOrCreateChatModel(eq(AiPlatformEnum.OPENAI), eq(provider.getApiKey()), eq(provider.getUrl()),
                 same(provider.getHeaders()), eq(42L));
     }
-
-    // ========== 向量模型 ==========
 
     @Test
     public void testGetOrCreateVectorStore_chatModelRejected() {
@@ -1091,11 +1088,9 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
                 eq("m11"), any(), any());
     }
 
-    // ========== 绘图模型 ==========
-
     @Test
     public void testGetImageModel_success() {
-        // mock 数据：Stability AI 模型与密钥
+        // mock 方法：Stability AI 模型与密钥
         mockModelAndProvider(AiPlatformEnum.STABILITYAI, "stable-diffusion-xl-1024-v1-0", AiModelTypeEnum.IMAGE, AiPlatformEnum.STABILITYAI);
         ImageModel imageModel = mock(ImageModel.class);
         when(modelFactory.getOrCreateImageModel(AiPlatformEnum.STABILITYAI, API_KEY, URL,
@@ -1121,7 +1116,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetMidjourneyApi_success() {
-        // mock 数据
+        // mock 方法
         mockModelAndProvider(AiPlatformEnum.MIDJOURNEY, "midjourney", AiModelTypeEnum.IMAGE, AiPlatformEnum.MIDJOURNEY);
         MidjourneyApi midjourneyApi = mock(MidjourneyApi.class);
         when(modelFactory.getOrCreateMidjourneyApi(API_KEY, URL)).thenReturn(midjourneyApi);
@@ -1174,7 +1169,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetArkService_success() {
-        // mock 数据：豆包 Seedream 模型与密钥
+        // mock 方法：豆包 Seedream 模型与密钥
         mockModelAndProvider(AiPlatformEnum.BYTEDANCE, "doubao-seedream-4-5-251128", AiModelTypeEnum.IMAGE, AiPlatformEnum.BYTEDANCE);
         ArkService arkService = mock(ArkService.class);
         when(modelFactory.getOrCreateArkService(API_KEY, URL)).thenReturn(arkService);
@@ -1196,8 +1191,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 断言：不创建客户端
         verifyNoInteractions(modelFactory);
     }
-
-    // ========== 文字识别模型 ==========
 
     @Test
     public void testGetOcrModel_success() {
@@ -1266,7 +1259,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetOcrModel_modelDisabled() {
-        // mock 数据：模型禁用
+        // mock 方法：模型禁用
         when(modelMapper.selectById(MODEL_ID)).thenReturn(new AiModelDO().setId(MODEL_ID).setProviderId(PROVIDER_ID)
                 .setType(AiModelTypeEnum.OCR.getType()).setStatus(CommonStatusEnum.DISABLE.getStatus()));
 
@@ -1278,7 +1271,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetOcrModelList() {
-        // mock 数据：可用、密钥禁用、平台不一致、平台暂不支持（不按平台名单筛选）、密钥不存在
+        // mock 方法：可用、密钥禁用、平台不一致、平台暂不支持（不按平台名单筛选）、密钥不存在
         AiModelDO ok = buildOcrModel(10L, 100L, AiPlatformEnum.BAIDU);
         AiModelDO keyDisabled = buildOcrModel(11L, 101L, AiPlatformEnum.TENCENT);
         AiModelDO mismatch = buildOcrModel(12L, 102L, AiPlatformEnum.BYTEDANCE);
@@ -1298,8 +1291,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(Arrays.asList(ok, reserved), list);
         verifyNoInteractions(modelFactory);
     }
-
-    // ========== 语音合成模型 ==========
 
     @Test
     public void testGetTextToSpeechModel_success() {
@@ -1341,11 +1332,9 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertSame(tencentTtsApi, result);
     }
 
-    // ========== 测试模型 ==========
-
     @Test
     public void testTestModel_chat() {
-        // mock 数据
+        // mock 方法
         mockModelAndProvider(AiModelTypeEnum.CHAT);
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
@@ -1364,7 +1353,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModel_chatFailMasksApiKey() {
-        // mock 数据：异常消息带密钥
+        // mock 方法：异常消息带密钥
         mockModelAndProvider(AiModelTypeEnum.CHAT);
         when(modelFactory.getOrCreateChatModel(any(), anyString(), anyString(), any(), any()))
                 .thenThrow(new IllegalStateException("401 Unauthorized, key=" + API_KEY));
@@ -1379,7 +1368,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModel_embedding() {
-        // mock 数据
+        // mock 方法
         mockModelAndProvider(AiModelTypeEnum.EMBEDDING);
         EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
         when(embeddingModel.embed(anyString())).thenReturn(new float[1024]);
@@ -1395,7 +1384,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModel_rerank() {
-        // mock 数据：重排成功
+        // mock 方法：重排成功
         AiModelProviderDO provider = mockModelAndProviderReturn(AiModelTypeEnum.RERANK);
         RerankModel rerankModel = mock(RerankModel.class);
         when(modelFactory.getOrCreateRerankModel(eq(AiPlatformEnum.OPENAI), eq(provider.getApiKey()), eq(provider.getUrl()),
@@ -1411,7 +1400,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertTrue(respVO.getSuccess());
         assertEquals("重排正常，返回 2 条", respVO.getMessage());
 
-        // mock 数据：调用失败，重排模型抛出的脱敏消息作为失败根因
+        // mock 方法：调用失败，重排模型抛出的脱敏消息作为失败根因
         doThrow(new AiRerankException("重排服务返回 HTTP 401")).when(rerankModel).call(any(RerankRequest.class));
 
         // 调用
@@ -1420,7 +1409,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertFalse(respVO.getSuccess());
         assertEquals("重排服务返回 HTTP 401", respVO.getMessage());
 
-        // mock 数据：调用成功但没有结果
+        // mock 方法：调用成功但没有结果
         doReturn(new RerankResponse(Collections.emptyList())).when(rerankModel).call(any(RerankRequest.class));
 
         // 调用
@@ -1432,7 +1421,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetRerankModel() {
-        // mock 数据：重排模型
+        // mock 方法：重排模型
         AiModelProviderDO provider = mockModelAndProviderReturn(AiModelTypeEnum.RERANK);
         RerankModel rerankModel = mock(RerankModel.class);
         when(modelFactory.getOrCreateRerankModel(eq(AiPlatformEnum.OPENAI), eq(provider.getApiKey()), eq(provider.getUrl()),
@@ -1467,8 +1456,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> modelService.testModel(MODEL_ID), MODEL_NOT_EXISTS);
         verifyNoInteractions(modelProviderService, modelFactory);
     }
-
-    // ========== 测试数据 ==========
 
     private void mockUpdateForSaveCallRealMethod() {
         // updateForSave 是 Mapper 的默认方法，执行真实逻辑，便于断言最终的 update(entity, wrapper)

@@ -35,7 +35,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         IotSceneRuleTriggerTypeEnum result = matcher.getSupportedTriggerType();
-
         // 断言
         assertEquals(IotSceneRuleTriggerTypeEnum.DEVICE_STATE_UPDATE, result);
     }
@@ -47,7 +46,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         int result = matcher.getPriority();
-
         // 断言
         assertEquals(10, result);
     }
@@ -59,7 +57,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.isEnabled();
-
         // 断言
         assertTrue(result);
     }
@@ -75,7 +72,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -91,7 +87,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -107,7 +102,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -119,7 +113,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, null);
-
         // 断言
         assertFalse(result);
     }
@@ -133,7 +126,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -152,7 +144,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -168,7 +159,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -184,7 +174,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -203,7 +192,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -219,7 +207,6 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -235,12 +222,9 @@ public class IotDeviceStateUpdateTriggerMatcherTest extends IotBaseConditionMatc
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 创建设备状态更新消息

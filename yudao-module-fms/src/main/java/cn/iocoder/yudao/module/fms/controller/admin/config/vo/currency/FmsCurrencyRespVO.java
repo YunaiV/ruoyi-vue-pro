@@ -30,7 +30,7 @@ public class FmsCurrencyRespVO {
     @Schema(description = "汇率", requiredMode = Schema.RequiredMode.REQUIRED, example = "7.120000")
     private BigDecimal exchangeRate;
 
-    @Schema(description = "是否本位币", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否本位币", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean standard;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

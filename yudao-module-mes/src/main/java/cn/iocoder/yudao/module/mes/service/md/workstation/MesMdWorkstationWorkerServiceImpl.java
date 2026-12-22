@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.md.workstation.MesMdWorkstatio
 import cn.iocoder.yudao.module.mes.dal.mysql.md.workstation.MesMdWorkstationWorkerMapper;
 import cn.iocoder.yudao.module.system.api.dept.PostApi;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -57,7 +58,8 @@ public class MesMdWorkstationWorkerServiceImpl implements MesMdWorkstationWorker
     /**
      * 校验人力资源的保存数据：岗位存在，且同一工作站下岗位不重复
      */
-    private void validateWorkstationWorkerSaveData(Long id, MesMdWorkstationWorkerSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateWorkstationWorkerSaveData(Long id, MesMdWorkstationWorkerSaveReqVO reqVO) {
         // 校验岗位是否存在
         postApi.validPostList(Collections.singleton(reqVO.getPostId()));
         // 校验同一工作站下岗位不重复（排除自身）
@@ -80,7 +82,8 @@ public class MesMdWorkstationWorkerServiceImpl implements MesMdWorkstationWorker
     /**
      * 校验人力资源存在
      */
-    private void validateWorkstationWorkerExists(Long id) {
+    @VisibleForTesting
+    void validateWorkstationWorkerExists(Long id) {
         if (workstationWorkerMapper.selectById(id) == null) {
             throw exception(MD_WORKSTATION_WORKER_NOT_EXISTS);
         }

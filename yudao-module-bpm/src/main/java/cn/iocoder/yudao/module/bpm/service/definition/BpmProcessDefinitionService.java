@@ -95,6 +95,12 @@ public interface BpmProcessDefinitionService {
      */
     List<BpmProcessDefinitionInfoDO> getProcessDefinitionInfoList(Collection<String> ids);
 
+    /**
+     * 按流程定义编号查询流程定义信息 Map
+     *
+     * @param ids 流程定义编号数组
+     * @return 流程定义信息 Map，key 为流程定义编号
+     */
     default Map<String, BpmProcessDefinitionInfoDO> getProcessDefinitionInfoMap(Set<String> ids) {
         return convertMap(getProcessDefinitionInfoList(ids), BpmProcessDefinitionInfoDO::getProcessDefinitionId);
     }
@@ -115,6 +121,12 @@ public interface BpmProcessDefinitionService {
      */
     List<ProcessDefinition> getProcessDefinitionList(Set<String> ids);
 
+    /**
+     * 按编号查询 ProcessDefinition Map
+     *
+     * @param ids 编号的数组
+     * @return 流程定义 Map，key 为流程定义编号
+     */
     default Map<String, ProcessDefinition> getProcessDefinitionMap(Set<String> ids) {
         return convertMap(getProcessDefinitionList(ids), ProcessDefinition::getId);
     }

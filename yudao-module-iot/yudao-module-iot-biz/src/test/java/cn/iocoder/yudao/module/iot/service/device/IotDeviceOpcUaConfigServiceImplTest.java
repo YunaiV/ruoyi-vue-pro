@@ -139,7 +139,6 @@ public class IotDeviceOpcUaConfigServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<IotDeviceOpcUaConfigDO> list = opcUaConfigService.getDeviceOpcUaConfigList(
                 new IotOpcUaDeviceConfigListReqDTO().setStatus(CommonStatusEnum.ENABLE.getStatus()));
-
         // 断言：只返回启用、未删除的配置
         assertEquals(1, list.size());
         assertEquals(enabled.getId(), list.get(0).getId());
@@ -163,8 +162,6 @@ public class IotDeviceOpcUaConfigServiceImplTest extends BaseDbUnitTest {
         assertEquals(9000, opcUaConfigMapper.selectById(first.getId()).getTimeout());
         assertEquals(5000, opcUaConfigMapper.selectById(second.getId()).getTimeout());
     }
-
-    // ========== 工具方法 ==========
 
     private void mockDevice(Long deviceId, String protocolType) {
         Long productId = randomLongId();

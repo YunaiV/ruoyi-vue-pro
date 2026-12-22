@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.report.service.ureport2;
 
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ureport2.vo.UReport2FileSaveReqVO;
 import cn.iocoder.yudao.module.report.dal.mysql.ureport2.UReport2FileMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ureport2.UReport2FileVersionRedisDAO;
@@ -12,8 +12,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.eq;
@@ -27,11 +29,16 @@ import static org.mockito.Mockito.verify;
  *
  * @author 芋道源码
  */
-@Import({UReport2FileServiceImpl.class, UReport2FileServiceImplTest.TenantTestConfiguration.class})
-public class UReport2FileServiceImplWithoutCacheTest extends BaseDbUnitTest {
+@Import({UReport2FileServiceImpl.class, UReport2FileVersionRedisDAO.class,
+        UReport2FileServiceImplTest.TenantTestConfiguration.class})
+public class UReport2FileServiceImplWithoutCacheTest extends BaseDbAndRedisUnitTest {
 
     private static final Long TENANT_ID = 2L;
     private static final String NAME = "demo.ureport.xml";
+    /**
+     * 本测试写入的版本号 Redis key，格式为 report:ureport2_file_version:{tenantId}:{file}
+     */
+    private static final String VERSION_KEY = "report:ureport2_file_version:" + TENANT_ID + ":db:" + NAME;
 
     @Resource
     private ApplicationContext applicationContext;
@@ -42,16 +49,25 @@ public class UReport2FileServiceImplWithoutCacheTest extends BaseDbUnitTest {
     @Resource
     private UReport2FileMapper ureport2FileMapper;
 
-    @MockitoBean
+    /**
+     * 真实读写 Redis；包装为 Spy，用于核对发布次数
+     */
+    @MockitoSpyBean
     private UReport2FileVersionRedisDAO ureport2FileVersionRedisDAO;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
 
     @BeforeEach
     public void setUp() {
         TenantContextHolder.setTenantId(TENANT_ID);
+        // 清理版本号：jedis-mock 的数据在共用 Redis 的用例之间保留
+        stringRedisTemplate.delete(VERSION_KEY);
     }
 
     @AfterEach
     public void tearDown() {
+        stringRedisTemplate.delete(VERSION_KEY);
         TenantContextHolder.clear();
     }
 
@@ -59,8 +75,9 @@ public class UReport2FileServiceImplWithoutCacheTest extends BaseDbUnitTest {
     public void testDeleteFile_withoutReportDefinitionCache() {
         // 断言：没有模板缓存 Bean
         assertNull(applicationContext.getBeanProvider(UReport2ReportDefinitionCache.class).getIfAvailable());
+
         // mock 数据
-        ureport2FileService.saveFile(new UReport2FileSaveReqVO().setName(NAME).setContent("<ureport>v1</ureport>"));
+        String savedVersion = ureport2FileService.saveFile(new UReport2FileSaveReqVO().setName(NAME).setContent("<ureport>v1</ureport>"));
         Long id = ureport2FileMapper.selectByName(NAME).getId();
         assertNotNull(id);
 
@@ -69,6 +86,10 @@ public class UReport2FileServiceImplWithoutCacheTest extends BaseDbUnitTest {
         // 断言：正常删除，保存、删除各发布一次版本号
         assertNull(ureport2FileMapper.selectById(id));
         verify(ureport2FileVersionRedisDAO, times(2)).refresh(eq(TENANT_ID), eq("db:" + NAME));
+        // 断言：Redis 中的版本号已替换为删除时发布的新版本号
+        String version = stringRedisTemplate.opsForValue().get(VERSION_KEY);
+        assertNotNull(version);
+        assertNotEquals(savedVersion, version);
     }
 
 }

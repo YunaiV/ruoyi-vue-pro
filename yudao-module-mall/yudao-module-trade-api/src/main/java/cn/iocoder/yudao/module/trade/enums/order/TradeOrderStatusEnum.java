@@ -3,8 +3,8 @@ package cn.iocoder.yudao.module.trade.enums.order;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 
@@ -13,7 +13,7 @@ import java.util.Arrays;
  *
  * @author Sin
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum TradeOrderStatusEnum implements ArrayValuable<Integer> {
 

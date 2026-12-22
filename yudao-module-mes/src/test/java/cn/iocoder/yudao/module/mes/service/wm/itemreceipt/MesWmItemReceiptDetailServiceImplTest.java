@@ -125,8 +125,6 @@ public class MesWmItemReceiptDetailServiceImplTest extends BaseDbUnitTest {
         assertNull(itemReceiptDetailMapper.selectById(detailId).getBatchId());
     }
 
-    // ========== 辅助方法 ==========
-
     private static MesWmItemReceiptDetailSaveReqVO createReqVO() {
         return new MesWmItemReceiptDetailSaveReqVO().setReceiptId(1L).setLineId(11L)
                 .setItemId(2L).setAreaId(3L).setQuantity(BigDecimal.ONE);

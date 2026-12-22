@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
  *
  * 一个活动下，可以有 {@link DiscountProductDO} 商品；
  * 一个商品，在指定时间段内，只能属于一个活动；
+ * 活动被关闭后，不允许再次开启
  *
  * @author 芋道源码
  */
@@ -35,8 +36,6 @@ public class DiscountActivityDO extends BaseDO {
      * 状态
      *
      * 枚举 {@link CommonStatusEnum}
-     *
-     * 活动被关闭后，不允许再次开启。
      */
     private Integer status;
     /**

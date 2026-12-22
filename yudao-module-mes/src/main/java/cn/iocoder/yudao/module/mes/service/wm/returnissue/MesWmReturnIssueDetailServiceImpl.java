@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.wm.returnissue.MesWmReturnIssueDeta
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -36,7 +37,6 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
     @Resource
-    @Lazy
     private MesWmMaterialStockService materialStockService;
 
     @Override
@@ -96,7 +96,8 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
     /**
      * 校验生产退料明细存在
      */
-    private void validateReturnIssueDetailExists(Long id) {
+    @VisibleForTesting
+    void validateReturnIssueDetailExists(Long id) {
         if (issueDetailMapper.selectById(id) == null) {
             throw exception(WM_RETURN_ISSUE_DETAIL_NOT_EXISTS);
         }
@@ -105,7 +106,8 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
     /**
      * 校验保存时的关联数据
      */
-    private void validateReturnIssueDetailSaveData(MesWmReturnIssueDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateReturnIssueDetailSaveData(MesWmReturnIssueDetailSaveReqVO reqVO) {
         // 校验父数据存在
         MesWmReturnIssueLineDO line = issueLineService.validateReturnIssueLineExists(reqVO.getLineId());
         if (ObjUtil.notEqual(line.getIssueId(), reqVO.getIssueId())) {
@@ -135,7 +137,8 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
      * @param excludeDetailId 排除的明细 ID（更新时排除自身，新增时传 null）
      * @param line 退料单行
      */
-    private void validateDetailQuantityNotExceed(Long lineId, BigDecimal newQuantity,
+    @VisibleForTesting
+    void validateDetailQuantityNotExceed(Long lineId, BigDecimal newQuantity,
                                                   Long excludeDetailId, MesWmReturnIssueLineDO line) {
         // 计算已有明细总数量（排除自身）
         List<MesWmReturnIssueDetailDO> details = issueDetailMapper.selectListByLineId(lineId);

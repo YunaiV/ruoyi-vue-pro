@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.creation.ocr;
 
 import cn.hutool.http.HttpUtil;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
@@ -57,8 +56,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
     private AiModelService modelService;
     @Mock
     private FileApi fileApi;
-
-    // ========== recognizeOcr ==========
 
     @Test
     public void testRecognizeOcr_success() {
@@ -159,12 +156,10 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         when(modelService.getOcrModel(MODEL_ID)).thenThrow(exception(OCR_MODEL_PLATFORM_NOT_SUPPORTED, "OPENAI"));
 
         // 调用，并断言异常：不记录
-        assertThrows(ServiceException.class, () -> recognizeOcr(png()));
+        assertServiceException(() -> recognizeOcr(png()), OCR_MODEL_PLATFORM_NOT_SUPPORTED, "OPENAI");
         // 断言
         verifyNoInteractions(ocrMapper);
     }
-
-    // ========== getOcrMyPage、getOcrMy ==========
 
     @Test
     public void testGetOcrMyPage() {
@@ -205,8 +200,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> ocrService.getOcrMy(OCR_ID, USER_ID), OCR_NOT_EXISTS);
     }
 
-    // ========== deleteOcrMy ==========
-
     @Test
     public void testDeleteOcrMy_success() {
         // mock 数据
@@ -228,8 +221,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(ocrMapper, never()).deleteById(OCR_ID);
     }
-
-    // ========== 图片识别管理 ==========
 
     @Test
     public void testGetOcrPage() {
@@ -273,8 +264,6 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verify(ocrMapper, never()).deleteById(OCR_ID);
     }
-
-    // ========== 工具方法 ==========
 
     /**
      * 调用识别：文件服务返回预签名地址，按预签名地址下载出 content

@@ -1,7 +1,11 @@
 package cn.iocoder.yudao.module.ai.service.creation.video;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.ai.controller.admin.creation.video.vo.*;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.video.vo.AiVideoGenerateReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.video.vo.AiVideoMyPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.video.vo.AiVideoPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.video.vo.AiVideoPublicPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.video.vo.AiVideoUpdateReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.video.AiVideoDO;

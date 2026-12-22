@@ -171,8 +171,6 @@ public class FmsReportCommonServiceImplTest extends BaseDbUnitTest {
         assertAmountEquals("100.00", minusAmount);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsLedgerSubjectBalanceRespVO buildProfitLossBalance(Long subjectId) {
         return new FmsLedgerSubjectBalanceRespVO().setSubjectId(subjectId)
                 .setOpeningDebitAmount(new BigDecimal("10.00")).setOpeningCreditAmount(BigDecimal.ZERO)

@@ -18,10 +18,10 @@ public class AppProductSpuRespVO {
     @Schema(description = "商品简介", requiredMode = Schema.RequiredMode.REQUIRED, example = "清凉小短袖简介")
     private String introduction;
 
-    @Schema(description = "分类编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long categoryId;
 
-    @Schema(description = "商品封面图", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "商品封面图", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/xx.png")
     private String picUrl;
 
     @Schema(description = "商品轮播图", requiredMode = Schema.RequiredMode.REQUIRED)

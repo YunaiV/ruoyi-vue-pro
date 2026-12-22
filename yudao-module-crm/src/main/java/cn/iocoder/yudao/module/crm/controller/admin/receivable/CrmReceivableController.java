@@ -30,7 +30,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -97,13 +104,6 @@ public class CrmReceivableController {
         return success(buildReceivableDetail(receivable));
     }
 
-    private CrmReceivableRespVO buildReceivableDetail(CrmReceivableDO receivable) {
-        if (receivable == null) {
-            return null;
-        }
-        return buildReceivableDetailList(Collections.singletonList(receivable)).get(0);
-    }
-
     @GetMapping("/page")
     @Operation(summary = "查询回款分页")
     @PreAuthorize("@ss.hasPermission('crm:receivable:query')")
@@ -131,6 +131,30 @@ public class CrmReceivableController {
         // 导出 Excel
         ExcelUtils.write(response, "回款.xls", "数据", CrmReceivableRespVO.class,
                 buildReceivableDetailList(list));
+    }
+
+    @PutMapping("/submit")
+    @Operation(summary = "提交回款审批")
+    @PreAuthorize("@ss.hasPermission('crm:receivable:update')")
+    public CommonResult<Boolean> submitContract(@RequestParam("id") Long id) {
+        receivableService.submitReceivable(id, getLoginUserId());
+        return success(true);
+    }
+
+    @GetMapping("/audit-count")
+    @Operation(summary = "查询待审核回款数量")
+    @PreAuthorize("@ss.hasPermission('crm:receivable:query')")
+    public CommonResult<Long> getAuditReceivableCount() {
+        return success(receivableService.getAuditReceivableCount(getLoginUserId()));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private CrmReceivableRespVO buildReceivableDetail(CrmReceivableDO receivable) {
+        if (receivable == null) {
+            return null;
+        }
+        return buildReceivableDetailList(Collections.singletonList(receivable)).get(0);
     }
 
     private List<CrmReceivableRespVO> buildReceivableDetailList(List<CrmReceivableDO> receivableList) {
@@ -162,21 +186,6 @@ public class CrmReceivableController {
             findAndThen(contractMap, receivableVO.getContractId(), contract ->
                     receivableVO.setContract(BeanUtils.toBean(contract, CrmContractRespVO.class)));
         });
-    }
-
-    @PutMapping("/submit")
-    @Operation(summary = "提交回款审批")
-    @PreAuthorize("@ss.hasPermission('crm:receivable:update')")
-    public CommonResult<Boolean> submitContract(@RequestParam("id") Long id) {
-        receivableService.submitReceivable(id, getLoginUserId());
-        return success(true);
-    }
-
-    @GetMapping("/audit-count")
-    @Operation(summary = "查询待审核回款数量")
-    @PreAuthorize("@ss.hasPermission('crm:receivable:query')")
-    public CommonResult<Long> getAuditReceivableCount() {
-        return success(receivableService.getAuditReceivableCount(getLoginUserId()));
     }
 
 }

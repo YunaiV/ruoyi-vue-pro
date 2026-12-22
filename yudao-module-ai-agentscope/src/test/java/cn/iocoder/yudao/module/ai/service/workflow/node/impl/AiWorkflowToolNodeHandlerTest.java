@@ -67,8 +67,6 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
     @Mock
     private AiChannelService channelService;
 
-    // ========== MCP 工具 ==========
-
     @Test
     public void testMcp_success() {
         // 准备参数：整串只是一个引用时保留原始类型，否则为渲染后的文本
@@ -150,6 +148,7 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class, () -> mcpNodeHandler.execute(context, inputs));
+        // 断言
         assertEquals(WORKFLOW_EXECUTE_FAIL.getCode(), exception.getCode());
         assertEquals("MCP 工具(delete_order)调用前需要用户确认，不能在工作流里直接执行", exception.getMessage());
         // 断言：仍先按发起用户复核，且不连接 MCP
@@ -157,8 +156,6 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         verify(mcpService, never()).getMcpToolList(any());
         verify(mcpService, never()).callMcpToolOrThrow(any(), anyString(), anyMap());
     }
-
-    // ========== 工具 ==========
 
     @Test
     public void testTool_successWithConvertedArguments() {
@@ -216,8 +213,6 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         verify(toolService, never()).executeTool(any(), anyString());
     }
 
-    // ========== 消息推送 ==========
-
     @Test
     public void testChannel() {
         // 准备参数：标题渲染后为空时置为 null
@@ -235,6 +230,8 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         // 推送失败：节点失败
         doThrow(exception(CHANNEL_SEND_FAIL, "值班群", "HTTP 500")).when(channelService)
                 .sendChannelMessage(9L, USER_ID, null, "订单 1001 已发货");
+
+        // 调用，并断言异常
         assertServiceException(() -> channelNodeHandler.execute(context, inputs), CHANNEL_SEND_FAIL, "值班群", "HTTP 500");
 
         // 没有发起用户；内容渲染后为空
@@ -243,6 +240,7 @@ public class AiWorkflowToolNodeHandlerTest extends BaseMockitoUnitTest {
         AiWorkflowNodeContext blankContext = context("channel", "{\"channelId\":9,\"content\":\"{{start.none}}\"}", USER_ID);
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> channelNodeHandler.execute(blankContext, channelNodeHandler.buildInputs(blankContext)));
+        // 断言
         assertEquals("消息内容渲染后为空", exception.getMessage());
     }
 

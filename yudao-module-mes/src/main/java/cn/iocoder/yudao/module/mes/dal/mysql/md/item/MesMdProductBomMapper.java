@@ -33,10 +33,6 @@ public interface MesMdProductBomMapper extends BaseMapperX<MesMdProductBomDO> {
         return selectList(MesMdProductBomDO::getItemId, itemIds);
     }
 
-    default List<MesMdProductBomDO> selectAll() {
-        return selectList();
-    }
-
     default void deleteByItemId(Long itemId) {
         delete(MesMdProductBomDO::getItemId, itemId);
     }

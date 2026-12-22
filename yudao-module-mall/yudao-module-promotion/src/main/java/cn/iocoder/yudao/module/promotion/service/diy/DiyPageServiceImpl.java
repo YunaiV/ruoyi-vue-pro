@@ -6,11 +6,12 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePropertyUpdateRequestVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePropertyUpdateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.diy.DiyPageConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.diy.DiyPageMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -67,6 +68,7 @@ public class DiyPageServiceImpl implements DiyPageService {
      * @param templateId 模版编号
      * @param name Page 名字
      */
+    @VisibleForTesting
     void validateNameUnique(Long id, Long templateId, String name) {
         if (templateId != null || StrUtil.isBlank(name)) {
             return;
@@ -97,7 +99,8 @@ public class DiyPageServiceImpl implements DiyPageService {
      *
      * @param id 装修页面编号
      */
-    private void validateDiyPageExists(Long id) {
+    @VisibleForTesting
+    void validateDiyPageExists(Long id) {
         if (diyPageMapper.selectById(id) == null) {
             throw exception(DIY_PAGE_NOT_EXISTS);
         }
@@ -127,7 +130,7 @@ public class DiyPageServiceImpl implements DiyPageService {
     }
 
     @Override
-    public void updateDiyPageProperty(DiyPagePropertyUpdateRequestVO updateReqVO) {
+    public void updateDiyPageProperty(DiyPagePropertyUpdateReqVO updateReqVO) {
         // 校验存在
         validateDiyPageExists(updateReqVO.getId());
         // 更新

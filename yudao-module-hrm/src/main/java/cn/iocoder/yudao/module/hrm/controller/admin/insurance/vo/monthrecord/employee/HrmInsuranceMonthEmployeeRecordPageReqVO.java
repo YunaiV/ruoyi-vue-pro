@@ -27,7 +27,7 @@ public class HrmInsuranceMonthEmployeeRecordPageReqVO extends PageParam {
     @Schema(description = "参保地区编号", example = "440300")
     private Integer areaId;
 
-    @Schema(description = "参保状态", example = "1")
+    @Schema(description = "参保状态，参见 HrmInsuranceEmployeeStatusEnum 枚举", example = "1")
     @InEnum(value = HrmInsuranceEmployeeStatusEnum.class, message = "参保状态必须是 {value}")
     private Integer status;
 

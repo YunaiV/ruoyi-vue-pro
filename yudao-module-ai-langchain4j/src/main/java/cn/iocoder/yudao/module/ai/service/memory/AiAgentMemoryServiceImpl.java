@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamRuntime;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -80,7 +81,6 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionStreamRuntime sessionStreamRuntime;
-
     @Resource
     private YudaoAiProperties aiProperties;
 
@@ -116,7 +116,8 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     /**
      * 校验长期记忆存在
      */
-    private AiAgentMemoryDO validateMemoryExists(Long id) {
+    @VisibleForTesting
+    AiAgentMemoryDO validateMemoryExists(Long id) {
         AiAgentMemoryDO memory = memoryMapper.selectById(id);
         if (memory == null) {
             throw exception(MEMORY_NOT_EXISTS);
@@ -184,7 +185,8 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     /**
      * 校验 Agent 对该用户可用，且开启了长期记忆
      */
-    private void validateMemoryAgent(Long userId, Long agentId) {
+    @VisibleForTesting
+    void validateMemoryAgent(Long userId, Long agentId) {
         AiAgentDO agent = agentService.validateAgentUsable(agentId, userId);
         if (!agent.getMemoryEnabled()) {
             throw exception(MEMORY_DISABLED);
@@ -196,7 +198,8 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
      *
      * @return 去除首尾空白的正文
      */
-    private String validateContentLength(String content) {
+    @VisibleForTesting
+    String validateContentLength(String content) {
         String trimmed = StrUtil.trim(content);
         int maxLength = aiProperties.getMemory().getMaxLength();
         if (trimmed != null && trimmed.length() > maxLength) {

@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.slip.sendrecord.Hr
 import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.slip.HrmSalarySlipSendRecordDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * HRM 工资条发放记录 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalarySlipSendRecordMapper extends BaseMapperX<HrmSalarySlipSendRecordDO> {
 

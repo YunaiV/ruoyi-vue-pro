@@ -46,7 +46,7 @@ public class ProductCommentRespVO {
     @Schema(description = "商品 SKU 规格值数组")
     private List<ProductSkuSaveReqVO.Property> skuProperties;
 
-    @Schema(description = "是否可见", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean visible;
 
     @Schema(description = "评分星级 1-5 分", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
@@ -64,7 +64,7 @@ public class ProductCommentRespVO {
     @Schema(description = "评论图片地址数组，以逗号分隔最多上传 9 张", requiredMode = Schema.RequiredMode.REQUIRED, example = "[https://www.iocoder.cn/xx.png]")
     private List<String> picUrls;
 
-    @Schema(description = "商家是否回复", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "商家是否回复", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean replyStatus;
 
     @Schema(description = "回复管理员编号", example = "9527")

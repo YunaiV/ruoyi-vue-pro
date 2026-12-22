@@ -41,10 +41,10 @@ public class HrmPerformanceAssessmentTemplateRespVO {
     @Schema(description = "考核维度列表")
     private List<Dimension> dimensions;
 
-    @Schema(description = "创建人")
+    @Schema(description = "创建人", example = "1")
     private String creator;
 
-    @Schema(description = "创建人名称")
+    @Schema(description = "创建人名称", example = "管理员")
     private String creatorName;
 
     @Schema(description = "创建时间")

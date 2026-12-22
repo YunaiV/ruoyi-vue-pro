@@ -86,7 +86,6 @@ public class HrmSalarySlipSendRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long sendRecordId = salarySlipSendRecordService.sendSalarySlip(reqVO);
-
         // 断言
         HrmSalarySlipSendRecordDO sendRecord = salarySlipSendRecordMapper.selectById(sendRecordId);
         assertEquals(monthRecord.getEmployeeCount(), sendRecord.getEmployeeCount());
@@ -162,7 +161,6 @@ public class HrmSalarySlipSendRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long sendRecordId = salarySlipSendRecordService.sendSalarySlip(reqVO);
-
         // 断言
         assertEquals(1, salarySlipSendRecordMapper.selectById(sendRecordId).getSendEmployeeCount());
         verify(salarySlipService).createSalarySlipList(
@@ -198,7 +196,6 @@ public class HrmSalarySlipSendRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long sendRecordId = salarySlipSendRecordService.sendSalarySlip(reqVO);
-
         // 断言
         assertEquals(1, salarySlipSendRecordMapper.selectById(sendRecordId).getSendEmployeeCount());
         verify(salarySlipService).createSalarySlipList(
@@ -215,7 +212,6 @@ public class HrmSalarySlipSendRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salarySlipSendRecordService.deleteSalarySlipSendRecord(sendRecord.getId());
-
         // 断言
         assertNull(salarySlipSendRecordMapper.selectById(sendRecord.getId()));
         verify(salarySlipService).deleteSalarySlipListBySendRecordId(sendRecord.getId());
@@ -238,7 +234,6 @@ public class HrmSalarySlipSendRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<HrmSalarySlipSendRecordDO> pageResult =
                 salarySlipSendRecordService.getSalarySlipSendRecordPage(reqVO);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(matchedRecord.getId(), pageResult.getList().get(0).getId());
@@ -253,12 +248,9 @@ public class HrmSalarySlipSendRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<HrmSalaryMonthEmployeeRecordDO> pageResult =
                 salarySlipSendRecordService.getSalarySlipSendEmployeePage(reqVO);
-
         // 断言
         assertEquals(0L, pageResult.getTotal());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmSalaryMonthRecordDO createMonthRecord(Integer year, Integer month, Integer employeeCount) {
         return randomPojo(HrmSalaryMonthRecordDO.class, o -> {

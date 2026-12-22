@@ -40,7 +40,7 @@ public class TencentTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_success() {
+    public void testTranscribe_success() {
         // 准备参数
         server.enqueue(Response.json(200, "{\"Response\":{\"Result\":\"腾讯云语音识别\",\"AudioDuration\":2000,"
                 + "\"WordSize\":0,\"WordList\":null,\"RequestId\":\"req-asr-1\"}}"));
@@ -72,7 +72,7 @@ public class TencentTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_errorResponse() {
+    public void testTranscribe_errorResponse() {
         // 准备参数
         server.enqueue(Response.json(200, "{\"Response\":{\"Error\":{\"Code\":\"FailedOperation.UserNotRegistered\","
                 + "\"Message\":\"service not open\"},\"RequestId\":\"req-asr-2\"}}"));
@@ -80,21 +80,29 @@ public class TencentTranscriptionModelTest {
         // 调用，并断言异常
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> buildModel("16k_en").transcribe(prompt(SpeechMockServer.wav(64))));
+        // 断言
         assertTrue(ex.getMessage().contains("FailedOperation.UserNotRegistered"), ex.getMessage());
         assertTrue(ex.getMessage().contains("req-asr-2"), ex.getMessage());
         assertFalse(ex.getMessage().contains(SECRET_KEY));
     }
 
     @Test
-    public void testCall_invalid() {
-        // 密钥格式不正确
+    public void testConstructor_invalidApiKeyOrModel() {
+        // 调用，并断言异常：密钥格式不正确
         assertThrows(IllegalArgumentException.class,
                 () -> new TencentTranscriptionModel(server.baseUrl(), SECRET_ID, null));
         // 不是 16k 引擎
         assertThrows(IllegalArgumentException.class, () -> buildModel("8k_zh"));
+        // 断言：没有发出请求
+        assertTrue(server.requests().isEmpty());
+    }
 
+    @Test
+    public void testTranscribe_invalidAudio() {
+        // 准备参数
         TencentTranscriptionModel model = buildModel(null);
-        // 非 WAV
+
+        // 调用，并断言异常：非 WAV
         assertThrows(IllegalArgumentException.class, () -> model.transcribe(prompt(SpeechMockServer.mp3(64))));
         // Base64 编码后超过 3 MB
         assertThrows(IllegalArgumentException.class,

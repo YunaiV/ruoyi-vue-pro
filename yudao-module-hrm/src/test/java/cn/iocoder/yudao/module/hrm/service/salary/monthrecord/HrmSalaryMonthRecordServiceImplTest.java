@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.statistics.HrmAttendanceMonthRecordRespVO;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.monthrecord.HrmSalaryMonthRecordCreateReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.monthrecord.HrmSalaryMonthRecordPageReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.monthrecord.HrmSalaryPayrollReadinessRespVO;
@@ -116,7 +117,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long monthRecordId = monthRecordService.createMonthRecord(reqVO);
-
         // 断言
         assertNotNull(monthRecordId);
         HrmSalaryMonthRecordDO monthRecord = monthRecordMapper.selectById(monthRecordId);
@@ -129,7 +129,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMonthRecord_emptyOptionCategory() {
-        // mock 数据：加班工资明细已隐藏，基本工资明细仍可见
+        // mock 方法：加班工资明细已隐藏，基本工资明细仍可见
         when(salaryOptionService.getSalaryOptionList(false, true)).thenReturn(Arrays.asList(
                 HrmSalaryOptionDO.builder().code(10).parentCode(0).name("基本工资").build(),
                 HrmSalaryOptionDO.builder().code(10101).parentCode(10).name("岗位工资").build(),
@@ -139,7 +139,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = monthRecordService.createMonthRecord(reqVO);
-
         // 断言：不生成空分类，避免前端把分类当成工资项
         List<HrmSalaryMonthRecordDO.OptionHeader> headers = monthRecordMapper.selectById(id).getOptionHeaders();
         assertEquals(1, headers.size());
@@ -150,7 +149,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMonthRecord_salaryConfigCycle() {
-        // mock 数据
+        // mock 方法
         when(salaryConfigService.getSalaryConfig()).thenReturn(
                 HrmSalaryConfigDO.builder().cycleStartDay(26).cycleEndDay(25).build());
         when(salaryOptionService.getSalaryOptionList(false, true))
@@ -161,7 +160,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long monthRecordId = monthRecordService.createMonthRecord(reqVO);
-
         // 断言
         HrmSalaryMonthRecordDO monthRecord = monthRecordMapper.selectById(monthRecordId);
         assertEquals(LocalDate.of(2026, 7, 26).atStartOfDay(), monthRecord.getStartTime());
@@ -196,7 +194,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long monthRecordId = monthRecordService.createMonthRecord(reqVO);
-
         // 断言
         assertNotEquals(deletedRecord.getId(), monthRecordId);
         assertNull(monthRecordMapper.selectById(deletedRecord.getId()));
@@ -205,7 +202,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateNextMonthRecord_firstMonth() {
-        // mock 数据
+        // mock 方法
         when(salaryConfigService.getSalaryConfig()).thenReturn(
                 HrmSalaryConfigDO.builder().startYear(2026).startMonth(7).build());
         when(salaryOptionService.getSalaryOptionList(false, true))
@@ -213,7 +210,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long monthRecordId = monthRecordService.createNextMonthRecord();
-
         // 断言
         HrmSalaryMonthRecordDO monthRecord = monthRecordMapper.selectById(monthRecordId);
         assertEquals(2026, monthRecord.getYear());
@@ -238,7 +234,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long monthRecordId = monthRecordService.createNextMonthRecord();
-
         // 断言
         assertEquals(HrmSalaryMonthRecordStatusEnum.HISTORY.getStatus(),
                 monthRecordMapper.selectById(previousMonthRecord.getId()).getStatus());
@@ -254,7 +249,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
                 buildMonthRecord(2026, 7, HrmSalaryMonthRecordStatusEnum.UNCOMPUTED.getStatus());
         monthRecordMapper.insert(monthRecord);
         HrmEmployeeDO employee = buildActiveEmployee(1L, "NO-001");
-        when(employeeService.getEmployeeList(any())).thenReturn(
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(
                 Collections.singletonList(employee));
         HrmSalaryGroupDO salaryGroup = HrmSalaryGroupDO.builder()
                 .id(10L).taxRuleId(20L).salaryStandard(new BigDecimal("21.75")).build();
@@ -301,7 +296,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         monthRecordService.computeMonthRecord(monthRecord.getId());
-
         // 断言
         ArgumentCaptor<LocalDateTime[]> salaryTimesCaptor = ArgumentCaptor.forClass(LocalDateTime[].class);
         verify(salaryEmployeeInfoService).getEffectiveSalaryOptionList(eq(employee), salaryTimesCaptor.capture());
@@ -329,7 +323,8 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
                 buildMonthRecord(2026, 7, HrmSalaryMonthRecordStatusEnum.UNCOMPUTED.getStatus());
         monthRecordMapper.insert(monthRecord);
         HrmEmployeeDO employee = buildActiveEmployee(1L, "NO-001");
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.singletonList(employee));
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class)))
+                .thenReturn(Collections.singletonList(employee));
         HrmSalaryGroupDO salaryGroup = HrmSalaryGroupDO.builder()
                 .id(10L).taxRuleId(20L).salaryStandard(new BigDecimal("21.75")).build();
         when(salaryGroupService.getEmployeeSalaryGroupMap(any()))
@@ -359,7 +354,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         monthRecordService.computeMonthRecord(monthRecord.getId(), false, true,
                 Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
-
         // 断言
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<HrmSalaryMonthEmployeeRecordDO>> employeeRecordsCaptor =
@@ -393,13 +387,12 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         HrmEmployeeDO leftInCycleEmployee = buildActiveEmployee(4L, "NO-004")
                 .setEntryStatus(HrmEmployeeEntryStatusEnum.LEFT.getStatus())
                 .setLeaveTime(monthRecord.getStartTime());
-        when(employeeService.getEmployeeList(any())).thenReturn(Arrays.asList(
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(Arrays.asList(
                 activeEmployee, pendingEntryEmployee, leftBeforeCycleEmployee, leftInCycleEmployee));
 
         // 调用
         List<HrmEmployeeDO> employees =
                 monthRecordService.getPayrollEmployeeList(monthRecord);
-
         // 断言
         assertEquals(Arrays.asList(activeEmployee.getId(), leftInCycleEmployee.getId()),
                 Arrays.asList(employees.get(0).getId(), employees.get(1).getId()));
@@ -417,7 +410,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         monthRecordService.deleteMonthRecord(currentMonthRecord.getId());
-
         // 断言
         assertNull(monthRecordMapper.selectById(currentMonthRecord.getId()));
         assertEquals(HrmSalaryMonthRecordStatusEnum.COMPUTED.getStatus(),
@@ -461,7 +453,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         HrmEmployeeDO groupMissingEmployee = buildActiveEmployee(2L, "NO-002");
         List<HrmEmployeeDO> employees =
                 Arrays.asList(salaryMissingEmployee, groupMissingEmployee);
-        when(employeeService.getEmployeeList(any())).thenReturn(employees);
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(employees);
         when(salaryGroupService.getEmployeeSalaryGroupMap(employees)).thenReturn(
                 Collections.singletonMap(salaryMissingEmployee.getId(),
                         HrmSalaryGroupDO.builder().id(10L).taxRuleId(20L).build()));
@@ -478,7 +470,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         HrmSalaryPayrollReadinessRespVO result =
                 monthRecordService.getPayrollReadiness(monthRecord.getId());
-
         // 断言
         assertEquals(1L, result.getPayrollEmployeeCount());
         assertEquals(0L, result.getSalaryEmployeeCount());
@@ -529,7 +520,6 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<HrmSalaryMonthRecordDO> result =
                 monthRecordService.getMonthRecordPage(reqVO);
-
         // 断言
         assertEquals(1L, result.getTotal());
         assertEquals(monthRecord.getId(), result.getList().get(0).getId());
@@ -547,13 +537,10 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmSalaryMonthRecordDO> result =
                 monthRecordService.getMonthRecordListByStatus(HrmSalaryMonthRecordStatusEnum.COMPUTED.getStatus());
-
         // 断言
         assertEquals(1, result.size());
         assertEquals(monthRecord.getId(), result.get(0).getId());
     }
-
-    // ========== 随机对象 ==========
 
     private static HrmSalaryMonthRecordDO buildMonthRecord(
             Integer year, Integer month, Integer status) {

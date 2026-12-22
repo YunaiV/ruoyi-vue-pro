@@ -16,6 +16,7 @@ import java.util.List;
  * 素材地址支持公网 URL、mm_file://{file_id}、data:{mime};base64,{内容}
  *
  * @see <a href="https://platform.minimax.io/docs/api-reference/video-generation-v2-create">创建视频生成任务</a>
+ *
  * @author 芋道源码
  */
 @Data

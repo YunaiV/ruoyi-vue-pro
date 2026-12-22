@@ -44,8 +44,6 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
     @Resource
     private YudaoAiProperties aiProperties;
 
-    // ========== 写入 ==========
-
     @Test
     public void testCreateAutomationLog() {
         // 准备参数
@@ -89,8 +87,6 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiAutomationLogStatusEnum.SUCCESS.getStatus(),
                 automationLogMapper.selectById(automationLog.getId()).getStatus());
     }
-
-    // ========== 超时收尾 ==========
 
     @Test
     public void testUpdateStaleAutomationLogListFailed() {
@@ -182,8 +178,6 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, automationLogMapper.selectCount(AiAutomationLogDO::getAutomationId, otherAutomationId));
     }
 
-    // ========== 查询 ==========
-
     @Test
     public void testGetAutomationLog_onlyMine() {
         // mock 数据
@@ -203,7 +197,8 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
     public void testGetAutomationLogPage_onlyMine() {
         // mock 数据
         Long automationId = insertAutomation(USER_ID);
-        insertAutomationLog(automationId, AiAutomationLogStatusEnum.SUCCESS.getStatus(), LocalDateTime.now());
+        AiAutomationLogDO automationLog = insertAutomationLog(automationId, AiAutomationLogStatusEnum.SUCCESS.getStatus(),
+                LocalDateTime.now());
         // 准备参数
         AiAutomationLogPageReqVO reqVO = new AiAutomationLogPageReqVO().setAutomationId(automationId);
 
@@ -211,12 +206,15 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
         PageResult<AiAutomationLogDO> page = automationLogService.getAutomationLogPage(reqVO, USER_ID);
         // 断言
         assertEquals(1, page.getTotal());
+        assertEquals(1, page.getList().size());
+        AiAutomationLogDO pageLog = page.getList().get(0);
+        assertEquals(automationLog.getId(), pageLog.getId());
+        assertEquals(automationId, pageLog.getAutomationId());
+        assertEquals(AiAutomationLogStatusEnum.SUCCESS.getStatus(), pageLog.getStatus());
 
         // 调用，并断言异常：其他用户不能查询
         assertServiceException(() -> automationLogService.getAutomationLogPage(reqVO, OTHER_USER_ID), AUTOMATION_NOT_EXISTS);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 插入一条 Agent 目标的定时任务

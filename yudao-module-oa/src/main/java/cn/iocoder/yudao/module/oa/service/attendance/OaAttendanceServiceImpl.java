@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.oa.service.travel.OaTravelApplyService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import jakarta.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -56,15 +57,15 @@ public class OaAttendanceServiceImpl implements OaAttendanceService {
     private OaAttendanceMapper attendanceMapper;
 
     @Resource
-    private OaProperties properties;
-
-    @Resource
     private OaLeaveApplyService leaveApplyService;
     @Resource
     private OaTravelApplyService travelApplyService;
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private OaProperties properties;
 
     @Override
     public void createApplyAttendance(Long userId, OaAttendanceTypeEnum type, LocalDateTime startTime) {
@@ -244,7 +245,8 @@ public class OaAttendanceServiceImpl implements OaAttendanceService {
      * @param userId 当前操作用户编号
      * @return 考勤记录
      */
-    private OaAttendanceDO validateAttendanceExists(Long id, Long userId) {
+    @VisibleForTesting
+    OaAttendanceDO validateAttendanceExists(Long id, Long userId) {
         OaAttendanceDO attendance = attendanceMapper.selectById(id);
         if (attendance == null) {
             throw exception(ATTENDANCE_NOT_EXISTS);
@@ -276,7 +278,8 @@ public class OaAttendanceServiceImpl implements OaAttendanceService {
      * @param type 考勤类型
      * @param status 考勤状态
      */
-    private void validateAttendanceStatus(Integer type, Integer status) {
+    @VisibleForTesting
+    void validateAttendanceStatus(Integer type, Integer status) {
         boolean valid = ObjUtil.equals(type, OaAttendanceTypeEnum.CLOCK_IN.getType())
                 && (ObjUtil.equals(status, OaAttendanceStatusEnum.NORMAL.getStatus())
                 || ObjUtil.equals(status, OaAttendanceStatusEnum.LATE.getStatus()));

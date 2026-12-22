@@ -61,7 +61,7 @@ public interface CodegenService {
      * @param dataSourceConfigId 数据源配置的编号
      * @return 表定义列表
      */
-    List<CodegenTableDO> getCodegenTableList(Long dataSourceConfigId);
+    List<CodegenTableDO> getCodegenTableListByDataSourceConfigId(Long dataSourceConfigId);
 
     /**
      * 查询表定义分页

@@ -27,16 +27,16 @@ public class HrmEmployeeWorkExperienceRespVO {
     @Schema(description = "工作结束日期")
     private LocalDateTime endTime;
 
-    @Schema(description = "离职原因")
+    @Schema(description = "离职原因", example = "职业发展")
     private String reason;
 
-    @Schema(description = "证明人")
+    @Schema(description = "证明人", example = "李四")
     private String witnessName;
 
-    @Schema(description = "证明人手机号")
+    @Schema(description = "证明人手机号", example = "15601691301")
     private String witnessPhone;
 
-    @Schema(description = "工作备注")
+    @Schema(description = "工作备注", example = "负责核心业务研发")
     private String remark;
 
     @Schema(description = "排序", example = "1")

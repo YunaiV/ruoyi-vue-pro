@@ -349,12 +349,10 @@ public class AiModelFactoryImplChatModelTest {
 
     @Test
     public void testGetOrCreateChatModel_headersNotSupported() {
-        // 调用，并断言：不支持自定义 Header 的平台仍直接拒绝
+        // 调用，并断言异常：不支持自定义 Header 的平台仍直接拒绝
         assertThrows(RuntimeException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.ZHIPU,
                 fakeApiKey(), null, ImmutableMap.of("X-Trace", "trace"), null));
     }
-
-    // ========== Azure OpenAI ==========
 
     @Test
     public void testGetOrCreateChatModel_azureRootUrl() throws Exception {
@@ -461,6 +459,7 @@ public class AiModelFactoryImplChatModelTest {
         assertEquals("http://openai:8080", AiModelFactoryImpl.buildAzureRootUrl("http://openai:8080"));
         assertFalse(AiModelFactoryImpl.isAzureOpenAiV1Endpoint("http://openai/v1"));
         assertEquals("http://openai/v1", AiModelFactoryImpl.buildAzureRootUrl("http://openai/v1"));
+
         // 调用，并断言：路径以 /openai、/openai/v1 结尾时照常识别，可经网关前缀
         assertEquals("http://openai", AiModelFactoryImpl.buildAzureRootUrl("http://openai/openai"));
         assertEquals("https://gw.example.com/azure", AiModelFactoryImpl.buildAzureRootUrl("https://gw.example.com/azure/OpenAI/"));
@@ -469,14 +468,17 @@ public class AiModelFactoryImplChatModelTest {
 
     @Test
     public void testGetOrCreateChatModel_azureInvalid() {
-        // 调用，并断言：endpoint 为空、带查询参数时直接拒绝，不回落到 OpenAI 官方地址
+        // 调用，并断言异常：endpoint 为空、带查询参数时直接拒绝，不回落到 OpenAI 官方地址
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
                 fakeApiKey(), null, null, null));
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
                 fakeApiKey(), "https://demo.openai.azure.com?api-version=2024-10-21", null, null));
+
         // 调用，并断言：根地址的请求没有部署名时拒绝，不发出请求
         StreamingChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, fakeApiKey(),
                 "http://127.0.0.1:1", null, null);
+
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> AiChatUtils.call(model, MESSAGES, null));
         assertThrows(IllegalArgumentException.class, () -> AiChatUtils.call(model, MESSAGES,
                 DefaultChatRequestParameters.builder().modelName("..").build()));
@@ -582,8 +584,6 @@ public class AiModelFactoryImplChatModelTest {
         assertThrows(IllegalArgumentException.class, () -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.AZURE,
                 apiKey, url + "?api-version=2024-10-21", null, "emb-a"));
     }
-
-    // ========== Anthropic ==========
 
     @Test
     public void testBuildChatRequestParameters_anthropicReasoning() {
@@ -729,8 +729,6 @@ public class AiModelFactoryImplChatModelTest {
             server.stop(0);
         }
     }
-
-    // ========== 工具方法 ==========
 
     /**
      * 构建 Anthropic 的思考参数

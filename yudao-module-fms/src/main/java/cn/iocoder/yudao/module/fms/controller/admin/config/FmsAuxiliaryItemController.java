@@ -133,7 +133,7 @@ public class FmsAuxiliaryItemController {
             @Parameter(name = "auxiliaryTypeId", description = "辅助核算类别编号", required = true,
                     example = "1024")
     })
-    public CommonResult<List<FmsAuxiliaryItemRespVO>> getAuxiliaryItemSimpleList(
+    public CommonResult<List<FmsAuxiliaryItemRespVO>> getSimpleAuxiliaryItemList(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
             @RequestParam("auxiliaryTypeId") @NotNull Long auxiliaryTypeId) {
         List<FmsAuxiliaryItemDO> list = auxiliaryItemService
@@ -164,7 +164,7 @@ public class FmsAuxiliaryItemController {
     @Parameter(name = "type", description = "辅助核算类别类型", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void getAuxiliaryItemImportTemplate(
+    public void importTemplate(
             @RequestParam("type") @InEnum(FmsAuxiliaryTypeEnum.class) Integer type,
             HttpServletResponse response) throws IOException {
         FmsAuxiliaryItemImportExcelVO example = new FmsAuxiliaryItemImportExcelVO()
@@ -185,7 +185,7 @@ public class FmsAuxiliaryItemController {
     })
     @PreAuthorize("@ss.hasPermission('fms:config:auxiliary:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.IMPORT)
-    public CommonResult<FmsAuxiliaryItemImportRespVO> importAuxiliaryItem(
+    public CommonResult<FmsAuxiliaryItemImportRespVO> importExcel(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
             @RequestParam("auxiliaryTypeId") @NotNull Long auxiliaryTypeId,
             @RequestParam("file") MultipartFile file) throws Exception {

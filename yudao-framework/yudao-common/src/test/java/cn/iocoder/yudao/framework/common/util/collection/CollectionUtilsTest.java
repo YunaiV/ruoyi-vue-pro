@@ -30,7 +30,6 @@ public class CollectionUtilsTest {
 
         // 调用
         CollectionUtils.addIfNotBlank(values, "a", null, "", " ", "b");
-
         // 断言
         assertEquals(Arrays.asList("a", "b"), values);
     }
@@ -44,7 +43,6 @@ public class CollectionUtilsTest {
         Map<String, List<String>> result = CollectionUtils.convertMultiMap(
                 values, value -> value.substring(0, 1),
                 value -> value, LinkedHashMap::new);
-
         // 断言
         assertEquals(Arrays.asList("b", "a"), new ArrayList<>(result.keySet()));
         assertEquals(Arrays.asList("b1", "b2"), result.get("b"));
@@ -131,6 +129,7 @@ public class CollectionUtilsTest {
     public void testConvertPage_nullOrEmpty() {
         // 调用，并断言：null 返回 null
         assertNull(CollectionUtils.convertPage(null, Dog::getName));
+
         // 调用，并断言：列表为空时保留 total
         PageResult<String> result = CollectionUtils.convertPage(
                 new PageResult<>(Collections.<Dog>emptyList(), 10L), Dog::getName);

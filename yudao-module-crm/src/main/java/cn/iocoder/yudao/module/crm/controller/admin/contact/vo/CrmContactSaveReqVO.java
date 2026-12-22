@@ -2,7 +2,12 @@ package cn.iocoder.yudao.module.crm.controller.admin.contact.vo;
 
 import cn.iocoder.yudao.framework.common.validation.Mobile;
 import cn.iocoder.yudao.framework.common.validation.Telephone;
-import cn.iocoder.yudao.module.crm.framework.operatelog.core.*;
+import cn.iocoder.yudao.module.crm.framework.operatelog.core.CrmContactParseFunction;
+import cn.iocoder.yudao.module.crm.framework.operatelog.core.CrmCustomerParseFunction;
+import cn.iocoder.yudao.module.crm.framework.operatelog.core.SysAdminUserParseFunction;
+import cn.iocoder.yudao.module.crm.framework.operatelog.core.SysAreaParseFunction;
+import cn.iocoder.yudao.module.crm.framework.operatelog.core.SysBooleanParseFunction;
+import cn.iocoder.yudao.module.crm.framework.operatelog.core.SysSexParseFunction;
 import com.mzt.logapi.starter.annotation.DiffLogField;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
@@ -21,12 +26,12 @@ public class CrmContactSaveReqVO {
     @Schema(description = "主键", example = "3167")
     private Long id;
 
-    @Schema(description = "姓名", example = "芋艿")
+    @Schema(description = "姓名", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋艿")
     @NotNull(message = "姓名不能为空")
     @DiffLogField(name = "姓名")
     private String name;
 
-    @Schema(description = "客户编号", example = "10795")
+    @Schema(description = "客户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "10795")
     @NotNull(message = "客户编号不能为空")
     @DiffLogField(name = "客户", function = CrmCustomerParseFunction.NAME)
     private Long customerId;
@@ -36,7 +41,7 @@ public class CrmContactSaveReqVO {
     @DiffLogField(name = "下次联系时间")
     private LocalDateTime contactNextTime;
 
-    @Schema(description = "负责人用户编号", example = "14334")
+    @Schema(description = "负责人用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "14334")
     @NotNull(message = "负责人不能为空")
     @DiffLogField(name = "负责人", function = SysAdminUserParseFunction.NAME)
     private Long ownerUserId;
@@ -68,7 +73,7 @@ public class CrmContactSaveReqVO {
     @DiffLogField(name = "所在地", function = SysAreaParseFunction.NAME)
     private Integer areaId;
 
-    @Schema(description = "地址")
+    @Schema(description = "地址", example = "人民路 88 号")
     @DiffLogField(name = "地址")
     private String detailAddress;
 
@@ -76,11 +81,11 @@ public class CrmContactSaveReqVO {
     @DiffLogField(name = "性别", function = SysSexParseFunction.NAME)
     private Integer sex;
 
-    @Schema(description = "是否关键决策人")
+    @Schema(description = "是否关键决策人", example = "true")
     @DiffLogField(name = "关键决策人", function = SysBooleanParseFunction.NAME)
     private Boolean master;
 
-    @Schema(description = "职位")
+    @Schema(description = "职位", example = "采购经理")
     @DiffLogField(name = "职位")
     private String post;
 
