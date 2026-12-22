@@ -287,6 +287,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         } finally {
             executor.shutdownNow();
         }
+        // 断言
         assertTrue(smsCodeMapper.selectOne(null).getUsed());
     }
 
@@ -303,6 +304,8 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         smsCodeService.validateSmsCode(reqDTO);
+        // 断言：只校验，不标记为已使用
+        assertFalse(smsCodeMapper.selectOne(null).getUsed());
     }
 
     @Test

@@ -25,7 +25,7 @@ import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamContractScenario.Actual;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamContractScenario.RequestMessage;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamContractScenario.RequestToolCall;
@@ -169,7 +169,7 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
                 .setId(MESSAGE_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole())
                 .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus()));
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         // 上下文压缩使用真实组件
         AiSessionCompactor sessionCompactor = new AiSessionCompactor();

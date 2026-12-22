@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.fms.service.closing;
 
+import cn.hutool.core.io.resource.ResourceUtil;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsClosingTemplateSaveReqVO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.closing.FmsClosingTemplateDO;
@@ -28,6 +30,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.CLOSING_SCHEME_RATIO_INVALID;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.CLOSING_TEMPLATE_NOT_EXISTS;
+import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.CLOSING_TEMPLATE_PRESET_INVALID;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.CLOSING_TEMPLATE_PRESET_SUBJECT_NOT_EXISTS;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -171,6 +174,19 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testValidatePresets_codeDuplicate() {
+        // 准备参数：系统预置模板均合法，再追加一个编码重复的模板
+        List<FmsClosingTemplateServiceImpl.Preset> presets = new ArrayList<>(JsonUtils.parseArray(
+                ResourceUtil.readUtf8Str("fms/closing/closing-template-presets.json"),
+                FmsClosingTemplateServiceImpl.Preset.class));
+        presets.add(presets.get(0));
+
+        // 调用，并断言异常
+        assertServiceException(() -> closingTemplateService.validatePresets(presets),
+                CLOSING_TEMPLATE_PRESET_INVALID);
+    }
+
+    @Test
     public void testGetClosingTemplateList() {
         // mock 数据
         closingTemplateMapper.insert(new FmsClosingTemplateDO().setAccountSetId(1L)
@@ -189,7 +205,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateClosingTemplate() {
-        // mock 数据
+        // mock 方法
         when(accountSetService.validateAccountSetWritePermission(1L, 10L))
                 .thenReturn(new FmsAccountSetDO().setId(1L));
         when(subjectService.getSubjectList(1L, null, 10L)).thenReturn(buildClosingTemplateSubjects());
@@ -210,7 +226,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateClosingTemplate_ratioInvalid() {
-        // mock 数据
+        // mock 方法
         when(accountSetService.validateAccountSetWritePermission(1L, 10L))
                 .thenReturn(new FmsAccountSetDO().setId(1L));
         when(subjectService.getSubjectList(1L, null, 10L)).thenReturn(buildClosingTemplateSubjects());
@@ -249,7 +265,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateClosingTemplate_notExists() {
-        // mock 数据
+        // mock 方法
         when(accountSetService.validateAccountSetWritePermission(1L, 10L))
                 .thenReturn(new FmsAccountSetDO().setId(1L));
 

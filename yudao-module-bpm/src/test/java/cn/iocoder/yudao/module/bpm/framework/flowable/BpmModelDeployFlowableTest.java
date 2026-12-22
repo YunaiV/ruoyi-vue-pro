@@ -6,7 +6,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.vo.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelUpdateReqVO;
@@ -446,7 +446,8 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         // 准备参数：金额 200 走 B1 分支，B1 超时跳转到另一条分支的 C1
         String processInstanceId = deployAndStartTimeoutJumpModel("approve-b1", "approve-c1", 200);
         approveTask(getRunningTask(processInstanceId)); // 审批 A
-        // 断言：跳转前，按流程变量预测 B1 分支
+
+        // 调用，并断言：跳转前，按流程变量预测 B1 分支
         BpmApprovalDetailRespVO detail = getApprovalDetail(processInstanceId);
         assertEquals(List.of("approve-b1"), getActivityNodeIds(detail, BpmTaskStatusEnum.RUNNING));
         assertEquals(List.of("approve-b2", "approve-d", "end"), getActivityNodeIds(detail, BpmTaskStatusEnum.NOT_START));
@@ -459,8 +460,10 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         assertEquals(List.of("approve-d", "end"), getActivityNodeIds(detail, BpmTaskStatusEnum.NOT_START));
         assertEquals(List.of("approve-b1"), getActivityNodeIds(detail, BpmTaskStatusEnum.SKIP));
         assertTrue(detail.getActivityNodes().stream().noneMatch(node -> "approve-b2".equals(node.getId())));
-        // 断言：C1 审批后，预测 D 之后的节点
+
+        // 调用：C1 审批
         approveTask(getRunningTask(processInstanceId));
+        // 断言：预测 D 之后的节点
         detail = getApprovalDetail(processInstanceId);
         assertEquals(List.of("approve-d"), getActivityNodeIds(detail, BpmTaskStatusEnum.RUNNING));
         assertEquals(List.of("end"), getActivityNodeIds(detail, BpmTaskStatusEnum.NOT_START));
@@ -483,6 +486,7 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         // 调用：BPMN 设计器的模型，其它超时执行动作，正常部署
         modelServiceImpl.updateModelBpmnXml(bpmnModelId, bpmnXml);
         modelServiceImpl.deployModel(1L, bpmnModelId);
+        // 断言
         assertEquals(1, repositoryService.createProcessDefinitionQuery().processDefinitionKey(MODEL_KEY).count());
         tearDown();
 

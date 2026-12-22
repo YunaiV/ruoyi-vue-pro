@@ -39,7 +39,7 @@ public class BaiduTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_success() {
+    public void testTranscribe_success() {
         // 准备参数
         server.enqueue(Response.json(200, "{\"corpus_no\":\"1\",\"err_msg\":\"success.\",\"err_no\":0,"
                 + "\"result\":[\"北京科技馆。\"],\"sn\":\"sn-1\"}"));
@@ -66,7 +66,7 @@ public class BaiduTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_errorWithHttp200() {
+    public void testTranscribe_errorWithHttp200() {
         // 准备参数：失败时 HTTP 状态仍为 200
         server.enqueue(Response.json(200, "{\"err_msg\":\"speech quality error.\",\"err_no\":3301,\"sn\":\"sn-2\"}"));
 
@@ -80,12 +80,19 @@ public class BaiduTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_invalid() {
-        // 模型不是 dev_pid
+    public void testConstructor_invalidModel() {
+        // 调用，并断言异常：模型不是 dev_pid
         assertThrows(IllegalArgumentException.class, () -> buildModel("pro"));
+        // 断言：没有发出请求
+        assertTrue(server.requests().isEmpty());
+    }
 
+    @Test
+    public void testTranscribe_invalidAudio() {
+        // 准备参数
         BaiduTranscriptionModel model = buildModel(null);
-        // 非 WAV
+
+        // 调用，并断言异常：非 WAV
         assertThrows(IllegalArgumentException.class, () -> model.transcribe(prompt(SpeechMockServer.mp3(64))));
         // 采样率不是 16000 / 8000
         assertThrows(IllegalArgumentException.class, () -> model.transcribe(prompt(wav(44100, 64))));

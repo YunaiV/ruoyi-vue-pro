@@ -35,9 +35,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
@@ -457,6 +459,9 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PageResult<PmsKnowledgeDocumentDO> pageResult = documentService.getDocumentSearchPage(pageReqVO, userId);
         // 断言
         assertEquals(2, pageResult.getTotal());
+        assertEquals(2, pageResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList("产品说明", "普通标题")),
+                convertSet(pageResult.getList(), PmsKnowledgeDocumentDO::getTitle));
         assertEquals("产品", pageReqVO.getKeyword());
     }
 
@@ -499,6 +504,9 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PageResult<PmsKnowledgeDocumentDO> pageResult = documentService.getDocumentSearchPage(pageReqVO, userId);
         // 断言：空关键词按当前产品语义返回可读文档
         assertEquals(2, pageResult.getTotal());
+        assertEquals(2, pageResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList("产品说明", "研发规范")),
+                convertSet(pageResult.getList(), PmsKnowledgeDocumentDO::getTitle));
     }
 
     private PmsKnowledgeLibraryDO randomLibraryDO() {

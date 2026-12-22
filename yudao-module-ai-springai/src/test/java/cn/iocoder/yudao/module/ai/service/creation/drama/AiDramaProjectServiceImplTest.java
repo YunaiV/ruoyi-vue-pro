@@ -267,6 +267,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
                 composedStoryboard(2L).setTitle("改过的标题").setVideoPrompt("改过的视频提示词"),
                 (AiDramaStoryboardDO) composedStoryboard(3L).setCreateTime(project.getComposeFinishTime().minusMinutes(1)));
 
+        // 调用，并断言
         assertNull(projectService.getComposeStaleReason(project, storyboards, 1L));
     }
 
@@ -275,6 +276,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：之前合成的成片，没有记录使用的镜头视频，不判断
         AiDramaProjectDO project = composedProject().setComposeVideos(null);
 
+        // 调用，并断言
         assertNull(projectService.getComposeStaleReason(project, ImmutableList.of(composedStoryboard(1L).setVideoUrl("https://files.example.com/x.mp4")), 1L));
     }
 
@@ -285,6 +287,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         List<AiDramaStoryboardDO> storyboards = Arrays.asList(composedStoryboard(1L),
                 composedStoryboard(2L).setVideoUrl("https://files.example.com/2-new.mp4"));
 
+        // 调用，并断言
         assertEquals("成片使用的镜头视频已更换", projectService.getComposeStaleReason(project, storyboards, 1L));
     }
 
@@ -295,6 +298,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         List<AiDramaStoryboardDO> storyboards = Arrays.asList(composedStoryboard(1L),
                 composedStoryboard(2L).setVideoStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()));
 
+        // 调用，并断言
         assertNull(projectService.getComposeStaleReason(project, storyboards, 1L));
     }
 
@@ -312,6 +316,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         List<AiDramaStoryboardDO> storyboards = Arrays.asList(composedStoryboard(1L), composedStoryboard(2L),
                 (AiDramaStoryboardDO) composedStoryboard(3L).setCreateTime(project.getComposeFinishTime().plusMinutes(1)));
 
+        // 调用，并断言
         assertEquals("成片合成后新增了镜头", projectService.getComposeStaleReason(project, storyboards, 1L));
     }
 
@@ -323,6 +328,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         List<AiDramaStoryboardDO> storyboards = Arrays.asList(composedStoryboard(1L), composedStoryboard(2L),
                 (AiDramaStoryboardDO) composedStoryboard(3L).setCreateTime(LocalDateTime.of(2026, 11, 17, 9, 40)));
 
+        // 调用，并断言
         assertEquals("成片合成后新增了镜头", projectService.getComposeStaleReason(project, storyboards, 1L));
         // 视频未完成时不算
         storyboards.get(2).setVideoStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus());
@@ -340,6 +346,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
                 (AiDramaStoryboardDO) composedStoryboard(2L).setCreateTime(sameSecond),
                 (AiDramaStoryboardDO) composedStoryboard(3L).setCreateTime(sameSecond));
 
+        // 调用，并断言
         assertEquals("成片合成后新增了镜头", projectService.getComposeStaleReason(project, storyboards, 1L));
     }
 
@@ -351,6 +358,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         List<AiDramaStoryboardDO> storyboards = Arrays.asList(composedStoryboard(1L), composedStoryboard(2L),
                 composedStoryboard(3L));
 
+        // 调用，并断言
         assertNull(projectService.getComposeStaleReason(project, storyboards, 1L));
     }
 
@@ -361,6 +369,8 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
         List<AiDramaStoryboardDO> storyboards = new ArrayList<>(Arrays.asList(composedStoryboard(1L), composedStoryboard(2L)));
         // 只新增了剧本版本、尚无分镜视频：不算
         storyboards.add(composedStoryboard(3L).setScriptId(2L).setVideoStatus(null).setVideoUrl(null));
+
+        // 调用，并断言
         assertNull(projectService.getComposeStaleReason(project, storyboards, 2L));
         // 当前剧本版本的分镜已有完成视频
         storyboards.add(composedStoryboard(4L).setScriptId(2L));
@@ -463,7 +473,7 @@ public class AiDramaProjectServiceImplTest extends BaseMockitoUnitTest {
                 storyboard(1L, AiDramaStatusEnum.SUCCESS.getStatus()).setScriptId(1L),
                 storyboard(2L, AiDramaStatusEnum.SUCCESS.getStatus()).setScriptId(2L)));
 
-        // 断言：只使用当前剧本版本的镜头，不足 2 个
+        // 调用，并断言异常：只使用当前剧本版本的镜头，不足 2 个
         assertServiceException(() -> projectService.recomposeProject(PROJECT_ID),
                 DRAMA_COMPOSE_STORYBOARD_NOT_SUCCESS, "已完成的镜头不足 2 个");
     }

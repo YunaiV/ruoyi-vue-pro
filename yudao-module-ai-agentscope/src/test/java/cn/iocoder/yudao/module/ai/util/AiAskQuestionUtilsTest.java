@@ -143,7 +143,8 @@ public class AiAskQuestionUtilsTest {
         AiSessionMessageDO.Ask earlyNotice = buildAnsweredAsk().setResponsesItems(ImmutableList.of(
                 new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_NOTICE),
                 toolCallItem("call_1"), result, toolCallItem("call_ask")));
-        // 断言：都不按输出项回放
+
+        // 调用，并断言：都不按输出项回放
         for (AiSessionMessageDO.Ask ask : ImmutableList.of(noItems, otherCall, missingResult, earlyNotice)) {
             assertFalse(AiAskQuestionUtils.isResponsesReplayable(ImmutableList.of(toolPart(ask)), ask));
         }

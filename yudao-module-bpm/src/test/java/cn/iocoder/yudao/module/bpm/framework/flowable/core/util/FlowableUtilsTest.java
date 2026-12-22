@@ -40,6 +40,7 @@ class FlowableUtilsTest {
         // 准备参数
         Map<String, Object> processVariables = new HashMap<>();
 
+        // 调用，并断言
         // 调用 & 断言
         assertNull(FlowableUtils.getProcessInstanceStartUserId(processVariables));
         assertNull(FlowableUtils.getProcessInstanceStartUserId(null));
@@ -117,6 +118,7 @@ class FlowableUtilsTest {
                 .formType(BpmModelFormTypeEnum.CUSTOM.getType())
                 .build();
 
+        // 调用，并断言
         // 调用 & 断言
         assertNull(FlowableUtils.getSummary(null, Collections.emptyMap()));
         assertNull(FlowableUtils.getSummary(processDefinitionInfo, Collections.emptyMap()));

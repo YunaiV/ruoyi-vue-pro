@@ -37,7 +37,7 @@ import static org.mockito.Mockito.*;
 public class OaSupplyIssueServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaSupplyIssueService supplyIssueService;
+    private OaSupplyIssueServiceImpl supplyIssueService;
 
     @Resource
     private OaSupplyApplyItemMapper supplyApplyItemMapper;

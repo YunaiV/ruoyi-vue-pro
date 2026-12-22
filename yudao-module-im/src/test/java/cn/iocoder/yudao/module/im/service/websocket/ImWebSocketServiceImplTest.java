@@ -206,7 +206,7 @@ public class ImWebSocketServiceImplTest extends BaseMockitoUnitTest {
             // 调用：异常应被吞掉，不向上抛
             imWebSocketService.sendNotificationAsync(2L, ImConversationTypeEnum.PRIVATE.getType(),
                     ImContentTypeEnum.TEXT.getType(), dto);
-
+            // 断言
             verify(webSocketSenderApi).sendObject(anyInt(), eq(2L), anyString(), any());
         }
     }

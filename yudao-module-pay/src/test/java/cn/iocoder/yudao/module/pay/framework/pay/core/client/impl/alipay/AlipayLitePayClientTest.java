@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay;
 
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.module.pay.framework.pay.core.client.dto.order.PayOrderRespDTO;
@@ -21,6 +20,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
 import static cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum.CLOSED;
 import static cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum.WAITING;
@@ -162,7 +163,7 @@ public class AlipayLitePayClientTest extends AbstractAlipayClientTest {
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(randomURL(), randomString(), randomInteger());
         reqDTO.setChannelExtras(new HashMap<>());
 
-        assertThrows(ServiceException.class, () -> client.unifiedOrder(reqDTO));
+        assertServiceExceptionCode(() -> client.unifiedOrder(reqDTO), GlobalErrorCodeConstants.BAD_REQUEST);
     }
 
     @Test
@@ -173,7 +174,7 @@ public class AlipayLitePayClientTest extends AbstractAlipayClientTest {
         PayOrderUnifiedReqDTO reqDTO = buildOrderUnifiedReqDTO(randomURL(), randomString(), randomInteger());
         reqDTO.setChannelExtras(Collections.singletonMap(AlipayLitePayClient.BUYER_OPEN_ID_KEY, randomString()));
 
-        assertThrows(ServiceException.class, () -> client.unifiedOrder(reqDTO));
+        assertServiceException(() -> client.unifiedOrder(reqDTO), GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR);
     }
 
     @Test

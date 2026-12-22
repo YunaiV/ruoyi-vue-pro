@@ -186,8 +186,7 @@ public class AiRedisEmbeddingStoreTest extends BaseMockitoUnitTest {
         assertEquals("(@knowledgeId:{1} @documentId:{a\\-b})", AiRedisEmbeddingStore.buildFilterExpression(filter));
         assertEquals("*", AiRedisEmbeddingStore.buildFilterExpression(null));
 
-        // 调用，并断言异常
-        // 不支持的条件直接报错，不静默忽略
+        // 调用，并断言异常：不支持的条件直接报错，不静默忽略
         assertThrows(UnsupportedOperationException.class, () -> AiRedisEmbeddingStore.buildFilterExpression(
                 metadataKey("knowledgeId").isNotEqualTo("1")));
     }

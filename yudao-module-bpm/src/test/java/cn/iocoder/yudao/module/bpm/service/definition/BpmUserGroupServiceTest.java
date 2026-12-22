@@ -62,6 +62,7 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
 
         // 调用
         userGroupService.updateUserGroup(reqVO);
+        // 断言
         // 校验是否更新正确
         BpmUserGroupDO userGroup = userGroupMapper.selectById(reqVO.getId()); // 获取最新的
         AssertUtils.assertPojoEquals(reqVO, userGroup);
@@ -138,8 +139,9 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
                 o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         userGroupMapper.insert(userGroup2);
 
-        // 调用，无异常
-        userGroupService.validateUserGroupList(Arrays.asList(userGroup1.getId(), userGroup2.getId()));
+        // 调用，并断言
+        Assertions.assertDoesNotThrow(() -> userGroupService.validateUserGroupList(
+                Arrays.asList(userGroup1.getId(), userGroup2.getId())));
     }
 
     @Test

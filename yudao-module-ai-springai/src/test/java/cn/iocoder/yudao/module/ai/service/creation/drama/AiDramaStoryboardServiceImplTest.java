@@ -65,8 +65,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -309,8 +311,11 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setId(STORYBOARD_ID);
         reqVO.setSceneNo(1);
 
-        // 断言：同一剧本版本中已有序号 1 的镜头
-        assertThrows(ServiceException.class, () -> storyboardService.updateStoryboardMy(USER_ID, reqVO));
+        // 调用，并断言异常：同一剧本版本中已有序号 1 的镜头
+        ServiceException exception = assertServiceExceptionCode(() -> storyboardService.updateStoryboardMy(USER_ID, reqVO),
+                BAD_REQUEST);
+        // 断言
+        assertEquals("镜头序号 1 已存在", exception.getMessage());
         verify(storyboardMapper, never()).updateForSave(any(AiDramaStoryboardDO.class));
     }
 
@@ -318,8 +323,9 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     public void testDeleteStoryboardMy_running() {
         when(storyboardMapper.selectById(STORYBOARD_ID)).thenReturn(storyboard().setVideoStatus(AiDramaStatusEnum.IN_PROGRESS.getStatus()));
 
-        // 断言：镜头视频生成中不能删除
+        // 调用，并断言异常：镜头视频生成中不能删除
         assertServiceException(() -> storyboardService.deleteStoryboardMy(USER_ID, STORYBOARD_ID), DRAMA_TASK_RUNNING);
+        // 断言
         verify(storyboardMapper, never()).deleteById(any(Long.class));
     }
 
@@ -477,7 +483,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testGenerateStoryboardVideoMy_resubmittedDuringSubmit() {
         mockSubmit();
-        // mock 数据：库中的记录；置为待处理时记下提交编号
+        // mock 方法：库中的记录；置为待处理时记下提交编号
         AtomicReference<Integer> dbStatus = new AtomicReference<>();
         AtomicReference<String> dbTaskId = new AtomicReference<>();
         List<AiDramaStoryboardDO> written = new ArrayList<>();
@@ -723,9 +729,10 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setContinuity(new AiDramaStoryboardDO.Continuity().setVideoReferenceMode("multi_shot")));
         when(videoService.buildVideoSubmitter(any(), any())).thenThrow(exception(VIDEO_PARAMS_INVALID, "模型不支持参考图"));
 
-        // 断言：不丢掉角色参考退回文生视频，直接拒绝，不提交
+        // 调用，并断言异常：不丢掉角色参考退回文生视频，直接拒绝，不提交
         ServiceException e = assertThrows(ServiceException.class,
                 () -> storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID)));
+        // 断言
         assertEquals("视频模型不支持参考图，不能生成连续多镜段", e.getMessage());
         ArgumentCaptor<AiVideoDO> videoCaptor = ArgumentCaptor.forClass(AiVideoDO.class);
         verify(videoService, atLeastOnce()).buildVideoSubmitter(videoCaptor.capture(), any());
@@ -741,9 +748,10 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setCharacters(ImmutableList.of(characterRef(11L))).setLocationId(31L)
                 .setContinuity(new AiDramaStoryboardDO.Continuity().setVideoReferenceMode("multi_shot")));
 
-        // 断言：缺少角色参考时不提交
+        // 调用，并断言异常：缺少角色参考时不提交
         ServiceException e = assertThrows(ServiceException.class,
                 () -> storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID)));
+        // 断言
         assertEquals("连续多镜段缺少角色参考：林夏", e.getMessage());
         verify(videoService, never()).buildVideoSubmitter(any(), any());
     }
@@ -758,9 +766,10 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         .setManualStartFrame(new AiDramaStoryboardDO.ManualStartFrame().setUrl("https://files.example.com/f.png"))
                         .setVideoReferenceMirrors(ImmutableMap.of("https://files.example.com/old.png", "https://mirror.example.com/old.png"))));
 
-        // 断言：镜像已过期时不提交
+        // 调用，并断言异常：镜像已过期时不提交
         ServiceException e = assertThrows(ServiceException.class,
                 () -> storyboardService.generateStoryboardVideoMy(USER_ID, videoReqVO(STORYBOARD_ID)));
+        // 断言
         assertEquals("视频参考镜像已过期：原图不在本镜参考图中", e.getMessage());
         verify(videoService, never()).buildVideoSubmitter(any(), any());
     }
@@ -965,8 +974,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.IN_PROGRESS.getStatus()),
                 eq("task-old"), any())).thenReturn(0);
 
+        // 调用，并断言
         assertEquals(0, storyboardService.syncStoryboardVideo());
-
         // 断言：旧任务的结果不转存，也不再写回
         verify(fileApi, never()).createFile(any(byte[].class));
         verify(storyboardMapper, times(1)).updateByIdAndVideoStatusAndTaskId(any(), any(), any(), any());
@@ -1027,8 +1036,8 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
         when(storyboardMapper.updateByIdAndVideoStatusAndTaskId(eq(STORYBOARD_ID), eq(AiDramaStatusEnum.SAVING.getStatus()),
                 eq("task-1"), any())).thenReturn(1);
 
+        // 调用，并断言
         assertEquals(1, storyboardService.timeoutStoryboardVideo(LocalDateTime.now(), "任务超时"));
-
         // 断言：包含待处理、生成中、转存中；以查询到的状态、任务编号为条件
         verify(storyboardMapper).selectListByVideoStatusAndUpdateTimeLt(eq(Arrays.asList(AiDramaStatusEnum.PENDING.getStatus(),
                 AiDramaStatusEnum.IN_PROGRESS.getStatus(), AiDramaStatusEnum.SAVING.getStatus())), any());

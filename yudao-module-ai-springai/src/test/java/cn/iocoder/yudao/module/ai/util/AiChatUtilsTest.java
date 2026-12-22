@@ -566,6 +566,8 @@ public class AiChatUtilsTest {
         // 准备参数：Ollama 同时写 thinking metadata 和 ReasoningPart
         ChatResponse response = buildReasoningResponse(ImmutableMap.of("thinking", " 思考 "),
                 ReasoningPart.of(" 思考 "), TextPart.of("回答"));
+
+        // 调用，并断言
         // 只取一份，不重复拼接
         assertEquals(" 思考 ", AiChatUtils.getChatResponseReasoningContent(response));
     }

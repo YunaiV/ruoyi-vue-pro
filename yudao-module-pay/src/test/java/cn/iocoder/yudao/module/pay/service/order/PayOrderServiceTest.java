@@ -426,7 +426,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
             // 调用
             PayOrderSubmitRespVO result = orderService.submitOrder(reqVO, userIp);
-            // 断言，数据记录（PayOrderExtensionDO）
+            // 断言：数据记录（PayOrderExtensionDO）
             PayOrderExtensionDO orderExtension = orderExtensionMapper.selectOne(null);
             assertNotNull(orderExtension);
             assertThat(orderExtension).extracting("no", "orderId").isNotNull();
@@ -436,11 +436,11 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
                     .containsExactly(10L, PayChannelEnum.ALIPAY_APP.getCode(), userIp,
                             PayOrderStatusEnum.WAITING.getStatus(), reqVO.getChannelExtras(),
                             null, null, null);
-            // 断言，返回（PayOrderSubmitRespVO）
+            // 断言：返回（PayOrderSubmitRespVO）
             assertThat(result)
                     .extracting("status", "displayMode", "displayContent")
                     .containsExactly(PayOrderStatusEnum.WAITING.getStatus(), PayOrderDisplayModeEnum.URL.getMode(), "tudou");
-            // 断言，调用
+            // 断言：调用
             verify(payOrderServiceImpl).notifyOrder(same(channel), same(unifiedOrderResp));
         }
     }
@@ -1118,8 +1118,10 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         when(client.getOrder(eq(orderExtension.getNo()))).thenReturn(randomPojo(PayOrderRespDTO.class,
                 o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())));
 
-        // 调用，并断言异常
+        // 调用
         orderService.validateOrderActuallyPaid(id);
+        // 断言：已向渠道查询支付单状态
+        verify(client).getOrder(eq(orderExtension.getNo()));
     }
 
     @Test
@@ -1970,7 +1972,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
             // 调用
             orderService.closeOrder(order.getId());
-            // 断言 order、extension 没有变化，因为没更新
+            // 断言：order、extension 没有变化，因为没更新
             assertPojoEquals(order, orderMapper.selectOne(null));
             assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
             verify(payOrderServiceImpl).notifyOrder(same(channel), same(respDTO));

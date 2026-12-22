@@ -143,7 +143,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRecognizeAsr_typeError() {
-        // mock 数据：语音生成模型
+        // mock 方法：语音生成模型
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(
                 buildModel(AiPlatformEnum.DEEPSEEK, "deepseek-tts").setType(AiModelTypeEnum.VOICE.getType()));
 
@@ -156,7 +156,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRecognizeAsr_platformMismatch() {
-        // mock 数据：模型是百度，密钥是阿里云
+        // mock 方法：模型是百度，密钥是阿里云
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(buildModel(AiPlatformEnum.BAIDU, "1537"));
         when(modelProviderService.validateModelProvider(eq(KEY_ID))).thenReturn(buildProvider(AiPlatformEnum.ALIBABA));
 
@@ -170,7 +170,7 @@ public class AiAsrServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRecognizeAsr_notSupported() {
-        // mock 数据：平台不支持语音识别
+        // mock 方法：平台不支持语音识别
         when(modelService.validateModel(eq(MODEL_ID))).thenReturn(buildModel(AiPlatformEnum.MINIMAX, "speech-asr"));
         AiModelProviderDO provider = buildProvider(AiPlatformEnum.MINIMAX);
         when(modelProviderService.validateModelProvider(eq(KEY_ID))).thenReturn(provider);

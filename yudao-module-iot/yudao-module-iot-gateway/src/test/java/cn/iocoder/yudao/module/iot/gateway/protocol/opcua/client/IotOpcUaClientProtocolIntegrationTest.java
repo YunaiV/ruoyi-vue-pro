@@ -405,6 +405,7 @@ public class IotOpcUaClientProtocolIntegrationTest {
 
         // 调用：默认拒绝
         startProtocol(config);
+        // 断言：没有建立连接
         verify(deviceApi, timeout(10000).atLeast(2)).getOpcUaDeviceConfigList(any());
         assertNull(protocol.getSessionManager().getSessions().iterator().next().getClient());
         protocol.stop();
@@ -412,6 +413,7 @@ public class IotOpcUaClientProtocolIntegrationTest {
         // 调用：开启 endpoint-host-rewrite 后可以连接
         config.setEndpointHostRewrite(true);
         startProtocol(config);
+        // 断言：采集到属性值
         await().atMost(20, TimeUnit.SECONDS).until(() -> hasPropertyValue("dev1", "temperature", 25.5D));
     }
 

@@ -333,8 +333,9 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         Object factory = ReflectUtil.getFieldValue(socialClientService, "authRequestFactory");
         ReflectUtil.setFieldValue(socialClientService, "authRequestFactory", null);
         try {
-            // 调用并断言
+            // 调用，并断言：没有可用的社交类型
             assertTrue(socialClientService.getAvailableSocialTypeList(UserTypeEnum.MEMBER.getValue()).isEmpty());
+            // 调用，并断言异常：构建授权请求时提示社交登录未启用
             assertServiceException(() -> socialClientService.buildAuthRequest(SocialTypeEnum.QQ.getType(),
                     UserTypeEnum.MEMBER.getValue(), null), SOCIAL_USER_AUTH_FAILURE, "社交登录未启用");
         } finally {

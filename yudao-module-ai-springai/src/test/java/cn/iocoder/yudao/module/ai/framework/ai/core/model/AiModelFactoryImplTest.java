@@ -1269,9 +1269,8 @@ public class AiModelFactoryImplTest {
 
     @Test
     public void testEmbeddingModelCache() {
-        // 准备参数
+        // 调用
         EmbeddingModel plain = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl, "m");
-
         // 断言：只有 {session} Header 时等同于无 Header；Header 相同复用，变化后是新实例
         assertSame(plain, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
                 ImmutableMap.of("X-Session", "{session}"), "m"));
@@ -1300,9 +1299,8 @@ public class AiModelFactoryImplTest {
 
     @Test
     public void testRerankModelCache() {
-        // 准备参数
+        // 调用
         RerankModel plain = modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, null, "m");
-
         // 断言：配置相同复用（空 Header 等同于没有）；密钥、地址、模型、Header 任一变化后是新实例
         assertSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, ImmutableMap.of(), "m"));
         assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "other-key", baseUrl, null, "m"));

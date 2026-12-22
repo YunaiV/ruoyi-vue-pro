@@ -98,7 +98,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetTeamHomeStatisticsSummary() {
-        // mock 数据
+        // mock 方法
         LocalDate today = LocalDate.now();
         HrmEmployeeDO leader = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("主管");
         HrmEmployeeDO activeEmployee = new HrmEmployeeDO().setId(2L).setName("张三")
@@ -151,7 +151,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetTeamHomeStatisticsSummary_ageNotFilled() {
-        // mock 数据
+        // mock 方法
         HrmEmployeeDO leader = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("主管");
         HrmEmployeeDO employee = new HrmEmployeeDO().setId(2L).setName("未填写年龄的员工")
                 .setEntryStatus(HrmEmployeeEntryStatusEnum.ACTIVE.getStatus());
@@ -176,7 +176,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetTeamHomeCalendar() {
-        // mock 数据
+        // mock 方法
         LocalDate date = LocalDate.of(2026, 7, 30);
         HrmEmployeeDO leader = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("主管");
         HrmEmployeeDO teamEmployee = new HrmEmployeeDO().setId(2L).setName("张三")
@@ -301,7 +301,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetCalendar() {
-        // mock 数据
+        // mock 方法
         LocalDate date = LocalDate.of(2026, 7, 30);
         HrmEmployeeDO loginEmployee = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("张三");
         HrmEmployeeDO birthdayEmployee = new HrmEmployeeDO().setId(2L).setName("李四")
@@ -371,7 +371,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetCalendarRange() {
-        // mock 数据
+        // mock 方法
         LocalDate date = LocalDate.of(2026, 7, 30);
         HrmEmployeeDO loginEmployee = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("张三");
         when(employeeService.getEmployeeByUserId(100L)).thenReturn(loginEmployee);
@@ -401,7 +401,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetCalendar_birthdayAcrossYear() {
-        // mock 数据
+        // mock 方法
         LocalDate startDate = LocalDate.of(2026, 12, 31);
         LocalDate endDate = LocalDate.of(2027, 1, 1);
         HrmEmployeeDO loginEmployee = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("张三");
@@ -430,7 +430,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetEmployeeCalendar() {
-        // mock 数据
+        // mock 方法
         LocalDate date = LocalDate.of(2026, 7, 30);
         LocalDateTime reminderTime = date.atTime(15, 30);
         HrmEmployeeDO loginEmployee = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("张三");
@@ -452,7 +452,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetEmployeeCalendarAttendanceItem() {
-        // mock 数据
+        // mock 方法
         LocalDate date = LocalDate.of(2026, 7, 30);
         HrmEmployeeDO loginEmployee = new HrmEmployeeDO().setId(1L).setUserId(100L).setName("张三");
         when(employeeService.getEmployeeByUserId(100L)).thenReturn(loginEmployee);

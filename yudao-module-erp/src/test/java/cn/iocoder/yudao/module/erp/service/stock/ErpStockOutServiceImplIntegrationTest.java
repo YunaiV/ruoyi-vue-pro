@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.erp.service.stock;
 
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.out.ErpStockOutSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
@@ -38,8 +38,8 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({ErpStockOutServiceImpl.class, ErpStockRecordServiceImpl.class, ErpStockServiceImpl.class})
-public class ErpStockOutServiceImplIntegrationTest extends BaseDbUnitTest {
+@Import({ErpStockOutServiceImpl.class, ErpStockRecordServiceImpl.class, ErpStockServiceImpl.class, ErpNoRedisDAO.class})
+public class ErpStockOutServiceImplIntegrationTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ErpStockOutService stockOutService;
@@ -52,9 +52,6 @@ public class ErpStockOutServiceImplIntegrationTest extends BaseDbUnitTest {
     private ErpStockMapper stockMapper;
     @Resource
     private ErpStockRecordMapper stockRecordMapper;
-
-    @MockitoBean
-    private ErpNoRedisDAO noRedisDAO;
 
     @MockitoBean
     private ErpProductService productService;

@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.oa.service.seal;
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.OaSealPageReqVO;
 import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.OaSealSaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealDO;
@@ -15,10 +15,12 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -32,17 +34,18 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import(OaSealServiceImpl.class)
-public class OaSealServiceImplTest extends BaseDbUnitTest {
+@Import({OaSealServiceImpl.class, OaNoRedisDAO.class})
+public class OaSealServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
-    private OaSealService sealService;
+    private OaSealServiceImpl sealService;
 
     @Resource
     private OaSealMapper sealMapper;
 
-    @MockitoBean
+    @MockitoSpyBean
     private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
@@ -66,8 +69,6 @@ public class OaSealServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateSeal() {
-        // mock 单号生成
-        when(noRedisDAO.generate(OaNoRedisDAO.SEAL_NO_PREFIX)).thenReturn("SEAL20260912000001");
         // 准备参数
         OaSealSaveReqVO reqVO = toBean(randomSealDO(), OaSealSaveReqVO.class).setStatus(1);
 
@@ -75,11 +76,13 @@ public class OaSealServiceImplTest extends BaseDbUnitTest {
         Long id = sealService.createSeal(reqVO);
         // 断言
         OaSealDO seal = sealMapper.selectById(id);
-        assertEquals("SEAL20260912000001", seal.getNo());
+        assertTrue(seal.getNo().matches("YZ\\d{14}"), seal.getNo());
         assertEquals(1, seal.getStatus());
         assertEquals(reqVO.getDeptId(), seal.getDeptId());
         verify(deptApi).validateDeptList(Collections.singleton(30L));
         verify(adminUserApi).validateUser(10L);
+        verify(noRedisDAO).generate(OaNoRedisDAO.SEAL_NO_PREFIX);
+        verifyNoMoreInteractions(noRedisDAO);
     }
 
     @Test
@@ -165,6 +168,9 @@ public class OaSealServiceImplTest extends BaseDbUnitTest {
         PageResult<OaSealDO> pageResult = sealService.getSealPage(reqVO);
         // 断言
         assertEquals(2L, pageResult.getTotal());
+        assertEquals(2, pageResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(30L, 31L)),
+                CollectionUtils.convertSet(pageResult.getList(), OaSealDO::getDeptId));
     }
 
     @Test

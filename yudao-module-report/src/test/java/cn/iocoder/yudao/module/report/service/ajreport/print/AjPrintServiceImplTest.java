@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -353,8 +354,9 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         // 不存在
         assertServiceException(() -> printService.designPrint(designReq(id + 100, CONTENT, 0)), AJ_PRINT_NOT_EXISTS);
         // 内容不合法：不保存
-        assertThrows(ServiceException.class, () -> printService.designPrint(designReq(id,
-                CONTENT.replace("\"options\"", "\"options\":{\"formatter\":\"x\"},\"o\""), 2)));
+        assertServiceExceptionCode(() -> printService.designPrint(designReq(id,
+                CONTENT.replace("\"options\"", "\"options\":{\"formatter\":\"x\"},\"o\""), 2)),
+                AJ_PRINT_CONTENT_INVALID);
         assertEquals(2, row(id).getVersion());
         assertTrue(row(id).getContent().contains("order.no"));
     }

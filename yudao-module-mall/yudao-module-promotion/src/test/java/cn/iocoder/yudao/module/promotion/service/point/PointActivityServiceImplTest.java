@@ -179,7 +179,7 @@ public class PointActivityServiceImplTest extends BaseMockitoUnitTest {
         verify(pointActivityMapper).updateById(activityCaptor.capture());
         assertEquals(7, activityCaptor.getValue().getStock());
         assertEquals(7, activityCaptor.getValue().getTotalStock());
-        // 断言：SKU 13 新增
+        // 断言：SKU 13 新增，并继承原活动的开启状态
         ArgumentCaptor<Collection<PointProductDO>> insertCaptor = ArgumentCaptor.forClass(Collection.class);
         verify(pointProductMapper).insertBatch(insertCaptor.capture());
         List<PointProductDO> insertList = new ArrayList<>(insertCaptor.getValue());
@@ -187,6 +187,7 @@ public class PointActivityServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(13L, insertList.get(0).getSkuId());
         assertNull(insertList.get(0).getId());
         assertEquals(ACTIVITY_ID, insertList.get(0).getActivityId());
+        assertEquals(CommonStatusEnum.ENABLE.getStatus(), insertList.get(0).getActivityStatus());
         // 断言：SKU 11 按原编号更新
         ArgumentCaptor<Collection<PointProductDO>> updateCaptor = ArgumentCaptor.forClass(Collection.class);
         verify(pointProductMapper).updateBatch(updateCaptor.capture());

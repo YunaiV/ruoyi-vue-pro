@@ -31,7 +31,7 @@ public class ErpPurchaseStatisticsServiceImplTest extends BaseDbUnitTest {
     private static final LocalDateTime END_TIME = LocalDateTime.of(2024, 6, 1, 0, 0, 0);
 
     @Resource
-    private ErpPurchaseStatisticsService purchaseStatisticsService;
+    private ErpPurchaseStatisticsServiceImpl purchaseStatisticsService;
 
     @Resource
     private ErpPurchaseInMapper purchaseInMapper;

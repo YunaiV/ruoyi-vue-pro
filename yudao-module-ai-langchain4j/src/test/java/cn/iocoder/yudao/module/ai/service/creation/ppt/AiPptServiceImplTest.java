@@ -901,7 +901,7 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testBuildImageOptions() {
-        // 断言：各平台取接近 16:9 的宽高，模型原样传递
+        // 调用，并断言：各平台取接近 16:9 的宽高，模型原样传递
         AiImageOptions gptImage = AiPptServiceImpl.buildImageOptions(new AiModelDO()
                 .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("gpt-image-1"));
         assertEquals("gpt-image-1", gptImage.getModel());

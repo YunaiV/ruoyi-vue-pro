@@ -483,6 +483,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         // 调用：临时容器写入并读回，探测目录随后删除
         AiSandboxConfigTestRespVO result = sandboxConfigService.testSandboxConfig(reqVO);
         System.out.println("[docker-it] test: " + JsonUtils.toJsonString(result));
+        // 断言
         assertTrue(result.getSuccess(), result.getMessage());
         assertNotNull(result.getDockerVersion());
         try (Stream<Path> paths = Files.list(root)) {
@@ -493,6 +494,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
         // 调用：镜像不存在时如实失败
         reqVO.getBackendConfig().setImage("ai-sandbox-not-exists:latest");
+        // 断言
         assertFalse(sandboxConfigService.testSandboxConfig(reqVO).getSuccess());
     }
 

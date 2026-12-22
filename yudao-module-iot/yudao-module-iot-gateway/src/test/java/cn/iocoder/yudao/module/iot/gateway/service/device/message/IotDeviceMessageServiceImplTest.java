@@ -261,10 +261,9 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             when(scriptExecutor.execute(sameScript(), eq("decode"), anyString(), anyLong()))
                     .thenReturn(IotScriptResult.success(output, 1));
 
-            // 调用
+            // 调用，并断言异常
             ServiceException exception = assertThrows(ServiceException.class, () -> deviceMessageService.sendRawMessage(
                     PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID, IotProtocolTypeEnum.TCP, System.nanoTime()), output);
-
             // 断言：抛出 SCRIPT_OUTPUT_INVALID
             assertEquals(SCRIPT_OUTPUT_INVALID.getCode(), exception.getCode(), output);
         }
@@ -837,7 +836,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             deviceMessageService.sendRawReply(buildPropertySet(), source, new byte[]{0x06, 0x00, 0x10, 0x00, 0x01},
                     null, SERVER_ID);
         }
-
         // 断言：不解析响应，不回复
         verifyNoInteractions(scriptExecutor, deviceMessageProducer);
     }
@@ -897,7 +895,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             deviceMessageService.sendRawReply(buildPropertySet(), source, new byte[]{0x06, 0x00, 0x10, 0x00, 0x01},
                     null, SERVER_ID);
         }
-
         // 断言：只记日志，不回复
         verifyNoInteractions(deviceMessageProducer);
     }

@@ -52,7 +52,7 @@ import static org.mockito.Mockito.*;
 public class OaFileNodeServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaFileNodeService fileNodeService;
+    private OaFileNodeServiceImpl fileNodeService;
 
     @Resource
     private OaFileNodeMapper fileNodeMapper;

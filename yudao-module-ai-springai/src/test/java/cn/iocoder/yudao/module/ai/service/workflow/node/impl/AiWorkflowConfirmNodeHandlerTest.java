@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -91,8 +92,10 @@ public class AiWorkflowConfirmNodeHandlerTest extends BaseMockitoUnitTest {
         assertEquals(9L, outputs.get("confirmUserId"));
         assertTrue(Math.abs(((Number) outputs.get("confirmTime")).longValue() - System.currentTimeMillis()) < 60_000L);
         // 没有提交内容
-        assertThrows(ServiceException.class, () -> handler.execute(context(CONFIG, new HashMap<String, Object>()),
-                new HashMap<String, Object>()));
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> handler.execute(context(CONFIG, new HashMap<String, Object>()), new HashMap<String, Object>()));
+        assertEquals(WORKFLOW_EXECUTE_FAIL.getCode(), exception.getCode());
+        assertEquals("没有确认提交", exception.getMessage());
     }
 
     private static void assertInvalid(Map<String, Object> values, String messagePart) {

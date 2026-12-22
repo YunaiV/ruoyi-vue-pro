@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 public class ErpStockServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private ErpStockService stockService;
+    private ErpStockServiceImpl stockService;
 
     @Resource
     private ErpStockMapper stockMapper;

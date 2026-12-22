@@ -27,7 +27,7 @@ public class AiAskQuestionUtilsTest {
 
     @Test
     public void testBuildSummaryText_confirmDecision() {
-        // 断言：没有决定、已拒绝、已允许但没有认领、执行被中断
+        // 调用，并断言：没有决定、已拒绝、已允许但没有认领、执行被中断
         assertEquals("【工具调用确认】send_notice\n（用户没有确认，工具没有执行）", AiAskQuestionUtils.buildSummaryText(buildConfirm(null)));
         assertEquals("【工具调用确认】send_notice\n（用户已拒绝，工具没有执行）", AiAskQuestionUtils.buildSummaryText(buildConfirm(false)));
         assertEquals("【工具调用确认】send_notice\n（用户已允许，工具没有执行）", AiAskQuestionUtils.buildSummaryText(buildConfirm(true)));
@@ -143,7 +143,8 @@ public class AiAskQuestionUtilsTest {
                         .setEncryptedContent("enc-2"),
                 new AiSessionMessageDO.ResponsesItem().setType(AiAskQuestionUtils.RESPONSES_ITEM_TOOL_CALL)
                         .setToolCallId("call_ask").setToolName("ask_question")));
-        // 断言：都不按输出项回放
+
+        // 调用，并断言：都不按输出项回放
         for (AiSessionMessageDO.Ask ask : ImmutableList.of(noItems, otherCall, missingResult, earlyNotice)) {
             assertFalse(AiAskQuestionUtils.isResponsesReplayable(ImmutableList.of(toolPart(ask)), ask));
         }

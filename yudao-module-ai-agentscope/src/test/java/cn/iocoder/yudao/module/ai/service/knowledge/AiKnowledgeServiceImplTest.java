@@ -496,8 +496,8 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGetKnowledgePage_filters() {
         insertKnowledge(OWNER_ID, false, 0);
-        insertKnowledge(OWNER_ID, true, 0);
-        insertKnowledge(OTHER_ID, true, 0);
+        AiKnowledgeDO ownerPublic = insertKnowledge(OWNER_ID, true, 0);
+        AiKnowledgeDO otherPublic = insertKnowledge(OTHER_ID, true, 0);
 
         AiKnowledgePageReqVO my = new AiKnowledgePageReqVO();
         my.setUserId(OWNER_ID);
@@ -508,6 +508,9 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         market.setStatus(0);
         PageResult<AiKnowledgeDO> marketPage = knowledgeService.getKnowledgePage(market);
         assertEquals(2, marketPage.getTotal());
+        assertEquals(2, marketPage.getList().size());
+        assertEquals(ImmutableSet.of(ownerPublic.getId(), otherPublic.getId()),
+                ImmutableSet.copyOf(marketPage.getList().stream().map(AiKnowledgeDO::getId).collect(Collectors.toList())));
     }
 
 }

@@ -462,9 +462,9 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
 
-        // 调用：越界、绝对路径、空的路径段（含根路径与重复的尾部 /）
         for (String path : asList("../SKILL.md", "reference/../SKILL.md", "/etc/passwd",
                 "reference\\a.md", "./SKILL.md", "reference//a.md", "/", "//", "reference//")) {
+            // 调用：越界、绝对路径、空的路径段（含根路径与重复的尾部 /）
             String result = skillFileService.readSkillFile(skill, path);
             // 断言：拒绝
             assertTrue(result.startsWith("路径(" + path + ")不合法"), path);

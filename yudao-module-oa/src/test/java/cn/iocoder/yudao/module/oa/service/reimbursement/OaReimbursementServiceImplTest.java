@@ -51,7 +51,7 @@ import static org.mockito.Mockito.*;
 public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaReimbursementService reimbursementService;
+    private OaReimbursementServiceImpl reimbursementService;
 
     @Resource
     private OaReimbursementMapper reimbursementMapper;
@@ -79,11 +79,14 @@ public class OaReimbursementServiceImplTest extends BaseDbUnitTest {
         Long id = reimbursementService.createReimbursement(randomReimbursementSaveReqVO());
         OaReimbursementSaveReqVO reqVO = randomReimbursementSaveReqVO().setId(id).setTitle("修改后的草稿");
 
-        // 调用，并断言：他人不能修改、提交
+        // 调用，并断言异常：他人不能修改、提交
         assertServiceException(() -> reimbursementService.updateReimbursement(reqVO, 99L), APPLY_ACCESS_DENIED);
         assertServiceException(() -> reimbursementService.submitReimbursement(new OaReimbursementSubmitReqVO()
                 .setId(id), 99L), APPLY_ACCESS_DENIED);
+
+        // 调用
         reimbursementService.updateReimbursement(reqVO, 10L);
+        // 断言
         assertEquals("修改后的草稿", reimbursementMapper.selectById(id).getTitle());
         assertEquals(-1, reimbursementMapper.selectById(id).getStatus());
         verifyNoInteractions(processInstanceApi);

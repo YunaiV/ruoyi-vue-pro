@@ -20,7 +20,7 @@ public class AiAgentHookChainTest {
 
     @Test
     public void testEmpty() {
-        // 断言：空链原样返回，直接执行工具
+        // 调用，并断言：空链原样返回，直接执行工具
         assertTrue(AiAgentHookChain.EMPTY.isEmpty());
         assertEquals("系统指令", AiAgentHookChain.EMPTY.beforeModel("系统指令", "你好"));
         AiAgentHookChain.EMPTY.afterModel("回复");

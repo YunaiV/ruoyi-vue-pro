@@ -21,7 +21,7 @@ import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDT
 import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import com.google.common.collect.ImmutableList;
@@ -146,7 +146,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         }).when(sessionMessageService).updateGeneratingAssistantMessage(any());
         lenient().when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
         // 顶层会话，没有待读取的子 Agent 通知
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         // 开关与库表一样非空（运行时直接拆箱）：不启用工具、记忆、子 Agent，开启上下文压缩
         AiAgentDO agent = new AiAgentDO().setId(1L).setName("客服").setProviderId(1L).setModelId(2L)
@@ -468,6 +468,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         secondWorker.start();
         try {
             taskStream.delete();
+            // 调用：投递任务并放行生成
             addTask();
             release.countDown();
 

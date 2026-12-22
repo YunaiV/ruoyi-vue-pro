@@ -383,7 +383,6 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
         // 断言缓存已刷新
         assertDoesNotThrow(() -> sensitiveWordService.validateText("contains badword here"));
         assertDoesNotThrow(() -> sensitiveWordService.validateText("这条消息里有违禁词哦"));
-
         // 断言
         verify(imSensitiveWordMapper, times(1)).deleteByIds(ListUtil.of(1L, 2L));
         verify(imSensitiveWordMapper, times(2)).selectListByStatus(CommonStatusEnum.ENABLE.getStatus());

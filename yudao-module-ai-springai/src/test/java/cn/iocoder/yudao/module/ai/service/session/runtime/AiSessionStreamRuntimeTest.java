@@ -41,7 +41,7 @@ import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai.tool.ask.AiAskQuestionToolProvider;
@@ -223,7 +223,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 回填默认成功：消息仍在生成中
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
         // 默认是顶层会话，没有待注入的子 Agent 通知
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         // 上下文压缩使用真实组件，依赖与运行时共用同一组 mock
         sessionCompactor = new AiSessionCompactor();

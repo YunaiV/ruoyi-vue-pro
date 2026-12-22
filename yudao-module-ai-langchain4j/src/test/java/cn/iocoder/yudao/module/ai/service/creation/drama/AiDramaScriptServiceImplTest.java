@@ -57,7 +57,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -196,8 +198,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setTitle("末班地铁");
         reqVO.setContent("第一场 车厢");
 
+        // 调用，并断言
         assertEquals(SCRIPT_ID, scriptService.updateScriptMy(USER_ID, reqVO));
-
         // 断言：更新该版本；未传大纲不视为修改，项目状态不变
         verify(scriptMapper).updateById(argThat((AiDramaScriptDO script) -> SCRIPT_ID.equals(script.getId())));
         verify(scriptMapper, never()).insert(any(AiDramaScriptDO.class));
@@ -264,8 +266,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setProjectId(PROJECT_ID);
         reqVO.setContent("新剧本");
 
+        // 调用，并断言
         assertEquals(Long.valueOf(SCRIPT_ID + 1), scriptService.updateScriptMy(USER_ID, reqVO));
-
         // 断言：新增手动编写的版本，项目置为剧本已修改
         verify(scriptMapper).insert(argThat((AiDramaScriptDO script) -> "新剧本".equals(script.getContent())));
         verify(projectService).updateProjectStatus(PROJECT_ID, AiDramaProjectStatusEnum.SCRIPT_CHANGED.getStatus());
@@ -470,7 +472,10 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setStoryboards(ImmutableList.of(first, new AiDramaStoryboardSaveReqVO()));
 
         // 调用，并断言异常
-        assertThrows(ServiceException.class, () -> scriptService.importStoryboardListMy(USER_ID, reqVO));
+        ServiceException exception = assertServiceExceptionCode(() -> scriptService.importStoryboardListMy(USER_ID, reqVO),
+                BAD_REQUEST);
+        // 断言：提示重复的序号，不替换分镜
+        assertEquals("镜头序号 2 重复，请调整后再导入", exception.getMessage());
         verify(storyboardService, never()).updateStoryboardList(any(), any(), any());
     }
 
@@ -483,7 +488,9 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setScriptId(SCRIPT_ID - 1);
         reqVO.setStoryboards(ImmutableList.of(new AiDramaStoryboardSaveReqVO()));
 
-        assertThrows(ServiceException.class, () -> scriptService.importStoryboardListMy(USER_ID, reqVO));
+        ServiceException exception = assertServiceExceptionCode(() -> scriptService.importStoryboardListMy(USER_ID, reqVO),
+                BAD_REQUEST);
+        assertEquals("剧本已有新版本，请重新规划分镜", exception.getMessage());
         verify(storyboardService, never()).updateStoryboardList(any(), any(), any());
     }
 
@@ -775,9 +782,9 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                 + "[第3场] 出租屋\n"
                 + "两人对坐。";
 
+        // 调用
         List<String> scenes = AiDramaScriptServiceImpl.splitScriptScenes(content);
         int[] budgets = AiDramaScriptServiceImpl.estimateSceneSeconds(scenes);
-
         // 断言：三场；前言并入第一场，预算仍取真实标题的「预计 N 秒」
         assertEquals(3, scenes.size());
         assertTrue(scenes.get(0).startsWith("本剧讲述"));
@@ -840,9 +847,9 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                 + "{\"title\":\"回望\",\"characters\":[{\"name\":\"林夏\",\"appearance\":\"不存在的形象\"}]}]";
         mockChatAnswer(chatModel, request -> getContents(request).contains("本次只拆第 1 场") ? firstScene : secondScene);
 
+        // 调用
         List<AiDramaStoryboardPlanRespBO> plans = scriptService.planStoryboardListMy(USER_ID, chatReqVO());
         List<AiDramaStoryboardDO> storyboards = plans.stream().map(AiDramaStoryboardPlanRespBO::getStoryboard).collect(Collectors.toList());
-
         // 断言：逐场调用，每场只带本场原文，按原场次顺序合并；场次以切分为准
         String secondPrompt = captureRequests(chatModel, 2).stream().map(AiDramaScriptServiceImplTest::getContents)
                 .filter(content -> content.contains("本次只拆第 2 场")).findFirst().get();

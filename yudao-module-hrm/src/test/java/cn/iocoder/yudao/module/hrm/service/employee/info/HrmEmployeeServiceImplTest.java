@@ -102,6 +102,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -990,9 +991,9 @@ public class HrmEmployeeServiceImplTest extends BaseDbUnitTest {
                 .setEntryStatus(HrmEmployeeEntryStatusEnum.ACTIVE.getStatus()));
         employeeMapper.insert(employee);
 
-        // 调用
-        employeeService.validateEmployeeListByEntryStatus(
-                singleton(employee.getId()), HrmEmployeeEntryStatusEnum.ACTIVE.getStatus());
+        // 调用，并断言
+        assertDoesNotThrow(() -> employeeService.validateEmployeeListByEntryStatus(
+                singleton(employee.getId()), HrmEmployeeEntryStatusEnum.ACTIVE.getStatus()));
     }
 
     @Test

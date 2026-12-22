@@ -46,7 +46,7 @@ public class RocketMQIotMessageBusTest {
      */
     @Test
     public void testSendMessageWithOneSubscriber() throws InterruptedException {
-        // 准备
+        // 准备参数
         String topic = "test-topic-" + IdUtil.simpleUUID();
 //        String topic = "test-topic-pojo";
         String testMessage = "Hello IoT Message Bus!";
@@ -56,7 +56,7 @@ public class RocketMQIotMessageBusTest {
         AtomicInteger subscriberCount = new AtomicInteger(0);
         AtomicReference<String> subscriberMessageRef = new AtomicReference<>();
 
-        // 发送消息（需要提前发，保证 RocketMQ 路由的创建）
+        // 调用：先发送消息以创建 RocketMQ 路由
         log.info("[testSendMessageWithOneSubscriber][测试 发送消息 - Topic({}), Message({})]", topic, testMessage);
         messageBus.post(topic, testMessage);
 
@@ -87,10 +87,9 @@ public class RocketMQIotMessageBusTest {
         // 注册订阅者
         messageBus.register(subscriber1);
 
-        // 等待消息处理完成（最多等待 5 秒）
+        // 等待消息处理完成
         boolean completed = latch.await(10, TimeUnit.SECONDS);
-
-        // 验证结果
+        // 断言
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriberCount.get(), "订阅者应该收到 1 条消息");
         log.info("[测试] 测试完成 - 订阅者收到{}条消息", subscriberCount.get());
@@ -102,7 +101,7 @@ public class RocketMQIotMessageBusTest {
      */
     @Test
     public void testSendMessageWithTwoSubscribers() throws InterruptedException {
-        // 准备
+        // 准备参数
         String topic = "test-topic-" + IdUtil.simpleUUID();
 //        String topic = "test-topic-pojo";
         TestMessage testMessage = new TestMessage().setNickname("yunai").setAge(18);
@@ -114,7 +113,7 @@ public class RocketMQIotMessageBusTest {
         AtomicInteger subscriber2Count = new AtomicInteger(0);
         AtomicReference<TestMessage> subscriber2MessageRef = new AtomicReference<>();
 
-        // 发送消息（需要提前发，保证 RocketMQ 路由的创建）
+        // 调用：先发送消息以创建 RocketMQ 路由
         log.info("[testSendMessageWithTwoSubscribers][测试 发送消息 - Topic({}), Message({})]", topic, testMessage);
         messageBus.post(topic, testMessage);
 
@@ -170,10 +169,9 @@ public class RocketMQIotMessageBusTest {
         messageBus.register(subscriber1);
         messageBus.register(subscriber2);
 
-        // 等待消息处理完成（最多等待 5 秒）
+        // 等待消息处理完成
         boolean completed = latch.await(10, TimeUnit.SECONDS);
-
-        // 验证结果
+        // 断言
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriber1Count.get(), "订阅者 1 应该收到 1 条消息");
         assertEquals(1, subscriber2Count.get(), "订阅者 2 应该收到 1 条消息");
@@ -187,7 +185,7 @@ public class RocketMQIotMessageBusTest {
      */
     @Test
     public void testMultipleTopics() throws InterruptedException {
-        // 准备
+        // 准备参数
         String topic1 = "device-status-" + IdUtil.simpleUUID();
         String topic2 = "device-data-" + IdUtil.simpleUUID();
         String message1 = "设备在线";
@@ -198,8 +196,7 @@ public class RocketMQIotMessageBusTest {
         AtomicInteger subscriber2Count = new AtomicInteger(0);
         AtomicReference<String> subscriber2MessageRef = new AtomicReference<>();
 
-
-        // 发送消息到不同主题（需要提前发，保证 RocketMQ 路由的创建）
+        // 调用：先发送消息到不同主题以创建 RocketMQ 路由
         log.info("[测试] 发送消息 - Topic1: {}, Message1: {}", topic1, message1);
         messageBus.post(topic1, message1);
         log.info("[测试] 发送消息 - Topic2: {}, Message2: {}", topic2, message2);
@@ -257,8 +254,7 @@ public class RocketMQIotMessageBusTest {
 
         // 等待消息处理完成
         boolean completed = latch.await(10, TimeUnit.SECONDS);
-
-        // 验证结果
+        // 断言
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriber1Count.get(), "状态订阅者应该收到 1 条消息");
         assertEquals(message1, subscriber1MessageRef.get(), "状态订阅者接收到的消息内容不匹配");

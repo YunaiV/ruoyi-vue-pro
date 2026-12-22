@@ -91,6 +91,8 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
                 + "<if test=\"status != null and status != ''\">\n  and status = #{status}\n</if>\n"
                 + "<if test=\"minAmount != null and minAmount &gt; 0\">\n  and amount &gt;= #{minAmount}\n</if>\n"
                 + "order by id";
+
+        // 调用，并断言
         assertSameAsMybatis(template, ctx("status", "PAID", "minAmount", 10));
         assertSameAsMybatis(template, ctx("status", "", "minAmount", 0));
         assertSameAsMybatis(template, ctx("status", null, "minAmount", null));
@@ -107,6 +109,8 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
                 + "  <if test=\"region != null\">\n  and region = #{region}\n  </if>\n"
                 + "  <if test=\"keyword != null\">OR name = #{keyword}</if>\n"
                 + "</where>";
+
+        // 调用，并断言
         assertSameAsMybatis(template, ctx("status", "PAID", "region", "east"));
         assertSameAsMybatis(template, ctx("region", "east"));
         assertSameAsMybatis(template, ctx("keyword", "k"));
@@ -150,6 +154,8 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
                 + "<if test=\"items != null\">\n"
                 + "  and (<foreach collection=\"items\" item=\"it\" separator=\" or \">(code = #{it.code} and qty &gt; #{it.qty})</foreach>)\n"
                 + "</if>";
+
+        // 调用，并断言
         assertSameAsMybatis(template, ctx("ids", Arrays.asList(3, 1, 2)));
         assertSameAsMybatis(template, ctx("ids", Collections.emptyList()));
         assertSameAsMybatis(template, ctx("ids", Collections.singletonList(7)));
@@ -288,6 +294,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testXml_noDtdEntityOrUnsupportedTags() {
+        // 调用，并断言
         for (String template : Arrays.asList(
                 "<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><if test=\"a\">&e;</if>",
                 "<?xml version=\"1.0\"?><if test=\"a\">x</if>",
@@ -488,7 +495,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
             assertFalse(AjSqlXmlTemplate.isXmlTemplate("select e'\\\\' || E'\\' <if test=\"a\">' from t", url), url);
         }
 
-        // 调用：LIKE'C:\' 的 E 不是完整前缀，字符串到 \' 结束，之后的标签照常识别；没有 E'…' 的方言同原来
+        // 调用，并断言：LIKE'C:\' 的 E 不是完整前缀，字符串到 \' 结束，之后的标签照常识别；没有 E'…' 的方言同原来
         assertTrue(AjSqlXmlTemplate.isXmlTemplate("select * from t where p LIKE'C:\\' <if test=\"a\">x</if>", PG_URL));
         assertTrue(AjSqlXmlTemplate.isXmlTemplate("select E'a\\' <where>x</where>", null));
 
@@ -544,27 +551,34 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testImplicit_sqlServerBracketEscape() {
-        // 调用：SQL Server 方括号标识符里 ]] 转义一个 ]，之后的标签文字仍在标识符里
+        // 调用，并断言：SQL Server 方括号标识符里 ]] 转义一个 ]，之后的标签文字仍在标识符里
         assertFalse(AjSqlXmlTemplate.isXmlTemplate("select [a]]<if test=\"x\">] from t", SQLSERVER_URL));
         BoundSql boundSql = AjSqlTemplate.parse("select [a]]<if test=\"x\">b] from t <if test=\"a != null\">where id = #{a}</if>",
                 SQLSERVER_URL, ctx("a", 1), null, null, null);
         assertEquals("select [a]]<if test=\"x\">b] from t where id = ?", normalize(boundSql.getSql()));
-        // 调用：双引号标识符里两个双引号转义一个
+
+        // 调用，并断言：双引号标识符里两个双引号转义一个
         assertFalse(AjSqlXmlTemplate.isXmlTemplate("select \"a\"\"<where>\" from t", PG_URL));
     }
 
     @Test
     public void testLimits_commonListsUnchanged() {
-        // 调用：1000 项的 in 列表、两层 50 × 100 的循环：在上限内，形式同原来
+        // 准备参数：1000 项的列表
         List<Integer> ids = new ArrayList<>();
         for (int i = 0; i < 1000; i++) {
             ids.add(i);
         }
+
+        // 调用：1000 项的 in 列表
         BoundSql list = parse("select id from t_demo_order where id in "
                 + "<foreach collection=\"ids\" item=\"id\" open=\"(\" separator=\",\" close=\")\">#{id}</foreach>", ctx("ids", ids));
+        // 断言：在上限内，形式同原来
         assertEquals(1000, list.getParameterMappings().size());
         assertTrue(normalize(list.getSql()).startsWith("select id from t_demo_order where id in ( ? , ? , ?"));
+
+        // 调用：两层 50 × 100 的循环
         BoundSql nested = parse(nestedForeach(), ctx("groups", nCopies(50, ids.subList(0, 100))));
+        // 断言：在上限内
         assertEquals(5000, nested.getParameterMappings().size());
     }
 
@@ -575,6 +589,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         for (int i = 0; i < 100; i++) {
             hundred.add(i);
         }
+        // 断言
         assertServiceExceptionCode(() -> parse(nestedForeach(), ctx("groups", nCopies(100, hundred))),
                 AJ_DATA_SET_SQL_XML_INVALID);
 
@@ -587,6 +602,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         for (int i = 0; i < 6000; i++) {
             items.add(i);
         }
+        // 断言
         assertServiceExceptionCode(() -> parse("select 1 <foreach collection=\"items\" item=\"i\" separator=\" or \">"
                 + column + " = #{i}</foreach>", ctx("items", items)), AJ_DATA_SET_SQL_XML_INVALID);
 
@@ -598,6 +614,7 @@ public class AjSqlXmlTemplateTest extends BaseMockitoUnitTest {
         for (int i = 0; i <= AjSqlXmlTemplate.MAX_DEPTH; i++) {
             deep.append("</if>");
         }
+        // 断言
         assertServiceExceptionCode(() -> parse(deep.toString(), ctx("a", 1)), AJ_DATA_SET_SQL_XML_INVALID);
         StringBuilder test = new StringBuilder();
         for (int i = 0; i <= AjSqlXmlTemplate.MAX_EXPRESSION_DEPTH; i++) {

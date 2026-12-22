@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 public class OaOfficialDocTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaOfficialDocTemplateService officialDocTemplateService;
+    private OaOfficialDocTemplateServiceImpl officialDocTemplateService;
 
     @Resource
     private OaOfficialDocTemplateMapper officialDocTemplateMapper;

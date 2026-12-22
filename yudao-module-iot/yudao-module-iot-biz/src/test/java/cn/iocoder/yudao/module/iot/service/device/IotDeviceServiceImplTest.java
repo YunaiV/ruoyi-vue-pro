@@ -223,15 +223,17 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 数据：已在线
         IotDeviceDO device = insertDevice(IotDeviceStateEnum.ONLINE.getState(), T0, null);
 
-        // 调用：网关连接的重复上线（refresh = true），推进上线时间，但不算状态变化
+        // 调用，并断言：网关连接的重复上线（refresh = true），推进上线时间，但不算状态变化
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.ONLINE.getState(),
                 T0.plusMinutes(1), true));
         assertEquals(T0.plusMinutes(1), deviceMapper.selectById(device.getId()).getOnlineTime());
-        // 调用：其它来源的重复上线（refresh = false），不推进上线时间
+
+        // 调用，并断言：其它来源的重复上线（refresh = false），不推进上线时间
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.ONLINE.getState(),
                 T0.plusMinutes(2), false));
         assertEquals(T0.plusMinutes(1), deviceMapper.selectById(device.getId()).getOnlineTime());
-        // 调用：更早的上线，不回退上线时间
+
+        // 调用，并断言：更早的上线，不回退上线时间
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.ONLINE.getState(),
                 T0, true));
         assertEquals(T0.plusMinutes(1), deviceMapper.selectById(device.getId()).getOnlineTime());
@@ -303,11 +305,12 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         // mock 数据：已离线，离线时间为 T0
         IotDeviceDO device = insertDevice(IotDeviceStateEnum.OFFLINE.getState(), null, T0);
 
-        // 调用：更晚的离线，推进离线水位，但不算状态变化
+        // 调用，并断言：更晚的离线，推进离线水位，但不算状态变化
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.OFFLINE.getState(),
                 T0.plusMinutes(5), false));
         assertEquals(T0.plusMinutes(5), deviceMapper.selectById(device.getId()).getOfflineTime());
-        // 调用：更早的离线，不回退离线水位
+
+        // 调用，并断言：更早的离线，不回退离线水位
         assertFalse(deviceService.updateDeviceState(device, IotDeviceStateEnum.OFFLINE.getState(),
                 T0, false));
         assertEquals(T0.plusMinutes(5), deviceMapper.selectById(device.getId()).getOfflineTime());

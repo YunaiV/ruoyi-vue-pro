@@ -128,7 +128,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMonthRecord_emptyOptionCategory() {
-        // mock 数据：加班工资明细已隐藏，基本工资明细仍可见
+        // mock 方法：加班工资明细已隐藏，基本工资明细仍可见
         when(salaryOptionService.getSalaryOptionList(false, true)).thenReturn(Arrays.asList(
                 HrmSalaryOptionDO.builder().code(10).parentCode(0).name("基本工资").build(),
                 HrmSalaryOptionDO.builder().code(10101).parentCode(10).name("岗位工资").build(),
@@ -148,7 +148,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMonthRecord_salaryConfigCycle() {
-        // mock 数据
+        // mock 方法
         when(salaryConfigService.getSalaryConfig()).thenReturn(
                 HrmSalaryConfigDO.builder().cycleStartDay(26).cycleEndDay(25).build());
         when(salaryOptionService.getSalaryOptionList(false, true))
@@ -201,7 +201,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateNextMonthRecord_firstMonth() {
-        // mock 数据
+        // mock 方法
         when(salaryConfigService.getSalaryConfig()).thenReturn(
                 HrmSalaryConfigDO.builder().startYear(2026).startMonth(7).build());
         when(salaryOptionService.getSalaryOptionList(false, true))

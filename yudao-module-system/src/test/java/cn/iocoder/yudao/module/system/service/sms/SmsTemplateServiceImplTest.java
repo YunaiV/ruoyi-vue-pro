@@ -320,8 +320,8 @@ public class SmsTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateSmsTemplateCodeDuplicate_success() {
-        // 调用，成功
-        smsTemplateService.validateSmsTemplateCodeDuplicate(randomLongId(), randomString());
+        // 调用，并断言
+        assertDoesNotThrow(() -> smsTemplateService.validateSmsTemplateCodeDuplicate(randomLongId(), randomString()));
     }
 
     @Test

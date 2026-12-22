@@ -82,7 +82,7 @@ public class TongYiTranscriptionModelTest {
     public void testCall_invalidAudio() {
         TongYiTranscriptionModel model = buildModel(null);
 
-        // 非 WAV
+        // 调用，并断言异常：非 WAV
         assertThrows(IllegalArgumentException.class,
                 () -> model.call(prompt("OggS-opus".getBytes(StandardCharsets.US_ASCII))));
         // 空音频

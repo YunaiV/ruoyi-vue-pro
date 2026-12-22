@@ -65,7 +65,7 @@ public class HrmSalaryChangeTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateSalaryChangeTemplate_optionInvalid() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(true)).thenReturn(Collections.singletonList(
                 createSalaryOption(10101, 10, "基本工资", true)));
         // 准备参数
@@ -80,7 +80,7 @@ public class HrmSalaryChangeTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateSalaryChangeTemplate_optionDuplicate() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(true)).thenReturn(Collections.singletonList(
                 createSalaryOption(10101, 10, "基本工资", true)));
         // 准备参数

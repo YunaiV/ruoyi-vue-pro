@@ -123,28 +123,26 @@ public class ForUpdateInnerInterceptorTest {
 
     @Test
     public void testBeforePrepare_sqlServerLock() throws SQLException {
-        // 准备参数
+        // 调用
         BoundSql boundSql = beforePrepare(SelectForUpdateMethod.Kind.LOCK,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), 1L,
                 mockConnection(SQL_SERVER, false, Connection.TRANSACTION_READ_COMMITTED));
+        // 断言：删除 FOR UPDATE，表之后增加提示
         String original = getBoundSql(SelectForUpdateMethod.Kind.LOCK,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), 1L).getSql();
-
-        // 断言：删除 FOR UPDATE，表之后增加提示
         assertEquals(normalize(original.replace("FROM infra_lock_demo", "FROM infra_lock_demo WITH (UPDLOCK, ROWLOCK)")
                 .replace("FOR UPDATE", "")), normalize(boundSql.getSql()));
     }
 
     @Test
     public void testBeforePrepare_sqlServerLockFirst() throws SQLException {
-        // 准备参数
+        // 调用
         BoundSql boundSql = beforePrepare(SelectForUpdateMethod.Kind.LOCK_FIRST,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), null,
                 mockConnection(SQL_SERVER, false, Connection.TRANSACTION_REPEATABLE_READ));
+        // 断言：LIMIT 1 改为 TOP (1)，删除 FOR UPDATE，表之后增加提示
         String original = getBoundSql(SelectForUpdateMethod.Kind.LOCK_FIRST,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), null).getSql();
-
-        // 断言：LIMIT 1 改为 TOP (1)，删除 FOR UPDATE，表之后增加提示
         assertEquals(normalize(original.replaceFirst("SELECT", "SELECT TOP (1)")
                 .replace("FROM infra_lock_demo", "FROM infra_lock_demo WITH (UPDLOCK, ROWLOCK)")
                 .replace("LIMIT 1 FOR UPDATE", "")), normalize(boundSql.getSql()));

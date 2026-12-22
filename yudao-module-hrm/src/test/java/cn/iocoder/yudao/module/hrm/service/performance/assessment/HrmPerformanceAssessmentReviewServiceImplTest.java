@@ -521,6 +521,7 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
             assertServiceException(() -> reviewService.scoreAssessment(1001L, reqVO),
                     PERFORMANCE_QUOTA_ACTUAL_VALUE_INVALID, "销售额完成率");
         }
+        // 断言：阶段状态未变更
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.PENDING.getStatus(),
                 assessmentStageMapper.selectById(fixture.reviewStage.getId()).getStatus());
     }
@@ -590,7 +591,7 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
     @Test
     public void testPreviewScore_lastStage_cumulativeScoreMatchesFinish() {
-        // 调用：最后一个评分阶段，手工指标 80.01；指标汇总 80.005 需先保留两位小数再计算总分
+        // 调用，并断言：最后一个评分阶段，手工指标 80.01；指标汇总 80.005 需先保留两位小数再计算总分
         assertLastStageCumulativeScoreMatchesFinish(new BigDecimal("80.01"));
     }
 

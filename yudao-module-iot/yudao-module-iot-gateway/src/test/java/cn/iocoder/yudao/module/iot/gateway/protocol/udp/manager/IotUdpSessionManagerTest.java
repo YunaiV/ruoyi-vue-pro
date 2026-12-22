@@ -67,6 +67,7 @@ public class IotUdpSessionManagerTest extends BaseMockitoUnitTest {
 
         // 调用：不等待发送结果，立即返回未完成的 Future（不走 sendToDevice 的 5 秒同步等待）
         Future<Void> future = sessionManager.sendToDeviceAsync(DEVICE_ID, DATA, socket);
+        // 断言
         assertFalse(future.isComplete());
         // 发送失败后，转成 106
         promise.fail(new IllegalStateException("Socket closed"));

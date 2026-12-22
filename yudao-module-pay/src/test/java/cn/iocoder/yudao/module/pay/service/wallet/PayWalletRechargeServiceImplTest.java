@@ -59,7 +59,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
+public class PayWalletRechargeServiceImplTest extends BaseMockitoUnitTest {
 
     private static final long RECHARGE_ID = 41L;
     private static final long WALLET_ID = 1L;
@@ -206,7 +206,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRefundWalletRecharge_success() {
-        // mock 数据：已支付、未退款的充值记录；钱包余额刚好足够
+        // mock 方法：已支付、未退款的充值记录；钱包余额刚好足够
         mockRefundableRecharge(true, null);
         when(payWalletService.getWallet(WALLET_ID)).thenReturn(buildWallet(TOTAL_PRICE));
         // mock 方法（创建退款单）
@@ -269,7 +269,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRefundWalletRecharge_balanceNotEnough() {
-        // mock 数据：已支付、未退款的充值记录；钱包余额不足
+        // mock 方法：已支付、未退款的充值记录；钱包余额不足
         mockRefundableRecharge(true, null);
         when(payWalletService.getWallet(WALLET_ID)).thenReturn(buildWallet(TOTAL_PRICE - 1));
 
@@ -286,7 +286,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRefundWalletRecharge_createRefundFail() {
-        // mock 数据：已支付、未退款的充值记录
+        // mock 方法：已支付、未退款的充值记录
         mockRefundableRecharge(true, null);
         when(payWalletService.getWallet(WALLET_ID)).thenReturn(buildWallet(TOTAL_PRICE));
         // mock 方法（创建退款单失败）

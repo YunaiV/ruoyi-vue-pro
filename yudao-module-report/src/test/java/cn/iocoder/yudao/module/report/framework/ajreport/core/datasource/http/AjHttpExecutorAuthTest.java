@@ -506,6 +506,8 @@ public class AjHttpExecutorAuthTest {
         // 已保存的配置绕过了保存时的校验：没有固定主机、只有原始 authority（解析不出主机）
         String[][] cases = {{"http:///${p}", "127.0.0.1:" + server.getAddress().getPort() + "/data"},
                 {"http://under_score.example/data", ""}};
+
+        // 调用，并断言
         for (String[] item : cases) {
             JSONObject config = buildConfig(item[0], "", "/token");
             Map<String, Object> params = new HashMap<>();
@@ -560,8 +562,8 @@ public class AjHttpExecutorAuthTest {
         // 准备参数：保存后再解析，同 AjDataSourceServiceImpl
         JSONObject config = JSON.parseObject(buildConfig(base + "/data?q=${q}", "{\"X-Q\":\"${q}\"}", "/token").toJSONString());
 
-        // 调用，不抛出异常
-        executor.validateConfig(AjDataSourceTypeEnum.HTTP, config);
+        // 调用，并断言
+        assertDoesNotThrow(() -> executor.validateConfig(AjDataSourceTypeEnum.HTTP, config));
     }
 
     @Test

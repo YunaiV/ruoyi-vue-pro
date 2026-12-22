@@ -187,7 +187,10 @@ public class IotOpcUaServerProtocolIntegrationTest {
 
     @Test
     public void testEndpoints_normalizedPathAndDiscoveryFallback() throws Exception {
+        // 准备参数
         String endpointUrl = "opc.tcp://127.0.0.1:" + port + PATH;
+
+        // 调用
         List<EndpointDescription> endpoints = getEndpoints();
         // 断言：配置的路径带多余的 /，会话端点 URL 仍是规范化后的路径
         assertFalse(endpoints.isEmpty());
@@ -199,7 +202,7 @@ public class IotOpcUaServerProtocolIntegrationTest {
             assertEquals(endpoints.size(), fallback.size());
         }
 
-        // 调用：直接对会话端点 URL 调用 GetEndpoints；断言：同样可用
+        // 调用，并断言：直接对会话端点 URL 调用 GetEndpoints，同样可用
         assertEquals(endpoints.size(), DiscoveryClient.getEndpoints(endpointUrl).get(5, TimeUnit.SECONDS).size());
     }
 
@@ -373,12 +376,14 @@ public class IotOpcUaServerProtocolIntegrationTest {
         when(internal.getSession()).thenReturn(Optional.empty());
         NodeId orphan = new NodeId(namespace.getNamespaceIndex(), "cfg-404/orphan");
 
-        // 断言：本配置的节点可见、其它配置的节点不可见
+        // 调用，并断言：本配置的节点可见、其它配置的节点不可见
         assertTrue(namespace.isVisible(sessionA, namespace.buildVariableNodeId(1L, "temperature")));
         assertFalse(namespace.isVisible(sessionA, namespace.buildVariableNodeId(2L, "counter")));
-        // 断言：本命名空间内没有登记所属配置的节点，对会话不可见（fail-closed）
+
+        // 调用，并断言：本命名空间内没有登记所属配置的节点，对会话不可见（fail-closed）
         assertFalse(namespace.isVisible(sessionA, orphan));
-        // 断言：其它命名空间的节点不受影响；没有会话的内部访问不受影响
+
+        // 调用，并断言：其它命名空间的节点不受影响；没有会话的内部访问不受影响
         assertTrue(namespace.isVisible(sessionA, NodeIds.ObjectsFolder));
         assertTrue(namespace.isVisible(sessionA, new NodeId(0, "external")));
         assertTrue(namespace.isVisible(internal, orphan));
@@ -449,7 +454,7 @@ public class IotOpcUaServerProtocolIntegrationTest {
 
     @Test
     public void testAuthentication_denied() throws Exception {
-        // 断言：匿名、错误口令都不能激活会话
+        // 调用，并断言异常：匿名、错误口令都不能激活会话
         assertThrows(Exception.class, () -> connect(AnonymousProvider.INSTANCE));
         assertThrows(Exception.class, () -> connect(new UsernameProvider("scada-a", "wrong")));
         // 断言：None 只用于发现端点，在 None 安全通道上不能激活会话

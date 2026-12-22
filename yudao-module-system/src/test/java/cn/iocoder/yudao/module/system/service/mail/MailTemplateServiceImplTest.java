@@ -369,6 +369,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Map<String, Object> params = new HashMap<>();
 
+        // 调用，并断言
         // 测试空内容
         assertEquals("", mailTemplateService.formatMailTemplateContent("", params));
         assertNull(mailTemplateService.formatMailTemplateContent(null, params));

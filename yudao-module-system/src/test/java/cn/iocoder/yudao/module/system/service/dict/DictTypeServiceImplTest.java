@@ -189,8 +189,10 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         DictTypeDO dbDictType = randomDictTypeDO();
         dictTypeMapper.insert(dbDictType);// @Sql: 先插入出一条存在的数据
 
-        // 调用成功
-        dictTypeService.validateDictTypeExists(dbDictType.getId());
+        // 调用
+        DictTypeDO dictType = dictTypeService.validateDictTypeExists(dbDictType.getId());
+        // 断言
+        assertPojoEquals(dbDictType, dictType);
     }
 
     @Test
@@ -200,8 +202,8 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateDictTypeUnique_success() {
-        // 调用，成功
-        dictTypeService.validateDictTypeUnique(randomLongId(), randomString());
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictTypeService.validateDictTypeUnique(randomLongId(), randomString()));
     }
 
     @Test
@@ -231,8 +233,8 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateDictTypeNameUnique_success() {
-        // 调用，成功
-        dictTypeService.validateDictTypeNameUnique(randomLongId(), randomString());
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictTypeService.validateDictTypeNameUnique(randomLongId(), randomString()));
     }
 
     @Test

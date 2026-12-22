@@ -166,8 +166,8 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
         DictDataDO dbDictData = randomDictDataDO();
         dictDataMapper.insert(dbDictData);// @Sql: 先插入出一条存在的数据
 
-        // 调用成功
-        dictDataService.validateDictDataExists(dbDictData.getId());
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictDataService.validateDictDataExists(dbDictData.getId()));
     }
 
     @Test
@@ -181,8 +181,8 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
         String type = randomString();
         when(dictTypeService.getDictTypeByType(eq(type))).thenReturn(randomDictTypeDO(type));
 
-        // 调用, 成功
-        dictDataService.validateDictTypeExists(type);
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictDataService.validateDictTypeExists(type));
     }
 
     @Test
@@ -203,8 +203,8 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateDictDataValueUnique_success() {
-        // 调用，成功
-        dictDataService.validateDictDataValueUnique(randomLongId(), randomString(), randomString());
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictDataService.validateDictDataValueUnique(randomLongId(), randomString(), randomString()));
     }
 
     @Test
@@ -264,8 +264,8 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
         String dictType = dictDataDO.getDictType();
         List<String> values = singletonList(dictDataDO.getValue());
 
-        // 调用，无需断言
-        dictDataService.validateDictDataList(dictType, values);
+        // 调用，并断言
+        assertDoesNotThrow(() -> dictDataService.validateDictDataList(dictType, values));
     }
 
     @Test

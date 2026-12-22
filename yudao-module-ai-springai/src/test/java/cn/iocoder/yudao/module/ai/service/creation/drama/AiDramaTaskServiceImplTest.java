@@ -143,9 +143,10 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
         when(assetService.getVisualAsset(1L)).thenReturn(new AiDramaVisualAssetDO().setId(1L).setStoryboardId(2L));
         doThrow(exception(DRAMA_TASK_RUNNING)).when(storyboardService).validateStoryboardVideoNotRunning(2L);
 
-        // 断言：镜头视频生成中，关键帧不能重新出图
+        // 调用，并断言异常：镜头视频生成中，关键帧不能重新出图
         assertServiceException(() -> taskService.resubmitTask(actionReqVO(AiDramaTaskTypeEnum.VISUAL_ASSET, 1L)),
                 DRAMA_TASK_RUNNING);
+        // 断言
         verify(assetService, never()).resubmitVisualAssetImage(any());
     }
 
@@ -182,7 +183,7 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
         when(assetService.timeoutImage(any(), eq("任务超时"))).thenReturn(2);
         when(projectService.timeoutCompose(any(), eq("任务超时"))).thenReturn(3);
 
-        // 断言：各类之和
+        // 调用，并断言：各类之和
         assertEquals(6, taskService.timeoutTasks());
     }
 

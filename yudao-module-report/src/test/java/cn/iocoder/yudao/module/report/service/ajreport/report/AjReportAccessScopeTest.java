@@ -675,10 +675,16 @@ public class AjReportAccessScopeTest extends BaseDbUnitTest {
         assertServiceException(() -> reportService.validateReportViewable(enabled), AJ_REPORT_NO_ACCESS);
         assertServiceException(() -> reportService.validateReportViewable(disabled), AJ_REPORT_NOT_EXISTS);
 
-        // 在范围内（名单用户）：按设计权限返回
+        // 准备参数：在范围内（名单用户）登录
         loginAs(100L);
+
+        // 调用，并断言：按设计权限返回，没有设计权限时为 false
         assertFalse(reportService.validateReportViewable(enabled));
+
+        // mock 方法：有设计权限
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_DESIGN)).thenReturn(true);
+
+        // 调用，并断言：有设计权限时为 true
         assertTrue(reportService.validateReportViewable(disabled));
     }
 

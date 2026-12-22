@@ -2,12 +2,8 @@ package cn.iocoder.yudao.module.infra.framework.file.core.local;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
-import cn.hutool.core.io.resource.ResourceUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.local.LocalFileClient;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.local.LocalFileClientConfig;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,7 +13,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_PATH_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -91,7 +89,7 @@ public class LocalFileClientTest {
         assertNull(client.getStream("avatar/missing.txt"));
 
         // 调用，并断言异常
-        assertThrows(ServiceException.class, () -> client.getStream("../test.txt"));
+        assertServiceException(() -> client.getStream("../test.txt"), FILE_PATH_INVALID);
     }
 
     @Test
@@ -101,40 +99,46 @@ public class LocalFileClientTest {
         byte[] content = "test".getBytes(StandardCharsets.UTF_8);
 
         // 调用，并断言异常
-        assertThrows(ServiceException.class, () -> client.upload(content, "../test.txt", "text/plain"));
+        assertServiceException(() -> client.upload(content, "../test.txt", "text/plain"), FILE_PATH_INVALID);
         // 断言
         assertFalse(FileUtil.exist(new File(tempDir.getParentFile(), "test.txt")));
     }
 
     @Test
-    @Disabled
-    public void test() {
-        // 创建客户端
-        LocalFileClientConfig config = new LocalFileClientConfig();
-        config.setDomain("http://127.0.0.1:48080");
-        config.setBasePath("/Users/yunai/file_test");
-        LocalFileClient client = new LocalFileClient(0L, config);
-        client.init();
-        // 上传文件
-        String path = IdUtil.fastSimpleUUID() + ".jpg";
-        byte[] content = ResourceUtil.readBytes("file/erweima.jpg");
-        String fullPath = client.upload(content, path, "image/jpeg");
-        System.out.println("访问地址：" + fullPath);
-        client.delete(path);
+    public void testUpload_replaceBinary() {
+        // 准备参数：两份非文本字节，第二份更短，用于核对覆盖后没有残留旧字节
+        LocalFileClient client = createClient();
+        byte[] oldContent = new byte[256];
+        for (int i = 0; i < oldContent.length; i++) {
+            oldContent[i] = (byte) i;
+        }
+        byte[] content = new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x00, (byte) 0xFF, (byte) 0x80, 0x7F};
+        String path = "image/test.png";
+
+        // 调用：首次上传
+        client.upload(oldContent, path, "image/png");
+        // 断言：首次上传
+        assertArrayEquals(oldContent, client.getContent(path));
+
+        // 调用：同一路径再次上传
+        String url = client.upload(content, path, "image/png");
+        // 断言：整体替换为新内容，磁盘与读取结果一致
+        assertEquals("http://127.0.0.1:48080/admin-api/infra/file/0/get/image/test.png", url);
+        assertArrayEquals(content, FileUtil.readBytes(new File(tempDir, path)));
+        assertArrayEquals(content, client.getContent(path));
     }
 
     @Test
-    @Disabled
     public void testGetContent_notFound() {
-        // 创建客户端
-        LocalFileClientConfig config = new LocalFileClientConfig();
-        config.setDomain("http://127.0.0.1:48080");
-        config.setBasePath("/Users/yunai/file_test");
-        LocalFileClient client = new LocalFileClient(0L, config);
-        client.init();
-        // 上传文件
-        byte[] content = client.getContent(randomString());
-        System.out.println();
+        // 准备参数
+        LocalFileClient client = createClient();
+        String path = "avatar/" + randomString() + ".txt";
+
+        // 调用
+        byte[] content = client.getContent(path);
+        // 断言：文件不存在时返回 null，且不会创建文件
+        assertNull(content);
+        assertFalse(FileUtil.exist(new File(tempDir, path)));
     }
 
     private LocalFileClient createClient() {

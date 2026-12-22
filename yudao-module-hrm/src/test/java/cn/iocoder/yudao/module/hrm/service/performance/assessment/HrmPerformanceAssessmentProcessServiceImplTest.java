@@ -119,7 +119,7 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         // 准备参数
         HrmEmployeeDO employee = HrmEmployeeDO.builder().id(EMPLOYEE_ID)
                 .name("测试员工").userId(EMPLOYEE_USER_ID).build();
-        // mock 被考核员工
+        // mock 方法（被考核员工）
         when(employeeService.validateEmployeeExists(EMPLOYEE_ID)).thenReturn(employee);
         for (HrmPerformanceRaterTypeEnum type : Arrays.asList(
                 HrmPerformanceRaterTypeEnum.SUPERIOR, HrmPerformanceRaterTypeEnum.DEPT_LEADER)) {
@@ -131,7 +131,7 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
                         plan.getId(), HrmPerformanceStageTypeEnum.NOT_STARTED.getType());
                 assessmentMapper.insert(assessment);
 
-                // 调用、断言
+                // 调用，并断言异常
                 assertServiceException(() -> processService.initializeAssessmentStages(plan, assessment),
                         PERFORMANCE_PROCESS_CONFIG_INVALID);
                 // 断言：非法配置没有生成任何流程阶段

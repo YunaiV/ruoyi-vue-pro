@@ -5,7 +5,8 @@ import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.ai.dal.redis.knowledge.AiKnowledgeDocumentLockRedisDAO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentCreateListReqVO;
@@ -36,10 +37,13 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
@@ -52,10 +56,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.ai.dal.redis.RedisKeyConstants.KNOWLEDGE_DOCUMENT_IMPORT_LOCK;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -67,8 +70,9 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AiKnowledgeDocumentServiceImpl.class, AiKnowledgeChunkSplitter.class, YudaoAiProperties.class})
-public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
+@Import({AiKnowledgeDocumentServiceImpl.class, AiKnowledgeChunkSplitter.class, YudaoAiProperties.class,
+        AiKnowledgeDocumentLockRedisDAO.class})
+public class AiKnowledgeDocumentServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long KNOWLEDGE_ID = 1L;
     private static final Long USER_ID = 1L;
@@ -79,6 +83,8 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeDocumentServiceImpl documentService;
     @Resource
     private AiKnowledgeDocumentMapper documentMapper;
+    @Resource
+    private RedissonClient redissonClient;
 
     @MockitoBean
     private AiKnowledgeService knowledgeService;
@@ -90,33 +96,28 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeDocumentImageService documentImageService;
     @MockitoBean
     private AiModelService modelService;
-    @MockitoBean
-    private AiKnowledgeDocumentLockRedisDAO documentLockRedisDAO;
 
     private AiKnowledgeDO knowledge;
-    /**
-     * 模拟 Redisson 锁：同一进程内用可重入锁串行
-     */
-    private final ReentrantLock knowledgeLock = new ReentrantLock();
     private final List<String> events = new CopyOnWriteArrayList<>();
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     public void setUp() {
         knowledge = new AiKnowledgeDO().setId(KNOWLEDGE_ID).setName("库");
-        when(knowledgeService.validateKnowledgeExists(KNOWLEDGE_ID)).thenReturn(knowledge);
-        login();
-        when(documentLockRedisDAO.lockKnowledge(any(), any())).thenAnswer(invocation -> {
-            knowledgeLock.lock();
-            try {
-                // 锁内通过代理调用 @Transactional 的 importDocuments：正常返回时事务已提交，此时仍持有锁
-                Object result = ((Supplier<Object>) invocation.getArgument(1)).get();
-                events.add(TransactionSynchronizationManager.isActualTransactionActive() ? "uncommitted" : "commit");
-                return result;
-            } finally {
-                knowledgeLock.unlock();
+        // importDocuments 在事务内重新读取知识库：登记提交回调，记录提交时是否仍持有真实的知识库导入锁
+        when(knowledgeService.validateKnowledgeExists(KNOWLEDGE_ID)).thenAnswer(invocation -> {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+
+                    @Override
+                    public void afterCommit() {
+                        events.add(getKnowledgeLock().isHeldByCurrentThread() ? "commit" : "commit-without-lock");
+                    }
+
+                });
             }
+            return knowledge;
         });
+        login();
         // 异步处理触发时，文档必须已经写入并提交
         doAnswer(invocation -> {
             events.add(events.contains("commit") && documentMapper.selectById(invocation.<Long>getArgument(0)) != null
@@ -159,6 +160,14 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
 
     private static void login() {
         SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(USER_ID), new MockHttpServletRequest());
+    }
+
+    /**
+     * 获得知识库的文档导入锁，与被测 DAO 使用同一个 key
+     */
+    private RLock getKnowledgeLock() {
+        return redissonClient.getLock(String.format(KNOWLEDGE_DOCUMENT_IMPORT_LOCK,
+                TenantContextHolder.getTenantId(), KNOWLEDGE_ID));
     }
 
     private static AiKnowledgeDocumentImportPreviewReqVO previewReq(String... namesAndUrls) {
@@ -527,9 +536,9 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentCreateListRespVO resp = documentService.createKnowledgeDocumentList(
                 createListReq("a.txt", "https://x/a.txt", "b.txt", "https://x/b.txt"));
 
-        verify(documentLockRedisDAO).lockKnowledge(eq(KNOWLEDGE_ID), any());
-        assertEquals(ImmutableList.of("commit", "async", "async"), events); // 先提交，再逐个触发异步
+        assertEquals(ImmutableList.of("commit", "async", "async"), events); // 持有该知识库的锁提交，再逐个触发异步
         assertEquals(2, resp.getIds().size());
+        assertFalse(getKnowledgeLock().isLocked(), "导入完成后释放锁");
     }
 
     @Test
@@ -544,7 +553,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertEquals(0L, documentMapper.selectCount(), "同一事务：第一个文件也要回滚");
         assertTrue(events.isEmpty(), "未提交，不触发异步处理");
         verify(processService, never()).processKnowledgeDocumentAsync(any(), anyBoolean());
-        assertFalse(knowledgeLock.isLocked(), "异常时也要释放锁");
+        assertFalse(getKnowledgeLock().isLocked(), "异常时也要释放锁");
     }
 
     @Test

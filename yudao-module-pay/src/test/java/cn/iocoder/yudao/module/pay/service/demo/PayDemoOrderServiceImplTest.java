@@ -34,7 +34,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDemoOrderPaid_success() {
-        // mock 数据
+        // mock 方法
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(false));
         when(payOrderApi.getOrder(eq(100L))).thenReturn(buildPayOrder(100L, PayOrderStatusEnum.SUCCESS.getStatus(), 10, "1"));
         when(payDemoOrderMapper.updateByIdAndPayStatus(eq(1L), eq(false), any())).thenReturn(1);
@@ -48,7 +48,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDemoOrderPaid_repeatNotify() {
-        // mock 数据：已支付，且支付单号相同
+        // mock 方法：已支付，且支付单号相同
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(true));
 
         // 调用：重复通知，幂等返回
@@ -60,7 +60,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDemoOrderPaid_paidPayOrderIdNotMatch() {
-        // mock 数据：已支付，但支付单号不同
+        // mock 方法：已支付，但支付单号不同
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(true));
 
         // 调用，并断言异常
@@ -72,7 +72,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDemoOrderPaid_unpaidPayOrderIdNotBound() {
-        // mock 数据：未支付；其它支付应用中，存在相同商户订单编号、金额，且已支付的支付单
+        // mock 方法：未支付；其它支付应用中，存在相同商户订单编号、金额，且已支付的支付单
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(false));
 
         // 调用，并断言异常
@@ -85,7 +85,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDemoOrderPaid_payOrderNotSuccess() {
-        // mock 数据：支付单号一致，但未支付
+        // mock 方法：支付单号一致，但未支付
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(false));
         when(payOrderApi.getOrder(eq(100L))).thenReturn(buildPayOrder(100L, PayOrderStatusEnum.WAITING.getStatus(), 10, "1"));
 
@@ -97,7 +97,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDemoOrderPaid_payPriceNotMatch() {
-        // mock 数据：支付单号一致，但金额不同
+        // mock 方法：支付单号一致，但金额不同
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(false));
         when(payOrderApi.getOrder(eq(100L))).thenReturn(buildPayOrder(100L, PayOrderStatusEnum.SUCCESS.getStatus(), 1, "1"));
 
@@ -109,7 +109,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDemoOrderPaid_merchantOrderIdNotMatch() {
-        // mock 数据：支付单号一致，但商户订单编号不同
+        // mock 方法：支付单号一致，但商户订单编号不同
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(false));
         when(payOrderApi.getOrder(eq(100L))).thenReturn(buildPayOrder(100L, PayOrderStatusEnum.SUCCESS.getStatus(), 10, "2"));
 

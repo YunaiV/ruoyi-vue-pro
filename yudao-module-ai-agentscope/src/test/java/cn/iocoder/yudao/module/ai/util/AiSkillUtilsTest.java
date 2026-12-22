@@ -152,6 +152,8 @@ public class AiSkillUtilsTest {
             zip.write("中文".getBytes(java.nio.charset.Charset.forName("GBK")));
             zip.closeEntry();
         }
+
+        // 调用，并断言异常
         assertInvalid(out.toByteArray(), "不是 UTF-8");
     }
 
@@ -229,6 +231,8 @@ public class AiSkillUtilsTest {
         // 准备参数：把中央目录里第一个条目标记为 Unix 符号链接
         byte[] zip = zip(entries("SKILL.md", SKILL_MD, "link.md", "SKILL.md"));
         markFirstEntryAsSymlink(zip);
+
+        // 调用，并断言异常
         assertInvalid(zip, "符号链接");
     }
 

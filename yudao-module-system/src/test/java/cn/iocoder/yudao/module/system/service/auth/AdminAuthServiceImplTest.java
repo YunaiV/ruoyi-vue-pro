@@ -349,8 +349,11 @@ public class AdminAuthServiceImplTest extends BaseDbUnitTest {
             return true;
         }))).thenReturn(ResponseModel.success());
 
-        // 调用，无需断言
+        // 调用
         authService.validateCaptcha(reqVO);
+        // 断言：已交给验证码服务核验，且未记录失败日志
+        verify(captchaService).verification(any());
+        verify(loginLogService, never()).createLoginLog(any());
     }
 
     @Test
@@ -360,8 +363,11 @@ public class AdminAuthServiceImplTest extends BaseDbUnitTest {
         // mock 验证码关闭
         authService.setCaptchaEnable(false);
 
-        // 调用，无需断言
+        // 调用
         authService.validateCaptcha(reqVO);
+        // 断言：验证码关闭时不调用验证码服务，也不记录失败日志
+        verify(captchaService, never()).verification(any());
+        verify(loginLogService, never()).createLoginLog(any());
     }
 
     @Test

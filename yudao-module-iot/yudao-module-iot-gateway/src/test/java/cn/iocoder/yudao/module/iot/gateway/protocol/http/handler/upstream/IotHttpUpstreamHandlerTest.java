@@ -161,7 +161,6 @@ public class IotHttpUpstreamHandlerTest extends BaseMockitoUnitTest {
         } finally {
             release.countDown();
         }
-
         // 断言：放行后照常响应；传给 service 的收到时刻在交给 worker 之前取得（排队的时间计入截止），不是 worker 开始执行时
         assertEquals(0, captureResponse().get("code"));
         ArgumentCaptor<Long> receivedCaptor = ArgumentCaptor.forClass(Long.class);

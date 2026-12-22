@@ -103,8 +103,10 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
         ConfigDO dbConfigDO = randomConfigDO();
         configMapper.insert(dbConfigDO);// @Sql: 先插入出一条存在的数据
 
-        // 调用：存在时不抛出异常
-        configService.validateConfigExists(dbConfigDO.getId());
+        // 调用
+        ConfigDO config = configService.validateConfigExists(dbConfigDO.getId());
+        // 断言
+        assertPojoEquals(dbConfigDO, config);
     }
 
     @Test
@@ -115,8 +117,8 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateConfigKeyUnique_success() {
-        // 调用：不存在重复键时不抛出异常
-        configService.validateConfigKeyUnique(randomLongId(), randomString());
+        // 调用，并断言：不存在重复键
+        assertDoesNotThrow(() -> configService.validateConfigKeyUnique(randomLongId(), randomString()));
     }
 
     @Test

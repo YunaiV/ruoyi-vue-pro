@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class OperateLogServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OperateLogService operateLogServiceImpl;
+    private OperateLogServiceImpl operateLogServiceImpl;
 
     @Resource
     private OperateLogMapper operateLogMapper;

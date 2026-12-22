@@ -362,8 +362,9 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testFetchTasks_empty() {
-        // 调用：空参数不发请求
+        // 调用，并断言：空参数不发请求
         assertTrue(sunoApi.fetchTasks(Collections.emptyList()).isEmpty());
+        // 断言
         verifyNoInteractions(exchangeFunction);
     }
 

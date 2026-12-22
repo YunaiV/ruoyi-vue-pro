@@ -1,10 +1,9 @@
-package cn.iocoder.yudao.framework.signature.core;
+package cn.iocoder.yudao.framework.signature.core.aop;
 
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.signature.core.annotation.ApiSignature;
-import cn.iocoder.yudao.framework.signature.core.aop.ApiSignatureAspect;
 import cn.iocoder.yudao.framework.signature.core.redis.ApiSignatureRedisDAO;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
@@ -23,10 +22,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * {@link ApiSignatureTest} 的单元测试
+ * {@link ApiSignatureAspect} 的单元测试
  */
 @ExtendWith(MockitoExtension.class)
-public class ApiSignatureTest {
+public class ApiSignatureAspectTest {
 
     @InjectMocks
     private ApiSignatureAspect apiSignatureAspect;

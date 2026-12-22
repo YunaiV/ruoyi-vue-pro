@@ -82,7 +82,7 @@ public class GlobalExceptionContentTypeResolverTest {
 
     @Test
     public void testSse_serviceException() throws Exception {
-        // 调用：SSE 接口同步抛出 ServiceException
+        // 调用，并断言：SSE 接口同步抛出 ServiceException
         mockMvc.perform(post("/test/service-exception").accept(MediaType.TEXT_EVENT_STREAM))
                 // 断言：返回 JSON 格式的业务错误码，而不是内容协商失败
                 .andExpect(status().isOk())
@@ -93,7 +93,7 @@ public class GlobalExceptionContentTypeResolverTest {
 
     @Test
     public void testSse_missingParameter() throws Exception {
-        // 调用：SSE 接口缺少请求参数
+        // 调用，并断言：SSE 接口缺少请求参数
         mockMvc.perform(post("/test/missing-parameter").accept(MediaType.TEXT_EVENT_STREAM))
                 // 断言：返回 JSON 格式的参数错误
                 .andExpect(status().isOk())
@@ -109,7 +109,7 @@ public class GlobalExceptionContentTypeResolverTest {
                 .andExpect(request().asyncStarted())
                 .andReturn();
 
-        // 调用：异步派发
+        // 调用，并断言：异步派发
         mockMvc.perform(asyncDispatch(mvcResult))
                 // 断言：返回 JSON 格式的业务错误码
                 .andExpect(status().isOk())
@@ -125,7 +125,7 @@ public class GlobalExceptionContentTypeResolverTest {
                 .andExpect(request().asyncStarted())
                 .andReturn();
 
-        // 调用：异步派发
+        // 调用，并断言：异步派发
         mockMvc.perform(asyncDispatch(mvcResult))
                 // 断言：仍然是 SSE 格式
                 .andExpect(status().isOk())
@@ -135,13 +135,14 @@ public class GlobalExceptionContentTypeResolverTest {
 
     @Test
     public void testJson_serviceException() throws Exception {
-        // 调用：普通 JSON 接口抛出 ServiceException，Accept 为 application/json
+        // 调用，并断言：普通 JSON 接口抛出 ServiceException，Accept 为 application/json
         mockMvc.perform(get("/test/json").accept(MediaType.APPLICATION_JSON))
                 // 断言：保持原有的 JSON 结果
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.code").value(1001003));
-        // 调用：普通 JSON 接口抛出 ServiceException，Accept 为 */*
+
+        // 调用，并断言：普通 JSON 接口抛出 ServiceException，Accept 为 */*
         mockMvc.perform(get("/test/json").accept(MediaType.ALL))
                 // 断言：保持原有的 JSON 结果
                 .andExpect(status().isOk())
@@ -151,7 +152,7 @@ public class GlobalExceptionContentTypeResolverTest {
 
     @Test
     public void testJson_serviceException_vendorJson() throws Exception {
-        // 调用：普通 JSON 接口抛出 ServiceException，Accept 为 Jackson 支持的 application/*+json 类型
+        // 调用，并断言：普通 JSON 接口抛出 ServiceException，Accept 为 Jackson 支持的 application/*+json 类型
         mockMvc.perform(get("/test/json").accept(VENDOR_JSON))
                 // 断言：保持原有的内容协商，返回 application/vnd.example+json
                 .andExpect(status().isOk())
@@ -161,7 +162,7 @@ public class GlobalExceptionContentTypeResolverTest {
 
     @Test
     public void testSse_serviceException_vendorJson() throws Exception {
-        // 调用：SSE 接口同步抛出 ServiceException，Accept 同时包含 text/event-stream 和 application/vnd.example+json
+        // 调用，并断言：SSE 接口同步抛出 ServiceException，Accept 同时包含 text/event-stream 和 application/vnd.example+json
         mockMvc.perform(post("/test/service-exception").accept(MediaType.TEXT_EVENT_STREAM, VENDOR_JSON))
                 // 断言：客户端可接受 JSON，保持原有的内容协商，返回 application/vnd.example+json
                 .andExpect(status().isOk())

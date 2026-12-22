@@ -84,7 +84,7 @@ public class IotDeviceMessageSpoolServiceImplTest extends BaseMockitoUnitTest {
         IotDeviceMessage state = IotDeviceMessage.requestOf(IotDeviceMessageMethodEnum.STATE_UPDATE.getMethod(), null);
         IotDeviceMessage raw = IotDeviceMessage.requestOf(IotDeviceMessageMethodEnum.RAW_POST.getMethod(), null);
 
-        // 断言：各协议入口的属性、事件、批量上报
+        // 调用，并断言：各协议入口的属性、事件、批量上报
         for (IotProtocolTypeEnum protocol : IotProtocolTypeEnum.values()) {
             assertTrue(spoolService.isSpoolableMessage(property, protocol));
             assertTrue(spoolService.isSpoolableMessage(event, protocol));

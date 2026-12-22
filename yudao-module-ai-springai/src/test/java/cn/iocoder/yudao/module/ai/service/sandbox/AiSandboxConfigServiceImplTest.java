@@ -281,22 +281,29 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
     public void testCreate_runner() {
         ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
 
-        // 调用：Runner 只需要工作目录根；镜像、资源限制、闲置回收、复用这些 Docker 字段不保存
+        // 准备参数
         AiSandboxConfigSaveReqVO.BackendConfig backendConfig = buildBackendConfig("alpine:3.20");
         backendConfig.setNetworkEnabled(true);
+
+        // 调用
         Long id = sandboxConfigService.createSandboxConfig(buildReqVO().setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType())
                 .setIdleTimeoutSeconds(null).setReuseEnabled(true).setBackendConfig(backendConfig));
+        // 断言：Runner 只需要工作目录根；镜像、资源限制、闲置回收、复用这些 Docker 字段不保存
         AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
         assertEquals(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType(), config.getBackendType());
         assertNull(config.getIdleTimeoutSeconds());
         assertFalse(config.getReuseEnabled());
         assertNull(config.getBackendConfig());
         assertNull(sandboxConfigService.getSandboxConfigUnusableReason(config, USER_ID));
+
         // 调用，并断言异常：执行后端创建后不能修改
         assertServiceException(() -> sandboxConfigService.updateSandboxConfig(buildReqVO().setId(id)),
                 SANDBOX_CONFIG_BACKEND_TYPE_LOCKED);
-        // 关闭 Runner 后，已开启的配置下一次使用即不可用
+
+        // 准备参数：关闭 Runner
         ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", false);
+
+        // 调用，并断言：已开启的配置下一次使用即不可用
         assertEquals("服务未开启 Runner（宿主机执行）", sandboxConfigService.getSandboxConfigUnusableReason(config, USER_ID));
     }
 
@@ -505,15 +512,17 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
     public void testTestSandboxConfig_rootSymlink() throws Exception {
         Path link = Files.createSymbolicLink(tempDir.resolve("link"), root);
 
-        // 调用：工作目录根是符号链接时不访问 Docker
+        // 调用，并断言：工作目录根是符号链接时不访问 Docker
         assertFalse(sandboxConfigService.testSandboxConfig(buildReqVO().setWorkspaceRoot(link.toString())).getSuccess());
+        // 断言
         verifyNoInteractions(dockerClient);
     }
 
     @Test
     public void testTestSandboxConfig_rootMissing() {
-        // 调用：工作目录根不存在时不访问 Docker
+        // 调用，并断言：工作目录根不存在时不访问 Docker
         assertFalse(sandboxConfigService.testSandboxConfig(buildReqVO().setWorkspaceRoot(tempDir.resolve("none").toString())).getSuccess());
+        // 断言
         verifyNoInteractions(dockerClient);
     }
 

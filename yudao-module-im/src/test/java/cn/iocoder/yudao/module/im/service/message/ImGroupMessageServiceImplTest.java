@@ -631,8 +631,10 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         when(groupMemberService.validateMemberInGroup(10L, 1L))
                 .thenThrow(new ServiceException(GROUP_MEMBER_NOT_IN_GROUP.getCode(), GROUP_MEMBER_NOT_IN_GROUP.getMsg()));
 
+        // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.recallGroupMessage(1L, 50L));
+        // 断言
         assertEquals(GROUP_MEMBER_NOT_IN_GROUP.getCode(), exception.getCode());
         // 断言：不执行更新、不插 tip
         verify(groupMessageMapper, never()).updateById(any(ImGroupMessageDO.class));

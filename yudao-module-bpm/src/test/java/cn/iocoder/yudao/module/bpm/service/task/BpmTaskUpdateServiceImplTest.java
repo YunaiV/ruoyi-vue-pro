@@ -516,8 +516,8 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
                 BpmUserTaskApproveTypeEnum.USER.getType()),
                 new BpmProcessDefinitionInfoDO().setTaskBeforeTriggerSetting(setting));
 
-        // 调用
         try (MockedStatic<BpmHttpRequestUtils> httpRequestUtilsMockedStatic = mockStatic(BpmHttpRequestUtils.class)) {
+            // 调用
             executeWithSynchronization(() -> taskService.processTaskCreated(task),
                     TransactionSynchronization.STATUS_COMMITTED);
             // 断言
@@ -707,8 +707,8 @@ public class BpmTaskUpdateServiceImplTest extends BaseMockitoUnitTest {
         when(processDefinitionService.getProcessDefinitionInfo("definition-1"))
                 .thenReturn(new BpmProcessDefinitionInfoDO().setTaskAfterTriggerSetting(setting));
 
-        // 调用
         try (MockedStatic<BpmHttpRequestUtils> httpRequestUtilsMockedStatic = mockStatic(BpmHttpRequestUtils.class)) {
+            // 调用
             taskService.processTaskCompleted(task);
             // 断言
             httpRequestUtilsMockedStatic.verify(() -> BpmHttpRequestUtils.executeBpmHttpRequest(processInstance,

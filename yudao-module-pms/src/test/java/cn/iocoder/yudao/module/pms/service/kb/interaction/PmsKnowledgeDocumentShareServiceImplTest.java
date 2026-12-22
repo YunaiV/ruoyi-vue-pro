@@ -74,16 +74,20 @@ public class PmsKnowledgeDocumentShareServiceImplTest extends BaseDbUnitTest {
         when(contentPermissionService.validateContentPermissionWritable(
                 document.getPermissionId(), document.getLibraryId(), userId)).thenReturn(2);
 
-        // 调用开启分享，并断言重复开启异常
+        // 调用：开启分享
         PmsKnowledgeDocumentShareDO firstShare = documentShareService.openShare(document.getId(),
                 Arrays.asList(userId, userId), userId);
+        // 断言
         assertEquals(Collections.singletonList(userId), firstShare.getShareUserIds());
+
+        // 调用，并断言异常：重复开启
         assertServiceException(() -> documentShareService.openShare(document.getId(), null, userId),
                 KNOWLEDGE_DOCUMENT_SHARE_ALREADY_OPEN);
 
-        // 调用关闭和重新开启，并断言令牌已更新
+        // 调用：关闭后重新开启
         documentShareService.closeShare(document.getId(), userId);
         PmsKnowledgeDocumentShareDO reopenedShare = documentShareService.openShare(document.getId(), null, userId);
+        // 断言：令牌已更新
         assertEquals(firstShare.getId(), reopenedShare.getId());
         assertNotEquals(firstShare.getToken(), reopenedShare.getToken());
         assertNull(reopenedShare.getCloseTime());

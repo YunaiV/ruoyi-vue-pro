@@ -42,7 +42,7 @@ public class LocalIotMessageBusIntegrationTest {
      */
     @Test
     public void testSendMessageWithTwoSubscribers() throws InterruptedException {
-        // 准备
+        // 准备参数
         String topic = "test-topic";
         String testMessage = "Hello IoT Message Bus!";
         // 用于等待消息处理完成
@@ -99,13 +99,12 @@ public class LocalIotMessageBusIntegrationTest {
         messageBus.register(subscriber1);
         messageBus.register(subscriber2);
 
-        // 发送消息
+        // 调用：发送消息
         log.info("[testSendMessageWithTwoSubscribers][测试 发送消息 - Topic({}), Message({})]", topic, testMessage);
         messageBus.post(topic, testMessage);
         // 等待消息处理完成（最多等待 10 秒）
         boolean completed = latch.await(10, TimeUnit.SECONDS);
-
-        // 验证结果
+        // 断言
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriber1Count.get(), "订阅者 1 应该收到 1 条消息");
         assertEquals(1, subscriber2Count.get(), "订阅者 2 应该收到 1 条消息");

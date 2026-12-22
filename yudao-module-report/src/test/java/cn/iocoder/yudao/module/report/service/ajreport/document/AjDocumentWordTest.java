@@ -309,7 +309,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         insertReport(REPORT_CODE, WORD);
         assertNull(selectReport(REPORT_CODE).getContent());
 
-        // 首次保存：带报表当前的版本号，返回新版本号，内容写在报表行上
+        // 调用，并断言：首次保存带报表当前的版本号，返回新版本号，内容写在报表行上
         assertEquals(1, documentService.designDocument(saveReq(DOC_JSON, version(REPORT_CODE))));
         AjReportDO inserted = selectReport(REPORT_CODE);
         assertEquals(codes("sales"), inserted.getSetCodes());
@@ -318,7 +318,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         assertEquals(1, inserted.getVersion());
         assertFalse(inserted.getDeleted());
 
-        // 更新：同一接口、同一编码，带上版本号更新同一行，版本号递增，创建时间不变
+        // 调用，并断言：更新时同一接口、同一编码，带上版本号更新同一行，版本号递增，创建时间不变
         String newJson = "{\"id\":\"doc-1\",\"body\":{\"dataStream\":\"新内容\\r\\n\"}}";
         assertEquals(2, documentService.designDocument(saveReq(REPORT_CODE, codes("sales", "other"), "{}", newJson, 1)));
         assertEquals(1L, reportMapper.selectCount());
@@ -338,8 +338,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         documentService.designDocument(saveReq(DOC_JSON, 0));
         assertEquals(2, documentService.designDocument(saveReq(DOC_JSON.replace("销售", "A"), 1)));
 
-        // 调用，并断言异常
-        // B 带着旧版本保存：冲突，内容保持 A 的
+        // 调用，并断言异常：B 带着旧版本保存，冲突，内容保持 A 的
         assertServiceException(() -> documentService.designDocument(saveReq(DOC_JSON.replace("销售", "B"), 1)),
                 AJ_DATA_VERSION_CONFLICT);
         // 断言
@@ -378,8 +377,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         insertReport(REPORT_CODE, WORD);
         assertEquals(1, documentService.designDocument(saveReq(DOC_JSON, 0)));
 
-        // 调用，并断言异常
-        // B 也带着版本 0 保存：冲突，不覆盖 A
+        // 调用，并断言异常：B 也带着版本 0 保存，冲突，不覆盖 A
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, codes("other"), "{}", "{}", 0)),
                 AJ_DATA_VERSION_CONFLICT);
         // 断言
@@ -427,8 +425,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         assertNull(documentService.getDocumentDesign(REPORT_CODE));
         assertEquals(1, countRows(REPORT_CODE, true));
 
-        // 调用，并断言异常
-        // 删除前打开的设计器带着旧版本保存：报表不存在，不会“复活”旧内容
+        // 调用，并断言异常：删除前打开的设计器带着旧版本保存，报表不存在，不会“复活”旧内容
         assertServiceException(() -> documentService.designDocument(stale), AJ_REPORT_NOT_EXISTS);
         // 断言
         assertEquals(0, countRows(REPORT_CODE, false));
@@ -591,6 +588,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
                 "{\"a\":NaN}", "{\"a\":01}", "{\"a\":+1}", "{\"a\":\"x\ny\"}", "{\"a\":\"\\x\"}", "{} {}", "{}[]", "\uFEFF{}")) {
             assertServiceException(() -> documentService.designDocument(saveReq(content, null)), AJ_WORD_JSON_INVALID);
         }
+        // 断言
         assertEquals(0, countContentRows(REPORT_CODE));
     }
 
@@ -636,7 +634,7 @@ public class AjDocumentWordTest extends BaseDbUnitTest {
         insertReport(REPORT_CODE, WORD);
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
-        // 断言：合法请求通过；报表编号必填；报表编码必填、≤ 50
+        // 调用，并断言：合法请求通过；报表编号必填；报表编码必填、≤ 50
         assertTrue(validator.validate(saveReq(DOC_JSON, null)).isEmpty());
         assertFalse(validator.validate(saveReq(DOC_JSON, null).setReportId(null)).isEmpty());
         assertFalse(validator.validate(saveReq(DOC_JSON, null).setReportCode("")).isEmpty());

@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 public class OaVehicleServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaVehicleService vehicleService;
+    private OaVehicleServiceImpl vehicleService;
 
     @Resource
     private OaVehicleMapper vehicleMapper;
@@ -212,10 +212,13 @@ public class OaVehicleServiceImplTest extends BaseDbUnitTest {
         vehicleMapper.insert(vehicle);
         OaVehicleSaveReqVO reqVO = BeanUtils.toBean(vehicle, OaVehicleSaveReqVO.class).setId(null);
 
-        // 调用，并断言：有效车牌仍由后端查重
+        // 调用，并断言异常：有效车牌仍由后端查重
         assertServiceException(() -> vehicleService.createVehicle(reqVO), VEHICLE_NO_DUPLICATE);
+
+        // 调用
         vehicleService.deleteVehicle(vehicle.getId());
         Long newId = vehicleService.createVehicle(reqVO);
+        // 断言
         assertEquals(vehicle.getNo(), vehicleMapper.selectById(newId).getNo());
         assertNotEquals(vehicle.getId(), newId);
     }

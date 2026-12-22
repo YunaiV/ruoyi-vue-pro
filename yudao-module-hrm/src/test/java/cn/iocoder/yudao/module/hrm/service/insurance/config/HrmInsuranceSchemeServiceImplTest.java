@@ -153,8 +153,9 @@ public class HrmInsuranceSchemeServiceImplTest extends BaseDbUnitTest {
         insuranceSchemeService.createScheme(createProportionSchemeReqVO("深圳比例方案B"));
         insuranceSchemeService.createScheme(createAmountSchemeReqVO("北京金额方案"));
 
-        // 调用，并断言异常
+        // 调用
         List<HrmInsuranceSchemeDO> schemeList = insuranceSchemeService.getSchemeListByAreaId(440300);
+        // 断言
         assertEquals(2, schemeList.size());
         assertEquals(3, insuranceSchemeService.getSchemeList().size());
     }

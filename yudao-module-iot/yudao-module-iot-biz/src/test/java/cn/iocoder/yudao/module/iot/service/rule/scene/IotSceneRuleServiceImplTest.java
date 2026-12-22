@@ -45,7 +45,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
+public class IotSceneRuleServiceImplTest extends BaseMockitoUnitTest {
 
     @InjectMocks
     private IotSceneRuleServiceImpl sceneRuleService;
@@ -108,7 +108,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         when(sceneRuleMapper.selectById(id)).thenReturn(existingSceneRule);
         when(sceneRuleMapper.updateById(any(IotSceneRuleDO.class))).thenReturn(1);
 
-        // 调用
+        // 调用，并断言
         assertDoesNotThrow(() -> sceneRuleService.updateSceneRule(updateReqVO));
 
         // 验证
@@ -126,7 +126,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         when(sceneRuleMapper.selectById(id)).thenReturn(existingSceneRule);
         when(sceneRuleMapper.deleteById(id)).thenReturn(1);
 
-        // 调用
+        // 调用，并断言
         assertDoesNotThrow(() -> sceneRuleService.deleteSceneRule(id));
 
         // 验证
@@ -164,7 +164,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         when(sceneRuleMapper.selectById(id)).thenReturn(existingSceneRule);
         when(sceneRuleMapper.updateById(any(IotSceneRuleDO.class))).thenReturn(1);
 
-        // 调用
+        // 调用，并断言
         assertDoesNotThrow(() -> sceneRuleService.updateSceneRuleStatus(id, status));
 
         // 验证
@@ -184,7 +184,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         });
         when(sceneRuleMapper.selectById(id)).thenReturn(sceneRule);
 
-        // 调用
+        // 调用，并断言
         assertDoesNotThrow(() -> sceneRuleService.executeSceneRuleByTimer(id));
 
         // 验证
@@ -199,6 +199,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         // Mock 行为
         when(sceneRuleMapper.selectById(id)).thenReturn(null);
 
+        // 调用，并断言
         // 调用 - 不存在的场景规则应该不会抛异常，只是记录日志
         assertDoesNotThrow(() -> sceneRuleService.executeSceneRuleByTimer(id));
 
@@ -218,6 +219,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         });
         when(sceneRuleMapper.selectById(id)).thenReturn(sceneRule);
 
+        // 调用，并断言
         // 调用 - 禁用的场景规则应该不会执行，只是记录日志
         assertDoesNotThrow(() -> sceneRuleService.executeSceneRuleByTimer(id));
 
@@ -234,6 +236,7 @@ public class IotSceneRuleServiceSimpleTest extends BaseMockitoUnitTest {
         // Mock 行为
         when(deviceService.getDeviceFromCache(message.getDeviceId())).thenReturn(null);
 
+        // 调用，并断言
         // 调用 - 设备不存在时跳过，不抛出异常
         assertDoesNotThrow(() -> sceneRuleService.executeSceneRuleByDevice(message));
 

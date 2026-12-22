@@ -30,7 +30,7 @@ import static org.mockito.Mockito.*;
 public class OaFilePermissionServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaFilePermissionService filePermissionService;
+    private OaFilePermissionServiceImpl filePermissionService;
 
     @Resource
     private OaFilePermissionMapper filePermissionMapper;

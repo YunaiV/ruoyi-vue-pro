@@ -614,31 +614,35 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
         Long id = dbWorkflow.getId();
 
-        // 私有：所有者、管理员可读，他人不可读；没有发布时不能正式运行
+        // 调用，并断言：私有时所有者、管理员可读
         assertNotNull(workflowService.validateWorkflowReadable(id, USER_ID, false));
         assertNotNull(workflowService.validateWorkflowReadable(id, OTHER_USER_ID, true));
 
-        // 调用，并断言异常
+        // 调用，并断言异常：私有时他人不可读；没有发布时不能正式运行
         assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_NOT_PUBLISHED);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
 
-        // 发布后：所有者可以正式运行，他人仍不可用
+        // 调用：发布
         workflowService.publishWorkflow(buildPublishReqVO(id), USER_ID);
+        // 断言：所有者可以正式运行，他人仍不可用
         assertEquals(1, workflowService.validateWorkflowUsable(id, USER_ID).getVersion());
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, null), WORKFLOW_NOT_OWNER);
 
-        // 公开后：他人可读、可以正式运行，出现在可用列表里（不含图）
+        // 调用：公开
         workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false);
+        // 断言：他人可读、可以正式运行，出现在可用列表里（不含图）
         assertNotNull(workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false));
         assertNotNull(workflowService.validateWorkflowUsable(id, OTHER_USER_ID));
         List<AiWorkflowDO> usableList = workflowService.getUsableWorkflowList(OTHER_USER_ID);
         assertEquals(1, usableList.size());
         assertNull(usableList.get(0).getGraph());
 
-        // 停用后：他人不可读，所有人都不能正式运行
+        // mock 数据：停用
         workflowMapper.updateById(new AiWorkflowDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用，并断言异常：他人不可读，所有人都不能正式运行
         assertServiceException(() -> workflowService.validateWorkflowReadable(id, OTHER_USER_ID, false), WORKFLOW_NOT_OWNER);
         assertServiceException(() -> workflowService.validateWorkflowUsable(id, USER_ID), WORKFLOW_DISABLED);
         // 断言

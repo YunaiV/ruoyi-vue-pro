@@ -173,7 +173,8 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         addMessage(3L, AiSessionMessageRoleEnum.USER, "第二问");
         addMessage(4L, AiSessionMessageRoleEnum.ASSISTANT, "第二答");
         mockSummaryModel("第一轮的摘要");
-        // 断言：没进摘要时，回放给模型的历史仍按原 tool call 带上执行结果，重建与现状一致
+
+        // 调用，并断言：没进摘要时，回放给模型的历史仍按原 tool call 带上执行结果，重建与现状一致
         List<ChatMessage> history = sessionCompactor.buildHistoryMessages(
                 sessionCompactor.loadView(SESSION_ID, 3L, buildModel(), null, 0));
         assertEquals(3, history.size());

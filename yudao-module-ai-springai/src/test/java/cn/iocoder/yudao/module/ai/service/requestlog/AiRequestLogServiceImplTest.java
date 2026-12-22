@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author 芋道源码
  */
 @Import(AiRequestLogServiceImpl.class)
-public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
+public class AiRequestLogServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private AiRequestLogServiceImpl requestLogService;
@@ -137,6 +137,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         createReqDTO.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
         requestLogService.createRequestLog(createReqDTO);
         AiRequestLogDO requestLog = requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-multi-round");
+        // 断言
         assertEquals(40L, requestLog.getInputTokens());
         assertEquals(53L, requestLog.getTotalTokens());
         assertEquals(4L, requestLog.getCacheReadInputTokens());
@@ -275,6 +276,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         createReqDTO.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
         requestLogService.createRequestLog(createReqDTO);
         AiRequestLogDO requestLog = requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-unknown-metadata");
+        // 断言
         assertEquals(12L, requestLog.getTotalTokens());
         assertEquals(10L, metadataUsageLong(requestLog.getResponseMetadata(), "promptTokens"));
         assertEquals(2L, metadataUsageLong(requestLog.getResponseMetadata(), "completionTokens"));

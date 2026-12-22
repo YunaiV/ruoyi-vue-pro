@@ -216,6 +216,7 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         // 准备参数：最大行数设为 3
         properties.getSql().setMaxRows(3);
 
+        // 调用，并断言
         // 正好 3 行不报错
         assertEquals(3, query(1L, config(), sql("select * from t_user where id <= 3")).size());
         // 4 行超出，抛错而不是静默截断
@@ -549,6 +550,7 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         // 连接串变化（例如其他节点修改了数据源）：换新池，旧池关闭
         String url2 = "jdbc:h2:mem:ajjdbc_other_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
         try (Connection other = DriverManager.getConnection(url2, "sa", "")) {
+            // 调用：连接串变化后，同一数据源再次查询
             query(1L, new AjJdbcConnectionConfig("jdbc", H2_DRIVER, url2, "sa", ""), sql("select 1"));
             DruidDataSource replaced = poolOf(1L);
             // 断言：换成新池，旧池已关闭
@@ -628,6 +630,7 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testSapHana_validationQueryAndDefaultDriver() throws Exception {
+        // 调用，并断言
         // SAP HANA 驱动的检测语句用 FROM DUMMY（HANA 的 SELECT 必须带 FROM）
         assertEquals("SELECT 1 FROM DUMMY", AjJdbcManager.buildValidationQuery("com.sap.db.jdbc.Driver"));
         // 断言：枚举默认的驱动类、连接串与类路径上的 ngdbc 驱动一致（只校验驱动接受连接串，不连接数据库）
@@ -718,12 +721,11 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
                 held.add(pool.getConnection());
             }
 
-            // 调用：连接被占满后再查询，并记录等待时间
+            // 调用，并断言异常：连接被占满后再查询，并记录等待时间
             long start = System.currentTimeMillis();
             ServiceException ex = assertServiceExceptionCode(() -> query(1L, config(), sql("select * from t_user where name = 'secret'")), AJ_DATA_SOURCE_CONNECTION_FAILED);
             long waited = System.currentTimeMillis() - start;
-
-            // 等待 maxWait（5 秒）后失败；池保留、未关闭，错误信息不带运行中的 SQL
+            // 断言：等待 maxWait（5 秒）后失败；池保留、未关闭，错误信息不带运行中的 SQL
             assertTrue(waited >= 4500 && waited < 9000, "等待毫秒数：" + waited);
             assertTrue(ex.getMessage().contains("连接池繁忙"), ex.getMessage());
             assertFalse(ex.getMessage().contains("t_user"), ex.getMessage());
@@ -734,7 +736,8 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
                 connection.close();
             }
         }
-        // 连接归还后照常查询
+
+        // 调用，并断言：连接归还后照常查询
         assertEquals(4, query(1L, config(), sql("select * from t_user")).size());
     }
 

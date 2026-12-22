@@ -76,7 +76,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModelProvider_platformReasoningIncompatible() {
-        // mock 数据：OpenAI 供应商下的模型配置了 reasoning_effort
+        // mock 方法：OpenAI 供应商下的模型配置了 reasoning_effort
         mockProvider(AiPlatformEnum.OPENAI);
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(buildReasoningModel("gpt-5")));
 
@@ -93,7 +93,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModelProvider_platformReasoningCompatible() {
-        // mock 数据：思考参数在新平台（同为 OpenAI 路由）仍适用；未配置思考的模型不校验
+        // mock 方法：思考参数在新平台（同为 OpenAI 路由）仍适用；未配置思考的模型不校验
         mockProvider(AiPlatformEnum.OPENAI);
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Arrays.asList(buildReasoningModel("gpt-5"),
                 new AiModelDO().setName("whisper").setType(AiModelTypeEnum.ASR.getType())));
@@ -109,7 +109,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModelProvider_urlPlaceholderSwitchToResponses() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            // mock 数据：中转地址的供应商，模型配置了中转可用、Responses 发不出的 thinking
+            // mock 方法：中转地址的供应商，模型配置了中转可用、Responses 发不出的 thinking
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class))
                     .thenReturn(environment(ImmutableMap.of("AI_OPENAI_URL", "https://api.openai.com/v1")));
             mockProvider(AiPlatformEnum.OPENAI, RELAY_URL);
@@ -130,7 +130,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateModelProvider_routeUnchanged() {
-        // mock 数据：中转地址的供应商，模型配置了 thinking
+        // mock 方法：中转地址的供应商，模型配置了 thinking
         mockProvider(AiPlatformEnum.OPENAI, RELAY_URL);
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(
                 buildReasoningModel("gpt-5", "thinking", "enabled")));
@@ -165,7 +165,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModelProvider_oldPlaceholderMissingToResponses() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            // mock 数据：旧地址引用的环境变量未注入；模型的思考参数在 Responses 可用
+            // mock 方法：旧地址引用的环境变量未注入；模型的思考参数在 Responses 可用
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment(ImmutableMap.of()));
             mockProvider(AiPlatformEnum.OPENAI, "${AI_MISSING_OLD_URL}");
             when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(buildReasoningModel("gpt-5")));
@@ -183,7 +183,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModelProvider_oldPlaceholderMissingResponsesIncompatible() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            // mock 数据：旧地址引用的环境变量未注入；模型配置了 Responses 发不出的 thinking
+            // mock 方法：旧地址引用的环境变量未注入；模型配置了 Responses 发不出的 thinking
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment(ImmutableMap.of()));
             mockProvider(AiPlatformEnum.OPENAI, "${AI_MISSING_OLD_URL}");
             when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(
@@ -203,7 +203,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdateModelProvider_newPlaceholderMissing() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            // mock 数据：中转地址的供应商，模型配置了 thinking
+            // mock 方法：中转地址的供应商，模型配置了 thinking
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment(ImmutableMap.of()));
             mockProvider(AiPlatformEnum.OPENAI, RELAY_URL);
             when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(
@@ -222,7 +222,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTestModelProvider_failHintModelLabel() {
-        // mock 数据：需要自行部署模型的平台，未添加模型时创建客户端失败
+        // mock 方法：需要自行部署模型的平台，未添加模型时创建客户端失败
         mockProvider(AiPlatformEnum.AZURE);
         when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalArgumentException("deployment is required, key " + API_KEY));

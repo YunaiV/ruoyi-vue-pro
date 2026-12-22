@@ -252,7 +252,6 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
         Future<Void> first = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue, RAW_POST_TOPIC, PAYLOAD));
         Future<Void> empty = callOnContext(() -> upstreamHandler.handleBusinessRequest(endpoint, queue,
                 RAW_POST_TOPIC, new byte[0]));
-
         try {
             // 断言：不处理的消息也排在前一条之后完成，确认（PUBACK）不越过前一条
             assertTrue(entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
@@ -261,6 +260,7 @@ public class IotMqttUpstreamHandlerTest extends BaseMockitoUnitTest {
         } finally {
             release.countDown();
         }
+        // 断言：释放后两条都完成，空载荷没有透传
         await(first);
         await(empty);
         assertTrue(empty.succeeded());

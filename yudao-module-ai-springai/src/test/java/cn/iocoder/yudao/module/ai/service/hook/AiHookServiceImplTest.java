@@ -187,9 +187,10 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveReqVO_invalid() {
-        // 断言：请求结构合法时通过
+        // 调用，并断言：请求结构合法时通过
         ValidationUtils.validate(buildReqVO());
-        // 断言：名称、脚本代码必填
+
+        // 调用，并断言异常：名称、脚本代码必填
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO().setName(" ")));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildReqVO().setScriptCode("")));
     }
@@ -259,7 +260,7 @@ public class AiHookServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testBuildAgentHookChain_empty() {
-        // 断言：没有选用、选用的都不可用时是空链
+        // 调用，并断言：没有选用、选用的都不可用时是空链
         assertTrue(hookService.buildAgentHookChain(new AiAgentDO().setId(1L), 2L, 3L, 4L).isEmpty());
         Long disabledId = hookService.createHook(buildReqVO().setStatus(CommonStatusEnum.DISABLE.getStatus()));
         assertTrue(hookService.buildAgentHookChain(new AiAgentDO().setId(1L)

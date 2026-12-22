@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class OaSupplyItemServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaSupplyItemService supplyItemService;
+    private OaSupplyItemServiceImpl supplyItemService;
 
     @Resource
     private OaSupplyItemMapper supplyItemMapper;

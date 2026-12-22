@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.oa.service.workreport;
 
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.oa.controller.admin.workreport.vo.OaWorkReportPageReqVO;
 import cn.iocoder.yudao.module.oa.controller.admin.workreport.vo.OaWorkReportSaveReqVO;
 import cn.iocoder.yudao.module.oa.controller.admin.workreport.vo.OaWorkReportStatisticsReqVO;
@@ -23,16 +23,21 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -41,8 +46,8 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({OaWorkReportServiceImpl.class, ValidationAutoConfiguration.class})
-public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
+@Import({OaWorkReportServiceImpl.class, OaNoRedisDAO.class, ValidationAutoConfiguration.class})
+public class OaWorkReportServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private OaWorkReportServiceImpl workReportService;
@@ -50,14 +55,15 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
     @Resource
     private OaWorkReportMapper workReportMapper;
 
+    @MockitoSpyBean
+    private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
     private DeptApi deptApi;
     @MockitoBean
     private PermissionApi permissionApi;
-    @MockitoBean
-    private OaNoRedisDAO noRedisDAO;
 
     @Test
     public void testCreateWorkReport_textSummaryWithoutItems() {
@@ -67,13 +73,15 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
                 .setSummary("今天完成客户需求核对").setWorkItems(Collections.emptyList()).setPlanItems(Collections.emptyList());
         // mock 方法
         when(adminUserApi.validateUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
-        when(noRedisDAO.generate(OaNoRedisDAO.WORK_REPORT_NO_PREFIX)).thenReturn("WR20260917000001");
 
         // 调用
         Long id = workReportService.createWorkReport(reqVO, 1L);
         // 断言
-        assertEquals(reqVO.getSummary(), workReportMapper.selectById(id).getSummary());
-        assertTrue(workReportMapper.selectById(id).getWorkItems().isEmpty());
+        OaWorkReportDO report = workReportMapper.selectById(id);
+        assertEquals(reqVO.getSummary(), report.getSummary());
+        assertTrue(report.getWorkItems().isEmpty());
+        assertTrue(report.getNo().matches("WR\\d{14}"), report.getNo());
+        verify(noRedisDAO).generate(OaNoRedisDAO.WORK_REPORT_NO_PREFIX);
     }
 
     @Test
@@ -85,7 +93,8 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
         OaWorkReportSaveReqVO reqVO = BeanUtils.toBean(report, OaWorkReportSaveReqVO.class).setId(null);
         // mock 方法
         when(adminUserApi.validateUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
-        when(noRedisDAO.generate(OaNoRedisDAO.WORK_REPORT_NO_PREFIX)).thenReturn(report.getNo());
+        // mock 方法（单号与已有记录重复）
+        doReturn(report.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.WORK_REPORT_NO_PREFIX);
 
         // 调用，并断言异常
         assertServiceException(() -> workReportService.createWorkReport(reqVO, 1L), WORK_REPORT_NO_DUPLICATE);
@@ -110,8 +119,7 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
     public void testCreateWorkReport_customPeriod() {
         // 准备参数：周报、月报均允许调整实际汇报日期
         when(adminUserApi.validateUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
-        when(noRedisDAO.generate(OaNoRedisDAO.WORK_REPORT_NO_PREFIX))
-                .thenReturn("WR20260913000001", "WR20260913000002");
+        Set<String> nos = new HashSet<>();
         for (Integer type : Arrays.asList(2, 3)) {
             OaWorkReportSaveReqVO reqVO = new OaWorkReportSaveReqVO().setType(type)
                     .setStartTime(LocalDateTime.of(2026, 9, 9, 0, 0))
@@ -122,11 +130,13 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
             // 调用
             Long id = workReportService.createWorkReport(reqVO, 1L);
 
-            // 断言：保留实际日期，以开始日期确定统计周期
+            // 断言：保留实际日期，以开始日期确定统计周期，每次新增生成不重复的单号
             OaWorkReportDO report = workReportMapper.selectById(id);
             assertEquals(reqVO.getStartTime(), report.getStartTime());
             assertEquals(reqVO.getEndTime(), report.getEndTime());
             assertEquals(type, report.getType());
+            assertTrue(report.getNo().matches("WR\\d{14}"), report.getNo());
+            assertTrue(nos.add(report.getNo()), report.getNo());
         }
     }
 
@@ -166,16 +176,25 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
         OaWorkReportDO report = randomWorkReportDO();
         workReportMapper.insert(report);
 
-        // 调用，并断言：提交后不能修改或删除，取消后恢复草稿
+        // 调用：提交
         workReportService.submitWorkReport(report.getId(), 1L);
+        // 断言：已提交
         assertEquals(2, workReportMapper.selectById(report.getId()).getStatus());
+
+        // 调用，并断言异常：提交后不能修改或删除
         assertServiceException(() -> workReportService.deleteWorkReport(report.getId(), 1L),
                 WORK_REPORT_STATUS_INVALID);
         assertServiceException(() -> workReportService.updateWorkReport(
                 BeanUtils.toBean(report, OaWorkReportSaveReqVO.class), 1L), WORK_REPORT_STATUS_INVALID);
+
+        // 调用：取消
         workReportService.cancelWorkReport(report.getId(), 1L);
+        // 断言：恢复草稿
         assertEquals(1, workReportMapper.selectById(report.getId()).getStatus());
+
+        // 调用：删除草稿
         workReportService.deleteWorkReport(report.getId(), 1L);
+        // 断言
         assertNull(workReportMapper.selectById(report.getId()));
     }
 
@@ -203,7 +222,10 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> workReportService.getWorkReport(report.getId(), 2L),
                 WORK_REPORT_ACCESS_DENIED);
+
+        // 调用
         workReportService.submitWorkReport(report.getId(), 1L);
+        // 断言
         assertEquals(report.getId(), workReportService.getWorkReport(report.getId(), 2L).getId());
     }
 
@@ -300,7 +322,6 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
                 .setWorkItems(Collections.emptyList())
                 .setPlanItems(Collections.singletonList(new OaWorkReportSaveReqVO.PlanItem().setContent("下期计划")));
         when(adminUserApi.validateUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
-        when(noRedisDAO.generate(OaNoRedisDAO.WORK_REPORT_NO_PREFIX)).thenReturn("WR20260913000001");
 
         // 调用
         Long id = workReportService.createWorkReport(reqVO, 1L);
@@ -502,7 +523,6 @@ public class OaWorkReportServiceImplTest extends BaseDbUnitTest {
                 .setPlanItems(Collections.singletonList(new OaWorkReportSaveReqVO.PlanItem().setContent("下期计划")));
         // mock 方法
         when(adminUserApi.validateUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(10L));
-        when(noRedisDAO.generate(OaNoRedisDAO.WORK_REPORT_NO_PREFIX)).thenReturn("WR20260913000003");
 
         // 调用
         Long id = workReportService.createWorkReport(reqVO, 1L);

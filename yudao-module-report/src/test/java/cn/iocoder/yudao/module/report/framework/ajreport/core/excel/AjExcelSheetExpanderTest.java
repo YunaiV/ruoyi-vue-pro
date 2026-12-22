@@ -1161,7 +1161,7 @@ public class AjExcelSheetExpanderTest {
         assertTrue(AjXlsExportUtil.isStreamable(deferTemplate()));
         mockBigData(2600);
 
-        // 调用：原来的逐格展开 + 内存写出、延迟生成 + 流式写出
+        // 调用，并断言：原来的逐格展开 + 内存写出、延迟生成 + 流式写出
         try (XSSFWorkbook expected = inMemoryXlsx(expandBig(false));
              XSSFWorkbook actual = streamingXlsx(expandBig(true))) {
             // 断言：逐个单元格的值、显示文本、样式一致
@@ -1198,7 +1198,7 @@ public class AjExcelSheetExpanderTest {
                     + "]"));
         }
 
-        // 调用
+        // 调用，并断言
         try (XSSFWorkbook expected = inMemoryXlsx(eager);
              XSSFWorkbook actual = streamingXlsx(deferred)) {
             // 断言：逐个单元格（含只有边框的行）的值、样式、行高与内存写出一致

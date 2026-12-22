@@ -195,14 +195,18 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateReqVO_validate() {
-        // 断言：开始、结束时间都修改时，结束时间需要在开始时间之后
+        // 准备参数
         LocalDateTime startTime = LocalDateTime.of(2026, 11, 1, 9, 0);
+
+        // 调用，并断言异常：开始、结束时间都修改时，结束时间需要在开始时间之后
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(new BpmOALeaveUpdateReqVO()
                 .setId(1L).setStartTime(startTime).setEndTime(startTime.minusDays(1))));
-        // 断言：修改原因时，不能为空白
+
+        // 调用，并断言异常：修改原因时，不能为空白
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(new BpmOALeaveUpdateReqVO()
                 .setId(1L).setReason("  ")));
-        // 断言：只修改部分字段时，校验通过
+
+        // 调用，并断言：只修改部分字段时，校验通过
         assertDoesNotThrow(() -> ValidationUtils.validate(new BpmOALeaveUpdateReqVO()
                 .setId(1L).setStartTime(startTime)));
     }

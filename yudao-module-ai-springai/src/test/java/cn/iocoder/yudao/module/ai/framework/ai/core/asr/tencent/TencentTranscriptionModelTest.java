@@ -88,15 +88,22 @@ public class TencentTranscriptionModelTest {
     }
 
     @Test
-    public void testCall_invalid() {
-        // 密钥格式不正确
+    public void testConstructor_invalidApiKeyOrModel() {
+        // 调用，并断言异常：密钥格式不正确
         assertThrows(IllegalArgumentException.class,
                 () -> new TencentTranscriptionModel(server.baseUrl(), SECRET_ID, null));
         // 不是 16k 引擎
         assertThrows(IllegalArgumentException.class, () -> buildModel("8k_zh"));
+        // 断言：没有发出请求
+        assertTrue(server.requests().isEmpty());
+    }
 
+    @Test
+    public void testCall_invalidAudio() {
+        // 准备参数
         TencentTranscriptionModel model = buildModel(null);
-        // 非 WAV
+
+        // 调用，并断言异常：非 WAV
         assertThrows(IllegalArgumentException.class, () -> model.call(prompt(SpeechMockServer.mp3(64))));
         // Base64 编码后超过 3 MB
         assertThrows(IllegalArgumentException.class,

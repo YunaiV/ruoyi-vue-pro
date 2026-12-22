@@ -284,7 +284,7 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
         IotDataSinkDO sink = mockEnabledSink(sinkId);
         doThrow(new IllegalArgumentException("config invalid")).when(dataRuleAction).execute(eq(message), eq(sink));
 
-        // 调用：与原逻辑一致，记录日志后继续
+        // 调用，并断言：与原逻辑一致，记录日志后继续
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 assertDoesNotThrow(() -> dataRuleService.executeDataRule(message)));
     }

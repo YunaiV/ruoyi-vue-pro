@@ -149,7 +149,7 @@ public class AiReasoningUtilsTest {
         AiModelDO.ReasoningLevel unsupported = emptyLevel("high");
         unsupported.getOptions().put("verbosity", "low");
 
-        // 断言：走 Responses 时按 Responses 能发送的键校验
+        // 调用，并断言：走 Responses 时按 Responses 能发送的键校验
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningConfig(AiPlatformEnum.OPENAI, AiPlatformEnum.OPENAI,
                 CHAT, config("high", ok), true));
         // 断言：走 Chat Completions（中转）时规则不变，仍禁止与已有字段同名

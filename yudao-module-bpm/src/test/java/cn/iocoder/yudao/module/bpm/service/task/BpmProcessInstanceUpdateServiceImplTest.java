@@ -392,8 +392,8 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
                 .setProcessBeforeTriggerSetting(setting));
         when(processInstance.getName()).thenReturn("请假");
 
-        // 调用
         try (MockedStatic<BpmHttpRequestUtils> httpRequestUtilsMockedStatic = mockStatic(BpmHttpRequestUtils.class)) {
+            // 调用
             executeWithSynchronization(() -> processInstanceService.processProcessInstanceCreated(processInstance),
                     TransactionSynchronization.STATUS_COMMITTED);
             // 断言
@@ -409,8 +409,8 @@ public class BpmProcessInstanceUpdateServiceImplTest extends BaseMockitoUnitTest
         mockCreatedProcessInstance(buildProcessDefinitionInfo());
         when(processInstance.getName()).thenReturn("请假");
 
-        // 调用
         try (MockedStatic<BpmHttpRequestUtils> httpRequestUtilsMockedStatic = mockStatic(BpmHttpRequestUtils.class)) {
+            // 调用
             executeWithSynchronization(() -> processInstanceService.processProcessInstanceCreated(processInstance),
                     TransactionSynchronization.STATUS_COMMITTED);
             // 断言：名称未变化时，不更新；未配置前置通知时，不发起请求

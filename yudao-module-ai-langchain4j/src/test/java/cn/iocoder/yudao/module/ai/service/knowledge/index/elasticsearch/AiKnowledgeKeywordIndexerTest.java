@@ -54,6 +54,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -607,11 +608,11 @@ public class AiKnowledgeKeywordIndexerTest {
         indexer.search(knowledge("HYBRID"), "abc", 5);
         // ES 返回错误
         searchStatus = 500;
-        assertThrows(ServiceException.class, () -> indexer.search(knowledge("HYBRID"), "abc", 5));
+        assertServiceException(() -> indexer.search(knowledge("HYBRID"), "abc", 5), KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
         assertFalse(indexer.isAvailable());
         // 未启用
         es.setEnabled(false);
-        assertThrows(ServiceException.class, () -> indexer.search(knowledge("HYBRID"), "abc", 5));
+        assertServiceException(() -> indexer.search(knowledge("HYBRID"), "abc", 5), KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
         assertFalse(indexer.isAvailable());
 
         verifyNoInteractions(chunkMapper, knowledgeMapper);

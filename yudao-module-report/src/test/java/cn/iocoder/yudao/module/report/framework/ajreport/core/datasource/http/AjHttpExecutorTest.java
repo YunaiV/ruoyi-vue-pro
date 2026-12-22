@@ -479,7 +479,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testResponse_stringType_readsAnyContentType() {
-        // 调用：按 String 接收（HTTP 数据集的请求头 Accept 含 text 时这样取），text/plain、没有 Content-Type 的 JSON 内容原样返回
+        // 调用，并断言：按 String 接收（HTTP 数据集的请求头 Accept 含 text 时这样取），text/plain、没有 Content-Type 的 JSON 内容原样返回
         assertEquals("{\"a\":1}", executor.execute(base + "/textJson", "GET", null, null, String.class));
         assertEquals("{\"a\":1}", executor.execute(base + "/noContentType", "GET", null, null, String.class));
     }
@@ -545,8 +545,10 @@ public class AjHttpExecutorTest {
                     + " and content type [" + item[1] + "]"), ex.getMessage());
             assertFalse(ex.getMessage().contains("127.0.0.1"), "错误信息不带地址：" + ex.getMessage());
         }
-        // Elasticsearch SQL 的 JSONObject：JSON 数组无法转换
+
+        // 调用，并断言异常：Elasticsearch SQL 的 JSONObject，JSON 数组无法转换
         ServiceException ex = assertServiceExceptionCode(() -> executor.execute(base + "/jsonArray", "GET", null, null, JSONObject.class), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        // 断言：错误信息说明提取失败的类型
         assertTrue(ex.getMessage().contains("Error while extracting response for type [" + JSONObject.class + "]"), ex.getMessage());
     }
 
@@ -569,8 +571,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testNon2xx_throws() {
-        // 调用，并断言异常
-        // 同 Spring 5 的格式「状态码 状态描述: "响应体"」，空白被压缩；不带请求地址（Spring 6 的信息带地址）
+        // 调用，并断言异常：同 Spring 5 的格式「状态码 状态描述: "响应体"」，空白被压缩；不带请求地址（Spring 6 的信息带地址）
         ServiceException ex = assertServiceExceptionCode(() -> executor.execute(base + "/status404", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
         // 断言
         assertTrue(ex.getMessage().endsWith("404 Not Found: \"not found here\""), ex.getMessage());
@@ -585,6 +586,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testRedirect_getFollowedLikeHttpClient4() {
+        // 调用，并断言
         // GET 对 301、302、303、307、308 都跟随到目标地址
         for (String path : new String[]{"/redirect", "/redirect301", "/redirect303", "/redirect307", "/redirect308"}) {
             assertEquals("target-GET", executor.execute(base + path, "GET", null, null, String.class), path);
@@ -595,6 +597,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testRedirect_postOnlyFollows303AsGet() {
+        // 调用，并断言
         // 303：改为 GET 跟随
         assertEquals("target-GET", executor.execute(base + "/redirect303", "POST", null, "x", String.class));
         assertEquals(1, targetHits.get());
@@ -674,8 +677,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testResponseTooLarge_chunkedJsonCountsWholeBody() {
-        // 调用，并断言异常
-        // Jackson 读完 {"a":1} 就停，剩余空白原本在关闭响应时才读掉：按完整响应体计算，超限报错，超限的连接关闭不复用
+        // 调用，并断言异常：Jackson 读完 {"a":1} 就停，剩余空白原本在关闭响应时才读掉，按完整响应体计算，超限报错，超限的连接关闭不复用
         assertServiceExceptionCode(() -> executor.execute(base + "/chunkedPaddedJson", "GET", null, null), AJ_HTTP_RESPONSE_TOO_LARGE);
         // 断言
         assertNoLeasedConnection();
@@ -688,8 +690,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testResponseTooLarge_gzipCountsDecompressedBody() {
-        // 调用，并断言异常
-        // 按解压之后的大小计算
+        // 调用，并断言异常：按解压之后的大小计算
         assertServiceExceptionCode(() -> executor.execute(base + "/gzipBig", "GET", null, null), AJ_HTTP_RESPONSE_TOO_LARGE);
         // 断言
         assertNoLeasedConnection();
@@ -839,8 +840,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testNon2xx_notRetried() {
-        // 调用，并断言异常
-        // 同 HttpClient 4：不按状态码重试，4xx、5xx 各只请求一次
+        // 调用，并断言异常：同 HttpClient 4，不按状态码重试，4xx、5xx 各只请求一次
         assertServiceExceptionCode(() -> executor.execute(base + "/status404", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
         // 断言
         assertEquals(1, allHits.get());
@@ -887,7 +887,8 @@ public class AjHttpExecutorTest {
         // 准备参数：最多重试 2 次的策略，一个已发送的 POST 请求
         AjHttpExecutor.AjRetryStrategy strategy = new AjHttpExecutor.AjRetryStrategy(2);
         org.apache.hc.core5.http.HttpRequest request = new org.apache.hc.client5.http.classic.methods.HttpPost("http://127.0.0.1/x");
-        // 不重试：连接被拒、域名解析失败、SSL 异常、超时（InterruptedIOException 及其子类）
+
+        // 调用，并断言：连接被拒、域名解析失败、SSL 异常、超时（InterruptedIOException 及其子类）不重试
         IOException[] nonRetriable = {
                 new java.net.ConnectException("refused"),
                 new java.net.UnknownHostException("no.such.host"),
@@ -900,7 +901,8 @@ public class AjHttpExecutorTest {
         for (IOException ex : nonRetriable) {
             assertFalse(strategy.retryRequest(request, ex, 1, null), ex.getClass().getName());
         }
-        // 其他 IO 异常重试，含已发送的 POST；第 3 次执行后不再重试
+
+        // 调用，并断言：其他 IO 异常重试，含已发送的 POST；第 3 次执行后不再重试
         IOException[] retriable = {
                 new IOException("reset"),
                 new java.net.SocketException("Connection reset"),
@@ -911,9 +913,11 @@ public class AjHttpExecutorTest {
             assertTrue(strategy.retryRequest(request, ex, 2, null), ex.getClass().getName());
             assertFalse(strategy.retryRequest(request, ex, 3, null), ex.getClass().getName());
         }
-        // 断言：重试次数为 0 时不重试
+
+        // 调用，并断言：重试次数为 0 时不重试
         assertFalse(new AjHttpExecutor.AjRetryStrategy(0).retryRequest(request, new IOException("reset"), 1, null));
-        // 不按响应重试
+
+        // 调用，并断言：不按响应重试
         org.apache.hc.core5.http.message.BasicHttpResponse response = new org.apache.hc.core5.http.message.BasicHttpResponse(503);
         assertFalse(strategy.retryRequest(response, 1, null));
         assertEquals(0, strategy.getRetryInterval(response, 1, null).toMilliseconds());
@@ -921,6 +925,7 @@ public class AjHttpExecutorTest {
 
     @Test
     public void testRedirect_302WithoutLocation_returnsBody() {
+        // 调用，并断言
         // 同 HttpClient 4.5：302 没有 Location 不跟随，按普通响应返回
         assertEquals("moved-without-location", executor.execute(base + "/redirect302NoLocation", "GET", null, null, String.class));
         assertEquals("moved-without-location", executor.execute(base + "/redirect302NoLocation", "POST", null, "x", String.class));

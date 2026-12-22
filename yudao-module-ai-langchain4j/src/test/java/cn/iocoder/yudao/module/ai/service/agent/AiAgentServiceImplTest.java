@@ -487,6 +487,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         AiAgentDO second = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
         agentMapper.updateById(new AiAgentDO().setId(second.getId()).setSkillIds(ImmutableList.of(2L)).setMcpIds(ImmutableList.of(5L, 6L)));
 
+        // 调用，并断言
         // 技能：按编号精确匹配，多个编号命中任意一个即计数
         assertEquals(1L, agentService.getAgentCountBySkillIds(Collections.singleton(12L)));
         assertEquals(2L, agentService.getAgentCountBySkillIds(ImmutableList.of(1L, 2L)));

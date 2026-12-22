@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.dict.core.DictFrameworkUtils;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.reimbursement.OaTravelReimbursementPageReqVO;
@@ -32,6 +32,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -52,17 +53,18 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({OaTravelReimbursementServiceImpl.class, ValidationAutoConfiguration.class})
-public class OaTravelReimbursementServiceImplTest extends BaseDbUnitTest {
+@Import({OaTravelReimbursementServiceImpl.class, OaNoRedisDAO.class, ValidationAutoConfiguration.class})
+public class OaTravelReimbursementServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
-    private OaTravelReimbursementService travelReimbursementService;
+    private OaTravelReimbursementServiceImpl travelReimbursementService;
 
     @Resource
     private OaTravelReimbursementMapper travelReimbursementMapper;
 
-    @MockitoBean
+    @MockitoSpyBean
     private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
@@ -91,8 +93,8 @@ public class OaTravelReimbursementServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         OaTravelReimbursementDO record = randomTravelReimbursementDO();
         travelReimbursementMapper.insert(record);
-        // mock 方法
-        when(noRedisDAO.generate(anyString())).thenReturn(record.getNo());
+        // mock 方法（单号与已有记录重复）
+        doReturn(record.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.TRAVEL_REIMBURSEMENT_NO_PREFIX);
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
 
         // 调用，并断言异常
@@ -142,7 +144,6 @@ public class OaTravelReimbursementServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OaTravelReimbursementSaveReqVO reqVO = toBean(randomTravelReimbursementDO(), OaTravelReimbursementSaveReqVO.class);
         // mock 方法
-        when(noRedisDAO.generate(anyString())).thenReturn("TRAVEL-NEW");
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
 
         // 调用
@@ -154,7 +155,8 @@ public class OaTravelReimbursementServiceImplTest extends BaseDbUnitTest {
         assertEquals(LocalDateTime.of(2026, 9, 14, 10, 0), CollUtil.getFirst(record.getItems()).getExpenseTime());
         assertEquals(reqVO.getFileUrls(), record.getFileUrls());
         assertEquals(new BigDecimal("0.00"), record.getTotalPrice());
-        assertEquals("TRAVEL-NEW", record.getNo());
+        assertTrue(record.getNo().matches("CLBX\\d{14}"), record.getNo());
+        verify(noRedisDAO).generate(OaNoRedisDAO.TRAVEL_REIMBURSEMENT_NO_PREFIX);
         verifyNoInteractions(processInstanceApi);
     }
 
@@ -566,7 +568,6 @@ public class OaTravelReimbursementServiceImplTest extends BaseDbUnitTest {
         OaTravelReimbursementSaveReqVO reqVO = toBean(randomTravelReimbursementDO(), OaTravelReimbursementSaveReqVO.class)
                 .setStartTime(startTime).setEndTime(startTime.plusMinutes(minutes));
         // mock 方法
-        when(noRedisDAO.generate(anyString())).thenReturn("TRAVEL-DAYS");
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
 
         // 调用

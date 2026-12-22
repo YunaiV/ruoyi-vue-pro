@@ -40,7 +40,7 @@ import static org.mockito.Mockito.*;
 public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaOvertimeApplyService overtimeApplyService;
+    private OaOvertimeApplyServiceImpl overtimeApplyService;
 
     @Resource
     private OaOvertimeApplyMapper overtimeApplyMapper;
@@ -64,11 +64,14 @@ public class OaOvertimeApplyServiceImplTest extends BaseDbUnitTest {
         Long id = overtimeApplyService.createOvertimeApply(randomOvertimeApplySaveReqVO());
         OaOvertimeApplySaveReqVO reqVO = randomOvertimeApplySaveReqVO().setId(id).setTitle("修改后的草稿");
 
-        // 调用，并断言：他人不能修改、提交
+        // 调用，并断言异常：他人不能修改、提交
         assertServiceException(() -> overtimeApplyService.updateOvertimeApply(reqVO, 99L), APPLY_ACCESS_DENIED);
         assertServiceException(() -> overtimeApplyService.submitOvertimeApply(new OaOvertimeApplySubmitReqVO()
                 .setId(id), 99L), APPLY_ACCESS_DENIED);
+
+        // 调用
         overtimeApplyService.updateOvertimeApply(reqVO, 10L);
+        // 断言
         assertEquals("修改后的草稿", overtimeApplyMapper.selectById(id).getTitle());
         assertEquals(-1, overtimeApplyMapper.selectById(id).getStatus());
         verifyNoInteractions(processInstanceApi);

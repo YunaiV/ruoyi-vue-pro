@@ -384,8 +384,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long parentId = menuDO.getId();
 
-        // 调用，无需断言
-        menuService.validateParentMenu(parentId, null);
+        // 调用，并断言
+        assertDoesNotThrow(() -> menuService.validateParentMenu(parentId, null));
     }
 
     @Test
@@ -424,8 +424,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         Long otherSonMenuId = randomLongId();
         String otherSonMenuName = randomString();
 
-        // 调用，无需断言
-        menuService.validateMenuName(parentId, otherSonMenuName, otherSonMenuId);
+        // 调用，并断言
+        assertDoesNotThrow(() -> menuService.validateMenuName(parentId, otherSonMenuName, otherSonMenuId));
     }
 
     @Test

@@ -46,7 +46,9 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.AUXILIARY_ITEM_NOT_EXISTS;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.LEDGER_PERIOD_BEFORE_ACCOUNT_START;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
@@ -240,7 +242,7 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
         // 断言：缺失的根父级同样按原语义退出
         assertEquals(Short.MAX_VALUE + 1, missingParentResult.size());
 
-        // mock 数据：超过 Short.MAX_VALUE 层父级时，明确失败而不是丢弃祖先科目
+        // mock 方法：超过 Short.MAX_VALUE 层父级时，明确失败而不是丢弃祖先科目
         when(subjectService.getSubjectList(1L, null, 10L))
                 .thenReturn(buildSubjectChain(100_000L, Short.MAX_VALUE + 1));
 
@@ -612,6 +614,23 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
                 row -> row.getRowType().equals(FmsLedgerAuxiliaryDetailRespVO.ROW_TYPE_VOUCHER));
         assertEquals(FmsDebitCreditDirectionEnum.DEBIT.getName(), voucherRow.getBalanceDirection());
         assertEquals(new BigDecimal("800.00"), voucherRow.getBalance());
+    }
+
+    @Test
+    public void testGetAuxiliaryDetailList_auxiliaryItemNotExists() {
+        // 准备参数：核算项目不属于所选辅助核算类别
+        FmsLedgerAuxiliaryListReqVO reqVO = buildAuxiliaryListReqVO();
+        reqVO.setAuxiliaryItemId(302L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> ledgerService.getAuxiliaryDetailList(reqVO, 10L),
+                AUXILIARY_ITEM_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateAuxiliaryItem_success() {
+        // 调用，并断言：项目在辅助核算项目列表中，校验通过不抛异常
+        assertDoesNotThrow(() -> ledgerService.validateAuxiliaryItem(Collections.singletonList(customerItem), customerItem.getId()));
     }
 
     @Test

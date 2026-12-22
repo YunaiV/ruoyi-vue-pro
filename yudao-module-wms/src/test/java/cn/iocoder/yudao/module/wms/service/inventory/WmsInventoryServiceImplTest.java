@@ -323,7 +323,6 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         } finally {
             executorService.shutdownNow();
         }
-
         // 断言：并发补行后仍只有一条库存余额，数量累计正确
         List<WmsInventoryDO> inventories = inventoryMapper.selectListByKeys(Collections.singletonList(
                 new WmsInventoryDO().setSkuId(sku.getId()).setWarehouseId(100L)));

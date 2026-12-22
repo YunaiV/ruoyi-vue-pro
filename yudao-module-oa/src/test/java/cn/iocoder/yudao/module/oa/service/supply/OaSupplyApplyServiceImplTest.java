@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.oa.service.supply;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplySaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyDO;
@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -39,11 +40,11 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({OaSupplyApplyServiceImpl.class, ValidationAutoConfiguration.class})
-public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
+@Import({OaSupplyApplyServiceImpl.class, OaNoRedisDAO.class, ValidationAutoConfiguration.class})
+public class OaSupplyApplyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
-    private OaSupplyApplyService supplyApplyService;
+    private OaSupplyApplyServiceImpl supplyApplyService;
 
     @Resource
     private OaSupplyApplyMapper supplyApplyMapper;
@@ -52,12 +53,13 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
     @Resource
     private PlatformTransactionManager transactionManager;
 
+    @MockitoSpyBean
+    private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private OaSupplyItemService supplyItemService;
     @MockitoBean
     private AdminUserApi adminUserApi;
-    @MockitoBean
-    private OaNoRedisDAO noRedisDAO;
     @MockitoBean
     private BpmProcessInstanceApi processInstanceApi;
 
@@ -127,14 +129,17 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
                 .setItems(Collections.singletonList(new OaSupplyApplySaveReqVO.Item().setItemId(10L).setApplyQuantity(2)));
         // mock 方法
         when(adminUserApi.validateUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(100L));
-        when(noRedisDAO.generate(anyString())).thenReturn("YP-TEST");
         when(supplyItemService.getSupplyItemMap(anyCollection())).thenReturn(Collections.singletonMap(10L,
                 new OaSupplyItemDO().setId(10L).setName("白板笔").setUnit("支").setManageType(1).setStatus(0)));
 
         // 调用
         Long id = supplyApplyService.createSupplyApply(reqVO, 1L);
         // 断言
-        assertEquals(-1, supplyApplyMapper.selectById(id).getStatus());
+        OaSupplyApplyDO apply = supplyApplyMapper.selectById(id);
+        assertEquals(-1, apply.getStatus());
+        assertTrue(apply.getNo().matches("YP\\d{14}"), apply.getNo());
+        assertEquals(100L, apply.getDeptId());
+        verify(noRedisDAO).generate(OaNoRedisDAO.SUPPLY_APPLY_NO_PREFIX);
         OaSupplyApplyItemDO item = CollUtil.getFirst(supplyApplyItemMapper.selectListByApplyId(id));
         assertEquals("白板笔", item.getItemName());
         assertEquals(2, item.getApplyQuantity());
@@ -151,7 +156,7 @@ public class OaSupplyApplyServiceImplTest extends BaseDbUnitTest {
                 .setItems(Collections.singletonList(new OaSupplyApplySaveReqVO.Item().setItemId(10L).setApplyQuantity(2)));
         // mock 方法
         when(adminUserApi.validateUser(1L)).thenReturn(new AdminUserRespDTO().setId(1L).setDeptId(100L));
-        when(noRedisDAO.generate(anyString())).thenReturn("YP-TEST");
+        doReturn("YP-TEST").when(noRedisDAO).generate(OaNoRedisDAO.SUPPLY_APPLY_NO_PREFIX);
         when(supplyItemService.getSupplyItemMap(anyCollection())).thenReturn(Collections.singletonMap(10L,
                 new OaSupplyItemDO().setId(10L).setName("白板笔").setUnit("支").setManageType(1).setStatus(0)));
 

@@ -193,7 +193,7 @@ class IotWebSocketClientTest {
         String serverUrl = "ws://localhost:8080";
         IotWebSocketClient client = new IotWebSocketClient(serverUrl, 5000, 5000, "JSON");
 
-        // 调用：关闭未连接的客户端不应抛异常
+        // 调用，并断言：关闭未连接的客户端不应抛异常
         assertDoesNotThrow(client::close);
         assertFalse(client.isConnected());
     }
@@ -204,7 +204,7 @@ class IotWebSocketClientTest {
         String serverUrl = "ws://localhost:8080";
         IotWebSocketClient client = new IotWebSocketClient(serverUrl, 5000, 5000, "JSON");
 
-        // 断言：初始状态应为未连接
+        // 调用，并断言：初始状态应为未连接
         assertFalse(client.isConnected());
     }
 

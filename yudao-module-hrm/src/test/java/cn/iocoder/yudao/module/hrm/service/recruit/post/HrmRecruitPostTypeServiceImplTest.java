@@ -38,8 +38,8 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateRecruitPostTypeExists_null() {
-        // 调用，无需断言
-        recruitPostTypeService.validateRecruitPostTypeExists(null);
+        // 调用，并断言：编号为空时跳过校验
+        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExists(null));
     }
 
     @Test
@@ -48,8 +48,8 @@ public class HrmRecruitPostTypeServiceImplTest extends BaseDbUnitTest {
         HrmRecruitPostTypeDO dbPostType = randomRecruitPostTypeDO();
         recruitPostTypeMapper.insert(dbPostType);
 
-        // 调用，无需断言
-        recruitPostTypeService.validateRecruitPostTypeExists(dbPostType.getId());
+        // 调用，并断言
+        assertDoesNotThrow(() -> recruitPostTypeService.validateRecruitPostTypeExists(dbPostType.getId()));
     }
 
     @Test

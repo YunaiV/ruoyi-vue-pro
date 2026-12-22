@@ -378,11 +378,13 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
         try {
             // 调用：处理入口立即返回，不等待阻塞中的发送
             handler.handle(exchange);
+            // 断言：发送已进入阻塞，尚未响应
             assertTrue(entered.await(5, TimeUnit.SECONDS));
             verify(exchange, never()).respond(any(CoAP.ResponseCode.class), anyString(), anyInt());
 
-            // 放行后响应一次成功
+            // 调用：放行阻塞中的发送
             release.countDown();
+            // 断言：放行后响应一次成功
             assertEquals(0, captureResponse().get("code"));
         } finally {
             release.countDown();

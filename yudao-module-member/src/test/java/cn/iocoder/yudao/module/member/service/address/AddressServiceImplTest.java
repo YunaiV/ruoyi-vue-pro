@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author 芋道源码
  */
 @Import(AddressServiceImpl.class)
-public class MemberAddressServiceImplTest extends BaseDbUnitTest {
+public class AddressServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private AddressServiceImpl addressService;

@@ -237,6 +237,8 @@ public class BpmTaskSignFlowableTest extends BaseFlowableUnitTest {
         // 准备参数：task1 向后加签给用户 2，并且用户 1 已审批 task1
         String processInstanceId = startProcessInstance();
         Task task1 = getRunningTask(processInstanceId);
+
+        // 调用
         Task childTask = createSignTask(1L, task1.getId(), BpmTaskSignTypeEnum.AFTER, 2L).get(0);
         approveTask(1L, task1.getId());
         // 断言：审批通过中的 task1，不能再被审批不通过
@@ -401,6 +403,8 @@ public class BpmTaskSignFlowableTest extends BaseFlowableUnitTest {
         // 准备参数：用户 1 委派给用户 2，用户 2 向前加签给用户 3
         String processInstanceId = startProcessInstance();
         String taskId = getRunningTask(processInstanceId).getId();
+
+        // 调用
         delegateTask(1L, taskId, 2L);
         Task childTask = createSignTask(2L, taskId, BpmTaskSignTypeEnum.BEFORE, 3L).get(0);
         // 断言：父任务等待中，owner 仍为委派人用户 1，等待人为用户 2
@@ -469,9 +473,12 @@ public class BpmTaskSignFlowableTest extends BaseFlowableUnitTest {
         delegateTask(1L, taskId, 2L);
         Task childTask = createSignTask(2L, taskId, BpmTaskSignTypeEnum.BEFORE, 3L).get(0);
         BpmTaskSignDeleteReqVO reqVO = new BpmTaskSignDeleteReqVO().setId(childTask.getId()).setReason("减签");
-        // 断言：加签人是用户 2，委派人用户 1 看不到待办，也不能减签
+
+        // 调用，并断言：加签人是用户 2，委派人用户 1 看不到待办
         assertEquals(taskId, taskQueryService.getTodoTask(2L, taskId, processInstanceId).getId());
         assertNull(taskQueryService.getTodoTask(1L, taskId, processInstanceId));
+
+        // 调用，并断言异常：委派人用户 1 不能减签
         assertServiceException(() -> taskUpdateService.deleteSignTask(1L, reqVO), TASK_SIGN_DELETE_FAIL_NOT_SELF);
 
         // 调用：用户 2 减签
@@ -488,6 +495,8 @@ public class BpmTaskSignFlowableTest extends BaseFlowableUnitTest {
         // 准备参数：用户 1 向后加签给用户 3，再把任务委派给用户 2
         String processInstanceId = startProcessInstance();
         String taskId = getRunningTask(processInstanceId).getId();
+
+        // 调用
         Task childTask = createSignTask(1L, taskId, BpmTaskSignTypeEnum.AFTER, 3L).get(0);
         delegateTask(1L, taskId, 2L);
         // 断言：用户 1 是实际的加签人，仍可查看待办详情

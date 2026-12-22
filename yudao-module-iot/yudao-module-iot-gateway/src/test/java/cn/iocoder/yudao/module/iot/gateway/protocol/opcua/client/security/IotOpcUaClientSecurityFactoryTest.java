@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.OPC_UA_ENDPOINT_REJECTED;
+import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.OPC_UA_SECURITY_INIT_FAILED;
 import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.ubyte;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -242,7 +243,8 @@ public class IotOpcUaClientSecurityFactoryTest {
                 newEndpoint(ENDPOINT, SecurityPolicy.Basic256Sha256, MessageSecurityMode.SignAndEncrypt, USERNAME_PLAIN),
                 newEndpoint("opc.tcp://192.168.1.10:4840/other", SecurityPolicy.Basic256Sha256,
                         MessageSecurityMode.SignAndEncrypt, USERNAME_SECURE));
-        assertThrows(ServiceException.class, () -> factory.selectEndpoint(plainOnly, device));
+        assertEquals(OPC_UA_ENDPOINT_REJECTED.getCode(), assertThrows(ServiceException.class,
+                () -> factory.selectEndpoint(plainOnly, device)).getCode());
         // 有安全的用户名令牌
         List<EndpointDescription> secure = Collections.singletonList(newEndpoint(ENDPOINT, SecurityPolicy.Basic256Sha256,
                 MessageSecurityMode.SignAndEncrypt, USERNAME_PLAIN, USERNAME_SECURE));
@@ -264,8 +266,10 @@ public class IotOpcUaClientSecurityFactoryTest {
         // 未返回传输协议 URI：兼容 opc.tcp:// 端点
         assertSame(tcp, factory.selectEndpoint(Arrays.asList(https, tcp), device));
         // 未返回传输协议 URI 的其它传输、明确的其它传输：拒绝
-        assertThrows(ServiceException.class, () -> factory.selectEndpoint(Collections.singletonList(https), device));
-        assertThrows(ServiceException.class, () -> factory.selectEndpoint(Collections.singletonList(websocket), device));
+        assertEquals(OPC_UA_ENDPOINT_REJECTED.getCode(), assertThrows(ServiceException.class,
+                () -> factory.selectEndpoint(Collections.singletonList(https), device)).getCode());
+        assertEquals(OPC_UA_ENDPOINT_REJECTED.getCode(), assertThrows(ServiceException.class,
+                () -> factory.selectEndpoint(Collections.singletonList(websocket), device)).getCode());
     }
 
     @Test
@@ -297,7 +301,8 @@ public class IotOpcUaClientSecurityFactoryTest {
         IotOpcUaDeviceConfigRespDTO device = newDevice("Basic256Sha256", "SignAndEncrypt", AUTH_USERNAME, "reader");
 
         // 默认拒绝
-        assertThrows(ServiceException.class, () -> factory.selectEndpoint(endpoints, device));
+        assertEquals(OPC_UA_ENDPOINT_REJECTED.getCode(), assertThrows(ServiceException.class,
+                () -> factory.selectEndpoint(endpoints, device)).getCode());
         // 开启改写：改为配置的主机、端口
         config.setEndpointHostRewrite(true);
         assertEquals("opc.tcp://192.168.1.10:4840/server", factory.selectEndpoint(endpoints, device).getEndpointUrl());
@@ -429,7 +434,8 @@ public class IotOpcUaClientSecurityFactoryTest {
         IotOpcUaClientConfig config = new IotOpcUaClientConfig();
         config.setPkiDir(pkiDir.toString());
         // 口令为空：启动失败
-        assertThrows(ServiceException.class, () -> new IotOpcUaClientSecurityFactory(config).initialize());
+        assertEquals(OPC_UA_SECURITY_INIT_FAILED.getCode(), assertThrows(ServiceException.class,
+                () -> new IotOpcUaClientSecurityFactory(config).initialize()).getCode());
 
         // 首次生成证书，再次启动读取同一证书
         config.setKeystorePassword("p1");
@@ -446,7 +452,8 @@ public class IotOpcUaClientSecurityFactoryTest {
 
         // 口令错误：启动失败，不覆盖原有证书
         config.setKeystorePassword("wrong");
-        assertThrows(ServiceException.class, () -> new IotOpcUaClientSecurityFactory(config).initialize());
+        assertEquals(OPC_UA_SECURITY_INIT_FAILED.getCode(), assertThrows(ServiceException.class,
+                () -> new IotOpcUaClientSecurityFactory(config).initialize()).getCode());
     }
 
     private static X509Certificate newSignedCertificate(X509Certificate issuer, KeyPair issuerKeyPair, KeyPair keyPair,

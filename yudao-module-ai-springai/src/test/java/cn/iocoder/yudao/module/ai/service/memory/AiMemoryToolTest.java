@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -115,7 +116,7 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         assertEquals("## 用户画像\n- 程序员", memory);
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).call(promptCaptor.capture());
-        List<org.springframework.ai.chat.messages.Message> instructions = promptCaptor.getValue().getInstructions();
+        List<Message> instructions = promptCaptor.getValue().getInstructions();
         assertEquals(2, instructions.size());
         assertInstanceOf(SystemMessage.class, instructions.get(0));
         assertInstanceOf(UserMessage.class, instructions.get(1));

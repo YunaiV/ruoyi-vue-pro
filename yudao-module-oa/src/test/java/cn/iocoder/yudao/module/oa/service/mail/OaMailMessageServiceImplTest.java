@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.oa.service.mail;
 
 import cn.hutool.core.lang.Pair;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailFolderRespVO;
@@ -41,6 +40,8 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.MAIL_ACCOUNT_NOT_EXISTS;
+import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.MAIL_RESTORE_UNCONFIRMED;
+import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.MAIL_SYNC_FAILED;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -86,8 +87,8 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         doThrow(new MessagingException("连接中断")).when(mailMessageClient).moveMessage(store, folder, message, "INBOX");
 
         // 调用，并断言异常：失败保留本地索引，供同步核实
-        assertThrows(ServiceException.class,
-                () -> mailMessageService.restoreMailMessage(index.getId(), 1L));
+        assertServiceException(() -> mailMessageService.restoreMailMessage(index.getId(), 1L),
+                MAIL_RESTORE_UNCONFIRMED);
         // 断言
         assertNotNull(mailMessageMapper.selectById(index.getId()));
         verify(folder).close(false);
@@ -548,7 +549,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         when(mailMessageClient.getMessageList(folder)).thenThrow(new MessagingException("连接中断"));
 
         // 调用，并断言异常
-        assertThrows(ServiceException.class, () -> mailMessageService.syncMailMessageList(1L, 1L));
+        assertServiceException(() -> mailMessageService.syncMailMessageList(1L, 1L), MAIL_SYNC_FAILED);
         // 断言
         assertNotNull(mailMessageMapper.selectById(index.getId()));
         assertNull(mailFolderMapper.selectById(localFolder.getId()).getSyncTime());

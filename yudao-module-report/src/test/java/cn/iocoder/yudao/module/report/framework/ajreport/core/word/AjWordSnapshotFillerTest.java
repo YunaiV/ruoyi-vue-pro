@@ -130,7 +130,8 @@ public class AjWordSnapshotFillerTest {
         replaceText(body, "#{sales.name}", "#{#sales.name}");
         replaceText(body, "#{other.name}", "#{#other.name}");
         snapshot.put("body", body.toJSON());
-        // 断言：明细行外的 #{#other.name} 不取 other 数据集，缺集时不影响整份报表
+
+        // 调用，并断言：明细行外的 #{#other.name} 不取 other 数据集，缺集时不影响整份报表
         assertEquals(new HashSet<>(Arrays.asList("summary", "sales")), AjWordSnapshotFiller.collectSetCodes(snapshot));
         JSONObject summary = new JSONObject(summaryRows().get(0));
         summary.put("boss", new JSONObject().fluentPut("name", "刘总"));

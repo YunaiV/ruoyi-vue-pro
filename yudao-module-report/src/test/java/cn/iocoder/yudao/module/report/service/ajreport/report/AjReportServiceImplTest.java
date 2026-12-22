@@ -914,7 +914,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         Long copyId = reportService.copyReport(newCopyReq(source.getId(), "i_copy"), ALL_TYPES);
         Long excelCopyId = reportService.copyReport(newCopyReq(excelSource.getId(), "i_ecopy"), ALL_TYPES);
 
-        // 修改副本目录（改名、关闭）：源报表不变
+        // 调用，并断言：修改副本目录（改名、关闭），源报表不变
         AjReportSaveReqVO updateReqVO = newUpdateReq(copyId, "i_copy", SCREEN, 0);
         updateReqVO.setName("副本改名");
         updateReqVO.setStatus(CommonStatusEnum.DISABLE.getStatus());
@@ -924,14 +924,16 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), sourceAfter.getStatus());
         assertEquals(0, sourceAfter.getVersion());
         assertEquals(1, reportMapper.selectMetaById(copyId, ALL_TYPES).getVersion());
-        // 修改源的设计内容：副本不变；修改副本 Excel 的设计内容：源 Excel 不变
+
+        // 调用，并断言：修改源的设计内容，副本不变；修改副本 Excel 的设计内容，源 Excel 不变
         assertEquals(1, reportService.updateReportContent(source.getId(), SCREEN, 0,
                 new AjReportDO().setContent("{\"dashboard\":{\"title\":\"源改标题\"}}")));
         assertEquals("{\"dashboard\":{\"title\":\"源\"}}", selectFull(copyId).getContent());
         assertEquals(1, reportService.updateReportContent(excelCopyId, EXCEL, 0,
                 new AjReportDO().setContent("[{\"name\":\"副本\"}]")));
         assertEquals("[]", selectFull(excelSource.getId()).getContent());
-        // 删除副本：源报表、源的内容和分享不受影响
+
+        // 调用，并断言：删除副本，源报表、源的内容和分享不受影响
         reportService.deleteReport(copyId, ALL_TYPES);
         reportService.deleteReport(excelCopyId, ALL_TYPES);
         assertNotNull(reportMapper.selectById(source.getId()));

@@ -586,7 +586,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyAction_success() {
-        // mock 数据
+        // mock 方法
         AiImageDO source = buildSourceImage(USER_ID);
         when(imageMapper.selectById(IMAGE_ID)).thenReturn(source);
         // mock 方法：沿用来源记录的 API 密钥
@@ -761,7 +761,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneySync_cancelAndUnknownStatus() {
-        // mock 数据
+        // mock 方法
         mockInProgressImages(buildSyncImage(1L, PROVIDER_ID, "task-cancel"), buildSyncImage(2L, PROVIDER_ID, "task-unknown"));
         mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
         when(midjourneyApi.getTaskList(ImmutableSet.of("task-cancel", "task-unknown"))).thenReturn(Arrays.asList(
@@ -803,7 +803,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyNotify_sameApiKey() {
-        // mock 数据：同一 API 密钥复用了任务编号（中转返回 21）
+        // mock 方法：同一 API 密钥复用了任务编号（中转返回 21）
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Arrays.asList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, PROVIDER_ID, "task-a")));
 
@@ -819,7 +819,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyNotify_multipleApiKeys() {
-        // mock 数据：不同 API 密钥（例如说：不同租户）的记录，任务编号相同
+        // mock 方法：不同 API 密钥（例如说：不同租户）的记录，任务编号相同
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Arrays.asList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a"), buildSyncImage(2L, OTHER_PROVIDER_ID, "task-a")));
 
@@ -831,7 +831,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyNotify_otherApiKeyFinished() {
-        // mock 数据：其它 API 密钥的同一任务编号已结束，本密钥的记录仍在进行中
+        // mock 方法：其它 API 密钥的同一任务编号已结束，本密钥的记录仍在进行中
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Arrays.asList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a").setStatus(AiImageStatusEnum.SUCCESS.getStatus()),
                 buildSyncImage(2L, OTHER_PROVIDER_ID, "task-a")));
@@ -844,7 +844,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testMidjourneyNotify_notInProgress() {
-        // mock 数据：已超时失败的记录
+        // mock 方法：已超时失败的记录
         when(imageMapper.selectListByTaskId("task-a")).thenReturn(Collections.singletonList(
                 buildSyncImage(1L, PROVIDER_ID, "task-a").setStatus(AiImageStatusEnum.FAIL.getStatus())));
 
@@ -888,7 +888,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTimeoutImage() {
-        // mock 数据
+        // mock 方法
         when(imageMapper.selectListByStatusAndCreateTimeLt(eq(IN_PROGRESS), any(LocalDateTime.class))).thenReturn(Arrays.asList(
                 new AiImageDO().setId(1L), new AiImageDO().setId(2L)));
         when(imageMapper.updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), any(AiImageDO.class))).thenReturn(1);

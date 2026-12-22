@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.oa.service.vehicle;
 
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -40,19 +41,20 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({OaVehicleApplyServiceImpl.class, OaVehicleApplyStatusListener.class})
-public class OaVehicleApplyServiceImplTest extends BaseDbUnitTest {
+@Import({OaVehicleApplyServiceImpl.class, OaVehicleApplyStatusListener.class, OaNoRedisDAO.class})
+public class OaVehicleApplyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
-    private OaVehicleApplyService vehicleApplyService;
+    private OaVehicleApplyServiceImpl vehicleApplyService;
 
     @Resource
     private OaVehicleApplyMapper vehicleApplyMapper;
     @Resource
     private ApplicationEventPublisher eventPublisher;
 
-    @MockitoBean
+    @MockitoSpyBean
     private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private OaVehicleService vehicleService;
     @MockitoBean
@@ -105,8 +107,6 @@ public class OaVehicleApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateVehicleApply_noDuplicate() {
-        // mock 单号生成
-        when(noRedisDAO.generate(OaNoRedisDAO.VEHICLE_APPLY_NO_PREFIX)).thenReturn("YC12345678");
         // mock 数据
         OaVehicleApplyDO apply = randomVehicleApplyDO().setNo("YC12345678");
         vehicleApplyMapper.insert(apply);
@@ -115,6 +115,8 @@ public class OaVehicleApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(vehicleService.validateVehicleExists(30L)).thenReturn(randomVehicleDO());
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
+        // mock 方法（单号与已有记录重复）
+        doReturn(apply.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.VEHICLE_APPLY_NO_PREFIX);
 
         // 调用，并断言异常
         assertServiceException(() -> vehicleApplyService.createVehicleApply(reqVO, 10L), VEHICLE_APPLY_NO_DUPLICATE);
@@ -140,8 +142,6 @@ public class OaVehicleApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateVehicleApply() {
-        // mock 单号生成
-        when(noRedisDAO.generate(OaNoRedisDAO.VEHICLE_APPLY_NO_PREFIX)).thenReturn("VEHICLE_APPLY20260912000001");
         // 准备参数
         OaVehicleApplySaveReqVO reqVO = toBean(randomVehicleApplyDO(), OaVehicleApplySaveReqVO.class);
         reqVO.setId(999L);
@@ -155,7 +155,8 @@ public class OaVehicleApplyServiceImplTest extends BaseDbUnitTest {
         // 断言
         OaVehicleApplyDO apply = vehicleApplyMapper.selectById(id);
         assertNotEquals(999L, id);
-        assertEquals("VEHICLE_APPLY20260912000001", apply.getNo());
+        assertTrue(apply.getNo().matches("YC\\d{14}"), apply.getNo());
+        verify(noRedisDAO).generate(OaNoRedisDAO.VEHICLE_APPLY_NO_PREFIX);
         assertEquals(10L, apply.getUserId());
         assertEquals(20L, apply.getDeptId());
         assertEquals(-1, apply.getStatus());
@@ -263,7 +264,6 @@ public class OaVehicleApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(vehicleService.validateVehicleExists(30L)).thenReturn(randomVehicleDO().setStatus(status.getStatus()));
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
-        when(noRedisDAO.generate(OaNoRedisDAO.VEHICLE_APPLY_NO_PREFIX)).thenReturn("YC202609120001");
 
         // 调用
         Long id = vehicleApplyService.createVehicleApply(reqVO, 10L);

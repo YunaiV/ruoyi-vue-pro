@@ -127,9 +127,8 @@ public class AjExcelChartUtilTest {
 
     @Test
     public void testExpandCharts_positionBelowTable() {
-        // 准备参数：图表左上角在第 4 行（top 80 = 4 行 × 20 像素），横跨 A、B 列，与扩展的列重叠
+        // 调用：图表左上角在第 4 行（top 80 = 4 行 × 20 像素），横跨 A、B 列，与扩展的列重叠
         List<JSONObject> sheets = expand(sheets(SCORE_NUMBER, chart("c1", "echarts|line|default", "A1:B2", 2, 10, 85)));
-
         // 断言：扩展多出 2 行，图表下移 2 行（每行 19 + 1 像素），格内偏移 5 不变
         assertEquals(125, sheets.get(0).getJSONArray("chart").getJSONObject(0).getDoubleValue("top"), 0.001);
     }

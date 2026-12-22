@@ -110,7 +110,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testHandleDeviceShadowUpdate_disabledInDb() {
-        // mock 数据：缓存为启用的旧影子，DB 已关闭
+        // mock 方法：缓存为启用的旧影子，DB 已关闭
         IotDeviceDO device = buildDevice();
         lenient().when(deviceShadowRedisDAO.get(device.getId())).thenReturn(buildShadow(device, 0L));
         when(deviceShadowMapper.selectByDeviceId(device.getId()))
@@ -155,7 +155,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testHandleDeviceShadowUpdate_update_staleCacheUseDbVersion() {
-        // mock 数据：缓存为 v1 的旧影子，DB 已是 v2
+        // mock 方法：缓存为 v1 的旧影子，DB 已是 v2
         IotDeviceDO device = buildDevice();
         lenient().when(deviceShadowRedisDAO.get(device.getId())).thenReturn(buildShadow(device, 1L));
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 2L));
@@ -397,7 +397,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDesiredState_online() {
-        // mock 数据：缓存为关闭的旧影子，DB 已启用
+        // mock 方法：缓存为关闭的旧影子，DB 已启用
         IotDeviceDO device = buildDevice();
         IotDeviceShadowDO dbShadow = buildShadow(device, 1L);
         dbShadow.getReported().put("Temperature", 20);
@@ -446,7 +446,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDesiredState_disabledInDb() {
-        // mock 数据：缓存为启用的旧影子，DB 已关闭
+        // mock 方法：缓存为启用的旧影子，DB 已关闭
         IotDeviceDO device = buildDevice();
         lenient().when(deviceShadowRedisDAO.get(device.getId())).thenReturn(buildShadow(device, 0L));
         when(deviceService.validateDeviceExists(device.getId())).thenReturn(device);

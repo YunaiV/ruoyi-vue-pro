@@ -24,10 +24,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.function.Consumer;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
@@ -248,7 +251,8 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
         ProductCommentDO negativeComment = cloneIgnoreId(goodComment, o -> o.setScores(ProductCommentScoresEnum.ONE.getScores()));
         productCommentMapper.insert(negativeComment);
         // 测试 visible 不匹配
-        productCommentMapper.insert(cloneIgnoreId(mediocreComment, o -> o.setVisible(Boolean.FALSE)));
+        ProductCommentDO hiddenComment = cloneIgnoreId(mediocreComment, o -> o.setVisible(Boolean.FALSE));
+        productCommentMapper.insert(hiddenComment);
         // 测试 spuId 不匹配
         productCommentMapper.insert(cloneIgnoreId(mediocreComment, o -> o.setSpuId(2L)));
 
@@ -256,6 +260,9 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
         PageResult<ProductCommentDO> allResult = productCommentService.getCommentPage(
                 new AppCommentPageReqVO().setSpuId(1L), Boolean.TRUE);
         assertEquals(3, allResult.getTotal());
+        assertEquals(3, allResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(goodComment.getId(), mediocreComment.getId(), negativeComment.getId())),
+                convertSet(allResult.getList(), ProductCommentDO::getId));
         // 调用 + 断言：好评
         PageResult<ProductCommentDO> goodResult = productCommentService.getCommentPage(
                 new AppCommentPageReqVO().setSpuId(1L).setType(AppCommentPageReqVO.GOOD_COMMENT), Boolean.TRUE);
@@ -276,6 +283,9 @@ public class ProductCommentServiceImplTest extends BaseDbUnitTest {
         PageResult<ProductCommentDO> mediocreAllResult = productCommentService.getCommentPage(
                 new AppCommentPageReqVO().setSpuId(1L).setType(AppCommentPageReqVO.MEDIOCRE_COMMENT), null);
         assertEquals(2, mediocreAllResult.getTotal());
+        assertEquals(2, mediocreAllResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(mediocreComment.getId(), hiddenComment.getId())),
+                convertSet(mediocreAllResult.getList(), ProductCommentDO::getId));
     }
 
     @Test

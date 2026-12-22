@@ -61,7 +61,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceMonthRecordPage_fullAttendanceFilterUsesMemoryPage() {
-        // mock 数据
+        // mock 方法
         List<HrmEmployeeDO> employees = new ArrayList<>();
         for (long id = 1L; id <= 201L; id++) {
             employees.add(new HrmEmployeeDO().setId(id).setName("员工" + id)
@@ -89,7 +89,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceMonthRecordList_actualDaysUsesNetWorkDays() {
-        // mock 数据
+        // mock 方法
         LocalDate attendanceDate = LocalDate.of(2026, 7, 8);
         HrmEmployeeDO employee = new HrmEmployeeDO().setId(1L).setName("张三")
                 .setEntryTime(LocalDate.of(2026, 1, 1).atStartOfDay());
@@ -121,7 +121,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceDailyDetail_distinguishesRestAndNotScheduled() {
-        // mock 数据
+        // mock 方法
         LocalDate attendanceDate = LocalDate.of(2026, 7, 12);
         HrmEmployeeDO employee = new HrmEmployeeDO().setId(1L).setName("张三");
         HrmAttendanceGroupDO attendanceGroup = new HrmAttendanceGroupDO().setId(10L);
@@ -150,7 +150,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceDailyDetail_includesCrossDayClockAndLeave() {
-        // mock 数据
+        // mock 方法
         LocalDate attendanceDate = LocalDate.of(2026, 7, 31);
         HrmEmployeeDO employee = new HrmEmployeeDO().setId(1L).setName("张三");
         HrmAttendanceGroupDO attendanceGroup = new HrmAttendanceGroupDO().setId(10L);

@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginReqVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginRespVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthRegisterReqVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSmsSendReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSocialLoginReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthWeixinMiniAppLoginReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
 import cn.iocoder.yudao.module.system.api.logger.LoginLogApi;
@@ -19,10 +21,13 @@ import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.social.SocialUserApi;
+import cn.iocoder.yudao.module.system.api.social.dto.SocialUserRespDTO;
+import cn.iocoder.yudao.module.system.api.social.dto.SocialWxPhoneNumberInfoRespDTO;
 import cn.iocoder.yudao.module.system.enums.logger.LoginLogTypeEnum;
 import cn.iocoder.yudao.module.system.enums.logger.LoginResultEnum;
 import cn.iocoder.yudao.module.system.enums.oauth2.OAuth2ClientConstants;
 import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
+import cn.iocoder.yudao.module.system.enums.social.SocialTypeEnum;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -49,7 +54,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 宋天
  */
-public class MemberAuthServiceTest extends BaseMockitoUnitTest {
+public class MemberAuthServiceImplTest extends BaseMockitoUnitTest {
 
     private static final String MOBILE = "15601691300";
     private static final String PASSWORD = "yudao123";
@@ -147,6 +152,55 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         verify(oauth2TokenApi).createAccessToken(any());
         verify(socialUserApi, never()).bindSocialUser(any());
         verifyNoInteractions(smsCodeApi);
+    }
+
+    @Test
+    public void testSocialLogin_userDisabled() {
+        // 准备参数
+        AppAuthSocialLoginReqVO reqVO = AppAuthSocialLoginReqVO.builder()
+                .type(SocialTypeEnum.GITEE.getType()).code("code").state("state").build();
+        // mock 方法（社交账号绑定的会员已被禁用）
+        MemberUserDO user = MemberUserDO.builder().id(1L).mobile("15601691300")
+                .status(CommonStatusEnum.DISABLE.getStatus()).build();
+        when(socialUserApi.getSocialUserByCode(UserTypeEnum.MEMBER.getValue(), reqVO.getType(),
+                reqVO.getCode(), reqVO.getState(), reqVO.getRedirectUri()))
+                .thenReturn(new SocialUserRespDTO("openid", "nickname", "avatar", user.getId()));
+        when(userService.getUser(user.getId())).thenReturn(user);
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.socialLogin(reqVO), AUTH_LOGIN_USER_DISABLED);
+        // 断言：记录登录失败日志，不签发令牌
+        verify(loginLogApi).createLoginLog(argThat(o ->
+                o.getLogType().equals(LoginLogTypeEnum.LOGIN_SOCIAL.getType())
+                        && o.getResult().equals(LoginResultEnum.USER_DISABLED.getResult())
+                        && o.getUserId().equals(user.getId())));
+        verify(oauth2TokenApi, never()).createAccessToken(any());
+    }
+
+    @Test
+    public void testWeixinMiniAppLogin_userDisabled() {
+        // 准备参数
+        AppAuthWeixinMiniAppLoginReqVO reqVO = AppAuthWeixinMiniAppLoginReqVO.builder()
+                .phoneCode("phone-code").loginCode("login-code").state("state").build();
+        // mock 方法（微信返回的手机号对应的会员已被禁用）
+        SocialWxPhoneNumberInfoRespDTO phoneNumberInfo = new SocialWxPhoneNumberInfoRespDTO();
+        phoneNumberInfo.setPurePhoneNumber("15601691300");
+        when(socialClientApi.getWxMaPhoneNumberInfo(UserTypeEnum.MEMBER.getValue(), reqVO.getPhoneCode()))
+                .thenReturn(phoneNumberInfo);
+        MemberUserDO user = MemberUserDO.builder().id(1L).mobile(phoneNumberInfo.getPurePhoneNumber())
+                .status(CommonStatusEnum.DISABLE.getStatus()).build();
+        when(userService.createUserIfAbsent(eq(phoneNumberInfo.getPurePhoneNumber()), isNull(), anyInt()))
+                .thenReturn(user);
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.weixinMiniAppLogin(reqVO), AUTH_LOGIN_USER_DISABLED);
+        // 断言：记录登录失败日志，不绑定社交账号，不签发令牌
+        verify(loginLogApi).createLoginLog(argThat(o ->
+                o.getLogType().equals(LoginLogTypeEnum.LOGIN_SOCIAL.getType())
+                        && o.getResult().equals(LoginResultEnum.USER_DISABLED.getResult())
+                        && o.getUserId().equals(user.getId())));
+        verify(socialUserApi, never()).bindSocialUser(any());
+        verify(oauth2TokenApi, never()).createAccessToken(any());
     }
 
     @Test

@@ -377,8 +377,7 @@ public class AjDocumentPdfTest extends BaseDbUnitTest {
         insertReport(REPORT_CODE, PDF);
         assertEquals(1, documentService.designDocument(saveReq(REPORT_CODE, null, null, PDF_JSON, 0)));
 
-        // 调用，并断言异常
-        // B 也带着版本 0 保存：冲突，不覆盖 A
+        // 调用，并断言异常：B 也带着版本 0 保存，冲突，不覆盖 A
         assertServiceException(() -> documentService.designDocument(saveReq(REPORT_CODE, null, null, "{\"id\":\"B\"}", 0)),
                 AJ_DATA_VERSION_CONFLICT);
         // 断言
@@ -638,6 +637,7 @@ public class AjDocumentPdfTest extends BaseDbUnitTest {
         // 调用：有设计权限时，预览、导出取数不限制参数
         documentService.previewDocument(previewReq(REPORT_CODE, null));
         documentService.exportDocument(previewReq(REPORT_CODE, null));
+        // 断言
         assertEquals(Arrays.asList(false, false, false, false), declaredOnly);
 
         // 调用：没有设计权限时，预览、导出取数都只接受数据集声明的参数；未登记的 other 仍不取数
@@ -645,6 +645,7 @@ public class AjDocumentPdfTest extends BaseDbUnitTest {
         when(securityFrameworkService.hasPermission(AJ_DOCUMENT_DESIGN)).thenReturn(false);
         AjDocumentDesignRespVO preview = documentService.previewDocument(previewReq(REPORT_CODE, "{\"order\":{\"orderNo\":\"A002\"}}"));
         documentService.exportDocument(previewReq(REPORT_CODE, null));
+        // 断言
         assertEquals(Arrays.asList(true, true, true, true), declaredOnly);
         verify(dataSetService, never()).getDataSetDataPage(eq("other"), any());
         assertTrue(preview.getContent().contains("客户：张三"));

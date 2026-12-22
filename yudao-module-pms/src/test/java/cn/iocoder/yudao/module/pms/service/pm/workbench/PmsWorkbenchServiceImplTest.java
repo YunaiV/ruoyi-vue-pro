@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.when;
 
 /**
@@ -53,17 +54,21 @@ public class PmsWorkbenchServiceImplTest extends BaseDbUnitTest {
                 .setStatus(PmsWorkItemStatusTypeEnum.PROCESSING.getType()).setPriority(2)
                 .setIterationId(iterationId).setEndTime(endTime);
         // mock 方法
+        PmsWorkItemDO workItem = randomWorkItemDO(PmsWorkItemTypeEnum.TASK.getType(),
+                PmsWorkItemStatusTypeEnum.PROCESSING.getType());
         when(workItemService.getAssignedWorkItemPage(
                 pageReqVO, Collections.singletonList(projectId), userId))
-                .thenReturn(new PageResult<>(Collections.singletonList(
-                        randomWorkItemDO(PmsWorkItemTypeEnum.TASK.getType(), PmsWorkItemStatusTypeEnum.PROCESSING.getType())),
-                        1L));
+                .thenReturn(new PageResult<>(Collections.singletonList(workItem), 1L));
 
         // 调用
         PageResult<PmsWorkItemDO> pageResult = workbenchService.getWorkbenchWorkItemPage(
                 pageReqVO, userId);
         // 断言
         assertEquals(1, pageResult.getTotal());
+        assertEquals(1, pageResult.getList().size());
+        assertSame(workItem, pageResult.getList().get(0));
+        assertEquals(PmsWorkItemTypeEnum.TASK.getType(), pageResult.getList().get(0).getType());
+        assertEquals(PmsWorkItemStatusTypeEnum.PROCESSING.getType(), pageResult.getList().get(0).getStatus());
     }
 
     @Test

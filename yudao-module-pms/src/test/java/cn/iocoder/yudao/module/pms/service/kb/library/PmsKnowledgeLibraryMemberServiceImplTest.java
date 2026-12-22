@@ -234,7 +234,7 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         memberMapper.insert(randomMemberDO(libraryId, userId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.ADMIN.getLevel()));
 
-        // 调用
+        // 调用，并断言
         assertNotNull(memberService.validateLibraryAdmin(libraryId, userId));
     }
 

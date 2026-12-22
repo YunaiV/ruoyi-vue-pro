@@ -124,8 +124,8 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
                 .setExpireTime(LocalDateTime.now().plusDays(1)));
         tenantMapper.insert(tenant);
 
-        // 调用，无需断言
-        tenantService.validateTenant(1L);
+        // 调用，并断言
+        assertDoesNotThrow(() -> tenantService.validateTenant(1L));
     }
 
     @Test

@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.oa.service.seal;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -41,17 +42,20 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({OaSealApplyServiceImpl.class, OaSealApplyStatusListener.class})
-public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
+@Import({OaSealApplyServiceImpl.class, OaSealApplyStatusListener.class, OaNoRedisDAO.class})
+public class OaSealApplyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ApplicationEventPublisher eventPublisher;
 
     @Resource
-    private OaSealApplyService sealApplyService;
+    private OaSealApplyServiceImpl sealApplyService;
 
     @Resource
     private OaSealApplyMapper sealApplyMapper;
+
+    @MockitoSpyBean
+    private OaNoRedisDAO noRedisDAO;
 
     @MockitoBean
     private OaSealService sealService;
@@ -59,8 +63,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
     private AdminUserApi adminUserApi;
     @MockitoBean
     private BpmProcessInstanceApi processInstanceApi;
-    @MockitoBean
-    private OaNoRedisDAO noRedisDAO;
 
     @Test
     public void testCreateSealApply() {
@@ -71,14 +73,13 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
         when(adminUserApi.getUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
-        when(noRedisDAO.generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX)).thenReturn("YY20260912000001");
 
         // 调用
         Long id = sealApplyService.createSealApply(reqVO, 10L);
         // 断言
         OaSealApplyDO apply = sealApplyMapper.selectById(id);
         assertNotEquals(999L, id);
-        assertEquals("YY20260912000001", apply.getNo());
+        assertTrue(apply.getNo().matches("YY\\d{14}"), apply.getNo());
         verify(noRedisDAO).generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX);
         assertEquals(10L, apply.getUserId());
         assertEquals(20L, apply.getDeptId());
@@ -120,7 +121,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
         when(adminUserApi.getUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
-        when(noRedisDAO.generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX)).thenReturn("YY20260912000001");
 
         // 调用
         Long id = sealApplyService.createSealApply(reqVO, 10L);
@@ -136,7 +136,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
         when(adminUserApi.getUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
-        when(noRedisDAO.generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX)).thenReturn("YY20260912000001");
 
         // 调用
         Long id = sealApplyService.createSealApply(reqVO, 10L);
@@ -151,7 +150,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO().setStatus(1));
         when(adminUserApi.getUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
-        when(noRedisDAO.generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX)).thenReturn("YY20260912000001");
 
         // 调用，并断言：台账状态不额外限制申请
         assertNotNull(sealApplyService.createSealApply(reqVO, 10L));
@@ -266,7 +264,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
 
         // 调用，并断言异常
-        // 调用及断言
         assertServiceException(() -> sealApplyService.submitSealApply(apply.getId(), 10L), SEAL_APPLY_TIME_CONFLICT);
         // 断言
         verifyNoInteractions(processInstanceApi);
@@ -300,7 +297,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         when(processInstanceApi.createProcessInstance(eq(10L), any())).thenThrow(new IllegalStateException("test"));
 
         // 调用，并断言异常
-        // 调用及断言
         assertThrows(IllegalStateException.class, () -> sealApplyService.submitSealApply(apply.getId(), 10L));
         // 断言
         assertEquals(-1, sealApplyMapper.selectById(apply.getId()).getStatus());
@@ -337,6 +333,7 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         OaSealApplyDO apply = randomSealApplyDO().setStatus(1).setProcessInstanceId("p1");
         sealApplyMapper.insert(apply);
 
+        // 调用，并断言
         // 调用及断言
         assertEquals(apply.getId(), sealApplyService.getSealApply(apply.getId()).getId());
         verifyNoInteractions(processInstanceApi);
@@ -356,9 +353,11 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         sealApplyMapper.insert(apply);
 
         // 调用，并断言异常
-        // 调用及断言
         assertServiceException(() -> sealApplyService.deleteSealApply(apply.getId(), 40L), SEAL_APPLY_NOT_OWNER);
+
+        // 调用
         sealApplyService.deleteSealApply(apply.getId(), 10L);
+        // 断言
         assertNull(sealApplyMapper.selectById(apply.getId()));
     }
 
@@ -422,6 +421,7 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OaSealApplyPageReqVO reqVO = new OaSealApplyPageReqVO().setUseStatus(2);
 
+        // 调用，并断言
         // 调用及断言：只返回本人的外借状态申请，不包含逾期状态
         assertEquals(1L, sealApplyService.getSealApplyPage(10L, reqVO).getTotal());
     }
@@ -434,6 +434,7 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OaSealApplyPageReqVO reqVO = new OaSealApplyPageReqVO();
 
+        // 调用，并断言
         // 调用及断言：未选择或清空用印状态时不限制状态
         assertEquals(2L, sealApplyService.getSealApplyPage(10L, reqVO).getTotal());
     }
@@ -552,7 +553,6 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(30L)).thenReturn(randomSealDO());
         when(adminUserApi.getUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
-        when(noRedisDAO.generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX)).thenReturn("YY20260912000001");
 
         // 调用
         Long id = sealApplyService.createSealApply(reqVO, 10L);
@@ -570,7 +570,7 @@ public class OaSealApplyServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(sealService.validateSealExists(apply.getSealId())).thenReturn(randomSealDO());
         when(adminUserApi.getUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
-        when(noRedisDAO.generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX)).thenReturn(apply.getNo());
+        doReturn(apply.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.SEAL_APPLY_NO_PREFIX);
 
         // 调用，并断言异常
         assertServiceException(() -> sealApplyService.createSealApply(reqVO, 10L), SEAL_APPLY_NO_DUPLICATE);

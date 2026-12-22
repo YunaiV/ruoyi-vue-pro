@@ -293,9 +293,10 @@ public class AiSandboxToolProviderTest {
                         .skills(ImmutableList.of(new AiSkillDO().setId(1L).setName("demo"))).descriptions(ImmutableMap.of()).build())
                 .shellEnabled(true).readEnabled(true).writeEnabled(true).build();
         AiToolContext runnerContext = buildContext(sandbox);
+
+        // 调用
         List<AgentTool> callbacks = provider.getToolCallbacks(runnerContext);
         Map<String, AiAgentTool> tools = tools(callbacks);
-
         // 断言：同样的工具名，不访问 Docker
         assertEquals(TOOL_NAMES, tools.keySet());
 
@@ -432,14 +433,13 @@ public class AiSandboxToolProviderTest {
 
     @Test
     public void testGetSystemPrompt_allEnabled() {
-        // 断言：三个开关都开启时，独立实例的提示词与增加开关之前一致
+        // 调用，并断言：三个开关都开启时，独立实例的提示词与增加开关之前一致
         assertEquals("## 沙箱\n"
                 + "你可以在本会话专属的 Linux 容器中工作：\n"
                 + "- 工作目录是 /workspace，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到\n"
                 + "- Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束\n"
                 + "- Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录；查找、批量处理文件用 Bash\n"
                 + "- 不要尝试访问容器以外的资源，也不要在文件中写入密钥", provider.getSystemPrompt(context, provider.getToolCallbacks(context)));
-
         // 断言：共享实例
         AiSandboxRuntimeBO sandbox = context.getSandbox();
         sandbox.setShared(true).setContainerWorkingDirectory("/workspace/34");
@@ -520,14 +520,15 @@ public class AiSandboxToolProviderTest {
         when(dockerClient.exec(anyString(), anyString(), any(), any(), anyInt(), anyLong()))
                 .thenReturn(new AiSandboxDockerClient.ExecBytesResult(0, "hello".getBytes(StandardCharsets.UTF_8), false, "", false));
 
-        // 调用：已关闭的工具下一次调用即失效，不进入容器
+        // 调用，并断言：已关闭的工具下一次调用即失效，不进入容器
         for (String name : ImmutableList.of("Bash", "BashOutput", "KillShell", "Write", "Edit")) {
             String result = tools.get(name).call(JsonUtils.toJsonString(ImmutableMap.of("command", "echo hello", "file_path", "a.txt")));
             assertTrue(result.startsWith("Error: 沙箱配置已关闭工具 " + name), result);
         }
         verifyNoInteractions(dockerClient);
         verifyNoInteractions(sandboxInstanceService);
-        // 调用：仍开启的工具照常执行
+
+        // 调用，并断言：仍开启的工具照常执行
         assertTrue(tools.get("Read").call(JsonUtils.toJsonString(ImmutableMap.of("file_path", "a.txt"))).contains("hello"));
     }
 

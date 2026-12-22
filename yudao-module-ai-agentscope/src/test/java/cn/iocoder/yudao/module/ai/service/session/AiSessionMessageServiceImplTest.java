@@ -164,8 +164,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         when(sensitiveWordConfigService.filterSensitiveWord(any(), any())).thenThrow(exception(SENSITIVE_WORD_BLOCKED));
 
-        // 断言：返回错误流，不落库、不投递
+        // 调用，并断言：返回错误流，不落库、不投递
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setContent("底价是多少")));
+        // 断言
         verify(sessionStreamRuntime).error(SENSITIVE_WORD_BLOCKED.getMsg());
         assertTrue(sessionMessageMapper.selectListBySessionId(SESSION_ID).isEmpty());
         verify(sessionStreamRuntime, never()).submit(any(), any(), any(), any(), any());
@@ -374,6 +375,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
             return null;
         }).when(sessionService).touchSession(SESSION_ID);
 
+        // 调用，并断言
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO()));
         // 断言：第二个请求返回明确错误，不落库用户消息与第二条占位，也不投递生成任务
         verify(sessionStreamRuntime).error(SESSION_MESSAGE_GENERATING.getMsg());
@@ -388,6 +390,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime)
                 .submit(any(), any(), any(), any(), any());
 
+        // 调用，并断言
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO()));
         verify(sessionStreamRuntime).error("会话提交失败，请稍后重试");
         // 断言：助手占位回填为失败，不会一直停留在生成中
@@ -1009,15 +1012,22 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
 
-        // 断言：自定义回答被阻断时不登记回答、不投递
+        // mock 方法：敏感词拦截自定义回答
         when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("底价"))).thenThrow(exception(SENSITIVE_WORD_BLOCKED));
+
+        // 调用，并断言异常
         assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
                 buildAnswerReqVO(message.getId(), ImmutableList.of("A"), "底价")), SENSITIVE_WORD_BLOCKED);
+        // 断言：自定义回答被阻断时不登记回答、不投递
         assertEquals(1, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
         verify(sessionStreamRuntime, never()).submitContinuation(any(), any(), any());
-        // 断言：登记的是替换后的自定义回答
+
+        // mock 方法：敏感词替换自定义回答
         when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("成本价"))).thenReturn("***");
+
+        // 调用
         sessionMessageService.answerSessionMessage(USER_ID, buildAnswerReqVO(message.getId(), ImmutableList.of("A"), "成本价"));
+        // 断言：登记的是替换后的自定义回答
         AiSessionMessageDO.Ask ask = sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall().getAsk();
         assertEquals("***", ask.getAnswers().get(0).getText());
     }
@@ -1359,7 +1369,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         mockAgent(false);
         AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
 
-        // 断言：工具调用确认不能走回答提问的接口
+        // 调用，并断言异常：工具调用确认不能走回答提问的接口
         assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
                 buildAnswerReqVO(message.getId(), ImmutableList.of("A"), null)), SESSION_MESSAGE_ASK_NOT_PENDING);
     }

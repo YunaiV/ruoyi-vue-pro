@@ -122,17 +122,20 @@ public class AiSandboxRunnerFileToolCallbackTest {
     public void testEdit() throws Exception {
         Path file = Files.write(sessionDir.resolve("c.txt"), "a=1\nb=1\n".getBytes(StandardCharsets.UTF_8));
 
-        // 调用：多处匹配时要求 replace_all
+        // 调用，并断言：多处匹配时要求 replace_all
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "=1", "new_string", "=2")).contains("出现 2 次"));
         assertEquals("a=1\nb=1\n", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-        // 调用：唯一匹配时替换并写回
+
+        // 调用，并断言：唯一匹配时替换并写回
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "b=1", "new_string", "b=2")).contains("替换 1 处"));
         assertEquals("a=1\nb=2\n", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-        // 调用：replace_all 替换全部
+
+        // 调用，并断言：replace_all 替换全部
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "=", "new_string", ":", "replace_all", true))
                 .contains("替换 2 处"));
         assertEquals("a:1\nb:2\n", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-        // 调用：找不到原文、参数不合法、文件不存在
+
+        // 调用，并断言：找不到原文、参数不合法、文件不存在
         assertTrue(call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "none", "new_string", "x")).contains("找不到 old_string"));
         assertEquals("Error: new_string 必须与 old_string 不同",
                 call("Edit", ImmutableMap.of("file_path", "c.txt", "old_string", "a", "new_string", "a")));

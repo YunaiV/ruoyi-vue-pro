@@ -333,6 +333,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         // mock 方法：Agent 1 存在，Agent 2 已删除
         when(agentService.getAgent(1L)).thenReturn(new AiAgentDO().setId(1L).setName("客服"));
 
+        // 调用，并断言
         // Agent 已删除时不创建
         assertFalse(memoryService.createMemoryIfAgentExists(AiAgentMemoryDO.builder().agentId(2L)
                 .userId(100L).content("迟到的归档结果").lastMessageId(20L).build()));
@@ -408,8 +409,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         // mock 方法：Agent 已删除，读不到 Agent
         when(agentService.getAgent(1L)).thenReturn(null);
 
+        // 调用，并断言
         assertFalse(memoryService.createMemoryIfAgentExists(AiAgentMemoryDO.builder().agentId(1L)
                 .userId(100L).content("迟到的归档结果").lastMessageId(20L).build()));
+        // 断言
         assertNull(memoryMapper.selectByAgentIdAndUserId(1L, 100L));
     }
 

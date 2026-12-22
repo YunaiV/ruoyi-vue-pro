@@ -90,6 +90,8 @@ public class AjWordDocxWriterTest {
                 + "\"endIndex\":14,\"properties\":{\"kind\":\"date\",\"alias\":\"签订日期\",\"tag\":\"signDate\","
                 + "\"bindingPath\":\"header.signDate\",\"date\":{\"format\":\"YYYY年MM月DD日\",\"fullDate\":\"2020-01-01\"}}}]"));
         JSONObject snapshot = new JSONObject().fluentPut("id", "inline").fluentPut("body", body).fluentPut("documentStyle", new JSONObject());
+
+        // 调用：填数
         JSONObject filled = AjWordSnapshotFiller.fill(snapshot, Collections.singletonMap("header",
                 Collections.singletonList(new JSONObject().fluentPut("signDate", " 2024-5-1 "))));
         // 断言：填数后软分页随字符保留；日期按格式显示，date.fullDate 同步更新

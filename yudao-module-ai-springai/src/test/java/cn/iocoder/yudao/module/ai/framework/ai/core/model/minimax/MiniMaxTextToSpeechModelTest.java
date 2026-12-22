@@ -162,7 +162,10 @@ public class MiniMaxTextToSpeechModelTest {
     @Test
     public void testCall_validateBeforePaidCall() throws Exception {
         try (SpeechMockServer server = new SpeechMockServer((request, out) -> SpeechMockServer.writeJson(out, 500, "{}"))) {
+            // 准备参数
             MiniMaxTextToSpeechModel model = createModel(server, Duration.ofSeconds(5));
+
+            // 调用，并断言异常
             assertThrows(IllegalArgumentException.class, () -> model.call(prompt("你好", "ogg_opus", null)));
             assertThrows(IllegalArgumentException.class, () -> model.call(prompt("你好", "pcm", null)));
             assertThrows(IllegalArgumentException.class, () -> model.call(prompt("你好", null, 2.5)));
@@ -171,8 +174,14 @@ public class MiniMaxTextToSpeechModelTest {
             assertThrows(IllegalArgumentException.class, () -> model.call(prompt(StrUtil.repeat("字", 10000), null, null)));
             assertThrows(IllegalArgumentException.class, () -> model.call(new TextToSpeechPrompt("你好",
                     TextToSpeechOptions.builder().model("speech-2.8-turbo").voice("v").build())));
+            // 断言：未发出请求
             assertEquals(0, server.requests().size());
         }
+    }
+
+    @Test
+    public void testConstructor_unsupportedModel() {
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> new MiniMaxTextToSpeechModel(null, API_KEY, "speech-3.0-hd"));
     }
 

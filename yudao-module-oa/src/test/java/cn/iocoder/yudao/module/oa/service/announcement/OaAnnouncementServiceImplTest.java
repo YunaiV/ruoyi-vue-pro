@@ -351,6 +351,7 @@ public class OaAnnouncementServiceImplTest extends BaseDbUnitTest {
         // 调用：两个独立线程同时转发同一公告
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch startLatch = new CountDownLatch(1);
+        // 断言
         try {
             Callable<Integer> forwardTask = () -> {
                 startLatch.await();

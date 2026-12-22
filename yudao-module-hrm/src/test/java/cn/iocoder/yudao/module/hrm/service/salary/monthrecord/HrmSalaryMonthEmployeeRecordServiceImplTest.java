@@ -161,7 +161,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testCalculateMonthEmployeeRecord_remunerationBelowThreshold() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Collections.singletonList(
                 salaryOption(10101, 10, "劳务报酬", true, true)));
         HrmSalaryMonthEmployeeRecordDO employeeRecord = randomMonthEmployeeRecord(2001L, 1001L);
@@ -185,7 +185,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testCalculateMonthEmployeeRecord_remunerationIgnoresTaxDisabledOption() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Arrays.asList(
                 salaryOption(10101, 10, "计税劳务报酬", true, true),
                 salaryOption(20101, 20, "免税劳务补贴", true, false)));
@@ -211,7 +211,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testCalculateMonthEmployeeRecord_taxEnabledAndAfterTaxAdjustment() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Arrays.asList(
                 salaryOption(10101, 10, "计税工资", true, true),
                 salaryOption(20101, 20, "免税补贴", true, false),
@@ -242,7 +242,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testCalculateMonthEmployeeRecord_negativePersonalTaxRefund() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Collections.singletonList(
                 salaryOption(10101, 10, "基本工资", true, true)));
         HrmSalaryMonthEmployeeRecordDO employeeRecord = randomMonthEmployeeRecord(2001L, 1001L);

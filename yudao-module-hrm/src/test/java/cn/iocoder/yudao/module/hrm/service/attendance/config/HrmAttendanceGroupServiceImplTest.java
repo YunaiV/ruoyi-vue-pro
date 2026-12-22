@@ -59,7 +59,7 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetAttendanceGroupMap_employeeAndDeptAndDefaultGroup() {
-        // mock 数据
+        // mock 方法
         HrmEmployeeDO directEmployee = new HrmEmployeeDO().setId(1L).setDeptId(10L);
         HrmEmployeeDO deptEmployee = new HrmEmployeeDO().setId(2L).setDeptId(20L);
         HrmEmployeeDO defaultEmployee = new HrmEmployeeDO().setId(3L).setDeptId(30L);
@@ -144,7 +144,7 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testCreateAttendanceGroup_convertEmbeddedSettings() {
-        // mock 数据
+        // mock 方法
         when(attendanceGroupMapper.insert(any(HrmAttendanceGroupDO.class))).thenAnswer(invocation -> {
             HrmAttendanceGroupDO group = invocation.getArgument(0);
             group.setId(1L);
@@ -207,7 +207,7 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateAttendanceGroup_transferRepeatedScope() {
-        // mock 数据
+        // mock 方法
         HrmAttendanceGroupDO currentGroup = new HrmAttendanceGroupDO().setId(1L)
                 .setName("考勤组 A").setDeptIds(Collections.emptyList())
                 .setEmployeeIds(Collections.singletonList(10L)).setDefaultStatus(false);
@@ -246,7 +246,7 @@ public class HrmAttendanceGroupServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testDeleteAttendanceGroup_success() {
-        // mock 数据
+        // mock 方法
         HrmAttendanceGroupDO group =
                 new HrmAttendanceGroupDO().setId(1L).setDefaultStatus(false);
         when(attendanceGroupMapper.selectById(group.getId())).thenReturn(group);

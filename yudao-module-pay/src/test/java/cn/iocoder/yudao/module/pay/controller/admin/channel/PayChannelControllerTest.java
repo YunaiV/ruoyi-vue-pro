@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PayChannelControllerTest {
 
     @Test
-    void shouldSanitizeConfigWhenCreateChannel() throws NoSuchMethodException {
+    void testCreateChannel_sanitizeConfig() throws NoSuchMethodException {
         // 准备参数：微信支付配置使用真实的客户端配置类序列化成 JSON 字符串
         WxPayClientConfig config = new WxPayClientConfig();
         config.setMchId("fake-mch-id");
@@ -40,7 +40,7 @@ class PayChannelControllerTest {
     }
 
     @Test
-    void shouldSanitizeConfigWhenUpdateChannel() throws NoSuchMethodException {
+    void testUpdateChannel_sanitizeConfig() throws NoSuchMethodException {
         // 准备参数：支付宝配置使用真实的客户端配置类序列化成 JSON 字符串
         AlipayPayClientConfig config = new AlipayPayClientConfig();
         config.setAppId("fake-app-id");

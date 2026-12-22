@@ -269,7 +269,7 @@ public class AjScriptExecutorTest {
     @Test
     public void testTransformJs_processImplDenied() {
         // 同源黑名单的第三个类：ClassFilter 拒绝，脚本文本里的类名也会被去掉
-        // 断言：三个黑名单类不暴露给脚本，普通类放行
+        // 调用，并断言：三个黑名单类不暴露给脚本，普通类放行
         assertFalse(AjScriptExecutor.isExposedToScripts("java.lang.ProcessImpl"));
         assertFalse(AjScriptExecutor.isExposedToScripts("java.lang.Runtime"));
         assertFalse(AjScriptExecutor.isExposedToScripts("java.lang.ProcessBuilder"));
@@ -455,8 +455,7 @@ public class AjScriptExecutorTest {
 
     @Test
     public void testTransformGroovy_errors() {
-        // 调用，并断言异常
-        // 编译失败
+        // 调用，并断言异常：编译失败
         assertScriptError(() -> executor.transformGroovy("class Broken implements {", rows("[]")));
         // 执行失败
         assertScriptError(() -> executor.transformGroovy("import " + AjGroovyHandler.class.getName() + "\n"
@@ -613,8 +612,10 @@ public class AjScriptExecutorTest {
         // 断言
         assertEquals(AJ_SCRIPT_EXECUTE_ERROR.getCode(), ex.getCode());
         assertTrue(ex.getMessage().contains("o"));
-        assertThrows(ServiceException.class, () -> executor.transformParams(false,
+        ex = assertThrows(ServiceException.class, () -> executor.transformParams(false,
                 "function dataTransform(data) { data[0].o = [[1]]; return data; }", params()));
+        assertEquals(AJ_SCRIPT_EXECUTE_ERROR.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains("o"));
     }
 
 }

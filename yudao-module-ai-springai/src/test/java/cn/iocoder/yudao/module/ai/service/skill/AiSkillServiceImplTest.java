@@ -425,10 +425,11 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         AiSkillSaveReqVO reqVO = buildSaveReqVO("admin-skill", "其它简介");
         reqVO.setId(adminSkill.getId());
 
-        // 断言：他人不可修改、不可读取，个人精简列表只含公开技能
+        // 调用，并断言异常：他人不可修改、不可读取，个人精简列表只含公开技能
         assertServiceException(() -> skillService.updateSkillMy(reqVO, OTHER_USER_ID), SKILL_NOT_OWNER);
         assertServiceException(() -> skillService.validateSkillReadable(adminSkill.getId(), OTHER_USER_ID, false),
                 SKILL_NOT_EXISTS);
+        // 断言
         assertEquals(singletonList(otherPublic.getId()),
                 skillService.getUsableSkillList(OTHER_USER_ID).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         // 断言：控制台精简列表、控制台 Agent 保存只认公开技能
@@ -768,9 +769,10 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testOptimizeSkillDraft_contentRequired() {
-        // 断言：优化必须带非空的当前内容
+        // 调用，并断言异常：优化必须带非空的当前内容
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildOptimizeReqVO(1L, "更简洁", null)));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildOptimizeReqVO(1L, "更简洁", " \n ")));
+        // 断言
         assertDoesNotThrow(() -> ValidationUtils.validate(buildOptimizeReqVO(1L, null, "# 正文")));
     }
 

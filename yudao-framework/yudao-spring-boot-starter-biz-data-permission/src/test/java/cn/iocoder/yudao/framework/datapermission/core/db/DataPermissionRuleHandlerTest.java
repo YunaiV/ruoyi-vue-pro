@@ -90,19 +90,19 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void delete() {
+    void testParserSingle_delete() {
         assertSql("delete from entity where id = ?",
                 "DELETE FROM entity WHERE id = ? AND entity.tenant_id = 1");
     }
 
     @Test
-    void update() {
+    void testParserSingle_update() {
         assertSql("update entity set name = ? where id = ?",
                 "UPDATE entity SET name = ? WHERE id = ? AND entity.tenant_id = 1");
     }
 
     @Test
-    void selectSingle() {
+    void testParserSingle_selectSingle() {
         // 单表
         assertSql("select * from entity where id = ?",
                 "SELECT * FROM entity WHERE id = ? AND entity.tenant_id = 1");
@@ -119,7 +119,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectSubSelectIn() {
+    void testParserSingle_selectSubSelectIn() {
         /* in */
         assertSql("SELECT * FROM entity e WHERE e.id IN (select e1.id from entity1 e1 where e1.id = ?)",
                 "SELECT * FROM entity e WHERE e.id IN (SELECT e1.id FROM entity1 e1 WHERE e1.id = ? AND e1.tenant_id = 1) AND e.tenant_id = 1");
@@ -141,14 +141,14 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectSubSelectEq() {
+    void testParserSingle_selectSubSelectEq() {
         /* = */
         assertSql("SELECT * FROM entity e WHERE e.id = (select e1.id from entity1 e1 where e1.id = ?)",
                 "SELECT * FROM entity e WHERE e.id = (SELECT e1.id FROM entity1 e1 WHERE e1.id = ? AND e1.tenant_id = 1) AND e.tenant_id = 1");
     }
 
     @Test
-    void selectSubSelectInnerNotEq() {
+    void testParserSingle_selectSubSelectInnerNotEq() {
         /* inner not = */
         assertSql("SELECT * FROM entity e WHERE not (e.id = (select e1.id from entity1 e1 where e1.id = ?))",
                 "SELECT * FROM entity e WHERE NOT (e.id = (SELECT e1.id FROM entity1 e1 WHERE e1.id = ? AND e1.tenant_id = 1)) AND e.tenant_id = 1");
@@ -158,7 +158,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectSubSelectExists() {
+    void testParserSingle_selectSubSelectExists() {
         /* EXISTS */
         assertSql("SELECT * FROM entity e WHERE EXISTS (select e1.id from entity1 e1 where e1.id = ?)",
                 "SELECT * FROM entity e WHERE EXISTS (SELECT e1.id FROM entity1 e1 WHERE e1.id = ? AND e1.tenant_id = 1) AND e.tenant_id = 1");
@@ -170,7 +170,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectSubSelect() {
+    void testParserSingle_selectSubSelect() {
         /* >= */
         assertSql("SELECT * FROM entity e WHERE e.id >= (select e1.id from entity1 e1 where e1.id = ?)",
                 "SELECT * FROM entity e WHERE e.id >= (SELECT e1.id FROM entity1 e1 WHERE e1.id = ? AND e1.tenant_id = 1) AND e.tenant_id = 1");
@@ -187,19 +187,19 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectFromSelect() {
+    void testParserSingle_selectFromSelect() {
         assertSql("SELECT * FROM (select e.id from entity e WHERE e.id = (select e1.id from entity1 e1 where e1.id = ?))",
                 "SELECT * FROM (SELECT e.id FROM entity e WHERE e.id = (SELECT e1.id FROM entity1 e1 WHERE e1.id = ? AND e1.tenant_id = 1) AND e.tenant_id = 1)");
     }
 
     @Test
-    void selectBodySubSelect() {
+    void testParserSingle_selectBodySubSelect() {
         assertSql("select t1.col1,(select t2.col2 from t2 t2 where t1.col1=t2.col1) from t1 t1",
                 "SELECT t1.col1, (SELECT t2.col2 FROM t2 t2 WHERE t1.col1 = t2.col1 AND t2.tenant_id = 1) FROM t1 t1 WHERE t1.tenant_id = 1");
     }
 
     @Test
-    void selectLeftJoin() {
+    void testParserSingle_selectLeftJoin() {
         // left join
         assertSql("SELECT * FROM entity e " +
                         "left join entity1 e1 on e1.id = e.id " +
@@ -225,7 +225,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectRightJoin() {
+    void testParserSingle_selectRightJoin() {
         // right join
         assertSql("SELECT * FROM entity e " +
                         "right join entity1 e1 on e1.id = e.id",
@@ -256,7 +256,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectMixJoin() {
+    void testParserSingle_selectMixJoin() {
         assertSql("SELECT * FROM entity e " +
                         "right join entity1 e1 on e1.id = e.id " +
                         "left join entity2 e2 on e1.id = e2.id",
@@ -283,7 +283,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
 
 
     @Test
-    void selectJoinSubSelect() {
+    void testParserSingle_selectJoinSubSelect() {
         assertSql("select * from (select * from entity) e1 " +
                         "left join entity2 e2 on e1.id = e2.id",
                 "SELECT * FROM (SELECT * FROM entity WHERE entity.tenant_id = 1) e1 " +
@@ -299,7 +299,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectSubJoin() {
+    void testParserSingle_selectSubJoin() {
 
         assertSql("select * FROM " +
                         "(entity1 e1 right JOIN entity2 e2 ON e1.id = e2.id)",
@@ -350,7 +350,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
 
 
     @Test
-    void selectLeftJoinMultipleTrailingOn() {
+    void testParserSingle_selectLeftJoinMultipleTrailingOn() {
         // 多个 on 尾缀的
         assertSql("SELECT * FROM entity e " +
                         "LEFT JOIN entity1 e1 " +
@@ -376,7 +376,7 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    void selectInnerJoin() {
+    void testParserSingle_selectInnerJoin() {
         // inner join
         assertSql("SELECT * FROM entity e " +
                         "inner join entity1 e1 on e1.id = e.id " +
@@ -439,14 +439,14 @@ public class DataPermissionRuleHandlerTest extends BaseMockitoUnitTest {
 
 
     @Test
-    void selectWithAs() {
+    void testParserSingle_selectWithAs() {
         assertSql("with with_as_A as (select * from entity) select * from with_as_A",
                 "WITH with_as_A AS (SELECT * FROM entity WHERE entity.tenant_id = 1) SELECT * FROM with_as_A");
     }
 
 
     @Test
-    void selectIgnoreTable() {
+    void testParserSingle_selectIgnoreTable() {
         assertSql(" SELECT dict.dict_code, item.item_text AS \"text\", item.item_value AS \"value\" FROM sys_dict_item item INNER JOIN sys_dict dict ON dict.id = item.dict_id WHERE dict.dict_code IN (1, 2, 3) AND item.item_value IN (1, 2, 3)",
                 "SELECT dict.dict_code, item.item_text AS \"text\", item.item_value AS \"value\" FROM sys_dict_item item INNER JOIN sys_dict dict ON dict.id = item.dict_id AND item.tenant_id = 1 WHERE dict.dict_code IN (1, 2, 3) AND item.item_value IN (1, 2, 3)");
     }

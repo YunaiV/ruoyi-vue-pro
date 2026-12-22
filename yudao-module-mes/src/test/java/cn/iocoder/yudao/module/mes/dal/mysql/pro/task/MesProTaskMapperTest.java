@@ -11,9 +11,12 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
@@ -140,6 +143,9 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
         PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
         // 断言
         assertEquals(2, result.getTotal());
+        assertEquals(2, result.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(task1.getId(), task2.getId())),
+                convertSet(result.getList(), MesProTaskDO::getId));
     }
 
     @Test
@@ -156,6 +162,9 @@ public class MesProTaskMapperTest extends BaseDbUnitTest {
         PageResult<MesProTaskDO> result = taskMapper.selectPage(reqVO);
         // 断言
         assertEquals(2, result.getTotal());
+        assertEquals(2, result.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(task1.getId(), task2.getId())),
+                convertSet(result.getList(), MesProTaskDO::getId));
     }
 
     @Test

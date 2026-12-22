@@ -160,7 +160,7 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
         BpmSimpleModelNodeVO root = node("start-user", BpmSimpleModelNodeTypeEnum.START_USER_NODE)
                 .setChildNode(userApproveNode("a").setChildNode(branch));
 
-        // 断言：同一条件分支、不同条件分支、往回跳转，都有效
+        // 调用，并断言：同一条件分支、不同条件分支、往回跳转，都有效
         assertTrue(SimpleModelUtils.isValidTimeoutJump(root, "b1", "b2"));
         assertTrue(SimpleModelUtils.isValidTimeoutJump(root, "b1", "c1"));
         assertTrue(SimpleModelUtils.isValidTimeoutJump(root, "c1", "a"));
@@ -216,7 +216,7 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
                 .setChildNode(userApproveNode("a").setChildNode(branch));
         Map<String, Object> variables = Map.of("amount", 200);
 
-        // 断言：从头预测时，按流程变量走 B1 分支
+        // 调用，并断言：从头预测时，按流程变量走 B1 分支
         assertEquals(List.of("start-user", "a", "b1", "b2", "p1", "p2", "d", "end"),
                 getNodeIds(SimpleModelUtils.simulateProcess(root, variables)));
         // 断言：跨条件分支跳转到 C1 后，只预测 C1 之后的节点，不包括按流程变量选择的 B1、B2 分支
@@ -246,7 +246,7 @@ public class SimpleModelUtilsTest extends BaseFlowableUnitTest {
         BpmSimpleModelNodeVO root = node("start-user", BpmSimpleModelNodeTypeEnum.START_USER_NODE).setChildNode(parallel);
         Map<String, Object> variables = Collections.emptyMap();
 
-        // 断言：两个分支都有后续节点时，各分支的后续节点，都在分支聚合之后的 D、结束之前；与进行中节点的顺序无关
+        // 调用，并断言：两个分支都有后续节点时，各分支的后续节点，都在分支聚合之后的 D、结束之前；与进行中节点的顺序无关
         assertEquals(List.of("p1b", "p2b", "d", "end"),
                 getNodeIds(SimpleModelUtils.simulateProcessAfterNodes(root, List.of("p1a", "p2a"), variables)));
         assertEquals(List.of("p1b", "p2b", "d", "end"),

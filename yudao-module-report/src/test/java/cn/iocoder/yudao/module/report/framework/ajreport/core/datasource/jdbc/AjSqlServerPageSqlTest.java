@@ -19,7 +19,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_ordered() {
-        // 断言：最外层查询（含 UNION）的 ORDER BY；ORDER 与 BY 之间的换行、注释，单独 CR 结尾的行注释不吞掉 ORDER BY
+        // 调用，并断言：最外层查询（含 UNION）的 ORDER BY；ORDER 与 BY 之间的换行、注释，单独 CR 结尾的行注释不吞掉 ORDER BY
         for (String sql : Arrays.asList(
                 RAW + " ORDER BY qa_id",
                 RAW + "\nORDER\n/* 注释 */ BY qa_id DESC",
@@ -38,7 +38,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_notOrdered() {
-        // 断言：ORDER BY 只在子查询、开窗函数、字符串、注释、标识符里
+        // 调用，并断言：ORDER BY 只在子查询、开窗函数、字符串、注释、标识符里
         for (String sql : Arrays.asList(
                 RAW,
                 RAW + " WHERE 'ORDER BY' = 'ORDER BY'",
@@ -55,7 +55,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_trailingSemicolon() {
-        // 断言：去掉单条语句末尾的分号，之后的空白、注释保留；字符串、标识符里的分号不动
+        // 调用，并断言：去掉单条语句末尾的分号，之后的空白、注释保留；字符串、标识符里的分号不动
         String[][] cases = {
                 {RAW + " ORDER BY qa_id;", RAW + " ORDER BY qa_id"},
                 {RAW + " ORDER BY qa_id; -- report", RAW + " ORDER BY qa_id -- report"},
@@ -77,7 +77,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_cte() {
-        // 断言：WITH 子句与主查询在原文上切开，? 的先后不变；多个 CTE、列清单、方括号里的 select 不当作主查询
+        // 调用，并断言：WITH 子句与主查询在原文上切开，? 的先后不变；多个 CTE、列清单、方括号里的 select 不当作主查询
         AjSqlServerPageSql pageSql = AjSqlServerPageSql.parse(
                 "WITH items AS (" + RAW + " WHERE qa_id > ?)\nSELECT qa_id FROM items WHERE qa_id < ? ORDER BY qa_id;");
         assertNotNull(pageSql);
@@ -89,7 +89,6 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
         assertNotNull(pageSql);
         assertEquals("WITH a(x) AS (SELECT 1), [select] AS (SELECT x FROM a) ", pageSql.getWith());
         assertEquals("select x FROM [select] ORDER BY x", pageSql.getQuery());
-
         // 断言：CTE 里有 ORDER BY、主查询没有，不算
         pageSql = AjSqlServerPageSql.parse("WITH a AS (SELECT TOP 3 x FROM t ORDER BY x) SELECT x FROM a");
         assertNotNull(pageSql);
@@ -98,7 +97,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_limited() {
-        // 断言：顶层 TOP、已自带 OFFSET FETCH 算已限定行数；外层排序换成结果列，方向、序号不变，别名优先
+        // 调用，并断言：顶层 TOP、已自带 OFFSET FETCH 算已限定行数；外层排序换成结果列，方向、序号不变，别名优先
         String[][] cases = {
                 {"SELECT TOP 5 id, name AS n FROM t ORDER BY id DESC", "[id] DESC"},
                 {"SELECT TOP (?) id FROM t WHERE x = ? ORDER BY 1", "1"},
@@ -118,7 +117,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
             assertEquals(c[0], pageSql.getQuery(), c[0]);
         }
 
-        // 断言：有来源限定的排序项（t.列名）按来源对应选择项，同名的投影别名不抢先；没有来源限定时仍是投影别名优先
+        // 调用，并断言：有来源限定的排序项（t.列名）按来源对应选择项，同名的投影别名不抢先；没有来源限定时仍是投影别名优先
         String[][] qualified = {
                 {"SELECT TOP (3) -t.item_id AS item_id, t.item_id AS actual_id FROM (SELECT 1 AS item_id UNION ALL SELECT 2) t"
                         + " ORDER BY t.item_id DESC", "[actual_id] DESC"},
@@ -149,7 +148,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
             assertEquals(c[1], qualifiedSql.getOuterOrderBy(), c[0]);
         }
 
-        // 断言：CTE 的主查询有 TOP，CTE 里的 TOP 不影响切分
+        // 调用，并断言：CTE 的主查询有 TOP，CTE 里的 TOP 不影响切分
         AjSqlServerPageSql pageSql = AjSqlServerPageSql.parse(
                 "WITH c AS (SELECT TOP 1 x FROM s ORDER BY x) SELECT TOP 3 x FROM c ORDER BY x;");
         assertNotNull(pageSql);
@@ -158,7 +157,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
         assertEquals("SELECT TOP 3 x FROM c ORDER BY x", pageSql.getQuery());
         assertEquals("[x]", pageSql.getOuterOrderBy());
 
-        // 断言：排序项不在结果里，换不成结果列
+        // 调用，并断言：排序项不在结果里，换不成结果列
         for (String sql : Arrays.asList("SELECT TOP 5 id FROM t ORDER BY name", "SELECT TOP 5 id FROM t ORDER BY id + 1",
                 // 有来源限定：不按同名猜测其他来源、同名的投影别名、多来源时没有来源限定的列
                 "SELECT TOP 3 s.x FROM t JOIN s ON t.id = s.id ORDER BY t.x",
@@ -189,7 +188,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
             assertNull(pageSql.getOuterOrderBy(), sql);
         }
 
-        // 断言：子查询、UNION 分支里的 TOP，没有 TOP、OFFSET 的，不算
+        // 调用，并断言：子查询、UNION 分支里的 TOP，没有 TOP、OFFSET 的，不算
         for (String sql : Arrays.asList(
                 RAW + " ORDER BY qa_id",
                 "SELECT o.id FROM (SELECT TOP 5 id FROM t ORDER BY id) o ORDER BY o.id",
@@ -230,7 +229,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_notSupported() {
-        // 断言：多条语句、非 SELECT、Druid 解析不了的写法返回 null，由 WallFilter、数据库按原 SQL 报错
+        // 调用，并断言：多条语句、非 SELECT、Druid 解析不了的写法返回 null，由 WallFilter、数据库按原 SQL 报错
         for (String sql : Arrays.asList(
                 RAW + " ORDER BY qa_id; SELECT 1",
                 "UPDATE t SET a = 1",
@@ -242,7 +241,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testIsModify_true() {
-        // 断言：增删改、MERGE、TRUNCATE、DDL、SELECT … INTO 建表，含末尾分号、前导注释
+        // 调用，并断言：增删改、MERGE、TRUNCATE、DDL、SELECT … INTO 建表，含末尾分号、前导注释
         for (String sql : Arrays.asList(
                 "DELETE FROM t WHERE id = ?",
                 "delete t where id in (select id from s);",
@@ -271,7 +270,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testIsModify_false() {
-        // 断言：查询（含 CTE、UNION、字符串里的 DELETE）、EXEC 存储过程、解析不了或多条语句的不算，照旧交给 WallFilter、数据库
+        // 调用，并断言：查询（含 CTE、UNION、字符串里的 DELETE）、EXEC 存储过程、解析不了或多条语句的不算，照旧交给 WallFilter、数据库
         for (String sql : Arrays.asList(
                 RAW,
                 RAW + " ORDER BY qa_id",
@@ -292,7 +291,7 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
 
     @Test
     public void testWallFilter() {
-        // 断言：末尾分号后再追加分页，被 WallFilter（SQL Server 方言的默认配置，同 AjJdbcManager）当作多条语句拒绝，即去掉分号的原因
+        // 调用，并断言：末尾分号后再追加分页，被 WallFilter（SQL Server 方言的默认配置，同 AjJdbcManager）当作多条语句拒绝，即去掉分号的原因
         assertFalse(wallAllows(RAW + " ORDER BY qa_id;\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY"));
         // 断言：去掉分号的分页、CTE 的 count 都能通过；原有的尾注释接上分页后不再位于末尾
         for (String sql : Arrays.asList(

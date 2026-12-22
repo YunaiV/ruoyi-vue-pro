@@ -197,7 +197,8 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
     public void testGetAutomationLogPage_onlyMine() {
         // mock 数据
         Long automationId = insertAutomation(USER_ID);
-        insertAutomationLog(automationId, AiAutomationLogStatusEnum.SUCCESS.getStatus(), LocalDateTime.now());
+        AiAutomationLogDO automationLog = insertAutomationLog(automationId, AiAutomationLogStatusEnum.SUCCESS.getStatus(),
+                LocalDateTime.now());
         // 准备参数
         AiAutomationLogPageReqVO reqVO = new AiAutomationLogPageReqVO().setAutomationId(automationId);
 
@@ -205,6 +206,11 @@ public class AiAutomationLogServiceImplTest extends BaseDbUnitTest {
         PageResult<AiAutomationLogDO> page = automationLogService.getAutomationLogPage(reqVO, USER_ID);
         // 断言
         assertEquals(1, page.getTotal());
+        assertEquals(1, page.getList().size());
+        AiAutomationLogDO pageLog = page.getList().get(0);
+        assertEquals(automationLog.getId(), pageLog.getId());
+        assertEquals(automationId, pageLog.getAutomationId());
+        assertEquals(AiAutomationLogStatusEnum.SUCCESS.getStatus(), pageLog.getStatus());
 
         // 调用，并断言异常：其他用户不能查询
         assertServiceException(() -> automationLogService.getAutomationLogPage(reqVO, OTHER_USER_ID), AUTOMATION_NOT_EXISTS);

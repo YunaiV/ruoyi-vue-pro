@@ -363,8 +363,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         disabled.setStatus(CommonStatusEnum.DISABLE.getStatus());
         service.createDataSource(disabled);
 
-        // 调用，并断言异常
-        // 应用层校验编码唯一；关闭的数据源同样占用编码
+        // 调用，并断言异常：应用层校验编码唯一；关闭的数据源同样占用编码
         assertServiceException(() -> createMysql("dup", "p"), AJ_DATA_SOURCE_CODE_DUPLICATE);
         assertServiceException(() -> createMysql("dup2", "p"), AJ_DATA_SOURCE_CODE_DUPLICATE);
         // 断言
@@ -382,14 +381,12 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_configNotJson() {
-        // 调用，并断言异常
-        // 非法 JSON、非对象直接抛解析异常，不翻译
+        // 调用，并断言异常：非法 JSON、非对象直接抛解析异常，不翻译
         for (String bad : Arrays.asList("not json", "[1,2]", "\"str\"", "{\"a\":", "123")) {
             assertThrows(JSONException.class, () -> service.createDataSource(saveReq("j1", "mysql", bad)), bad);
         }
 
-        // 调用，并断言异常
-        // 文本 null 解析出空对象，按空配置拒绝，不能静默通过
+        // 调用，并断言异常：文本 null 解析出空对象，按空配置拒绝，不能静默通过
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("j1", "mysql", "null")), AJ_DATA_SOURCE_CONFIG_INVALID);
         // 断言：均未落库
         assertEquals(0, mapper.selectCount());
@@ -433,8 +430,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_http_methodNotAllowed() {
-        // 调用，并断言异常
-        // 同 AJ：后端按 HttpMethod 枚举接受 GET、HEAD、POST、PUT、PATCH、DELETE、OPTIONS、TRACE，其他方式拒绝
+        // 调用，并断言异常：同 AJ，后端按 HttpMethod 枚举接受 GET、HEAD、POST、PUT、PATCH、DELETE、OPTIONS、TRACE，其他方式拒绝
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("m1", "http",
                 httpConfig("http://api.example.com/x", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
     }
@@ -468,8 +464,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_basicConfigRejected() {
-        // 调用，并断言异常
-        // JDBC：driverName、jdbcUrl 必填
+        // 调用，并断言异常：JDBC，driverName、jdbcUrl 必填
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("o1", "mysql",
                 "{\"driverName\":\"" + MYSQL_DRIVER + "\",\"jdbcUrl\":\" \"}")), AJ_PARAM_REQUIRED);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("o2", "mysql",
@@ -479,7 +474,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 "{\"apiUrl\":\"http://api.example.com/x\",\"method\":\"GET\",\"body\":\"\"}")), AJ_PARAM_REQUIRED);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("o4", "http",
                 httpConfig("http://api.example.com/x", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
-        // 断言
         assertHeaderParseError(() -> service.createDataSource(saveReq("o7", "http",
                 httpConfig("http://api.example.com/x", "GET", "not json", ""))));
         assertHeaderParseError(() -> service.createDataSource(saveReq("o8", "http",
@@ -491,6 +485,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_noOutboundCheck() {
+        // 调用，并断言
         // 不再校验主机、端口、驱动、协议和请求头内容：同 AJ-Report，由用户自行填写
         assertNotNull(service.createDataSource(saveReq("n1", "mysql", jdbcConfig("jdbc:mysql://8.8.8.8:3306/db", "root", "p"))));
         JSONObject otherDriver = JSONObject.parseObject(jdbcConfig(MYSQL_URL, "root", "p"));
@@ -571,8 +566,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         service.updateDataSource(reqVO); // 版本 0 -> 1
         Mockito.reset(jdbcManager);
 
-        // 调用，并断言异常
-        // 再用旧版本号提交：乐观锁不更新，内容保持第一次修改的结果
+        // 调用，并断言异常：再用旧版本号提交，乐观锁不更新，内容保持第一次修改的结果
         reqVO.setVersion(0);
         reqVO.setName("第二次");
         assertServiceException(() -> service.updateDataSource(reqVO), AJ_DATA_VERSION_CONFLICT);
@@ -755,8 +749,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         service.deleteDataSource(id);
-        // 断言
-        // 逻辑删除：查不到，但行仍在，deleted = 1
+        // 断言：逻辑删除，查不到，但行仍在，deleted = 1
         assertNull(mapper.selectById(id));
         assertNull(service.getDataSource(id));
         assertEquals(0, mapper.selectCount());
@@ -767,15 +760,13 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 "select \"deleted\" from \"report_aj_data_source\" where \"id\" = ?", Boolean.class, id));
         verify(jdbcManager).removePool(id);
 
-        // 调用，并断言异常
-        // 已删除的不能再删除、修改
+        // 调用，并断言异常：已删除的不能再删除、修改
         assertServiceException(() -> service.deleteDataSource(id), AJ_DATA_SOURCE_NOT_EXISTS);
         AjDataSourceSaveReqVO updateReqVO = saveReq("del1", "mysql", jdbcConfig(MYSQL_URL, "root", "p"));
         updateReqVO.setId(id);
         updateReqVO.setVersion(0);
         assertServiceException(() -> service.updateDataSource(updateReqVO), AJ_DATA_SOURCE_NOT_EXISTS);
-        // 断言
-        // 同编码可以重新创建，并且只查到新的那条
+        // 断言：同编码可以重新创建，并且只查到新的那条
         Long newId = createMysql("del1", "p");
         assertNotEquals(id, newId);
         assertEquals(newId, service.getRequiredDataSourceByCode("del1").getId());
@@ -1035,10 +1026,8 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertThrows(JSONException.class, () -> service.testDataSourceConnection(testReq("mysql", "not json")));
         assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("mysql", "{}")), AJ_PARAM_REQUIRED);
 
-        // 调用，并断言异常
-        // 基础配置校验失败时不触发任何连接
+        // 调用，并断言异常：基础配置校验失败时不触发任何连接
         assertServiceExceptionCode(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
-        // 断言
         assertHeaderParseError(() -> service.testDataSourceConnection(testReq("http", httpConfig("http://api.example.com/", "GET", "[1]", ""))));
         // 断言：没有触发任何连接
         verifyNoConnection();
@@ -1534,8 +1523,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // mock 方法：mysql 停用，oracle 启用
         mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.DISABLE), dictData("oracle", "Oracle", CommonStatusEnum.ENABLE));
 
-        // 调用，并断言异常
-        // 停用
+        // 调用，并断言异常：停用
         assertServiceExceptionCode(() -> createMysql("dictOff", "p"), AJ_DATA_SOURCE_TYPE_DISABLED);
         // 字典里没有该取值
         assertServiceExceptionCode(() -> createHttp("dictMissing", "{}"), AJ_DATA_SOURCE_TYPE_DISABLED);
@@ -1671,9 +1659,12 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 调用：字典启用 mysql，可以取数；数据源自身的状态不影响（同 query）
         mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.ENABLE));
+        // 断言
         assertEquals(AjDataSourceTypeEnum.MYSQL, service.validateDataSourceQueryable(dataSource));
+
         // 调用：同一数据源，字典停用 mysql，拒绝，与 query 的错误码相同
         mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.DISABLE));
+        // 断言
         assertServiceExceptionCode(() -> service.validateDataSourceQueryable(dataSource), AJ_DATA_SOURCE_TYPE_DISABLED);
         assertServiceExceptionCode(() -> query(dataSource), AJ_DATA_SOURCE_TYPE_DISABLED);
         // 枚举以外的取值，仍报不支持

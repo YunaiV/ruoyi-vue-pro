@@ -5,7 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.dict.core.DictFrameworkUtils;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.OaTravelApplyPageReqVO;
@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.oa.service.attendance.OaAttendanceService;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
@@ -32,6 +33,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -54,19 +56,21 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({OaTravelApplyServiceImpl.class, ValidationAutoConfiguration.class})
-public class OaTravelApplyServiceImplTest extends BaseDbUnitTest {
+@Import({OaTravelApplyServiceImpl.class, OaNoRedisDAO.class, ValidationAutoConfiguration.class,
+        MybatisPlusJoinAutoConfiguration.class})
+public class OaTravelApplyServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
-    private OaTravelApplyService travelApplyService;
+    private OaTravelApplyServiceImpl travelApplyService;
 
     @Resource
     private OaTravelApplyMapper travelApplyMapper;
 
+    @MockitoSpyBean
+    private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private OaAttendanceService attendanceService;
-    @MockitoBean
-    private OaNoRedisDAO noRedisDAO;
     @MockitoBean
     private AdminUserApi adminUserApi;
     @MockitoBean
@@ -137,8 +141,8 @@ public class OaTravelApplyServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         OaTravelApplyDO record = randomTravelApplyDO();
         travelApplyMapper.insert(record);
-        // mock 方法
-        when(noRedisDAO.generate(anyString())).thenReturn(record.getNo());
+        // mock 方法（单号与已有记录重复）
+        doReturn(record.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.TRAVEL_APPLY_NO_PREFIX);
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
 
         // 调用，并断言异常
@@ -188,7 +192,6 @@ public class OaTravelApplyServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OaTravelApplySaveReqVO reqVO = toBean(randomTravelApplyDO(), OaTravelApplySaveReqVO.class);
         // mock 方法
-        when(noRedisDAO.generate(anyString())).thenReturn("TRAVEL-NEW");
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
 
         // 调用
@@ -198,7 +201,8 @@ public class OaTravelApplyServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, record.getDays());
         assertEquals(reqVO.getItems().size(), record.getItems().size());
         assertEquals(reqVO.getFileUrls(), record.getFileUrls());
-        assertEquals("TRAVEL-NEW", record.getNo());
+        assertTrue(record.getNo().matches("CC\\d{14}"), record.getNo());
+        verify(noRedisDAO).generate(OaNoRedisDAO.TRAVEL_APPLY_NO_PREFIX);
         verifyNoInteractions(processInstanceApi);
     }
 
@@ -574,7 +578,6 @@ public class OaTravelApplyServiceImplTest extends BaseDbUnitTest {
         OaTravelApplySaveReqVO reqVO = toBean(randomTravelApplyDO(), OaTravelApplySaveReqVO.class)
                 .setStartTime(startTime).setEndTime(startTime.plusMinutes(minutes));
         // mock 方法
-        when(noRedisDAO.generate(anyString())).thenReturn("TRAVEL-DAYS");
         when(adminUserApi.validateUser(10L)).thenReturn(new AdminUserRespDTO().setId(10L).setDeptId(20L));
 
         // 调用

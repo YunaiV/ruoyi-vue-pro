@@ -95,7 +95,7 @@ public class IotOpcUaServerConfigServiceImplTest extends BaseDbUnitTest {
         insertConfig("b", CommonStatusEnum.DISABLE.getStatus(), 1L);
         insertConfig("c", CommonStatusEnum.ENABLE.getStatus(), 2L);
 
-        // 断言：返回全部租户启用的，按编号升序
+        // 调用，并断言：返回全部租户启用的，按编号升序
         List<IotOpcUaServerConfigDO> list = opcUaServerConfigService.getEnabledOpcUaServerConfigList();
         assertEquals(2, list.size());
         assertEquals("a", list.get(0).getCredentialAlias());

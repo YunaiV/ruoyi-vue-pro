@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.creation.ocr;
 
 import cn.hutool.http.HttpUtil;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
@@ -157,7 +156,7 @@ public class AiOcrServiceImplTest extends BaseMockitoUnitTest {
         when(modelService.getOcrModel(MODEL_ID)).thenThrow(exception(OCR_MODEL_PLATFORM_NOT_SUPPORTED, "OPENAI"));
 
         // 调用，并断言异常：不记录
-        assertThrows(ServiceException.class, () -> recognizeOcr(png()));
+        assertServiceException(() -> recognizeOcr(png()), OCR_MODEL_PLATFORM_NOT_SUPPORTED, "OPENAI");
         // 断言
         verifyNoInteractions(ocrMapper);
     }

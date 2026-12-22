@@ -402,7 +402,7 @@ public class AiChannelServiceImplTest extends BaseDbUnitTest {
         updateRawConfig(id, "{\"host\":\"smtp.example.com\",\"password\":\"mail-password-1\"}");
         updateRawConfig(unknownId, "{\"foo\":\"bar\"}");
 
-        // 断言：推断不出时为空，不影响列表查询
+        // 调用，并断言：推断不出时为空，不影响列表查询
         assertNull(channelService.getChannel(unknownId).getConfig());
         assertEquals(2, channelService.getChannelPage(new AiChannelPageReqVO().setUserId(USER_ID)).getTotal());
 

@@ -87,13 +87,14 @@ CREATE TABLE IF NOT EXISTS "promotion_reward_activity"
     "remark"          varchar,
     "condition_type"  int      NOT NULL,
     "product_scope"   int      NOT NULL,
-    "product_spu_ids" varchar,
     "rules"           varchar,
+    "product_scope_values" varchar(1024),
     "creator"         varchar           DEFAULT '',
     "create_time"     datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updater"         varchar           DEFAULT '',
     "update_time"     datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     "deleted"         bit      NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT '满减送活动';
 
@@ -141,13 +142,10 @@ CREATE TABLE IF NOT EXISTS "promotion_seckill_activity"
     "name"               varchar  NOT NULL,
     "status"             int      NOT NULL,
     "remark"             varchar,
-    "start_time"         varchar  NOT NULL,
-    "end_time"           varchar  NOT NULL,
+    "start_time"         datetime NOT NULL,
+    "end_time"           datetime NOT NULL,
     "sort"               int      NOT NULL,
     "config_ids"         varchar  NOT NULL,
-    "order_count"        int      NOT NULL,
-    "user_count"         int      NOT NULL,
-    "total_price"        int      NOT NULL,
     "total_limit_count"  int,
     "single_limit_count" int,
     "stock"              int,
@@ -157,7 +155,7 @@ CREATE TABLE IF NOT EXISTS "promotion_seckill_activity"
     "updater"            varchar           DEFAULT '',
     "update_time"        datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     "deleted"            bit      NOT NULL DEFAULT FALSE,
-    "tenant_id"          bigint   NOT NULL,
+    "tenant_id"          bigint   NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT '秒杀活动';
 
@@ -167,14 +165,14 @@ CREATE TABLE IF NOT EXISTS "promotion_seckill_config"
     "name"        varchar  NOT NULL,
     "start_time"  varchar  NOT NULL,
     "end_time"    varchar  NOT NULL,
-    "pic_url"     varchar  NOT NULL,
     "status"      int      NOT NULL,
+    "slider_pic_urls" varchar(1024) NOT NULL,
     "creator"     varchar           DEFAULT '',
     "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updater"     varchar           DEFAULT '',
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     "deleted"     bit      NOT NULL DEFAULT FALSE,
-    "tenant_id"   bigint   NOT NULL,
+    "tenant_id"   bigint   NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT '秒杀时段配置';
 
@@ -185,13 +183,10 @@ CREATE TABLE IF NOT EXISTS "promotion_combination_activity"
     "spu_id"             bigint,
     "total_limit_count"  int      NOT NULL,
     "single_limit_count" int      NOT NULL,
-    "start_time"         varchar  NOT NULL,
-    "end_time"           varchar  NOT NULL,
+    "start_time"         datetime NOT NULL,
+    "end_time"           datetime NOT NULL,
     "user_size"          int      NOT NULL,
-    "total_num"          int      NOT NULL,
-    "success_num"        int      NOT NULL,
-    "order_user_count"   int      NOT NULL,
-    "virtual_group"      int      NOT NULL,
+    "virtual_group"      bit      NOT NULL,
     "status"             int      NOT NULL,
     "limit_duration"     int      NOT NULL,
     "creator"            varchar           DEFAULT '',
@@ -199,7 +194,7 @@ CREATE TABLE IF NOT EXISTS "promotion_combination_activity"
     "updater"            varchar           DEFAULT '',
     "update_time"        datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     "deleted"            bit      NOT NULL DEFAULT FALSE,
-    "tenant_id"          bigint   NOT NULL,
+    "tenant_id"          bigint   NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT '拼团活动';
 
@@ -245,7 +240,7 @@ CREATE TABLE IF NOT EXISTS "promotion_article_category"
     "updater"     varchar           DEFAULT '',
     "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     "deleted"     bit      NOT NULL DEFAULT FALSE,
-    "tenant_id"   bigint   NOT NULL,
+    "tenant_id"   bigint   NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT '文章分类表';
 
@@ -257,7 +252,7 @@ CREATE TABLE IF NOT EXISTS "promotion_article"
     "author"           varchar,
     "pic_url"          varchar  NOT NULL,
     "introduction"     varchar,
-    "browse_count"     varchar,
+    "browse_count"     int,
     "sort"             int      NOT NULL,
     "status"           int      NOT NULL,
     "spu_id"           bigint   NOT NULL,
@@ -269,7 +264,7 @@ CREATE TABLE IF NOT EXISTS "promotion_article"
     "updater"          varchar           DEFAULT '',
     "update_time"      datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     "deleted"          bit      NOT NULL DEFAULT FALSE,
-    "tenant_id"        bigint   NOT NULL,
+    "tenant_id"        bigint   NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT '文章管理表';
 
@@ -306,3 +301,195 @@ CREATE TABLE IF NOT EXISTS "promotion_diy_page"
     "tenant_id"          bigint   NOT NULL DEFAULT 0,
     PRIMARY KEY ("id")
 ) COMMENT '装修页面';
+
+CREATE TABLE IF NOT EXISTS "promotion_banner" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "title" varchar(64) NOT NULL DEFAULT '',
+    "pic_url" varchar(255) NOT NULL,
+    "url" varchar(255) NOT NULL,
+    "status" tinyint NOT NULL DEFAULT -1,
+    "sort" int,
+    "position" tinyint NOT NULL,
+    "memo" varchar(255),
+    "browse_count" int,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT 'banner';
+
+CREATE TABLE IF NOT EXISTS "promotion_bargain_activity" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "name" varchar(200) NOT NULL DEFAULT '',
+    "start_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "end_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "status" int NOT NULL DEFAULT 0,
+    "spu_id" bigint NOT NULL DEFAULT 0,
+    "sku_id" bigint NOT NULL,
+    "bargain_first_price" int NOT NULL DEFAULT 0,
+    "bargain_min_price" int NOT NULL DEFAULT 0,
+    "stock" int NOT NULL DEFAULT 0,
+    "total_stock" int NOT NULL DEFAULT 0,
+    "help_max_count" int NOT NULL DEFAULT 0,
+    "bargain_count" int NOT NULL DEFAULT 0,
+    "total_limit_count" int NOT NULL DEFAULT 0,
+    "random_min_price" int NOT NULL DEFAULT 0,
+    "random_max_price" int NOT NULL DEFAULT 0,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '砍价活动';
+
+CREATE TABLE IF NOT EXISTS "promotion_bargain_help" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "user_id" bigint NOT NULL,
+    "activity_id" bigint NOT NULL,
+    "record_id" bigint NOT NULL DEFAULT 0,
+    "reduce_price" int NOT NULL DEFAULT 0,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '砍价助力';
+
+CREATE TABLE IF NOT EXISTS "promotion_bargain_record" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "activity_id" bigint NOT NULL,
+    "user_id" bigint NOT NULL,
+    "spu_id" bigint NOT NULL DEFAULT 0,
+    "sku_id" bigint NOT NULL,
+    "bargain_first_price" int NOT NULL DEFAULT 0,
+    "bargain_price" int NOT NULL DEFAULT 0,
+    "status" int NOT NULL DEFAULT 0,
+    "order_id" bigint,
+    "end_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '砍价记录 DO TO';
+
+CREATE TABLE IF NOT EXISTS "promotion_combination_product" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "activity_id" bigint,
+    "spu_id" bigint,
+    "sku_id" bigint,
+    "activity_status" tinyint NOT NULL DEFAULT 0,
+    "activity_start_time" datetime NOT NULL,
+    "activity_end_time" datetime NOT NULL,
+    "combination_price" int NOT NULL DEFAULT 0,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '拼团商品';
+
+CREATE TABLE IF NOT EXISTS "promotion_kefu_conversation" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "user_id" bigint NOT NULL,
+    "last_message_time" datetime NOT NULL,
+    "last_message_content" varchar(2048) NOT NULL,
+    "last_message_content_type" int NOT NULL,
+    "admin_pinned" bit NOT NULL DEFAULT FALSE,
+    "user_deleted" bit NOT NULL DEFAULT FALSE,
+    "admin_deleted" bit NOT NULL DEFAULT FALSE,
+    "admin_unread_message_count" int NOT NULL,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '客服会话';
+
+CREATE TABLE IF NOT EXISTS "promotion_kefu_message" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "conversation_id" bigint NOT NULL,
+    "sender_id" bigint NOT NULL,
+    "sender_type" int NOT NULL,
+    "receiver_id" bigint,
+    "receiver_type" int,
+    "content_type" int NOT NULL,
+    "content" varchar(2048) NOT NULL,
+    "read_status" bit NOT NULL DEFAULT FALSE,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '客服消息';
+
+CREATE TABLE IF NOT EXISTS "promotion_point_activity" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "spu_id" bigint NOT NULL,
+    "status" int NOT NULL,
+    "remark" varchar(255),
+    "sort" int NOT NULL,
+    "stock" int NOT NULL,
+    "total_stock" int NOT NULL,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '积分商城活动';
+
+CREATE TABLE IF NOT EXISTS "promotion_point_product" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "activity_id" bigint NOT NULL,
+    "spu_id" bigint NOT NULL,
+    "sku_id" bigint NOT NULL,
+    "count" int NOT NULL,
+    "point" int NOT NULL,
+    "price" int NOT NULL,
+    "stock" int NOT NULL,
+    "activity_status" int NOT NULL,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '积分商城商品';
+
+CREATE TABLE IF NOT EXISTS "promotion_seckill_product" (
+    "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY,
+    "activity_id" bigint NOT NULL DEFAULT 0,
+    "config_ids" varchar(100) NOT NULL DEFAULT '0',
+    "spu_id" bigint NOT NULL DEFAULT 0,
+    "sku_id" bigint NOT NULL DEFAULT 0,
+    "seckill_price" int NOT NULL DEFAULT 0,
+    "stock" int NOT NULL DEFAULT 0,
+    "activity_status" tinyint NOT NULL DEFAULT 0,
+    "activity_start_time" datetime NOT NULL,
+    "activity_end_time" datetime NOT NULL,
+    "creator" varchar(64) DEFAULT '',
+    "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updater" varchar(64) DEFAULT '',
+    "update_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    "deleted" bit NOT NULL DEFAULT FALSE,
+    "tenant_id" bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY ("id")
+) COMMENT '秒杀参与商品';

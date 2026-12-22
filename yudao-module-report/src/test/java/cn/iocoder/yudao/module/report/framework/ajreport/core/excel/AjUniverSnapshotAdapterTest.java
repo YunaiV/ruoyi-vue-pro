@@ -381,7 +381,7 @@ class AjUniverSnapshotAdapterTest {
 
     @Test
     void testParse_invalid() {
-        // 顶层是数组（如改造前的工作表数组）、没有格式版本标记、版本不认识、工作表缺失
+        // 调用，并断言异常：顶层是数组（如改造前的工作表数组）、没有格式版本标记、版本不认识、工作表缺失
         assertEquals("顶层不是 JSON 对象", assertThrows(IllegalArgumentException.class,
                 () -> AjUniverSnapshotUtil.parse("[{\"name\":\"s\"}]")).getMessage());
         assertThrows(IllegalArgumentException.class, () -> AjUniverSnapshotUtil.parse("{bad"));
@@ -431,8 +431,8 @@ class AjUniverSnapshotAdapterTest {
         sheet.getJSONObject("columnData").put("20", JSON.parseObject("{\"s\":\"wholeColumnBg\"}"));
         sheet.put("defaultStyle", "sheetDefault");
 
-        // 调用：读成内部模型再写出（预览、模板两种）
         for (boolean preview : new boolean[]{true, false}) {
+            // 调用：读成内部模型再写出（预览、模板两种）
             List<JSONObject> internal = AjUniverSnapshotReader.read(snapshot);
             JSONObject written = preview ? AjUniverSnapshotWriter.writePreview(internal) : write(internal);
             // 断言：行、列、默认样式仍是编号，都能在新的样式表里查到，内容不变；内容相同的行列样式共用一个编号；查不到的编号去掉

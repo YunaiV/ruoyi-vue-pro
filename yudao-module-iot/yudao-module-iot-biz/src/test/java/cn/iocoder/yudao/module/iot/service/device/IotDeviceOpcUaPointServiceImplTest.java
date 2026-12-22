@@ -158,7 +158,10 @@ public class IotDeviceOpcUaPointServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：查询不抛 TooManyResultsException，按已存在处理；修改第一条（排除自己）不受影响
         assertServiceException(() -> opcUaPointService.createDeviceOpcUaPoint(newSaveReqVO()),
                 DEVICE_OPC_UA_POINT_EXISTS);
+
+        // 调用
         opcUaPointService.updateDeviceOpcUaPoint(newSaveReqVO().setId(first.getId()).setNodeId("ns=2;i=7"));
+        // 断言
         assertEquals("ns=2;i=7", opcUaPointMapper.selectById(first.getId()).getNodeId());
     }
 

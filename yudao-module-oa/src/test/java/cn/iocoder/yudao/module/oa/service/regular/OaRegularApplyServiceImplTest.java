@@ -39,7 +39,7 @@ import static org.mockito.Mockito.*;
 public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaRegularApplyService regularApplyService;
+    private OaRegularApplyServiceImpl regularApplyService;
 
     @Resource
     private OaRegularApplyMapper regularApplyMapper;
@@ -63,11 +63,14 @@ public class OaRegularApplyServiceImplTest extends BaseDbUnitTest {
         Long id = regularApplyService.createRegularApply(randomRegularApplySaveReqVO());
         OaRegularApplySaveReqVO reqVO = randomRegularApplySaveReqVO().setId(id).setTitle("修改后的草稿");
 
-        // 调用，并断言：他人不能修改、提交
+        // 调用，并断言异常：他人不能修改、提交
         assertServiceException(() -> regularApplyService.updateRegularApply(reqVO, 99L), APPLY_ACCESS_DENIED);
         assertServiceException(() -> regularApplyService.submitRegularApply(new OaRegularApplySubmitReqVO()
                 .setId(id), 99L), APPLY_ACCESS_DENIED);
+
+        // 调用
         regularApplyService.updateRegularApply(reqVO, 10L);
+        // 断言
         assertEquals("修改后的草稿", regularApplyMapper.selectById(id).getTitle());
         assertEquals(-1, regularApplyMapper.selectById(id).getStatus());
         verifyNoInteractions(processInstanceApi);

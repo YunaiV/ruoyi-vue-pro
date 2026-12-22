@@ -907,8 +907,8 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(userDO.getId());
 
-        // 调用，无需断言
-        userService.validateUserList(ids);
+        // 调用，并断言
+        assertDoesNotThrow(() -> userService.validateUserList(ids));
     }
 
     @Test

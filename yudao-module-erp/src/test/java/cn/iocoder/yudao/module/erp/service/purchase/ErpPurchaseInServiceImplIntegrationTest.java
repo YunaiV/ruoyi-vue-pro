@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -47,8 +48,8 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import(ErpPurchaseInServiceImpl.class)
-public class ErpPurchaseInServiceImplIntegrationTest extends BaseDbUnitTest {
+@Import({ErpPurchaseInServiceImpl.class, ErpNoRedisDAO.class, MybatisPlusJoinAutoConfiguration.class})
+public class ErpPurchaseInServiceImplIntegrationTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ErpPurchaseInService purchaseInService;
@@ -57,9 +58,6 @@ public class ErpPurchaseInServiceImplIntegrationTest extends BaseDbUnitTest {
     private ErpPurchaseInMapper purchaseInMapper;
     @Resource
     private ErpPurchaseInItemMapper purchaseInItemMapper;
-
-    @MockitoBean
-    private ErpNoRedisDAO noRedisDAO;
 
     @MockitoBean
     private ErpProductService productService;
@@ -89,14 +87,13 @@ public class ErpPurchaseInServiceImplIntegrationTest extends BaseDbUnitTest {
                 .setItems(Collections.singletonList(new ErpPurchaseInSaveReqVO.Item().setOrderItemId(101L)
                         .setWarehouseId(2L).setProductId(1000L).setProductUnitId(7L)
                         .setProductPrice(new BigDecimal("10.00")).setCount(new BigDecimal("2"))));
-        // mock 方法（采购订单、产品、单号；订单项 101 的数量是 3）
+        // mock 方法（采购订单、产品；订单项 101 的数量是 3）
         when(purchaseOrderService.validatePurchaseOrder(10L)).thenReturn(
                 new ErpPurchaseOrderDO().setId(10L).setNo("CGDD001").setSupplierId(60L));
         ErpProductDO product = new ErpProductDO().setId(1000L).setName("苹果").setUnitId(7L);
         when(productService.validateProductList(Collections.singleton(1000L)))
                 .thenReturn(Collections.singletonList(product));
         when(productService.getProduct(1000L)).thenReturn(product);
-        when(noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX)).thenReturn("CGRK002");
         when(purchaseOrderService.getPurchaseOrderItemListByOrderId(10L)).thenReturn(Collections.singletonList(
                 new ErpPurchaseOrderItemDO().setId(101L).setProductId(1000L).setCount(new BigDecimal("3"))));
 

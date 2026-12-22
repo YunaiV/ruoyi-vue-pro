@@ -28,7 +28,7 @@ import cn.iocoder.yudao.module.ai.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainBO;
+import cn.iocoder.yudao.module.ai.service.session.bo.AiSessionSubAgentChainRespBO;
 import cn.iocoder.yudao.module.ai.tool.AiAgentTool;
 import cn.iocoder.yudao.module.ai.tool.AiHarnessNativeTool;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
@@ -184,7 +184,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .setId(MESSAGE_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole())
                 .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus()));
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
-        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainRespBO().setDepth(0).setRootSessionId(SESSION_ID));
         lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         lenient().when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any()))
                 .thenAnswer(invocation -> new AiRequestLogCreateReqDTO());
@@ -272,7 +272,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockGenerate("结果未知，请核查");
         List<String> toolInputs = new ArrayList<>();
         mockConfirmToolProvider(toolInputs);
-        // mock 数据：同一次确认已被其他执行方认领（并发的 worker、接管）
+        // mock 方法：同一次确认已被其他执行方认领（并发的 worker、接管）
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setApproved(true)
                 .setToolCallId("call_confirm").setToolName("send_notice").setArguments("{}")
                 .setContinuationMessageId(MESSAGE_ID);

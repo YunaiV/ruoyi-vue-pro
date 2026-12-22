@@ -442,7 +442,7 @@ public class AjXlsPdfWriterTest {
         File font = finder.find().get(0);
         // 系统探测返回空，只靠配置路径
 
-        // 调用：加载字体
+        // 调用，并断言：加载字体
         try (PDDocument document = new PDDocument();
              AjPdfFont loaded = AjPdfFontLoader.load(document, font.getPath(), Collections::emptyList)) {
             // 断言：字体描述以配置路径开头，且含中文字形

@@ -78,6 +78,7 @@ import java.util.stream.Stream;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -897,7 +898,8 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = new AiMcpDO().setId(1L).setTransport("http").setUrl("https://host.com/mcp")
                 .setHeaders(ImmutableMap.of("Authorization", "${spring.datasource.password}"));
 
-        assertThrows(ServiceException.class, () -> ReflectionTestUtils.invokeMethod(createRuntimeService(), "buildTransport", mcp));
+        assertServiceExceptionCode(() -> ReflectionTestUtils.invokeMethod(createRuntimeService(), "buildTransport", mcp),
+                MCP_PLACEHOLDER_NOT_ALLOWED);
     }
 
     @Test
@@ -981,9 +983,10 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         reversedHeaders.put("B", "2");
         reversedHeaders.put("A", "1");
 
-        // 断言：不同配置得到不同的 key
+        // 调用，并断言：不同配置得到不同的 key
         assertNotEquals(buildCacheKey(buildMcp().setUrl("Aa")), buildCacheKey(buildMcp().setUrl("BB")));
-        // 断言：相同配置得到相同的 key，与请求头的插入顺序无关
+
+        // 调用，并断言：相同配置得到相同的 key，与请求头的插入顺序无关
         assertEquals(buildCacheKey(buildMcp().setHeaders(headers)), buildCacheKey(buildMcp().setHeaders(reversedHeaders)));
     }
 
@@ -1591,7 +1594,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         createRuntimeService();
         AiMcpDO mcp = buildStdioMcp(tempDir);
 
-        assertThrows(ServiceException.class, () -> runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of()));
+        assertServiceException(() -> runtimeService.callMcpTool(mcp, "echo", ImmutableMap.of()), MCP_STDIO_DISABLED);
         AiMcpConnectRespVO result = runtimeService.testConnect(mcp);
         assertFalse(result.getConnectable());
         assertTrue(runtimeService.getMcpToolList(mcp).isEmpty());

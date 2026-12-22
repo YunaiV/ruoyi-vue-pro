@@ -70,7 +70,9 @@ public class AiWorkflowStructuredOutputParserTest {
                 () -> AiWorkflowStructuredOutputParser.parse("杭州三日游", SCHEMA));
         assertEquals(WORKFLOW_NODE_OUTPUT_INVALID.getCode(), exception.getCode()); // 可重试的模型输出错误
         assertEquals("模型回复不是 JSON 对象，无法按结构化输出解析：杭州三日游", exception.getMessage());
-        assertThrows(ServiceException.class, () -> AiWorkflowStructuredOutputParser.parse(null, SCHEMA));
+        exception = assertThrows(ServiceException.class, () -> AiWorkflowStructuredOutputParser.parse(null, SCHEMA));
+        assertEquals(WORKFLOW_NODE_OUTPUT_INVALID.getCode(), exception.getCode());
+        assertEquals("模型回复不是 JSON 对象，无法按结构化输出解析：", exception.getMessage());
         // 缺少必填属性
         exception = assertThrows(ServiceException.class, () -> AiWorkflowStructuredOutputParser.parse("{\"city\":\"杭州\"}", SCHEMA));
         assertEquals(WORKFLOW_NODE_OUTPUT_INVALID.getCode(), exception.getCode());

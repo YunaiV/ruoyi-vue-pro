@@ -241,6 +241,8 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     public void testSaveDashboard_replacesWholeContent() {
         // mock 数据：保存一次；另一个大屏也有内容
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
+
+        // 调用，并断言
         assertEquals(1, save(sampleObject("scr")));
         insertReport(reportMapper, "other", SCREEN);
         assertEquals(1, save(sampleObject("other")));
@@ -251,7 +253,6 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         dashboardOf(second).put("title", "T2");
         second.put("widgets", new JSONArray(widgetsOf(second).subList(0, 1)));
         assertEquals(2, save(second));
-
         // 断言：报表行被更新而不是新建，内容整体替换，其他大屏不受影响
         AjReportDO row = meta("scr");
         assertEquals(report.getId(), row.getId());
@@ -389,13 +390,14 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         AjReportDO source = insertReport(reportMapper, "scr", SCREEN);
         JSONObject object = sampleObject("scr");
         dashboardOf(object).put("fitMode", AjDashboardFitModeEnum.HEIGHT.getMode());
+
+        // 调用，并断言
         assertEquals(1, save(object));
         AjReportCopyReqVO copyReq = new AjReportCopyReqVO();
         copyReq.setId(source.getId());
         copyReq.setCode("scr_copy");
         copyReq.setName("副本");
         Long copyId = reportService.copyReport(copyReq, AjReportTypeEnum.SCREEN_TYPES);
-
         // 断言：副本有内容和数据集登记，版本 0
         AjReportDO copy = meta("scr_copy");
         assertEquals(0, copy.getVersion());
@@ -486,6 +488,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
             assertServiceException(() -> dashboardService.designDashboard(designReq(report.getId(), "scr", 0, content)),
                     AJ_DASHBOARD_CONTENT_INVALID);
         }
+        // 断言
         assertNull(contentOf("scr"));
         assertEquals(0, meta("scr").getVersion());
 
@@ -751,13 +754,19 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         save(sampleObject("scr"));
         reportMapper.updateById(new AjReportDO().setId(report.getId()).setStatus(CommonStatusEnum.DISABLE.getStatus()));
 
-        // 调用，并断言异常：没有设计权限的人看关闭的大屏按不存在
+        // mock 方法：没有设计权限
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_DESIGN)).thenReturn(false);
+
+        // 调用，并断言异常：看关闭的大屏按不存在
         assertServiceException(() -> dashboardService.getDashboardDesign("scr"), AJ_REPORT_NOT_EXISTS);
-        // 有设计权限的人还能看
+
+        // mock 方法：有设计权限
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_DESIGN)).thenReturn(true);
+
+        // 调用，并断言：有设计权限的人还能看
         assertEquals("T", dashboardOf(readContent("scr")).getString("title"));
-        // 匿名分享入口不做登录校验（关闭时的分享不可访问由分享访问服务负责）
+
+        // 调用，并断言：匿名分享入口不做登录校验（关闭时的分享不可访问由分享访问服务负责）
         assertEquals("T", dashboardOf(readShareContent(meta("scr").getId())).getString("title"));
     }
 
@@ -1401,16 +1410,22 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> dashboardService.getChartDataList(list), AJ_PARAM_REQUIRED, "报表编码");
         assertServiceException(() -> dashboardService.getChartDataPage(page), AJ_PARAM_REQUIRED, "报表编码");
-        // 没有设计权限时同样
+
+        // mock 方法：没有设计权限
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_DESIGN)).thenReturn(false);
+
+        // 调用，并断言异常：同样要求报表编码
         assertServiceException(() -> dashboardService.getChartDataList(list), AJ_PARAM_REQUIRED, "报表编码");
         assertServiceException(() -> dashboardService.getChartDataPage(page), AJ_PARAM_REQUIRED, "报表编码");
+        // 断言：没有取数
         verify(dataSetService, never()).getDataSetDataPage(any(), any());
         verify(dataSetService, never()).getDataSetDataPageWithTotal(any(), any());
 
-        // ForShare 版本不看 reportCode：由分享记录确定报表
+        // mock 方法：分享取数返回一行
         mockData("s1", row("v", 1));
         when(dataSetService.getDataSetDataPageWithTotal(eq("s1"), any())).thenReturn(new PageResult<>(Arrays.asList(row("v", 1)), 1L));
+
+        // 调用，并断言：ForShare 版本不看 reportCode，由分享记录确定报表
         assertEquals(1, dashboardService.getChartDataListForShare(list).size());
         assertEquals(1L, dashboardService.getChartDataPageForShare(page).getTotal());
     }
@@ -1438,6 +1453,8 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 断言：可以取任意数据集，不限制参数
         assertEquals(1, listData.size());
         assertEquals(1L, pageData.getTotal());
+        assertEquals(1, pageData.getList().size());
+        assertEquals(row("v", 1), pageData.getList().get(0));
         assertEquals(Arrays.asList(false, false), declaredOnly);
         verify(dataSetService).getDataSetDataPage("any_set", list.getContextData());
 
@@ -1472,6 +1489,8 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 断言：报表登记过的数据集可以取，且只接受声明的参数（登录用户仍是后台身份，不是匿名分享）
         assertEquals(1, listData.size());
         assertEquals(1L, pageData.getTotal());
+        assertEquals(1, pageData.getList().size());
+        assertEquals(row("v", 1), pageData.getList().get(0));
         assertEquals(Arrays.asList("true,false", "true,false"), flags);
         assertFalse(AjShareSecurityUtils.isDeclaredParamsOnly()); // 结束后恢复
 

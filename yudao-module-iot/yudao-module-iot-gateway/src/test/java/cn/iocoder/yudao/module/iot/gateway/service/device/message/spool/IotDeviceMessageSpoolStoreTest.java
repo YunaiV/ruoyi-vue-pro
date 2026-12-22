@@ -88,8 +88,8 @@ public class IotDeviceMessageSpoolStoreTest {
         // 调用：重新打开
         IotDeviceMessageSpoolStore reopened = new IotDeviceMessageSpoolStore(file);
         reopened.open();
+        // 断言：从文件统计已暂存的消息
         try {
-            // 断言：从文件统计已暂存的消息
             assertEquals(2, reopened.getCount());
             assertEquals(30, reopened.getBytes());
             assertEquals("m1", reopened.selectList(1).get(0).getMessage());

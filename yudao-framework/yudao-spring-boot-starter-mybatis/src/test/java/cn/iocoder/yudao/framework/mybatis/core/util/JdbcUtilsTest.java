@@ -183,10 +183,12 @@ public class JdbcUtilsTest {
         QueryTimeoutException dataAccessException = new QueryTimeoutException("redis read timeout");
         IllegalStateException otherException = new IllegalStateException("other failed");
 
-        // 调用：非事务内，不抛出
+        // 调用，并断言：非事务内，不抛出
         assertDoesNotThrow(() -> JdbcUtils.throwIfDataAccessExceptionInTransaction(dataAccessException));
+
         // 调用：事务内，只抛出数据访问异常
         TransactionSynchronizationManager.setActualTransactionActive(true);
+        // 断言
         try {
             assertSame(dataAccessException, assertThrows(QueryTimeoutException.class,
                     () -> JdbcUtils.throwIfDataAccessExceptionInTransaction(dataAccessException)));

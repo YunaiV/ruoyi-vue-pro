@@ -11,7 +11,7 @@ import static org.mockito.Mockito.times;
 class TenantUtilsTest {
 
     @Test
-    void shouldReadTenantEnableOnlyOnce() {
+    void testIsTenantEnable_readOnlyOnce() {
         // 准备多租户开关
         try (MockedStatic<SpringUtil> springUtil = mockStatic(SpringUtil.class)) {
             springUtil.when(() -> SpringUtil.getProperty("yudao.tenant.enable", Boolean.class, true))

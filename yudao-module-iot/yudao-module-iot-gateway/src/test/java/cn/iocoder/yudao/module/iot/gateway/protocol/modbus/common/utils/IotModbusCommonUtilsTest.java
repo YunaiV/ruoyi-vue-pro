@@ -292,8 +292,7 @@ public class IotModbusCommonUtilsTest {
         assertArrayEquals(new int[]{0xFF7F, 0xFFFF}, IotModbusCommonUtils.convertToRawValues(-Float.MAX_VALUE, point));
         assertArrayEquals(new int[]{0x0000, 0x0000}, IotModbusCommonUtils.convertToRawValues(0, point));
 
-        // 调用，并断言异常
-        // 上溢（Infinity）、下溢（非零值变成 0）失败
+        // 调用，并断言异常：上溢（Infinity）、下溢（非零值变成 0）失败
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("3.5e38", point));
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues(1e-50, point));
         assertThrows(IllegalArgumentException.class, () -> IotModbusCommonUtils.convertToRawValues("1e1000000000", point));

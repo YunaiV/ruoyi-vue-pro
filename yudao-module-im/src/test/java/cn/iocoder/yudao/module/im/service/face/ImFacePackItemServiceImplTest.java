@@ -86,7 +86,8 @@ public class ImFacePackItemServiceImplTest extends BaseMockitoUnitTest {
                 .thenThrow(new ServiceException(FACE_PACK_NOT_EXISTS.getCode(), FACE_PACK_NOT_EXISTS.getMsg()));
 
         // 调用 + 断言：不落库
-        assertThrows(ServiceException.class, () -> service.createFacePackItem(reqVO));
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.createFacePackItem(reqVO));
+        assertEquals(FACE_PACK_NOT_EXISTS.getCode(), exception.getCode());
         verify(facePackItemMapper, never()).insert(any(ImFacePackItemDO.class));
     }
 

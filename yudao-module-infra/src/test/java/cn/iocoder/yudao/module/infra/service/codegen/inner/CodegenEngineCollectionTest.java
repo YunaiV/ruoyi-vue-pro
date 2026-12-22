@@ -580,7 +580,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         Map<String, String> sources = filterJavaSources(result);
         Path classesDir = compile(sources);
         String h2Sql = findFile(result, "sql/h2.sql");
-
+        // 断言：加载编译出的类，核对生成的代码
         runWithClassLoader(classesDir, classLoader -> {
             Class<?> doClass = classLoader.loadClass(findClassName(sources, "/InfraCodegenCollectionDO.java"));
             Class<?> mapperClass = classLoader.loadClass(findClassName(sources, "/InfraCodegenCollectionMapper.java"));

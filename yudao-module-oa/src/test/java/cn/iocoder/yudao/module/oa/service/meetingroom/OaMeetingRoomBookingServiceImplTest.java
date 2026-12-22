@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.oa.service.meetingroom;
 
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking.OaMeetingRoomBookingPageReqVO;
@@ -26,6 +26,7 @@ import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -44,8 +45,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({OaMeetingRoomBookingServiceImpl.class, OaMeetingRoomBookingStatusListener.class})
-public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
+@Import({OaMeetingRoomBookingServiceImpl.class, OaMeetingRoomBookingStatusListener.class, OaNoRedisDAO.class})
+public class OaMeetingRoomBookingServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ApplicationEventPublisher eventPublisher;
@@ -56,12 +57,13 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
     @Resource
     private OaMeetingRoomBookingMapper meetingRoomBookingMapper;
 
+    @MockitoSpyBean
+    private OaNoRedisDAO noRedisDAO;
+
     @MockitoBean
     private OaMeetingRoomService meetingRoomService;
     @MockitoBean
     private AdminUserApi adminUserApi;
-    @MockitoBean
-    private OaNoRedisDAO noRedisDAO;
     @MockitoBean
     private BpmProcessInstanceApi processInstanceApi;
     @MockitoBean
@@ -98,6 +100,29 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateMeetingRoomBooking() {
+        // 准备参数
+        OaMeetingRoomBookingSaveReqVO reqVO = BeanUtils.toBean(randomMeetingRoomBookingDO(), OaMeetingRoomBookingSaveReqVO.class)
+                .setId(null);
+        // mock 方法
+        when(adminUserApi.validateUser(1L)).thenReturn(
+                new AdminUserRespDTO().setId(1L).setDeptId(10L));
+
+        // 调用
+        Long id = meetingRoomBookingService.createMeetingRoomBooking(reqVO, 1L);
+        // 断言
+        OaMeetingRoomBookingDO booking = meetingRoomBookingMapper.selectById(id);
+        assertTrue(booking.getNo().matches("HY\\d{14}"), booking.getNo());
+        assertEquals(reqVO.getTitle(), booking.getTitle());
+        assertEquals(10L, booking.getDeptId());
+        assertEquals(-1, booking.getStatus());
+        assertEquals(0, booking.getUseStatus());
+        assertFalse(booking.getReminded());
+        verify(noRedisDAO).generate(OaNoRedisDAO.MEETING_ROOM_BOOKING_NO_PREFIX);
+        verifyNoMoreInteractions(noRedisDAO);
+    }
+
+    @Test
     public void testCreateMeetingRoomBooking_noDuplicate() {
         // mock 数据
         OaMeetingRoomBookingDO booking = randomMeetingRoomBookingDO().setNo("HY20260916000001");
@@ -107,7 +132,7 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(adminUserApi.validateUser(1L)).thenReturn(
                 new AdminUserRespDTO().setId(1L).setDeptId(10L));
-        when(noRedisDAO.generate(OaNoRedisDAO.MEETING_ROOM_BOOKING_NO_PREFIX)).thenReturn(booking.getNo());
+        doReturn(booking.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.MEETING_ROOM_BOOKING_NO_PREFIX);
 
         // 调用，并断言异常
         assertServiceException(() -> meetingRoomBookingService.createMeetingRoomBooking(reqVO, 1L),
@@ -499,7 +524,7 @@ public class OaMeetingRoomBookingServiceImplTest extends BaseDbUnitTest {
         when(notifyMessageSendApi.sendSingleMessageToAdmin(any()))
                 .thenThrow(new IllegalStateException("站内信发送失败")).thenReturn(10L);
 
-        // 调用
+        // 调用，并断言
         try (MockedStatic<LocalDateTime> timeMock = mockStatic(LocalDateTime.class, CALLS_REAL_METHODS)) {
             timeMock.when(LocalDateTime::now).thenReturn(remindTime);
         // 断言

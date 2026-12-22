@@ -37,7 +37,7 @@ import static org.mockito.Mockito.*;
 public class OaMeetingRoomServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaMeetingRoomService meetingRoomService;
+    private OaMeetingRoomServiceImpl meetingRoomService;
 
     @Resource
     private OaMeetingRoomMapper meetingRoomMapper;

@@ -127,8 +127,8 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         String template = "select * from t where a = N'${u}' and b = n'${u}' and c in (N'${u}') and d = N'${v}' and e = N'${p}'"
                 + " and f = N'%${u}%' and g = case when x = 1 then'${u}'end and h = colN'${u}'";
 
-        // 调用：Oracle、MySQL、PostgreSQL 都有 N'…' 字符串
         for (String url : new String[]{"jdbc:oracle:thin:@//127.0.0.1:1521/orcl", MYSQL_URL, PG_URL}) {
+            // 调用：Oracle、MySQL、PostgreSQL 都有 N'…' 字符串
             BoundSql boundSql = AjSqlTemplate.parse(template, url, values, values, null, serverNames);
             // 断言：只由服务端参数组成、值为 null 时，N 前缀一并换成 NULL；有值、普通参数、与其他文字写在一起时同原约定（N 后接 ?）；
             // then'…' 的 N 属于关键字，不是前缀，NULL 与前后的关键字之间补空格；colN 也不是前缀

@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 public class OaFileFavoriteServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaFileFavoriteService fileFavoriteService;
+    private OaFileFavoriteServiceImpl fileFavoriteService;
 
     @Resource
     private OaFileFavoriteMapper fileFavoriteMapper;

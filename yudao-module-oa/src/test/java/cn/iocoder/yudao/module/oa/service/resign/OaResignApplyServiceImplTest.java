@@ -40,7 +40,7 @@ import static org.mockito.Mockito.*;
 public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaResignApplyService resignApplyService;
+    private OaResignApplyServiceImpl resignApplyService;
 
     @Resource
     private OaResignApplyMapper resignApplyMapper;
@@ -66,11 +66,14 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
         Long id = resignApplyService.createResignApply(randomResignApplySaveReqVO());
         OaResignApplySaveReqVO reqVO = randomResignApplySaveReqVO().setId(id).setTitle("修改后的草稿");
 
-        // 调用，并断言：他人不能修改、提交
+        // 调用，并断言异常：他人不能修改、提交
         assertServiceException(() -> resignApplyService.updateResignApply(reqVO, 99L), APPLY_ACCESS_DENIED);
         assertServiceException(() -> resignApplyService.submitResignApply(new OaResignApplySubmitReqVO()
                 .setId(id), 99L), APPLY_ACCESS_DENIED);
+
+        // 调用
         resignApplyService.updateResignApply(reqVO, 10L);
+        // 断言
         assertEquals("修改后的草稿", resignApplyMapper.selectById(id).getTitle());
         assertEquals(-1, resignApplyMapper.selectById(id).getStatus());
         verifyNoInteractions(processInstanceApi);

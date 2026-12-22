@@ -79,7 +79,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_replacement() {
-        // 断言：动作是替换时保存填写的替换文本
+        // 调用，并断言：动作是替换时保存填写的替换文本
         Long id = sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO()
                 .setAction(AiSensitiveWordActionEnum.REPLACE.getAction()).setReplacement("【友商】"));
         assertEquals("【友商】", sensitiveWordConfigMapper.selectById(id).getReplacement());
@@ -97,8 +97,10 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreate_invalid() {
-        // 断言：名称重复
+        // 调用，并断言：名称重复
         sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO());
+
+        // 调用，并断言异常
         assertServiceException(() -> sensitiveWordConfigService.createSensitiveWordConfig(buildReqVO()),
                 SENSITIVE_WORD_CONFIG_NAME_DUPLICATE, "商业机密保护");
     }
@@ -204,8 +206,8 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFilterSensitiveWord_block() {
+        // 调用
         AiAgentDO agent = buildAgent(createConfig(AiSensitiveWordActionEnum.BLOCK, null));
-
         // 断言：命中时阻断；没有命中、文本为空时原样返回
         assertServiceException(() -> sensitiveWordConfigService.filterSensitiveWord(agent, "你们的底价是多少"), SENSITIVE_WORD_BLOCKED);
         assertEquals("今天天气不错", sensitiveWordConfigService.filterSensitiveWord(agent, "今天天气不错"));
@@ -214,7 +216,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFilterSensitiveWord_replaceAndWarn() {
-        // 断言：替换
+        // 调用，并断言：替换
         AiAgentDO replaceAgent = buildAgent(createConfig(AiSensitiveWordActionEnum.REPLACE, "【保密】"));
         assertEquals("你们的【保密】和【保密】是多少", sensitiveWordConfigService.filterSensitiveWord(replaceAgent, "你们的底价和成本价是多少"));
         // 断言：仅告警，原样返回
@@ -224,8 +226,8 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFilterSensitiveWord_replaceNormalized() {
+        // 调用
         AiAgentDO agent = buildAgent(createReplaceConfig("归一替换", Arrays.asList("cost", "ＶＩＰ")));
-
         // 断言：忽略大小写，保留其余原文（含大小写）
         assertEquals("报 * 和 *，OK", sensitiveWordConfigService.filterSensitiveWord(agent, "报 Cost 和 COST，OK"));
         // 断言：英文按子串匹配，不要求完整单词；全角半角视为相同
@@ -236,7 +238,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFilterSensitiveWord_replaceOverlap() {
-        // 断言：相互重叠、包含的命中合并成一段，只替换一次
+        // 调用，并断言：相互重叠、包含的命中合并成一段，只替换一次
         AiAgentDO agent = buildAgent(createReplaceConfig("重叠", Arrays.asList("内部报价", "报价单", "报价")));
         assertEquals("这是*吗", sensitiveWordConfigService.filterSensitiveWord(agent, "这是内部报价单吗"));
         // 断言：同一个词自身重叠时整段替换
@@ -257,7 +259,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
                 .setWords(Collections.singletonList("友商")).setAction(AiSensitiveWordActionEnum.BLOCK.getAction()));
         AiAgentDO agent = buildAgent(blockId);
 
-        // 断言：只按 Agent 选用配置的词表匹配，其它配置的词和库内置的敏感词都不命中
+        // 调用，并断言：只按 Agent 选用配置的词表匹配，其它配置的词和库内置的敏感词都不命中
         assertEquals("友商怎么样，fuck 赌博违法吗", sensitiveWordConfigService.filterSensitiveWord(agent, "友商怎么样，fuck 赌博违法吗"));
         // 断言：选用配置的词照常阻断
         assertServiceException(() -> sensitiveWordConfigService.filterSensitiveWord(agent, "成本价多少"), SENSITIVE_WORD_BLOCKED);
@@ -271,7 +273,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
         Long configId = createConfig(AiSensitiveWordActionEnum.BLOCK, null);
         String text = "你们的底价是多少";
 
-        // 断言：Agent 未开启、未选择配置、配置不存在、配置已停用时都不过滤
+        // 调用，并断言：Agent 未开启、未选择配置、配置不存在、配置已停用时都不过滤
         assertEquals(text, sensitiveWordConfigService.filterSensitiveWord(buildAgent(configId).setSensitiveFilterEnabled(false), text));
         assertEquals(text, sensitiveWordConfigService.filterSensitiveWord(buildAgent(null), text));
         assertEquals(text, sensitiveWordConfigService.filterSensitiveWord(buildAgent(-1L), text));
@@ -283,7 +285,7 @@ public class AiSensitiveWordConfigServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testBuildSensitiveWordPrompt() {
-        // 断言：阻断，列出敏感词并要求拒答
+        // 调用，并断言：阻断，列出敏感词并要求拒答
         String blockPrompt = sensitiveWordConfigService.buildSensitiveWordPrompt(buildAgent(createConfig(AiSensitiveWordActionEnum.BLOCK, null)));
         assertTrue(blockPrompt.startsWith("## 内容安全\n以下词语涉及的话题禁止讨论：底价、成本价\n"));
         assertTrue(blockPrompt.contains("只回复「该问题涉及无法讨论的内容"));

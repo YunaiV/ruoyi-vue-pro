@@ -15,7 +15,7 @@ public class BpmTaskCandidateUserStrategyTest extends BaseMockitoUnitTest {
     private BpmTaskCandidateUserStrategy strategy;
 
     @Test
-    public void test() {
+    public void testCalculateUsersByTask() {
         // 准备参数
         String param = "1,2";
 

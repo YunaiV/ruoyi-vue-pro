@@ -174,9 +174,15 @@ public class TongYiTextToSpeechModelTest {
 
     @Test
     public void testConstructor_rejectUnlistedModel() {
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> new TongYiTextToSpeechModel(null, API_KEY, "cosyvoice-v2"));
         assertThrows(IllegalArgumentException.class, () -> new TongYiTextToSpeechModel(null, API_KEY, "qwen-audio-3.1-tts-flash"));
         assertThrows(IllegalArgumentException.class, () -> new TongYiTextToSpeechModel(null, " ", MODEL));
+    }
+
+    @Test
+    public void testStream_unsupported() {
+        // 调用，并断言异常
         assertThrows(UnsupportedOperationException.class,
                 () -> new TongYiTextToSpeechModel(null, API_KEY, MODEL).stream(prompt("你好", "Cherry", null, null)).blockFirst());
     }

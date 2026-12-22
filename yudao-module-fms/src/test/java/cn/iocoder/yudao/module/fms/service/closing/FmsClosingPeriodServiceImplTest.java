@@ -121,7 +121,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetClosingOverview_excludeClosingVoucherFromPendingCount() {
-        // mock 数据
+        // mock 方法
         when(accountSetService.validateAccountSetReadPermission(1L, 10L)).thenReturn(
                 new FmsAccountSetDO().setId(1L).setInitialized(true));
         when(voucherService.getVoucherListByPeriod(eq(1L), any(), any())).thenReturn(Arrays.asList(

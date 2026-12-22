@@ -283,8 +283,8 @@ public class AjPdfWriterTest {
                 placed(text("pager", "第{{page}}/{{totalPages}}页", null), 800, 20)}});
         snapshot.getJSONObject("document").put("margins", JSONArray.of(40, 40, 40, 40));
 
-        // 调用：后台、公开输出都分页
         for (boolean publicOutput : new boolean[]{false, true}) {
+            // 调用：后台、公开输出都分页
             byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder, publicOutput);
             // 断言：14 / 14 / 7 行，每页重复表头，没有遗漏、重复；标题只在首页，签收栏只在末页，页码按物理页
             try (PDDocument document = Loader.loadPDF(pdf)) {
@@ -502,7 +502,7 @@ public class AjPdfWriterTest {
 
     @Test
     public void testFormatCell() {
-        // 断言：同 yudao-univer 的 formatPdfTableCell
+        // 调用，并断言：同 yudao-univer 的 formatPdfTableCell
         JSONObject text = new JSONObject();
         JSONObject number = new JSONObject().fluentPut("format", "number");
         JSONObject fixed = new JSONObject().fluentPut("format", "number").fluentPut("decimals", 1);
@@ -521,7 +521,7 @@ public class AjPdfWriterTest {
 
     @Test
     public void testPolygonPointsAndAutoFit() {
-        // 断言：正五角星 10 个顶点，第一个在正上方
+        // 调用，并断言：正五角星 10 个顶点，第一个在正上方
         List<float[]> star = AjPdfWriter.polygonPoints(null, 5, 0.5f);
         assertEquals(10, star.size());
         assertEquals(0.5f, star.get(0)[0], 0.0001);
