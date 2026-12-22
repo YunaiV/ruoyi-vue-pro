@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo;
+package cn.iocoder.yudao.module.mes.service.wm.batch.bo;
 
 import lombok.Data;
 
@@ -6,12 +6,12 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 
 /**
- * 批次生成请求 VO
+ * 批次生成请求 BO
  *
  * @author 芋道源码
  */
 @Data
-public class MesWmBatchGenerateReqVO {
+public class MesWmBatchGenerateReqBO {
 
     /**
      * 物料ID

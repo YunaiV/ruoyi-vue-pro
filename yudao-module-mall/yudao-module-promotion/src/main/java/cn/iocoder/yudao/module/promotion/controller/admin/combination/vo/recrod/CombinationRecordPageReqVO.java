@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - 拼团记录分页 Request VO")
 @Data
-public class CombinationRecordReqPageVO extends PageParam {
+public class CombinationRecordPageReqVO extends PageParam {
 
     @Schema(description = "拼团状态，参见 CombinationRecordStatusEnum 枚举", example = "1")
     @InEnum(CombinationRecordStatusEnum.class)

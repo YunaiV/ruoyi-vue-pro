@@ -6,7 +6,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePropertyUpdateRequestVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePropertyUpdateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.diy.DiyPageConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
@@ -127,7 +127,7 @@ public class DiyPageServiceImpl implements DiyPageService {
     }
 
     @Override
-    public void updateDiyPageProperty(DiyPagePropertyUpdateRequestVO updateReqVO) {
+    public void updateDiyPageProperty(DiyPagePropertyUpdateReqVO updateReqVO) {
         // 校验存在
         validateDiyPageExists(updateReqVO.getId());
         // 更新

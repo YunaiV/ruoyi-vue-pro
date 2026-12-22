@@ -31,6 +31,6 @@ public interface DiyPageConvert {
 
     DiyPagePropertyRespVO convertPropertyVo(DiyPageDO diyPage);
 
-    DiyPageDO convert(DiyPagePropertyUpdateRequestVO updateReqVO);
+    DiyPageDO convert(DiyPagePropertyUpdateReqVO updateReqVO);
 
 }

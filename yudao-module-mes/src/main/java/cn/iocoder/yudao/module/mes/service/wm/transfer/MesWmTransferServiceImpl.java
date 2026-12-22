@@ -17,7 +17,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransferStatusEnum;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -192,7 +192,7 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
             List<MesWmTransferDetailDO> details = detailMap.getOrDefault(line.getId(), Collections.emptyList());
             for (MesWmTransferDetailDO detail : details) {
                 // 2.1 先执行出库：调拨移出（从源仓库扣减库存），出库数量基于当前明细的数量
-                Long outTransactionId = wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+                Long outTransactionId = wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                         .setType(MesWmTransactionTypeEnum.MOVE_OUT.getType()).setItemId(line.getItemId())
                         .setQuantity(detail.getQuantity().negate()) // 库存减少（按 detail 的数量出）
                         .setBatchId(line.getBatchId())
@@ -200,7 +200,7 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
                         .setBizType(MesBizTypeConstants.WM_TRANSFER_OUT).setBizId(transfer.getId())
                         .setBizCode(transfer.getCode()).setBizLineId(line.getId()));
                 // 2.2 再执行入库：调拨移入（向目标仓库增加库存），入库数量等于相同明细的数量
-                wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+                wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                         .setType(MesWmTransactionTypeEnum.MOVE_IN.getType()).setItemId(line.getItemId()) // 物料信息来自 line
                         .setQuantity(detail.getQuantity()) // 库存增加（按 detail 的数量入）
                         .setBatchId(line.getBatchId()) // 批次信息来自 line

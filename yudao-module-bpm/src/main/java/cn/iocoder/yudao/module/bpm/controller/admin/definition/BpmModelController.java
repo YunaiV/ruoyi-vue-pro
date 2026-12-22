@@ -124,7 +124,7 @@ public class BpmModelController {
     @Operation(summary = "导出流程模型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:model:export')")
-    public CommonResult<BpmModelSaveReqVO> exportModel(@RequestParam("id") String id) {
+    public CommonResult<BpmModelExportRespVO> exportModel(@RequestParam("id") String id) {
         return success(modelService.exportModel(id));
     }
 

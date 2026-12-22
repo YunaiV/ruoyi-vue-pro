@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
+import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelExportRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
@@ -156,9 +157,9 @@ public class BpmModelServiceImpl implements BpmModelService {
     }
 
     @Override
-    public BpmModelSaveReqVO exportModel(String id) {
+    public BpmModelExportRespVO exportModel(String id) {
         Model model = validateModelExists(id);
-        BpmModelSaveReqVO result = BpmModelConvert.INSTANCE.convertToSaveReqVO(model);
+        BpmModelExportRespVO result = BpmModelConvert.INSTANCE.convertToExportRespVO(model);
         if (Objects.equals(result.getType(), BpmModelTypeEnum.BPMN.getType())) {
             byte[] bpmnBytes = getModelBpmnXML(id);
             result.setBpmnXml(ArrayUtil.isEmpty(bpmnBytes) ? null : StrUtil.utf8Str(bpmnBytes));

@@ -22,7 +22,7 @@ import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.md.workstation.MesMdWorkstationService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
@@ -210,7 +210,7 @@ public class MesWmReturnIssueServiceImpl implements MesWmReturnIssueService {
         List<MesWmReturnIssueDetailDO> details = issueDetailService.getReturnIssueDetailListByIssueId(issue.getId());
         for (MesWmReturnIssueDetailDO detail : details) {
             // 2.1 先从虚拟线边库出库（库存减少）
-            Long outTransactionId = wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+            Long outTransactionId = wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                     .setType(MesWmTransactionTypeEnum.OUT.getType()).setItemId(detail.getItemId())
                     .setQuantity(detail.getQuantity().negate()) // 库存减少
                     .setBatchId(detail.getBatchId()).setBatchCode(detail.getBatchCode())
@@ -219,7 +219,7 @@ public class MesWmReturnIssueServiceImpl implements MesWmReturnIssueService {
                     .setBizType(MesBizTypeConstants.WM_RETURN_ISSUE).setBizId(issue.getId())
                     .setBizCode(issue.getCode()).setBizLineId(detail.getLineId()));
             // 2.2 再入实际仓库（库存增加）
-            wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+            wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                     .setType(MesWmTransactionTypeEnum.IN.getType()).setItemId(detail.getItemId())
                     .setQuantity(detail.getQuantity()) // 库存增加（退料回仓）
                     .setBatchId(detail.getBatchId()).setBatchCode(detail.getBatchCode())

@@ -97,7 +97,7 @@ public class DiyTemplateController {
     @PutMapping("/update-property")
     @Operation(summary = "更新装修模板属性")
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:update')")
-    public CommonResult<Boolean> updateDiyTemplateProperty(@Valid @RequestBody DiyTemplatePropertyUpdateRequestVO updateReqVO) {
+    public CommonResult<Boolean> updateDiyTemplateProperty(@Valid @RequestBody DiyTemplatePropertyUpdateReqVO updateReqVO) {
         diyTemplateService.updateDiyTemplateProperty(updateReqVO);
         return success(true);
     }

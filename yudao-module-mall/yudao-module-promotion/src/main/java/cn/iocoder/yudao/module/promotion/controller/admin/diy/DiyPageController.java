@@ -91,7 +91,7 @@ public class DiyPageController {
     @PutMapping("/update-property")
     @Operation(summary = "更新装修页面属性")
     @PreAuthorize("@ss.hasPermission('promotion:diy-page:update')")
-    public CommonResult<Boolean> updateDiyPageProperty(@Valid @RequestBody DiyPagePropertyUpdateRequestVO updateReqVO) {
+    public CommonResult<Boolean> updateDiyPageProperty(@Valid @RequestBody DiyPagePropertyUpdateReqVO updateReqVO) {
         diyPageService.updateDiyPageProperty(updateReqVO);
         return success(true);
     }

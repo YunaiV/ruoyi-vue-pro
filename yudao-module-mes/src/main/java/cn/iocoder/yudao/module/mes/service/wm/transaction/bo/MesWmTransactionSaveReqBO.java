@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.mes.service.wm.transaction.dto;
+package cn.iocoder.yudao.module.mes.service.wm.transaction.bo;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -8,11 +8,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * MES 库存事务 创建 Request DTO
+ * MES 库存事务 创建 Request BO
  */
 @Data
 @Accessors(chain = true)
-public class MesWmTransactionSaveReqDTO {
+public class MesWmTransactionSaveReqBO {
 
     // ===== 事务核心 =====
 

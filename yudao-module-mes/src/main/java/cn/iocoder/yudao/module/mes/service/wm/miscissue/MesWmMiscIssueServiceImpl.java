@@ -14,7 +14,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmMiscIssueStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.MesBizTypeConstants;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -132,7 +132,7 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
      */
     private void createTransactionList(MesWmMiscIssueDO issue) {
         List<MesWmMiscIssueLineDO> lines = miscIssueLineService.getMiscIssueLineListByIssueId(issue.getId());
-        wmTransactionService.createTransactionList(convertList(lines, line -> new MesWmTransactionSaveReqDTO()
+        wmTransactionService.createTransactionList(convertList(lines, line -> new MesWmTransactionSaveReqBO()
                 .setType(MesWmTransactionTypeEnum.OUT.getType()).setItemId(line.getItemId())
                 .setQuantity(line.getQuantity().negate()) // 出库数量为负数
                 .setBatchId(line.getBatchId()).setBatchCode(line.getBatchCode())

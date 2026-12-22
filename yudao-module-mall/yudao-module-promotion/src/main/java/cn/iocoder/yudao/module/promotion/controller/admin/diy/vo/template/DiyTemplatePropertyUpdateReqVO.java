@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
 @Schema(description = "管理后台 - 装修模板属性更新 Request VO")
 @Data
 @ToString(callSuper = true)
-public class DiyTemplatePropertyUpdateRequestVO {
+public class DiyTemplatePropertyUpdateReqVO {
 
     @Schema(description = "装修模板编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31209")
     @NotNull(message = "装修模板编号不能为空")

@@ -4,8 +4,8 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.wms.controller.admin.inventory.vo.WmsInventoryListReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.inventory.vo.WmsInventoryPageReqVO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.inventory.WmsInventoryDO;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryChangeReqDTO;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryCheckReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryCheckReqBO;
 
 import java.util.List;
 
@@ -51,15 +51,15 @@ public interface WmsInventoryService {
     /**
      * 盘点库存
      *
-     * @param reqDTO 盘点库存请求
+     * @param reqBO 盘点库存请求
      */
-    void checkInventory(WmsInventoryCheckReqDTO reqDTO);
+    void checkInventory(WmsInventoryCheckReqBO reqBO);
 
     /**
      * 变更库存
      *
-     * @param reqDTO 库存变更请求
+     * @param reqBO 库存变更请求
      */
-    void changeInventory(WmsInventoryChangeReqDTO reqDTO);
+    void changeInventory(WmsInventoryChangeReqBO reqBO);
 
 }

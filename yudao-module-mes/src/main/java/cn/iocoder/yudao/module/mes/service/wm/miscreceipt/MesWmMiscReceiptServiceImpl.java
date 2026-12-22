@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmMiscReceiptStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.MesBizTypeConstants;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
@@ -128,7 +128,7 @@ public class MesWmMiscReceiptServiceImpl implements MesWmMiscReceiptService {
      */
     private void createTransactionList(MesWmMiscReceiptDO receipt) {
         List<MesWmMiscReceiptLineDO> lines = miscReceiptLineService.getMiscReceiptLineListByReceiptId(receipt.getId());
-        wmTransactionService.createTransactionList(convertList(lines, line -> new MesWmTransactionSaveReqDTO()
+        wmTransactionService.createTransactionList(convertList(lines, line -> new MesWmTransactionSaveReqBO()
                 .setType(MesWmTransactionTypeEnum.IN.getType()).setItemId(line.getItemId())
                 .setQuantity(line.getQuantity()) // 入库数量为正数
                 .setWarehouseId(line.getWarehouseId()).setLocationId(line.getLocationId()).setAreaId(line.getAreaId())

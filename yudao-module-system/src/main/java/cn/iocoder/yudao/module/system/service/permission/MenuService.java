@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.system.service.permission;
 
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuListReqVO;
-import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveVO;
+import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
 
 import java.util.Collection;
@@ -20,14 +20,14 @@ public interface MenuService {
      * @param createReqVO 菜单信息
      * @return 菜单编号
      */
-    Long createMenu(MenuSaveVO createReqVO);
+    Long createMenu(MenuSaveReqVO createReqVO);
 
     /**
      * 更新菜单
      *
      * @param updateReqVO 菜单信息
      */
-    void updateMenu(MenuSaveVO updateReqVO);
+    void updateMenu(MenuSaveReqVO updateReqVO);
 
     /**
      * 删除菜单

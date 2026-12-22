@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.bpm.controller.admin.base.dept.DeptSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelExportRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
@@ -112,14 +113,14 @@ public interface BpmModelConvert {
         model.setMetaInfo(JsonUtils.toJsonString(BeanUtils.toBean(reqVO, BpmModelMetaInfoVO.class)));
     }
 
-    default BpmModelSaveReqVO convertToSaveReqVO(Model model) {
+    default BpmModelExportRespVO convertToExportRespVO(Model model) {
         BpmModelMetaInfoVO metaInfo = parseMetaInfo(model);
-        BpmModelSaveReqVO reqVO = new BpmModelSaveReqVO().setKey(model.getKey()).setName(model.getName())
+        BpmModelExportRespVO respVO = new BpmModelExportRespVO().setKey(model.getKey()).setName(model.getName())
                 .setCategory(model.getCategory());
         if (metaInfo != null) {
-            BeanUtils.copyProperties(metaInfo, reqVO);
+            BeanUtils.copyProperties(metaInfo, respVO);
         }
-        return reqVO;
+        return respVO;
     }
 
     default BpmModelMetaInfoVO parseMetaInfo(Model model) {

@@ -398,7 +398,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         when(mailMessageClient.parseAddresses(anyList())).thenAnswer(invocation -> new OaMailMessageClientImpl().parseAddresses(invocation.getArgument(0)));
 
         // 调用
-        OaMailMessageSaveReqVO result = mailMessageService.getMailMessageCompose(index.getId(), "replyAll", 1L);
+        OaMailMessageComposeRespVO result = mailMessageService.getMailMessageCompose(index.getId(), "replyAll", 1L);
         // 断言
         assertEquals(expectedSubject, result.getSubject());
         assertEquals(Arrays.asList("reply@example.com", "other@example.com"), result.getRecipients());
@@ -431,7 +431,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
                 invocation -> new OaMailMessageClientImpl().sanitizeHtml(invocation.getArgument(0)));
 
         // 调用
-        OaMailMessageSaveReqVO result = mailMessageService.getMailMessageCompose(index.getId(), "draft", 1L);
+        OaMailMessageComposeRespVO result = mailMessageService.getMailMessageCompose(index.getId(), "draft", 1L);
         // 断言：编辑草稿不把折叠结构降级成普通文本
         assertTrue(result.getContent().contains("<details>"));
         assertTrue(result.getContent().contains("<summary>详细说明</summary>"));
@@ -441,6 +441,44 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         assertTrue(result.getContent().contains("href=\"https://example.com/article\""));
         assertFalse(result.getContent().contains("onerror"));
         assertFalse(result.getContent().contains("javascript:"));
+    }
+
+    @Test
+    public void testGetMailMessageCompose_forwardKeepAttachments() throws Exception {
+        // mock 数据
+        OaMailFolderDO localFolder = randomMailFolderDO();
+        mailFolderMapper.insert(localFolder);
+        OaMailMessageDO index = randomMailMessageDO(localFolder.getId(), 1L);
+        mailMessageMapper.insert(index);
+        OaMailAccountDO account = new OaMailAccountDO().setId(1L).setMail("self@example.com");
+        Store store = mock(Store.class);
+        Folder folder = mock(Folder.class);
+        OaMailMessageDO detail = new OaMailMessageDO().setAccountId(1L).setFolderId(localFolder.getId())
+                .setSender("sender@example.com").setSubject("合同").setContent("<p>正文</p>")
+                .setAttachments(Collections.singletonList(new OaMailMessageDO.Attachment()
+                        .setPart("1.2").setName("合同.pdf").setSize(1024)));
+        // mock 方法
+        when(mailAccountService.validateMailAccount(1L, 1L)).thenReturn(account);
+        when(mailAccountService.lockMailAccount(1L, 1L)).thenReturn(account);
+        when(mailMessageClient.openStore(account)).thenReturn(store);
+        when(store.getFolder("INBOX")).thenReturn(folder);
+        when(mailMessageClient.getDetail(eq(folder), any())).thenReturn(detail);
+        when(mailMessageClient.sanitizeHtml(anyString())).thenAnswer(
+                invocation -> new OaMailMessageClientImpl().sanitizeHtml(invocation.getArgument(0)));
+
+        // 调用
+        OaMailMessageComposeRespVO result = mailMessageService.getMailMessageCompose(index.getId(), "forward", 1L);
+        // 断言：转发回显原附件，并默认保留全部附件路径
+        assertEquals(index.getId(), result.getSourceId());
+        assertNull(result.getDraftId());
+        assertEquals("forward", result.getMode());
+        assertEquals("Fwd: 合同", result.getSubject());
+        assertEquals(Collections.emptyList(), result.getRecipients());
+        assertEquals(Collections.singletonList("1.2"), result.getAttachmentParts());
+        assertEquals(1, result.getAttachments().size());
+        assertEquals("1.2", result.getAttachments().get(0).getPart());
+        assertEquals("合同.pdf", result.getAttachments().get(0).getName());
+        assertEquals(1024, result.getAttachments().get(0).getSize());
     }
 
     @Test

@@ -23,7 +23,7 @@ import cn.iocoder.yudao.module.mes.service.pro.route.MesProRouteProductBomServic
 import cn.iocoder.yudao.module.mes.service.pro.route.MesProRouteService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
@@ -461,12 +461,12 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         assertEquals(MesWmItemConsumeStatusEnum.FINISHED.getStatus(), updated.getStatus());
 
         // 断言：创建了 2 次库存事务
-        ArgumentCaptor<MesWmTransactionSaveReqDTO> txCaptor = ArgumentCaptor.forClass(MesWmTransactionSaveReqDTO.class);
+        ArgumentCaptor<MesWmTransactionSaveReqBO> txCaptor = ArgumentCaptor.forClass(MesWmTransactionSaveReqBO.class);
         verify(wmTransactionService, times(2)).createTransaction(txCaptor.capture());
-        List<MesWmTransactionSaveReqDTO> txList = txCaptor.getAllValues();
+        List<MesWmTransactionSaveReqBO> txList = txCaptor.getAllValues();
 
         // 断言：第 1 条事务
-        MesWmTransactionSaveReqDTO tx1 = txList.get(0);
+        MesWmTransactionSaveReqBO tx1 = txList.get(0);
         assertEquals(MesWmTransactionTypeEnum.OUT.getType(), tx1.getType());
         assertEquals(detail1.getItemId(), tx1.getItemId());
         assertEquals(0, new BigDecimal("-20").compareTo(tx1.getQuantity()));
@@ -479,7 +479,7 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         assertEquals(lineId1, tx1.getBizLineId());
 
         // 断言：第 2 条事务（无批次）
-        MesWmTransactionSaveReqDTO tx2 = txList.get(1);
+        MesWmTransactionSaveReqBO tx2 = txList.get(1);
         assertEquals(detail2.getItemId(), tx2.getItemId());
         assertEquals(0, new BigDecimal("-12").compareTo(tx2.getQuantity()));
         assertNull(tx2.getBatchId());

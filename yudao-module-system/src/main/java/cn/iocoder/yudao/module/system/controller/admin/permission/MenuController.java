@@ -5,7 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuListReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuRespVO;
-import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveVO;
+import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSimpleRespVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
 import cn.iocoder.yudao.module.system.service.permission.MenuService;
@@ -35,7 +35,7 @@ public class MenuController {
     @PostMapping("/create")
     @Operation(summary = "新增菜单")
     @PreAuthorize("@ss.hasPermission('system:menu:create')")
-    public CommonResult<Long> createMenu(@Valid @RequestBody MenuSaveVO createReqVO) {
+    public CommonResult<Long> createMenu(@Valid @RequestBody MenuSaveReqVO createReqVO) {
         Long menuId = menuService.createMenu(createReqVO);
         return success(menuId);
     }
@@ -43,7 +43,7 @@ public class MenuController {
     @PutMapping("/update")
     @Operation(summary = "更新菜单")
     @PreAuthorize("@ss.hasPermission('system:menu:update')")
-    public CommonResult<Boolean> updateMenu(@Valid @RequestBody MenuSaveVO updateReqVO) {
+    public CommonResult<Boolean> updateMenu(@Valid @RequestBody MenuSaveReqVO updateReqVO) {
         menuService.updateMenu(updateReqVO);
         return success(true);
     }

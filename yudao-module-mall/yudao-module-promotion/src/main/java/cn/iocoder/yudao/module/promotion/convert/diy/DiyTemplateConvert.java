@@ -33,6 +33,6 @@ public interface DiyTemplateConvert {
 
     AppDiyTemplatePropertyRespVO convertPropertyVo2(DiyTemplateDO diyTemplate, String home, String user);
 
-    DiyTemplateDO convert(DiyTemplatePropertyUpdateRequestVO updateReqVO);
+    DiyTemplateDO convert(DiyTemplatePropertyUpdateReqVO updateReqVO);
 
 }

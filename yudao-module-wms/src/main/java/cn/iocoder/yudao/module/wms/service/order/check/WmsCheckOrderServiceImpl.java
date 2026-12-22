@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.wms.dal.mysql.order.check.WmsCheckOrderMapper;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryCheckReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryCheckReqBO;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -114,7 +114,7 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
         }
 
         // 3. 盘点库存
-        inventoryService.checkInventory(buildCheckInventoryReqDTO(order, details));
+        inventoryService.checkInventory(buildCheckInventoryReqBO(order, details));
     }
 
     @Override
@@ -252,12 +252,12 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param details 盘库单明细列表
      * @return 库存盘点请求
      */
-    private WmsInventoryCheckReqDTO buildCheckInventoryReqDTO(WmsCheckOrderDO order,
-                                                             List<WmsCheckOrderDetailDO> details) {
-        return new WmsInventoryCheckReqDTO()
+    private WmsInventoryCheckReqBO buildCheckInventoryReqBO(WmsCheckOrderDO order,
+                                                            List<WmsCheckOrderDetailDO> details) {
+        return new WmsInventoryCheckReqBO()
                 .setOrderId(order.getId()).setOrderNo(order.getNo())
                 .setOrderType(WmsOrderTypeEnum.CHECK.getType())
-                .setItems(BeanUtils.toBean(details, WmsInventoryCheckReqDTO.Item.class));
+                .setItems(BeanUtils.toBean(details, WmsInventoryCheckReqBO.Item.class));
     }
 
 }

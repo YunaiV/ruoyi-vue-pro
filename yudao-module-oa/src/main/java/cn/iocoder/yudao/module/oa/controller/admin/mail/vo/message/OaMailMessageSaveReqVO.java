@@ -5,7 +5,6 @@ import jakarta.validation.constraints.*;
 import lombok.Data;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.web.multipart.MultipartFile;
-import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
 import java.util.List;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailComposeModeEnum;
@@ -45,9 +44,6 @@ public class OaMailMessageSaveReqVO {
 
     @Schema(description = "保留的原邮件附件路径；空列表表示移除全部原附件")
     private List<String> attachmentParts;
-
-    @Schema(description = "原邮件附件，仅用于写信回显", accessMode = Schema.AccessMode.READ_ONLY)
-    private List<OaMailMessageDO.Attachment> attachments;
 
     @JsonIgnore
     @Schema(hidden = true)

@@ -1,9 +1,12 @@
 package cn.iocoder.yudao.module.bpm.service.definition;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelExportRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
@@ -24,8 +27,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.MODEL_KEY_EXISTS;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.MODEL_KEY_VALID;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.MODEL_NOT_EXISTS;
@@ -74,7 +79,7 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
         when(repositoryService.getModelEditorSource(eq(MODEL_ID))).thenReturn(StrUtil.utf8Bytes(bpmnXml));
 
         // 调用
-        BpmModelSaveReqVO result = modelService.exportModel(MODEL_ID);
+        BpmModelExportRespVO result = modelService.exportModel(MODEL_ID);
 
         // 断言
         assertEquals(model.getKey(), result.getKey());
@@ -98,7 +103,7 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(JsonUtils.toJsonByte(simpleModel));
 
         // 调用
-        BpmModelSaveReqVO result = modelService.exportModel(MODEL_ID);
+        BpmModelExportRespVO result = modelService.exportModel(MODEL_ID);
 
         // 断言
         assertEquals(BpmModelTypeEnum.SIMPLE.getType(), result.getType());
@@ -106,6 +111,38 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(simpleModel.getId(), result.getSimpleModel().getId());
         assertEquals(simpleModel.getType(), result.getSimpleModel().getType());
         assertNull(result.getBpmnXml());
+    }
+
+    @Test
+    public void testExportModel_metaInfoRoundTrip() {
+        // 准备参数
+        BpmModelMetaInfoVO metaInfo = randomPojo(BpmModelMetaInfoVO.class, o -> {
+            o.setType(BpmModelTypeEnum.BPMN.getType());
+            // KeyValue 是泛型类，随机生成的值不能按 JSON 还原，固定为字符串
+            Stream.of(o.getProcessBeforeTriggerSetting(), o.getProcessAfterTriggerSetting(),
+                    o.getTaskBeforeTriggerSetting(), o.getTaskAfterTriggerSetting())
+                    .forEach(setting -> setting.setResponse(Collections.singletonList(new KeyValue<>("reason", "data.reason"))));
+        });
+        Model model = mock(Model.class);
+        when(model.getKey()).thenReturn("test_process");
+        when(model.getName()).thenReturn("测试流程");
+        when(model.getCategory()).thenReturn("OA");
+        when(model.getMetaInfo()).thenReturn(JsonUtils.toJsonString(metaInfo));
+        // mock 方法（repositoryService）
+        mockGetModel(model);
+        when(repositoryService.getModelEditorSource(eq(MODEL_ID))).thenReturn(StrUtil.utf8Bytes("<definitions />"));
+
+        // 调用
+        BpmModelExportRespVO result = modelService.exportModel(MODEL_ID);
+        // 断言：导出结果保留全部元信息
+        String json = JsonUtils.toJsonString(result);
+        assertEquals(metaInfo, JsonUtils.parseObject(json, BpmModelMetaInfoVO.class));
+        // 断言：导出文件按导入入参解析后，保存的元信息与原模型一致
+        BpmModelSaveReqVO importReqVO = JsonUtils.parseObject(json, BpmModelSaveReqVO.class);
+        assertNotNull(importReqVO);
+        assertEquals("test_process", importReqVO.getKey());
+        assertEquals("<definitions />", importReqVO.getBpmnXml());
+        assertEquals(metaInfo, BeanUtils.toBean(importReqVO, BpmModelMetaInfoVO.class));
     }
 
     @Test

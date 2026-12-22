@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.wms.dal.mysql.order.receipt.WmsReceiptOrderMapper
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryChangeReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
 import cn.iocoder.yudao.module.wms.service.md.merchant.WmsMerchantService;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
 import jakarta.annotation.Resource;
@@ -266,11 +266,11 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
      * @param details 入库单明细列表
      */
     private void createInventory(WmsReceiptOrderDO order, List<WmsReceiptOrderDetailDO> details) {
-        List<WmsInventoryChangeReqDTO.Item> items = convertList(details,
-                detail -> BeanUtils.toBean(detail, WmsInventoryChangeReqDTO.Item.class)
+        List<WmsInventoryChangeReqBO.Item> items = convertList(details,
+                detail -> BeanUtils.toBean(detail, WmsInventoryChangeReqBO.Item.class)
                         .setTotalPrice(getDetailTotalPrice(detail.getQuantity(), detail.getPrice(),
                                 detail.getTotalPrice())));
-        inventoryService.changeInventory(new WmsInventoryChangeReqDTO()
+        inventoryService.changeInventory(new WmsInventoryChangeReqBO()
                 .setOrderId(order.getId()).setOrderNo(order.getNo())
                 .setOrderType(WmsOrderTypeEnum.RECEIPT.getType()).setItems(items));
     }

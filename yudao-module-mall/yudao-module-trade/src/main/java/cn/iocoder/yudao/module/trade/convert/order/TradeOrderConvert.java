@@ -255,7 +255,7 @@ public interface TradeOrderConvert {
 
     AppTradeOrderSettlementRespVO convert0(TradePriceCalculateRespBO calculate, MemberAddressRespDTO address);
 
-    List<AppOrderExpressTrackRespDTO> convertList02(List<ExpressTrackRespDTO> list);
+    List<AppOrderExpressTrackRespVO> convertList02(List<ExpressTrackRespDTO> list);
 
     TradeOrderDO convert(TradeOrderUpdateAddressReqVO reqVO);
 

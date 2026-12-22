@@ -6,13 +6,13 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 快递查询的轨迹 Resp DTO
+ * 快递查询的轨迹 Resp VO
  *
  * @author jason
  */
 @Schema(description = "用户 App - 快递查询的轨迹 Response VO")
 @Data
-public class AppOrderExpressTrackRespDTO {
+public class AppOrderExpressTrackRespVO {
 
     @Schema(description = "发生时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime time;

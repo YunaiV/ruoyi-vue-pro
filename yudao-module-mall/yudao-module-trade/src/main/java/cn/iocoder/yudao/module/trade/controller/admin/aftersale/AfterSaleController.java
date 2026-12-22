@@ -57,7 +57,7 @@ public class AfterSaleController {
     @GetMapping("/page")
     @Operation(summary = "查询售后订单分页")
     @PreAuthorize("@ss.hasPermission('trade:after-sale:query')")
-    public CommonResult<PageResult<AfterSaleRespPageItemVO>> getAfterSalePage(@Valid AfterSalePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AfterSalePageItemRespVO>> getAfterSalePage(@Valid AfterSalePageReqVO pageReqVO) {
         // 查询售后
         PageResult<AfterSaleDO> pageResult = afterSaleService.getAfterSalePage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {

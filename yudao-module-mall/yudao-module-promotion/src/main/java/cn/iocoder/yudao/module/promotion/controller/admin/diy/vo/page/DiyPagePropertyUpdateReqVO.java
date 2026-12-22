@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
 @Schema(description = "管理后台 - 装修页面属性更新 Request VO")
 @Data
 @ToString(callSuper = true)
-public class DiyPagePropertyUpdateRequestVO {
+public class DiyPagePropertyUpdateReqVO {
 
     @Schema(description = "装修页面编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31209")
     @NotNull(message = "装修页面编号不能为空")

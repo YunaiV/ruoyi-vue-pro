@@ -15,7 +15,7 @@ import cn.iocoder.yudao.module.wms.dal.mysql.order.movement.WmsMovementOrderMapp
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryChangeReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -257,18 +257,18 @@ public class WmsMovementOrderServiceImpl implements WmsMovementOrderService {
      * @param details 移库单明细列表
      */
     private void changeInventory(WmsMovementOrderDO order, List<WmsMovementOrderDetailDO> details) {
-        List<WmsInventoryChangeReqDTO.Item> items = new ArrayList<>(details.size() * 2);
+        List<WmsInventoryChangeReqBO.Item> items = new ArrayList<>(details.size() * 2);
         for (WmsMovementOrderDetailDO detail : details) {
             BigDecimal detailTotalPrice = getDetailTotalPrice(detail.getQuantity(), detail.getPrice(),
                     detail.getTotalPrice());
-            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqDTO.Item.class)
+            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqBO.Item.class)
                     .setWarehouseId(detail.getSourceWarehouseId()).setQuantity(detail.getQuantity().negate())
                     .setTotalPrice(negate(detailTotalPrice)));
-            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqDTO.Item.class)
+            items.add(BeanUtils.toBean(detail, WmsInventoryChangeReqBO.Item.class)
                     .setWarehouseId(detail.getTargetWarehouseId()).setQuantity(detail.getQuantity())
                     .setTotalPrice(detailTotalPrice));
         }
-        inventoryService.changeInventory(new WmsInventoryChangeReqDTO()
+        inventoryService.changeInventory(new WmsInventoryChangeReqBO()
                 .setOrderId(order.getId()).setOrderNo(order.getNo())
                 .setOrderType(WmsOrderTypeEnum.MOVEMENT.getType()).setItems(items));
     }

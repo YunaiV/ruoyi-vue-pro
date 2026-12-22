@@ -78,16 +78,16 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public OaMailMessageSaveReqVO getMailMessageCompose(Long id, String mode, Long userId) {
+    public OaMailMessageComposeRespVO getMailMessageCompose(Long id, String mode, Long userId) {
         // 1. 校验模式与归属并读取原邮件
         OaMailMessageDO source = getMailMessage(id, userId);
         // 编辑器处于主页面中，引用内容额外移除邮件 CSS，避免样式泄漏和外链资源请求。
         String editableContent = getEditableContent(source.getContent());
         OaMailAccountDO account = mailAccountService.validateMailAccount(source.getAccountId(), userId);
-        OaMailMessageSaveReqVO result = new OaMailMessageSaveReqVO().setAccountId(source.getAccountId())
+        OaMailMessageComposeRespVO result = new OaMailMessageComposeRespVO().setAccountId(source.getAccountId())
                 .setMode(OaMailComposeModeEnum.DRAFT.getValue().equals(mode) ? OaMailComposeModeEnum.NEW.getValue() : mode);
         if (StrUtil.equalsAny(mode, OaMailComposeModeEnum.DRAFT.getValue(), OaMailComposeModeEnum.FORWARD.getValue())) {
-            result.setAttachments(source.getAttachments()).setAttachmentParts(
+            result.setAttachments(BeanUtils.toBean(source.getAttachments(), OaMailMessageRespVO.Attachment.class)).setAttachmentParts(
                     convertList(source.getAttachments(), OaMailMessageDO.Attachment::getPart));
         }
         if (OaMailComposeModeEnum.DRAFT.getValue().equals(mode)) {

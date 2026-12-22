@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.wms.dal.mysql.order.movement.WmsMovementOrderMapp
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryChangeReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
 import cn.iocoder.yudao.module.wms.service.md.item.WmsItemSkuService;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
 import jakarta.annotation.Resource;
@@ -127,21 +127,21 @@ public class WmsMovementOrderServiceImplTest extends BaseDbUnitTest {
         assertNotNull(dbOrder);
         assertEquals(WmsOrderStatusEnum.FINISHED.getStatus(), dbOrder.getStatus());
         // 断言：库存变更
-        ArgumentCaptor<WmsInventoryChangeReqDTO> captor = ArgumentCaptor.forClass(WmsInventoryChangeReqDTO.class);
+        ArgumentCaptor<WmsInventoryChangeReqBO> captor = ArgumentCaptor.forClass(WmsInventoryChangeReqBO.class);
         verify(inventoryService).changeInventory(captor.capture());
-        WmsInventoryChangeReqDTO inventoryReqDTO = captor.getValue();
-        assertEquals(order.getId(), inventoryReqDTO.getOrderId());
-        assertEquals(order.getNo(), inventoryReqDTO.getOrderNo());
-        assertEquals(WmsOrderTypeEnum.MOVEMENT.getType(), inventoryReqDTO.getOrderType());
-        assertEquals(2, inventoryReqDTO.getItems().size());
-        assertEquals(skuId, inventoryReqDTO.getItems().get(0).getSkuId());
-        assertEquals(sourceWarehouseId, inventoryReqDTO.getItems().get(0).getWarehouseId());
-        assertEquals(0, new BigDecimal("-2.00").compareTo(inventoryReqDTO.getItems().get(0).getQuantity()));
-        assertEquals(0, new BigDecimal("-40.00").compareTo(inventoryReqDTO.getItems().get(0).getTotalPrice()));
-        assertEquals(skuId, inventoryReqDTO.getItems().get(1).getSkuId());
-        assertEquals(targetWarehouseId, inventoryReqDTO.getItems().get(1).getWarehouseId());
-        assertEquals(0, new BigDecimal("2.00").compareTo(inventoryReqDTO.getItems().get(1).getQuantity()));
-        assertEquals(0, new BigDecimal("40.00").compareTo(inventoryReqDTO.getItems().get(1).getTotalPrice()));
+        WmsInventoryChangeReqBO inventoryReqBO = captor.getValue();
+        assertEquals(order.getId(), inventoryReqBO.getOrderId());
+        assertEquals(order.getNo(), inventoryReqBO.getOrderNo());
+        assertEquals(WmsOrderTypeEnum.MOVEMENT.getType(), inventoryReqBO.getOrderType());
+        assertEquals(2, inventoryReqBO.getItems().size());
+        assertEquals(skuId, inventoryReqBO.getItems().get(0).getSkuId());
+        assertEquals(sourceWarehouseId, inventoryReqBO.getItems().get(0).getWarehouseId());
+        assertEquals(0, new BigDecimal("-2.00").compareTo(inventoryReqBO.getItems().get(0).getQuantity()));
+        assertEquals(0, new BigDecimal("-40.00").compareTo(inventoryReqBO.getItems().get(0).getTotalPrice()));
+        assertEquals(skuId, inventoryReqBO.getItems().get(1).getSkuId());
+        assertEquals(targetWarehouseId, inventoryReqBO.getItems().get(1).getWarehouseId());
+        assertEquals(0, new BigDecimal("2.00").compareTo(inventoryReqBO.getItems().get(1).getQuantity()));
+        assertEquals(0, new BigDecimal("40.00").compareTo(inventoryReqBO.getItems().get(1).getTotalPrice()));
     }
 
     @Test
@@ -313,9 +313,9 @@ public class WmsMovementOrderServiceImplTest extends BaseDbUnitTest {
         // 调用
         movementOrderService.completeMovementOrder(order.getId());
         // 断言：来源仓库扣减、目标仓库增加，数量和金额大小相同、方向相反，金额按单价 × 数量计算
-        ArgumentCaptor<WmsInventoryChangeReqDTO> captor = ArgumentCaptor.forClass(WmsInventoryChangeReqDTO.class);
+        ArgumentCaptor<WmsInventoryChangeReqBO> captor = ArgumentCaptor.forClass(WmsInventoryChangeReqBO.class);
         verify(inventoryService).changeInventory(captor.capture());
-        List<WmsInventoryChangeReqDTO.Item> items = captor.getValue().getItems();
+        List<WmsInventoryChangeReqBO.Item> items = captor.getValue().getItems();
         assertEquals(2, items.size());
         assertEquals(100L, items.get(0).getWarehouseId());
         assertEquals(0, new BigDecimal("-2.00").compareTo(items.get(0).getQuantity()));
