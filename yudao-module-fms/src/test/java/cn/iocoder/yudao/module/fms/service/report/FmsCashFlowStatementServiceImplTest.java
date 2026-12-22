@@ -132,7 +132,7 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("1000.00"), result.get(0).getCurrentAmount());
         assertEquals(new BigDecimal("1100.00"), result.get(5).getCurrentAmount());
         assertEquals(new BigDecimal("1100.00"), result.get(5).getYearAmount());
-        assertEquals(6, cashFlowStatementReportMapper.selectListByPeriod(
+        assertEquals(6, cashFlowStatementReportMapper.selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(
                 1L, 202608, 202608, 1).size());
     }
 
@@ -219,11 +219,11 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("200.00"), adjustments.get(2).getCurrentAmount());
 
         // 准备参数
-        FmsCashFlowExtendDataDO manualData = cashFlowExtendDataMapper.selectListByPeriod(
+        FmsCashFlowExtendDataDO manualData = cashFlowExtendDataMapper.selectListByAccountSetIdAndFromPeriodAndToPeriodAndTypeAndCategory(
                 1L, 202608, 202608, 1, 1).get(1);
         cashFlowStatementService.getCashFlowStatement(buildQueryReqVO(), 10L);
         FmsCashFlowStatementReportDO adjustedReport = CollUtil.getFirst(
-                cashFlowStatementReportMapper.selectListByPeriod(1L, 202608, 202608, 1));
+                cashFlowStatementReportMapper.selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(1L, 202608, 202608, 1));
         cashFlowStatementReportMapper.updateById(new FmsCashFlowStatementReportDO().setId(adjustedReport.getId())
                 .setCurrentAmount(new BigDecimal("999.00")).setYearAmount(new BigDecimal("999.00")));
         FmsCashFlowAdjustmentUpdateReqVO.Item itemReqVO = new FmsCashFlowAdjustmentUpdateReqVO.Item();

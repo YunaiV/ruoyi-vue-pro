@@ -29,7 +29,7 @@ public interface HrmPerformanceAssessmentQuotaScoreMapper
                 .eq(HrmPerformanceAssessmentQuotaScoreDO::getAssessmentStageId, assessmentStageId));
     }
 
-    default void deleteByAssessmentStageIds(Collection<Long> assessmentStageIds) {
+    default void deleteListByAssessmentStageIds(Collection<Long> assessmentStageIds) {
         delete(new LambdaQueryWrapperX<HrmPerformanceAssessmentQuotaScoreDO>()
                 .in(HrmPerformanceAssessmentQuotaScoreDO::getAssessmentStageId,
                         assessmentStageIds));

@@ -33,7 +33,7 @@ public interface HrmPerformanceAssessmentQuotaMapper extends BaseMapperX<HrmPerf
                 .orderByAsc(HrmPerformanceAssessmentQuotaDO::getId));
     }
 
-    default void deleteByAssessmentIds(Collection<Long> assessmentIds) {
+    default void deleteListByAssessmentIds(Collection<Long> assessmentIds) {
         delete(new LambdaQueryWrapperX<HrmPerformanceAssessmentQuotaDO>()
                 .in(HrmPerformanceAssessmentQuotaDO::getAssessmentId, assessmentIds));
     }

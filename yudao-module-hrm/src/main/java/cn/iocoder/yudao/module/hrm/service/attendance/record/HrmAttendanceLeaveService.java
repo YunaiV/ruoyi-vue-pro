@@ -43,10 +43,10 @@ public interface HrmAttendanceLeaveService {
     List<HrmAttendanceLeaveDO> getMyAttendanceLeaveList(Long userId);
 
     /**
-     * 获得请假
+     * 查询请假记录
      *
-     * @param id 请假编号
-     * @return 请假
+     * @param id 请假记录编号
+     * @return 请假记录
      */
     HrmAttendanceLeaveDO getAttendanceLeave(Long id);
 
@@ -59,10 +59,10 @@ public interface HrmAttendanceLeaveService {
     PageResult<HrmAttendanceLeaveDO> getAttendanceLeavePage(HrmAttendanceLeavePageReqVO reqVO);
 
     /**
-     * 获得请假列表
+     * 查询请假记录列表
      *
      * @param reqVO 查询条件
-     * @return 请假列表
+     * @return 请假记录列表
      */
     List<HrmAttendanceLeaveDO> getAttendanceLeaveList(HrmAttendanceLeavePageReqVO reqVO);
 

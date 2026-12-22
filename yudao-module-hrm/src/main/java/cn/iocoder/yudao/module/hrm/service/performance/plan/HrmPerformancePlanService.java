@@ -43,7 +43,7 @@ public interface HrmPerformancePlanService {
     void deletePerformancePlan(Long id);
 
     /**
-     * 获得绩效计划
+     * 查询绩效计划
      *
      * @param id 绩效计划编号
      * @return 绩效计划

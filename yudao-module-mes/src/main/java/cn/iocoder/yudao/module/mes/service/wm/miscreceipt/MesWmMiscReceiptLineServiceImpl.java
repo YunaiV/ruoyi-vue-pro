@@ -34,7 +34,6 @@ public class MesWmMiscReceiptLineServiceImpl implements MesWmMiscReceiptLineServ
     @Lazy // 延迟加载，避免循环依赖
     private MesWmMiscReceiptService miscReceiptService;
     @Resource
-    @Lazy
     private MesWmMiscReceiptDetailService miscReceiptDetailService;
     @Resource
     private MesMdItemService itemService;

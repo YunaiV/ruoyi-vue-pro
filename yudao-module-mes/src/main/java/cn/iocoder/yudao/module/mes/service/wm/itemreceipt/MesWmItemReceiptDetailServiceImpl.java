@@ -46,7 +46,6 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
     @Resource
-    @Lazy
     private MesWmMaterialStockService materialStockService;
 
     @Override

@@ -191,9 +191,9 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("1000.00"), CollUtil.getFirst(augustResult).getCurrentAmount());
         assertEquals(new BigDecimal("1000.00"), CollUtil.getFirst(augustResultAfterUpdate).getCurrentAmount());
         assertEquals(new BigDecimal("200.00"), CollUtil.getFirst(septemberResult).getCurrentAmount());
-        assertEquals(revenueFormula, CollUtil.getFirst(incomeStatementReportMapper.selectListByPeriod(
+        assertEquals(revenueFormula, CollUtil.getFirst(incomeStatementReportMapper.selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(
                 1L, 202608, 202608, 1)).getFormula());
-        assertEquals(expenseFormula, CollUtil.getFirst(incomeStatementReportMapper.selectListByPeriod(
+        assertEquals(expenseFormula, CollUtil.getFirst(incomeStatementReportMapper.selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(
                 1L, 202609, 202609, 1)).getFormula());
     }
 

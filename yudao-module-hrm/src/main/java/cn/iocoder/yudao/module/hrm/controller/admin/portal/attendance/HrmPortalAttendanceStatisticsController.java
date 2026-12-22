@@ -56,7 +56,7 @@ public class HrmPortalAttendanceStatisticsController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出我的月度考勤日报")
+    @Operation(summary = "导出我的月度考勤日报 Excel")
     @Parameters({
             @Parameter(name = "year", description = "年份", required = true, example = "2026"),
             @Parameter(name = "month", description = "月份", required = true, example = "8")

@@ -50,19 +50,19 @@ public interface HrmPerformancePlanMapper extends BaseMapperX<HrmPerformancePlan
 
     @SuppressWarnings("UnusedReturnValue")
     default int updateStageTypeAndOperationTypeById(Long id, Integer stageType, Integer operationType) {
-        return update(new LambdaUpdateWrapper<HrmPerformancePlanDO>()
-                .set(HrmPerformancePlanDO::getStageType, stageType)
-                .set(HrmPerformancePlanDO::getOperationType, operationType)
+        HrmPerformancePlanDO updateObj = new HrmPerformancePlanDO().setStageType(stageType);
+        return update(updateObj, new LambdaUpdateWrapper<HrmPerformancePlanDO>()
+                .set(HrmPerformancePlanDO::getOperationType, operationType) // 可能为 null，需要显式更新
                 .eq(HrmPerformancePlanDO::getId, id));
     }
 
     @SuppressWarnings("UnusedReturnValue")
     default int updateTerminatedById(Long id, LocalDateTime terminateTime) {
-        return update(new HrmPerformancePlanDO().setStatus(HrmPerformancePlanStatusEnum.TERMINATED.getStatus())
-                        .setTerminateTime(terminateTime),
-                new LambdaUpdateWrapper<HrmPerformancePlanDO>()
-                        .set(HrmPerformancePlanDO::getOperationType, null)
-                        .eq(HrmPerformancePlanDO::getId, id));
+        HrmPerformancePlanDO updateObj = new HrmPerformancePlanDO()
+                .setStatus(HrmPerformancePlanStatusEnum.TERMINATED.getStatus()).setTerminateTime(terminateTime);
+        return update(updateObj, new LambdaUpdateWrapper<HrmPerformancePlanDO>()
+                .set(HrmPerformancePlanDO::getOperationType, null)
+                .eq(HrmPerformancePlanDO::getId, id));
     }
 
     static QueryWrapperX<HrmPerformancePlanDO> buildQueryWrapper(HrmPerformancePlanPageReqVO reqVO) {

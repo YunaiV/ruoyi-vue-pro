@@ -143,10 +143,10 @@ public interface HrmEmployeeService {
     /**
      * 从未建档的后台用户批量创建员工档案
      *
-     * @param createReqVOList 批量创建信息
+     * @param createReqVOs 批量创建信息
      * @return 员工档案编号列表
      */
-    List<Long> createEmployeeList(@Valid List<HrmEmployeeCreateFromUserReqVO> createReqVOList);
+    List<Long> createEmployeeList(@Valid List<HrmEmployeeCreateFromUserReqVO> createReqVOs);
 
     /**
      * 获得已经建立员工档案的后台用户编号列表
@@ -324,7 +324,7 @@ public interface HrmEmployeeService {
     PageResult<HrmEmployeeDO> getEmployeePage(HrmEmployeePageReqVO pageReqVO);
 
     /**
-     * 获得员工档案列表
+     * 查询员工档案列表
      *
      * @param listReqVO 列表查询
      * @return 员工档案列表

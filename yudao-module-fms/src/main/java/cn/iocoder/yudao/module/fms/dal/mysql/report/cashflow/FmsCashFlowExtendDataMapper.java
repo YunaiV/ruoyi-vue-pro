@@ -16,7 +16,7 @@ import java.util.List;
 @Mapper
 public interface FmsCashFlowExtendDataMapper extends BaseMapperX<FmsCashFlowExtendDataDO> {
 
-    default List<FmsCashFlowExtendDataDO> selectListByPeriod(Long accountSetId, Integer fromPeriod,
+    default List<FmsCashFlowExtendDataDO> selectListByAccountSetIdAndFromPeriodAndToPeriodAndTypeAndCategory(Long accountSetId, Integer fromPeriod,
                                                              Integer toPeriod, Integer type, Integer category) {
         return selectList(new LambdaQueryWrapperX<FmsCashFlowExtendDataDO>()
                 .eq(FmsCashFlowExtendDataDO::getAccountSetId, accountSetId)

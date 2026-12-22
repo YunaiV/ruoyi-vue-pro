@@ -54,22 +54,17 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     @Resource
     private MesQcRqcLineService rqcLineService;
     @Resource
-    @Lazy
     private MesMdItemService itemService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesQcDefectRecordService defectRecordService;
     @Resource
-    @Lazy
     private MesWmReturnIssueLineService returnIssueLineService;
     @Resource
-    @Lazy
     private MesWmReturnSalesLineService returnSalesLineService;
     @Resource
-    @Lazy
     private MesWmReturnIssueService returnIssueService;
     @Resource
-    @Lazy
     private MesWmReturnSalesService returnSalesService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -260,9 +255,9 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
             return null;
         }
         if (Objects.equals(sourceDocType, MesBizTypeConstants.WM_RETURN_ISSUE)) {
-            return returnIssueService.getReturnIssue(sourceDocId).getCode();
+            return returnIssueService.validateReturnIssueExists(sourceDocId).getCode();
         } else if (Objects.equals(sourceDocType, MesBizTypeConstants.WM_RETURN_SALES)) {
-            return returnSalesService.getReturnSales(sourceDocId).getCode();
+            return returnSalesService.validateReturnSalesExists(sourceDocId).getCode();
         }
         return null;
     }

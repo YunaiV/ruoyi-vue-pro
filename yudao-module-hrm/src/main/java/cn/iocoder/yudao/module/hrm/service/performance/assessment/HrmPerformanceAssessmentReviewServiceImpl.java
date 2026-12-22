@@ -213,13 +213,13 @@ public class HrmPerformanceAssessmentReviewServiceImpl
      *
      * @param plan 绩效计划
      * @param assessment 员工绩效考核
-     * @param quotaList 指标列表
+     * @param quotas 指标列表
      */
     void replaceAssessmentQuotaList(
             HrmPerformancePlanDO plan, HrmPerformanceAssessmentDO assessment,
-            List<HrmPortalPerformanceQuotaSaveReqVO> quotaList) {
+            List<HrmPortalPerformanceQuotaSaveReqVO> quotas) {
         // 1. 校验已有指标和请求指标
-        if (quotaList == null) {
+        if (quotas == null) {
             throw exception(PERFORMANCE_DATA_ILLEGAL);
         }
         ensureAssessmentQuotaList(plan, assessment);
@@ -237,7 +237,7 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         Set<Long> requestIds = new HashSet<>();
         Map<Long, HrmPortalPerformanceQuotaSaveReqVO> presetRequestMap = new HashMap<>();
         List<HrmPortalPerformanceQuotaSaveReqVO> customRequests = new ArrayList<>();
-        for (HrmPortalPerformanceQuotaSaveReqVO request : quotaList) {
+        for (HrmPortalPerformanceQuotaSaveReqVO request : quotas) {
             if (request.getId() != null) {
                 if (!requestIds.add(request.getId())
                         || !existingQuotaMap.containsKey(request.getId())) {
@@ -317,20 +317,20 @@ public class HrmPerformanceAssessmentReviewServiceImpl
      * 更新绩效考核的全部指标
      *
      * @param assessmentId 员工绩效考核编号
-     * @param quotaList 指标列表
+     * @param quotas 指标列表
      */
     void updateAssessmentQuotaList(
-            Long assessmentId, List<HrmPortalPerformanceQuotaSaveReqVO> quotaList) {
+            Long assessmentId, List<HrmPortalPerformanceQuotaSaveReqVO> quotas) {
         // 1. 校验指标编号完整且不重复
         List<HrmPerformanceAssessmentQuotaDO> oldQuotas =
                 assessmentQuotaMapper.selectListByAssessmentId(assessmentId);
-        if (CollUtil.isEmpty(oldQuotas) || quotaList == null) {
+        if (CollUtil.isEmpty(oldQuotas) || quotas == null) {
             throw exception(PERFORMANCE_DATA_ILLEGAL);
         }
         Map<Long, HrmPerformanceAssessmentQuotaDO> oldQuotaMap =
                 convertMap(oldQuotas, HrmPerformanceAssessmentQuotaDO::getId);
         Map<Long, HrmPortalPerformanceQuotaSaveReqVO> requestQuotaMap = new HashMap<>();
-        for (HrmPortalPerformanceQuotaSaveReqVO quota : quotaList) {
+        for (HrmPortalPerformanceQuotaSaveReqVO quota : quotas) {
             if (quota.getId() == null || requestQuotaMap.put(quota.getId(), quota) != null) {
                 throw exception(PERFORMANCE_DATA_ILLEGAL);
             }
@@ -340,10 +340,10 @@ public class HrmPerformanceAssessmentReviewServiceImpl
         }
 
         // 2. 批量更新指标
-        List<HrmPerformanceAssessmentQuotaDO> updateQuotas = new ArrayList<>(quotaList.size());
-        for (int i = 0; i < quotaList.size(); i++) {
-            HrmPerformanceAssessmentQuotaDO quota = BeanUtils.toBean(quotaList.get(i), HrmPerformanceAssessmentQuotaDO.class)
-                    .setAssessmentId(assessmentId).setSort(ObjUtil.defaultIfNull(quotaList.get(i).getSort(), i + 1));
+        List<HrmPerformanceAssessmentQuotaDO> updateQuotas = new ArrayList<>(quotas.size());
+        for (int i = 0; i < quotas.size(); i++) {
+            HrmPerformanceAssessmentQuotaDO quota = BeanUtils.toBean(quotas.get(i), HrmPerformanceAssessmentQuotaDO.class)
+                    .setAssessmentId(assessmentId).setSort(ObjUtil.defaultIfNull(quotas.get(i).getSort(), i + 1));
             updateQuotas.add(quota);
         }
         assessmentQuotaMapper.updateBatch(updateQuotas);

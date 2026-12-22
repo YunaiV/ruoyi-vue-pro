@@ -43,10 +43,10 @@ public interface HrmAttendanceGroupService {
     void deleteAttendanceGroup(Long id);
 
     /**
-     * 获得考勤组详情
+     * 查询考勤组
      *
      * @param id 考勤组编号
-     * @return 考勤组详情
+     * @return 考勤组
      */
     HrmAttendanceGroupDO getAttendanceGroup(Long id);
 

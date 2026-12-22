@@ -47,19 +47,14 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
     @Lazy // 延迟加载，避免循环依赖
     private MesProTaskIssueService taskIssueService;
     @Resource
-    @Lazy
     private MesQcTemplateIndicatorService templateIndicatorService;
     @Resource
-    @Lazy
     private MesQcIqcLineService iqcLineService;
     @Resource
-    @Lazy
     private MesQcOqcLineService oqcLineService;
     @Resource
-    @Lazy
     private MesQcIpqcLineService ipqcLineService;
     @Resource
-    @Lazy
     private MesQcRqcLineService rqcLineService;
 
     @Override

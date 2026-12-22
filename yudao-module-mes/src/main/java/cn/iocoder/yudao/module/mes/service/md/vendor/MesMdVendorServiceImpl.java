@@ -66,7 +66,6 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
     @Lazy // 延迟加载，避免循环依赖
     private MesQcIqcService iqcService;
     @Resource
-    @Lazy
     private MesProWorkOrderService workOrderService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖

@@ -391,6 +391,7 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待开启评分计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
+        plan.setOperationType(HrmPerformancePlanOperationTypeEnum.START_SCORING.getType());
         planMapper.insert(plan);
         when(assessmentService.openPerformanceAssessmentScoring(any(HrmPerformancePlanDO.class)))
                 .thenReturn(HrmPerformanceStageTypeEnum.SELF_SCORE.getType());
@@ -408,7 +409,8 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待发起面谈计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
-        plan.setResultConfirmation(true);
+        plan.setResultConfirmation(true)
+                .setOperationType(HrmPerformancePlanOperationTypeEnum.START_INTERVIEW.getType());
         planMapper.insert(plan);
         when(assessmentService.startPerformanceAssessmentInterview(any(HrmPerformancePlanDO.class)))
                 .thenReturn(HrmPerformanceStageTypeEnum.RESULT_CONFIRM.getType());
@@ -445,6 +447,7 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         HrmPerformancePlanDO plan = buildPlan(
                 "待归档计划", HrmPerformancePlanStatusEnum.RUNNING.getStatus(), 200L);
+        plan.setOperationType(HrmPerformancePlanOperationTypeEnum.ARCHIVE.getType());
         planMapper.insert(plan);
 
         // 调用

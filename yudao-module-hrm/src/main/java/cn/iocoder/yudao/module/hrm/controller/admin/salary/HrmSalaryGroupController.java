@@ -82,7 +82,7 @@ public class HrmSalaryGroupController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得薪资组")
+    @Operation(summary = "查询薪资组")
     @Parameter(name = "id", description = "薪资组编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:salary:group:query')")
     public CommonResult<HrmSalaryGroupRespVO> getSalaryGroup(@RequestParam("id") Long id) {

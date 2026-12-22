@@ -100,7 +100,7 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
         accountSetService.validateAccountSetReadPermission(accountSetId, userId);
 
         // 2. 查询指定期间的凭证分录
-        return filterList(ledgerQueryMapper.selectEntryListBeforeTime(accountSetId, endTime),
+        return filterList(ledgerQueryMapper.selectEntryListByAccountSetIdAndVoucherTimeLt(accountSetId, endTime),
                 entry -> !entry.getVoucherTime().isBefore(beginTime));
     }
 
@@ -425,7 +425,7 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
         LocalDateTime endTime = LocalDateTimeUtils.getNextMonthBeginTime(endMonth);
         return new LedgerContext(accountSet, financeParameter, startMonth, endMonth, subjects, subjectMap, childMap,
                 initialBalanceMapper.selectListByAccountSetId(listReqVO.getAccountSetId()),
-                ledgerQueryMapper.selectEntryListBeforeTime(listReqVO.getAccountSetId(), endTime));
+                ledgerQueryMapper.selectEntryListByAccountSetIdAndVoucherTimeLt(listReqVO.getAccountSetId(), endTime));
     }
 
     /**
@@ -1410,7 +1410,7 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
 
         // 5. 加载初始余额和查询期间结束前的凭证分录
         List<FmsInitialBalanceDO> initialBalances = initialBalanceMapper.selectListByAccountSetId(accountSetId);
-        List<FmsLedgerEntryVO> entries = ledgerQueryMapper.selectEntryListBeforeTime(
+        List<FmsLedgerEntryVO> entries = ledgerQueryMapper.selectEntryListByAccountSetIdAndVoucherTimeLt(
                 accountSetId, LocalDateTimeUtils.getNextMonthBeginTime(endMonth));
         return new AuxiliaryLedgerContext(accountSet, financeParameter, startMonth, endMonth,
                 auxiliaryTypeId, subjectId, auxiliaryItems, subjectMap, subjectIds, initialBalances, entries);

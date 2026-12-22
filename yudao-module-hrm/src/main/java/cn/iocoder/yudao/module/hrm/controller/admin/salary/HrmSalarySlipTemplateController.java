@@ -67,7 +67,7 @@ public class HrmSalarySlipTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得工资条模板")
+    @Operation(summary = "查询工资条模板")
     @Parameter(name = "id", description = "工资条模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:salary:slip:query')")
     public CommonResult<HrmSalarySlipTemplateRespVO> getSalarySlipTemplate(@RequestParam("id") Long id) {

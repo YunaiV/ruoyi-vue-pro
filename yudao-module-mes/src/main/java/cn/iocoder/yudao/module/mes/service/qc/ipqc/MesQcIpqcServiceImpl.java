@@ -66,34 +66,26 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
     @Resource
     private MesQcIpqcLineService ipqcLineService;
     @Resource
-    @Lazy
     private MesProWorkOrderService workOrderService;
     @Resource
-    @Lazy
     private MesMdWorkstationService workstationService;
     @Resource
-    @Lazy
     private MesMdItemService itemService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesQcDefectRecordService defectRecordService;
     @Resource
-    @Lazy
     private MesProRouteProductService routeProductService;
     @Resource
-    @Lazy
     private MesProRouteProcessService routeProcessService;
     @Resource
-    @Lazy
     private MesProTaskService taskService;
     @Resource
-    @Lazy
     private MesProFeedbackService feedbackService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesQcIndicatorResultService indicatorResultService;
     @Resource
-    @Lazy
     private MesWmProductProduceLineService productProduceLineService;
 
     @Resource

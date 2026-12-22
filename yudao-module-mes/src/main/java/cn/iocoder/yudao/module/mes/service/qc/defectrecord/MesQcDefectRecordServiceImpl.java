@@ -44,25 +44,21 @@ public class MesQcDefectRecordServiceImpl implements MesQcDefectRecordService {
     @Lazy // 延迟加载，避免循环依赖
     private MesQcIqcService iqcService;
     @Resource
-    @Lazy
     private MesQcIqcLineService iqcLineService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesQcIpqcService ipqcService;
     @Resource
-    @Lazy
     private MesQcIpqcLineService ipqcLineService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesQcOqcService oqcService;
     @Resource
-    @Lazy
     private MesQcOqcLineService oqcLineService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesQcRqcService rqcService;
     @Resource
-    @Lazy
     private MesQcRqcLineService rqcLineService;
 
     @Override

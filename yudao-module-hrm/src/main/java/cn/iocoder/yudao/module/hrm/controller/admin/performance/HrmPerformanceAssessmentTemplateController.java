@@ -85,7 +85,7 @@ public class HrmPerformanceAssessmentTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得绩效考核模板")
+    @Operation(summary = "查询绩效考核模板")
     @Parameter(name = "id", description = "模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:performance:assessment-template:query')")
     public CommonResult<HrmPerformanceAssessmentTemplateRespVO> getPerformanceAssessmentTemplate(

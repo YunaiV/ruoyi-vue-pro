@@ -64,7 +64,7 @@ public class HrmAttendanceHolidayController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得考勤节假日")
+    @Operation(summary = "查询考勤节假日")
     @Parameter(name = "id", description = "考勤节假日编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:holiday:query')")
     public CommonResult<HrmAttendanceHolidayRespVO> getAttendanceHoliday(@RequestParam("id") Long id) {

@@ -115,8 +115,8 @@ public class HrmEmployeeController {
     public CommonResult<List<Long>> createEmployeeList(
             @RequestBody @NotEmpty(message = "待创建员工列表不能为空")
             @Size(max = 100, message = "单次最多创建 100 名员工")
-            List<@Valid HrmEmployeeCreateFromUserReqVO> createReqVOList) {
-        return success(employeeService.createEmployeeList(createReqVOList));
+            List<@Valid HrmEmployeeCreateFromUserReqVO> createReqVOs) {
+        return success(employeeService.createEmployeeList(createReqVOs));
     }
 
     @GetMapping("/bound-user-id-list")
@@ -276,7 +276,7 @@ public class HrmEmployeeController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出员工档案")
+    @Operation(summary = "导出员工档案 Excel")
     @PreAuthorize("@ss.hasPermission('hrm:employee:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
     public void exportEmployeeExcel(@Validated HrmEmployeePageReqVO exportReqVO,

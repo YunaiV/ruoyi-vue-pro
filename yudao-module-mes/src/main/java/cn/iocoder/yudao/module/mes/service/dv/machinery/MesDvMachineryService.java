@@ -119,11 +119,11 @@ public interface MesDvMachineryService {
     /**
      * 导入设备列表
      *
-     * @param importMachineryList 导入设备列表
+     * @param importMachineries 导入设备列表
      * @param updateSupport 是否支持更新
      * @return 导入结果
      */
-    MesDvMachineryImportRespVO importMachineryList(List<MesDvMachineryImportExcelVO> importMachineryList,
+    MesDvMachineryImportRespVO importMachineryList(List<MesDvMachineryImportExcelVO> importMachineries,
                                                     boolean updateSupport);
 
 }

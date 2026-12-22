@@ -49,7 +49,6 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
     @Resource
     private MesWmBatchService batchService;
     @Resource
-    @Lazy
     private MesWmMaterialStockService materialStockService;
 
     @Override

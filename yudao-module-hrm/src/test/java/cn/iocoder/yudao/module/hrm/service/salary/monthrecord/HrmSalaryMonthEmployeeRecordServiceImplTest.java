@@ -94,13 +94,14 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         HrmSalaryMonthEmployeeRecordDO secondRecord = randomMonthEmployeeRecord(2001L, 1002L);
         monthEmployeeRecordMapper.insert(firstRecord);
         monthEmployeeRecordMapper.insert(secondRecord);
+        // mock 方法
         when(monthRecordService.validateMonthRecordEditableForUpdate(2001L))
                 .thenReturn(new HrmSalaryMonthRecordDO().setId(2001L));
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Collections.singletonList(
                 new HrmSalaryOptionDO().setCode(10101).setName("基本工资").setParentCode(10)));
+        // 准备参数
         HrmSalaryOptionValueVO salaryOption = new HrmSalaryOptionValueVO()
                 .setCode(10101).setName("基本工资").setValue(BigDecimal.valueOf(9000));
-        // 准备参数
         HrmSalaryMonthEmployeeRecordUpdateReqVO firstReqVO = new HrmSalaryMonthEmployeeRecordUpdateReqVO();
         firstReqVO.setId(firstRecord.getId()).setOptionValues(Collections.singletonList(salaryOption));
         HrmSalaryMonthEmployeeRecordUpdateReqVO secondReqVO = new HrmSalaryMonthEmployeeRecordUpdateReqVO();
@@ -269,12 +270,13 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testCalculateMonthEmployeeRecord_attendanceDeductionReducesSalary() {
-        // mock 数据
+        // mock 方法
         HrmSalaryOptionDO attendanceDeductionOption = salaryOption(
                 HrmSalaryOptionCodeEnum.ATTENDANCE_DEDUCTION_TOTAL.getCode(), 200,
                 "考勤扣款合计", true, false).setType(HrmSalaryOptionTypeEnum.MINUS.getType());
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Arrays.asList(
                 salaryOption(10101, 10, "基本工资", true, true), attendanceDeductionOption));
+        // 准备参数
         HrmSalaryMonthEmployeeRecordDO employeeRecord = randomMonthEmployeeRecord(2001L, 1001L);
         Map<Long, List<HrmSalaryOptionValueVO>> employeeOptionValueMap = Collections.singletonMap(
                 employeeRecord.getEmployeeId(), Arrays.asList(
@@ -296,14 +298,16 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testCalculateMonthEmployeeRecord_naturalYearReset() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Collections.singletonList(
                 salaryOption(10101, 10, "基本工资", true, true)));
+        // mock 数据
         HrmSalaryMonthEmployeeRecordDO lastRecord = randomMonthEmployeeRecord(2000L, 1001L)
                 .setYear(2025).setMonth(12).setOptionValues(Collections.singletonList(
                         monthOptionValue(HrmSalaryOptionCodeEnum.CURRENT_CUMULATIVE_INCOME.getCode(),
                                 "累计收入额", "120000")));
         monthEmployeeRecordMapper.insert(lastRecord);
+        // 准备参数
         HrmSalaryMonthEmployeeRecordDO currentRecord = randomMonthEmployeeRecord(2001L, 1001L)
                 .setYear(2026).setMonth(1);
         HrmSalaryTaxRuleDO taxRule = HrmSalaryTaxRuleDO.builder()
@@ -332,6 +336,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
         HrmSalaryMonthEmployeeRecordDO anotherRecord = randomMonthEmployeeRecord(2001L, 1002L);
         monthEmployeeRecordMapper.insert(matchedRecord);
         monthEmployeeRecordMapper.insert(anotherRecord);
+        // mock 方法
         HrmSalaryMonthRecordDO monthRecord = randomMonthRecord(2001L);
         when(monthRecordService.getMonthRecord(monthRecord.getId())).thenReturn(monthRecord);
         Map<Long, HrmEmployeeDO> employeeMap = new HashMap<>();
@@ -356,15 +361,17 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testGetMonthEmployeeChangeCount() {
-        // mock 数据
+        // mock 方法（月度工资表）
         HrmSalaryMonthRecordDO monthRecord = randomMonthRecord(2001L);
         when(monthRecordService.getMonthRecord(monthRecord.getId())).thenReturn(monthRecord);
+        // mock 数据
         List<HrmSalaryMonthEmployeeRecordDO> employeeRecords = Arrays.asList(
                 randomMonthEmployeeRecord(monthRecord.getId(), 1001L),
                 randomMonthEmployeeRecord(monthRecord.getId(), 1002L),
                 randomMonthEmployeeRecord(monthRecord.getId(), 1003L),
                 randomMonthEmployeeRecord(monthRecord.getId(), 1004L));
         employeeRecords.forEach(monthEmployeeRecordMapper::insert);
+        // mock 方法（员工、异动记录）
         Map<Long, HrmEmployeeDO> employeeMap = new HashMap<>();
         employeeMap.put(1001L, new HrmEmployeeDO().setId(1001L)
                 .setEntryTime(LocalDate.of(2026, 7, 3).atStartOfDay()));
@@ -433,10 +440,11 @@ public class HrmSalaryMonthEmployeeRecordServiceImplTest extends BaseDbUnitTest 
 
     @Test
     public void testGetEmployeeMonthRecordPage() {
-        // mock 数据
+        // mock 方法
         HrmSalaryMonthRecordDO historyMonthRecord = randomMonthRecord(2001L).setStatus(HrmSalaryMonthRecordStatusEnum.HISTORY.getStatus());
         when(monthRecordService.getMonthRecordListByStatus(HrmSalaryMonthRecordStatusEnum.HISTORY.getStatus()))
                 .thenReturn(Collections.singletonList(historyMonthRecord));
+        // mock 数据
         HrmSalaryMonthEmployeeRecordDO employeeRecord = randomMonthEmployeeRecord(historyMonthRecord.getId(), 1001L);
         monthEmployeeRecordMapper.insert(employeeRecord);
         // 准备参数

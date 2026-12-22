@@ -105,6 +105,9 @@ public class MesQcIqcController {
     @PreAuthorize("@ss.hasPermission('mes:qc-iqc:query')")
     public CommonResult<MesQcIqcRespVO> getIqc(@RequestParam("id") Long id) {
         MesQcIqcDO iqc = iqcService.getIqc(id);
+        if (iqc == null) {
+            return success(null);
+        }
         return success(buildIqcRespVOList(Collections.singletonList(iqc)).get(0));
     }
 

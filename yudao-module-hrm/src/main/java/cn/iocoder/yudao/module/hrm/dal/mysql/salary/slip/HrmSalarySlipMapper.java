@@ -48,8 +48,7 @@ public interface HrmSalarySlipMapper extends BaseMapperX<HrmSalarySlipDO> {
     }
 
     default List<HrmSalarySlipDO> selectListByEmployeeId(Long employeeId) {
-        return selectList(new LambdaQueryWrapperX<HrmSalarySlipDO>()
-                .eq(HrmSalarySlipDO::getEmployeeId, employeeId));
+        return selectList(HrmSalarySlipDO::getEmployeeId, employeeId);
     }
 
     default List<HrmSalarySlipDO> selectListByEmployeeId(

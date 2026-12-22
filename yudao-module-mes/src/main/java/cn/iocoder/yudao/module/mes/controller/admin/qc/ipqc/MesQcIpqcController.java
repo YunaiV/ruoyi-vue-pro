@@ -112,6 +112,9 @@ public class MesQcIpqcController {
     @PreAuthorize("@ss.hasPermission('mes:qc-ipqc:query')")
     public CommonResult<MesQcIpqcRespVO> getIpqc(@RequestParam("id") Long id) {
         MesQcIpqcDO ipqc = ipqcService.getIpqc(id);
+        if (ipqc == null) {
+            return success(null);
+        }
         return success(buildIpqcRespVOList(Collections.singletonList(ipqc)).get(0));
     }
 

@@ -874,7 +874,7 @@ public class HrmPerformanceAssessmentProcessServiceImpl
         // 2. 仅清理并重新打开选中阶段的评分结果
         // 2.1 删除重新评分阶段的指标评分
         List<Long> reopenStageIds = convertList(reopenStages, HrmPerformanceAssessmentStageDO::getId);
-        assessmentQuotaScoreMapper.deleteByAssessmentStageIds(reopenStageIds);
+        assessmentQuotaScoreMapper.deleteListByAssessmentStageIds(reopenStageIds);
         // 2.2 全部评分阶段重评且包含完成率指标时，按顺序重评：仅激活首个阶段以便修正实际值，其余阶段排队等待
         if (reopenStages.size() == reviewStages.size() && hasCompletionRateQuota(assessment.getId())) {
             List<Long> queuedStageIds = convertList(reopenStages, HrmPerformanceAssessmentStageDO::getId,

@@ -338,31 +338,31 @@ public class HrmAttendanceStatisticsServiceImpl implements HrmAttendanceStatisti
      *
      * @param attendanceDate 考勤日期
      * @param shift 班次
-     * @param clockList 打卡记录
-     * @param leaveList 请假记录
+     * @param clocks 打卡记录
+     * @param leaves 请假记录
      * @param calculationTime 计算时间
      * @return 单日考勤结果
      */
     @VisibleForTesting
     AttendanceDayCalculation calculateAttendanceDay(LocalDate attendanceDate,
                                                      HrmAttendanceGroupDO.Shift shift,
-                                                     List<HrmAttendanceClockDO> clockList,
-                                                     List<HrmAttendanceLeaveDO> leaveList,
+                                                     List<HrmAttendanceClockDO> clocks,
+                                                     List<HrmAttendanceLeaveDO> leaves,
                                                      LocalDateTime calculationTime) {
         calculationTime = calculationTime == null ? LocalDateTime.now() : calculationTime;
         if (shift == null) {
-            return AttendanceDayCalculation.rest(getActualClockCount(clockList));
+            return AttendanceDayCalculation.rest(getActualClockCount(clocks));
         }
         TimeRange shiftTimeRange = buildShiftTimeRange(attendanceDate, shift);
         if (shiftTimeRange == null) {
-            return AttendanceDayCalculation.rest(getActualClockCount(clockList));
+            return AttendanceDayCalculation.rest(getActualClockCount(clocks));
         }
 
         // 1.1 扣除班次休息时间，得到实际应工作范围
         List<TimeRange> workRanges = buildWorkTimeRanges(shiftTimeRange, shift);
         int scheduledMinutes = LocalDateTimeUtils.calculateDurationMinutes(workRanges);
         // 1.2 过滤无效请假记录，并计算请假覆盖的工作范围
-        List<HrmAttendanceLeaveDO> validLeaveList = filterList(leaveList,
+        List<HrmAttendanceLeaveDO> validLeaveList = filterList(leaves,
                 leave -> LocalDateTimeUtils.isTimeRangeValid(leave.getStartTime(), leave.getEndTime()));
         List<TimeRange> leaveWorkRanges = buildLeaveWorkRanges(validLeaveList, workRanges);
         int leaveMinutes = LocalDateTimeUtils.calculateDurationMinutes(leaveWorkRanges);
@@ -376,9 +376,9 @@ public class HrmAttendanceStatisticsServiceImpl implements HrmAttendanceStatisti
         int misscardCount = 0;
         int absenteeismMinutes = 0;
         HrmAttendanceClockDO onDutyClock = findClockByType(
-                clockList, HrmAttendanceClockTypeEnum.ON_DUTY.getType());
+                clocks, HrmAttendanceClockTypeEnum.ON_DUTY.getType());
         HrmAttendanceClockDO offDutyClock = findClockByType(
-                clockList, HrmAttendanceClockTypeEnum.OFF_DUTY.getType());
+                clocks, HrmAttendanceClockTypeEnum.OFF_DUTY.getType());
         int uncoveredMinutes = Math.max(scheduledMinutes - leaveMinutes, 0);
         LocalDateTime clockInDeadline = getClockDeadline(attendanceDate,
                 shift.getClockInStartTime(), shift.getClockInEndTime(), shiftTimeRange.getStartTime());
@@ -425,7 +425,7 @@ public class HrmAttendanceStatisticsServiceImpl implements HrmAttendanceStatisti
 
         // 3. 汇总单日考勤结果
         BigDecimal absenteeismDays = calculateDayRatio(absenteeismMinutes, scheduledMinutes);
-        int actualClockCount = getActualClockCount(clockList);
+        int actualClockCount = getActualClockCount(clocks);
         String attendanceResult = buildAttendanceResult(attendanceDate, calculationTime, scheduledMinutes,
                 leaveMinutes, leaveDays, absenteeismMinutes, absenteeismDays, misscardCount,
                 lateMinutes, earlyMinutes, actualClockCount, calculationTime.isAfter(clockOutDeadline));

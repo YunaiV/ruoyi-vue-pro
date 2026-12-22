@@ -102,7 +102,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
     @Override
     public List<FmsClosingVoucherDO> getClosingVoucherListByPeriod(Long accountSetId,
             LocalDateTime beginTime, LocalDateTime endTime) {
-        return closingVoucherMapper.selectListByPeriod(accountSetId, beginTime, endTime);
+        return closingVoucherMapper.selectListByAccountSetIdAndPeriod(accountSetId, beginTime, endTime);
     }
 
     @Override

@@ -34,7 +34,6 @@ public class MesWmMiscIssueLineServiceImpl implements MesWmMiscIssueLineService 
     @Lazy // 延迟加载，避免循环依赖
     private MesWmMiscIssueService miscIssueService;
     @Resource
-    @Lazy
     private MesWmMiscIssueDetailService miscIssueDetailService;
     @Resource
     private MesMdItemService itemService;

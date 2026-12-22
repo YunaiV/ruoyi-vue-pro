@@ -300,7 +300,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         }
 
         // 2. 按凭证字和指定方式加载待整理凭证
-        List<FmsVoucherDO> vouchers = voucherMapper.selectListForTidy(
+        List<FmsVoucherDO> vouchers = voucherMapper.selectListByAccountSetIdForTidy(
                 tidyReqVO.getAccountSetId(), monthBeginTime, nextMonthBeginTime, tidyReqVO.getVoucherWordId(),
                 tidyReqVO.getStartNumber(), tidyReqVO.getType());
         if (CollUtil.isEmpty(vouchers)) {
@@ -348,7 +348,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         }
 
         // 2. 加载移动区间并校验原凭证
-        List<FmsVoucherDO> vouchers = voucherMapper.selectListForMove(
+        List<FmsVoucherDO> vouchers = voucherMapper.selectListByAccountSetIdForMove(
                 moveReqVO.getAccountSetId(), moveReqVO.getVoucherWordId(),
                 monthBeginTime, nextMonthBeginTime,
                 moveReqVO.getTargetNumber(), moveReqVO.getSourceNumber());
@@ -401,7 +401,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
                 || pageReqVO.getMinAmount() != null || pageReqVO.getMaxAmount() != null) {
             List<Long> subjectIds = pageReqVO.getSubjectId() == null ? null
                     : subjectService.getSubjectIdListWithChildren(pageReqVO.getAccountSetId(), pageReqVO.getSubjectId());
-            List<FmsVoucherEntryDO> matchedEntries = voucherEntryMapper.selectVoucherIdListByCondition(
+            List<FmsVoucherEntryDO> matchedEntries = voucherEntryMapper.selectVoucherIdListByAccountSetIdAndCondition(
                     pageReqVO.getAccountSetId(), subjectIds, pageReqVO.getDigest(),
                     pageReqVO.getMinAmount(), pageReqVO.getMaxAmount());
             voucherIds = convertSet(matchedEntries, FmsVoucherEntryDO::getVoucherId);
@@ -598,7 +598,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         // 2. 查询科目直接发生额
         LocalDateTime beginTime = LocalDateTimeUtils.getMonthBeginTime(startMonth);
         LocalDateTime endTime = LocalDateTimeUtils.getNextMonthBeginTime(endMonth);
-        List<FmsVoucherSubjectAmountVO> amounts = voucherEntryMapper.selectSubjectAmountList(
+        List<FmsVoucherSubjectAmountVO> amounts = voucherEntryMapper.selectSubjectAmountListByAccountSetIdAndCondition(
                 queryReqVO.getAccountSetId(), beginTime, endTime, queryReqVO.getVoucherWordId(),
                 queryReqVO.getMinVoucherNumber(), queryReqVO.getMaxVoucherNumber());
         Map<Long, FmsVoucherSubjectAmountVO> amountMap = convertMap(
@@ -896,7 +896,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         YearMonth month = YearMonth.from(voucherTime);
         LocalDateTime monthBeginTime = LocalDateTimeUtils.getMonthBeginTime(month);
         LocalDateTime nextMonthBeginTime = LocalDateTimeUtils.getNextMonthBeginTime(month);
-        FmsVoucherDO lastVoucher = voucherMapper.selectLastByPeriod(
+        FmsVoucherDO lastVoucher = voucherMapper.selectLastByAccountSetIdAndVoucherWordIdAndVoucherTimeBetween(
                 accountSetId, voucherWordId, monthBeginTime, nextMonthBeginTime);
         return lastVoucher == null ? 1 : lastVoucher.getVoucherNumber() + 1;
     }

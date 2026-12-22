@@ -29,7 +29,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface HrmPerformanceAssessmentService {
 
     /**
-     * 获得员工绩效考核
+     * 查询员工绩效考核
      *
      * @param id 员工绩效考核编号
      * @return 员工绩效考核

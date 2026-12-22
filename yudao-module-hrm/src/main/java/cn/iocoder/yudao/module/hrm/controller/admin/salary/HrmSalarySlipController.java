@@ -82,7 +82,7 @@ public class HrmSalarySlipController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得工资条")
+    @Operation(summary = "查询工资条")
     @Parameter(name = "id", description = "工资条编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:salary:slip:query')")
     public CommonResult<HrmSalarySlipRespVO> getSalarySlip(@RequestParam("id") Long id) {

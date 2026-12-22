@@ -207,10 +207,10 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MesDvMachineryImportRespVO importMachineryList(List<MesDvMachineryImportExcelVO> importMachineryList,
+    public MesDvMachineryImportRespVO importMachineryList(List<MesDvMachineryImportExcelVO> importMachineries,
                                                           boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importMachineryList)) {
+        if (CollUtil.isEmpty(importMachineries)) {
             throw exception(DV_MACHINERY_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -227,7 +227,7 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
                 .createCodes(new ArrayList<>()).updateCodes(new ArrayList<>())
                 .failureCodes(new LinkedHashMap<>()).build();
         AtomicInteger index = new AtomicInteger(1);
-        importMachineryList.forEach(importItem -> {
+        importMachineries.forEach(importItem -> {
             int currentIndex = index.getAndIncrement();
             // 3.1 校验必填字段
             String key = StrUtil.blankToDefault(importItem.getCode(), "第 " + currentIndex + " 行");

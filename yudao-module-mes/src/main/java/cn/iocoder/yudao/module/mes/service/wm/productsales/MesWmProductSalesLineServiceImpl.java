@@ -56,7 +56,6 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
     @Lazy // 延迟加载，避免循环依赖
     private MesWmProductSalesService productSalesService;
     @Resource
-    @Lazy
     private MesWmSalesNoticeLineService salesNoticeLineService;
 
     @Override

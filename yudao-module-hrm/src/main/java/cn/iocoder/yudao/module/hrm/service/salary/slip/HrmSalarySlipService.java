@@ -55,10 +55,10 @@ public interface HrmSalarySlipService {
     PageResult<HrmSalarySlipDO> getSalarySlipPage(HrmSalarySlipPageReqVO reqVO);
 
     /**
-     * 获得工资条详情
+     * 查询工资条
      *
      * @param id 工资条编号
-     * @return 工资条详情
+     * @return 工资条
      */
     HrmSalarySlipDO getSalarySlip(Long id);
 

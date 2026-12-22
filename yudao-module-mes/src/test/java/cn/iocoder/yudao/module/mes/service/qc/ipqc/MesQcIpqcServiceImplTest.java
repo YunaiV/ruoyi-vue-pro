@@ -570,4 +570,30 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
         assertEquals("FB-001", ipqc.getSourceDocCode());
     }
 
+    @Test
+    public void testGetIpqc_success() {
+        // mock 数据
+        MesQcIpqcDO dbIpqc = randomPojo(MesQcIpqcDO.class);
+        ipqcMapper.insert(dbIpqc);
+        // 准备参数
+        Long id = dbIpqc.getId();
+
+        // 调用
+        MesQcIpqcDO ipqc = ipqcService.getIpqc(id);
+        // 断言
+        assertEquals(id, ipqc.getId());
+        assertEquals(dbIpqc.getCode(), ipqc.getCode());
+    }
+
+    @Test
+    public void testGetIpqc_notExists() {
+        // 准备参数
+        Long id = randomLongId();
+
+        // 调用
+        MesQcIpqcDO ipqc = ipqcService.getIpqc(id);
+        // 断言
+        assertNull(ipqc);
+    }
+
 }

@@ -42,7 +42,7 @@ public interface HrmSalaryGroupService {
     void deleteSalaryGroup(Long id);
 
     /**
-     * 获得薪资组
+     * 查询薪资组
      *
      * @param id 薪资组编号
      * @return 薪资组

@@ -262,6 +262,7 @@ public class HrmSalarySlipTemplateServiceImplTest extends BaseDbUnitTest {
             o.setTenantId(TENANT_ID);
         });
         salarySlipTemplateMapper.insert(defaultTemplate);
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Arrays.asList(
                 createSalaryOption(HrmSalaryOptionCodeEnum.EXPECTED_PAY.getCode(), 210, "应发工资"),
                 createSalaryOption(HrmSalaryOptionCodeEnum.PERSONAL_TAX.getCode(), 230, "个人所得税"),
@@ -296,6 +297,7 @@ public class HrmSalarySlipTemplateServiceImplTest extends BaseDbUnitTest {
             o.setTenantId(TENANT_ID);
         });
         salarySlipTemplateMapper.insert(tenantTemplate);
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Collections.emptyList());
 
         // 调用
@@ -348,6 +350,7 @@ public class HrmSalarySlipTemplateServiceImplTest extends BaseDbUnitTest {
         });
         TenantUtils.execute(OTHER_TENANT_ID, () -> salarySlipTemplateMapper.insert(otherTemplate));
         TenantUtils.execute(OTHER_TENANT_ID, () -> salarySlipTemplateMapper.insert(otherDefaultTemplate));
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Collections.emptyList());
 
         // 调用，并断言：当前租户读不到，也不会把其它租户的默认模板当作平台默认模板
@@ -378,11 +381,12 @@ public class HrmSalarySlipTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetSalarySlipTemplate_customAppendUnclassifiedOptions() {
-        // mock 数据
+        // mock 方法
         when(salaryOptionService.getSalaryOptionList(false)).thenReturn(Arrays.asList(
                 createSalaryOption(10101, 10, "基本工资"),
                 createSalaryOption(10102, 10, "岗位工资"),
                 createSalaryOption(HrmSalaryOptionCodeEnum.REAL_PAY.getCode(), 240, "实发工资")));
+        // mock 数据
         HrmSalarySlipTemplateSaveReqVO reqVO = randomPojo(HrmSalarySlipTemplateSaveReqVO.class, o -> {
             o.setId(null);
             o.setName("自定义工资条");

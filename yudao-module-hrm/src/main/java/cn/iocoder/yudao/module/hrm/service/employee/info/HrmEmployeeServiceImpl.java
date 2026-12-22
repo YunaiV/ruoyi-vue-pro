@@ -622,10 +622,10 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public List<Long> createEmployeeList(List<HrmEmployeeCreateFromUserReqVO> createReqVOList) {
+    public List<Long> createEmployeeList(List<HrmEmployeeCreateFromUserReqVO> createReqVOs) {
         // 1.1 校验后台用户，并一次性加载用户资料
         Set<Long> userIds = new HashSet<>();
-        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOList) {
+        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOs) {
             if (!userIds.add(employeeReqVO.getUserId())) {
                 throw exception(EMPLOYEE_CREATE_USER_LIST_DUPLICATE);
             }
@@ -637,7 +637,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
         Set<String> jobNumbers = new HashSet<>();
         Set<String> mobiles = new HashSet<>();
         List<HrmEmployeeSaveReqVO> saveReqVOList = new ArrayList<>();
-        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOList) {
+        for (HrmEmployeeCreateFromUserReqVO employeeReqVO : createReqVOs) {
             AdminUserRespDTO user = userMap.get(employeeReqVO.getUserId());
             if (user == null) {
                 throw exception(EMPLOYEE_CREATE_USER_NOT_EXISTS);

@@ -65,7 +65,7 @@ public class HrmSalaryTaxRuleController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得计税规则")
+    @Operation(summary = "查询计税规则")
     @Parameter(name = "id", description = "计税规则编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:salary:tax-rule:query')")
     public CommonResult<HrmSalaryTaxRuleRespVO> getSalaryTaxRule(@RequestParam("id") Long id) {

@@ -37,8 +37,7 @@ public interface MesDvMachineryTypeMapper extends BaseMapperX<MesDvMachineryType
     }
 
     default MesDvMachineryTypeDO selectByCode(String code) {
-        return selectOne(new LambdaQueryWrapperX<MesDvMachineryTypeDO>()
-                .eq(MesDvMachineryTypeDO::getCode, code));
+        return selectOne(MesDvMachineryTypeDO::getCode, code);
     }
 
     default Long selectCountByParentId(Long parentId) {

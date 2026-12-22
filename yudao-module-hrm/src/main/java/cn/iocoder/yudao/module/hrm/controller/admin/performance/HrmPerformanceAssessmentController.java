@@ -106,7 +106,7 @@ public class HrmPerformanceAssessmentController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得员工绩效考核")
+    @Operation(summary = "查询员工绩效考核详情")
     @Parameter(name = "id", description = "员工绩效考核编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:performance:plan:query')")
     public CommonResult<HrmPerformanceAssessmentRespVO> getPerformanceAssessment(@RequestParam("id") Long id) {

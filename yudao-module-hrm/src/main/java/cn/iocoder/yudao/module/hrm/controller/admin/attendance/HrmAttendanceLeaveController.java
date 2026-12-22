@@ -52,7 +52,7 @@ public class HrmAttendanceLeaveController {
     private DeptApi deptApi;
 
     @GetMapping("/get")
-    @Operation(summary = "获得请假")
+    @Operation(summary = "查询请假记录")
     @Parameter(name = "id", description = "请假记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('hrm:attendance:leave:query', "
             + "'bpm:process-instance:query', 'bpm:task:query')")
@@ -71,7 +71,7 @@ public class HrmAttendanceLeaveController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出请假")
+    @Operation(summary = "导出请假记录 Excel")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:leave:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
     public void exportAttendanceLeaveExcel(@Validated HrmAttendanceLeavePageReqVO exportReqVO,

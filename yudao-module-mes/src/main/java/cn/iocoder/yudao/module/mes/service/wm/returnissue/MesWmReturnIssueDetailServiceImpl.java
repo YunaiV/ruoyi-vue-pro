@@ -37,7 +37,6 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
     @Resource
-    @Lazy
     private MesWmMaterialStockService materialStockService;
 
     @Override

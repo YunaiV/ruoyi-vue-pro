@@ -100,6 +100,9 @@ public class MesQcRqcController {
     @PreAuthorize("@ss.hasPermission('mes:qc-rqc:query')")
     public CommonResult<MesQcRqcRespVO> getRqc(@RequestParam("id") Long id) {
         MesQcRqcDO rqc = rqcService.getRqc(id);
+        if (rqc == null) {
+            return success(null);
+        }
         return success(buildRqcRespVOList(Collections.singletonList(rqc)).get(0));
     }
 

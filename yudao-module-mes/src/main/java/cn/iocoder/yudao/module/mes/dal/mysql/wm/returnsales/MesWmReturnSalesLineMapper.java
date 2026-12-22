@@ -25,8 +25,7 @@ public interface MesWmReturnSalesLineMapper extends BaseMapperX<MesWmReturnSales
     }
 
     default List<MesWmReturnSalesLineDO> selectListByReturnId(Long returnId) {
-        return selectList(new LambdaQueryWrapperX<MesWmReturnSalesLineDO>()
-                .eq(MesWmReturnSalesLineDO::getReturnId, returnId));
+        return selectList(MesWmReturnSalesLineDO::getReturnId, returnId);
     }
 
     default void deleteByReturnId(Long returnId) {

@@ -39,13 +39,11 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
     @Resource
     private MesMdItemService itemService;
     @Resource
-    @Lazy
     private MesWmOutsourceReceiptDetailService outsourceReceiptDetailService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesWmOutsourceReceiptService outsourceReceiptService;
     @Resource
-    @Lazy
     private MesProWorkOrderService workOrderService;
     @Resource
     private MesWmBatchService batchService;

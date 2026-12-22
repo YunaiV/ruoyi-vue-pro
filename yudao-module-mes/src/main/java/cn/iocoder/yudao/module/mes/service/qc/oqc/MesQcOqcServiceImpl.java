@@ -58,16 +58,12 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     @Lazy // 延迟加载，避免循环依赖
     private MesQcDefectRecordService defectRecordService;
     @Resource
-    @Lazy
     private MesMdClientService clientService;
     @Resource
-    @Lazy
     private MesMdItemService itemService;
     @Resource
-    @Lazy
     private MesWmProductSalesLineService productSalesLineService;
     @Resource
-    @Lazy
     private MesWmProductSalesService productSalesService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖

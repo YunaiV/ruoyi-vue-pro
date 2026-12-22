@@ -31,11 +31,11 @@ public class WmsInventoryHistoryServiceImpl implements WmsInventoryHistoryServic
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void createInventoryHistoryList(List<WmsInventoryHistoryDO> list) {
-        if (CollUtil.isEmpty(list)) {
+    public void createInventoryHistoryList(List<WmsInventoryHistoryDO> inventoryHistories) {
+        if (CollUtil.isEmpty(inventoryHistories)) {
             return;
         }
-        inventoryHistoryMapper.insertBatch(list);
+        inventoryHistoryMapper.insertBatch(inventoryHistories);
     }
 
 }

@@ -85,7 +85,7 @@ public class HrmPerformanceResultTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得绩效结果模板")
+    @Operation(summary = "查询绩效结果模板")
     @Parameter(name = "id", description = "模板编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:performance:result-template:query')")
     public CommonResult<HrmPerformanceResultTemplateRespVO> getPerformanceResultTemplate(
