@@ -160,10 +160,12 @@ yudao:
             mqtt-port: 1883                       # MQTT Broker 端口
             mqtt-username: admin                  # MQTT 用户名
             mqtt-password: public                 # MQTT 密码
-            mqtt-client-id: iot-gateway-mqtt      # MQTT 客户端 ID
+            mqtt-client-id: iot-gateway-mqtt      # MQTT 客户端 ID。多个网关连接同一个 EMQX 时，需要各不相同
             mqtt-ssl: false                       # 是否开启 SSL
             mqtt-topics:
-              - "/sys/#"                          # 系统主题
+              # 系统主题。使用共享订阅，格式为 $share/{分组}/{主题}：多个网关连接同一个 EMQX 时，每条消息只由其中一个处理
+              # 注意：不同环境共用一个 EMQX 时，需要使用不同的分组，否则会互相抢消息
+              - "$share/iot-gateway//sys/#"
             mqtt-qos: 1                           # 默认 QoS
             clean-session: true                   # 是否启用 Clean Session (默认: true)
             keep-alive-interval-seconds: 60       # 心跳间隔，单位秒 (默认: 60)

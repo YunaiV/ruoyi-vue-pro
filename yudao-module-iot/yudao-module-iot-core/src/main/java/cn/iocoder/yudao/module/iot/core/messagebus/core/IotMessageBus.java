@@ -46,13 +46,10 @@ public interface IotMessageBus {
     void register(IotMessageSubscriber<?> subscriber);
 
     /**
-     * 取消注册消息订阅者
+     * 取消注册消息订阅者：停止它的消费，之后的消息由同组的其它订阅者消费；未注册时忽略
      *
      * @param subscriber 订阅者
      */
-    default void unregister(IotMessageSubscriber<?> subscriber) {
-        // TODO 芋艿：暂时不实现，需求量不大，但是
-        // throw new UnsupportedOperationException("取消注册消息订阅者功能，尚未实现");
-    }
+    void unregister(IotMessageSubscriber<?> subscriber);
 
 }

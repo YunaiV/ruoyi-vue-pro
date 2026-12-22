@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.iot.core.messagebus.core.local;
 import cn.iocoder.yudao.module.iot.core.messagebus.config.IotMessageBusAutoConfiguration;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageBus;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageSubscriber;
+import cn.iocoder.yudao.module.iot.core.messagebus.core.TestMessage;
+import cn.iocoder.yudao.module.iot.core.messagebus.core.TestMessageSubscriber;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -109,6 +111,29 @@ public class LocalIotMessageBusIntegrationTest {
         assertEquals(1, subscriber1Count.get(), "订阅者 1 应该收到 1 条消息");
         assertEquals(1, subscriber2Count.get(), "订阅者 2 应该收到 1 条消息");
         log.info("[testSendMessageWithTwoSubscribers][测试完成，订阅者 1 收到消息数({}) 订阅者 2 收到消息数({})]", subscriber1Count.get(), subscriber2Count.get());
+    }
+
+    /**
+     * 取消注册后，由重新注册的订阅者消费
+     */
+    @Test
+    public void testUnregister() {
+        // 准备参数
+        TestMessageSubscriber oldSubscriber = new TestMessageSubscriber();
+        TestMessageSubscriber newSubscriber = new TestMessageSubscriber();
+        messageBus.register(oldSubscriber);
+
+        // 调用
+        messageBus.unregister(oldSubscriber);
+        messageBus.unregister(oldSubscriber); // 重复取消，忽略
+        messageBus.register(newSubscriber);
+        messageBus.post(newSubscriber.getTopic(), new TestMessage());
+        // 断言
+        assertEquals(0, oldSubscriber.getMessages().size());
+        assertEquals(1, newSubscriber.getMessages().size());
+
+        // 清理：避免影响使用同一个 Topic 的其它测试
+        messageBus.unregister(newSubscriber);
     }
 
     /**

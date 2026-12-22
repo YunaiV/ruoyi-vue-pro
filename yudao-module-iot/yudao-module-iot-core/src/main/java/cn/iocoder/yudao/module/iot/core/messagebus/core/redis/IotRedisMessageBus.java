@@ -16,9 +16,12 @@ import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.stream.StreamMessageListenerContainer;
+import org.springframework.data.redis.stream.Subscription;
 
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static cn.iocoder.yudao.framework.mq.redis.config.YudaoRedisMQConsumerAutoConfiguration.buildConsumerName;
@@ -41,6 +44,11 @@ public class IotRedisMessageBus implements IotMessageBus {
      */
     @Getter
     private final List<IotMessageSubscriber<?>> subscribers = new CopyOnWriteArrayList<>();
+
+    /**
+     * 订阅者对应的 Redis Stream 订阅，取消注册时使用
+     */
+    private final Map<IotMessageSubscriber<?>, Subscription> subscriptions = new ConcurrentHashMap<>();
 
     public IotRedisMessageBus(RedisTemplate<String, ?> redisTemplate) {
         this.redisTemplate = redisTemplate;
@@ -106,13 +114,31 @@ public class IotRedisMessageBus implements IotMessageBus {
                 .builder(streamOffset).consumer(consumer)
                 .autoAcknowledge(false) // 不自动 ack
                 .cancelOnError(throwable -> false); // 默认配置，发生异常就取消消费，显然不符合预期；因此，我们设置为 false
-        redisStreamMessageListenerContainer.register(builder.build(), message -> {
+        this.subscribers.add(subscriber); // 需要先添加：监听器根据它，判断是否已取消注册
+        Subscription subscription = redisStreamMessageListenerContainer.register(builder.build(), message -> {
+            // 特殊：取消注册时，正在进行的拉取仍可能返回消息；此时不消费、不 ack，由 pending 重投任务重新投递
+            if (!subscribers.contains(subscriber)) {
+                log.warn("[register][topic({}) group({}) 已取消注册，消息({}) 等待重新投递]",
+                        subscriber.getTopic(), subscriber.getGroup(), message.getId());
+                return;
+            }
             // 消费消息
             subscriber.onMessage(JsonUtils.parseObject(message.getValue(), type));
             // ack 消息消费完成
             redisTemplate.opsForStream().acknowledge(subscriber.getGroup(), message);
         });
-        this.subscribers.add(subscriber);
+        this.subscriptions.put(subscriber, subscription);
+    }
+
+    @Override
+    public void unregister(IotMessageSubscriber<?> subscriber) {
+        Subscription subscription = subscriptions.remove(subscriber);
+        if (subscription == null) {
+            return;
+        }
+        subscribers.remove(subscriber);
+        redisStreamMessageListenerContainer.remove(subscription);
+        log.info("[unregister][topic({}) group({}) 取消注册成功]", subscriber.getTopic(), subscriber.getGroup());
     }
 
 }

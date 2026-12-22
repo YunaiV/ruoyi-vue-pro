@@ -77,8 +77,8 @@ public class IotMqttAuthHandler extends IotMqttAbstractHandler {
             // 2.2 解析设备信息
             IotDeviceIdentity deviceInfo = IotDeviceAuthUtils.parseUsername(username);
             Assert.notNull(deviceInfo, "解析设备信息失败");
-            // 2.3 获取设备信息
-            IotDeviceRespDTO device = deviceService.getDeviceFromCache(deviceInfo.getProductKey(), deviceInfo.getDeviceName());
+            // 2.3 获取设备信息：连接会绑定它的编号和租户，所以查询最新的，避免缓存还是已删除的同名设备
+            IotDeviceRespDTO device = deviceService.refreshDevice(deviceInfo.getProductKey(), deviceInfo.getDeviceName());
             Assert.notNull(device, "设备不存在");
 
             // 3.1 注册连接

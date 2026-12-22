@@ -59,13 +59,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
 
                 @Override
                 public IotDeviceRespDTO load(KeyValue<String, String> kv) {
-                    CommonResult<IotDeviceRespDTO> result = deviceApi.getDevice(new IotDeviceGetReqDTO()
-                            .setProductKey(kv.getKey()).setDeviceName(kv.getValue()));
-                    IotDeviceRespDTO device = result.getCheckedData();
-                    Assert.notNull(device, "设备({}/{}) 不能为空", kv.getKey(), kv.getValue());
-                    // 相互缓存
-                    deviceCaches.put(device.getId(), device);
-                    return device;
+                    return loadDevice(kv.getKey(), kv.getValue());
                 }
             });
 
@@ -100,6 +94,26 @@ public class IotDeviceServiceImpl implements IotDeviceService {
     }
 
     @Override
+    public IotDeviceRespDTO refreshDevice(String productKey, String deviceName) {
+        IotDeviceRespDTO device = loadDevice(productKey, deviceName);
+        deviceCaches2.put(new KeyValue<>(productKey, deviceName), device);
+        return device;
+    }
+
+    /**
+     * 通过 productKey + deviceName 查询设备，并缓存到 {@link #deviceCaches}
+     */
+    private IotDeviceRespDTO loadDevice(String productKey, String deviceName) {
+        CommonResult<IotDeviceRespDTO> result = deviceApi.getDevice(new IotDeviceGetReqDTO()
+                .setProductKey(productKey).setDeviceName(deviceName));
+        IotDeviceRespDTO device = result.getCheckedData();
+        Assert.notNull(device, "设备({}/{}) 不能为空", productKey, deviceName);
+        // 相互缓存
+        deviceCaches.put(device.getId(), device);
+        return device;
+    }
+
+    @Override
     public boolean isBroadcastTopicSubscribeAllowed(String topic, String productKey, String deviceName) {
         // 1. 解析 Topic 所属产品的编号：格式不正确时，不允许订阅
         Long topicProductId = IotDeviceMessageUtils.parseBroadcastTopicProductId(topic);
@@ -107,14 +121,14 @@ public class IotDeviceServiceImpl implements IotDeviceService {
             return false;
         }
 
-        // 2. 校验产品和设备属于同一个租户：租户缺失时，不允许订阅
+        // 2. 校验产品和设备属于同一个租户：查询最新的设备，避免缓存还是已删除的同名设备；租户缺失时，不允许订阅
         try {
-            IotDeviceRespDTO device = getDeviceFromCache(productKey, deviceName);
+            IotDeviceRespDTO device = refreshDevice(productKey, deviceName);
             IotProductRespDTO product = productCaches.getUnchecked(topicProductId);
             return device.getTenantId() != null
                     && ObjUtil.equal(product.getTenantId(), device.getTenantId());
         } catch (Exception e) {
-            log.warn("[isBroadcastTopicSubscribeAllowed][设备({}/{}) 订阅 Topic({}) 校验失败，不允许订阅]",
+            log.warn("[isBroadcastTopicSubscribeAllowed][productKey({}) deviceName({}) topic({}) 校验失败，不允许订阅]",
                     productKey, deviceName, topic, e);
             return false;
         }

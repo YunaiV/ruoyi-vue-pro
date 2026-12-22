@@ -54,6 +54,16 @@ public class IotLocalMessageBus implements IotMessageBus {
                 topic, subscriber.getGroup(), subscriber.getClass().getName());
     }
 
+    @Override
+    public void unregister(IotMessageSubscriber<?> subscriber) {
+        List<IotMessageSubscriber<?>> topicSubscribers = subscribers.get(subscriber.getTopic());
+        if (topicSubscribers == null || !topicSubscribers.remove(subscriber)) {
+            return;
+        }
+        log.info("[unregister][topic({}) group({}) 取消注册消费者({}) 成功]",
+                subscriber.getTopic(), subscriber.getGroup(), subscriber.getClass().getName());
+    }
+
     @EventListener
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void onMessage(IotLocalMessage message) {

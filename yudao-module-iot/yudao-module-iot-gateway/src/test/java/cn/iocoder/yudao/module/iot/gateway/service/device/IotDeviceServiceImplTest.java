@@ -13,6 +13,7 @@ import org.mockito.Mock;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -34,6 +35,22 @@ public class IotDeviceServiceImplTest extends BaseMockitoUnitTest {
     private IotDeviceCommonApi deviceApi;
 
     @Test
+    public void testRefreshDevice_recreatedByOtherTenant() {
+        // mock 方法：租户 1 的设备已缓存，之后被删除，租户 2 创建了同名的设备
+        IotDeviceRespDTO oldDevice = mockDevice(1L, "dn", 1L);
+        assertSame(oldDevice, deviceService.getDeviceFromCache("pk", "dn"));
+        IotDeviceRespDTO newDevice = mockDevice(2L, "dn", 2L);
+        assertSame(oldDevice, deviceService.getDeviceFromCache("pk", "dn"));
+
+        // 调用
+        IotDeviceRespDTO result = deviceService.refreshDevice("pk", "dn");
+        // 断言：返回最新的设备，并更新缓存
+        assertSame(newDevice, result);
+        assertSame(newDevice, deviceService.getDeviceFromCache("pk", "dn"));
+        assertSame(newDevice, deviceService.getDeviceFromCache(2L));
+    }
+
+    @Test
     public void testIsBroadcastTopicSubscribeAllowed_sameTenant() {
         // mock 方法：Topic 属于同一个租户的其它产品
         mockDevice(1L, "dn", 1L);
@@ -41,7 +58,7 @@ public class IotDeviceServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言
         assertTrue(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn"));
-        // 断言：再次校验时，使用缓存
+        // 断言：再次校验时，产品使用缓存
         assertTrue(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn"));
         verify(deviceApi, times(1)).getProduct(any());
     }
@@ -56,6 +73,36 @@ public class IotDeviceServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言：租户 1 查询后产品已缓存，租户 2 仍然不允许
         assertTrue(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn1"));
         assertFalse(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn2"));
+    }
+
+    @Test
+    public void testIsBroadcastTopicSubscribeAllowed_recreatedByOtherTenant() {
+        // mock 方法：Topic 属于租户 1，租户 1 的设备已缓存
+        mockDevice(1L, "dn", 1L);
+        mockProduct(new IotProductRespDTO().setId(TOPIC_PRODUCT_ID).setTenantId(1L));
+        assertTrue(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn"));
+        // mock 方法：设备被删除，租户 2 创建了同名的设备
+        mockDevice(2L, "dn", 2L);
+
+        // 调用，并断言：使用当前设备的租户，不使用缓存
+        assertFalse(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn"));
+    }
+
+    @Test
+    public void testIsBroadcastTopicSubscribeAllowed_deviceQueryFailed() {
+        // 准备参数
+        IotDeviceGetReqDTO reqDTO = new IotDeviceGetReqDTO().setProductKey("pk").setDeviceName("dn");
+        // mock 方法：设备已缓存，之后先是不存在，再是查询失败
+        mockDevice(1L, "dn", 1L);
+        deviceService.getDeviceFromCache("pk", "dn");
+        when(deviceApi.getDevice(reqDTO)).thenReturn(CommonResult.success(null))
+                .thenReturn(CommonResult.error(INTERNAL_SERVER_ERROR));
+
+        // 调用，并断言：都不使用缓存
+        assertFalse(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn"));
+        assertFalse(deviceService.isBroadcastTopicSubscribeAllowed(TOPIC, "pk", "dn"));
+        // 断言：不查询产品
+        verify(deviceApi, never()).getProduct(any());
     }
 
     @Test
@@ -100,10 +147,12 @@ public class IotDeviceServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(deviceApi);
     }
 
-    private void mockDevice(Long id, String deviceName, Long tenantId) {
+    private IotDeviceRespDTO mockDevice(Long id, String deviceName, Long tenantId) {
+        IotDeviceRespDTO device = new IotDeviceRespDTO().setId(id)
+                .setProductKey("pk").setDeviceName(deviceName).setTenantId(tenantId);
         when(deviceApi.getDevice(new IotDeviceGetReqDTO().setProductKey("pk").setDeviceName(deviceName)))
-                .thenReturn(CommonResult.success(new IotDeviceRespDTO().setId(id)
-                        .setProductKey("pk").setDeviceName(deviceName).setTenantId(tenantId)));
+                .thenReturn(CommonResult.success(device));
+        return device;
     }
 
     private void mockProduct(IotProductRespDTO product) {

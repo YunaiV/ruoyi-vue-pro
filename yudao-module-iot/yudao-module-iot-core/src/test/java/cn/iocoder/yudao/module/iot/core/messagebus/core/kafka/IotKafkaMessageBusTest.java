@@ -2,12 +2,15 @@ package cn.iocoder.yudao.module.iot.core.messagebus.core.kafka;
 
 import cn.hutool.core.util.ReflectUtil;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageRejectedException;
+import cn.iocoder.yudao.module.iot.core.messagebus.core.TestMessageSubscriber;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
 import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -16,7 +19,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * {@link IotKafkaMessageBus} 确认发送的单元测试：KafkaTemplate 为 mock，不连接 Kafka
+ * {@link IotKafkaMessageBus} 的单元测试：KafkaTemplate、消费容器为 mock，不连接 Kafka
  *
  * @author 芋道源码
  */
@@ -84,6 +87,31 @@ public class IotKafkaMessageBusTest {
     public void testValidateConfirmable_acksDefault() {
         // 调用，并断言：未配置时使用 kafka-clients 的默认值，可以确认发送
         assertDoesNotThrow(() -> buildMessageBus(new KafkaProperties(), mockKafkaTemplate()).validateConfirmable());
+    }
+
+    @Test
+    @SuppressWarnings("rawtypes")
+    public void testUnregister() {
+        try (MockedConstruction<ConcurrentMessageListenerContainer> containers = mockConstruction(ConcurrentMessageListenerContainer.class)) {
+            // 准备参数
+            IotKafkaMessageBus messageBus = buildMessageBus(new KafkaProperties(), mockKafkaTemplate());
+            TestMessageSubscriber oldSubscriber = new TestMessageSubscriber();
+            TestMessageSubscriber newSubscriber = new TestMessageSubscriber();
+            messageBus.register(oldSubscriber);
+            messageBus.register(newSubscriber);
+
+            // 调用：取消旧的订阅者
+            messageBus.unregister(oldSubscriber);
+            messageBus.unregister(oldSubscriber); // 重复取消，忽略
+            // 断言：只停止该订阅者的消费容器
+            verify(containers.constructed().get(0)).stop();
+            verify(containers.constructed().get(1), never()).stop();
+
+            // 调用：取消新的订阅者
+            messageBus.unregister(newSubscriber);
+            // 断言：同组的新订阅者仍然是注册状态，可以取消
+            verify(containers.constructed().get(1)).stop();
+        }
     }
 
     @SuppressWarnings("unchecked")
