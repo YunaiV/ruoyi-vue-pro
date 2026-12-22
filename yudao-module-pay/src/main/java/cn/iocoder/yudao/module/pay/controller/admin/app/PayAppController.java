@@ -114,4 +114,12 @@ public class PayAppController {
         return success(PayAppConvert.INSTANCE.convertList(list));
     }
 
+    @GetMapping("/simple-list")
+    @Operation(summary = "查询支付应用精简列表", description = "包含被禁用的支付应用，主要用于前端的下拉选项")
+    public CommonResult<List<PayAppRespVO>> getSimpleAppList() {
+        List<PayAppDO> list = appService.getAppList();
+        return success(convertList(list, app -> // 只返回 id、name 字段
+                new PayAppRespVO().setId(app.getId()).setName(app.getName())));
+    }
+
 }

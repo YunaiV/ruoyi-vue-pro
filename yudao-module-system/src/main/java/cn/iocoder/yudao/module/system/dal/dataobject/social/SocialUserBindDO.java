@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.system.dal.dataobject.social;
 
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -12,7 +13,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 社交用户的绑定
- * 即 {@link SocialUserDO} 与 UserDO 的关联表
+ * 即 {@link SocialUserDO} 与系统用户（管理员、会员）的关联表
  *
  * @author 芋道源码
  */
@@ -32,7 +33,7 @@ public class SocialUserBindDO extends BaseDO {
     /**
      * 关联的用户编号
      *
-     * 关联 UserDO 的编号
+     * 由 {@link #userType} 区分：管理员关联 {@link AdminUserDO#getId()}，会员关联 MemberUserDO 的 id 字段
      */
     private Long userId;
     /**
