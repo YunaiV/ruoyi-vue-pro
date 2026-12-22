@@ -131,7 +131,7 @@ public interface AiKnowledgeDocumentService {
      *
      * @param ids 文档编号列表
      */
-    void updateKnowledgeDocumentRetrievalCountIncr(Collection<Long> ids);
+    void updateKnowledgeDocumentListRetrievalCountIncr(Collection<Long> ids);
 
     /**
      * 获取文档 Map

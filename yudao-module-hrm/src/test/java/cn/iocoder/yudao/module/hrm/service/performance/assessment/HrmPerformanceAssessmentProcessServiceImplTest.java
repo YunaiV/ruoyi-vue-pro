@@ -441,7 +441,7 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         HrmPerformancePlanDO plan = randomPlan();
         HrmPerformanceAssessmentDO assessment = randomAssessment(
                 plan.getId(), HrmPerformanceStageTypeEnum.RESULT_AUDIT.getType());
-        when(employeeService.getEmployeeListByIds(Collections.singleton(EMPLOYEE_ID)))
+        when(employeeService.getEmployeeList(Collections.singleton(EMPLOYEE_ID)))
                 .thenReturn(Collections.singletonList(
                         new HrmEmployeeDO().setId(EMPLOYEE_ID).setUserId(3001L)));
         when(planService.getPerformancePlan(plan.getId())).thenReturn(plan);

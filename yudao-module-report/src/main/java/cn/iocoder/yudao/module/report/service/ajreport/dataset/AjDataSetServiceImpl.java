@@ -1330,7 +1330,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             throw exception(AJ_DATA_SET_DEFINITION_INVALID, "文件里没有数据集");
         }
         // 1.2 含脚本时校验脚本权限：同大屏导入，在任何写入之前；定义不合法时在这里抛出
-        if (containsDataSetDefinitionScript(definitions)) {
+        if (hasDataSetDefinitionScript(definitions)) {
             requireScriptPermission();
         }
 
@@ -1385,7 +1385,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     @Override
-    public boolean containsDataSetDefinitionScript(List<AjDataSetDefinitionBO> definitions) {
+    public boolean hasDataSetDefinitionScript(List<AjDataSetDefinitionBO> definitions) {
         // 与导入走同一套转换、校验：定义不合法时抛出，不当成「不含脚本」放行；调用方据此在任何写入之前拦下
         List<AjDataSetSaveReqVO> reqVOs = buildDataSetSaveReqVOList(definitions);
         return anyMatch(reqVOs, reqVO -> containsScript(reqVO.getParams(), reqVO.getTransforms()));

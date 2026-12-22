@@ -142,7 +142,8 @@ public class OaSupplyApplyServiceImpl implements OaSupplyApplyService {
         validateSupplyApplyItems(items);
 
         // 2. 更新审批中状态
-        int count = supplyApplyMapper.updateStatusAndClearProcessInstanceId(id, apply.getStatus(), BpmProcessInstanceStatusEnum.RUNNING.getStatus());
+        int count = supplyApplyMapper.updateStatusAndProcessInstanceIdToNullByIdAndStatus(
+                id, apply.getStatus(), BpmProcessInstanceStatusEnum.RUNNING.getStatus());
         if (count == 0) {
             throw exception(SUPPLY_APPLY_STATUS_INVALID);
         }

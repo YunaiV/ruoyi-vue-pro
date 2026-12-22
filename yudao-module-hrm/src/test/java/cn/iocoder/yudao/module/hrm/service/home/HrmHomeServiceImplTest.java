@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.hrm.service.home;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.home.vo.HrmHomeCalendarItemRespVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.home.vo.HrmHrHomeStatisticsRespVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.home.vo.HrmTeamHomeStatisticsRespVO;
@@ -338,7 +339,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
                 eq(loginEmployee.getId()), aryEq(new LocalDateTime[]{
                         date.atStartOfDay(), date.atTime(LocalTime.MAX)})))
                 .thenReturn(Collections.singletonList(personalNote));
-        when(employeeService.getEmployeeList(any()))
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class)))
                 .thenReturn(Arrays.asList(loginEmployee, birthdayEmployee, pendingEntryEmployee,
                         pendingLeaveEmployee, leftEmployee));
         when(employeeQuitInfoService.getQuitInfoListByEmployeeIds(anyCollection()))
@@ -383,7 +384,7 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
                                 .reminderTime(date.atTime(9, 0)).build(),
                         HrmEmployeePersonalNoteDO.builder().id(2L).employeeId(1L).content("事项二")
                                 .reminderTime(date.atTime(10, 0)).build()));
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.emptyList());
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(Collections.emptyList());
         when(recruitInterviewService.getRecruitInterviewListByInterviewTimeBetween(
                 aryEq(new LocalDateTime[]{
                         date.atStartOfDay(), date.plusDays(1).atTime(LocalTime.MAX)})))
@@ -412,7 +413,8 @@ public class HrmHomeServiceImplTest extends BaseMockitoUnitTest {
         when(employeeService.getEmployeeByUserId(100L)).thenReturn(loginEmployee);
         when(personalNoteService.getPersonalNoteList(eq(loginEmployee.getId()), any()))
                 .thenReturn(Collections.emptyList());
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.singletonList(birthdayEmployee));
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class)))
+                .thenReturn(Collections.singletonList(birthdayEmployee));
         when(recruitInterviewService.getRecruitInterviewListByInterviewTimeBetween(any()))
                 .thenReturn(Collections.emptyList());
         when(recruitCandidateService.getRecruitCandidateMap(anyCollection()))

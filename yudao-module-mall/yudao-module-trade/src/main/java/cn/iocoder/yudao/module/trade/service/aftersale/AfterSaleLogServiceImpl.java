@@ -29,7 +29,7 @@ public class AfterSaleLogServiceImpl implements AfterSaleLogService {
     }
 
     @Override
-    public List<AfterSaleLogDO> getAfterSaleLogList(Long afterSaleId) {
+    public List<AfterSaleLogDO> getAfterSaleLogListByAfterSaleId(Long afterSaleId) {
         return afterSaleLogMapper.selectListByAfterSaleId(afterSaleId);
     }
 

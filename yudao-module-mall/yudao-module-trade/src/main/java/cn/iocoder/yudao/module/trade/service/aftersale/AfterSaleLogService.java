@@ -29,6 +29,6 @@ public interface AfterSaleLogService {
      * @param afterSaleId 售后编号
      * @return 售后日志列表
      */
-    List<AfterSaleLogDO> getAfterSaleLogList(Long afterSaleId);
+    List<AfterSaleLogDO> getAfterSaleLogListByAfterSaleId(Long afterSaleId);
 
 }

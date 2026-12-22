@@ -369,7 +369,7 @@ public class HrmPerformanceAssessmentProcessServiceImpl
         if (CollUtil.isEmpty(validEmployeeIds)) {
             return;
         }
-        List<HrmEmployeeDO> employees = employeeService.getEmployeeListByIds(validEmployeeIds);
+        List<HrmEmployeeDO> employees = employeeService.getEmployeeList(validEmployeeIds);
         HrmPerformancePlanDO plan = planService.getPerformancePlan(assessment.getPlanId());
         if (CollUtil.isEmpty(employees) || plan == null) {
             return;
@@ -537,7 +537,7 @@ public class HrmPerformanceAssessmentProcessServiceImpl
                 .setStageType(HrmPerformanceStageTypeEnum.APPEAL_CONFIRM.getType())
                 .setStageSort(appealStage.getSort());
         assessmentMapper.updateById(updateObj);
-        assessmentMapper.updateAppealResultToClearById(assessment.getId());
+        assessmentMapper.updateAppealResultToNullById(assessment.getId());
 
         // 3. 刷新绩效计划的完成状态
         refreshPlanCompletionState(assessment.getPlanId());
@@ -966,7 +966,7 @@ public class HrmPerformanceAssessmentProcessServiceImpl
                 .setSelfComment(null).setReviewerComment(null);
 
         // 2. 清空员工绩效考核和指标结果
-        assessmentMapper.updateResultToClearById(assessment.getId());
+        assessmentMapper.updateResultResetById(assessment.getId());
         assessmentQuotaMapper.updateReviewScoreToNullByAssessmentId(assessment.getId());
     }
 

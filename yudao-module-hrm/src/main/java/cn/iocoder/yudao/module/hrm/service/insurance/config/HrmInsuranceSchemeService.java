@@ -76,7 +76,7 @@ public interface HrmInsuranceSchemeService {
      * @param ids 社保方案编号集合
      * @return 社保方案列表
      */
-    List<HrmInsuranceSchemeDO> getSchemeListByIds(Collection<Long> ids);
+    List<HrmInsuranceSchemeDO> getSchemeList(Collection<Long> ids);
 
     /**
      * 获得指定编号的社保方案 Map
@@ -85,7 +85,7 @@ public interface HrmInsuranceSchemeService {
      * @return 社保方案 Map
      */
     default Map<Long, HrmInsuranceSchemeDO> getSchemeMap(Collection<Long> ids) {
-        return convertMap(getSchemeListByIds(ids), HrmInsuranceSchemeDO::getId);
+        return convertMap(getSchemeList(ids), HrmInsuranceSchemeDO::getId);
     }
 
     /**

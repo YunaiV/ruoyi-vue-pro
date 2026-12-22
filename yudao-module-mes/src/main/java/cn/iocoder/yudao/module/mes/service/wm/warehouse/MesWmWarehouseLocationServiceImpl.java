@@ -176,7 +176,7 @@ public class MesWmWarehouseLocationServiceImpl implements MesWmWarehouseLocation
 
     @Override
     public List<MesWmWarehouseLocationDO> getWarehouseLocationListByWarehouseId(Long warehouseId) {
-        return locationMapper.selectSimpleList(warehouseId);
+        return locationMapper.selectListByWarehouseId(warehouseId);
     }
 
     @Override

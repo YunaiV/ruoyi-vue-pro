@@ -92,8 +92,8 @@ public class HrmInsuranceMonthEmployeeRecordServiceImplTest extends BaseDbUnitTe
                 project(4002L, 10, BigDecimal.valueOf(10000), BigDecimal.valueOf(7), BigDecimal.valueOf(7)));
         when(insuranceEmployeeInfoService.getInsuranceEmployeeInfoList())
                 .thenReturn(Collections.singletonList(insuranceEmployeeInfo));
-        when(insuranceSchemeService.getSchemeListByIds(anyCollection()))
-                .thenReturn(Collections.singletonList(scheme));
+        when(insuranceSchemeService.getSchemeMap(anyCollection()))
+                .thenReturn(Collections.singletonMap(schemeId, scheme));
         when(insuranceSchemeService.getSchemeProjectListMap(anyCollection()))
                 .thenReturn(Collections.singletonMap(schemeId, projects));
         when(employeeService.getEmployeeMap(anyCollection()))
@@ -129,8 +129,8 @@ public class HrmInsuranceMonthEmployeeRecordServiceImplTest extends BaseDbUnitTe
                 .setType(HrmInsuranceSchemeTypeEnum.AMOUNT.getType());
         when(insuranceEmployeeInfoService.getInsuranceEmployeeInfoList())
                 .thenReturn(Collections.singletonList(insuranceEmployeeInfo));
-        when(insuranceSchemeService.getSchemeListByIds(anyCollection()))
-                .thenReturn(Collections.singletonList(scheme));
+        when(insuranceSchemeService.getSchemeMap(anyCollection()))
+                .thenReturn(Collections.singletonMap(schemeId, scheme));
         when(insuranceSchemeService.getSchemeProjectListMap(anyCollection()))
                 .thenReturn(Collections.singletonMap(schemeId, Collections.singletonList(
                         project(4001L, 1, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO))));
@@ -261,7 +261,7 @@ public class HrmInsuranceMonthEmployeeRecordServiceImplTest extends BaseDbUnitTe
                 .setEmployeeId(activeEmployee.getId()).setSchemeId(2001L);
         when(insuranceEmployeeInfoService.getInsuranceEmployeeInfoMap(anyCollection()))
                 .thenReturn(Collections.singletonMap(activeEmployee.getId(), employeeInfo));
-        when(insuranceSchemeService.getSchemeListByIds(anyCollection()))
+        when(insuranceSchemeService.getSchemeList(anyCollection()))
                 .thenReturn(Collections.singletonList(new HrmInsuranceSchemeDO().setId(2001L)));
 
         // 调用
@@ -319,8 +319,8 @@ public class HrmInsuranceMonthEmployeeRecordServiceImplTest extends BaseDbUnitTe
                 .thenReturn(Collections.singletonMap(employeeId, employee));
         when(insuranceEmployeeInfoService.getInsuranceEmployeeInfoMap(anyCollection()))
                 .thenReturn(Collections.singletonMap(employeeId, employeeInfo));
-        when(insuranceSchemeService.getSchemeListByIds(anyCollection()))
-                .thenReturn(Collections.singletonList(new HrmInsuranceSchemeDO().setId(schemeId)));
+        when(insuranceSchemeService.getSchemeMap(anyCollection()))
+                .thenReturn(Collections.singletonMap(schemeId, new HrmInsuranceSchemeDO().setId(schemeId)));
         when(insuranceSchemeService.getSchemeProjectListMap(anyCollection()))
                 .thenReturn(Collections.singletonMap(schemeId, Collections.singletonList(
                         project(4001L, 1, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO))));

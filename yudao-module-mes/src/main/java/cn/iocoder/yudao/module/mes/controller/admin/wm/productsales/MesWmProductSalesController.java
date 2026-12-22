@@ -128,7 +128,7 @@ public class MesWmProductSalesController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:wm-product-sales:query')")
     public CommonResult<Boolean> checkProductSalesQuantity(@RequestParam("id") Long id) {
-        return success(productSalesService.checkProductSalesQuantity(id));
+        return success(productSalesService.isProductSalesQuantityMatched(id));
     }
 
     @PutMapping("/stock")

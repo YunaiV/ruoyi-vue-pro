@@ -142,7 +142,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         doAnswer(invocation -> {
             chunkMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));
             return null;
-        }).when(chunkService).updateKnowledgeChunkRetrievalCountIncr(any());
+        }).when(chunkService).updateKnowledgeChunkListRetrievalCountIncr(any());
         when(documentService.getKnowledgeDocumentList(any())).thenAnswer(invocation -> {
             Collection<Long> ids = invocation.getArgument(0);
             return ids.isEmpty() ? new ArrayList<>() : documentMapper.selectByIds(ids);
@@ -154,7 +154,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         doAnswer(invocation -> {
             documentMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));
             return null;
-        }).when(documentService).updateKnowledgeDocumentRetrievalCountIncr(any());
+        }).when(documentService).updateKnowledgeDocumentListRetrievalCountIncr(any());
     }
 
     @BeforeEach

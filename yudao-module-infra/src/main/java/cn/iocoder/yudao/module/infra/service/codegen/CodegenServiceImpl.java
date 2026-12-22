@@ -348,7 +348,7 @@ public class CodegenServiceImpl implements CodegenService {
     }
 
     @Override
-    public List<CodegenTableDO> getCodegenTableList(Long dataSourceConfigId) {
+    public List<CodegenTableDO> getCodegenTableListByDataSourceConfigId(Long dataSourceConfigId) {
         return codegenTableMapper.selectListByDataSourceConfigId(dataSourceConfigId);
     }
 

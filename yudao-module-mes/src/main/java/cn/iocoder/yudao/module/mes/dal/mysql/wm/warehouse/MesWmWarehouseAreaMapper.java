@@ -43,7 +43,7 @@ public interface MesWmWarehouseAreaMapper extends BaseMapperX<MesWmWarehouseArea
                 .eq(MesWmWarehouseAreaDO::getName, name));
     }
 
-    default List<MesWmWarehouseAreaDO> selectSimpleList(Long locationId) {
+    default List<MesWmWarehouseAreaDO> selectListByLocationId(Long locationId) {
         return selectList(new LambdaQueryWrapperX<MesWmWarehouseAreaDO>()
                 .eqIfPresent(MesWmWarehouseAreaDO::getLocationId, locationId)
                 .orderByDesc(MesWmWarehouseAreaDO::getId));

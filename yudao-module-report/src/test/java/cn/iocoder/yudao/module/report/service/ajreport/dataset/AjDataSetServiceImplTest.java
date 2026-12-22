@@ -2055,12 +2055,12 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 + "\"sourceCode\":\"ds1\",\"dynSentence\":\"select 1\",\"caseResult\":\"[]\"}");
         assertNull(ajShape.getCode());
         assertNull(ajShape.getQuery());
-        assertServiceExceptionCode(() -> dataSetService.containsDataSetDefinitionScript(Arrays.asList(ajShape)), AJ_DATA_SET_DEFINITION_INVALID);
+        assertServiceExceptionCode(() -> dataSetService.hasDataSetDefinitionScript(Arrays.asList(ajShape)), AJ_DATA_SET_DEFINITION_INVALID);
         assertServiceExceptionCode(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(ajShape)), AJ_DATA_SET_DEFINITION_INVALID);
         // 2. 参数里用 AJ 的 paramName：参数名为空，不合法
         AjDataSetDefinitionBO ajParam = definition("{\"code\":\"aj2\",\"name\":\"x\",\"type\":\"sql\","
                 + "\"dataSetParams\":[{\"paramName\":\"p\",\"validationRules\":\"x\"}]}");
-        assertServiceExceptionCode(() -> dataSetService.containsDataSetDefinitionScript(Arrays.asList(ajParam)), AJ_DATA_SET_DEFINITION_INVALID);
+        assertServiceExceptionCode(() -> dataSetService.hasDataSetDefinitionScript(Arrays.asList(ajParam)), AJ_DATA_SET_DEFINITION_INVALID);
         assertServiceExceptionCode(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(ajParam)), AJ_DATA_SET_DEFINITION_INVALID);
         assertEquals(0, dataSetMapper.selectCount());
 
@@ -2071,7 +2071,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 + "\"dataSetTransformDtoList\":[{\"transformType\":\"javaBean\",\"transformScript\":\"x\"}]}");
         assertNull(ajArrays.getDataSetParams());
         assertNull(ajArrays.getDataSetTransforms());
-        assertFalse(dataSetService.containsDataSetDefinitionScript(Arrays.asList(ajArrays)));
+        assertFalse(dataSetService.hasDataSetDefinitionScript(Arrays.asList(ajArrays)));
         dataSetService.importDataSetDefinitionList(Arrays.asList(ajArrays));
         assertTrue(dataSetParamMapper.selectListBySetCode("aj3").isEmpty());
         assertTrue(dataSetTransformMapper.selectListBySetCode("aj3").isEmpty());
@@ -2080,8 +2080,8 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 new AjDataSetDefinitionBO.Param().setName("p").setValidationScript("x")));
         AjDataSetDefinitionBO groovy = sqlDefinition("nk3").setDataSetTransforms(Collections.singletonList(
                 new AjDataSetDefinitionBO.Transform().setType("javaBean").setTransformScript("x")));
-        assertTrue(dataSetService.containsDataSetDefinitionScript(Arrays.asList(validation)));
-        assertTrue(dataSetService.containsDataSetDefinitionScript(Arrays.asList(groovy)));
+        assertTrue(dataSetService.hasDataSetDefinitionScript(Arrays.asList(validation)));
+        assertTrue(dataSetService.hasDataSetDefinitionScript(Arrays.asList(groovy)));
     }
 
     @Test
@@ -2130,7 +2130,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, dataSetParamMapper.selectListBySetCode("na3").size());
         assertTrue(dataSetTransformMapper.selectListBySetCode("na3").isEmpty());
         // 含脚本判断同样把缺数组当成空
-        assertFalse(dataSetService.containsDataSetDefinitionScript(Arrays.asList(sqlDefinition("na4"))));
+        assertFalse(dataSetService.hasDataSetDefinitionScript(Arrays.asList(sqlDefinition("na4"))));
     }
 
     @Test
@@ -2145,7 +2145,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：格式不正确，整批不导入（与缺省、空列表不同）
         for (AjDataSetDefinitionBO bad : Arrays.asList(null, sqlDefinition("ne1").setDataSetParams(nullParam),
                 sqlDefinition("ne2").setDataSetTransforms(nullTransform))) {
-            assertServiceExceptionCode(() -> dataSetService.containsDataSetDefinitionScript(Arrays.asList(ok, bad)), AJ_DATA_SET_DEFINITION_INVALID);
+            assertServiceExceptionCode(() -> dataSetService.hasDataSetDefinitionScript(Arrays.asList(ok, bad)), AJ_DATA_SET_DEFINITION_INVALID);
             assertServiceExceptionCode(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(ok, bad)), AJ_DATA_SET_DEFINITION_INVALID);
         }
         // 断言：没有导入任何数据集
@@ -2157,7 +2157,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 .setDataSetTransforms(immutableList());
 
         // 调用，并断言：也能判断是否含脚本
-        assertFalse(dataSetService.containsDataSetDefinitionScript(immutableList(immutable)));
+        assertFalse(dataSetService.hasDataSetDefinitionScript(immutableList(immutable)));
 
         // 调用：导入
         dataSetService.importDataSetDefinitionList(immutableList(immutable));
@@ -2240,7 +2240,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testContainsScript() {
+    public void testHasDataSetDefinitionScript() {
         // 准备参数：不含脚本和含各类脚本的定义
         AjDataSetDefinitionBO plain = sqlDefinition("a")
                 .setDataSetParams(Collections.singletonList(new AjDataSetDefinitionBO.Param().setName("p").setValidationScript(" ")))
@@ -2258,19 +2258,19 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 new AjDataSetDefinitionBO.Transform().setType("dict").setTransformScript("x")));
 
         // 调用
-        boolean result = dataSetService.containsDataSetDefinitionScript(Arrays.asList(plain, empty, dictWithText));
+        boolean result = dataSetService.hasDataSetDefinitionScript(Arrays.asList(plain, empty, dictWithText));
         // 断言：是否含脚本的判断
         assertFalse(result);
-        assertTrue(dataSetService.containsDataSetDefinitionScript(Arrays.asList(plain, js)));
-        assertTrue(dataSetService.containsDataSetDefinitionScript(Arrays.asList(groovy)));
-        assertTrue(dataSetService.containsDataSetDefinitionScript(Arrays.asList(empty, rule)));
-        assertFalse(dataSetService.containsDataSetDefinitionScript(null));
-        assertFalse(dataSetService.containsDataSetDefinitionScript(Collections.emptyList()));
+        assertTrue(dataSetService.hasDataSetDefinitionScript(Arrays.asList(plain, js)));
+        assertTrue(dataSetService.hasDataSetDefinitionScript(Arrays.asList(groovy)));
+        assertTrue(dataSetService.hasDataSetDefinitionScript(Arrays.asList(empty, rule)));
+        assertFalse(dataSetService.hasDataSetDefinitionScript(null));
+        assertFalse(dataSetService.hasDataSetDefinitionScript(Collections.emptyList()));
 
         // 调用，并断言异常：与导入同一套校验，定义不合法、HTTP 数据集的请求信息不合法时抛出，不当成「不含脚本」放行
-        assertServiceExceptionCode(() -> dataSetService.containsDataSetDefinitionScript(Arrays.asList(plain, null)), AJ_DATA_SET_DEFINITION_INVALID);
+        assertServiceExceptionCode(() -> dataSetService.hasDataSetDefinitionScript(Arrays.asList(plain, null)), AJ_DATA_SET_DEFINITION_INVALID);
         AjDataSetDefinitionBO badHttp = sqlDefinition("i").setType("http").setQuery("{}");
-        assertServiceExceptionCode(() -> dataSetService.containsDataSetDefinitionScript(Arrays.asList(plain, badHttp)), AJ_DATA_SET_HTTP_CONFIG_INVALID);
+        assertServiceExceptionCode(() -> dataSetService.hasDataSetDefinitionScript(Arrays.asList(plain, badHttp)), AJ_DATA_SET_HTTP_CONFIG_INVALID);
         assertServiceExceptionCode(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(plain, badHttp)), AJ_DATA_SET_HTTP_CONFIG_INVALID);
         // 断言
         assertEquals(0, dataSetMapper.selectCount());

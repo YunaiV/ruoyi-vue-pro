@@ -1967,7 +1967,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 方法：数据集定义、权限和文件服务上传
         when(dataSetService.exportDataSetDefinitionList(any())).thenReturn(Collections.singletonList(definition));
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)).thenReturn(true);
-        when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(false);
+        when(dataSetService.hasDataSetDefinitionScript(anyList())).thenReturn(false);
         when(fileApi.createFile(any(byte[].class), anyString())).thenReturn("http://new.test/1.png", "http://new.test/2.png");
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_QUERY)).thenReturn(true);
 
@@ -1983,7 +1983,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         assertEquals(EVIL_URL, setupOf(widgetsOf(result), 1).getString("imageAdress"));
         assertEquals(3, widgetsOf(result).size());
         // 数据集定义经 ZIP 往返：判断含脚本、导入拿到的是同一份定义，与导出的一致（含 status、参数的 required、sort、校验脚本）
-        verify(dataSetService).containsDataSetDefinitionScript(Collections.singletonList(definition));
+        verify(dataSetService).hasDataSetDefinitionScript(Collections.singletonList(definition));
         verify(dataSetService).importDataSetDefinitionList(Collections.singletonList(definition));
     }
 
@@ -1997,7 +1997,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         byte[] zip = dashboardService.exportDashboard("scr", 2);
         // mock 方法：权限通过；导入数据集定义时，引用的数据源在当前租户不存在
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)).thenReturn(true);
-        when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(false);
+        when(dataSetService.hasDataSetDefinitionScript(anyList())).thenReturn(false);
         doThrow(exception(AJ_DATA_SOURCE_NOT_EXISTS)).when(dataSetService).importDataSetDefinitionList(anyList());
 
         // 调用，并断言异常
@@ -2173,7 +2173,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 2. 有新增权限，但定义含脚本、没有脚本权限：拒绝
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)).thenReturn(true);
-        when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(true);
+        when(dataSetService.hasDataSetDefinitionScript(anyList())).thenReturn(true);
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_SCRIPT)).thenReturn(false);
         assertServiceException(() -> dashboardService.importDashboard("target", zipFile(entries)),
                 AJ_DASHBOARD_IMPORT_PERMISSION_DENIED, AJ_DATA_SET_SCRIPT);
@@ -2189,7 +2189,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 4. 不含脚本时只需要新增权限，不检查脚本权限
         reset(securityFrameworkService, dataSetService);
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)).thenReturn(true);
-        when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(false);
+        when(dataSetService.hasDataSetDefinitionScript(anyList())).thenReturn(false);
         dashboardService.importDashboard("target", zipFile(entries));
         verify(securityFrameworkService, never()).hasPermission(AJ_DATA_SET_SCRIPT);
     }
@@ -2206,14 +2206,14 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         entries.put("top/dataset.json", utf8("[{\"setCode\":\"s1\",\"setName\":\"x\",\"setType\":\"sql\"}]"));
         // mock 方法：权限通过，判断含脚本时抛出数据集定义不合法
         when(securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)).thenReturn(true);
-        when(dataSetService.containsDataSetDefinitionScript(anyList()))
+        when(dataSetService.hasDataSetDefinitionScript(anyList()))
                 .thenThrow(exception(AJ_DATA_SET_DEFINITION_INVALID, "数据集编码不能为空"));
 
         // 调用，并断言异常
         assertServiceException(() -> dashboardService.importDashboard("target", zipFile(entries)),
                 AJ_DATA_SET_DEFINITION_INVALID, "数据集编码不能为空");
         // 断言：没有上传图片，没有导入数据集，大屏没有写入
-        verify(dataSetService).containsDataSetDefinitionScript(Collections.singletonList(new AjDataSetDefinitionBO())); // 旧键名不读
+        verify(dataSetService).hasDataSetDefinitionScript(Collections.singletonList(new AjDataSetDefinitionBO())); // 旧键名不读
         verify(fileApi, never()).createFile(any(byte[].class), anyString());
         verify(dataSetService, never()).importDataSetDefinitionList(anyList());
         assertNull(contentOf("target"));
@@ -2274,7 +2274,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         insertReport(reportMapper, "target", SCREEN);
         // mock 方法
         when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
-        when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(false);
+        when(dataSetService.hasDataSetDefinitionScript(anyList())).thenReturn(false);
         // 准备参数：dataset.json 里有 null 元素、旧键名和多余字段
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/dashboard.json", utf8(dashboardJson("", "")));
@@ -2289,7 +2289,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         AjDataSetDefinitionBO expected = new AjDataSetDefinitionBO().setCode("s1").setName("x").setType("sql").setStatus(1)
                 .setDataSetParams(Arrays.asList(null, new AjDataSetDefinitionBO.Param().setName("p").setSort(2)))
                 .setDataSetTransforms(Collections.emptyList());
-        verify(dataSetService).containsDataSetDefinitionScript(Arrays.asList(null, expected));
+        verify(dataSetService).hasDataSetDefinitionScript(Arrays.asList(null, expected));
         verify(dataSetService).importDataSetDefinitionList(Arrays.asList(null, expected));
 
         // 空数组、空白：没有数据集定义，不需要权限
@@ -2308,7 +2308,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         insertReport(reportMapper, "target", SCREEN);
         // mock 方法
         when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
-        when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(false);
+        when(dataSetService.hasDataSetDefinitionScript(anyList())).thenReturn(false);
         // 准备参数：查询和脚本里带会被 XSS 清理的字符
         String query = "select amount from sales where amount < 10 and label = 'A&B'";
         String script = "function dataTransform(data){return data.filter(d => d.a < 1 && d.b > 0)}";

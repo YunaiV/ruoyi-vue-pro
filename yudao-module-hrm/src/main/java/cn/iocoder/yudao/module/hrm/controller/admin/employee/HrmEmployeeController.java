@@ -256,7 +256,7 @@ public class HrmEmployeeController {
     @Parameter(name = "ids", description = "员工编号列表", required = true, example = "[1024]")
     @PreAuthorize("@ss.hasPermission('hrm:employee:query')")
     public CommonResult<List<HrmEmployeeRespVO>> getEmployeeList(@RequestParam("ids") @NotEmpty List<Long> ids) {
-        return success(buildEmployeeRespVOList(employeeService.getEmployeeListByIds(ids)));
+        return success(buildEmployeeRespVOList(employeeService.getEmployeeList(ids)));
     }
 
     @GetMapping("/simple-page")
@@ -272,7 +272,7 @@ public class HrmEmployeeController {
     @Parameter(name = "ids", description = "员工编号列表", required = true, example = "[1024]")
     public CommonResult<List<HrmEmployeeRespVO>> getSimpleEmployeeList(
             @RequestParam("ids") @NotEmpty List<Long> ids) {
-        return success(buildEmployeeSimpleRespVOList(employeeService.getEmployeeListByIds(ids)));
+        return success(buildEmployeeSimpleRespVOList(employeeService.getEmployeeList(ids)));
     }
 
     @GetMapping("/export-excel")

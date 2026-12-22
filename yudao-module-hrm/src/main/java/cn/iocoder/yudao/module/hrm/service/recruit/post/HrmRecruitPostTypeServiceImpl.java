@@ -42,7 +42,7 @@ public class HrmRecruitPostTypeServiceImpl implements HrmRecruitPostTypeService 
     }
 
     @Override
-    public List<HrmRecruitPostTypeDO> getRecruitPostTypeListByIds(Collection<Long> ids) {
+    public List<HrmRecruitPostTypeDO> getRecruitPostTypeList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }

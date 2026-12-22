@@ -88,7 +88,7 @@ public class AiKnowledgeChunkServiceImpl implements AiKnowledgeChunkService {
     }
 
     @Override
-    public void updateKnowledgeChunkRetrievalCountIncr(Collection<Long> ids) {
+    public void updateKnowledgeChunkListRetrievalCountIncr(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }

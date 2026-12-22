@@ -305,7 +305,7 @@ public class MesWmProductSalesServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> productSalesService.submitProductSales(id), WM_PRODUCT_SALES_LINE_QUANTITY_INVALID);
         // 断言：不初始化质量状态、保持草稿
-        verify(productSalesLineService, never()).updateProductSalesLineQualityStatus(anyList(), anyInt());
+        verify(productSalesLineService, never()).updateProductSalesLineListQualityStatus(anyList(), anyInt());
         verify(productSalesMapper, never()).updateById(any(MesWmProductSalesDO.class));
     }
 
@@ -342,7 +342,7 @@ public class MesWmProductSalesServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         productSalesService.submitProductSales(id);
         // 断言：只把需要 OQC 的行置为待检验
-        verify(productSalesLineService).updateProductSalesLineQualityStatus(eq(Arrays.asList(11L, 13L)),
+        verify(productSalesLineService).updateProductSalesLineListQualityStatus(eq(Arrays.asList(11L, 13L)),
                 eq(MesWmQualityStatusEnum.PENDING.getStatus()));
         // 断言：进入待检测
         ArgumentCaptor<MesWmProductSalesDO> updateCaptor = ArgumentCaptor.forClass(MesWmProductSalesDO.class);
@@ -366,7 +366,7 @@ public class MesWmProductSalesServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         productSalesService.submitProductSales(id);
         // 断言：不初始化质量状态，直接进入待拣货
-        verify(productSalesLineService, never()).updateProductSalesLineQualityStatus(anyList(), anyInt());
+        verify(productSalesLineService, never()).updateProductSalesLineListQualityStatus(anyList(), anyInt());
         ArgumentCaptor<MesWmProductSalesDO> updateCaptor = ArgumentCaptor.forClass(MesWmProductSalesDO.class);
         verify(productSalesMapper).updateById(updateCaptor.capture());
         assertEquals(id, updateCaptor.getValue().getId());
@@ -374,7 +374,7 @@ public class MesWmProductSalesServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testCheckProductSalesQuantity_match() {
+    public void testIsProductSalesQuantityMatched_match() {
         // 准备参数
         Long id = 1L;
         // mock 方法（行 11 数量 3，行 12 未填数量）
@@ -389,13 +389,13 @@ public class MesWmProductSalesServiceImplTest extends BaseMockitoUnitTest {
                 MesWmProductSalesDetailDO.builder().id(23L).lineId(12L).quantity(new BigDecimal("2")).build()));
 
         // 调用
-        boolean result = productSalesService.checkProductSalesQuantity(id);
+        boolean result = productSalesService.isProductSalesQuantityMatched(id);
         // 断言：行数量为空时不比较合计
         assertTrue(result);
     }
 
     @Test
-    public void testCheckProductSalesQuantity_detailsEmpty() {
+    public void testIsProductSalesQuantityMatched_detailsEmpty() {
         // 准备参数
         Long id = 1L;
         // mock 方法（行 11 没有拣货明细）
@@ -404,13 +404,13 @@ public class MesWmProductSalesServiceImplTest extends BaseMockitoUnitTest {
         when(productSalesDetailService.getProductSalesDetailListByLineId(eq(11L))).thenReturn(Collections.emptyList());
 
         // 调用
-        boolean result = productSalesService.checkProductSalesQuantity(id);
+        boolean result = productSalesService.isProductSalesQuantityMatched(id);
         // 断言
         assertFalse(result);
     }
 
     @Test
-    public void testCheckProductSalesQuantity_mismatch() {
+    public void testIsProductSalesQuantityMatched_mismatch() {
         // 准备参数
         Long id = 1L;
         // mock 方法（行 11 数量 3，明细只拣了 2.99）
@@ -420,7 +420,7 @@ public class MesWmProductSalesServiceImplTest extends BaseMockitoUnitTest {
                 MesWmProductSalesDetailDO.builder().id(21L).lineId(11L).quantity(new BigDecimal("2.99")).build()));
 
         // 调用
-        boolean result = productSalesService.checkProductSalesQuantity(id);
+        boolean result = productSalesService.isProductSalesQuantityMatched(id);
         // 断言
         assertFalse(result);
     }

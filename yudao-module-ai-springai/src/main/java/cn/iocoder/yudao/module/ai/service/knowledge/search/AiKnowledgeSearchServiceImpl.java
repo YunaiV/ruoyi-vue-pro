@@ -291,8 +291,8 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
 
         // 5.2 累加召回次数：只统计命中分段，邻近扩展内容不计
         if (!items.isEmpty()) {
-            knowledgeChunkService.updateKnowledgeChunkRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getChunkId));
-            knowledgeDocumentService.updateKnowledgeDocumentRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getDocumentId));
+            knowledgeChunkService.updateKnowledgeChunkListRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getChunkId));
+            knowledgeDocumentService.updateKnowledgeDocumentListRetrievalCountIncr(convertSet(items, AiKnowledgeChunkSearchRespVO.Item::getDocumentId));
         }
         costMs.put("total", System.currentTimeMillis() - totalStart);
         return respVO;

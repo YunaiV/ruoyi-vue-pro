@@ -551,7 +551,7 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetCodegenTableList() {
+    public void testGetCodegenTableListByDataSourceConfigId() {
         // mock 数据
         CodegenTableDO table01 = randomPojo(CodegenTableDO.class,
                 o -> o.setScene(CodegenSceneEnum.ADMIN.getScene()));
@@ -563,7 +563,7 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         Long dataSourceConfigId = table01.getDataSourceConfigId();
 
         // 调用
-        List<CodegenTableDO> result = codegenService.getCodegenTableList(dataSourceConfigId);
+        List<CodegenTableDO> result = codegenService.getCodegenTableListByDataSourceConfigId(dataSourceConfigId);
         // 断言
         assertEquals(1, result.size());
         assertPojoEquals(table01, result.get(0));

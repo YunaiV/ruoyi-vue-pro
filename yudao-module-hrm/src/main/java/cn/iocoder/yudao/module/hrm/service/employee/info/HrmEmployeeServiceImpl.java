@@ -806,7 +806,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
             return;
         }
         Set<Long> employeeIds = new HashSet<>(ids);
-        if (getEmployeeListByIds(employeeIds).size() != employeeIds.size()) {
+        if (getEmployeeList(employeeIds).size() != employeeIds.size()) {
             throw exception(EMPLOYEE_NOT_EXISTS);
         }
     }
@@ -817,7 +817,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
             return;
         }
         Set<Long> employeeIds = new HashSet<>(ids);
-        List<HrmEmployeeDO> employees = getEmployeeListByIds(employeeIds);
+        List<HrmEmployeeDO> employees = getEmployeeList(employeeIds);
         if (employees.size() != employeeIds.size()) {
             throw exception(EMPLOYEE_NOT_EXISTS);
         }
@@ -842,7 +842,7 @@ public class HrmEmployeeServiceImpl implements HrmEmployeeService {
     }
 
     @Override
-    public List<HrmEmployeeDO> getEmployeeListByIds(Collection<Long> ids) {
+    public List<HrmEmployeeDO> getEmployeeList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }

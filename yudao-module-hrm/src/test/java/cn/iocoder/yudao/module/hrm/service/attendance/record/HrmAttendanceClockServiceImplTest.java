@@ -4,6 +4,7 @@ import cn.iocoder.yudao.module.hrm.service.attendance.config.HrmAttendanceGroupS
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.clock.HrmAttendanceClockPageReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.clock.HrmAttendanceClockSaveReqVO;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.portal.attendance.vo.clock.HrmPortalAttendanceClockCreateReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.portal.attendance.vo.clock.HrmPortalAttendanceClockDetailRespVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.attendance.config.HrmAttendanceGroupDO;
@@ -109,7 +110,8 @@ public class HrmAttendanceClockServiceImplTest extends BaseDbUnitTest {
                 2, HrmAttendanceClockStatusEnum.EARLY.getStatus());
         attendanceClockMapper.insert(lateClock);
         attendanceClockMapper.insert(earlyClock);
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.singletonList(employee));
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class)))
+                .thenReturn(Collections.singletonList(employee));
 
         // 准备参数
         HrmAttendanceClockPageReqVO pageReqVO = new HrmAttendanceClockPageReqVO();

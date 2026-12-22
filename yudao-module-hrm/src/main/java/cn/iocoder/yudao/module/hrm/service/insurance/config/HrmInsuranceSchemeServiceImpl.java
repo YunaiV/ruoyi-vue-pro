@@ -172,7 +172,7 @@ public class HrmInsuranceSchemeServiceImpl implements HrmInsuranceSchemeService 
     }
 
     @Override
-    public List<HrmInsuranceSchemeDO> getSchemeListByIds(Collection<Long> ids) {
+    public List<HrmInsuranceSchemeDO> getSchemeList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }

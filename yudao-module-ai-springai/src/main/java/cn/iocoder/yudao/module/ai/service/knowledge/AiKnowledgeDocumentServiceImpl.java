@@ -546,7 +546,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     }
 
     @Override
-    public void updateKnowledgeDocumentRetrievalCountIncr(Collection<Long> ids) {
+    public void updateKnowledgeDocumentListRetrievalCountIncr(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }

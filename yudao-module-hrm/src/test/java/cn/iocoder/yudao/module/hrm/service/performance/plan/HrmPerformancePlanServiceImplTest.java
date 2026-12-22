@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.hrm.service.performance.config.HrmPerformanceResu
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.assessment.HrmPerformanceAssessmentBatchReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.plan.HrmPerformancePlanPageReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.performance.vo.plan.HrmPerformancePlanSaveReqVO;
@@ -147,7 +148,7 @@ public class HrmPerformancePlanServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreatePlan_scopeIntersectionNoMatch() {
         // mock 方法
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.emptyList());
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(Collections.emptyList());
         // 准备参数
         HrmPerformancePlanSaveReqVO reqVO = buildPlanSaveReqVO("考评范围交集为空", 200L);
         HrmPerformancePlanSaveReqVO.Scope employmentScope = new HrmPerformancePlanSaveReqVO.Scope()

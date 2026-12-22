@@ -74,7 +74,7 @@ public class CodegenController {
     @Parameter(name = "dataSourceConfigId", description = "数据源配置的编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('infra:codegen:query')")
     public CommonResult<List<CodegenTableRespVO>> getCodegenTableList(@RequestParam(value = "dataSourceConfigId") Long dataSourceConfigId) {
-        List<CodegenTableDO> list = codegenService.getCodegenTableList(dataSourceConfigId);
+        List<CodegenTableDO> list = codegenService.getCodegenTableListByDataSourceConfigId(dataSourceConfigId);
         return success(BeanUtils.toBean(list, CodegenTableRespVO.class));
     }
 

@@ -31,7 +31,7 @@ public interface OaSupplyApplyMapper extends BaseMapperX<OaSupplyApplyDO> {
         return selectOne(OaSupplyApplyDO::getNo, no);
     }
 
-    default int updateStatusAndClearProcessInstanceId(Long id, Integer oldStatus, Integer status) {
+    default int updateStatusAndProcessInstanceIdToNullByIdAndStatus(Long id, Integer oldStatus, Integer status) {
         return update(new LambdaUpdateWrapper<OaSupplyApplyDO>().eq(OaSupplyApplyDO::getId, id)
                 .eq(OaSupplyApplyDO::getStatus, oldStatus)
                 .set(OaSupplyApplyDO::getStatus, status).set(OaSupplyApplyDO::getProcessInstanceId, null));

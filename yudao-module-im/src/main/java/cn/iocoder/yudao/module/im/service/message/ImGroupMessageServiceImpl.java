@@ -516,11 +516,6 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
         return groupMessageMapper.selectByIds(ids);
     }
 
-    @Override
-    public Map<Long, ImGroupMessageDO> getGroupMessageMap(Collection<Long> ids) {
-        return convertMap(getGroupMessageList(ids), ImGroupMessageDO::getId);
-    }
-
     /**
      * 获得自身的代理对象，让 {@link #readGroupMessageEvent(Long, Long, Long, Long)} 上的 @Async 生效
      */

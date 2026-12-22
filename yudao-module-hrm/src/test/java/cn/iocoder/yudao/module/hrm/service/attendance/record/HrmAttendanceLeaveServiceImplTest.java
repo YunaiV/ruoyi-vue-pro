@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.leave.HrmAttendanceLeaveCancelReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.leave.HrmAttendanceLeaveCreateReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.leave.HrmAttendanceLeavePageReqVO;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.attendance.record.HrmAttendanceLeaveDO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.employee.info.HrmEmployeeDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.attendance.record.HrmAttendanceLeaveMapper;
@@ -180,7 +181,8 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
         HrmAttendanceLeaveDO leave = randomAttendanceLeaveDO(employee.getId(), "年假",
                 LocalDateTime.of(2026, 8, 1, 9, 0), BpmProcessInstanceStatusEnum.RUNNING.getStatus());
         attendanceLeaveMapper.insert(leave);
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.singletonList(employee));
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class)))
+                .thenReturn(Collections.singletonList(employee));
 
         // 准备参数
         HrmAttendanceLeavePageReqVO reqVO = new HrmAttendanceLeavePageReqVO();
@@ -274,7 +276,7 @@ public class HrmAttendanceLeaveServiceImplTest extends BaseDbUnitTest {
                 employeeId, "年假", startTime.plusDays(1), BpmProcessInstanceStatusEnum.RUNNING.getStatus()));
         attendanceLeaveMapper.insert(randomAttendanceLeaveDO(
                 employeeId, "病假", startTime.plusDays(2), BpmProcessInstanceStatusEnum.APPROVE.getStatus()));
-        when(employeeService.getEmployeeList(any())).thenReturn(
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(
                 Collections.singletonList(new HrmEmployeeDO().setId(employeeId)));
 
         // 准备参数

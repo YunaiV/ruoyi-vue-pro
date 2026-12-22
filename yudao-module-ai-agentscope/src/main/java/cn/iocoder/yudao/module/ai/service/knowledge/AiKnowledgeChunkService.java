@@ -67,7 +67,7 @@ public interface AiKnowledgeChunkService {
      *
      * @param ids 分段编号列表
      */
-    void updateKnowledgeChunkRetrievalCountIncr(Collection<Long> ids);
+    void updateKnowledgeChunkListRetrievalCountIncr(Collection<Long> ids);
 
     /**
      * 获取知识库分段 Map

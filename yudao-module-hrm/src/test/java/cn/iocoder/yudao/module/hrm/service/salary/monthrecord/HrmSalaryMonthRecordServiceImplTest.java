@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.hrm.controller.admin.attendance.vo.statistics.HrmAttendanceMonthRecordRespVO;
+import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.monthrecord.HrmSalaryMonthRecordCreateReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.monthrecord.HrmSalaryMonthRecordPageReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.monthrecord.HrmSalaryPayrollReadinessRespVO;
@@ -248,7 +249,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
                 buildMonthRecord(2026, 7, HrmSalaryMonthRecordStatusEnum.UNCOMPUTED.getStatus());
         monthRecordMapper.insert(monthRecord);
         HrmEmployeeDO employee = buildActiveEmployee(1L, "NO-001");
-        when(employeeService.getEmployeeList(any())).thenReturn(
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(
                 Collections.singletonList(employee));
         HrmSalaryGroupDO salaryGroup = HrmSalaryGroupDO.builder()
                 .id(10L).taxRuleId(20L).salaryStandard(new BigDecimal("21.75")).build();
@@ -322,7 +323,8 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
                 buildMonthRecord(2026, 7, HrmSalaryMonthRecordStatusEnum.UNCOMPUTED.getStatus());
         monthRecordMapper.insert(monthRecord);
         HrmEmployeeDO employee = buildActiveEmployee(1L, "NO-001");
-        when(employeeService.getEmployeeList(any())).thenReturn(Collections.singletonList(employee));
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class)))
+                .thenReturn(Collections.singletonList(employee));
         HrmSalaryGroupDO salaryGroup = HrmSalaryGroupDO.builder()
                 .id(10L).taxRuleId(20L).salaryStandard(new BigDecimal("21.75")).build();
         when(salaryGroupService.getEmployeeSalaryGroupMap(any()))
@@ -385,7 +387,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         HrmEmployeeDO leftInCycleEmployee = buildActiveEmployee(4L, "NO-004")
                 .setEntryStatus(HrmEmployeeEntryStatusEnum.LEFT.getStatus())
                 .setLeaveTime(monthRecord.getStartTime());
-        when(employeeService.getEmployeeList(any())).thenReturn(Arrays.asList(
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(Arrays.asList(
                 activeEmployee, pendingEntryEmployee, leftBeforeCycleEmployee, leftInCycleEmployee));
 
         // 调用
@@ -451,7 +453,7 @@ public class HrmSalaryMonthRecordServiceImplTest extends BaseDbUnitTest {
         HrmEmployeeDO groupMissingEmployee = buildActiveEmployee(2L, "NO-002");
         List<HrmEmployeeDO> employees =
                 Arrays.asList(salaryMissingEmployee, groupMissingEmployee);
-        when(employeeService.getEmployeeList(any())).thenReturn(employees);
+        when(employeeService.getEmployeeList(any(HrmEmployeeListReqVO.class))).thenReturn(employees);
         when(salaryGroupService.getEmployeeSalaryGroupMap(employees)).thenReturn(
                 Collections.singletonMap(salaryMissingEmployee.getId(),
                         HrmSalaryGroupDO.builder().id(10L).taxRuleId(20L).build()));

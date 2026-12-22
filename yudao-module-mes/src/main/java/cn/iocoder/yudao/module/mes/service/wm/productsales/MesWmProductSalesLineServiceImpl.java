@@ -241,7 +241,7 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
     }
 
     @Override
-    public void updateProductSalesLineQualityStatus(List<Long> ids, Integer qualityStatus) {
+    public void updateProductSalesLineListQualityStatus(List<Long> ids, Integer qualityStatus) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }

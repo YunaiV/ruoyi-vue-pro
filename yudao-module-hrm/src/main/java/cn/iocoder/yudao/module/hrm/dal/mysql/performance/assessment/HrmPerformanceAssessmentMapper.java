@@ -157,7 +157,7 @@ public interface HrmPerformanceAssessmentMapper extends BaseMapperX<HrmPerforman
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    default int updateResultToClearById(Long id) {
+    default int updateResultResetById(Long id) {
         return update(new LambdaUpdateWrapper<HrmPerformanceAssessmentDO>()
                 .eq(HrmPerformanceAssessmentDO::getId, id)
                 .set(HrmPerformanceAssessmentDO::getScore, null)
@@ -168,7 +168,7 @@ public interface HrmPerformanceAssessmentMapper extends BaseMapperX<HrmPerforman
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    default int updateAppealResultToClearById(Long id) {
+    default int updateAppealResultToNullById(Long id) {
         return update(new LambdaUpdateWrapper<HrmPerformanceAssessmentDO>()
                 .eq(HrmPerformanceAssessmentDO::getId, id)
                 .set(HrmPerformanceAssessmentDO::getAppealTime, null)

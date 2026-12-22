@@ -739,7 +739,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 if (!securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)) {
                     throw exception(AJ_DASHBOARD_IMPORT_PERMISSION_DENIED, AJ_DATA_SET_CREATE);
                 }
-                if (dataSetService.containsDataSetDefinitionScript(dataSetDefinitions)
+                if (dataSetService.hasDataSetDefinitionScript(dataSetDefinitions)
                         && !securityFrameworkService.hasPermission(AJ_DATA_SET_SCRIPT)) {
                     throw exception(AJ_DASHBOARD_IMPORT_PERMISSION_DENIED, AJ_DATA_SET_SCRIPT);
                 }

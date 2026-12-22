@@ -211,7 +211,7 @@ public interface HrmPerformanceAssessmentService {
      *
      * @param ids 员工绩效考核编号集合
      */
-    void deletePerformanceArchiveRecords(Collection<Long> ids);
+    void deletePerformanceArchiveRecordList(Collection<Long> ids);
 
     /**
      * 删除员工的全部绩效归档记录

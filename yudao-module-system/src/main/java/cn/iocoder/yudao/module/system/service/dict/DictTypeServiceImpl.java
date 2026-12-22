@@ -86,7 +86,7 @@ public class DictTypeServiceImpl implements DictTypeService {
         }
 
         // 2. 删除字典类型
-        dictTypeMapper.updateToDelete(id, LocalDateTime.now());
+        dictTypeMapper.deleteByIdWithDeletedTime(id, LocalDateTime.now());
     }
 
     @Override
@@ -101,7 +101,7 @@ public class DictTypeServiceImpl implements DictTypeService {
 
         // 2. 批量删除字典类型
         LocalDateTime now = LocalDateTime.now();
-        ids.forEach(id -> dictTypeMapper.updateToDelete(id, now));
+        ids.forEach(id -> dictTypeMapper.deleteByIdWithDeletedTime(id, now));
     }
 
     @Override

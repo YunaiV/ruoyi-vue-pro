@@ -185,7 +185,7 @@ public class HrmPerformanceAssessmentController {
     @PreAuthorize("@ss.hasPermission('hrm:performance:archive:delete')")
     public CommonResult<Boolean> deletePerformanceArchiveRecords(
             @RequestParam("ids") @NotEmpty(message = "归档记录不能为空") List<Long> ids) {
-        performanceAssessmentService.deletePerformanceArchiveRecords(ids);
+        performanceAssessmentService.deletePerformanceArchiveRecordList(ids);
         return success(true);
     }
 

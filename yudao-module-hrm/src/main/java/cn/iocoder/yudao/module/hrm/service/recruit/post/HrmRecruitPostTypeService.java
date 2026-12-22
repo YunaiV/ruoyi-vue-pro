@@ -36,7 +36,7 @@ public interface HrmRecruitPostTypeService {
      * @param ids 招聘职位类型编号集合
      * @return 招聘职位类型列表
      */
-    List<HrmRecruitPostTypeDO> getRecruitPostTypeListByIds(Collection<Long> ids);
+    List<HrmRecruitPostTypeDO> getRecruitPostTypeList(Collection<Long> ids);
 
     /**
      * 获得指定编号的招聘职位类型 Map
@@ -45,7 +45,7 @@ public interface HrmRecruitPostTypeService {
      * @return 招聘职位类型 Map
      */
     default Map<Long, HrmRecruitPostTypeDO> getRecruitPostTypeMap(Collection<Long> ids) {
-        return convertMap(getRecruitPostTypeListByIds(ids), HrmRecruitPostTypeDO::getId);
+        return convertMap(getRecruitPostTypeList(ids), HrmRecruitPostTypeDO::getId);
     }
 
 }

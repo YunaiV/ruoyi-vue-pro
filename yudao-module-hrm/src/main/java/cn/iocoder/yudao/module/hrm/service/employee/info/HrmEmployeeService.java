@@ -279,7 +279,7 @@ public interface HrmEmployeeService {
      * @param ids 员工档案编号集合
      * @return 员工档案列表
      */
-    List<HrmEmployeeDO> getEmployeeListByIds(Collection<Long> ids);
+    List<HrmEmployeeDO> getEmployeeList(Collection<Long> ids);
 
     /**
      * 获得指定入职状态的员工列表
@@ -312,7 +312,7 @@ public interface HrmEmployeeService {
      * @return 员工档案 Map
      */
     default Map<Long, HrmEmployeeDO> getEmployeeMap(Collection<Long> ids) {
-        return convertMap(getEmployeeListByIds(ids), HrmEmployeeDO::getId);
+        return convertMap(getEmployeeList(ids), HrmEmployeeDO::getId);
     }
 
     /**

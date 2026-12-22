@@ -131,7 +131,7 @@ public class MesWmProductSalesServiceImpl implements MesWmProductSalesService {
             List<Long> oqcLineIds = convertList(
                     CollectionUtils.filterList(lines, line -> Boolean.TRUE.equals(line.getOqcCheckFlag())),
                     MesWmProductSalesLineDO::getId);
-            productSalesLineService.updateProductSalesLineQualityStatus(oqcLineIds, MesWmQualityStatusEnum.PENDING.getStatus());
+            productSalesLineService.updateProductSalesLineListQualityStatus(oqcLineIds, MesWmQualityStatusEnum.PENDING.getStatus());
             // 需要检验，进入待检测
             productSalesMapper.updateById(new MesWmProductSalesDO()
                     .setId(id).setStatus(MesWmProductSalesStatusEnum.CONFIRMED.getStatus()));
@@ -143,7 +143,7 @@ public class MesWmProductSalesServiceImpl implements MesWmProductSalesService {
     }
 
     @Override
-    public boolean checkProductSalesQuantity(Long id) {
+    public boolean isProductSalesQuantityMatched(Long id) {
         // 校验每行明细数量之和是否等于行出库数量
         List<MesWmProductSalesLineDO> lines = productSalesLineService.getProductSalesLineListBySalesId(id);
         for (MesWmProductSalesLineDO line : lines) {

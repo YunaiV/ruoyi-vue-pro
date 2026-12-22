@@ -104,8 +104,7 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
                 insuranceEmployeeInfoService.getInsuranceEmployeeInfoList(), info -> info,
                 info -> info.getSchemeId() != null);
         Set<Long> schemeIds = convertSet(insuranceEmployeeInfos, HrmInsuranceEmployeeInfoDO::getSchemeId);
-        Map<Long, HrmInsuranceSchemeDO> schemeMap = convertMap(
-                insuranceSchemeService.getSchemeListByIds(schemeIds), HrmInsuranceSchemeDO::getId);
+        Map<Long, HrmInsuranceSchemeDO> schemeMap = insuranceSchemeService.getSchemeMap(schemeIds);
         Map<Long, List<HrmInsuranceSchemeProjectDO>> schemeProjectMap =
                 insuranceSchemeService.getSchemeProjectListMap(schemeIds);
         Map<Long, HrmEmployeeDO> employeeMap = employeeService.getEmployeeMap(
@@ -155,8 +154,7 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
                 insuranceEmployeeInfoService.getInsuranceEmployeeInfoMap(reqVO.getEmployeeIds());
         Set<Long> schemeIds = convertSet(insuranceEmployeeInfoMap.values(),
                 HrmInsuranceEmployeeInfoDO::getSchemeId);
-        Map<Long, HrmInsuranceSchemeDO> schemeMap = convertMap(
-                insuranceSchemeService.getSchemeListByIds(schemeIds), HrmInsuranceSchemeDO::getId);
+        Map<Long, HrmInsuranceSchemeDO> schemeMap = insuranceSchemeService.getSchemeMap(schemeIds);
         Map<Long, List<HrmInsuranceSchemeProjectDO>> schemeProjectMap =
                 insuranceSchemeService.getSchemeProjectListMap(schemeIds);
 
@@ -317,7 +315,7 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
         Map<Long, HrmInsuranceEmployeeInfoDO> insuranceEmployeeInfoMap = insuranceEmployeeInfoService
                 .getInsuranceEmployeeInfoMap(convertSet(employees, HrmEmployeeDO::getId));
         Set<Long> schemeIds = convertSet(insuranceEmployeeInfoMap.values(), HrmInsuranceEmployeeInfoDO::getSchemeId);
-        Set<Long> validSchemeIds = convertSet(insuranceSchemeService.getSchemeListByIds(schemeIds),
+        Set<Long> validSchemeIds = convertSet(insuranceSchemeService.getSchemeList(schemeIds),
                 HrmInsuranceSchemeDO::getId);
 
         // 3. 筛选本月可参保员工

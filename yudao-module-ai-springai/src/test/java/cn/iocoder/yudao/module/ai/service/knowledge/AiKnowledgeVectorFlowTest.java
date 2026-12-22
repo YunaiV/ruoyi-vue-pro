@@ -110,7 +110,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
         doAnswer(invocation -> {
             documentMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));
             return null;
-        }).when(documentService).updateKnowledgeDocumentRetrievalCountIncr(any());
+        }).when(documentService).updateKnowledgeDocumentListRetrievalCountIncr(any());
 
         knowledge1 = new AiKnowledgeDO().setId(1L).setName("库1").setEmbeddingModelId(10L).setRetrievalMode("VECTOR")
                 .setSearchConfig(new AiKnowledgeDO.SearchConfig().setTopK(3));

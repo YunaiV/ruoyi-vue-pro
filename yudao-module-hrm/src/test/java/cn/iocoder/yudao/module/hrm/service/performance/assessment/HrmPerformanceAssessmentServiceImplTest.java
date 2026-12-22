@@ -272,7 +272,7 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteArchiveRecords_deletesAppealRecords() {
+    public void testDeletePerformanceArchiveRecordList_deletesAppealRecords() {
         // mock 数据
         HrmPerformanceAssessmentDO assessment = HrmPerformanceAssessmentDO.builder()
                 .planId(1L).employeeId(100L)
@@ -287,7 +287,7 @@ public class HrmPerformanceAssessmentServiceImplTest extends BaseDbUnitTest {
         assessmentMapper.insert(runningAssessment);
 
         // 调用
-        assessmentService.deletePerformanceArchiveRecords(Arrays.asList(
+        assessmentService.deletePerformanceArchiveRecordList(Arrays.asList(
                 assessment.getId(), runningAssessment.getId()));
         // 断言
         assertEquals(0, assessmentAppealRecordMapper.selectListByAssessmentIdAndStatus(

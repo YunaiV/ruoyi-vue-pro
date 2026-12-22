@@ -253,7 +253,7 @@ public class HrmPerformanceAssessmentServiceImpl implements HrmPerformanceAssess
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deletePerformanceArchiveRecords(Collection<Long> archiveIds) {
+    public void deletePerformanceArchiveRecordList(Collection<Long> archiveIds) {
         if (CollUtil.isEmpty(archiveIds)) {
             return;
         }

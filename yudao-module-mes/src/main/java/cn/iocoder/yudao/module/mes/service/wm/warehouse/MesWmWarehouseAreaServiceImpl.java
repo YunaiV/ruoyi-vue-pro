@@ -172,7 +172,7 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
 
     @Override
     public List<MesWmWarehouseAreaDO> getWarehouseAreaListByLocationId(Long locationId) {
-        return areaMapper.selectSimpleList(locationId);
+        return areaMapper.selectListByLocationId(locationId);
     }
 
     @Override

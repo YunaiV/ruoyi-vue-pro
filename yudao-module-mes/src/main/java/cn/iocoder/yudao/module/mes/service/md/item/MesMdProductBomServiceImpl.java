@@ -118,7 +118,7 @@ public class MesMdProductBomServiceImpl implements MesMdProductBomService {
      */
     private boolean hasBomCycle(Long itemId, Long bomItemId) {
         // 1.1 获取所有已有的 BOM 记录
-        List<MesMdProductBomDO> allBoms = productBomMapper.selectAll();
+        List<MesMdProductBomDO> allBoms = productBomMapper.selectList();
         // 1.2 构建邻接表：parent -> Set<child>
         Map<Long, Set<Long>> graph = convertMultiMap2(allBoms,
                 MesMdProductBomDO::getItemId, MesMdProductBomDO::getBomItemId);
