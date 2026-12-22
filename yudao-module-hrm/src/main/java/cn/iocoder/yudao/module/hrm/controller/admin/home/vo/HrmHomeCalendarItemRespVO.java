@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class HrmHomeCalendarItemRespVO {
 
-    @Schema(description = "员工个人备忘编号")
+    @Schema(description = "员工个人备忘编号", example = "1024")
     private Long personalNoteId;
 
     @Schema(description = "事项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -25,7 +25,7 @@ public class HrmHomeCalendarItemRespVO {
     @Schema(description = "事项内容", requiredMode = Schema.RequiredMode.REQUIRED)
     private String content;
 
-    @Schema(description = "关联业务编号")
+    @Schema(description = "关联业务编号", example = "1024")
     private Long typeId;
 
     @Schema(description = "事项日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-09-07")

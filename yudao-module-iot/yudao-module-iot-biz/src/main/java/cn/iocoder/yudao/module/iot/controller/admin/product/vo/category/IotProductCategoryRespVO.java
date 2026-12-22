@@ -17,7 +17,7 @@ public class IotProductCategoryRespVO {
     @Schema(description = "分类名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "王五")
     private String name;
 
-    @Schema(description = "分类排序")
+    @Schema(description = "分类排序", example = "1")
     private Integer sort;
 
     @Schema(description = "分类状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

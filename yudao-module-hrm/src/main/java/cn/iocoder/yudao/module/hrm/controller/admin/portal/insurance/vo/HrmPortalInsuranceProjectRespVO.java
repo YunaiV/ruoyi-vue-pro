@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 @Data
 public class HrmPortalInsuranceProjectRespVO {
 
-    @Schema(description = "社保项目编号")
+    @Schema(description = "社保项目编号", example = "1024")
     private Long schemeProjectId;
 
     @Schema(description = "员工端社保项目类型")
@@ -21,16 +21,16 @@ public class HrmPortalInsuranceProjectRespVO {
     @Schema(description = "默认缴纳金额")
     private BigDecimal baseAmount;
 
-    @Schema(description = "公司缴纳比例")
+    @Schema(description = "公司缴纳比例", example = "16.00")
     private BigDecimal corporateRate;
 
-    @Schema(description = "个人缴纳比例")
+    @Schema(description = "个人缴纳比例", example = "8.00")
     private BigDecimal personalRate;
 
-    @Schema(description = "公司缴纳金额")
+    @Schema(description = "公司缴纳金额", example = "1600.00")
     private BigDecimal corporateAmount;
 
-    @Schema(description = "个人缴纳金额")
+    @Schema(description = "个人缴纳金额", example = "800.00")
     private BigDecimal personalAmount;
 
 }

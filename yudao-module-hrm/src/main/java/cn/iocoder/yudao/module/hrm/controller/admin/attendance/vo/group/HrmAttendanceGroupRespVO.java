@@ -28,7 +28,7 @@ public class HrmAttendanceGroupRespVO {
     @Schema(description = "是否法定节假日休息", example = "true")
     private Boolean rest;
 
-    @Schema(description = "是否默认配置")
+    @Schema(description = "是否默认配置", example = "true")
     private Boolean defaultStatus;
 
     @Schema(description = "特殊日期设置数组")

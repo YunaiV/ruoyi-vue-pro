@@ -14,13 +14,13 @@ public class HrmPerformanceAssessmentStageRespVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "员工绩效考核编号")
+    @Schema(description = "员工绩效考核编号", example = "1024")
     private Long assessmentId;
 
     @Schema(description = "阶段类型")
     private Integer type;
 
-    @Schema(description = "处理员工编号")
+    @Schema(description = "处理员工编号", example = "1024")
     private Long handlerEmployeeId;
 
     @Schema(description = "处理人姓名")
@@ -41,10 +41,10 @@ public class HrmPerformanceAssessmentStageRespVO {
     @Schema(description = "可见内容")
     private Integer visibleContent;
 
-    @Schema(description = "是否必填")
+    @Schema(description = "是否必填", example = "true")
     private Boolean requiredSetting;
 
-    @Schema(description = "驳回权限")
+    @Schema(description = "驳回权限", example = "true")
     private Boolean rejectAuthority;
 
     @Schema(description = "排序")
@@ -71,13 +71,13 @@ public class HrmPerformanceAssessmentStageRespVO {
     @Schema(description = "截止时间")
     private LocalDateTime deadlineTime;
 
-    @Schema(description = "是否可处理")
+    @Schema(description = "是否可处理", example = "true")
     private Boolean canHandle;
 
-    @Schema(description = "是否可评分")
+    @Schema(description = "是否可评分", example = "true")
     private Boolean canScore;
 
-    @Schema(description = "是否可录入完成率指标实际值；仅首个评分阶段待处理且其余评分阶段均未处理时为 true")
+    @Schema(description = "是否可录入完成率指标实际值；仅首个评分阶段待处理且其余评分阶段均未处理时为 true", example = "true")
     private Boolean actualValueEditable;
 
     @Schema(description = "指标评分列表")

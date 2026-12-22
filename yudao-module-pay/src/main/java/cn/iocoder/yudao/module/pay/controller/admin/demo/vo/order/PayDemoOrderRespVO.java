@@ -24,7 +24,7 @@ public class PayDemoOrderRespVO {
     @Schema(description = "价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "30381")
     private Integer price;
 
-    @Schema(description = "是否已支付", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否已支付", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean payStatus;
 
     @Schema(description = "支付订单编号", example = "16863")

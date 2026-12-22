@@ -42,7 +42,7 @@ public class GanttDataRespVO {
     @Schema(description = "排产数量", example = "100.00")
     private BigDecimal quantity;
 
-    @Schema(description = "完成进度（0~1）")
+    @Schema(description = "完成进度（0~1）", example = "0.5")
     private Float progress;
 
     @Schema(description = "甘特图颜色")

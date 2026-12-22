@@ -30,7 +30,7 @@ public class HrmEmployeeQuitInfoRespVO {
     @Schema(description = "离职原因", example = "1")
     private Integer reason;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "个人原因离职")
     private String remark;
 
     @Schema(description = "离职前员工状态", example = "1")

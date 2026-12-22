@@ -18,7 +18,7 @@ public class PmsKnowledgeLibraryRespVO {
     @Schema(description = "知识库简介", example = "沉淀产品文档")
     private String description;
 
-    @Schema(description = "是否公开", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否公开", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean openStatus;
 
     @Schema(description = "知识库封面")
@@ -39,16 +39,16 @@ public class PmsKnowledgeLibraryRespVO {
     @Schema(description = "文件数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "4")
     private Long fileCount;
 
-    @Schema(description = "当前用户是否可以编辑内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否可以编辑内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean writeStatus;
 
-    @Schema(description = "当前用户是否为知识库管理员", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否为知识库管理员", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean adminStatus;
 
-    @Schema(description = "当前用户是否可以主动退出知识库", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否可以主动退出知识库", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean exitStatus;
 
-    @Schema(description = "当前用户是否已关注", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否已关注", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean favoriteStatus;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -27,7 +27,7 @@ public class MesProRouteProcessRespVO {
     @Schema(description = "序号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 
-    @Schema(description = "下一道工序编号")
+    @Schema(description = "下一道工序编号", example = "1024")
     private Long nextProcessId;
 
     @Schema(description = "下一道工序名称")

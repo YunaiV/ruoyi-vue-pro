@@ -21,10 +21,10 @@ public class HrmPortalAttendanceClockDetailRespVO {
     @Schema(description = "考勤组名称")
     private String groupName;
 
-    @Schema(description = "是否启用定位打卡")
+    @Schema(description = "是否启用定位打卡", example = "true")
     private Boolean openPointCard;
 
-    @Schema(description = "是否启用 WiFi 打卡")
+    @Schema(description = "是否启用 WiFi 打卡", example = "true")
     private Boolean openWifiCard;
 
     @Schema(description = "班次所属考勤日", example = "2026-09-07")
@@ -34,7 +34,7 @@ public class HrmPortalAttendanceClockDetailRespVO {
     @Schema(description = "班次标题，例如 09:00-18:00")
     private String shiftTitle;
 
-    @Schema(description = "是否休息日")
+    @Schema(description = "是否休息日", example = "true")
     private Boolean restDay;
 
     @Schema(description = "上班应打卡时间")

@@ -12,16 +12,16 @@ public class HrmPerformanceAssessmentQuotaRespVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "员工绩效考核编号")
+    @Schema(description = "员工绩效考核编号", example = "1024")
     private Long assessmentId;
 
-    @Schema(description = "员工绩效维度编号")
+    @Schema(description = "员工绩效维度编号", example = "2048")
     private Long dimensionId;
 
-    @Schema(description = "是否允许编辑")
+    @Schema(description = "是否允许编辑", example = "true")
     private Boolean allowEdit;
 
-    @Schema(description = "预设值")
+    @Schema(description = "预设值", example = "true")
     private Boolean preset;
 
     @Schema(description = "维度名称")
@@ -42,22 +42,22 @@ public class HrmPerformanceAssessmentQuotaRespVO {
     @Schema(description = "指标权重", example = "50")
     private BigDecimal weight;
 
-    @Schema(description = "分数类型")
+    @Schema(description = "分数类型", example = "1")
     private Integer scoreType;
 
-    @Schema(description = "目标值")
+    @Schema(description = "目标值", example = "100%")
     private String targetValue;
 
-    @Schema(description = "实际值")
+    @Schema(description = "实际值", example = "95%")
     private String actualValue;
 
-    @Schema(description = "自评分数")
+    @Schema(description = "自评分数", example = "90")
     private BigDecimal selfScore;
 
-    @Schema(description = "评分人得分")
+    @Schema(description = "评分人得分", example = "88")
     private BigDecimal reviewerScore;
 
-    @Schema(description = "最终得分")
+    @Schema(description = "最终得分", example = "89")
     private BigDecimal finalScore;
 
     @Schema(description = "说明")

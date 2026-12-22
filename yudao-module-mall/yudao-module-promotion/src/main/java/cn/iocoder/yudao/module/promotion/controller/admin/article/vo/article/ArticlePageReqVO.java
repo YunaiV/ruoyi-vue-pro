@@ -19,10 +19,10 @@ public class ArticlePageReqVO extends PageParam {
     @Schema(description = "关联商品编号", example = "22378")
     private Long spuId;
 
-    @Schema(description = "文章标题")
+    @Schema(description = "文章标题", example = "这是一个标题")
     private String title;
 
-    @Schema(description = "文章作者")
+    @Schema(description = "文章作者", example = "张三")
     private String author;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")

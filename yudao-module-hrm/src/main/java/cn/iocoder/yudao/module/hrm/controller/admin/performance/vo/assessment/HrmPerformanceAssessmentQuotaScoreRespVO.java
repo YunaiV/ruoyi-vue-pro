@@ -12,10 +12,10 @@ public class HrmPerformanceAssessmentQuotaScoreRespVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "员工评分阶段编号")
+    @Schema(description = "员工评分阶段编号", example = "1024")
     private Long assessmentStageId;
 
-    @Schema(description = "员工绩效指标编号")
+    @Schema(description = "员工绩效指标编号", example = "1024")
     private Long assessmentQuotaId;
 
     @Schema(description = "得分")

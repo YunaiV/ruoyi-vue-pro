@@ -36,7 +36,7 @@ public class HrmEmployeeCertificateRespVO {
     @Schema(description = "发证日期")
     private LocalDateTime issuingTime;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "专业技术资格证书")
     private String remark;
 
     @Schema(description = "排序", example = "1")

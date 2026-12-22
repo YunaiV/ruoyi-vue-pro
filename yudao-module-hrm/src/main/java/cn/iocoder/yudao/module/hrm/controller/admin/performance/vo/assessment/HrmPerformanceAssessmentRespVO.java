@@ -74,7 +74,7 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "阶段状态", example = "2")
     private Integer stageType;
 
-    @Schema(description = "阶段排序")
+    @Schema(description = "阶段排序", example = "1")
     private Integer stageSort;
 
     @Schema(description = "得分")
@@ -98,13 +98,13 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "目标确认时间")
     private LocalDateTime targetConfirmationTime;
 
-    @Schema(description = "是否可确认目标")
+    @Schema(description = "是否可确认目标", example = "true")
     private Boolean canConfirmTarget;
 
-    @Schema(description = "自评说明")
+    @Schema(description = "自评说明", example = "已完成本季度目标")
     private String selfComment;
 
-    @Schema(description = "评分人说明")
+    @Schema(description = "评分人说明", example = "目标完成情况良好")
     private String reviewerComment;
 
     @Schema(description = "结果说明")
@@ -122,7 +122,7 @@ public class HrmPerformanceAssessmentRespVO {
     @Schema(description = "结果审核意见")
     private String resultAuditReason;
 
-    @Schema(description = "申诉原因")
+    @Schema(description = "申诉原因", example = "实际完成结果与评分依据不一致")
     private String appealReason;
 
     @Schema(description = "申诉附件地址列表")

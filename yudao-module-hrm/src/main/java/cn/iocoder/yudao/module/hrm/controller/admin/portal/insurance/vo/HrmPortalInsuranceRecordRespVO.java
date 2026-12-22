@@ -14,16 +14,16 @@ public class HrmPortalInsuranceRecordRespVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "月度社保记录编号")
+    @Schema(description = "月度社保记录编号", example = "1024")
     private Long monthRecordId;
 
     @Schema(description = "员工编号")
     private Long employeeId;
 
-    @Schema(description = "社保方案编号")
+    @Schema(description = "社保方案编号", example = "1024")
     private Long schemeId;
 
-    @Schema(description = "社保方案名称")
+    @Schema(description = "社保方案名称", example = "深圳标准社保方案")
     private String schemeName;
 
     @Schema(description = "社保方案类型")
@@ -38,16 +38,16 @@ public class HrmPortalInsuranceRecordRespVO {
     @Schema(description = "月份")
     private Integer month;
 
-    @Schema(description = "个人社保金额")
+    @Schema(description = "个人社保金额", example = "800.00")
     private BigDecimal personalInsuranceAmount;
 
-    @Schema(description = "个人公积金金额")
+    @Schema(description = "个人公积金金额", example = "700.00")
     private BigDecimal personalProvidentFundAmount;
 
-    @Schema(description = "公司社保金额")
+    @Schema(description = "公司社保金额", example = "1600.00")
     private BigDecimal corporateInsuranceAmount;
 
-    @Schema(description = "公司公积金金额")
+    @Schema(description = "公司公积金金额", example = "700.00")
     private BigDecimal corporateProvidentFundAmount;
 
     @Schema(description = "员工端社保记录状态")

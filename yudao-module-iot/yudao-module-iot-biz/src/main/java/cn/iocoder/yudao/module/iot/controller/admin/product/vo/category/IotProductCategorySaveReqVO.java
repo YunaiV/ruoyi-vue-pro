@@ -16,7 +16,7 @@ public class IotProductCategorySaveReqVO {
     @NotEmpty(message = "分类名字不能为空")
     private String name;
 
-    @Schema(description = "分类排序")
+    @Schema(description = "分类排序", example = "1")
     private Integer sort;
 
     @Schema(description = "分类状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

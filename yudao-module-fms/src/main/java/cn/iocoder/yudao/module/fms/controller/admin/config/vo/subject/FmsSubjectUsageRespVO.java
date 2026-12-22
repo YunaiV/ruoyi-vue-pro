@@ -27,7 +27,7 @@ public class FmsSubjectUsageRespVO {
     @Schema(description = "包含数量数据的记录数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long quantityDataCount;
 
-    @Schema(description = "是否已被业务使用", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否已被业务使用", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean used;
 
 }

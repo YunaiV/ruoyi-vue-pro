@@ -29,7 +29,7 @@ public class FmsLedgerQuantityGeneralRespVO {
     @Schema(description = "科目级次", example = "1")
     private Integer level;
 
-    @Schema(description = "是否启用数量核算")
+    @Schema(description = "是否启用数量核算", example = "true")
     private Boolean quantityAccounting;
 
     @Schema(description = "计量单位", example = "件")

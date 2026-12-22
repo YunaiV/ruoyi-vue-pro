@@ -32,7 +32,7 @@ public class FmsVoucherRespVO {
     @Schema(description = "附件地址数组")
     private List<String> attachmentUrls;
 
-    @Schema(description = "附件数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "附件数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer attachmentCount;
 
     @Schema(description = "借方金额", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -56,7 +56,7 @@ public class FmsVoucherRespVO {
     @Schema(description = "制单人名称")
     private String creatorUserName;
 
-    @Schema(description = "审核人后台用户编号")
+    @Schema(description = "审核人后台用户编号", example = "1024")
     private Long reviewerUserId;
 
     @Schema(description = "审核人名称")

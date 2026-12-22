@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @Data
 public class HrmAttendanceHolidayRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
     @Schema(description = "日期")

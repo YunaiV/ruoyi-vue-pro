@@ -15,13 +15,13 @@ public class HrmSalarySlipSendRecordRespVO {
     @Schema(description = "工资表编号", example = "1024")
     private Long monthRecordId;
 
-    @Schema(description = "计薪人数")
+    @Schema(description = "计薪人数", example = "10")
     private Integer employeeCount;
 
-    @Schema(description = "发薪人数")
+    @Schema(description = "发薪人数", example = "10")
     private Integer sendEmployeeCount;
 
-    @Schema(description = "已读人数")
+    @Schema(description = "已读人数", example = "10")
     private Integer readCount;
 
     @Schema(description = "年份", example = "2026")

@@ -16,10 +16,10 @@ public class HrmSalarySlipTemplateRespVO {
     @Schema(description = "模板名称")
     private String name;
 
-    @Schema(description = "是否隐藏空值项")
+    @Schema(description = "是否隐藏空值项", example = "true")
     private Boolean hideEmpty;
 
-    @Schema(description = "是否默认选项")
+    @Schema(description = "是否默认选项", example = "true")
     private Boolean defaultStatus;
 
     @Schema(description = "选项列表")

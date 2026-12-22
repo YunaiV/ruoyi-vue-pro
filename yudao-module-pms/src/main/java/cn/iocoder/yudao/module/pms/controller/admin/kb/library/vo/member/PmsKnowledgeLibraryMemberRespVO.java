@@ -25,7 +25,7 @@ public class PmsKnowledgeLibraryMemberRespVO {
     @Schema(description = "部门名称", example = "研发部")
     private String deptName;
 
-    @Schema(description = "父部门编号")
+    @Schema(description = "父部门编号", example = "1024")
     private Long parentDeptId;
 
     @Schema(description = "父部门名称")

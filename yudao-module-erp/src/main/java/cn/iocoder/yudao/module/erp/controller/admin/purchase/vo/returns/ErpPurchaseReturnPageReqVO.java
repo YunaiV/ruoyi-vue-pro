@@ -33,7 +33,7 @@ public class ErpPurchaseReturnPageReqVO extends PageParam {
     @Schema(description = "退货状态，参见 ErpAuditStatus 枚举", example = "10")
     private Integer status;
 
-    @Schema(description = "创建者")
+    @Schema(description = "创建者", example = "666")
     private String creator;
 
     @Schema(description = "产品编号", example = "1")

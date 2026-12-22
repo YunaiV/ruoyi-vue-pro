@@ -108,19 +108,19 @@ public class HrmPerformancePlanRespVO {
     @Schema(description = "结果模板名称")
     private String resultTemplateName;
 
-    @Schema(description = "员工数量")
+    @Schema(description = "员工数量", example = "10")
     private Integer employeeCount;
 
-    @Schema(description = "已完成数量")
+    @Schema(description = "已完成数量", example = "10")
     private Integer finishedCount;
 
-    @Schema(description = "是否可开始评分")
+    @Schema(description = "是否可开始评分", example = "true")
     private Boolean scoringReady;
 
-    @Schema(description = "是否可开始面谈")
+    @Schema(description = "是否可开始面谈", example = "true")
     private Boolean interviewReady;
 
-    @Schema(description = "是否可归档")
+    @Schema(description = "是否可归档", example = "true")
     private Boolean archiveReady;
 
     @Schema(description = "创建时间")

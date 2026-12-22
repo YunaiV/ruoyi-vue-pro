@@ -26,19 +26,19 @@ public class ErpProductItemImportRespVO {
     @Schema(description = "产品编号")
     private Long productId;
 
-    @Schema(description = "产品单位编号")
+    @Schema(description = "产品单位编号", example = "1024")
     private Long productUnitId;
 
-    @Schema(description = "产品单位名称")
+    @Schema(description = "产品单位名称", example = "盒")
     private String productUnitName;
 
-    @Schema(description = "产品条码")
+    @Schema(description = "产品条码", example = "A9985")
     private String productBarCode;
 
-    @Schema(description = "产品单价")
+    @Schema(description = "产品单价", example = "100.00")
     private BigDecimal productPrice;
 
-    @Schema(description = "库存数量")
+    @Schema(description = "库存数量", example = "100.00")
     private BigDecimal stockCount;
 
     @Schema(description = "数量")
@@ -53,7 +53,7 @@ public class ErpProductItemImportRespVO {
     @Schema(description = "仓库编号")
     private Long warehouseId;
 
-    @Schema(description = "仓库名称")
+    @Schema(description = "仓库名称", example = "李四")
     private String warehouseName;
 
     @Schema(description = "调出仓库编号")
@@ -62,13 +62,13 @@ public class ErpProductItemImportRespVO {
     @Schema(description = "调出仓库名称")
     private String fromWarehouseName;
 
-    @Schema(description = "调入仓库编号")
+    @Schema(description = "调入仓库编号", example = "888")
     private Long toWarehouseId;
 
     @Schema(description = "调入仓库名称")
     private String toWarehouseName;
 
-    @Schema(description = "税率")
+    @Schema(description = "税率", example = "10")
     private BigDecimal taxPercent;
 
     @Schema(description = "产品金额")

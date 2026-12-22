@@ -83,7 +83,7 @@ public class FmsLedgerDetailRespVO {
     @Schema(description = "结存数量")
     private BigDecimal balanceQuantity;
 
-    @Schema(description = "单价")
+    @Schema(description = "单价", example = "20.50")
     private BigDecimal unitPrice;
 
     @Schema(description = "计量单位", example = "件")

@@ -10,7 +10,7 @@ import java.util.Map;
 @Data
 public class HrmAttendanceMonthDailyOverviewRespVO {
 
-    @Schema(description = "员工编号")
+    @Schema(description = "员工编号", example = "1024")
     private Long employeeId;
 
     @Schema(description = "员工姓名")

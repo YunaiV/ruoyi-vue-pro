@@ -34,7 +34,7 @@ public class MesProRouteProductBomRespVO {
     @Schema(description = "规格型号", example = "100x200mm")
     private String specification;
 
-    @Schema(description = "单位名称")
+    @Schema(description = "单位名称", example = "个")
     private String unitName;
 
     @Schema(description = "用料比例", example = "1.50")

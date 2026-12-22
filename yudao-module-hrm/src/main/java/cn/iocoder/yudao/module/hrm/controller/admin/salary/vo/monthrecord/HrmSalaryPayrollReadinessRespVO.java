@@ -32,19 +32,19 @@ public class HrmSalaryPayrollReadinessRespVO {
     @Schema(description = "社保年月")
     private String socialSecurityYearMonth;
 
-    @Schema(description = "计薪员工人数")
+    @Schema(description = "计薪员工人数", example = "10")
     private Long payrollEmployeeCount;
 
-    @Schema(description = "已定薪员工人数")
+    @Schema(description = "已定薪员工人数", example = "10")
     private Long salaryEmployeeCount;
 
-    @Schema(description = "未定薪员工人数")
+    @Schema(description = "未定薪员工人数", example = "10")
     private Long noSalaryEmployeeCount;
 
-    @Schema(description = "未分配薪资组员工人数")
+    @Schema(description = "未分配薪资组员工人数", example = "10")
     private Long noSalaryGroupEmployeeCount;
 
-    @Schema(description = "异动员工人数")
+    @Schema(description = "异动员工人数", example = "10")
     private Long changeEmployeeCount;
 
     @Schema(description = "变更类型数量映射")

@@ -13,7 +13,7 @@ public class MesWmItemConsumeLineRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long id;
 
-    @Schema(description = "消耗记录编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "消耗记录编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long consumeId;
 
     @Schema(description = "物料编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

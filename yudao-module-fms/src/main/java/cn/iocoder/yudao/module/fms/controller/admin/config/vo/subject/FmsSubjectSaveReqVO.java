@@ -66,7 +66,7 @@ public class FmsSubjectSaveReqVO {
     @NotNull(message = "外币核算币别编号数组不能为空")
     private List<Long> currencyIds;
 
-    @Schema(description = "是否启用数量核算", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否启用数量核算", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否启用数量核算不能为空")
     private Boolean quantityAccounting;
 
@@ -74,11 +74,11 @@ public class FmsSubjectSaveReqVO {
     @Size(max = 255, message = "数量单位长度不能超过 255 个字符")
     private String quantityUnit;
 
-    @Schema(description = "是否现金及现金等价物", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否现金及现金等价物", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否现金及现金等价物不能为空")
     private Boolean cash;
 
-    @Schema(description = "是否迁移上级科目历史数据")
+    @Schema(description = "是否迁移上级科目历史数据", example = "true")
     private Boolean migrateParentData;
 
     @Schema(description = "辅助核算历史数据迁移项目数组")

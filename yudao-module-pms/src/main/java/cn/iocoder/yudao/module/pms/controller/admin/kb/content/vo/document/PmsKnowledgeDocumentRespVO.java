@@ -67,10 +67,10 @@ public class PmsKnowledgeDocumentRespVO {
     @Schema(description = "创建人姓名", example = "芋道")
     private String creatorUserName;
 
-    @Schema(description = "当前用户是否已关注")
+    @Schema(description = "当前用户是否已关注", example = "true")
     private Boolean favoriteStatus;
 
-    @Schema(description = "当前用户是否已点赞")
+    @Schema(description = "当前用户是否已点赞", example = "true")
     private Boolean likeStatus;
 
     @Schema(description = "点赞用户列表")

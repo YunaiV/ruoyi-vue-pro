@@ -41,10 +41,10 @@ public class PayNotifyTaskRespVO {
     @Schema(description = "最后一次执行时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime lastExecuteTime;
 
-    @Schema(description = "当前通知次数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前通知次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Byte notifyTimes;
 
-    @Schema(description = "最大可通知次数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "最大可通知次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "9")
     private Byte maxNotifyTimes;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

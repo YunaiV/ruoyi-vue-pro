@@ -15,7 +15,7 @@ import java.util.List;
 @ExcelIgnoreUnannotated
 public class HrmAttendanceDailyDetailRespVO {
 
-    @Schema(description = "员工编号")
+    @Schema(description = "员工编号", example = "1024")
     private Long employeeId;
 
     @Schema(description = "员工姓名")
@@ -41,10 +41,10 @@ public class HrmAttendanceDailyDetailRespVO {
     @Schema(description = "班次")
     private String shiftName;
 
-    @Schema(description = "是否排班")
+    @Schema(description = "是否排班", example = "true")
     private Boolean scheduled;
 
-    @Schema(description = "应打卡次数")
+    @Schema(description = "应打卡次数", example = "10")
     private Integer requiredClockCount;
 
     @Schema(description = "排班分钟数")
@@ -54,7 +54,7 @@ public class HrmAttendanceDailyDetailRespVO {
     @Schema(description = "缺卡次数")
     private Integer misscardCount;
 
-    @Schema(description = "是否旷工")
+    @Schema(description = "是否旷工", example = "true")
     private Boolean absenteeism;
 
     @Schema(description = "旷工分钟数")
@@ -64,7 +64,7 @@ public class HrmAttendanceDailyDetailRespVO {
     @Schema(description = "旷工天数")
     private BigDecimal absenteeismDays;
 
-    @Schema(description = "是否请假")
+    @Schema(description = "是否请假", example = "true")
     private Boolean leaveStatus;
 
     @Schema(description = "请假分钟数")

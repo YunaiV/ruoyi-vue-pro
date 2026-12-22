@@ -27,7 +27,7 @@ public class AjShareRespVO {
     @Schema(description = "是否设置了分享码（4 位口令）：分享码本身只在创建时返回一次，列表只告诉前端访问时要不要输入")
     private boolean passwordEnabled;
 
-    @Schema(description = "报表编码")
+    @Schema(description = "报表编码", example = "sales_screen")
     private String reportCode;
 
     @Schema(description = "报表名称")

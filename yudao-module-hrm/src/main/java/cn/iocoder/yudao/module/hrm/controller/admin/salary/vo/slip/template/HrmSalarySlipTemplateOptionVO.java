@@ -27,7 +27,7 @@ public class HrmSalarySlipTemplateOptionVO {
     @Schema(description = "父级编码")
     private Integer parentCode;
 
-    @Schema(description = "是否隐藏")
+    @Schema(description = "是否隐藏", example = "true")
     private Boolean hidden;
 
     @Schema(description = "排序")

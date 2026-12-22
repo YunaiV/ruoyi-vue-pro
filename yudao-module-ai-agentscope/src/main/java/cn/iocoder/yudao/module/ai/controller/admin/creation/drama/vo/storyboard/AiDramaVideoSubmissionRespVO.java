@@ -40,7 +40,7 @@ public class AiDramaVideoSubmissionRespVO {
     @Schema(description = "视频尾帧地址", example = "https://www.iocoder.cn/1.png")
     private String lastFrameUrl;
 
-    @Schema(description = "失败原因")
+    @Schema(description = "失败原因", example = "生成失败")
     private String errorMessage;
 
     @Schema(description = "提交前的视频")

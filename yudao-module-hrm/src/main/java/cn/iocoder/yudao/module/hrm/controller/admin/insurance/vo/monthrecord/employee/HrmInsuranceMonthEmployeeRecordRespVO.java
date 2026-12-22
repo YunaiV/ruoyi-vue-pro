@@ -11,10 +11,10 @@ import java.util.List;
 @Data
 public class HrmInsuranceMonthEmployeeRecordRespVO {
 
-    @Schema(description = "记录编号")
+    @Schema(description = "记录编号", example = "1024")
     private Long id;
 
-    @Schema(description = "社保表编号")
+    @Schema(description = "社保表编号", example = "1024")
     private Long monthRecordId;
 
     @Schema(description = "员工编号", example = "1024")
@@ -23,7 +23,7 @@ public class HrmInsuranceMonthEmployeeRecordRespVO {
     @Schema(description = "员工姓名", example = "张三")
     private String employeeName;
 
-    @Schema(description = "工号")
+    @Schema(description = "工号", example = "HRM001")
     private String jobNumber;
 
     @Schema(description = "手机号")
@@ -32,13 +32,13 @@ public class HrmInsuranceMonthEmployeeRecordRespVO {
     @Schema(description = "身份证号")
     private String idNumber;
 
-    @Schema(description = "性别")
+    @Schema(description = "性别", example = "1")
     private Integer sex;
 
-    @Schema(description = "年龄")
+    @Schema(description = "年龄", example = "28")
     private Integer age;
 
-    @Schema(description = "部门编号")
+    @Schema(description = "部门编号", example = "100")
     private Long deptId;
 
     @Schema(description = "部门")
@@ -47,10 +47,10 @@ public class HrmInsuranceMonthEmployeeRecordRespVO {
     @Schema(description = "职位名称")
     private String postName;
 
-    @Schema(description = "入职状态")
+    @Schema(description = "入职状态", example = "1")
     private Integer entryStatus;
 
-    @Schema(description = "员工状态")
+    @Schema(description = "员工状态", example = "1")
     private Integer employeeStatus;
 
     @Schema(description = "入职时间")

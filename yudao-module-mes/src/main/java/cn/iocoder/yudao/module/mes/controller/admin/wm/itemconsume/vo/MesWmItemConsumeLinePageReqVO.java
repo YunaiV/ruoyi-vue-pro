@@ -9,7 +9,7 @@ import lombok.Data;
 @Data
 public class MesWmItemConsumeLinePageReqVO extends PageParam {
 
-    @Schema(description = "报工记录编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "报工记录编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "报工记录编号不能为空")
     private Long feedbackId;
 

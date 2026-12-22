@@ -12,7 +12,7 @@ public class FmsClosingOverviewRespVO {
     @Schema(description = "会计期间", example = "2026-08")
     private String month;
 
-    @Schema(description = "是否已结账")
+    @Schema(description = "是否已结账", example = "true")
     private Boolean closed;
 
     @Schema(description = "是否要求凭证审核")
@@ -33,7 +33,7 @@ public class FmsClosingOverviewRespVO {
     @Schema(description = "结转损益凭证编号", example = "1024")
     private Long profitLossVoucherId;
 
-    @Schema(description = "初始余额是否试算平衡")
+    @Schema(description = "初始余额是否试算平衡", example = "true")
     private Boolean initialBalanceBalanced;
 
     @Schema(description = "凭证编号是否连续")
@@ -42,22 +42,22 @@ public class FmsClosingOverviewRespVO {
     @Schema(description = "需要结转损益时是否已生成凭证")
     private Boolean profitLossVoucherGenerated;
 
-    @Schema(description = "利润表勾稽是否平衡")
+    @Schema(description = "利润表勾稽是否平衡", example = "true")
     private Boolean incomeStatementBalanced;
 
     @Schema(description = "利润表未纳入公式的科目数量", example = "0")
     private Integer incomeStatementUnmappedSubjectCount;
 
-    @Schema(description = "资产负债表损益是否已结转")
+    @Schema(description = "资产负债表损益是否已结转", example = "true")
     private Boolean balanceSheetProfitLossTransferred;
 
-    @Schema(description = "资产负债表是否平衡")
+    @Schema(description = "资产负债表是否平衡", example = "true")
     private Boolean balanceSheetBalanced;
 
     @Schema(description = "资产负债表未纳入公式的科目数量", example = "0")
     private Integer balanceSheetUnmappedSubjectCount;
 
-    @Schema(description = "是否满足全部结账条件")
+    @Schema(description = "是否满足全部结账条件", example = "true")
     private Boolean canClose;
 
 }

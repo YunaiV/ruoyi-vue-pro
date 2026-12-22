@@ -42,7 +42,7 @@ public class HrmAttendanceMonthRecordRespVO {
     @Schema(description = "入职时间")
     private LocalDateTime entryTime;
 
-    @Schema(description = "员工状态")
+    @Schema(description = "员工状态", example = "1")
     private Integer employeeStatus;
 
     @Schema(description = "工作城市")

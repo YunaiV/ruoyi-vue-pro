@@ -22,7 +22,7 @@ public class DeliveryExpressSaveReqVO {
     @Schema(description = "快递公司logo")
     private String logo;
 
-    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "排序不能为空")
     private Integer sort;
 

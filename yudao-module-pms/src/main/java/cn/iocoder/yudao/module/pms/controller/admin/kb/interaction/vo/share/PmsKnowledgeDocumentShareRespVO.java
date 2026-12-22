@@ -28,7 +28,7 @@ public class PmsKnowledgeDocumentShareRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 
-    @Schema(description = "关闭人用户编号")
+    @Schema(description = "关闭人用户编号", example = "1024")
     private Long closeUserId;
 
     @Schema(description = "关闭时间")

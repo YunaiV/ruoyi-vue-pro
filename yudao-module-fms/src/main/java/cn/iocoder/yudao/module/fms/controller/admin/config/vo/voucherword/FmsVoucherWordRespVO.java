@@ -26,7 +26,7 @@ public class FmsVoucherWordRespVO {
     @Schema(description = "是否默认凭证字", requiredMode = Schema.RequiredMode.REQUIRED)
     private Boolean defaultStatus;
 
-    @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer sort;
 
     @Schema(description = "账套编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

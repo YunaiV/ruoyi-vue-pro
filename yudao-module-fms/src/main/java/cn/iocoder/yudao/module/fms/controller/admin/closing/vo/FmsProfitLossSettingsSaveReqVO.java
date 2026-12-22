@@ -47,7 +47,7 @@ public class FmsProfitLossSettingsSaveReqVO {
     @NotNull(message = "其他损益结转科目不能为空")
     private Long otherClosingSubjectId;
 
-    @Schema(description = "是否按余额反向结转", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否按余额反向结转", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "结转方式不能为空")
     private Boolean reverseBalance;
 

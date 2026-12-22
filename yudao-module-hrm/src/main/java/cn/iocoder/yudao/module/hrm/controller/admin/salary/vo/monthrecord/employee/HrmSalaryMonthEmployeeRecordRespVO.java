@@ -17,7 +17,7 @@ public class HrmSalaryMonthEmployeeRecordRespVO {
     @Schema(description = "工资表编号", example = "1024")
     private Long monthRecordId;
 
-    @Schema(description = "员工编号")
+    @Schema(description = "员工编号", example = "1024")
     private Long employeeId;
 
     @Schema(description = "年份", example = "2026")

@@ -17,10 +17,10 @@ public class HrmSalarySlipRespVO {
     @Schema(description = "工资条记录编号", example = "1024")
     private Long sendRecordId;
 
-    @Schema(description = "员工工资记录编号")
+    @Schema(description = "员工工资记录编号", example = "1024")
     private Long monthEmployeeRecordId;
 
-    @Schema(description = "员工编号")
+    @Schema(description = "员工编号", example = "2048")
     private Long employeeId;
 
     @Schema(description = "员工姓名", example = "张三")

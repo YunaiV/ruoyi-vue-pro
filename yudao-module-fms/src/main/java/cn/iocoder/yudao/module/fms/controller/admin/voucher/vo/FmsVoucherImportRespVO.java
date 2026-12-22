@@ -10,13 +10,13 @@ import java.util.List;
 @Data
 public class FmsVoucherImportRespVO {
 
-    @Schema(description = "总分录数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "总分录数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer totalRowCount;
 
-    @Schema(description = "成功分录数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "成功分录数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer successRowCount;
 
-    @Schema(description = "失败分录数", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "失败分录数", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer failureRowCount;
 
     @Schema(description = "总凭证数", requiredMode = Schema.RequiredMode.REQUIRED)

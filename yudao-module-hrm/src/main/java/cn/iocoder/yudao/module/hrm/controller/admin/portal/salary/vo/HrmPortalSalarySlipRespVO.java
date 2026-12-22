@@ -14,10 +14,10 @@ public class HrmPortalSalarySlipRespVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "工资条记录编号")
+    @Schema(description = "工资条记录编号", example = "1024")
     private Long sendRecordId;
 
-    @Schema(description = "员工工资记录编号")
+    @Schema(description = "员工工资记录编号", example = "1024")
     private Long monthEmployeeRecordId;
 
     @Schema(description = "员工编号")
@@ -29,7 +29,7 @@ public class HrmPortalSalarySlipRespVO {
     @Schema(description = "月份")
     private Integer month;
 
-    @Schema(description = "已读状态")
+    @Schema(description = "已读状态", example = "1")
     private Integer readStatus;
 
     @Schema(description = "实际工资")

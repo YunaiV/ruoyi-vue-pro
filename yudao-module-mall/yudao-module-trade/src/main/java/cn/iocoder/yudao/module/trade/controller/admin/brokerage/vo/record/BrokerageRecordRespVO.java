@@ -49,7 +49,7 @@ public class BrokerageRecordRespVO {
     @Schema(description = "来源用户等级", example = "1")
     private Integer sourceUserLevel;
 
-    @Schema(description = "来源用户编号")
+    @Schema(description = "来源用户编号", example = "1024")
     private Long sourceUserId;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
