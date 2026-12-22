@@ -87,12 +87,12 @@ public class MpMessageServiceImpl implements MpMessageService {
                 if (user != null) {
                     break;
                 }
-                log.warn("[receiveMessage][粉丝({}/{}) 不存在，第 {} 次重试失败]", appId, wxMessage.getFromUser(), i + 1);
+                log.warn("[receiveMessage][appId({}) 粉丝({}) 不存在，第({}) 次重试失败]", appId, wxMessage.getFromUser(), i + 1);
             }
         }
         // 特殊情况：可能 SubscribeHandler 没处理正确（例如说发生异常），则主动创建
         if (user == null) {
-            log.warn("[receiveMessage][粉丝({}/{}) 不存在，主动创建]", appId, wxMessage.getFromUser());
+            log.warn("[receiveMessage][appId({}) 粉丝({}) 不存在，主动创建]", appId, wxMessage.getFromUser());
             WxMpUser wxMpUser = weixinService.getUserService().userInfo(wxMessage.getFromUser());
             user = mpUserService.saveUser(appId, wxMpUser);
         }

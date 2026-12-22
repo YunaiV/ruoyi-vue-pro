@@ -143,7 +143,7 @@ public class IotDeviceMessageSpoolServiceImpl implements IotDeviceMessageSpoolSe
         // 1. 打开暂存：失败时不删除文件，只能直发，直发失败时拒绝
         try {
             open(properties.getFile());
-            log.info("[init][离线暂存({}) 已打开，积压 {} 条，{} 字节]", properties.getFile(), count, bytes);
+            log.info("[init][离线暂存({}) 已打开，积压条数({}) 字节数({})]", properties.getFile(), count, bytes);
         } catch (Exception e) {
             log.error("[init][离线暂存({}) 打开失败，文件已保留，需要人工处理；在此之前只能直发，直发失败时拒绝]",
                     properties.getFile(), e);
@@ -197,10 +197,10 @@ public class IotDeviceMessageSpoolServiceImpl implements IotDeviceMessageSpoolSe
                 return;
             } catch (IotMessageRejectedException ex) {
                 // 被永久拒绝（例如说超过大小限制）：写入暂存也补传不了，直接返回错误
-                log.error("[sendSpoolableMessage][消息({}) 被消息总线拒绝，不写入离线暂存：{}]", message.getId(), ex.getMessage());
+                log.error("[sendSpoolableMessage][消息({}) 被消息总线拒绝，不写入离线暂存，原因({})]", message.getId(), ex.getMessage());
                 throw exception(DEVICE_MESSAGE_REJECTED);
             } catch (Exception ex) {
-                log.warn("[sendSpoolableMessage][消息({}) 发送消息总线失败，写入离线暂存：{}]", message.getId(), ex.getMessage());
+                log.warn("[sendSpoolableMessage][消息({}) 发送消息总线失败，写入离线暂存，原因({})]", message.getId(), ex.getMessage());
             }
         }
 
@@ -227,7 +227,7 @@ public class IotDeviceMessageSpoolServiceImpl implements IotDeviceMessageSpoolSe
                 throw exception(DEVICE_MESSAGE_SPOOL_REJECTED, "暂存文件不可用");
             }
             if (bytes + size > maxSize) {
-                log.error("[append][离线暂存已满（{} 条，{} 字节），拒绝消息({})]", count, bytes, message.getId());
+                log.error("[append][离线暂存已满，条数({}) 字节数({})，拒绝消息({})]", count, bytes, message.getId());
                 throw exception(DEVICE_MESSAGE_SPOOL_REJECTED, "暂存已满");
             }
             // 2.2 写入
@@ -307,10 +307,10 @@ public class IotDeviceMessageSpoolServiceImpl implements IotDeviceMessageSpoolSe
             deviceMessageProducer.sendDeviceMessageConfirmed(message);
             return true;
         } catch (IotMessageRejectedException ex) {
-            log.error("[drainMessage][补传消息({}) 被消息总线拒绝，重试也不会成功，跳过：{}]", message.getId(), ex.getMessage());
+            log.error("[drainMessage][补传消息({}) 被消息总线拒绝，重试也不会成功，跳过，原因({})]", message.getId(), ex.getMessage());
             return true;
         } catch (Exception ex) {
-            log.warn("[drainMessage][补传消息({}) 失败，保留并稍后重试：{}]", message.getId(), ex.getMessage());
+            log.warn("[drainMessage][补传消息({}) 失败，保留并稍后重试，原因({})]", message.getId(), ex.getMessage());
             return false;
         }
     }
@@ -341,7 +341,7 @@ public class IotDeviceMessageSpoolServiceImpl implements IotDeviceMessageSpoolSe
             long bytesBefore = bytes;
             long deleted = delete("spool_time < ?", now - gatewayProperties.getSpool().getMaxAge().toMillis());
             if (deleted > 0) {
-                log.warn("[expireIfNecessary][删除超过保留时间({}) 的暂存消息 {} 条，释放 {} 字节，剩余 {} 条]",
+                log.warn("[expireIfNecessary][删除超过保留时间({}) 的暂存消息，条数({}) 释放字节数({}) 剩余条数({})]",
                         gatewayProperties.getSpool().getMaxAge(), deleted, bytesBefore - bytes, count);
             }
         }
@@ -358,7 +358,7 @@ public class IotDeviceMessageSpoolServiceImpl implements IotDeviceMessageSpoolSe
             }
         } catch (Exception ignored) {
         }
-        log.error("[parseMessage][暂存记录({}) 无法解析，丢弃：{}]", id, StrUtil.maxLength(json, 200));
+        log.error("[parseMessage][暂存记录({}) 无法解析，丢弃，内容({})]", id, StrUtil.maxLength(json, 200));
         return null;
     }
 

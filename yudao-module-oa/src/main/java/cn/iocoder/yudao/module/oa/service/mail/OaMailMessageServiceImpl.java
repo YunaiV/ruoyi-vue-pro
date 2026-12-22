@@ -1,15 +1,13 @@
 package cn.iocoder.yudao.module.oa.service.mail;
 
 import cn.hutool.core.collection.CollUtil;
+import com.google.common.annotations.VisibleForTesting;
 import cn.hutool.core.lang.Pair;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.mail.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.mail.*;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailCapabilityEnum;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailComposeModeEnum;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailFolderKeyEnum;
@@ -18,6 +16,21 @@ import com.sun.mail.imap.AppendUID;
 import com.sun.mail.imap.IMAPFolder;
 import com.sun.mail.imap.IMAPStore;
 import lombok.extern.slf4j.Slf4j;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailFolderRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageComposeRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessagePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailAccountDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailFolderDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailMessageMapper;
+import javax.mail.Flags;
+import javax.mail.Folder;
+import javax.mail.Message;
+import javax.mail.MessagingException;
+import javax.mail.Store;
+import javax.mail.UIDFolder;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Entities;
@@ -33,7 +46,13 @@ import javax.mail.internet.MimeMessage;
 import javax.mail.search.HeaderTerm;
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -78,16 +97,16 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public OaMailMessageSaveReqVO getMailMessageCompose(Long id, String mode, Long userId) {
+    public OaMailMessageComposeRespVO getMailMessageCompose(Long id, String mode, Long userId) {
         // 1. 校验模式与归属并读取原邮件
         OaMailMessageDO source = getMailMessage(id, userId);
         // 编辑器处于主页面中，引用内容额外移除邮件 CSS，避免样式泄漏和外链资源请求。
         String editableContent = getEditableContent(source.getContent());
         OaMailAccountDO account = mailAccountService.validateMailAccount(source.getAccountId(), userId);
-        OaMailMessageSaveReqVO result = new OaMailMessageSaveReqVO().setAccountId(source.getAccountId())
+        OaMailMessageComposeRespVO result = new OaMailMessageComposeRespVO().setAccountId(source.getAccountId())
                 .setMode(OaMailComposeModeEnum.DRAFT.getValue().equals(mode) ? OaMailComposeModeEnum.NEW.getValue() : mode);
         if (StrUtil.equalsAny(mode, OaMailComposeModeEnum.DRAFT.getValue(), OaMailComposeModeEnum.FORWARD.getValue())) {
-            result.setAttachments(source.getAttachments()).setAttachmentParts(
+            result.setAttachments(BeanUtils.toBean(source.getAttachments(), OaMailMessageRespVO.Attachment.class)).setAttachmentParts(
                     convertList(source.getAttachments(), OaMailMessageDO.Attachment::getPart));
         }
         if (OaMailComposeModeEnum.DRAFT.getValue().equals(mode)) {
@@ -122,7 +141,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             result.setRecipients(convertList(recipients.values(), InternetAddress::toUnicodeString))
                     .setCcs(convertList(cc.values(), InternetAddress::toUnicodeString));
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[getMailMessageCompose][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_ADDRESS_INVALID);
         }
 
@@ -154,7 +173,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             }
             return total;
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[syncMailMessageList][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_SYNC_FAILED);
         }
     }
@@ -251,7 +270,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException | IOException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[getMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_DETAIL_READ_FAILED);
         }
     }
@@ -269,7 +288,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             folder.open(Folder.READ_ONLY);
             return mailMessageClient.getAttachment(mailMessageClient.getMessage(folder, message), part);
         } catch (MessagingException | IOException e) {
-            log.warn("[mail][附件读取失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[getMailMessageAttachment][附件读取失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_ATTACHMENT_READ_FAILED);
         }
     }
@@ -295,7 +314,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[updateMailMessageRead][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_READ_STATUS_FAILED);
         }
     }
@@ -322,7 +341,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[deleteMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_DELETE_UNCONFIRMED);
         }
     }
@@ -355,7 +374,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (MessagingException e) {
-            log.warn("[mail][远端恢复失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[restoreMailMessage][远端恢复失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_RESTORE_UNCONFIRMED);
         }
     }
@@ -412,7 +431,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             }
             return savedDraft.getId();
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[saveMailMessageDraft][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_DRAFT_SAVE_UNCONFIRMED);
         }
     }
@@ -436,7 +455,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             message = buildOutgoingMessage(account, reqVO, userId, true);
             mailMessageClient.sendMessage(account, message);
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[sendMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_SEND_UNCONFIRMED);
         }
 
@@ -473,7 +492,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
             }
             return "服务器已接收邮件，请同步查看已发送";
         } catch (Exception e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[sendMailMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             return "服务器已接收邮件；副本保存或草稿清理未完成，请在原邮箱核实，勿重发";
         }
     }
@@ -535,7 +554,8 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
      * @param userId 当前用户编号
      * @return 邮件索引
      */
-    private OaMailMessageDO validateMessage(Long id, Long userId) {
+    @VisibleForTesting
+    OaMailMessageDO validateMessage(Long id, Long userId) {
         OaMailMessageDO message = mailMessageMapper.selectById(id);
         if (message == null) {
             throw exception(MAIL_MESSAGE_NOT_EXISTS);
@@ -552,7 +572,8 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
      * @param message 邮件索引
      * @return 邮件文件夹
      */
-    private OaMailFolderDO validateFolder(OaMailMessageDO message) {
+    @VisibleForTesting
+    OaMailFolderDO validateFolder(OaMailMessageDO message) {
         return mailFolderService.validateMailFolder(message.getFolderId(), message.getAccountId());
     }
 
@@ -575,7 +596,8 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
      * @param userId 当前用户编号
      * @return 原草稿索引，未指定草稿编号时返回 null
      */
-    private OaMailMessageDO validateDraft(OaMailMessageSaveReqVO reqVO, Long userId) {
+    @VisibleForTesting
+    OaMailMessageDO validateDraft(OaMailMessageSaveReqVO reqVO, Long userId) {
         if (reqVO.getDraftId() == null) {
             return null;
         }
@@ -638,7 +660,7 @@ public class OaMailMessageServiceImpl implements OaMailMessageService {
                 }
             }
         } catch (IOException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[buildOutgoingMessage][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw exception(MAIL_SOURCE_READ_FAILED);
         }
         return message;

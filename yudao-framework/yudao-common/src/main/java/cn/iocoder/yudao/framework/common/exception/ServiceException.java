@@ -2,13 +2,11 @@ package cn.iocoder.yudao.framework.common.exception;
 
 import cn.iocoder.yudao.framework.common.exception.enums.ServiceErrorCodeRange;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * 业务逻辑异常 Exception
  */
 @Data
-@EqualsAndHashCode(callSuper = true)
 public final class ServiceException extends RuntimeException {
 
     /**

@@ -147,8 +147,6 @@ public class FmsFinanceParameterServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(subjectService);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsFinanceParameterDO buildFinanceParameter(Long accountSetId) {
         return randomPojo(FmsFinanceParameterDO.class, financeParameter -> financeParameter.setId(null)
                 .setAccountSetId(accountSetId)

@@ -80,8 +80,8 @@ public class IotOpcUaClientUpstreamHandlerTest {
         properties.put("a", 1);
         properties.put("b", 2);
 
+        // 调用
         handler.handlePropertyPost(config, properties);
-
         // 断言：拆分为两条属性上报，走离线暂存（带协议）
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(messageService, times(2)).sendDeviceMessage(captor.capture(), eq("pk"), eq("dn"), eq("s1"),
@@ -97,12 +97,12 @@ public class IotOpcUaClientUpstreamHandlerTest {
                 "s1", 100, 1024);
         Map<String, Object> target = new LinkedHashMap<>();
 
+        // 调用
         handler.collectValue(session, 1L, "good", new DataValue(new Variant(1.5D)), target);
         handler.collectValue(session, 1L, "bad", new DataValue(new StatusCode(StatusCodes.Bad_SensorFailure)), target);
         handler.collectValue(session, 1L, "uncertain", new DataValue(new Variant(2),
                 new StatusCode(StatusCodes.Uncertain_LastUsableValue)), target);
         handler.collectValue(session, 1L, "nan", new DataValue(new Variant(Double.NaN)), target);
-
         // 断言：只保留 Good 且可转换的值；跳过的每代只告警一次
         assertEquals(Collections.singletonMap("good", 1.5D), target);
         assertFalse(session.warnOnce("type:1:nan"));

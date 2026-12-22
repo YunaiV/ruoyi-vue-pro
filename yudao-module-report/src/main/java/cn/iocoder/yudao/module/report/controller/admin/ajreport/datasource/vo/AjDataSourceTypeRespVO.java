@@ -34,13 +34,13 @@ public class AjDataSourceTypeRespVO {
         @Schema(description = "是否必填", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
         private Boolean required;
 
-        @Schema(description = "输入提示")
+        @Schema(description = "输入提示", example = "jdbc:mysql://127.0.0.1:3306/demo")
         private String placeholder;
 
-        @Schema(description = "输入框类型：text、password、textarea", requiredMode = Schema.RequiredMode.REQUIRED, example = "text")
+        @Schema(description = "输入框类型：text、password、textarea", requiredMode = Schema.RequiredMode.REQUIRED, example = "textarea")
         private String inputType;
 
-        @Schema(description = "默认值")
+        @Schema(description = "默认值", example = "jdbc:mysql://127.0.0.1:3306/demo")
         private String defaultValue;
 
     }

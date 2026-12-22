@@ -144,11 +144,13 @@ public class BpmProcessDefinitionServiceImplTest extends BaseMockitoUnitTest {
         // 调用：挂起状态恢复为激活
         when(definition.isSuspended()).thenReturn(true);
         processDefinitionService.updateProcessDefinitionState("definition-1", SuspensionState.ACTIVE.getStateCode());
+        // 断言
         verify(repositoryService).activateProcessDefinitionById("definition-1", false, null);
 
         // 调用：激活状态挂起
         when(definition.isSuspended()).thenReturn(false);
         processDefinitionService.updateProcessDefinitionState("definition-1", SuspensionState.SUSPENDED.getStateCode());
+        // 断言
         verify(repositoryService).suspendProcessDefinitionById("definition-1", false, null);
     }
 

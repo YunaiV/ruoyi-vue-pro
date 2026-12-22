@@ -51,12 +51,12 @@ public class CouponTemplateDO extends BaseDO {
      * 优惠券说明
      */
     private String description;
+    // TODO 芋艿：要不要改成 3 个状态？？
     /**
      * 状态
      *
      * 枚举 {@link CommonStatusEnum}
      */
-    // TODO 芋艿：要不要改成 3 个状态？？
     private Integer status;
 
     // ========== 基本信息 END ==========

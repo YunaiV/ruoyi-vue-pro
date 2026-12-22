@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.salesnotice.MesWmSalesNotic
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.salesnotice.MesWmSalesNoticeLineDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.salesnotice.MesWmSalesNoticeMapper;
 import cn.iocoder.yudao.module.mes.service.md.client.MesMdClientService;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -122,7 +123,8 @@ public class MesWmSalesNoticeServiceImpl implements MesWmSalesNoticeService {
     /**
      * 校验发货通知单存在且为草稿状态
      */
-    private MesWmSalesNoticeDO validateSalesNoticeExistsAndDraft(Long id) {
+    @VisibleForTesting
+    MesWmSalesNoticeDO validateSalesNoticeExistsAndDraft(Long id) {
         MesWmSalesNoticeDO notice = validateSalesNoticeExists(id);
         if (ObjUtil.notEqual(PREPARE.getStatus(), notice.getStatus())) {
             throw exception(WM_SALES_NOTICE_STATUS_NOT_ALLOW_DELETE);
@@ -133,7 +135,8 @@ public class MesWmSalesNoticeServiceImpl implements MesWmSalesNoticeService {
     /**
      * 校验发货通知单的保存数据：编码唯一；填了客户时，客户存在且启用
      */
-    private void validateSalesNoticeSave(MesWmSalesNoticeSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateSalesNoticeSave(MesWmSalesNoticeSaveReqVO saveReqVO) {
         // 校验编码唯一
         validateNoticeCodeUnique(saveReqVO.getId(), saveReqVO.getCode());
         // 校验客户存在
@@ -145,7 +148,8 @@ public class MesWmSalesNoticeServiceImpl implements MesWmSalesNoticeService {
     /**
      * 校验发货通知单编码唯一
      */
-    private void validateNoticeCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateNoticeCodeUnique(Long id, String code) {
         MesWmSalesNoticeDO notice = salesNoticeMapper.selectByCode(code);
         if (notice == null) {
             return;

@@ -17,7 +17,7 @@ import java.util.List;
 @Mapper
 public interface FmsCashFlowStatementReportMapper extends BaseMapperX<FmsCashFlowStatementReportDO> {
 
-    default List<FmsCashFlowStatementReportDO> selectListByPeriod(Long accountSetId,
+    default List<FmsCashFlowStatementReportDO> selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(Long accountSetId,
                                                                   Integer fromPeriod, Integer toPeriod, Integer type) {
         return selectList(new LambdaQueryWrapperX<FmsCashFlowStatementReportDO>()
                 .eq(FmsCashFlowStatementReportDO::getAccountSetId, accountSetId)
@@ -28,7 +28,7 @@ public interface FmsCashFlowStatementReportMapper extends BaseMapperX<FmsCashFlo
                 .orderByAsc(FmsCashFlowStatementReportDO::getId));
     }
 
-    default List<FmsCashFlowStatementReportDO> selectListByIdsAndPeriod(List<Long> ids,
+    default List<FmsCashFlowStatementReportDO> selectListByIdsAndAccountSetIdAndFromPeriodAndToPeriodAndType(List<Long> ids,
             Long accountSetId, Integer fromPeriod, Integer toPeriod, Integer type) {
         return selectList(new LambdaQueryWrapperX<FmsCashFlowStatementReportDO>()
                 .in(FmsCashFlowStatementReportDO::getId, ids)

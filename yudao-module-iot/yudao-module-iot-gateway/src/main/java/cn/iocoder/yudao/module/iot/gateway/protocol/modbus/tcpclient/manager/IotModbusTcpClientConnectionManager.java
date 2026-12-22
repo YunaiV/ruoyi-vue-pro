@@ -82,7 +82,7 @@ public class IotModbusTcpClientConnectionManager {
         String connectionKey = buildConnectionKey(config.getIp(), config.getPort());
         String oldConnectionKey = deviceConnectionMap.get(config.getDeviceId());
         if (oldConnectionKey != null && ObjUtil.notEqual(oldConnectionKey, connectionKey)) {
-            log.info("[ensureConnection][设备 {} IP/端口变更: {} -> {}, 清理旧连接]",
+            log.info("[ensureConnection][设备({}) IP/端口变更，旧值({}) 新值({})，清理旧连接]",
                     config.getDeviceId(), oldConnectionKey, connectionKey);
             removeDevice(config.getDeviceId());
         }
@@ -99,7 +99,7 @@ public class IotModbusTcpClientConnectionManager {
         // 3. 情况二：连接不存在，加分布式锁创建新连接
         RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + connectionKey);
         if (!lock.tryLock()) {
-            log.debug("[ensureConnection][获取锁失败, 由其他节点负责: {}]", connectionKey);
+            log.debug("[ensureConnection][获取锁失败，由其他节点负责 connectionKey({})]", connectionKey);
             return;
         }
         try {
@@ -114,11 +114,11 @@ public class IotModbusTcpClientConnectionManager {
             connection = createConnection(config);
             connection.setLock(lock);
             connectionPool.put(connectionKey, connection);
-            log.info("[ensureConnection][创建 Modbus 连接成功: {}]", connectionKey);
+            log.info("[ensureConnection][创建 Modbus 连接成功 connectionKey({})]", connectionKey);
             // 3.3 注册设备并发送上线消息
             addDeviceAndOnline(connection, config);
         } catch (Exception e) {
-            log.error("[ensureConnection][创建 Modbus 连接失败: {}]", connectionKey, e);
+            log.error("[ensureConnection][创建 Modbus 连接失败 connectionKey({})]", connectionKey, e);
             // 建连失败，释放锁让其他节点可重试
             lock.unlock();
         }
@@ -204,7 +204,7 @@ public class IotModbusTcpClientConnectionManager {
         }
         // 已注册但从站号变化：更新为新的从站号（之后的轮询、写入使用新从站号；排队中的旧写入由 isCurrentTarget 阻断）
         if (ObjUtil.notEqual(previous, config.getSlaveId())) {
-            log.info("[addDeviceAndOnline][设备 {} 从站号变更: {} -> {}]", config.getDeviceId(), previous, config.getSlaveId());
+            log.info("[addDeviceAndOnline][设备({}) 从站号变更，旧值({}) 新值({})]", config.getDeviceId(), previous, config.getSlaveId());
             connection.updateSlaveId(config.getDeviceId(), config.getSlaveId());
         }
     }
@@ -240,7 +240,7 @@ public class IotModbusTcpClientConnectionManager {
             messageService.sendDeviceMessage(onlineMessage,
                     config.getProductKey(), config.getDeviceName(), serverId);
         } catch (Exception ex) {
-            log.error("[sendOnlineMessage][发送设备上线消息失败, deviceId={}]", config.getDeviceId(), ex);
+            log.error("[sendOnlineMessage][发送设备上线消息失败, deviceId({})]", config.getDeviceId(), ex);
         }
     }
 
@@ -257,7 +257,7 @@ public class IotModbusTcpClientConnectionManager {
             messageService.sendDeviceMessage(offlineMessage,
                     config.getProductKey(), config.getDeviceName(), serverId);
         } catch (Exception ex) {
-            log.error("[sendOfflineMessage][发送设备下线消息失败, deviceId={}]", deviceId, ex);
+            log.error("[sendOfflineMessage][发送设备下线消息失败, deviceId({})]", deviceId, ex);
         }
     }
 
@@ -281,9 +281,9 @@ public class IotModbusTcpClientConnectionManager {
             if (lock != null && lock.isHeldByCurrentThread()) {
                 lock.unlock();
             }
-            log.info("[closeConnection][关闭 Modbus 连接: {}]", connectionKey);
+            log.info("[closeConnection][关闭 Modbus 连接({})]", connectionKey);
         } catch (Exception e) {
-            log.error("[closeConnection][关闭连接失败: {}]", connectionKey, e);
+            log.error("[closeConnection][关闭连接失败 connectionKey({})]", connectionKey, e);
         }
     }
 

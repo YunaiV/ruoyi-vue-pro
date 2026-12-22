@@ -10,16 +10,16 @@ import java.util.List;
 @Data
 public class HrmSalarySlipTemplateRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "模板名称")
+    @Schema(description = "模板名称", example = "标准工资条模板")
     private String name;
 
-    @Schema(description = "是否隐藏空值项")
+    @Schema(description = "是否隐藏空值项", example = "true")
     private Boolean hideEmpty;
 
-    @Schema(description = "是否默认选项")
+    @Schema(description = "是否默认选项", example = "true")
     private Boolean defaultStatus;
 
     @Schema(description = "选项列表")

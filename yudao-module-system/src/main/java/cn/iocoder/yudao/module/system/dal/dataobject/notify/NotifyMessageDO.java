@@ -7,7 +7,10 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -33,7 +36,7 @@ public class NotifyMessageDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 MemberUserDO 的 id 字段、或者 AdminUserDO 的 id 字段
+     * 关联 MemberUserDO 的 id 字段、或者 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long userId;
     /**

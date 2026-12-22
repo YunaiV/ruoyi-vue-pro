@@ -58,7 +58,7 @@ public class IotMqttRegisterHandler extends IotMqttAbstractHandler {
             Assert.notNull(deviceInfo, "解析设备信息失败");
             productKey = deviceInfo.getProductKey();
             deviceName = deviceInfo.getDeviceName();
-            log.info("[handleRegister][设备注册连接，客户端 ID: {}，设备: {}.{}]",
+            log.info("[handleRegister][设备注册连接，客户端编号({}) productKey({}) deviceName({})]",
                     clientId, productKey, deviceName);
             // 1.2 构建注册参数
             IotDeviceRegisterReqDTO params = new IotDeviceRegisterReqDTO()
@@ -73,9 +73,9 @@ public class IotMqttRegisterHandler extends IotMqttAbstractHandler {
             // 3. 接受连接，并发送成功响应
             endpoint.accept(false);
             sendSuccessResponse(endpoint, productKey, deviceName, null, method, result.getData());
-            log.info("[handleRegister][注册成功，设备: {}.{}，客户端 ID: {}]", productKey, deviceName, clientId);
+            log.info("[handleRegister][注册成功，productKey({}) deviceName({}) 客户端编号({})]", productKey, deviceName, clientId);
         } catch (Exception e) {
-            log.warn("[handleRegister][注册失败，客户端 ID: {}，错误: {}]", clientId, e.getMessage());
+            log.warn("[handleRegister][注册失败，客户端 ID({})，错误({})]", clientId, e.getMessage());
             // 接受连接，并发送错误响应
             endpoint.accept(false);
             sendErrorResponse(endpoint, productKey, deviceName, null, method,

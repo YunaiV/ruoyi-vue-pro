@@ -45,7 +45,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = salaryOptionService.createSalaryOption(createReqVO);
-
         // 断言
         HrmSalaryOptionDO option = salaryOptionMapper.selectById(id);
         assertEquals(Integer.valueOf(HrmSalaryOptionDO.CUSTOM_OPTION_CODE_BASE + 30 * 10_000 + 1),
@@ -72,7 +71,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = salaryOptionService.createSalaryOption(createReqVO);
-
         // 断言
         assertEquals(Integer.valueOf(HrmSalaryOptionDO.CUSTOM_OPTION_CODE_BASE + 30 * 10_000 + 1),
                 salaryOptionMapper.selectById(id).getCode());
@@ -86,7 +84,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryOptionService.updateSalaryOptionEnabled(option.getId(), false);
-
         // 断言
         assertFalse(salaryOptionMapper.selectById(option.getId()).getEnabled());
     }
@@ -99,7 +96,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryOptionService.updateSalaryOptionVisible(option.getId(), false);
-
         // 断言
         assertFalse(salaryOptionMapper.selectById(option.getId()).getVisible());
     }
@@ -112,7 +108,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryOptionService.deleteSalaryOption(option.getId());
-
         // 断言
         assertNull(salaryOptionMapper.selectById(option.getId()));
     }
@@ -138,7 +133,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmSalaryOptionDO> list = salaryOptionService.getSalaryOptionList(false, true);
-
         // 断言
         assertEquals(2, list.size());
         assertEquals(category.getId(), list.get(0).getId());
@@ -165,7 +159,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmSalaryOptionDO> options = salaryOptionService.getSalaryOptionList(true);
-
         // 断言
         assertEquals(2, options.size());
         assertEquals(Integer.valueOf(10101), options.get(0).getCode());
@@ -182,7 +175,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<HrmSalaryOptionDO> options = salaryOptionService.getSalaryOptionList(true);
-
         // 断言
         assertTrue(options.isEmpty());
     }
@@ -201,7 +193,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
         // 调用
         salaryOptionService.syncSalaryOption();
         List<HrmSalaryOptionDO> list = salaryOptionService.getSalaryOptionList();
-
         // 断言
         assertEquals(2L, salaryOptionMapper.selectCount());
         HrmSalaryOptionDO syncedOption = salaryOptionMapper.selectById(disabledOption.getId());
@@ -226,8 +217,6 @@ public class HrmSalaryOptionServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> salaryOptionService.syncSalaryOption(),
                 SALARY_OPTION_CODE_OCCUPIED, 10101);
     }
-
-    // ========== 随机对象 ==========
 
     private HrmSalaryOptionSaveReqVO createSalaryOptionReqVO(String name) {
         return new HrmSalaryOptionSaveReqVO().setParentCode(30).setName(name);

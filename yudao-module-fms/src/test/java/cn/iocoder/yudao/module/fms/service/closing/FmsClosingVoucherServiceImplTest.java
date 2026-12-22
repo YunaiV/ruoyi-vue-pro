@@ -205,7 +205,7 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("2200.00"), entries.get(1).getCreditAmount());
         assertEquals(new BigDecimal("9100.00"), entries.get(2).getCreditAmount());
         assertEquals("期末结转损益", entries.get(0).getDigest());
-        List<FmsClosingVoucherDO> closingVouchers = closingVoucherMapper.selectListByPeriod(1L,
+        List<FmsClosingVoucherDO> closingVouchers = closingVoucherMapper.selectListByAccountSetIdAndPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 31, 23, 59, 59));
         assertEquals(1, closingVouchers.size());
@@ -332,7 +332,7 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         assertEquals(new BigDecimal("2200.00"), vouchers.get(1).getEntries().get(0).getCreditAmount());
         assertEquals(new BigDecimal("2200.00"), vouchers.get(1).getEntries().get(1).getDebitAmount());
         assertEquals(LocalDateTime.of(2026, 8, 30, 0, 0), vouchers.get(0).getVoucherTime());
-        assertEquals(2, closingVoucherMapper.selectListByPeriod(1L,
+        assertEquals(2, closingVoucherMapper.selectListByAccountSetIdAndPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 31, 23, 59, 59)).size());
     }
@@ -594,6 +594,7 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertThrows(IllegalStateException.class,
                 () -> closingVoucherService.generateClosingVoucherList(reqVO, 10L));
+        // 断言
         assertEquals(0, closingVoucherMapper.selectListByClosingId(firstClosing.getId()).size());
         assertEquals(0, closingVoucherMapper.selectListByClosingId(secondClosing.getId()).size());
     }
@@ -614,8 +615,6 @@ public class FmsClosingVoucherServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> closingVoucherService.generateProfitLossVoucher(reqVO, 10L),
                 CLOSING_NOT_CURRENT_PERIOD);
     }
-
-    // ========== 随机对象 ==========
 
     private FmsClosingSchemeDO.SubjectRule buildSubjectRule(
             Long subjectId, String digest, Integer direction, String amountRatio) {

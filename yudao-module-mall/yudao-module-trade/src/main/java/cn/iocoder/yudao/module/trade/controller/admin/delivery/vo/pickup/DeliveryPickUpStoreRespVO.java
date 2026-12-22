@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.pickup;
 
-import cn.iocoder.yudao.module.trade.controller.admin.base.system.user.UserSimpleRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.base.vo.system.user.UserSimpleRespVO;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;

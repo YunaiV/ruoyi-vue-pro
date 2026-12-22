@@ -29,8 +29,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
     private final IotModbusTcpServerTransactionChannel channelA = mock(IotModbusTcpServerTransactionChannel.class);
     private final IotModbusTcpServerTransactionChannel channelB = mock(IotModbusTcpServerTransactionChannel.class);
 
-    // ========== TCP 帧：按 transactionId ==========
-
     @Test
     public void testMatchResponse_tcpOnlyMatchCurrentChannel() {
         // 准备参数：A、B 两条连接上各有一个事务号相同的轮询请求
@@ -42,7 +40,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用：B 收到响应
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(5, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_TCP, channelB);
-
         // 断言：只配给 B 的请求，A 的请求不被取走
         assertSame(requestB, matched);
         assertSame(requestA, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(5, 3, 2),
@@ -55,7 +52,7 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         PendingRequest request = buildRawRequest(channelA, 5, 3, 2, System.currentTimeMillis() + 60_000);
         pendingRequestManager.addRequest(request);
 
-        // 调用 + 断言：事务号相同，但功能码或 unit 不同：不出队
+        // 调用，并断言：事务号相同，但功能码或 unit 不同：不出队
         assertNull(pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(5, 4, 2),
                 IotModbusFrameFormatEnum.MODBUS_TCP, channelA));
         assertNull(pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(5, 3, 2).setSlaveId(SLAVE_ID + 1),
@@ -75,14 +72,15 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用 + 断言：轮询的异常响应照旧丢弃，不出队
         assertNull(pendingRequestManager.matchResponse(DEVICE_ID, buildExceptionFrame(5, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_TCP, channelA));
-        // 调用 + 断言：透传的异常响应配给透传请求
+
+        // 调用，并断言：透传的异常响应配给透传请求
         assertSame(raw, pendingRequestManager.matchResponse(DEVICE_ID, buildExceptionFrame(6, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_TCP, channelA));
         // 断言：轮询请求仍在，留给到期清理
         assertTrue(pendingRequestManager.containsTransactionId(DEVICE_ID, channelA, 5));
     }
 
-    // ========== RTU 帧：原有的 FIFO（slaveId + functionCode + registerCount） ==========
+    // RTU 帧：原有的 FIFO（slaveId + functionCode + registerCount）
 
     @Test
     public void testMatchResponse_rtuFifoBySlaveFunctionCodeCount() {
@@ -95,7 +93,8 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用 + 断言：unit 不同不匹配
         assertNull(pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 1).setSlaveId(SLAVE_ID + 1),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA));
-        // 调用 + 断言：按数量配给对应的请求，与先后顺序无关
+
+        // 调用，并断言：按数量配给对应的请求，与先后顺序无关
         assertSame(request1, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 1),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA));
         assertSame(request2, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
@@ -116,7 +115,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用：无论这个响应实际是谁的，都配给排在前面的 P
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA);
-
         // 断言：下一个同形状的正常响应才配给 R
         assertSame(poll, matched);
         assertSame(raw, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
@@ -134,7 +132,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA);
-
         // 断言：按 FIFO 先配给 R，下一个再配给 P
         assertSame(raw, matched);
         assertSame(poll, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
@@ -152,7 +149,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用：B 收到响应
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelB);
-
         // 断言：响应配给 B 的请求，不是 A 的旧条目
         assertSame(requestB, matched);
     }
@@ -168,7 +164,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用：设备回 83 02（解码器已还原原功能码，pdu[0] 是异常码）
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildExceptionFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA);
-
         // 断言：按 FIFO 属于排在前面的 P：照旧丢弃，不跳过 P 去收尾 R；P、R 都不出队
         assertNull(matched);
         assertSame(poll, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 1),
@@ -189,7 +184,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用：设备回 83 02
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildExceptionFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA);
-
         // 断言：R 在最前面，由异常响应收尾；P 不被消费
         assertSame(raw, matched);
         assertSame(poll, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
@@ -210,7 +204,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用：设备回 83 02
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildExceptionFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA);
-
         // 断言：只按同 unit、同功能码排队，R 是其中最前面的
         assertSame(raw, matched);
     }
@@ -224,14 +217,11 @@ public class IotModbusTcpServerPendingRequestManagerTest {
         // 调用：轮询的异常响应
         PendingRequest matched = pendingRequestManager.matchResponse(DEVICE_ID, buildExceptionFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA);
-
         // 断言：照旧丢弃，轮询请求留给到期清理
         assertNull(matched);
         assertSame(poll, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA));
     }
-
-    // ========== 清理 ==========
 
     @Test
     public void testCleanupExpired() {
@@ -243,7 +233,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
 
         // 调用
         pendingRequestManager.cleanupExpired();
-
         // 断言：只移除到期的条目
         assertFalse(pendingRequestManager.containsTransactionId(DEVICE_ID, channelA, 1));
         assertTrue(pendingRequestManager.containsTransactionId(DEVICE_ID, channelA, 2));
@@ -257,7 +246,6 @@ public class IotModbusTcpServerPendingRequestManagerTest {
 
         // 调用：旧连接关闭
         pendingRequestManager.removeChannel(DEVICE_ID, channelA);
-
         // 断言：只删 A 的条目，B 的条目仍可匹配
         assertFalse(pendingRequestManager.containsTransactionId(DEVICE_ID, channelA, 1));
         assertTrue(pendingRequestManager.containsTransactionId(DEVICE_ID, channelB, 2));
@@ -274,15 +262,12 @@ public class IotModbusTcpServerPendingRequestManagerTest {
 
         // 调用
         pendingRequestManager.removeRequest(request1);
-
         // 断言：只移除 request1 这个引用
         assertSame(request2, pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA));
         assertNull(pendingRequestManager.matchResponse(DEVICE_ID, buildReadFrame(null, 3, 2),
                 IotModbusFrameFormatEnum.MODBUS_RTU, channelA));
     }
-
-    // ========== 辅助方法 ==========
 
     private static PendingRequest buildPollRequest(IotModbusTcpServerTransactionChannel channel, Integer transactionId,
                                                    int functionCode, int registerCount, long expireAt) {

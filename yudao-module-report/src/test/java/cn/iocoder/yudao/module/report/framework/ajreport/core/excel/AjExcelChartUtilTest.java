@@ -6,7 +6,12 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-import org.apache.poi.xddf.usermodel.chart.*;
+import org.apache.poi.xddf.usermodel.chart.BarGrouping;
+import org.apache.poi.xddf.usermodel.chart.XDDFBarChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFDoughnutChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFLineChartData;
+import org.apache.poi.xddf.usermodel.chart.XDDFPieChartData;
 import org.apache.poi.xssf.usermodel.XSSFChart;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
 import org.apache.poi.xssf.usermodel.XSSFDrawing;
@@ -122,9 +127,8 @@ public class AjExcelChartUtilTest {
 
     @Test
     public void testExpandCharts_positionBelowTable() {
-        // 准备参数：图表左上角在第 4 行（top 80 = 4 行 × 20 像素），横跨 A、B 列，与扩展的列重叠
+        // 调用：图表左上角在第 4 行（top 80 = 4 行 × 20 像素），横跨 A、B 列，与扩展的列重叠
         List<JSONObject> sheets = expand(sheets(SCORE_NUMBER, chart("c1", "echarts|line|default", "A1:B2", 2, 10, 85)));
-
         // 断言：扩展多出 2 行，图表下移 2 行（每行 19 + 1 像素），格内偏移 5 不变
         assertEquals(125, sheets.get(0).getJSONArray("chart").getJSONObject(0).getDoubleValue("top"), 0.001);
     }
@@ -259,8 +263,6 @@ public class AjExcelChartUtilTest {
             Mockito.when(dataSetService.getDataSetDataPage(eq("s"), any())).thenReturn(new PageResult<>(rows, 0L));
         }
 
-        // ========== 模板 ==========
-
         private String cell(int r, int c, String v) {
             return "{\"r\":" + r + ",\"c\":" + c + ",\"v\":" + v + "}";
         }
@@ -342,8 +344,6 @@ public class AjExcelChartUtilTest {
         private final String STATIC_DATA = "[[{\"v\":\"姓名\"},{\"v\":\"分数\"},{\"v\":\"加分\"}],"
                 + "[{\"v\":\"甲\"},{\"v\":80},{\"v\":3}],[{\"v\":\"乙\"},{\"v\":50},{\"v\":4}]]";
         private final String SWAPPED = "{\"0\":1,\"1\":0,\"length\":2}";
-
-        // ========== 调用 ==========
 
         private List<JSONObject> preview(List<JSONObject> sheets) {
             new AjExcelSheetExpander(dataSetService, null, null).expand(sheets);
@@ -458,8 +458,6 @@ public class AjExcelChartUtilTest {
             return val(ser).isSetNumRef() ? val(ser).getNumRef().getF() : null;
         }
 
-        // ========== 1. 按模板行配对 ==========
-
         @Test
         public void testPreview_pairsByTemplateRow_notPhysicalRow() {
             List<JSONObject> sheets = preview(originRow());
@@ -504,8 +502,6 @@ public class AjExcelChartUtilTest {
             }
         }
 
-        // ========== 3. 横向扩展右移 ==========
-
         @Test
         public void testPreview_horizontalShift_mapsTemplateColumn() {
             List<JSONObject> sheets = preview(originColumn());
@@ -537,8 +533,6 @@ public class AjExcelChartUtilTest {
                 assertEquals("s!$C$2:$C$3", valueReference(ser));
             }
         }
-
-        // ========== 2. 系列顺序 ==========
 
         @Test
         public void testXlsx_seriesOrderKept_columnAndPie() throws IOException {
@@ -607,8 +601,6 @@ public class AjExcelChartUtilTest {
             one.add(new JSONObject().fluentPut("name", "单").fluentPut("score", 42));
             Mockito.when(dataSetService.getDataSetDataPage(eq("one"), any())).thenReturn(new PageResult<>(one, 0L));
         }
-
-        // ========== 模板 ==========
 
         private final String CHECK_NONE = "{\"exits\":false,\"range\":[0,0]}";
         private final String CHECK_FIRST = "{\"exits\":true,\"range\":[0,0]}";
@@ -711,8 +703,6 @@ public class AjExcelChartUtilTest {
             return new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class));
         }
 
-        // ========== 调用 ==========
-
         private List<JSONObject> expand() {
             List<JSONObject> sheets = workbook();
             new AjExcelSheetExpander(dataSetService, null, null).expand(sheets);
@@ -800,8 +790,6 @@ public class AjExcelChartUtilTest {
             return xssfChart.getCTChart().getPlotArea().getBarChartArray(0).getSerArray(index).getTx().getV();
         }
 
-        // ========== 1. 公式重算后的值 ==========
-
         @Test
         public void testPreview_chartDataAfterFormulaRecalculation() {
             List<JSONObject> sheets = preview();
@@ -830,8 +818,6 @@ public class AjExcelChartUtilTest {
                 assertEquals(Arrays.asList(1d, 2d, 60d), values(summary.getSeries(0)));
             }
         }
-
-        // ========== 2. 作者显式的转置、标题设置 ==========
 
         @Test
         public void testPreview_explicitSettingsKept() {
@@ -889,7 +875,7 @@ public class AjExcelChartUtilTest {
             }
         }
 
-        // ========== 3. 不需要图表的路径、大范围图表 ==========
+        // 3. 不需要图表的路径、大范围图表
 
         @Test
         public void testExpand_noChartDataForPdf() {
@@ -912,8 +898,6 @@ public class AjExcelChartUtilTest {
                 assertTrue(big.getSeries(0).getValuesData().getPointCount() <= 84);
             }
         }
-
-        // ========== 4. 只有部分列扩展、数据恰好一行 ==========
 
         @Test
         public void testPreview_singleColumnExpand_noNeighbourRowsMixedIn() {

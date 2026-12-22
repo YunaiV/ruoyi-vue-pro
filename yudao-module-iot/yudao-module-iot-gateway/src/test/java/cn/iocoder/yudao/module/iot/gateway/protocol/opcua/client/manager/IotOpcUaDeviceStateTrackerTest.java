@@ -61,7 +61,6 @@ public class IotOpcUaDeviceStateTrackerTest {
         // 调用：协议停止
         runOnContext(stateTracker::close);
         release.countDown();
-
         // 断言：执行中的消息照常完成，排队中的第二台设备不再发送
         verify(messageService, timeout(5000)).sendDeviceMessage(any(), eq("pk"), eq("dev1"), eq("server-1"));
         Thread.sleep(300);

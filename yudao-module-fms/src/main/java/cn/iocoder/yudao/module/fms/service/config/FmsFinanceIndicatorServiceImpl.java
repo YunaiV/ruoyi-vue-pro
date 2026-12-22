@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceIndicatorDO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
 import cn.iocoder.yudao.module.fms.dal.mysql.config.FmsFinanceIndicatorMapper;
 import cn.iocoder.yudao.module.fms.service.report.FmsReportCommonService;
+import com.google.common.annotations.VisibleForTesting;
 import javax.annotation.Resource;
 import lombok.Data;
 import org.springframework.core.io.ClassPathResource;
@@ -134,7 +135,8 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
     /**
      * 校验财务指标存在且属于指定账套
      */
-    private FmsFinanceIndicatorDO validateFinanceIndicatorExists(Long accountSetId, Long id) {
+    @VisibleForTesting
+    FmsFinanceIndicatorDO validateFinanceIndicatorExists(Long accountSetId, Long id) {
         FmsFinanceIndicatorDO indicator = financeIndicatorMapper.selectByIdAndAccountSetId(id, accountSetId);
         if (indicator == null) {
             throw exception(HOME_METRIC_INVALID);
@@ -165,7 +167,8 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
     /**
      * 校验指标公式的格式
      */
-    private void validateSaveReq(FmsFinanceIndicatorSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateSaveReq(FmsFinanceIndicatorSaveReqVO reqVO) {
         if (!isValidFormula(reqVO.getFormula())) {
             throw exception(HOME_METRIC_INVALID);
         }
@@ -232,7 +235,8 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
     /**
      * 校验同一账套下指标编码唯一，id 为空表示新增
      */
-    private void validateCodeUnique(Long accountSetId, Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long accountSetId, Long id, String code) {
         FmsFinanceIndicatorDO indicator = financeIndicatorMapper.selectByAccountSetIdAndCode(accountSetId, code);
         if (indicator != null && ObjUtil.notEqual(indicator.getId(), id)) {
             throw exception(HOME_METRIC_INVALID);

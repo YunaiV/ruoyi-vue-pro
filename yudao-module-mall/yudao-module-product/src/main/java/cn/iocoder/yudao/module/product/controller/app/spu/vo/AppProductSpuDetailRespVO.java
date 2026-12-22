@@ -27,7 +27,7 @@ public class AppProductSpuDetailRespVO {
     @Schema(description = "商品分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long categoryId;
 
-    @Schema(description = "商品封面图", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "商品封面图", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/xx.png")
     private String picUrl;
 
     @Schema(description = "商品轮播图", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -52,6 +52,7 @@ public class AppProductSpuDetailRespVO {
     /**
      * SKU 数组
      */
+    @Schema(description = "SKU 数组")
     private List<Sku> skus;
 
     // ========== 统计相关字段 =========
@@ -69,6 +70,7 @@ public class AppProductSpuDetailRespVO {
         /**
          * 商品属性数组
          */
+        @Schema(description = "商品属性数组")
         private List<AppProductPropertyValueDetailRespVO> properties;
 
         @Schema(description = "销售价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

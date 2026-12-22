@@ -48,11 +48,11 @@ public class IotEmqxUpstreamHandler {
      * 处理 MQTT 发布消息
      */
     public void handle(MqttPublishMessage mqttMessage) {
-        log.debug("[handle][收到 MQTT 消息, topic: {}, payload: {}]", mqttMessage.topicName(), mqttMessage.payload());
+        log.debug("[handle][收到 MQTT 消息, topic({}), payload({})]", mqttMessage.topicName(), mqttMessage.payload());
         String topic = mqttMessage.topicName();
         byte[] payload = mqttMessage.payload().getBytes();
-        // 0. 网关自己发布的透传下发（raw/push）被自己订阅到：直接忽略（回环）
-        if (IotMqttTopicUtils.isRawPushTopic(topic)) {
+        // 0. 网关自己发布的透传下发（raw/push）、消息转发（message/forward）被自己订阅到：直接忽略（回环）
+        if (IotMqttTopicUtils.isRawPushTopic(topic) || IotMqttTopicUtils.isMessageForwardTopic(topic)) {
             return;
         }
         try {
@@ -130,7 +130,7 @@ public class IotEmqxUpstreamHandler {
         long receivedNanos = System.nanoTime();
         rawQueue.submit(() -> deviceMessageService.sendRawMessage(payload, productKey, deviceName, serverId,
                 IotProtocolTypeEnum.EMQX, receivedNanos)).onFailure(e ->
-                log.warn("[handleRawRequest][topic({}) 透传上报处理失败，数据长度: {} 字节，错误: {}]",
+                log.warn("[handleRawRequest][topic({}) 透传上报处理失败，数据长度({}) 字节，错误({})]",
                         topic, payload.length, e.getMessage()));
     }
 

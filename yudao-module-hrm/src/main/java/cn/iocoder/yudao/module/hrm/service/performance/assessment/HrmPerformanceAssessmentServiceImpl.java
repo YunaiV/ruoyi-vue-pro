@@ -82,9 +82,9 @@ public class HrmPerformanceAssessmentServiceImpl implements HrmPerformanceAssess
     private HrmPerformanceAssessmentQuotaScoreMapper assessmentQuotaScoreMapper;
     @Resource
     private HrmPerformanceAssessmentAppealRecordMapper assessmentAppealRecordMapper;
+
     @Resource
     private HrmPerformanceAssessmentActionRecordService assessmentActionRecordService;
-
     @Resource
     private HrmEmployeeService employeeService;
     @Resource
@@ -253,7 +253,7 @@ public class HrmPerformanceAssessmentServiceImpl implements HrmPerformanceAssess
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deletePerformanceArchiveRecords(Collection<Long> archiveIds) {
+    public void deletePerformanceArchiveRecordList(Collection<Long> archiveIds) {
         if (CollUtil.isEmpty(archiveIds)) {
             return;
         }
@@ -505,15 +505,15 @@ public class HrmPerformanceAssessmentServiceImpl implements HrmPerformanceAssess
                 assessmentStageMapper.selectListByAssessmentIds(assessmentIds);
         Set<Long> stageIds = convertSet(stages, HrmPerformanceAssessmentStageDO::getId);
         if (CollUtil.isNotEmpty(stageIds)) {
-            assessmentQuotaScoreMapper.deleteByAssessmentStageIds(stageIds);
+            assessmentQuotaScoreMapper.deleteListByAssessmentStageIds(stageIds);
         }
 
         // 2. 删除员工考核及其关联数据
         assessmentActionRecordService.deletePerformanceAssessmentActionRecordList(assessmentIds);
-        assessmentAppealRecordMapper.deleteByAssessmentIds(assessmentIds);
-        assessmentStageMapper.deleteByAssessmentIds(assessmentIds);
-        assessmentQuotaMapper.deleteByAssessmentIds(assessmentIds);
-        assessmentDimensionMapper.deleteByAssessmentIds(assessmentIds);
+        assessmentAppealRecordMapper.deleteListByAssessmentIds(assessmentIds);
+        assessmentStageMapper.deleteListByAssessmentIds(assessmentIds);
+        assessmentQuotaMapper.deleteListByAssessmentIds(assessmentIds);
+        assessmentDimensionMapper.deleteListByAssessmentIds(assessmentIds);
         assessmentMapper.deleteByIds(assessmentIds);
     }
 

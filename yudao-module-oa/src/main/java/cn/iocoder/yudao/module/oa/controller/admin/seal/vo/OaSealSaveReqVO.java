@@ -3,6 +3,9 @@ package cn.iocoder.yudao.module.oa.controller.admin.seal.vo;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.oa.enums.seal.OaSealStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
 import lombok.Data;
 
 import javax.validation.constraints.*;
@@ -39,7 +42,7 @@ public class OaSealSaveReqVO {
     @NotNull(message = "保管部门编号不能为空")
     private Long keeperDeptId;
 
-    @Schema(description = "印章状态", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "印章状态，参见 OaSealStatusEnum 枚举", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "印章状态不能为空")
     @InEnum(value = OaSealStatusEnum.class, message = "印章状态必须是 {value}")
     private Integer status;

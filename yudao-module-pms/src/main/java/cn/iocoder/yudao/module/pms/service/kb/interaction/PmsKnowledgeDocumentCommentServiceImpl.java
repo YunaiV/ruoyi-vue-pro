@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.pms.dal.mysql.kb.interaction.PmsKnowledgeDocument
 import cn.iocoder.yudao.module.pms.enums.kb.content.PmsKnowledgeDocumentTypeEnum;
 import cn.iocoder.yudao.module.pms.service.kb.content.PmsKnowledgeDocumentService;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -102,7 +103,8 @@ public class PmsKnowledgeDocumentCommentServiceImpl implements PmsKnowledgeDocum
      * @param id 评论编号
      * @return 评论
      */
-    private PmsKnowledgeDocumentCommentDO validateCommentExists(Long id) {
+    @VisibleForTesting
+    PmsKnowledgeDocumentCommentDO validateCommentExists(Long id) {
         PmsKnowledgeDocumentCommentDO comment = commentMapper.selectById(id);
         if (comment == null) {
             throw exception(KNOWLEDGE_DOCUMENT_COMMENT_NOT_EXISTS);
@@ -116,7 +118,8 @@ public class PmsKnowledgeDocumentCommentServiceImpl implements PmsKnowledgeDocum
      * @param comment 评论
      * @param userId 后台用户编号
      */
-    private void validateCommentOwner(PmsKnowledgeDocumentCommentDO comment, Long userId) {
+    @VisibleForTesting
+    void validateCommentOwner(PmsKnowledgeDocumentCommentDO comment, Long userId) {
         if (ObjUtil.notEqual(userId, comment.getUserId())) {
             throw exception(KNOWLEDGE_DOCUMENT_COMMENT_ACCESS_DENIED);
         }
@@ -128,7 +131,8 @@ public class PmsKnowledgeDocumentCommentServiceImpl implements PmsKnowledgeDocum
      * @param documentId 文档编号
      * @param userId 后台用户编号
      */
-    private void validateDocumentCommentable(Long documentId, Long userId) {
+    @VisibleForTesting
+    void validateDocumentCommentable(Long documentId, Long userId) {
         PmsKnowledgeDocumentDO document = documentService.getDocument(documentId, userId);
         if (!PmsKnowledgeDocumentTypeEnum.RICH_TEXT.getType().equals(document.getType())) {
             throw exception(KNOWLEDGE_DOCUMENT_COMMENT_TYPE_INVALID);

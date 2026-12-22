@@ -108,8 +108,6 @@ public class FmsDigestServiceImplTest extends BaseDbUnitTest {
         verify(accountSetService).validateAccountSetReadPermission(1L, USER_ID);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsDigestSaveReqVO buildSaveReqVO(Long id, Long accountSetId, String content) {
         FmsDigestSaveReqVO reqVO = new FmsDigestSaveReqVO();
         reqVO.setId(id);

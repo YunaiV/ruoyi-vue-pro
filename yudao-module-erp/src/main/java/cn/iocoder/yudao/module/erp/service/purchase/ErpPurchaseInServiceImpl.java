@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -220,7 +221,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     @Override
     public void updatePurchaseInPaymentPrice(Long id, BigDecimal paymentPrice) {
         ErpPurchaseInDO purchaseIn = purchaseInMapper.selectById(id);
-        if (purchaseIn.getPaymentPrice().equals(paymentPrice)) {
+        if (purchaseIn.getPaymentPrice().compareTo(paymentPrice) == 0) {
             return;
         }
         if (paymentPrice.compareTo(purchaseIn.getTotalPrice()) > 0) {
@@ -234,7 +235,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
      *
      * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
      */
-    private List<ErpPurchaseInItemDO> validatePurchaseInItems(List<ErpPurchaseInSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpPurchaseInItemDO> validatePurchaseInItems(List<ErpPurchaseInSaveReqVO.Item> list) {
         // 1. 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpPurchaseInSaveReqVO.Item::getProductId));
@@ -306,7 +308,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
      * @param id 编号
      * @return 采购入库
      */
-    private ErpPurchaseInDO validatePurchaseInExists(Long id) {
+    @VisibleForTesting
+    ErpPurchaseInDO validatePurchaseInExists(Long id) {
         ErpPurchaseInDO purchaseIn = purchaseInMapper.selectById(id);
         if (purchaseIn == null) {
             throw exception(PURCHASE_IN_NOT_EXISTS);

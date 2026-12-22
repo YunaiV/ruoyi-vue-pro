@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task;
 
 import cn.iocoder.yudao.framework.common.core.KeyValue;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.vo.user.UserSimpleRespVO;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -47,6 +47,7 @@ public class BpmTaskRespVO {
     /**
      * 负责人的用户信息
      */
+    @Schema(description = "负责人的用户信息")
     private UserSimpleRespVO ownerUser;
 
     @Schema(description = "任务分配人编号", requiredMode = Schema.RequiredMode.NOT_REQUIRED, example = "2048")
@@ -55,6 +56,7 @@ public class BpmTaskRespVO {
     /**
      * 审核的用户信息
      */
+    @Schema(description = "审核的用户信息")
     private UserSimpleRespVO assigneeUser;
 
     @Schema(description = "任务定义的标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "Activity_one")
@@ -65,6 +67,7 @@ public class BpmTaskRespVO {
     /**
      * 所属流程实例
      */
+    @Schema(description = "所属流程实例")
     private ProcessInstance processInstance;
 
     @Schema(description = "父任务编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -76,7 +79,7 @@ public class BpmTaskRespVO {
     private Long formId;
     @Schema(description = "表单名字", example = "请假表单")
     private String formName;
-    @Schema(description = "表单的配置，JSON 字符串")
+    @Schema(description = "表单的配置，JSON 字符串", example = "{\"form\":{\"labelPosition\":\"right\"},\"submitBtn\":true}")
     private String formConf;
     @Schema(description = "表单项的数组")
     private List<String> formFields;
@@ -119,6 +122,7 @@ public class BpmTaskRespVO {
         /**
          * 发起人的用户信息
          */
+        @Schema(description = "发起人的用户信息")
         private UserSimpleRespVO startUser;
 
     }

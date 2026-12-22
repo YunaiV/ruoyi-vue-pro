@@ -22,11 +22,11 @@ public class OaNotePageReqVO extends PageParam {
     @Schema(description = "目录编号", example = "1024")
     private Long categoryId;
 
-    @Schema(description = "笔记类型", example = "1")
+    @Schema(description = "笔记类型，参见 OaNoteTypeEnum 枚举", example = "1")
     @InEnum(value = OaNoteTypeEnum.class, message = "笔记类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "优先级", example = "1")
+    @Schema(description = "优先级，参见 OaPriorityEnum 枚举", example = "1")
     @InEnum(value = OaPriorityEnum.class, message = "优先级必须是 {value}")
     private Integer priority;
 

@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.trade.controller.app.aftersale.vo;
 
-import cn.iocoder.yudao.module.trade.controller.app.base.property.AppProductPropertyValueDetailRespVO;
+import cn.iocoder.yudao.module.trade.controller.app.base.vo.property.AppProductPropertyValueDetailRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -64,6 +64,7 @@ public class AppAfterSaleRespVO {
     /**
      * 属性数组
      */
+    @Schema(description = "属性数组")
     private List<AppProductPropertyValueDetailRespVO> properties;
 
     @Schema(description = "商品图片", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://www.iocoder.cn/01.jpg")
@@ -79,6 +80,7 @@ public class AppAfterSaleRespVO {
      *
      * 注意，只有审批不通过才会填写
      */
+    @Schema(description = "审批备注", example = "不香")
     private String auditReason;
 
     // ========== 退款相关 ==========
@@ -103,7 +105,7 @@ public class AppAfterSaleRespVO {
     @Schema(description = "收货时间")
     private LocalDateTime receiveTime;
 
-    @Schema(description = "收货备注")
+    @Schema(description = "收货备注", example = "不喜欢")
     private String receiveReason;
 
 }

@@ -145,7 +145,7 @@ public class OaAnnouncementController {
         return success(buildAnnouncementRespVO(announcement, userId));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接公告详情

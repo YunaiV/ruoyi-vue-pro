@@ -77,9 +77,9 @@ public abstract class IotMqttAbstractHandler {
 
             // 2. 发送响应消息
             endpoint.publish(replyTopic, Buffer.buffer(encodedData), MqttQoS.AT_LEAST_ONCE, false, false);
-            log.debug("[writeResponse][发送响应，主题: {}，code: {}]", replyTopic, responseMessage.getCode());
+            log.debug("[writeResponse][发送响应，主题({})，code({})]", replyTopic, responseMessage.getCode());
         } catch (Exception e) {
-            log.error("[writeResponse][发送响应异常，客户端 ID: {}]", endpoint.clientIdentifier(), e);
+            log.error("[writeResponse][发送响应异常，客户端 ID({})]", endpoint.clientIdentifier(), e);
         }
     }
 

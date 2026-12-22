@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -222,7 +223,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
      *
      * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
      */
-    private List<ErpSaleOutItemDO> validateSaleOutItems(List<ErpSaleOutSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpSaleOutItemDO> validateSaleOutItems(List<ErpSaleOutSaveReqVO.Item> list) {
         // 1. 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpSaleOutSaveReqVO.Item::getProductId));
@@ -295,7 +297,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
      * @param id 编号
      * @return 销售出库
      */
-    private ErpSaleOutDO validateSaleOutExists(Long id) {
+    @VisibleForTesting
+    ErpSaleOutDO validateSaleOutExists(Long id) {
         ErpSaleOutDO saleOut = saleOutMapper.selectById(id);
         if (saleOut == null) {
             throw exception(SALE_OUT_NOT_EXISTS);

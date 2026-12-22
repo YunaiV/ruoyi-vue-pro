@@ -21,12 +21,12 @@ public class OaScheduleSaveReqVO {
     @Schema(description = "日程编号", example = "1024")
     private Long id;
 
-    @Schema(description = "日程类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "日程类型，参见 OaScheduleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "日程类型不能为空")
     @InEnum(value = OaScheduleTypeEnum.class, message = "日程类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "优先级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "优先级，参见 OaPriorityEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "优先级不能为空")
     @InEnum(value = OaPriorityEnum.class, message = "优先级必须是 {value}")
     private Integer priority;

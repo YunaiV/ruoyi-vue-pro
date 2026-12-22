@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.infra.dal.mysql.db.DataSourceConfigMapper;
 import com.baomidou.dynamic.datasource.creator.DataSourceProperty;
 import com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DynamicDataSourceProperties;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -75,7 +76,8 @@ public class DataSourceConfigServiceImpl implements DataSourceConfigService {
      *
      * @param id 数据源配置编号
      */
-    private void validateDataSourceConfigExists(Long id) {
+    @VisibleForTesting
+    void validateDataSourceConfigExists(Long id) {
         if (dataSourceConfigMapper.selectById(id) == null) {
             throw exception(DATA_SOURCE_CONFIG_NOT_EXISTS);
         }
@@ -104,7 +106,8 @@ public class DataSourceConfigServiceImpl implements DataSourceConfigService {
      *
      * @param config 数据源配置
      */
-    private void validateConnectionOK(DataSourceConfigDO config) {
+    @VisibleForTesting
+    void validateConnectionOK(DataSourceConfigDO config) {
         boolean success = JdbcUtils.isConnectionOK(config.getUrl(), config.getUsername(), config.getPassword());
         if (!success) {
             throw exception(DATA_SOURCE_CONFIG_NOT_OK);

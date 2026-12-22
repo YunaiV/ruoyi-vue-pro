@@ -26,8 +26,6 @@ public class ImGroupMessageMapperTest extends BaseDbUnitTest {
 
     private static final LocalDateTime FAR_PAST = LocalDateTime.of(2000, 1, 1, 0, 0, 0);
 
-    // ========== selectListByMinId ==========
-
     @Test
     public void testSelectListByMinId_filterByReceiverSnapshot() {
         // mock 数据：群 10 三条消息，快照分别命中 / 不命中用户 1
@@ -141,8 +139,6 @@ public class ImGroupMessageMapperTest extends BaseDbUnitTest {
         assertEquals(m2.getId(), result.get(0).getId());
     }
 
-    // ========== selectHistoryListByUser ==========
-
     @Test
     public void testSelectHistoryListByUser_filterByReceiverSnapshot() {
         // mock 数据：群 10 三条，用户 1 在前两条快照内、第三条定向给别人
@@ -180,8 +176,6 @@ public class ImGroupMessageMapperTest extends BaseDbUnitTest {
         assertEquals(2, result.size());
         assertTrue(result.stream().allMatch(m -> m.getId() < m3.getId()));
     }
-
-    // ========== 工具方法 ==========
 
     private ImGroupMessageDO buildMessage(Long groupId, Long senderId, ImMessageStatusEnum status,
                                           List<Long> receiverUserIds) {

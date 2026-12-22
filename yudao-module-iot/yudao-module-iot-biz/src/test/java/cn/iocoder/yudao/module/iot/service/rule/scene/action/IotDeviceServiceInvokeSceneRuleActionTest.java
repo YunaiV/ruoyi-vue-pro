@@ -53,11 +53,10 @@ public class IotDeviceServiceInvokeSceneRuleActionTest extends BaseMockitoUnitTe
         // 调用，并断言异常：状态事务内，不吞掉
         assertThrows(QueryTimeoutException.class,
                 () -> executeInActualTransaction(() -> action.execute(null, rule, actionConfig)));
+
         // 调用：非事务内，与原逻辑一致，记录日志后结束
         assertDoesNotThrow(() -> action.execute(null, rule, actionConfig));
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 标记“存在实际事务”后执行：只用于验证 catch 的判断条件，不是真实的数据库事务

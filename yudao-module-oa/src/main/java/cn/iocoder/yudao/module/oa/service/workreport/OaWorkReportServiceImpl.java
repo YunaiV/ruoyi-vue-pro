@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -63,6 +64,7 @@ public class OaWorkReportServiceImpl implements OaWorkReportService {
 
     @Resource
     private OaWorkReportMapper workReportMapper;
+
     @Resource
     private OaNoRedisDAO noRedisDAO;
 
@@ -321,7 +323,8 @@ public class OaWorkReportServiceImpl implements OaWorkReportService {
      * @param userId 用户编号
      * @return 工作汇报
      */
-    private OaWorkReportDO validateWorkReportOwner(Long id, Long userId) {
+    @VisibleForTesting
+    OaWorkReportDO validateWorkReportOwner(Long id, Long userId) {
         OaWorkReportDO workReport = validateWorkReportExists(id);
         if (ObjUtil.notEqual(workReport.getCreator(), userId.toString())) {
             throw exception(WORK_REPORT_ACCESS_DENIED);
@@ -335,7 +338,8 @@ public class OaWorkReportServiceImpl implements OaWorkReportService {
      * @param id 汇报编号
      * @return 工作汇报
      */
-    private OaWorkReportDO validateWorkReportExists(Long id) {
+    @VisibleForTesting
+    OaWorkReportDO validateWorkReportExists(Long id) {
         OaWorkReportDO workReport = workReportMapper.selectById(id);
         if (workReport == null) {
             throw exception(WORK_REPORT_NOT_EXISTS);
@@ -349,7 +353,8 @@ public class OaWorkReportServiceImpl implements OaWorkReportService {
      * @param workReport 工作汇报
      * @param status 预期状态
      */
-    private void validateWorkReportStatus(OaWorkReportDO workReport, OaWorkReportStatusEnum status) {
+    @VisibleForTesting
+    void validateWorkReportStatus(OaWorkReportDO workReport, OaWorkReportStatusEnum status) {
         if (ObjUtil.notEqual(workReport.getStatus(), status.getStatus())) {
             throw exception(WORK_REPORT_STATUS_INVALID);
         }

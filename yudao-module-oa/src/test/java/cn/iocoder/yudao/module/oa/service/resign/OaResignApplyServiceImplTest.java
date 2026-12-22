@@ -41,7 +41,7 @@ import static org.mockito.Mockito.*;
 public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaResignApplyService resignApplyService;
+    private OaResignApplyServiceImpl resignApplyService;
 
     @Resource
     private OaResignApplyMapper resignApplyMapper;
@@ -67,11 +67,14 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
         Long id = resignApplyService.createResignApply(randomResignApplySaveReqVO());
         OaResignApplySaveReqVO reqVO = randomResignApplySaveReqVO().setId(id).setTitle("修改后的草稿");
 
-        // 调用，并断言：他人不能修改、提交
+        // 调用，并断言异常：他人不能修改、提交
         assertServiceException(() -> resignApplyService.updateResignApply(reqVO, 99L), APPLY_ACCESS_DENIED);
         assertServiceException(() -> resignApplyService.submitResignApply(new OaResignApplySubmitReqVO()
                 .setId(id), 99L), APPLY_ACCESS_DENIED);
+
+        // 调用
         resignApplyService.updateResignApply(reqVO, 10L);
+        // 断言
         assertEquals("修改后的草稿", resignApplyMapper.selectById(id).getTitle());
         assertEquals(-1, resignApplyMapper.selectById(id).getStatus());
         verifyNoInteractions(processInstanceApi);
@@ -107,7 +110,6 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
         assertNull(resignApplyMapper.selectById(id).getProcessInstanceId());
         verifyNoInteractions(processInstanceApi);
         resignApplyService.submitResignApply(new OaResignApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaResignApplyDO application = resignApplyMapper.selectById(id);
         assertEquals("10", application.getCreator());
@@ -142,7 +144,6 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         OaResignApplyDO result = resignApplyService.getResignApply(application.getId());
-
         // 断言
         assertEquals(application.getId(), result.getId());
         verifyNoInteractions(processInstanceApi);
@@ -150,10 +151,8 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetResignApply_notExists() {
-
         // 调用
         OaResignApplyDO result = resignApplyService.getResignApply(1024L);
-
         // 断言
         assertNull(result);
         verifyNoInteractions(processInstanceApi);
@@ -173,7 +172,6 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaResignApplyDO> page = resignApplyService.getResignApplyPage(10L, reqVO);
-
         // 断言
         assertEquals(1L, page.getTotal());
         assertEquals(application.getId(), CollUtil.getFirst(page.getList()).getId());
@@ -189,13 +187,11 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
         // 调用
         resignApplyService.updateResignApplyStatus(application.getId(), status);
         resignApplyService.updateResignApplyStatus(application.getId(), status);
-
         // 断言
         assertEquals(status, resignApplyMapper.selectById(application.getId()).getStatus());
     }
     @Test
     public void testUpdateResignApplyStatus_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> resignApplyService.updateResignApplyStatus(1024L, 2), APPLY_NOT_EXISTS);
     }
@@ -213,14 +209,11 @@ public class OaResignApplyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         resignApplyService.submitResignApply(new OaResignApplySubmitReqVO().setId(id), 10L);
-
         // 断言
         OaResignApplyDO resignApply = resignApplyMapper.selectById(id);
         assertEquals(2, resignApply.getStatus());
         assertEquals("process-1", resignApply.getProcessInstanceId());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造申请参数，固定业务字段的合法取值。

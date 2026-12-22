@@ -47,7 +47,7 @@ public class AppAfterSaleLogController {
         if (afterSale == null) {
             throw exception(AFTER_SALE_NOT_FOUND);
         }
-        List<AfterSaleLogDO> logs = afterSaleLogService.getAfterSaleLogList(afterSaleId);
+        List<AfterSaleLogDO> logs = afterSaleLogService.getAfterSaleLogListByAfterSaleId(afterSaleId);
         return success(BeanUtils.toBean(logs, AppAfterSaleLogRespVO.class));
     }
 

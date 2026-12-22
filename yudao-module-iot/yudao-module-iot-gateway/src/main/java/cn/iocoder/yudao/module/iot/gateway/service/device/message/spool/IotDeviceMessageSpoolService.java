@@ -108,7 +108,7 @@ public class IotDeviceMessageSpoolService {
             spoolStore.open();
             store = spoolStore;
             spooling = store.getCount() > 0;
-            log.info("[init][离线暂存({}) 已打开，积压 {} 条，{} 字节]", properties.getFile(),
+            log.info("[init][离线暂存({}) 已打开，积压条数({}) 字节数({})]", properties.getFile(),
                     store.getCount(), store.getBytes());
         } catch (SQLException e) {
             log.error("[init][离线暂存({}) 打开失败，文件已保留，需要人工处理；在此之前只能直发，直发失败时拒绝]",
@@ -169,7 +169,7 @@ public class IotDeviceMessageSpoolService {
                 deviceMessageProducer.sendDeviceMessage(message);
                 return;
             } catch (Exception ex) {
-                log.warn("[send][消息({}) 发送消息总线失败，写入离线暂存：{}]", message.getId(), ex.getMessage());
+                log.warn("[send][消息({}) 发送消息总线失败，写入离线暂存，原因({})]", message.getId(), ex.getMessage());
             }
         }
 
@@ -187,7 +187,7 @@ public class IotDeviceMessageSpoolService {
         long maxSize = gatewayProperties.getSpool().getMaxSize().toBytes();
         synchronized (lock) {
             if (store.getBytes() + size > maxSize) {
-                log.error("[append][离线暂存已满（{} 条，{} 字节），拒绝消息({})]",
+                log.error("[append][离线暂存已满，条数({}) 字节数({})，拒绝消息({})]",
                         store.getCount(), store.getBytes(), message.getId());
                 throw exception(DEVICE_MESSAGE_SPOOL_REJECTED, "暂存已满");
             }
@@ -228,7 +228,7 @@ public class IotDeviceMessageSpoolService {
                         try {
                             deviceMessageProducer.sendDeviceMessage(message);
                         } catch (Exception ex) {
-                            log.warn("[drain][补传消息({}) 失败，保留并稍后重试：{}]", message.getId(), ex.getMessage());
+                            log.warn("[drain][补传消息({}) 失败，保留并稍后重试，原因({})]", message.getId(), ex.getMessage());
                             failed = true;
                             break;
                         }
@@ -275,7 +275,7 @@ public class IotDeviceMessageSpoolService {
         long bytesBefore = store.getBytes();
         long deleted = store.deleteExpired(now - gatewayProperties.getSpool().getMaxAge().toMillis());
         if (deleted > 0) {
-            log.warn("[expireIfNecessary][删除超过保留时间({}) 的暂存消息 {} 条，释放 {} 字节，剩余 {} 条]",
+            log.warn("[expireIfNecessary][删除超过保留时间({}) 的暂存消息，条数({}) 释放字节数({}) 剩余条数({})]",
                     gatewayProperties.getSpool().getMaxAge(), deleted, bytesBefore - store.getBytes(), store.getCount());
         }
     }
@@ -291,7 +291,7 @@ public class IotDeviceMessageSpoolService {
             }
         } catch (Exception ignored) {
         }
-        log.error("[parseMessage][暂存记录({}) 无法解析，丢弃：{}]", record.getId(),
+        log.error("[parseMessage][暂存记录({}) 无法解析，丢弃，内容({})]", record.getId(),
                 StrUtil.maxLength(record.getMessage(), 200));
         return null;
     }

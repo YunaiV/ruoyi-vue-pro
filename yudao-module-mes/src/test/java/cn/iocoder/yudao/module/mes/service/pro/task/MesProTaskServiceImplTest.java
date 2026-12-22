@@ -173,8 +173,6 @@ public class MesProTaskServiceImplTest extends BaseDbUnitTest {
                 PRO_TASK_ALREADY_FINISHED);
     }
 
-    // ========== 辅助方法 ==========
-
     /**
      * 插入一个任务；已完成的带原完成时间，已取消的带原取消时间
      */

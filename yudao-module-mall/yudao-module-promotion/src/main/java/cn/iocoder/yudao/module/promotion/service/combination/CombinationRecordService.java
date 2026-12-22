@@ -4,7 +4,7 @@ import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.api.combination.dto.CombinationRecordCreateReqDTO;
 import cn.iocoder.yudao.module.promotion.api.combination.dto.CombinationValidateJoinRespDTO;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.recrod.CombinationRecordReqPageVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.recrod.CombinationRecordPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.combination.vo.record.AppCombinationRecordPageReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationProductDO;
@@ -145,7 +145,7 @@ public interface CombinationRecordService {
      * @param pageReqVO 分页查询
      * @return 拼团记录分页
      */
-    PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordReqPageVO pageReqVO);
+    PageResult<CombinationRecordDO> getCombinationRecordPage(CombinationRecordPageReqVO pageReqVO);
 
     /**
      * 查询指定拼团活动的参与用户数量 Map（按用户去重）

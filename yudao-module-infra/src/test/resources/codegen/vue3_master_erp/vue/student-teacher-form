@@ -11,7 +11,6 @@ import {
 
 const emit = defineEmits<{ success: [] }>()
 
-const { t } = useI18n()
 const message = useMessage()
 
 const dialogVisible = ref(false)
@@ -51,7 +50,13 @@ async function open(id: number | undefined, studentId: number) {
     formData.value.id = id
     formLoading.value = true
     try {
-      formData.value = await getStudentTeacher(id)
+      const data = await getStudentTeacher(id)
+      if (!data) {
+        message.warning('记录不存在或已删除')
+        dialogVisible.value = false
+        return
+      }
+      formData.value = data
     } catch (error) {
       dialogVisible.value = false
       throw error
@@ -74,11 +79,10 @@ async function submitForm() {
     const data = formData.value as StudentTeacher
     if (data.id) {
       await updateStudentTeacher(data)
-      message.success(t('common.updateSuccess'))
     } else {
       await createStudentTeacher(data)
-      message.success(t('common.createSuccess'))
     }
+    message.success('操作成功')
     dialogVisible.value = false
     // 发送操作成功的事件
     emit('success')
@@ -98,61 +102,61 @@ defineExpose({ open })
 
 <template>
   <Dialog :title="title" v-model="dialogVisible">
-    <el-form
+    <ElForm
       ref="formRef"
       :model="formData"
       :rules="formRules"
       label-width="100px"
       v-loading="formLoading"
     >
-       <el-form-item label="名字" prop="name">
-        <el-input v-model="formData.name" placeholder="请输入名字" />
-      </el-form-item>
-      <el-form-item label="简介" prop="description">
-        <el-input v-model="formData.description" type="textarea" placeholder="请输入简介" />
-      </el-form-item>
-      <el-form-item label="出生日期" prop="birthday">
-        <el-date-picker
+       <ElFormItem label="名字" prop="name">
+        <ElInput v-model="formData.name" placeholder="请输入名字" />
+      </ElFormItem>
+      <ElFormItem label="简介" prop="description">
+        <ElInput v-model="formData.description" type="textarea" placeholder="请输入简介" />
+      </ElFormItem>
+      <ElFormItem label="出生日期" prop="birthday">
+        <ElDatePicker
           v-model="formData.birthday"
           type="date"
           value-format="x"
           placeholder="选择出生日期"
         />
-      </el-form-item>
-      <el-form-item label="性别" prop="sex">
-        <el-select v-model="formData.sex" placeholder="请选择性别">
-          <el-option
+      </ElFormItem>
+      <ElFormItem label="性别" prop="sex">
+        <ElSelect v-model="formData.sex" placeholder="请选择性别">
+          <ElOption
             v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
             :key="dict.value"
             :label="dict.label"
             :value="dict.value"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="是否有效" prop="enabled">
-        <el-radio-group v-model="formData.enabled">
-          <el-radio
+        </ElSelect>
+      </ElFormItem>
+      <ElFormItem label="是否有效" prop="enabled">
+        <ElRadioGroup v-model="formData.enabled">
+          <ElRadio
             v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
             :key="String(dict.value)"
             :value="dict.value"
           >
             {{ dict.label }}
-          </el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item label="头像" prop="avatar">
+          </ElRadio>
+        </ElRadioGroup>
+      </ElFormItem>
+      <ElFormItem label="头像" prop="avatar">
         <ImageUpload v-model="formData.avatar" />
-      </el-form-item>
-      <el-form-item label="附件" prop="video">
+      </ElFormItem>
+      <ElFormItem label="附件" prop="video">
         <FileUpload v-model="formData.video" />
-      </el-form-item>
-      <el-form-item label="备注" prop="memo">
+      </ElFormItem>
+      <ElFormItem label="备注" prop="memo">
         <Editor v-model="formData.memo" height="150px" />
-      </el-form-item>
-    </el-form>
+      </ElFormItem>
+    </ElForm>
     <template #footer>
-      <el-button @click="submitForm" type="primary" :disabled="formLoading">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <ElButton @click="submitForm" type="primary" :disabled="formLoading">确 定</ElButton>
+      <ElButton @click="dialogVisible = false">取 消</ElButton>
     </template>
   </Dialog>
 </template>

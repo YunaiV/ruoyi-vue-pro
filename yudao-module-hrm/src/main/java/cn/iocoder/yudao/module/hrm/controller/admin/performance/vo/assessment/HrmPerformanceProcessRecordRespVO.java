@@ -10,19 +10,19 @@ import java.util.List;
 @Data
 public class HrmPerformanceProcessRecordRespVO {
 
-    @Schema(description = "标题")
+    @Schema(description = "标题", example = "2026 年 7 月工资表")
     private String title;
 
-    @Schema(description = "内容")
+    @Schema(description = "内容", example = "已完成本季度自评")
     private String content;
 
-    @Schema(description = "来源")
+    @Schema(description = "来源", example = "ACTION")
     private String source;
 
-    @Schema(description = "绩效流程记录状态")
+    @Schema(description = "绩效流程记录状态，参见 HrmPerformanceAssessmentStageStatusEnum 枚举", example = "1")
     private Integer status;
 
-    @Schema(description = "操作人姓名")
+    @Schema(description = "操作人姓名", example = "芋道")
     private String operatorName;
 
     @Schema(description = "操作时间")

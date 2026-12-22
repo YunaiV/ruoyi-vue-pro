@@ -66,10 +66,6 @@
         )
     </insert>
 
-    <select id="describeSuperTable" resultType="java.util.Map">
-        DESCRIBE product_property_${productId}
-    </select>
-
     <select id="selectListByHistory"
             resultType="cn.iocoder.yudao.module.iot.controller.admin.device.vo.property.IotDevicePropertyRespVO">
         SELECT ${@cn.iocoder.yudao.module.iot.framework.storage.core.util.IotStorageFieldUtils@buildFieldName(reqVO.identifier)} AS `value`, ts AS update_time

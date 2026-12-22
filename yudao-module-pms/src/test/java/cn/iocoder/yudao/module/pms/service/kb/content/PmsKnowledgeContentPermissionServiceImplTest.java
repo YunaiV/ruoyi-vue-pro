@@ -282,6 +282,7 @@ public class PmsKnowledgeContentPermissionServiceImplTest extends BaseDbUnitTest
                 permissionId, libraryId, previewUserId), KNOWLEDGE_CONTENT_WRITE_ACCESS_DENIED);
         assertServiceException(() -> permissionService.validateContentPermissionDeletable(
                 permissionId, libraryId, previewUserId), KNOWLEDGE_CONTENT_DELETE_ACCESS_DENIED);
+
         // 调用，并断言异常：私有内容的公开级别不生效，不是协作者的用户不能读取
         assertServiceException(() -> permissionService.validateContentPermissionReadable(
                 permissionId, libraryId, otherUserId), KNOWLEDGE_CONTENT_ACCESS_DENIED);
@@ -440,8 +441,6 @@ public class PmsKnowledgeContentPermissionServiceImplTest extends BaseDbUnitTest
         assertEquals(PmsKnowledgeContentLevelEnum.MANAGE.getLevel(),
                 permissionMemberMapper.selectByPermissionIdAndUserId(permission.getId(), creatorId).getLevel());
     }
-
-    // ========== 随机对象 ==========
 
     private PmsKnowledgeContentPermissionDO randomPermissionDO(Long libraryId, boolean openStatus,
                                                                Integer openLevel) {

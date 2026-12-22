@@ -61,7 +61,7 @@ public class IotDeviceOfflineCheckJobTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_activityBased() {
-        // mock 数据：HTTP 直连设备、MQTT 网关的子设备已超时；另一个 HTTP 设备未超时
+        // mock 方法：HTTP 直连设备、MQTT 网关的子设备已超时；另一个 HTTP 设备未超时
         IotDeviceDO httpDevice = buildDevice(1L, 10L, IotProductDeviceTypeEnum.DIRECT, REPORT_TIME);
         IotDeviceDO subDevice = buildDevice(2L, 20L, IotProductDeviceTypeEnum.GATEWAY_SUB, REPORT_TIME);
         IotDeviceDO activeDevice = buildDevice(3L, 10L, IotProductDeviceTypeEnum.DIRECT, REPORT_TIME);
@@ -116,7 +116,7 @@ public class IotDeviceOfflineCheckJobTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_connectionBasedRedisFailed() {
-        // mock 数据：已超时的 TCP 设备
+        // mock 方法：已超时的 TCP 设备
         IotDeviceDO device = buildDevice(1L, 10L, IotProductDeviceTypeEnum.DIRECT, REPORT_TIME);
         when(deviceService.getDeviceListByState(eq(IotDeviceStateEnum.ONLINE.getState())))
                 .thenReturn(Arrays.asList(device));
@@ -134,7 +134,7 @@ public class IotDeviceOfflineCheckJobTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_emqx() {
-        // mock 数据：已超时的 EMQX 设备
+        // mock 方法：已超时的 EMQX 设备
         IotDeviceDO device = buildDevice(1L, 10L, IotProductDeviceTypeEnum.DIRECT, REPORT_TIME);
         when(deviceService.getDeviceListByState(eq(IotDeviceStateEnum.ONLINE.getState())))
                 .thenReturn(Arrays.asList(device));
@@ -147,8 +147,6 @@ public class IotDeviceOfflineCheckJobTest extends BaseMockitoUnitTest {
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any(), any());
         verify(devicePropertyService, never()).getGatewayServerStartTime(any());
     }
-
-    // ========== 辅助方法 ==========
 
     private void mockTimeoutDevices(IotDeviceDO... devices) {
         Map<Long, LocalDateTime> timeoutDevices = new HashMap<>();

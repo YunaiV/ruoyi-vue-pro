@@ -11,7 +11,7 @@ import lombok.Data;
 @Data
 public class HrmOperateLogPageReqVO extends PageParam {
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "业务类型，参见 HrmBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @InEnum(HrmBizTypeEnum.class)
     @NotNull(message = "业务类型不能为空")
     private Integer bizType;

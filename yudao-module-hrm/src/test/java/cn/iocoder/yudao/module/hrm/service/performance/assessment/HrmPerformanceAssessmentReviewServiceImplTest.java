@@ -114,7 +114,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         // 调用
         PageResult<HrmPerformanceAssessmentStageDO> result =
                 reviewService.getMyFillQuotaTaskPage(1001L, reqVO);
-
         // 断言
         assertEquals(1, result.getList().size());
         assertEquals(fillStage.getId(), result.getList().get(0).getId());
@@ -133,7 +132,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         // 调用
         PageResult<HrmPerformanceAssessmentStageDO> result =
                 reviewService.getMyReviewTaskPage(1001L, reqVO);
-
         // 断言
         assertEquals(1, result.getList().size());
         assertEquals(fixture.reviewStage.getId(), result.getList().get(0).getId());
@@ -154,7 +152,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         // 调用
         PageResult<HrmPerformanceAssessmentStageDO> result =
                 reviewService.getMyReviewTaskPage(2002L, reqVO);
-
         // 断言
         assertEquals(1, result.getList().size());
         assertEquals(fixture.reviewStage.getId(), result.getList().get(0).getId());
@@ -174,7 +171,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         HrmPortalPerformanceScorePreviewRespVO preview = reviewService.previewScore(1001L, reqVO);
-
         // 断言
         assertEquals(new BigDecimal("80.00"), preview.getStageScore());
         assertEquals("B", preview.getStageResultLevel());
@@ -219,7 +215,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         HrmPortalPerformanceScorePreviewRespVO preview = reviewService.previewScore(1001L, reqVO);
-
         // 断言
         assertEquals("B", preview.getStageResultLevel());
         assertEquals("B", preview.getCumulativeResultLevel());
@@ -245,7 +240,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         HrmPortalPerformanceScorePreviewRespVO preview = reviewService.previewScore(1001L, reqVO);
-
         // 断言
         assertEquals(new BigDecimal("40.00"), preview.getCumulativeScore());
         assertNull(preview.getCumulativeResultLevel());
@@ -265,7 +259,7 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
                 .setAssessmentId(fixture.assessment.getId()).setReviewStageId(fixture.reviewStage.getId())
                 .setQuotas(Collections.singletonList(quotaReqVO));
 
-        // 调用，并断言未命中等级时不保存空结果
+        // 调用，并断言异常：未命中等级时不保存空结果
         assertServiceException(() -> reviewService.scoreAssessment(1001L, reqVO),
                 PERFORMANCE_RESULT_LEVEL_NOT_MATCH);
     }
@@ -312,7 +306,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         HrmPortalPerformanceProcessRespVO result = reviewService.scoreAssessment(1001L, reqVO);
-
         // 断言
         assertEquals(fixture.assessment.getId(), result.getId());
         HrmPerformanceAssessmentQuotaDO quota = assessmentQuotaMapper.selectById(fixture.quota.getId());
@@ -344,7 +337,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.scoreAssessment(1001L, reqVO);
-
         // 断言
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.PROCESSED.getStatus(),
                 assessmentStageMapper.selectById(otherReviewStage.getId()).getStatus());
@@ -362,7 +354,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.ensureAssessmentQuotaList(plan, assessment);
-
         // 断言
         List<HrmPerformanceAssessmentQuotaDO> quotas =
                 assessmentQuotaMapper.selectListByAssessmentId(assessment.getId());
@@ -392,7 +383,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.ensureAssessmentQuotaList(plan, assessment);
-
         // 断言
         assertEquals(1L, assessmentQuotaMapper.selectCount());
         assertEquals("存量指标", assessmentQuotaMapper.selectById(existingQuota.getId()).getName());
@@ -424,7 +414,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         // 调用
         reviewService.replaceAssessmentQuotaList(plan, assessment,
                 Arrays.asList(presetReqVO, customReqVO));
-
         // 断言
         List<HrmPerformanceAssessmentQuotaDO> quotas =
                 assessmentQuotaMapper.selectListByAssessmentId(assessment.getId());
@@ -457,8 +446,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
                 QUOTA_ASSESSMENT_ID, Collections.singletonList(reqVO)), PERFORMANCE_DATA_ILLEGAL);
     }
 
-    // ==================== 完成率指标 ====================
-
     @Test
     public void testPreviewScore_mixedQuota_completionRateCalculatedByServer() {
         // mock 数据：手工指标 50% + 完成率指标 50%
@@ -476,7 +463,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         HrmPortalPerformanceScorePreviewRespVO preview = reviewService.previewScore(1001L, reqVO);
-
         // 断言：完成率得分 = 150 / 200 × 100 = 75；阶段得分 = 80 × 50% + 75 × 50%
         assertEquals(new BigDecimal("77.50"), preview.getStageScore());
         assertEquals(new BigDecimal("75.00"), findQuotaScore(preview, rateQuota.getId()));
@@ -505,7 +491,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.scoreAssessment(1001L, reqVO);
-
         // 断言：1 / 3 × 90 = 30.00；超额完成按上限 90 封顶
         List<HrmPerformanceAssessmentQuotaScoreDO> scores = assessmentQuotaScoreMapper
                 .selectListByAssessmentStageIds(Collections.singleton(fixture.reviewStage.getId()));
@@ -536,6 +521,7 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
             assertServiceException(() -> reviewService.scoreAssessment(1001L, reqVO),
                     PERFORMANCE_QUOTA_ACTUAL_VALUE_INVALID, "销售额完成率");
         }
+        // 断言：阶段状态未变更
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.PENDING.getStatus(),
                 assessmentStageMapper.selectById(fixture.reviewStage.getId()).getStatus());
     }
@@ -592,7 +578,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         // 调用：试算与提交均使用冻结的实际值
         HrmPortalPerformanceScorePreviewRespVO preview = reviewService.previewScore(1001L, reqVO);
         reviewService.scoreAssessment(1001L, reqVO);
-
         // 断言
         assertEquals(new BigDecimal("50.00"), findQuotaScore(preview, rateQuota.getId()));
         assertEquals(new BigDecimal("60.00"), preview.getStageScore());
@@ -606,7 +591,7 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
     @Test
     public void testPreviewScore_lastStage_cumulativeScoreMatchesFinish() {
-        // 调用：最后一个评分阶段，手工指标 80.01；指标汇总 80.005 需先保留两位小数再计算总分
+        // 调用，并断言：最后一个评分阶段，手工指标 80.01；指标汇总 80.005 需先保留两位小数再计算总分
         assertLastStageCumulativeScoreMatchesFinish(new BigDecimal("80.01"));
     }
 
@@ -614,7 +599,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
     public void testPreviewScore_lastStage_manualScoreMoreThanTwoDecimals() {
         // 调用：手工指标 80.009 按保存精度舍入为 80.01，试算与完成评分后保存的结果一致
         BigDecimal manualScore = assertLastStageCumulativeScoreMatchesFinish(new BigDecimal("80.009"));
-
         // 断言：保存的手工指标得分
         assertEquals(new BigDecimal("80.01"), manualScore);
     }
@@ -646,7 +630,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.scoreAssessment(1001L, reqVO);
-
         // 断言：排队阶段被激活，实际值已在首个阶段保存
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.PROCESSED.getStatus(),
                 assessmentStageMapper.selectById(fixture.reviewStage.getId()).getStatus());
@@ -660,7 +643,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         rejectReqVO.setReviewStageId(queuedStage.getId());
         rejectReqVO.setReason("实际值需要修正");
         reviewService.rejectReviewStage(1001L, rejectReqVO);
-
         // 断言：首个阶段重新待处理，排队阶段回到未处理
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.PENDING.getStatus(),
                 assessmentStageMapper.selectById(fixture.reviewStage.getId()).getStatus());
@@ -685,7 +667,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.replaceAssessmentQuotaList(plan, assessment, Collections.singletonList(presetReqVO));
-
         // 断言：目标值保持模板默认值
         assertEquals("100", assessmentQuotaMapper.selectById(presetQuota.getId()).getTargetValue());
     }
@@ -700,7 +681,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.ensureAssessmentQuotaList(plan, assessment);
-
         // 断言
         HrmPerformanceAssessmentQuotaDO quota = assessmentQuotaMapper.selectListByAssessmentId(assessment.getId()).get(0);
         assertEquals(HrmPerformanceQuotaScoreTypeEnum.COMPLETION_RATE.getType(), quota.getScoreType());
@@ -728,7 +708,6 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
 
         // 调用
         reviewService.replaceAssessmentQuotaList(plan, assessment, Arrays.asList(presetReqVO, customReqVO));
-
         // 断言
         HrmPerformanceAssessmentQuotaDO updatedPreset = assessmentQuotaMapper.selectById(presetQuota.getId());
         assertEquals("120", updatedPreset.getTargetValue());
@@ -759,18 +738,27 @@ public class HrmPerformanceAssessmentReviewServiceImplTest extends BaseDbUnitTes
         // 调用，并断言：清空预置完成率指标的目标值
         HrmPortalPerformanceQuotaSaveReqVO clearedPresetReqVO = new HrmPortalPerformanceQuotaSaveReqVO()
                 .setId(presetQuota.getId()).setTargetValue(" ");
+
+        // 调用，并断言异常
         assertServiceException(() -> reviewService.replaceAssessmentQuotaList(plan, assessment,
                 Arrays.asList(clearedPresetReqVO, customReqVO)), PERFORMANCE_QUOTA_TARGET_VALUE_INVALID, "目标达成率");
+
         // 调用，并断言：自定义完成率指标的目标值不是数字
         HrmPortalPerformanceQuotaSaveReqVO presetReqVO = new HrmPortalPerformanceQuotaSaveReqVO()
                 .setId(presetQuota.getId()).setTargetValue("100");
         customReqVO.setScoreType(HrmPerformanceQuotaScoreTypeEnum.COMPLETION_RATE.getType()).setTargetValue("五十");
+
+        // 调用，并断言异常
         assertServiceException(() -> reviewService.replaceAssessmentQuotaList(plan, assessment,
                 Arrays.asList(presetReqVO, customReqVO)), PERFORMANCE_QUOTA_TARGET_VALUE_INVALID, "回款完成率");
+
         // 调用，并断言：未知评分类型
         customReqVO.setScoreType(99).setTargetValue("50");
+
+        // 调用，并断言异常
         assertServiceException(() -> reviewService.replaceAssessmentQuotaList(plan, assessment,
                 Arrays.asList(presetReqVO, customReqVO)), PERFORMANCE_DATA_ILLEGAL);
+        // 断言
         assertEquals("100", assessmentQuotaMapper.selectById(presetQuota.getId()).getTargetValue());
     }
 

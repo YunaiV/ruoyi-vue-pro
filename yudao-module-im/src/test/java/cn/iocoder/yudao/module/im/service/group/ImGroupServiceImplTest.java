@@ -74,8 +74,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
     @Spy
     private ImProperties imProperties = new ImProperties();
 
-    // ========== createGroup ==========
-
     @Test
     public void testCreateGroup_success() {
         // 准备参数：仅创建者，无初始成员
@@ -153,12 +151,11 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupService.createGroup(reqVO, 1L));
+        // 断言
         assertEquals(GROUP_INVITE_NOT_FRIEND.getCode(), exception.getCode());
         // 断言：群未创建
         verify(groupMapper, never()).insert(any(ImGroupDO.class));
     }
-
-    // ========== updateGroup ==========
 
     @Test
     public void testUpdateGroup_notOwner() {
@@ -262,8 +259,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== dissolveGroup ==========
-
     @Test
     public void testDissolveGroup_success() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -349,8 +344,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
             assertEquals(GROUP_NOT_OWNER.getCode(), exception.getCode());
         }
     }
-
-    // ========== inviteGroupMember ==========
 
     @Test
     public void testInviteGroupMember_success() {
@@ -597,8 +590,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== quitGroup ==========
-
     @Test
     public void testQuitGroup_ownerCannotQuit() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -657,8 +648,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
             verify(groupMessageService).sendGroupMessage(eq(1L), any(ImGroupMessageSendDTO.class));
         }
     }
-
-    // ========== removeGroupMember ==========
 
     @Test
     public void testRemoveGroupMember_cannotRemoveSelf() {
@@ -832,8 +821,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== addGroupAdmin ==========
-
     @Test
     public void testAddGroupAdmin_success() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -957,8 +944,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== removeGroupAdmin ==========
-
     @Test
     public void testRemoveGroupAdmin_success() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -1017,8 +1002,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
             verify(groupMemberService, never()).updateGroupMemberListRoleByGroupIdAndUserIds(anyLong(), anyCollection(), anyInt());
         }
     }
-
-    // ========== transferGroupOwner ==========
 
     @Test
     public void testTransferGroupOwner_success() {
@@ -1099,8 +1082,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== banGroup ==========
-
     @Test
     public void testBanGroup_dissolved() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -1141,8 +1122,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== muteMember ==========
-
     @Test
     public void testMuteMember_normalCannotMuteAdmin() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -1168,8 +1147,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
             verify(groupMessageService, never()).sendGroupMessage(anyLong(), any(ImGroupMessageSendDTO.class));
         }
     }
-
-    // ========== validateGroupExists ==========
 
     @Test
     public void testValidateGroupExists_notExists() {
@@ -1216,8 +1193,6 @@ public class ImGroupServiceImplTest extends BaseMockitoUnitTest {
             assertEquals(GROUP_DISSOLVED.getCode(), exception.getCode());
         }
     }
-
-    // ========== getMyGroupList ==========
 
     @Test
     public void testGetMyGroupList_noMembers() {

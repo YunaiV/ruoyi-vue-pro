@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.pms.controller.admin.pm.project.vo.announcement.P
 import cn.iocoder.yudao.module.pms.dal.dataobject.pm.project.PmsProjectAnnouncementDO;
 import cn.iocoder.yudao.module.pms.dal.mysql.pm.project.PmsProjectAnnouncementMapper;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -95,7 +96,8 @@ public class PmsProjectAnnouncementServiceImpl implements PmsProjectAnnouncement
      * @param id 公告编号
      * @return 项目公告
      */
-    private PmsProjectAnnouncementDO validateAnnouncementExists(Long id) {
+    @VisibleForTesting
+    PmsProjectAnnouncementDO validateAnnouncementExists(Long id) {
         PmsProjectAnnouncementDO announcement = announcementMapper.selectById(id);
         if (announcement == null) {
             throw exception(PROJECT_ANNOUNCEMENT_NOT_EXISTS);

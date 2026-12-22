@@ -118,8 +118,8 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateRoleDuplicate_success() {
-        // 调用，不会抛异常
-        roleService.validateRoleDuplicate(randomString(), randomString(), null);
+        // 调用，并断言
+        assertDoesNotThrow(() -> roleService.validateRoleDuplicate(randomString(), randomString(), null));
     }
 
     @Test
@@ -156,8 +156,10 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = roleDO.getId();
 
-        // 调用，无异常
-        roleService.validateRoleForUpdate(id);
+        // 调用
+        RoleDO role = roleService.validateRoleForUpdate(id);
+        // 断言
+        assertPojoEquals(roleDO, role);
     }
 
     @Test
@@ -352,8 +354,8 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(roleDO.getId());
 
-        // 调用，无需断言
-        roleService.validateRoleList(ids);
+        // 调用，并断言
+        assertDoesNotThrow(() -> roleService.validateRoleList(ids));
     }
 
     @Test

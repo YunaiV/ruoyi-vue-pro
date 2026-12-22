@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.erp.service.stock;
 
+import cn.hutool.core.lang.Pair;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
@@ -7,20 +8,33 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockMapper;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import javax.annotation.Resource;
+import org.apache.ibatis.exceptions.TooManyResultsException;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE2;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -32,9 +46,9 @@ import static org.mockito.Mockito.when;
 public class ErpStockServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private ErpStockService stockService;
+    private ErpStockServiceImpl stockService;
 
-    @Resource
+    @SpyBean // 真实读写数据库，同时核对查询次数
     private ErpStockMapper stockMapper;
     @Resource
     private PlatformTransactionManager transactionManager;
@@ -46,9 +60,9 @@ public class ErpStockServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetStockCount() {
-        // mock 数据：产品 1000 分布在两个仓库
-        insertStock(1000L, 1L, "3");
-        insertStock(1000L, 2L, "4.5");
+        // mock 数据：产品 1000 分布在两个仓库，合计的有效位数超过 double 的精度
+        insertStock(1000L, 1L, "123456789012345678.000001");
+        insertStock(1000L, 2L, "0.000002");
         // mock 数据：其它产品、已删除的库存，不计入
         insertStock(2000L, 1L, "100");
         ErpStockDO deletedStock = insertStock(1000L, 3L, "1000");
@@ -57,7 +71,7 @@ public class ErpStockServiceImplTest extends BaseDbUnitTest {
         // 调用
         BigDecimal count = stockService.getStockCount(1000L);
         // 断言
-        assertEquals(0, new BigDecimal("7.5").compareTo(count));
+        assertEquals(0, new BigDecimal("123456789012345678.000003").compareTo(count));
     }
 
     @Test
@@ -67,6 +81,115 @@ public class ErpStockServiceImplTest extends BaseDbUnitTest {
         // 断言：没有库存记录时是 0，不是空
         assertNotNull(count);
         assertEquals(0, BigDecimal.ZERO.compareTo(count));
+    }
+
+    @Test
+    public void testGetStockMap() {
+        // mock 数据：两个产品分布在两个仓库，产品 2000 在仓库 2 没有库存
+        ErpStockDO stock11 = insertStock(1000L, 1L, "3.000001");
+        ErpStockDO stock12 = insertStock(1000L, 2L, "4.5");
+        ErpStockDO stock21 = insertStock(2000L, 1L, "100");
+        // mock 数据：其它仓库、其它产品、已删除的库存，不返回
+        insertStock(1000L, 3L, "1000");
+        insertStock(3000L, 1L, "1000");
+        ErpStockDO deletedStock = insertStock(2000L, 2L, "1000");
+        stockMapper.deleteById(deletedStock.getId());
+        // 准备参数：组合有重复
+        List<Pair<Long, Long>> productWarehouseIds = Arrays.asList(Pair.of(1000L, 1L), Pair.of(1000L, 2L),
+                Pair.of(2000L, 1L), Pair.of(2000L, 2L), Pair.of(1000L, 1L));
+
+        // 调用
+        Map<Pair<Long, Long>, ErpStockDO> stockMap = stockService.getStockMap(productWarehouseIds);
+        // 断言：按「产品 + 仓库」各取各的库存，没有库存记录的不返回
+        assertEquals(3, stockMap.size());
+        assertEquals(stock11.getId(), stockMap.get(Pair.of(1000L, 1L)).getId());
+        assertEquals(0, new BigDecimal("3.000001").compareTo(stockMap.get(Pair.of(1000L, 1L)).getCount()));
+        assertEquals(stock12.getId(), stockMap.get(Pair.of(1000L, 2L)).getId());
+        assertEquals(stock21.getId(), stockMap.get(Pair.of(2000L, 1L)).getId());
+        assertNull(stockMap.get(Pair.of(2000L, 2L)));
+        // 断言：只批量查询一次，不逐条查询
+        verify(stockMapper).selectListByProductIdsAndWarehouseIds(asSet(1000L, 2000L), asSet(1L, 2L));
+        verify(stockMapper, never()).selectByProductIdAndWarehouseId(any(), any());
+    }
+
+    @Test
+    public void testGetStockMap_duplicate() {
+        // mock 数据：产品 1000 在仓库 1 有两条库存
+        insertStock(1000L, 1L, "3");
+        insertStock(1000L, 1L, "4");
+        insertStock(2000L, 2L, "5");
+        // 准备参数
+        List<Pair<Long, Long>> productWarehouseIds = Arrays.asList(Pair.of(1000L, 1L), Pair.of(2000L, 2L));
+
+        // 调用，并断言异常：请求的组合重复，不任选其一
+        assertThrows(TooManyResultsException.class, () -> stockService.getStockMap(productWarehouseIds));
+    }
+
+    @Test
+    public void testGetStockMap_duplicateNotRequested() {
+        // mock 数据
+        ErpStockDO stock11 = insertStock(1000L, 1L, "3");
+        ErpStockDO stock22 = insertStock(2000L, 2L, "5");
+        // mock 数据：产品 1000 在仓库 2 有两条库存，产品和仓库都在查询范围内，但没有请求这个组合
+        insertStock(1000L, 2L, "100");
+        insertStock(1000L, 2L, "200");
+        // 准备参数
+        List<Pair<Long, Long>> productWarehouseIds = Arrays.asList(Pair.of(1000L, 1L), Pair.of(2000L, 2L));
+
+        // 调用
+        Map<Pair<Long, Long>, ErpStockDO> stockMap = stockService.getStockMap(productWarehouseIds);
+        // 断言：不受未请求的组合影响，也不返回它
+        assertEquals(2, stockMap.size());
+        assertEquals(stock11.getId(), stockMap.get(Pair.of(1000L, 1L)).getId());
+        assertEquals(stock22.getId(), stockMap.get(Pair.of(2000L, 2L)).getId());
+    }
+
+    @Test
+    public void testGetStockMap_empty() {
+        // 调用
+        Map<Pair<Long, Long>, ErpStockDO> emptyMap = stockService.getStockMap(Collections.emptyList());
+        Map<Pair<Long, Long>, ErpStockDO> emptyProductMap = stockService.getStockMap(
+                Collections.singletonList(Pair.of(null, 1L)));
+        Map<Pair<Long, Long>, ErpStockDO> emptyWarehouseMap = stockService.getStockMap(
+                Collections.singletonList(Pair.of(1000L, null)));
+        // 断言：返回空，不查询数据库
+        assertTrue(emptyMap.isEmpty());
+        assertTrue(emptyProductMap.isEmpty());
+        assertTrue(emptyWarehouseMap.isEmpty());
+        verify(stockMapper, never()).selectListByProductIdsAndWarehouseIds(any(), any());
+    }
+
+    @Test
+    public void testGetStockCountMap() {
+        // mock 数据：产品 1000 分布在两个仓库，合计的有效位数超过 double 的精度
+        insertStock(1000L, 1L, "123456789012345678.000001");
+        insertStock(1000L, 2L, "0.000002");
+        insertStock(2000L, 1L, "4.5");
+        // mock 数据：其它产品、已删除的库存，不计入
+        insertStock(3000L, 1L, "100");
+        ErpStockDO deletedStock = insertStock(2000L, 2L, "1000");
+        stockMapper.deleteById(deletedStock.getId());
+        // 准备参数：编号有重复，产品 4000 没有库存
+        List<Long> productIds = Arrays.asList(1000L, 2000L, 1000L, 4000L);
+
+        // 调用
+        Map<Long, BigDecimal> stockCountMap = stockService.getStockCountMap(productIds);
+        // 断言：按产品汇总全部仓库，没有库存记录的不返回
+        assertEquals(2, stockCountMap.size());
+        assertEquals(0, new BigDecimal("123456789012345678.000003").compareTo(stockCountMap.get(1000L)));
+        assertEquals(0, new BigDecimal("4.5").compareTo(stockCountMap.get(2000L)));
+        // 断言：只批量查询一次，不逐条查询
+        verify(stockMapper).selectCountSumMapByProductIds(productIds);
+        verify(stockMapper, never()).selectSumByProductId(any());
+    }
+
+    @Test
+    public void testGetStockCountMap_empty() {
+        // 调用
+        Map<Long, BigDecimal> stockCountMap = stockService.getStockCountMap(Collections.emptyList());
+        // 断言：返回空，不查询数据库
+        assertTrue(stockCountMap.isEmpty());
+        verify(stockMapper, never()).selectCountSumMapByProductIds(any());
     }
 
     @Test

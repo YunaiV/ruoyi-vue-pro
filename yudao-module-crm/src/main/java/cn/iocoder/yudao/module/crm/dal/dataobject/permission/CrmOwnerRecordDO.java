@@ -5,7 +5,10 @@ import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * CRM 负责人变更记录 DO
@@ -42,7 +45,7 @@ public class CrmOwnerRecordDO extends BaseDO {
      *
      * 为空表示变更前没有负责人，例如从公海领取
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long preOwnerUserId;
     /**
@@ -50,7 +53,7 @@ public class CrmOwnerRecordDO extends BaseDO {
      *
      * 为空表示变更后没有负责人，例如放入公海
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long postOwnerUserId;
 

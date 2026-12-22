@@ -1,11 +1,12 @@
 package cn.iocoder.yudao.module.promotion.service.article;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategoryPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategorySaveReqVO;
-import cn.iocoder.yudao.module.promotion.convert.article.ArticleCategoryConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleCategoryDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.article.ArticleCategoryMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -37,7 +38,7 @@ public class ArticleCategoryServiceImpl implements ArticleCategoryService {
     @Override
     public Long createArticleCategory(ArticleCategorySaveReqVO createReqVO) {
         // 插入
-        ArticleCategoryDO category = ArticleCategoryConvert.INSTANCE.convert(createReqVO).setId(null); // 创建时不接受指定编号
+        ArticleCategoryDO category = BeanUtils.toBean(createReqVO, ArticleCategoryDO.class).setId(null); // 创建时不接受指定编号
         articleCategoryMapper.insert(category);
         // 返回
         return category.getId();
@@ -51,7 +52,7 @@ public class ArticleCategoryServiceImpl implements ArticleCategoryService {
         }
         validateArticleCategoryExists(updateReqVO.getId());
         // 更新
-        ArticleCategoryDO updateObj = ArticleCategoryConvert.INSTANCE.convert(updateReqVO);
+        ArticleCategoryDO updateObj = BeanUtils.toBean(updateReqVO, ArticleCategoryDO.class);
         articleCategoryMapper.updateById(updateObj);
     }
 
@@ -74,7 +75,8 @@ public class ArticleCategoryServiceImpl implements ArticleCategoryService {
      *
      * @param id 文章分类编号
      */
-    private void validateArticleCategoryExists(Long id) {
+    @VisibleForTesting
+    void validateArticleCategoryExists(Long id) {
         if (articleCategoryMapper.selectById(id) == null) {
             throw exception(ARTICLE_CATEGORY_NOT_EXISTS);
         }

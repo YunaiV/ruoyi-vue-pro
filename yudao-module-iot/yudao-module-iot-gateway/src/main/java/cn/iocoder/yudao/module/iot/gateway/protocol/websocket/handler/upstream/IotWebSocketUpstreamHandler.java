@@ -75,17 +75,17 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
     @SuppressWarnings("DuplicatedCode")
     public void handle(ServerWebSocket socket) {
         String remoteAddress = String.valueOf(socket.remoteAddress());
-        log.debug("[handle][设备连接，地址: {}]", remoteAddress);
+        log.debug("[handle][设备连接，地址({})]", remoteAddress);
 
         // 1. 设置异常和关闭处理器
         socket.exceptionHandler(ex -> {
-            log.warn("[handle][连接异常，地址: {}]", remoteAddress, ex);
+            log.warn("[handle][连接异常，地址({})]", remoteAddress, ex);
             socket.close();
         });
         // 本连接的 worker 队列：业务消息（text 帧）、透传帧（binary 帧）的发送会阻塞，按收到的顺序在 worker 上执行；离线消息排在它们之后
         IotWorkerTaskQueue queue = new IotWorkerTaskQueue(Vertx.currentContext());
         socket.closeHandler(v -> {
-            log.debug("[handle][连接关闭，地址: {}]", remoteAddress);
+            log.debug("[handle][连接关闭，地址({})]", remoteAddress);
             cleanupConnection(socket, queue);
         });
 
@@ -94,7 +94,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
             try {
                 processMessage(StrUtil.utf8Bytes(message), socket, queue);
             } catch (Exception e) {
-                log.error("[handle][消息解码失败，断开连接，地址: {}，错误: {}]", remoteAddress, e.getMessage());
+                log.error("[handle][消息解码失败，断开连接，地址({})，错误({})]", remoteAddress, e.getMessage());
                 socket.close();
             }
         });
@@ -103,7 +103,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
             try {
                 processRawMessage(buffer.getBytes(), socket, remoteAddress, queue);
             } catch (Exception e) {
-                log.error("[handle][透传消息处理失败，断开连接，地址: {}，错误: {}]", remoteAddress, e.getMessage());
+                log.error("[handle][透传消息处理失败，断开连接，地址({})，错误({})]", remoteAddress, e.getMessage());
                 socket.close();
             }
         });
@@ -137,12 +137,12 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
                 handleBusinessRequest(message, socket, queue);
             }
         } catch (ServiceException e) {
-            log.warn("[processMessage][业务异常，错误: {}]", e.getMessage());
+            log.warn("[processMessage][业务异常，错误({})]", e.getMessage());
             String requestId = message != null ? message.getRequestId() : null;
             String method = message != null ? message.getMethod() : null;
             sendErrorResponse(socket, requestId, method, e.getCode(), e.getMessage());
         } catch (IllegalArgumentException e) {
-            log.warn("[processMessage][参数校验失败，错误: {}]", e.getMessage());
+            log.warn("[processMessage][参数校验失败，错误({})]", e.getMessage());
             String requestId = message != null ? message.getRequestId() : null;
             String method = message != null ? message.getMethod() : null;
             sendErrorResponse(socket, requestId, method, BAD_REQUEST.getCode(), e.getMessage());
@@ -189,7 +189,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
         sendOnlineMessage(device);
         // 3.3 发送成功响应
         sendSuccessResponse(socket, message.getRequestId(), AUTH_METHOD, "认证成功");
-        log.info("[handleAuthenticationRequest][认证成功，设备 ID: {}，设备名: {}]", device.getId(), device.getDeviceName());
+        log.info("[handleAuthenticationRequest][认证成功，设备 ID({})，设备名({})]", device.getId(), device.getDeviceName());
     }
 
     /**
@@ -215,7 +215,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
         // 3. 发送成功响应（包含 deviceSecret）
         sendSuccessResponse(socket, message.getRequestId(),
                 IotDeviceMessageMethodEnum.DEVICE_REGISTER.getMethod(), result.getData());
-        log.info("[handleRegisterRequest][注册成功，设备名: {}]", params.getDeviceName());
+        log.info("[handleRegisterRequest][注册成功，设备名({})]", params.getDeviceName());
     }
 
     /**
@@ -242,7 +242,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
             return null;
         }).onComplete(ar -> {
             if (ar.succeeded()) {
-                log.info("[handleBusinessRequest][发送消息到消息总线，消息: {}]", message);
+                log.info("[handleBusinessRequest][发送消息到消息总线，消息({})]", message);
                 return;
             }
             handleBusinessFailure(message, socket, ar.cause());
@@ -258,18 +258,18 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
      */
     private void handleBusinessFailure(IotDeviceMessage message, ServerWebSocket socket, Throwable e) {
         if (e instanceof RejectedExecutionException) { // 队列已满：断开连接，由设备重连
-            log.error("[handleBusinessFailure][业务消息积压，断开连接，地址: {}，错误: {}]", socket.remoteAddress(), e.getMessage());
+            log.error("[handleBusinessFailure][业务消息积压，断开连接，地址({})，错误({})]", socket.remoteAddress(), e.getMessage());
             socket.close();
             return;
         }
         if (e instanceof ServiceException) {
-            log.warn("[handleBusinessFailure][业务异常，错误: {}]", e.getMessage());
+            log.warn("[handleBusinessFailure][业务异常，错误({})]", e.getMessage());
             sendErrorResponse(socket, message.getRequestId(), message.getMethod(),
                     ((ServiceException) e).getCode(), e.getMessage());
             return;
         }
         if (e instanceof IllegalArgumentException) {
-            log.warn("[handleBusinessFailure][参数校验失败，错误: {}]", e.getMessage());
+            log.warn("[handleBusinessFailure][参数校验失败，错误({})]", e.getMessage());
             sendErrorResponse(socket, message.getRequestId(), message.getMethod(), BAD_REQUEST.getCode(), e.getMessage());
             return;
         }
@@ -293,7 +293,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
         // 1. 未认证的 binary 帧：断开连接
         IotWebSocketConnectionManager.ConnectionInfo connectionInfo = connectionManager.getConnectionInfo(socket);
         if (connectionInfo == null) {
-            log.warn("[processRawMessage][未认证的 binary 帧，断开连接，地址: {}]", remoteAddress);
+            log.warn("[processRawMessage][未认证的 binary 帧，断开连接，地址({})]", remoteAddress);
             socket.close();
             return;
         }
@@ -303,11 +303,11 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
         queue.submit(() -> deviceMessageService.sendRawMessage(payload, connectionInfo.getProductKey(),
                 connectionInfo.getDeviceName(), serverId, IotProtocolTypeEnum.WEBSOCKET, receivedNanos)).onFailure(e -> {
             if (e instanceof RejectedExecutionException) { // 队列已满：断开连接，由设备重连
-                log.error("[processRawMessage][透传上报积压，断开连接，地址: {}，错误: {}]", remoteAddress, e.getMessage());
+                log.error("[processRawMessage][透传上报积压，断开连接，地址({})，错误({})]", remoteAddress, e.getMessage());
                 socket.close();
                 return;
             }
-            log.warn("[processRawMessage][透传上报处理失败，地址: {}，数据长度: {} 字节，错误: {}]",
+            log.warn("[processRawMessage][透传上报处理失败，地址({}) 数据长度({}) 字节，错误({})]",
                     remoteAddress, payload.length, e.getMessage());
         });
     }
@@ -337,7 +337,7 @@ public class IotWebSocketUpstreamHandler implements Handler<ServerWebSocket> {
             deviceMessageService.sendDeviceMessage(onlineMessage, device.getProductKey(),
                     device.getDeviceName(), serverId);
         } catch (Exception e) {
-            log.error("[sendOnlineMessage][发送上线消息失败，设备: {}]", device.getDeviceName(), e);
+            log.error("[sendOnlineMessage][发送上线消息失败，设备({})]", device.getDeviceName(), e);
         }
     }
 

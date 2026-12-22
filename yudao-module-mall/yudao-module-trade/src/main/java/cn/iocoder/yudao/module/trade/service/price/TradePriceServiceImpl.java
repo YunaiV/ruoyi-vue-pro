@@ -53,7 +53,6 @@ public class TradePriceServiceImpl implements TradePriceService {
 
     @Resource
     private List<TradePriceCalculator> priceCalculators;
-
     @Resource
     private TradeDiscountActivityPriceCalculator discountActivityPriceCalculator;
 

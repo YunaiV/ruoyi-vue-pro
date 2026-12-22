@@ -13,7 +13,9 @@ public class AjSharePrintRespVO {
     @Schema(description = "报表类型，固定为 print", example = "print")
     private String reportType;
 
-    @Schema(description = "模板内容 JSON：paper 纸张、template HiPrint 模板")
+    @Schema(description = "模板内容 JSON：paper 纸张、template HiPrint 模板",
+            example = "{\"paper\":{\"width\":210,\"height\":297},"
+                    + "\"template\":{\"panels\":[{\"printElements\":[{\"printElementType\":{\"type\":\"text\"},\"options\":{\"field\":\"order.orderNo\"}}]}]}}")
     private String content;
 
     @Schema(description = "模板是否关联了数据集：关联了才需要再取数", example = "true")

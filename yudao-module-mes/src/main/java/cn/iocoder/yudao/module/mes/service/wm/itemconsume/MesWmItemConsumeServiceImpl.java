@@ -19,7 +19,7 @@ import cn.iocoder.yudao.module.mes.service.pro.route.MesProRouteProductBomServic
 import cn.iocoder.yudao.module.mes.service.pro.route.MesProRouteService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
@@ -180,7 +180,7 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
 
         // 2. 遍历明细，创建库存事务（按批次精确扣减线边库）
         for (MesWmItemConsumeDetailDO detail : details) {
-            wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+            wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                     .setType(MesWmTransactionTypeEnum.OUT.getType())
                     .setItemId(detail.getItemId())
                     .setQuantity(detail.getQuantity().negate())

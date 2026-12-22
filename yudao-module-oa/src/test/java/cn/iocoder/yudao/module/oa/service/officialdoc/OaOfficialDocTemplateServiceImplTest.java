@@ -3,9 +3,10 @@ package cn.iocoder.yudao.module.oa.service.officialdoc;
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.template.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.*;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.template.OaOfficialDocTemplatePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.template.OaOfficialDocTemplateSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocTemplateDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.OaOfficialDocTemplateMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -28,7 +29,7 @@ import static org.mockito.Mockito.*;
 public class OaOfficialDocTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private OaOfficialDocTemplateService officialDocTemplateService;
+    private OaOfficialDocTemplateServiceImpl officialDocTemplateService;
 
     @Resource
     private OaOfficialDocTemplateMapper officialDocTemplateMapper;
@@ -47,6 +48,7 @@ public class OaOfficialDocTemplateServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocTemplateService.deleteOfficialDocTemplate(record.getId()),
                 OFFICIAL_DOC_TEMPLATE_IN_USE);
+        // 断言
         assertNotNull(officialDocTemplateMapper.selectById(record.getId()));
     }
 
@@ -111,7 +113,6 @@ public class OaOfficialDocTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteOfficialDocTemplate_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> officialDocTemplateService.deleteOfficialDocTemplate(999L),
                 OFFICIAL_DOC_TEMPLATE_NOT_EXISTS);
@@ -131,7 +132,6 @@ public class OaOfficialDocTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateOfficialDocTemplate_notExists() {
-
         // 调用，并断言异常
         assertServiceException(() -> officialDocTemplateService.validateOfficialDocTemplate(999L),
                 OFFICIAL_DOC_TEMPLATE_NOT_EXISTS);
@@ -163,8 +163,6 @@ public class OaOfficialDocTemplateServiceImplTest extends BaseDbUnitTest {
         assertEquals("示例模板", CollUtil.getFirst(result.getList()).getName());
     }
 
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造测试数据，固定业务字段的合法取值。

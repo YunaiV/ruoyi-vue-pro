@@ -24,7 +24,10 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_PDF_FONT_NOT_FOUND;
@@ -141,9 +144,8 @@ public class AjWordPdfWriterTest {
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
         writeSample("print-edge.pdf", pdf);
-
+        // 断言：软分页不分页，硬分页另起一页；横向纸张
         try (PDDocument document = PDDocument.load(pdf)) {
-            // 断言：软分页不分页，硬分页另起一页；横向纸张
             assertEquals(2, document.getNumberOfPages());
             PDPage first = document.getPage(0);
             assertEquals(841.89, first.getMediaBox().getWidth(), 0.01);
@@ -239,9 +241,8 @@ public class AjWordPdfWriterTest {
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
         writeSample("print-tall-rows.pdf", pdf);
-
+        // 断言：正文的字都在正文区域内：页脚第一行之上（至少隔开 7 磅，约一行的上升高度），不超出页面
         try (PDDocument document = PDDocument.load(pdf)) {
-            // 断言：正文的字都在正文区域内：页脚第一行之上（至少隔开 7 磅，约一行的上升高度），不超出页面
             StringBuilder all = new StringBuilder();
             for (int p = 1; p <= document.getNumberOfPages(); p++) {
                 String text = text(document, p);
@@ -293,9 +294,8 @@ public class AjWordPdfWriterTest {
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
         writeSample("print-images-fit.pdf", pdf);
-
+        // 断言：两张图都画了；宽图在缩进之间；每张图都在页眉最后一行之下、页脚第一行之上（按距页面顶边比较）
         try (PDDocument document = PDDocument.load(pdf)) {
-            // 断言：两张图都画了；宽图在缩进之间；每张图都在页眉最后一行之下、页脚第一行之上（按距页面顶边比较）
             List<float[]> images = new ArrayList<>();
             for (int p = 1; p <= document.getNumberOfPages(); p++) {
                 List<Float> headers = baselines(document, p, "页眉");
@@ -385,10 +385,9 @@ public class AjWordPdfWriterTest {
         // 调用
         byte[] pdf = AjWordPdfWriter.write(snapshot, null, null, fontFinder);
         writeSample("print-borders.pdf", pdf);
-
+        // 断言：t1 两行之间第一格的横线只画一次，为虚线；中间的竖线各段不重叠（每段只画一次）
         try (PDDocument document = PDDocument.load(pdf)) {
             List<float[]> strokes = strokes(document, 1);
-            // 断言：t1 两行之间第一格的横线只画一次，为虚线；中间的竖线各段不重叠（每段只画一次）
             List<float[]> t1Dashed = new ArrayList<>();
             for (float[] stroke : strokes) {
                 if (stroke[4] == 1 && near(stroke[1], stroke[3]) && near(Math.min(stroke[0], stroke[2]), 64)
@@ -558,8 +557,6 @@ public class AjWordPdfWriterTest {
         // 调用，并断言异常：没有配置字体、系统也找不到时，同 Excel 导出 PDF 提示安装或配置字体
         assertServiceException(() -> AjWordPdfWriter.write(template(), null, null, Collections::emptyList), AJ_EXCEL_PDF_FONT_NOT_FOUND);
     }
-
-    // ========== 工具 ==========
 
     /**
      * 第 page 页（从 1 开始）抽出的文字，验证文字是真实文本

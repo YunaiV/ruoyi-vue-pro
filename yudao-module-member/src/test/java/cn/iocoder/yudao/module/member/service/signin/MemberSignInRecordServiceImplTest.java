@@ -62,8 +62,6 @@ public class MemberSignInRecordServiceImplTest extends BaseDbUnitTest {
     @MockBean
     private MemberUserService memberUserService;
 
-    // ========== createSignInRecord ==========
-
     @Test
     public void testCreateSignInRecord_firstDay() {
         // mock 数据（签到规则：故意乱序插入，奖励按天数匹配）
@@ -173,8 +171,6 @@ public class MemberSignInRecordServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(pointRecordService, memberLevelService);
     }
 
-    // ========== getSignInRecordSummary ==========
-
     @Test
     public void testGetSignInRecordSummary_neverSignIn() {
         // mock 数据（只有另一个用户签到过）
@@ -223,8 +219,6 @@ public class MemberSignInRecordServiceImplTest extends BaseDbUnitTest {
         // 断言：已经断签，连续天数归零
         assertSummary(summary, 1, 0, false);
     }
-
-    // ========== getSignInRecordPage ==========
 
     @Test
     public void testGetSignInRecordPage_app() {
@@ -276,8 +270,6 @@ public class MemberSignInRecordServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, pageResult.getTotal());
         assertTrue(pageResult.getList().isEmpty());
     }
-
-    // ========== 私有方法 ==========
 
     /**
      * 插入开启的第 1、2、3 天的签到规则，奖励依次是 10 / 20 / 30 积分、1 / 2 / 3 经验

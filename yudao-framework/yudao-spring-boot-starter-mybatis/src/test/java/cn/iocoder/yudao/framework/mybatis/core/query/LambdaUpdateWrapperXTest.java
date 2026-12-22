@@ -32,7 +32,6 @@ public class LambdaUpdateWrapperXTest {
         // 调用：字段值为 null 时，追加空值更新
         LambdaUpdateWrapperX<TestDO> query = new LambdaUpdateWrapperX<TestDO>()
                 .setNullIfAbsent(TestDO::getName, null);
-
         // 断言
         assertTrue(query.getSqlSet().startsWith("name="));
         assertEquals(1, query.getParamNameValuePairs().size());
@@ -57,7 +56,6 @@ public class LambdaUpdateWrapperXTest {
         LambdaUpdateWrapperX<TestDO> query = new LambdaUpdateWrapperX<TestDO>()
                 .eq(TestDO::getId, entity.getId())
                 .setNullIfAbsent(entity, TestDO::getName, TestDO::getDescription);
-
         // 断言：仅清空指定的 null 字段，非 null 字段不追加更新
         assertTrue(query.getSqlSet().startsWith("description="));
         assertFalse(query.getSqlSet().contains("name="));

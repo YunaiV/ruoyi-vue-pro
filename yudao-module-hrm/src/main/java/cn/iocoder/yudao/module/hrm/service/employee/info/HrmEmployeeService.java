@@ -90,6 +90,7 @@ public interface HrmEmployeeService {
      * 应用一条员工异动记录
      *
      * @param changeRecord 异动记录
+     * @return 是否实际生效；已生效、未到生效时间或员工不在职时返回 false
      */
     boolean applyEmployeeChange(HrmEmployeeChangeRecordDO changeRecord);
 
@@ -105,6 +106,7 @@ public interface HrmEmployeeService {
      * 应用一名员工的到期转正
      *
      * @param employeeId 员工编号
+     * @return 是否实际转正；员工不在职、非试用期或未到转正时间时返回 false
      */
     boolean applyEmployeeRegular(Long employeeId);
 
@@ -141,10 +143,10 @@ public interface HrmEmployeeService {
     /**
      * 从未建档的后台用户批量创建员工档案
      *
-     * @param createReqVOList 批量创建信息
+     * @param createReqVOs 批量创建信息
      * @return 员工档案编号列表
      */
-    List<Long> createEmployeeList(@Valid List<HrmEmployeeCreateFromUserReqVO> createReqVOList);
+    List<Long> createEmployeeList(@Valid List<HrmEmployeeCreateFromUserReqVO> createReqVOs);
 
     /**
      * 获得已经建立员工档案的后台用户编号列表
@@ -277,7 +279,7 @@ public interface HrmEmployeeService {
      * @param ids 员工档案编号集合
      * @return 员工档案列表
      */
-    List<HrmEmployeeDO> getEmployeeListByIds(Collection<Long> ids);
+    List<HrmEmployeeDO> getEmployeeList(Collection<Long> ids);
 
     /**
      * 获得指定入职状态的员工列表
@@ -310,7 +312,7 @@ public interface HrmEmployeeService {
      * @return 员工档案 Map
      */
     default Map<Long, HrmEmployeeDO> getEmployeeMap(Collection<Long> ids) {
-        return convertMap(getEmployeeListByIds(ids), HrmEmployeeDO::getId);
+        return convertMap(getEmployeeList(ids), HrmEmployeeDO::getId);
     }
 
     /**
@@ -322,7 +324,7 @@ public interface HrmEmployeeService {
     PageResult<HrmEmployeeDO> getEmployeePage(HrmEmployeePageReqVO pageReqVO);
 
     /**
-     * 获得员工档案列表
+     * 查询员工档案列表
      *
      * @param listReqVO 列表查询
      * @return 员工档案列表

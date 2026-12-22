@@ -318,7 +318,7 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
                 Thread.currentThread().interrupt();
             }
             warmUpFailed = true;
-            log.error("[warmUp][{} 预热失败，本节点脚本执行全局熔断]", name, e);
+            log.error("[warmUp][name({}) 预热失败，本节点脚本执行全局熔断]", name, e);
         }
     }
 
@@ -364,7 +364,7 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
             }
         }
         if (openKeys.add(source.getKey())) {
-            log.error("[recordTimeout][{} 脚本 1 分钟内超时 {} 次，本节点熔断 product({}) hash({})]", name,
+            log.error("[recordTimeout][name({}) 脚本 1 分钟内超时次数({})，本节点熔断 product({}) hash({})]", name,
                     BREAKER_TIMEOUT_COUNT, source.getProductId(), source.getShortHash());
         }
     }
@@ -383,16 +383,16 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
                 stuck++;
                 IotScriptSource source = entry.getKey().getSource();
                 if (openKeys.add(source.getKey())) {
-                    log.error("[scanStuck][{} 脚本卡住一个线程，本节点熔断 product({}) hash({})]", name,
+                    log.error("[scanStuck][name({}) 脚本卡住一个线程，本节点熔断 product({}) hash({})]", name,
                             source.getProductId(), source.getShortHash());
                 }
             }
             if (stuck >= maxStuckThreads && stuckThreads < maxStuckThreads) {
-                log.error("[scanStuck][{} 卡住的线程数({}) 达到上限，本节点全局熔断；线程恢复后自动解除]", name, stuck);
+                log.error("[scanStuck][name({}) 卡住的线程数({}) 达到上限，本节点全局熔断；线程恢复后自动解除]", name, stuck);
             }
             stuckThreads = stuck;
         } catch (RuntimeException e) {
-            log.error("[scanStuck][{} 卡住扫描异常]", name, e);
+            log.error("[scanStuck][name({}) 卡住扫描异常]", name, e);
         }
     }
 

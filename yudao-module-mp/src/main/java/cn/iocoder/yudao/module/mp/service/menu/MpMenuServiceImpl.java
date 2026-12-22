@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.mp.framework.mp.core.util.MpUtils;
 import cn.iocoder.yudao.module.mp.service.account.MpAccountService;
 import cn.iocoder.yudao.module.mp.service.message.MpMessageService;
 import cn.iocoder.yudao.module.mp.service.message.bo.MpMessageSendOutReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.bean.menu.WxMenu;
 import me.chanjar.weixin.common.error.WxErrorException;
@@ -92,7 +93,8 @@ public class MpMenuServiceImpl implements MpMenuService {
      *
      * @param menu 菜单
      */
-    private void validateMenu(MpMenuSaveReqVO.Menu menu) {
+    @VisibleForTesting
+    void validateMenu(MpMenuSaveReqVO.Menu menu) {
         MpUtils.validateButton(validator, menu.getType(), menu.getReplyMessageType(), menu);
         // 子菜单
         if (CollUtil.isEmpty(menu.getChildren())) {

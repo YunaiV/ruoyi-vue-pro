@@ -1,8 +1,7 @@
 package cn.iocoder.yudao.module.trade.service.order;
 
-import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.common.enums.TerminalEnum;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.framework.web.core.util.WebFrameworkUtils;
 import cn.iocoder.yudao.module.member.api.address.MemberAddressApi;
 import cn.iocoder.yudao.module.member.api.address.dto.MemberAddressRespDTO;
@@ -22,6 +21,7 @@ import cn.iocoder.yudao.module.trade.dal.dataobject.order.TradeOrderDO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.order.TradeOrderItemDO;
 import cn.iocoder.yudao.module.trade.dal.mysql.order.TradeOrderItemMapper;
 import cn.iocoder.yudao.module.trade.dal.mysql.order.TradeOrderMapper;
+import cn.iocoder.yudao.module.trade.dal.redis.RedisKeyConstants;
 import cn.iocoder.yudao.module.trade.dal.redis.no.TradeNoRedisDAO;
 import cn.iocoder.yudao.module.trade.enums.delivery.DeliveryTypeEnum;
 import cn.iocoder.yudao.module.trade.enums.order.TradeOrderItemAfterSaleStatusEnum;
@@ -42,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -52,6 +53,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import javax.annotation.Resource;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 
@@ -73,8 +76,8 @@ import static org.mockito.Mockito.*;
  * @author LeeYan9
  * @since 2022-09-07
  */
-@Import(TradeOrderUpdateServiceImpl.class)
-public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
+@Import({TradeOrderUpdateServiceImpl.class, TradeNoRedisDAO.class})
+public class TradeOrderUpdateServiceTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private TradeOrderUpdateServiceImpl tradeOrderUpdateService;
@@ -86,9 +89,9 @@ public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
 
     @Resource
     private PlatformTransactionManager transactionManager;
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
 
-    @MockBean
-    private TradeNoRedisDAO tradeNoRedisDAO;
     @MockBean
     private TradeOrderHandler tradeOrderHandler;
     @MockBean
@@ -120,7 +123,6 @@ public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
     public void setUp() {
         when(tradeOrderProperties.getPayAppKey()).thenReturn("mall");
         when(tradeOrderProperties.getPayExpireTime()).thenReturn(Duration.ofDays(1));
-        when(tradeNoRedisDAO.generate(anyString())).thenReturn(IdUtil.randomUUID());
     }
 
     @AfterEach
@@ -192,12 +194,13 @@ public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
 
         // 调用
         TradeOrderDO order = tradeOrderUpdateService.createOrder(userId, reqVO);
-        // 断言 TradeOrderDO 订单
+        // 断言：TradeOrderDO 订单
         List<TradeOrderDO> tradeOrderDOs = tradeOrderMapper.selectList();
         assertEquals(1, tradeOrderDOs.size());
         TradeOrderDO tradeOrderDO = tradeOrderDOs.get(0);
         assertEquals(order.getId(), tradeOrderDO.getId());
-        assertNotNull(tradeOrderDO.getNo());
+        assertEquals(order.getNo(), tradeOrderDO.getNo());
+        assertTrue(tradeOrderDO.getNo().matches("o\\d{15,}"), tradeOrderDO.getNo());
         assertEquals(TradeOrderTypeEnum.NORMAL.getType(), tradeOrderDO.getType());
         assertEquals(TerminalEnum.H5.getTerminal(), tradeOrderDO.getTerminal());
         assertEquals(userId, tradeOrderDO.getUserId());
@@ -228,6 +231,13 @@ public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
         assertEquals(2, tradeOrderItemDOs.size());
         assertOrderItem(tradeOrderItemDOs.get(0), order, priceOrderItem01);
         assertOrderItem(tradeOrderItemDOs.get(1), order, priceOrderItem02);
+        // 断言：订单号为「o + 下单时间（yyyyMMddHHmmss）+ 当秒序号」，序号记在 Redis，1 分钟后过期
+        String noPrefix = tradeOrderDO.getNo().substring(0, 15);
+        assertDoesNotThrow(() -> LocalDateTime.parse(noPrefix.substring(1), DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
+        String noKey = RedisKeyConstants.TRADE_NO + noPrefix;
+        assertEquals(tradeOrderDO.getNo().substring(15), stringRedisTemplate.opsForValue().get(noKey));
+        Long noExpire = stringRedisTemplate.getExpire(noKey);
+        assertTrue(noExpire != null && noExpire > 0 && noExpire <= 60, "过期秒数：" + noExpire);
         // 断言调用
         verify(tradeOrderHandler).beforeOrderCreate(any(), any());
         verify(tradeOrderHandler).afterOrderCreate(any(), any());

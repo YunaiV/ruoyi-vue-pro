@@ -26,6 +26,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -94,6 +95,49 @@ public class ErpStockOutServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(1L, item.getOutId());
         assertEquals(7L, item.getProductUnitId());
         assertEquals(new BigDecimal("30.00"), item.getTotalPrice());
+    }
+
+    @Test
+    public void testCreateStockOut_noCustomer() {
+        // 准备参数（不选客户）
+        ErpStockOutSaveReqVO reqVO = new ErpStockOutSaveReqVO().setItems(Collections.singletonList(
+                new ErpStockOutSaveReqVO.Item().setWarehouseId(2L).setProductId(1000L).setCount(new BigDecimal("3"))));
+        // mock 方法（产品、单号）
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.STOCK_OUT_NO_PREFIX)).thenReturn("QCKD001");
+
+        // 调用
+        stockOutService.createStockOut(reqVO);
+        // 断言：不校验客户，出库单的客户为空
+        verify(customerService, never()).validateCustomer(any());
+        ArgumentCaptor<ErpStockOutDO> stockOutCaptor = ArgumentCaptor.forClass(ErpStockOutDO.class);
+        verify(stockOutMapper).insert(stockOutCaptor.capture());
+        assertNull(stockOutCaptor.getValue().getCustomerId());
+    }
+
+    @Test
+    public void testUpdateStockOut_clearCustomer() {
+        // 准备参数（编辑已有出库项，清空客户）
+        ErpStockOutSaveReqVO reqVO = new ErpStockOutSaveReqVO().setId(1L).setItems(Collections.singletonList(
+                new ErpStockOutSaveReqVO.Item().setId(11L).setWarehouseId(2L).setProductId(1000L)
+                        .setCount(new BigDecimal("3"))));
+        // mock 方法（有客户的未审核出库单、产品、原出库项）
+        when(stockOutMapper.selectById(1L)).thenReturn(new ErpStockOutDO().setId(1L).setCustomerId(50L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(stockOutItemMapper.selectListByOutId(1L)).thenReturn(Collections.singletonList(
+                new ErpStockOutItemDO().setId(11L).setOutId(1L)));
+
+        // 调用
+        stockOutService.updateStockOut(reqVO);
+        // 断言：不校验客户，客户为空，交给 updateForSave 写成 null
+        verify(customerService, never()).validateCustomer(any());
+        ArgumentCaptor<ErpStockOutDO> stockOutCaptor = ArgumentCaptor.forClass(ErpStockOutDO.class);
+        verify(stockOutMapper).updateForSave(stockOutCaptor.capture());
+        assertEquals(1L, stockOutCaptor.getValue().getId());
+        assertNull(stockOutCaptor.getValue().getCustomerId());
     }
 
     @Test

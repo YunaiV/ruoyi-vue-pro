@@ -245,8 +245,6 @@ public class IotOtaTaskRecordServiceImplTest extends BaseDbUnitTest {
         verify(deviceService, never()).updateDeviceFirmware(any(), any());
     }
 
-    // ========== 辅助方法 ==========
-
     private IotOtaTaskRecordDO insertRecord(Long firmwareId, Long taskId, Long deviceId,
                                             IotOtaTaskRecordStatusEnum status) {
         IotOtaTaskRecordDO record = IotOtaTaskRecordDO.builder().firmwareId(firmwareId).taskId(taskId)

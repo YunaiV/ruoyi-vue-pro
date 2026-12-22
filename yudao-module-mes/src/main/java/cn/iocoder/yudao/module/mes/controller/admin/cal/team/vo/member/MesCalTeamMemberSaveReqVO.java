@@ -20,7 +20,7 @@ public class MesCalTeamMemberSaveReqVO {
     @NotNull(message = "用户编号不能为空")
     private Long userId;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     }

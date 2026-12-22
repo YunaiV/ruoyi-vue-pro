@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class MemberTerminalStatisticsRespVO {
 
-    @Schema(description = "终端，参见 TerminalEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "终端，参见 TerminalEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer terminal;
 
     // TODO @疯狂：要不 orderCreateUserCount 和 orderPayUserCount 貌似更统一一些；

@@ -36,7 +36,7 @@ public class PmsProjectOverviewRespVO {
     @Data
     public static class TrendPoint {
 
-        @Schema(description = "日期", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-08-22")
         private String date;
 
         @Schema(description = "当日完成数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
@@ -57,7 +57,7 @@ public class PmsProjectOverviewRespVO {
         @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         private Integer type;
 
-        @Schema(description = "工作项标题", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "工作项标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "完成登录接口")
         private String name;
 
         @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")

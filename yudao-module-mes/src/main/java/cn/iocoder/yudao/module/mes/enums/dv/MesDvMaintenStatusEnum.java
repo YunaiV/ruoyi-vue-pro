@@ -16,7 +16,7 @@ import java.util.Arrays;
 public enum MesDvMaintenStatusEnum implements ArrayValuable<Integer> {
 
     NORMAL(1, "正常"),
-    ABNORMAL(2, "异常");
+    ABNORMAL(0, "异常");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(MesDvMaintenStatusEnum::getStatus).toArray(Integer[]::new);
 

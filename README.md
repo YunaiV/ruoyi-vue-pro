@@ -28,8 +28,8 @@
 | 【完整版】[ruoyi-vue-pro](https://gitee.com/zhijiantianya/ruoyi-vue-pro) | [`master`](https://gitee.com/zhijiantianya/ruoyi-vue-pro/tree/master/) 分支 | [`master-jdk17`](https://gitee.com/zhijiantianya/ruoyi-vue-pro/tree/master-jdk17/) 分支 | [`master-jdk25`](https://gitee.com/zhijiantianya/ruoyi-vue-pro/tree/master-jdk25/) 分支 |
 | 【精简版】[yudao-boot-mini](https://gitee.com/yudaocode/yudao-boot-mini) | [`master`](https://gitee.com/yudaocode/yudao-boot-mini/tree/master/) 分支   | [`master-jdk17`](https://gitee.com/yudaocode/yudao-boot-mini/tree/master-jdk17/) 分支   | [`master-jdk25`](https://gitee.com/yudaocode/yudao-boot-mini/tree/master-jdk25/) 分支   |
 
-* 【完整版】：包括系统功能、基础设施、工作流程、支付系统、数据报表、微信公众号、商城系统、会员中心、ERP、WMS、CRM、MES、HRM、FMS、PMS、OA 协同办公、AI Agent 平台（SpringAI）、IoT 物联网、IM 即时通讯等功能
-* 【精简版】：只包括系统功能、基础设施功能，不包括工作流程、支付系统、数据报表、微信公众号、商城系统、会员中心、ERP、WMS、CRM、MES、HRM、FMS、PMS、OA 协同办公、AI Agent 平台（SpringAI）、IoT 物联网、IM 即时通讯等功能
+* 【完整版】：包括系统功能、基础设施、工作流程、支付系统、数据报表、微信公众号、商城系统、会员中心、ERP、WMS、CRM、MES、HRM、FMS、PMS、OA 协同办公、AI Agent 平台、IoT 物联网、IM 即时通讯等功能
+* 【精简版】：只包括系统功能、基础设施功能，不包括工作流程、支付系统、数据报表、微信公众号、商城系统、会员中心、ERP、WMS、CRM、MES、HRM、FMS、PMS、OA 协同办公、AI Agent 平台、IoT 物联网、IM 即时通讯等功能
 
 可参考 [《迁移文档》](https://doc.iocoder.cn/migrate-module/) ，只需要 5-10 分钟，即可将【完整版】按需迁移到【精简版】
 
@@ -128,7 +128,7 @@
 
 * 通用模块（必选）：系统功能、基础设施
 * 通用模块（可选）：工作流程、支付系统、数据报表、会员中心
-* 业务系统（按需）：Mall 电子商城、ERP 企业资源计划系统、WMS 仓库管理系统、CRM 客户关系管理、CMS 内容管理系统、MES 执行制造系统、HRM 人力资源管理、FMS 财务管理、PMS 项目管理、OA 办公自动化、AI Agent 平台（SpringAI）、IoT 物联网系统、IM 即时通讯系统、Mobile 手机移动端、Report 数据大屏
+* 业务系统（按需）：Mall 电子商城、ERP 企业资源计划系统、WMS 仓库管理系统、CRM 客户关系管理、CMS 内容管理系统、MES 执行制造系统、HRM 人力资源管理、FMS 财务管理、PMS 项目管理、OA 办公自动化、AI Agent 平台、IoT 物联网系统、IM 即时通讯系统、Mobile 手机移动端、Report 数据大屏
 
 > 友情提示：本项目基于 RuoYi-Vue 修改，**重构优化**后端的代码，**美化**前端的界面。
 >
@@ -340,16 +340,17 @@
 
 ![预览图](/.image/common/oa-preview.png)
 
-### AI Agent 平台（SpringAI）
-
-* Agent 支持智能体配置、会话、记忆、知识库、Skills、MCP、工作流和用量分析。
-* AI 创作支持图片、视频、短剧、音乐、写作、思维导图、PPT、语音和识别。
+### AI Agent 平台
 
 演示地址：<https://doc.iocoder.cn/ai-preview/>
 
-![功能图](/.image/common/ai-feature.png)
+技术架构：AI Agent 可选用 Spring AI、LangChain4j 或 AgentScope，AI 工作流统一基于 LangGraph4j 构建。
 
-![功能图](/.image/common/ai-preview.gif)
+![AI Agent 平台功能图](/.image/common/ai-feature.png)
+
+| AI Agent | AI 工作流 | AI 创意坊 |
+| :---: | :---: | :---: |
+| [![Agent 能力配置](/.image/common/ai-agent.png)](/.image/common/ai-agent.png) | [![工作流画布编排](/.image/common/ai-workflow.png)](/.image/common/ai-workflow.png) | [![短剧制作画布](/.image/common/ai-drama.png)](/.image/common/ai-drama.png) |
 
 ### IoT 物联网
 
@@ -397,7 +398,9 @@
 | `yudao-module-fms`    | FMS 财务管理的 Module 模块 |
 | `yudao-module-pms`    | PMS 项目管理的 Module 模块 |
 | `yudao-module-oa`     | OA 协同办公的 Module 模块 |
-| `yudao-module-ai1-springai`     | AI Agent 的 Module 模块（SpringAI）  |
+| `yudao-module-ai-springai`     | AI Agent 的 Module 模块（SpringAI）  |
+| `yudao-module-ai-langchain4j`  | AI Agent 的 Module 模块（LangChain4j）  |
+| `yudao-module-ai-agentscope`   | AI Agent 的 Module 模块（AgentScope）  |
 | `yudao-module-iot`    | IoT 物联网的 Module 模块 |
 | `yudao-module-im`     | IM 即时通讯的 Module 模块 |
 

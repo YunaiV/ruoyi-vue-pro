@@ -22,7 +22,7 @@ public class IotUdpConfig {
     /**
      * 会话超时时间（毫秒）
      * <p>
-     * 基于 Guava Cache 的 expireAfterAccess 实现自动过期清理
+     * 基于 Guava Cache 的 expireAfterWrite 实现自动过期清理：只有设备上报会延长有效期，平台下发不会
      */
     @NotNull(message = "会话超时时间不能为空")
     @Min(value = 1000, message = "会话超时时间必须大于 1000 毫秒")

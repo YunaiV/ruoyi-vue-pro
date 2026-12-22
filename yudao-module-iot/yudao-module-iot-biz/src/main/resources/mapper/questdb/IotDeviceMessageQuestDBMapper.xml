@@ -34,12 +34,12 @@
         ) TIMESTAMP(ts) PARTITION BY MONTH WAL DEDUP UPSERT KEYS(ts, device_id, id)
     </update>
 
-    <select id="selectColumnList" resultType="java.util.Map">
+    <select id="selectColumnList" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         SELECT "column", type, designated, upsertKey
         FROM table_columns('device_message')
     </select>
 
-    <select id="selectTable" resultType="java.util.Map">
+    <select id="selectTable" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         SELECT designatedTimestamp, walEnabled, dedup
         FROM tables()
         WHERE table_name = 'device_message'
@@ -140,7 +140,7 @@
     </select>
 
     <!-- 按 epoch 整点分桶，与 TDengine 的 TIMETRUNCATE、IoTDB 的 date_bin 一致 -->
-    <select id="selectCountGroupByHour" resultType="java.util.Map">
+    <select id="selectCountGroupByHour" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         SELECT
             CAST(timestamp_floor('h', ts) AS LONG) / 1000 AS "time",
             SUM(CASE WHEN upstream THEN 1 ELSE 0 END) AS upstream_count,

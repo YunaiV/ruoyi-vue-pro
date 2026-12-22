@@ -35,15 +35,15 @@ public class HrmPerformanceAssessmentPageReqVO extends PageParam {
     @Schema(description = "员工状态", example = "1")
     private Integer employeeStatus;
 
-    @Schema(description = "考核状态", example = "1")
+    @Schema(description = "考核状态，参见 HrmPerformancePlanStatusEnum 枚举", example = "1")
     @InEnum(value = HrmPerformancePlanStatusEnum.class, message = "考核状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "阶段状态", example = "2")
+    @Schema(description = "阶段状态，参见 HrmPerformanceStageTypeEnum 枚举", example = "2")
     @InEnum(value = HrmPerformanceStageTypeEnum.class, message = "阶段状态必须是 {value}")
     private Integer stageType;
 
-    @Schema(description = "申诉状态", example = "1")
+    @Schema(description = "申诉状态，参见 HrmPerformanceAppealStatusEnum 枚举", example = "1")
     @InEnum(value = HrmPerformanceAppealStatusEnum.class, message = "申诉状态必须是 {value}")
     private Integer appealStatus;
 

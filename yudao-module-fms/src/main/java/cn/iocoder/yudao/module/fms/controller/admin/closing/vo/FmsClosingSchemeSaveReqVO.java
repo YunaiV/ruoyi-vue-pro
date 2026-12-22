@@ -33,7 +33,7 @@ public class FmsClosingSchemeSaveReqVO {
     @Size(max = 255, message = "方案名称长度不能超过 255 个字符")
     private String name;
 
-    @Schema(description = "是否期末结转", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否期末结转", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否期末结转不能为空")
     private Boolean periodEnd;
 

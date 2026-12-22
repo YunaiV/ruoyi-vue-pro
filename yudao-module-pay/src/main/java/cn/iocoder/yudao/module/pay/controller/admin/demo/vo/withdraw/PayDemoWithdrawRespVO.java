@@ -27,7 +27,7 @@ public class PayDemoWithdrawRespVO {
     @Schema(description = "提现类型，参见 PayDemoWithdrawTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "提现状态，参见 PayDemoWithdrawStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "提现状态，参见 PayDemoWithdrawStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     // ========== 转账相关字段 ==========

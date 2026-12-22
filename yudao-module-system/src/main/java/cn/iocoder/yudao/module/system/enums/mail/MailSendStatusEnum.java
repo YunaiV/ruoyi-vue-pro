@@ -24,6 +24,9 @@ public enum MailSendStatusEnum implements ArrayValuable<Integer> {
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(MailSendStatusEnum::getStatus).toArray(Integer[]::new);
 
+    /**
+     * 状态
+     */
     private final int status;
 
     @Override

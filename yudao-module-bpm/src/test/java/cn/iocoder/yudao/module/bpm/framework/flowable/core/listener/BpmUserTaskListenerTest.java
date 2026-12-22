@@ -77,9 +77,10 @@ public class BpmUserTaskListenerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testDelegateExpression_beanName() {
-        // 断言：BPMN 中的 DELEGATE_EXPRESSION，与组件扫描的默认 Bean 名称一致，不受包路径影响
+        // 调用
         String beanName = AnnotationBeanNameGenerator.INSTANCE.generateBeanName(
                 new AnnotatedGenericBeanDefinition(BpmUserTaskListener.class), new SimpleBeanDefinitionRegistry());
+        // 断言：BPMN 中的 DELEGATE_EXPRESSION，与组件扫描的默认 Bean 名称一致，不受包路径影响
         assertEquals("${" + beanName + "}", BpmUserTaskListener.DELEGATE_EXPRESSION);
     }
 

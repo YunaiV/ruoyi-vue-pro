@@ -5,7 +5,12 @@ import cn.binarywang.wx.miniapp.api.WxMaSubscribeService;
 import cn.binarywang.wx.miniapp.api.impl.WxMaServiceImpl;
 import cn.binarywang.wx.miniapp.bean.WxMaPhoneNumberInfo;
 import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
-import cn.binarywang.wx.miniapp.bean.shop.request.shipping.*;
+import cn.binarywang.wx.miniapp.bean.shop.request.shipping.ContactBean;
+import cn.binarywang.wx.miniapp.bean.shop.request.shipping.OrderKeyBean;
+import cn.binarywang.wx.miniapp.bean.shop.request.shipping.PayerBean;
+import cn.binarywang.wx.miniapp.bean.shop.request.shipping.ShippingListBean;
+import cn.binarywang.wx.miniapp.bean.shop.request.shipping.WxMaOrderShippingInfoNotifyConfirmRequest;
+import cn.binarywang.wx.miniapp.bean.shop.request.shipping.WxMaOrderShippingInfoUploadRequest;
 import cn.binarywang.wx.miniapp.bean.shop.response.WxMaOrderShippingInfoBaseResponse;
 import cn.binarywang.wx.miniapp.config.impl.WxMaRedisBetterConfigImpl;
 import cn.binarywang.wx.miniapp.constant.WxMaConstants;
@@ -124,6 +129,7 @@ public class SocialClientServiceImpl implements SocialClientService {
 
     @Resource
     private WxMpService wxMpService;
+
     @Resource
     private WxMpProperties wxMpProperties;
     @Resource
@@ -150,6 +156,7 @@ public class SocialClientServiceImpl implements SocialClientService {
 
     @Resource
     private WxMaService wxMaService;
+
     @Resource
     private WxMaProperties wxMaProperties;
     /**
@@ -502,7 +509,7 @@ public class SocialClientServiceImpl implements SocialClientService {
             } catch (WxErrorException ex) {
                 if (ex.getError().getErrorCode() == WX_ERR_CODE_PAY_ORDER_NOT_EXIST && attempt < maxAttempts) {
                     long delayMillis = UPLOAD_SHIPPING_INFO_RETRY_BACKOFF_MILLIS[attempt - 1];
-                    log.warn("[uploadWxaOrderShippingInfo][第 {} 次尝试失败，支付单不存在，{} ms 后重试：request({})]",
+                    log.warn("[uploadWxaOrderShippingInfo][第({}) 次尝试失败，支付单不存在，重试间隔({}) ms，request({})]",
                             attempt, delayMillis, request, ex);
                     ThreadUtil.sleep(delayMillis);
                     continue;
@@ -615,7 +622,8 @@ public class SocialClientServiceImpl implements SocialClientService {
      *
      * @param id 编号
      */
-    private void validateSocialClientExists(Long id) {
+    @VisibleForTesting
+    void validateSocialClientExists(Long id) {
         if (socialClientMapper.selectById(id) == null) {
             throw exception(SOCIAL_CLIENT_NOT_EXISTS);
         }
@@ -629,7 +637,8 @@ public class SocialClientServiceImpl implements SocialClientService {
      * @param userType   用户类型
      * @param socialType 社交类型
      */
-    private void validateSocialClientUnique(Long id, Integer userType, Integer socialType) {
+    @VisibleForTesting
+    void validateSocialClientUnique(Long id, Integer userType, Integer socialType) {
         SocialClientDO client = socialClientMapper.selectBySocialTypeAndUserType(
                 socialType, userType);
         if (client == null) {

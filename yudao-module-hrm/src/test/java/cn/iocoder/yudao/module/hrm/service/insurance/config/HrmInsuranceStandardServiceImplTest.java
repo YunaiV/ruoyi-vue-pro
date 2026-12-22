@@ -30,7 +30,6 @@ public class HrmInsuranceStandardServiceImplTest {
 
         // 调用
         List<HrmInsuranceStandardTypeRespVO> result = insuranceStandardService.parseTypeList(body);
-
         // 断言
         assertEquals(2, result.size());
         assertEquals("SS100172", result.get(0).getCode());
@@ -54,7 +53,6 @@ public class HrmInsuranceStandardServiceImplTest {
 
         // 调用
         List<HrmInsuranceStandardProjectRespVO> result = insuranceStandardService.parseProjectList(body);
-
         // 断言
         assertEquals(3, result.size());
         HrmInsuranceStandardProjectRespVO pension = result.get(0);
@@ -84,7 +82,6 @@ public class HrmInsuranceStandardServiceImplTest {
 
         // 调用
         List<HrmInsuranceStandardProjectRespVO> result = insuranceStandardService.parseProjectList(body);
-
         // 断言
         assertEquals(1, result.size());
         assertAmount("10000", result.get(0).getBaseAmount());

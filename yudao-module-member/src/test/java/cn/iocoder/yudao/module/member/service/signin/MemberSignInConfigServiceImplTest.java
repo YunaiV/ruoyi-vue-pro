@@ -142,8 +142,6 @@ public class MemberSignInConfigServiceImplTest extends BaseDbUnitTest {
         assertEquals(Arrays.asList(1, 3), convertList(list, MemberSignInConfigDO::getDay));
     }
 
-    // ========== 私有方法 ==========
-
     private MemberSignInConfigDO insertConfig(Integer day, Integer status) {
         MemberSignInConfigDO config = new MemberSignInConfigDO().setDay(day).setPoint(day * 10).setExperience(day)
                 .setStatus(status);

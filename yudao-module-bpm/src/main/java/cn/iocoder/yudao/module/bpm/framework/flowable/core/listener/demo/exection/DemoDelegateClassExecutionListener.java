@@ -14,7 +14,7 @@ public class DemoDelegateClassExecutionListener implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
-        log.info("[execute][execution({}) 被调用！变量有：{}]", execution.getId(),
+        log.info("[execute][execution({}) 被调用！变量({})]", execution.getId(),
                 execution.getCurrentFlowableListener().getFieldExtensions());
     }
 

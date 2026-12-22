@@ -29,7 +29,7 @@ public interface FmsLedgerQueryMapper extends BaseMapperX<FmsVoucherEntryDO> {
      * @param endTime 结束时间（不含）
      * @return 凭证分录列表
      */
-    default List<FmsLedgerEntryVO> selectEntryListBeforeTime(Long accountSetId, LocalDateTime endTime) {
+    default List<FmsLedgerEntryVO> selectEntryListByAccountSetIdAndVoucherTimeLt(Long accountSetId, LocalDateTime endTime) {
         return selectJoinList(FmsLedgerEntryVO.class,
                 new MPJLambdaWrapperX<FmsVoucherEntryDO>()
                         .selectAs(FmsVoucherEntryDO::getId, FmsLedgerEntryVO::getEntryId)

@@ -51,8 +51,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private IotDeviceMessageService deviceMessageService;
 
-    // ========== getOrCreateShadow ==========
-
     @Test
     public void testGetOrCreateShadow_cacheHit() {
         // mock 数据
@@ -87,8 +85,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowRedisDAO).set(shadow);
     }
 
-    // ========== handleDeviceShadowUpdate：get ==========
-
     @Test
     public void testHandleDeviceShadowUpdate_get() {
         // mock 数据
@@ -114,7 +110,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testHandleDeviceShadowUpdate_disabledInDb() {
-        // mock 数据：缓存为启用的旧影子，DB 已关闭
+        // mock 方法：缓存为启用的旧影子，DB 已关闭
         IotDeviceDO device = buildDevice();
         lenient().when(deviceShadowRedisDAO.get(device.getId())).thenReturn(buildShadow(device, 0L));
         when(deviceShadowMapper.selectByDeviceId(device.getId()))
@@ -128,8 +124,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowMapper, never()).updateByDeviceIdAndVersion(any(), any(), any());
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any());
     }
-
-    // ========== handleDeviceShadowUpdate：update ==========
 
     @Test
     public void testHandleDeviceShadowUpdate_update_success() {
@@ -161,7 +155,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testHandleDeviceShadowUpdate_update_staleCacheUseDbVersion() {
-        // mock 数据：缓存为 v1 的旧影子，DB 已是 v2
+        // mock 方法：缓存为 v1 的旧影子，DB 已是 v2
         IotDeviceDO device = buildDevice();
         lenient().when(deviceShadowRedisDAO.get(device.getId())).thenReturn(buildShadow(device, 1L));
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 2L));
@@ -401,11 +395,9 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(500, captureReply(device).getCode());
     }
 
-    // ========== updateDesiredState ==========
-
     @Test
     public void testUpdateDesiredState_online() {
-        // mock 数据：缓存为关闭的旧影子，DB 已启用
+        // mock 方法：缓存为关闭的旧影子，DB 已启用
         IotDeviceDO device = buildDevice();
         IotDeviceShadowDO dbShadow = buildShadow(device, 1L);
         dbShadow.getReported().put("Temperature", 20);
@@ -454,7 +446,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateDesiredState_disabledInDb() {
-        // mock 数据：缓存为启用的旧影子，DB 已关闭
+        // mock 方法：缓存为启用的旧影子，DB 已关闭
         IotDeviceDO device = buildDevice();
         lenient().when(deviceShadowRedisDAO.get(device.getId())).thenReturn(buildShadow(device, 0L));
         when(deviceService.validateDeviceExists(device.getId())).thenReturn(device);
@@ -500,8 +492,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowMapper, times(3)).updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(1L));
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any());
     }
-
-    // ========== resetShadow ==========
 
     @Test
     public void testResetShadow() {
@@ -551,8 +541,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowMapper, times(3)).updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(2L));
         verify(deviceShadowRedisDAO, never()).delete(any());
     }
-
-    // ========== updateShadowStatus ==========
 
     @Test
     public void testUpdateShadowStatus_shadowMissing() {
@@ -613,8 +601,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== deleteShadowByDeviceId ==========
-
     @Test
     public void testDeleteShadowByDeviceId_inTransaction() {
         // 准备参数
@@ -638,8 +624,6 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
             TransactionSynchronizationManager.clearSynchronization();
         }
     }
-
-    // ========== 私有方法 ==========
 
     private IotDeviceDO buildDevice() {
         return IotDeviceDO.builder().id(2L).productId(10L).productKey("testProduct").deviceName("testDevice").build();

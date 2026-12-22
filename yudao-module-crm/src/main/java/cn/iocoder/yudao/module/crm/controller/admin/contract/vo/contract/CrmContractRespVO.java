@@ -52,7 +52,7 @@ public class CrmContractRespVO {
     @Schema(description = "负责人名字", example = "芋道")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
-    @Schema(description = "负责人部门")
+    @Schema(description = "负责人部门", example = "研发部门")
     @ExcelProperty("负责人部门")
     private String ownerUserDeptName;
 
@@ -80,7 +80,7 @@ public class CrmContractRespVO {
     @ExcelProperty("产品总金额")
     private BigDecimal totalProductPrice;
 
-    @Schema(description = "整单折扣")
+    @Schema(description = "整单折扣", example = "55.00")
     @ExcelProperty("整单折扣")
     private BigDecimal discountPercent;
 

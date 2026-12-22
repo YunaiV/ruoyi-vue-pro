@@ -30,7 +30,7 @@ public class ImChannelMaterialRespVO {
     @Schema(description = "摘要", example = "全场五折，戳详情看玩法")
     private String summary;
 
-    @Schema(description = "正文；富文本 HTML")
+    @Schema(description = "正文；富文本 HTML", example = "<p>欢迎关注本频道</p>")
     private String content;
 
     @Schema(description = "跳转链接", example = "https://example.com/activity/123")

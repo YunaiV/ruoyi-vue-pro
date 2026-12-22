@@ -17,7 +17,8 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmReturnVendorStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.md.vendor.MesMdVendorService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -152,7 +153,7 @@ public class MesWmReturnVendorServiceImpl implements MesWmReturnVendorService {
      * 按退货明细创建出库事务（数量取负），扣减库存并记录流水
      */
     private void createTransactionList(MesWmReturnVendorDO returnVendor, List<MesWmReturnVendorDetailDO> details) {
-        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
+        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqBO()
                 .setType(MesWmTransactionTypeEnum.OUT.getType()).setItemId(detail.getItemId())
                 .setQuantity(detail.getQuantity().negate()) // 出库数量为负数
                 .setBatchId(detail.getBatchId()).setBatchCode(detail.getBatchCode())
@@ -214,7 +215,8 @@ public class MesWmReturnVendorServiceImpl implements MesWmReturnVendorService {
     /**
      * 校验退货单创建/修改的公共数据
      */
-    private void validateReturnVendorSaveData(MesWmReturnVendorSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateReturnVendorSaveData(MesWmReturnVendorSaveReqVO reqVO) {
         // 校验存在 + 草稿状态（仅修改时）
         if (reqVO.getId() != null) {
             validateReturnVendorExistsAndPrepare(reqVO.getId());
@@ -228,7 +230,8 @@ public class MesWmReturnVendorServiceImpl implements MesWmReturnVendorService {
     /**
      * 校验退货单编号唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmReturnVendorDO existing = returnVendorMapper.selectByCode(code);
         if (existing == null) {
             return;

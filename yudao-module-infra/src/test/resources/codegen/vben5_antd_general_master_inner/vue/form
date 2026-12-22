@@ -115,6 +115,11 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
         studentContactFormRef.value!.load(data.id),
         studentTeacherFormRef.value!.load(data.id),
       ]);
+      if (!detail) {
+        message.warning('记录不存在或已删除');
+        await modalApi.close();
+        return;
+      }
       formData.value = detail;
     } catch (error) {
       await modalApi.close();

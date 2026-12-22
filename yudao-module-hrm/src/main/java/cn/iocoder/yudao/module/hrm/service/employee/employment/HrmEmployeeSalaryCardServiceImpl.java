@@ -41,6 +41,7 @@ public class HrmEmployeeSalaryCardServiceImpl implements HrmEmployeeSalaryCardSe
 
     @Resource
     private HrmEmployeeSalaryCardMapper salaryCardMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
 

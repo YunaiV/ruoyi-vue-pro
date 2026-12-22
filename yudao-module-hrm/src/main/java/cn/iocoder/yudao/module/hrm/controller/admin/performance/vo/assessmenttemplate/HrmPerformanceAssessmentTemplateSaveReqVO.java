@@ -43,12 +43,12 @@ public class HrmPerformanceAssessmentTemplateSaveReqVO {
     @Size(max = 200, message = "模板说明不能超过 200 个字符")
     private String illustrate;
 
-    @Schema(description = "计分方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "计分方式，参见 HrmPerformanceScoreCalculationEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "计分方式不能为空")
     @InEnum(value = HrmPerformanceScoreCalculationEnum.class, message = "计分方式必须是 {value}")
     private Integer scoreCalculation;
 
-    @Schema(description = "分数上限类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分数上限类型，参见 HrmPerformanceUpperLimitTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "分数上限类型不能为空")
     @InEnum(value = HrmPerformanceUpperLimitTypeEnum.class, message = "分数上限类型必须是 {value}")
     private Integer upperLimitType;

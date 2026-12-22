@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.mes.controller.admin.cal.plan.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.cal.MesCalPlanStatusEnum;
+import cn.iocoder.yudao.module.mes.enums.cal.MesCalShiftTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -20,9 +23,11 @@ public class MesCalPlanPageReqVO extends PageParam {
     private String name;
 
     @Schema(description = "轮班方式，参见 MesCalShiftTypeEnum 枚举", example = "1")
+    @InEnum(MesCalShiftTypeEnum.class)
     private Integer shiftType;
 
     @Schema(description = "状态，参见 MesCalPlanStatusEnum 枚举", example = "0")
+    @InEnum(MesCalPlanStatusEnum.class)
     private Integer status;
 
     @Schema(description = "班组类型", example = "1")

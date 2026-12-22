@@ -47,7 +47,6 @@ public class HrmEmployeeQuitInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = quitInfoService.saveEmployeeQuitInfo(reqVO);
-
         // 断言
         assertNotNull(id);
         assertPojoEquals(reqVO, quitInfoMapper.selectById(id));
@@ -67,7 +66,6 @@ public class HrmEmployeeQuitInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = quitInfoService.saveEmployeeQuitInfo(reqVO);
-
         // 断言
         assertEquals(dbQuitInfo.getId(), id);
         assertPojoEquals(reqVO, quitInfoMapper.selectById(id));
@@ -109,7 +107,6 @@ public class HrmEmployeeQuitInfoServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         HrmEmployeeQuitInfoDO result = quitInfoService.validateQuitInfoByEmployeeId(employeeId);
-
         // 断言
         assertEquals(latestQuitInfo.getId(), result.getId());
     }
@@ -143,7 +140,6 @@ public class HrmEmployeeQuitInfoServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<HrmEmployeeQuitInfoDO> result = quitInfoService.getQuitInfoListByEmployeeIds(
                 Arrays.asList(quitInfo.getEmployeeId(), randomLongId()));
-
         // 断言
         assertEquals(1, result.size());
         assertEquals(quitInfo.getId(), result.get(0).getId());

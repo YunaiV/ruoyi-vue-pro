@@ -140,8 +140,6 @@ public abstract class CodegenEngineAbstractTest extends BaseMockitoUnitTest {
         return content.substring(0, end);
     }
 
-    // ==================== normalizeLineEndings 单测 ====================
-
     @Test
     void testNormalizeLineEndings_nullAndEmpty() {
         assertNull(normalizeLineEndings(null));
@@ -192,8 +190,6 @@ public abstract class CodegenEngineAbstractTest extends BaseMockitoUnitTest {
         String onlyNewlines = StrUtil.repeat("\r\n", 500_000);
         assertEquals("", assertTimeoutPreemptively(Duration.ofSeconds(5), () -> normalizeLineEndings(onlyNewlines)));
     }
-
-    // ==================== 调试专用 ====================
 
     /**
      * 【调试使用】将生成的代码，写入到文件

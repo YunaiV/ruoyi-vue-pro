@@ -26,7 +26,7 @@ public class RewardActivityRespVO {
     @Schema(description = "备注", example = "biubiubiu")
     private String remark;
 
-    @Schema(description = "条件类型，参见 PromotionConditionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "条件类型，参见 PromotionConditionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer conditionType;
 
     @Schema(description = "商品范围，参见 PromotionProductScopeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

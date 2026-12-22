@@ -43,7 +43,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = salaryChangeRecordService.createSalaryChangeRecord(changeRecord);
-
         // 断言
         assertEquals(changeRecord.getId(), id);
         assertEquals(changeRecord.getRemark(), salaryChangeRecordMapper.selectById(id).getRemark());
@@ -60,7 +59,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryChangeRecordService.updateSalaryChangeRecord(changeRecord);
-
         // 断言
         assertEquals("调整后备注", salaryChangeRecordMapper.selectById(changeRecord.getId()).getRemark());
     }
@@ -80,7 +78,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
         boolean repeatedUpdated = salaryChangeRecordService.updateSalaryChangeRecordStatus(
                 changeRecord.getId(), HrmSalaryChangeRecordStatusEnum.PENDING.getStatus(),
                 HrmSalaryChangeRecordStatusEnum.EFFECTIVE.getStatus());
-
         // 断言
         assertTrue(firstUpdated);
         assertFalse(repeatedUpdated);
@@ -127,7 +124,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         HrmSalaryChangeRecordDO result = salaryChangeRecordService.getSalarySetRecordByEmployeeId(employeeId);
-
         // 断言
         assertEquals(latestRecord.getId(), result.getId());
     }
@@ -144,7 +140,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         long count = salaryChangeRecordService.getDueSalaryChangeCount(LocalDate.now());
-
         // 断言
         assertEquals(1, count);
     }
@@ -161,7 +156,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         HrmSalaryChangeRecordDO result =
                 salaryChangeRecordService.getDueSalaryChangeRecordList(LocalDate.now()).get(0);
-
         // 断言
         assertEquals(dueRecord.getId(),
                 result.getId());
@@ -176,7 +170,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryChangeRecordService.cancelSalaryChangeRecord(changeRecord.getId());
-
         // 断言
         assertEquals(HrmSalaryChangeRecordStatusEnum.CANCELLED.getStatus(),
                 salaryChangeRecordMapper.selectById(changeRecord.getId()).getStatus());
@@ -191,7 +184,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryChangeRecordService.deleteSalaryChangeRecord(changeRecord.getId());
-
         // 断言
         assertNull(salaryChangeRecordMapper.selectById(changeRecord.getId()));
     }
@@ -219,8 +211,6 @@ public class HrmSalaryChangeRecordServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> salaryChangeRecordService.cancelSalaryChangeRecord(changeRecord.getId()),
                 SALARY_CHANGE_RECORD_STATUS_INVALID);
     }
-
-    // ========== 随机对象 ==========
 
     private static HrmSalaryChangeRecordDO createSalaryChangeRecord(
             Long employeeId, Integer status, LocalDate effectDate) {

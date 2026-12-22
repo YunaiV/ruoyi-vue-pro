@@ -24,6 +24,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class HrmEmployeePersonalNoteDO extends BaseDO {
 
+    /**
+     * 编号
+     */
     @TableId
     private Long id;
 

@@ -26,7 +26,11 @@ import org.springframework.context.SmartLifecycle;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * IoT 协议管理器：负责根据配置创建和管理协议实例
@@ -88,7 +92,7 @@ public class IotProtocolManager implements SmartLifecycle {
         try {
             for (IotGatewayProperties.ProtocolProperties config : protocolConfigs) {
                 if (BooleanUtil.isFalse(config.getEnabled())) {
-                    log.info("[start][协议实例 {} 未启用，跳过]", config.getId());
+                    log.info("[start][协议实例({}) 未启用，跳过]", config.getId());
                     continue;
                 }
                 IotProtocol protocol = createProtocol(config);
@@ -106,12 +110,12 @@ public class IotProtocolManager implements SmartLifecycle {
             aliveExecutor.scheduleWithFixedDelay(this::writeAlive, 0, ALIVE_INTERVAL_SECONDS, TimeUnit.SECONDS);
         } catch (Throwable e) {
             // 包括 Error：任何可传播的启动失败都要回滚，原样抛出
-            log.error("[start][协议管理器启动失败，回滚已启动的 {} 个协议实例]", protocols.size(), e);
+            log.error("[start][协议管理器启动失败，回滚已启动的协议实例数量({})]", protocols.size(), e);
             rollbackStart(e);
             throw e;
         }
         running = true;
-        log.info("[start][协议管理器启动完成，共启动 {} 个协议实例]", protocols.size());
+        log.info("[start][协议管理器启动完成，共启动协议实例数量({})]", protocols.size());
     }
 
     @Override
@@ -126,7 +130,7 @@ public class IotProtocolManager implements SmartLifecycle {
             try {
                 protocol.stop();
             } catch (Exception e) {
-                log.error("[stop][协议实例 {} 停止失败]", protocol.getId(), e);
+                log.error("[stop][协议实例({}) 停止失败]", protocol.getId(), e);
             }
         }
         protocols.clear();
@@ -151,7 +155,7 @@ public class IotProtocolManager implements SmartLifecycle {
                 try {
                     protocol.stop();
                 } catch (Throwable e) {
-                    log.error("[rollbackStart][协议实例 {} 回滚停止失败]", protocol.getId(), e);
+                    log.error("[rollbackStart][协议实例({}) 回滚停止失败]", protocol.getId(), e);
                     // 重复抛出的是同一个异常对象时，不能自抑制（否则 addSuppressed 抛出 IllegalArgumentException，覆盖原异常）
                     if (e != cause) {
                         cause.addSuppressed(e);
@@ -232,7 +236,7 @@ public class IotProtocolManager implements SmartLifecycle {
     IotProtocol createProtocol(IotGatewayProperties.ProtocolProperties config) {
         IotProtocolTypeEnum protocolType = IotProtocolTypeEnum.of(config.getProtocol());
         if (protocolType == null) {
-            log.error("[createProtocol][协议实例 {} 的协议类型 {} 不存在]", config.getId(), config.getProtocol());
+            log.error("[createProtocol][协议实例({}) 的协议类型({}) 不存在]", config.getId(), config.getProtocol());
             return null;
         }
         switch (protocolType) {

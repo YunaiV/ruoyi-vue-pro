@@ -82,7 +82,7 @@ public class HrmSalaryGroupController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得薪资组")
+    @Operation(summary = "查询薪资组")
     @Parameter(name = "id", description = "薪资组编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:salary:group:query')")
     public CommonResult<HrmSalaryGroupRespVO> getSalaryGroup(@RequestParam("id") Long id) {
@@ -101,13 +101,13 @@ public class HrmSalaryGroupController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得薪资组精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:salary:group:query')")
-    public CommonResult<List<HrmSalaryGroupRespVO>> getSalaryGroupSimpleList() {
+    public CommonResult<List<HrmSalaryGroupRespVO>> getSimpleSalaryGroupList() {
         return success(convertList(salaryGroupService.getSalaryGroupList(),
                 salaryGroup -> new HrmSalaryGroupRespVO().setId(salaryGroup.getId())
                         .setName(salaryGroup.getName()).setTaxRuleId(salaryGroup.getTaxRuleId())));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmSalaryGroupRespVO buildSalaryGroupRespVO(HrmSalaryGroupDO group) {
         if (group == null) {

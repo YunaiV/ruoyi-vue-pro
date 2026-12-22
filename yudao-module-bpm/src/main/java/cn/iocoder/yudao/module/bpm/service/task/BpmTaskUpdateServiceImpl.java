@@ -5,7 +5,12 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.map.MapUtil;
-import cn.hutool.core.util.*;
+import cn.hutool.core.util.BooleanUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.URLUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -14,11 +19,32 @@ import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.datapermission.core.annotation.DataPermission;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
-import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.*;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskApproveReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskCopyReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskDelegateReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRejectReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskResubmitReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskReturnReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskSignCreateReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskSignDeleteReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskTransferReqVO;
 import cn.iocoder.yudao.module.bpm.convert.task.BpmTaskConvert;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
-import cn.iocoder.yudao.module.bpm.enums.definition.*;
-import cn.iocoder.yudao.module.bpm.enums.task.*;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmAutoApproveTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmFieldPermissionEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmModelFormTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmModelTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmReturnApproveModeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskApproveTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskAssignEmptyHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskAssignStartUserHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskRejectHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.definition.BpmUserTaskTimeoutHandlerTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.task.BpmAttachmentTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.task.BpmCommentTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.task.BpmReasonEnum;
+import cn.iocoder.yudao.module.bpm.enums.task.BpmTaskSignTypeEnum;
+import cn.iocoder.yudao.module.bpm.enums.task.BpmTaskStatusEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmTaskCandidateStrategyEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnVariableConstants;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.util.BpmHttpRequestUtils;
@@ -38,8 +64,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import javax.annotation.Resource;
 import javax.validation.Valid;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
-import org.flowable.bpmn.model.*;
+import org.flowable.bpmn.model.Activity;
+import org.flowable.bpmn.model.BpmnModel;
+import org.flowable.bpmn.model.EndEvent;
+import org.flowable.bpmn.model.FlowElement;
+import org.flowable.bpmn.model.SequenceFlow;
+import org.flowable.bpmn.model.UserTask;
 import org.flowable.common.engine.impl.identity.Authentication;
 import org.flowable.engine.HistoryService;
 import org.flowable.engine.ManagementService;
@@ -62,7 +94,19 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.Stack;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -92,7 +136,6 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
     private RuntimeService runtimeService;
     @Resource
     private ManagementService managementService;
-
     @Resource
     private BpmTaskQueryService taskQueryService;
     @Resource
@@ -264,7 +307,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param processInstance   流程实例
      */
     @SuppressWarnings("unchecked")
-    private Map<String, Object> validateAndSetNextAssignees(String taskDefinitionKey, Map<String, Object> variables, BpmnModel bpmnModel,
+    @VisibleForTesting
+    Map<String, Object> validateAndSetNextAssignees(String taskDefinitionKey, Map<String, Object> variables, BpmnModel bpmnModel,
                                                             Map<String, List<Long>> nextAssignees, ProcessInstance processInstance) {
         // simple 设计器第一个节点默认为发起人节点，不校验是否存在审批人
         if (Objects.equals(taskDefinitionKey, START_USER_NODE_ID)) {
@@ -815,7 +859,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param fieldsPermission      退回目标节点的表单字段权限
      * @param processVariables      修改前的流程变量
      */
-    private void validateRevisionVariables(Map<String, Object> variables, BpmProcessDefinitionInfoDO processDefinitionInfo,
+    @VisibleForTesting
+    void validateRevisionVariables(Map<String, Object> variables, BpmProcessDefinitionInfoDO processDefinitionInfo,
                                            BpmnModel bpmnModel, Map<String, String> fieldsPermission,
                                            Map<String, Object> processVariables) {
         if (CollUtil.isEmpty(variables)) {
@@ -864,7 +909,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param oldValue         修改前的值
      * @param fieldsPermission 表单字段权限
      */
-    private static void validateRevisionSubFormValue(String field, JsonNode fieldRule, Object value, Object oldValue,
+    @VisibleForTesting
+    static void validateRevisionSubFormValue(String field, JsonNode fieldRule, Object value, Object oldValue,
                                                      Map<String, String> fieldsPermission) {
         List<JsonNode> subFieldRules = FlowableUtils.getSubFormFieldRules(fieldRule);
         if (subFieldRules == null) {
@@ -968,7 +1014,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param targetKey 目标任务节点 key
      * @return 目标任务节点元素
      */
-    private FlowElement validateTargetTaskCanReturn(BpmnModel bpmnModel, String sourceKey, String targetKey) {
+    @VisibleForTesting
+    FlowElement validateTargetTaskCanReturn(BpmnModel bpmnModel, String sourceKey, String targetKey) {
         // 1.1 获取当前任务节点元素
         FlowElement source = BpmnModelUtils.getFlowElementById(bpmnModel, sourceKey);
         // 1.2 获取跳转的节点元素
@@ -1237,7 +1284,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param reqVO  请求参数，包含任务 ID 和加签类型
      * @return 当前任务
      */
-    private TaskEntityImpl validateTaskCanCreateSign(Long userId, BpmTaskSignCreateReqVO reqVO) {
+    @VisibleForTesting
+    TaskEntityImpl validateTaskCanCreateSign(Long userId, BpmTaskSignCreateReqVO reqVO) {
         if (BpmTaskSignTypeEnum.of(reqVO.getType()) == null) {
             throw exception(TASK_SIGN_CREATE_TYPE_NOT_EXISTS, reqVO.getType());
         }
@@ -1411,7 +1459,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param id     任务编号
      * @return 任务信息
      */
-    private Task validateTaskCanSignDelete(Long userId, String id) {
+    @VisibleForTesting
+    Task validateTaskCanSignDelete(Long userId, String id) {
         Task task = taskQueryService.validateTaskExists(id);
         if (task.getParentTaskId() == null) {
             throw exception(TASK_SIGN_DELETE_NO_PARENT);
@@ -1463,7 +1512,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param task       任务，需要包含任务变量
      * @param revisionId 前端传递的批次编号
      */
-    private static void validateRevisionId(TaskInfo task, String revisionId) {
+    @VisibleForTesting
+    static void validateRevisionId(TaskInfo task, String revisionId) {
         Object currentRevisionId = task.getTaskLocalVariables().get(BpmnVariableConstants.TASK_VARIABLE_REVISION_ID);
         if (currentRevisionId != null && ObjectUtil.notEqual(currentRevisionId, revisionId)) {
             throw exception(TASK_REVISION_EXPIRED);
@@ -1738,14 +1788,14 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                             Integer assignStartUserHandlerType = BpmnModelUtils.parseAssignStartUserHandlerType(userTaskElement);
 
                             // 情况一：自动跳过
-                            if (ObjectUtils.equalsAny(assignStartUserHandlerType,
+                            if (ObjUtil.equals(assignStartUserHandlerType,
                                     BpmUserTaskAssignStartUserHandlerTypeEnum.SKIP.getType())) {
                                 getSelf().approveTaskInternal(Long.valueOf(task.getAssignee()), new BpmTaskApproveReqVO().setId(task.getId())
                                         .setReason(BpmReasonEnum.ASSIGN_START_USER_APPROVE_WHEN_SKIP.getReason()));
                                 return;
                             }
                             // 情况二：转交给部门负责人审批
-                            if (ObjectUtils.equalsAny(assignStartUserHandlerType,
+                            if (ObjUtil.equals(assignStartUserHandlerType,
                                     BpmUserTaskAssignStartUserHandlerTypeEnum.TRANSFER_DEPT_LEADER.getType())) {
                                 AdminUserRespDTO startUser = adminUserApi.getUser(Long.valueOf(processInstance.getStartUserId()));
                                 Assert.notNull(startUser, "提交人({})信息为空", processInstance.getStartUserId());
@@ -1934,7 +1984,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                 .processInstanceId(processInstanceId)
                 .activityId(taskDefineKey).list();
         activityInstances.forEach(activityInstance -> FlowableUtils.execute(activityInstance.getTenantId(),
-                () -> moveTaskToEnd(activityInstance.getCalledProcessInstanceId(), BpmReasonEnum.TIMEOUT_APPROVE.getReason())));
+                () -> getSelf().moveTaskToEnd(activityInstance.getCalledProcessInstanceId(), BpmReasonEnum.TIMEOUT_APPROVE.getReason())));
     }
 
     @Override

@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.member.controller.app.signin;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.app.signin.vo.config.AppMemberSignInConfigRespVO;
-import cn.iocoder.yudao.module.member.convert.signin.MemberSignInConfigConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.signin.MemberSignInConfigDO;
 import cn.iocoder.yudao.module.member.service.signin.MemberSignInConfigService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,7 +33,7 @@ public class AppMemberSignInConfigController {
     @PermitAll
     public CommonResult<List<AppMemberSignInConfigRespVO>> getSignInConfigList() {
         List<MemberSignInConfigDO> list = signInConfigService.getSignInConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(MemberSignInConfigConvert.INSTANCE.convertList02(list));
+        return success(BeanUtils.toBean(list, AppMemberSignInConfigRespVO.class));
     }
 
 }

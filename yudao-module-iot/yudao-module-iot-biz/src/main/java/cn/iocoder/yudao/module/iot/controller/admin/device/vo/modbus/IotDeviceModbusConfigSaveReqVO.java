@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.iot.controller.admin.device.vo.modbus;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.iot.core.enums.modbus.IotModbusFrameFormatEnum;
 import cn.iocoder.yudao.module.iot.core.enums.modbus.IotModbusModeEnum;
@@ -42,6 +43,7 @@ public class IotDeviceModbusConfigSaveReqVO {
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
 }

@@ -42,12 +42,12 @@ public class CrmClueRespVO {
     @ExcelProperty("下次联系时间")
     private LocalDateTime contactNextTime;
 
-    @Schema(description = "负责人编号")
+    @Schema(description = "负责人编号", example = "2048")
     private Long ownerUserId;
     @Schema(description = "负责人名字", example = "芋道")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
-    @Schema(description = "负责人部门")
+    @Schema(description = "负责人部门", example = "研发部门")
     @ExcelProperty("负责人部门")
     private String ownerUserDeptName;
 

@@ -22,12 +22,12 @@ public class OaNoteSaveReqVO {
     @Schema(description = "目录编号", example = "1024")
     private Long categoryId;
 
-    @Schema(description = "笔记类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "笔记类型，参见 OaNoteTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "笔记类型不能为空")
     @InEnum(value = OaNoteTypeEnum.class, message = "笔记类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "优先级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "优先级，参见 OaPriorityEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "优先级不能为空")
     @InEnum(value = OaPriorityEnum.class, message = "优先级必须是 {value}")
     @Max(value = 2, message = "笔记优先级只能为一般或重要")

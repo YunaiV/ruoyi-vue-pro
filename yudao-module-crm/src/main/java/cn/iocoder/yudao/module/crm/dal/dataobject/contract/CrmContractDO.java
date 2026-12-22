@@ -8,7 +8,10 @@ import cn.iocoder.yudao.module.crm.enums.common.CrmAuditStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -60,7 +63,7 @@ public class CrmContractDO extends BaseDO {
     /**
      * 负责人的用户编号
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long ownerUserId;
 
@@ -110,7 +113,7 @@ public class CrmContractDO extends BaseDO {
     /**
      * 公司签约人，非必须
      *
-     * 关联 AdminUserDO 的 id 字段
+     * 关联 {@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
      */
     private Long signUserId;
     /**

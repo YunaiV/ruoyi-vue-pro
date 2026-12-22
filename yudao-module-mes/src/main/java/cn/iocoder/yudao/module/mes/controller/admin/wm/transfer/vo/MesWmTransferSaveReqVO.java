@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.transfer.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransferTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -26,6 +28,7 @@ public class MesWmTransferSaveReqVO {
 
     @Schema(description = "转移单类型，参见 MesWmTransferTypeEnum 枚举", requiredMode = REQUIRED, example = "1")
     @NotNull(message = "转移单类型不能为空")
+    @InEnum(MesWmTransferTypeEnum.class)
     private Integer type;
 
     @Schema(description = "是否配送", requiredMode = REQUIRED, example = "true")

@@ -20,13 +20,13 @@ public class MesWmTransferLineRespVO {
 
     @Schema(description = "物料编号", example = "1")
     private Long itemId;
-    @Schema(description = "物料编码")
+    @Schema(description = "物料编码", example = "M001")
     private String itemCode;
-    @Schema(description = "物料名称")
+    @Schema(description = "物料名称", example = "钢板")
     private String itemName;
-    @Schema(description = "规格型号")
+    @Schema(description = "规格型号", example = "10mm*100mm")
     private String specification;
-    @Schema(description = "单位名称")
+    @Schema(description = "单位名称", example = "个")
     private String unitMeasureName;
 
     @Schema(description = "转移数量", example = "100")
@@ -34,22 +34,22 @@ public class MesWmTransferLineRespVO {
 
     @Schema(description = "批次编号", example = "1")
     private Long batchId;
-    @Schema(description = "批次号")
+    @Schema(description = "批次号", example = "B20260101")
     private String batchCode;
 
     @Schema(description = "移出仓库编号", example = "1")
     private Long fromWarehouseId;
-    @Schema(description = "移出仓库名称")
+    @Schema(description = "移出仓库名称", example = "原料仓")
     private String fromWarehouseName;
 
     @Schema(description = "移出库区编号", example = "1")
     private Long fromLocationId;
-    @Schema(description = "移出库区名称")
+    @Schema(description = "移出库区名称", example = "A区")
     private String fromLocationName;
 
     @Schema(description = "移出库位编号", example = "1")
     private Long fromAreaId;
-    @Schema(description = "移出库位名称")
+    @Schema(description = "移出库位名称", example = "1排1架")
     private String fromAreaName;
 
     @Schema(description = "备注", example = "备注信息")

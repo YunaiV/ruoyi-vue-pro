@@ -15,7 +15,7 @@ public class HrmSalaryEmployeeMonthRecordPageReqVO extends PageParam {
     @NotNull(message = "员工编号不能为空")
     private Long employeeId;
 
-    @Schema(description = "月度工资表状态", example = "10")
+    @Schema(description = "月度工资表状态，参见 HrmSalaryMonthRecordStatusEnum 枚举", example = "10")
     @InEnum(value = HrmSalaryMonthRecordStatusEnum.class, message = "月度工资表状态必须是 {value}")
     private Integer monthRecordStatus;
 

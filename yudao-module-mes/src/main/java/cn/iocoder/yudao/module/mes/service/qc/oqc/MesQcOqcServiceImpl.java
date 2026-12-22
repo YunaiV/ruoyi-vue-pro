@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productsales.MesWmProductSa
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productsales.MesWmProductSalesLineDO;
 import cn.iocoder.yudao.module.mes.util.MesQcDefectUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,16 +60,12 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     @Lazy // 延迟加载，避免循环依赖
     private MesQcDefectRecordService defectRecordService;
     @Resource
-    @Lazy
     private MesMdClientService clientService;
     @Resource
-    @Lazy
     private MesMdItemService itemService;
     @Resource
-    @Lazy
     private MesWmProductSalesLineService productSalesLineService;
     @Resource
-    @Lazy
     private MesWmProductSalesService productSalesService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -120,7 +117,8 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     /**
      * 校验出货检验单的保存数据：编码唯一，客户、物料、检测人员存在
      */
-    private void validateOqcSaveData(MesQcOqcSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateOqcSaveData(MesQcOqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateOqcCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验客户、物料、检测人员存在
@@ -203,7 +201,8 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     /**
      * 校验出货检验单存在且为草稿状态
      */
-    private MesQcOqcDO validateOqcStatusPrepare(Long id) {
+    @VisibleForTesting
+    MesQcOqcDO validateOqcStatusPrepare(Long id) {
         MesQcOqcDO oqc = validateOqcExists(id);
         if (ObjUtil.notEqual(oqc.getStatus(), MesQcStatusEnum.DRAFT.getStatus())) {
             throw exception(QC_OQC_NOT_PREPARE);
@@ -214,7 +213,8 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     /**
      * 校验出货检验单（OQC）编码唯一
      */
-    private void validateOqcCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateOqcCodeUnique(Long id, String code) {
         MesQcOqcDO oqc = oqcMapper.selectByCode(code);
         if (oqc == null) {
             return;
@@ -231,7 +231,8 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
      * @param sourceLineId  来源单据行 ID
      * @return 来源单据编号
      */
-    private String validateAndGetSourceDocCode(Integer sourceDocType, Long sourceLineId) {
+    @VisibleForTesting
+    String validateAndGetSourceDocCode(Integer sourceDocType, Long sourceLineId) {
         if (sourceDocType == null || sourceLineId == null) {
             return null;
         }

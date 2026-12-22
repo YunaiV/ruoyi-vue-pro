@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.miscreceipt.MesWmMiscReceip
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.miscreceipt.MesWmMiscReceiptLineMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +34,6 @@ public class MesWmMiscReceiptLineServiceImpl implements MesWmMiscReceiptLineServ
     @Lazy // 延迟加载，避免循环依赖
     private MesWmMiscReceiptService miscReceiptService;
     @Resource
-    @Lazy
     private MesWmMiscReceiptDetailService miscReceiptDetailService;
     @Resource
     private MesMdItemService itemService;
@@ -121,7 +121,8 @@ public class MesWmMiscReceiptLineServiceImpl implements MesWmMiscReceiptLineServ
     /**
      * 校验行保存数据（物料存在、仓库层级关系）
      */
-    private void validateLineSaveData(MesWmMiscReceiptLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateLineSaveData(MesWmMiscReceiptLineSaveReqVO reqVO) {
         // 校验父单据存在且为可编辑状态
         miscReceiptService.validateMiscReceiptEditable(reqVO.getReceiptId());
         // 校验物料存在

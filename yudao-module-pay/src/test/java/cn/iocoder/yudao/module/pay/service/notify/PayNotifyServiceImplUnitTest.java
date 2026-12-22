@@ -116,8 +116,6 @@ public class PayNotifyServiceImplUnitTest extends BaseMockitoUnitTest {
         assertNull(updateTask.getNextNotifyTime());
     }
 
-    // ========== 辅助方法 ==========
-
     /**
      * 构建通知任务
      *

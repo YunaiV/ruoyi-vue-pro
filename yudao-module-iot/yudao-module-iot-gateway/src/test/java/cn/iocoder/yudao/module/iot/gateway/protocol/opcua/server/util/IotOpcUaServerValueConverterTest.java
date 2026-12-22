@@ -63,6 +63,7 @@ public class IotOpcUaServerValueConverterTest {
 
     @Test
     public void testToVariant_overflowAndUnderflow() {
+        // 调用，并断言
         // float：溢出为 Infinity、非零值下溢为 0
         assertNull(IotOpcUaServerValueConverter.toVariant(1e39D, "float"));
         assertNull(IotOpcUaServerValueConverter.toVariant(-1e39D, "float"));
@@ -95,7 +96,7 @@ public class IotOpcUaServerValueConverterTest {
 
     @Test
     public void testToVariant_intScaleAndRange() {
-        // 断言：普通数值语义不变（整数值的小数、科学计数法、int 边界）
+        // 调用，并断言：普通数值语义不变（整数值的小数、科学计数法、int 边界）
         assertEquals(12, value(new BigDecimal("12.000"), "int"));
         assertEquals(100, value("1e2", "int"));
         assertEquals(1_000_000_000, value(new BigDecimal("1E+9"), "int"));

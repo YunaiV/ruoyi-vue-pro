@@ -23,10 +23,10 @@ public class HrmPerformanceResultTemplateRespVO {
     @Schema(description = "结果等级列表")
     private List<Level> levels;
 
-    @Schema(description = "创建人")
+    @Schema(description = "创建人", example = "1")
     private String creator;
 
-    @Schema(description = "创建人名称")
+    @Schema(description = "创建人名称", example = "管理员")
     private String creatorName;
 
     @Schema(description = "创建时间")

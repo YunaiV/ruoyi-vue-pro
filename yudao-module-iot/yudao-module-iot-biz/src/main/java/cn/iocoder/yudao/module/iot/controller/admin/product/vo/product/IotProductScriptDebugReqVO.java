@@ -23,7 +23,7 @@ public class IotProductScriptDebugReqVO {
     @NotNull(message = "产品编号不能为空")
     private Long id;
 
-    @Schema(description = "数据解析脚本（JS ES5）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "数据解析脚本（JS ES5）", requiredMode = Schema.RequiredMode.REQUIRED, example = "function decode(ctx) { return {method: 'thing.property.post', params: {sum: ctx.bytes[0] + ctx.bytes[1] + ctx.bytes[2], hex: ctx.hex}}; }")
     @NotEmpty(message = "脚本内容不能为空")
     private String scriptContent;
 

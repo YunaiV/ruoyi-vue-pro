@@ -24,8 +24,8 @@ public interface WmsInventoryHistoryService {
     /**
      * 新增库存流水列表
      *
-     * @param list 库存流水列表
+     * @param inventoryHistories 库存流水列表
      */
-    void createInventoryHistoryList(List<WmsInventoryHistoryDO> list);
+    void createInventoryHistoryList(List<WmsInventoryHistoryDO> inventoryHistories);
 
 }

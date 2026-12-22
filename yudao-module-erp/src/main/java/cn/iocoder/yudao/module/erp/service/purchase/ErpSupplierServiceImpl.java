@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupp
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -19,6 +20,7 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -68,7 +70,8 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
      *
      * @param id 编号
      */
-    private void validateSupplierExists(Long id) {
+    @VisibleForTesting
+    void validateSupplierExists(Long id) {
         if (supplierMapper.selectById(id) == null) {
             throw exception(SUPPLIER_NOT_EXISTS);
         }
@@ -93,6 +96,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
 
     @Override
     public List<ErpSupplierDO> getSupplierList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
         return supplierMapper.selectByIds(ids);
     }
 
@@ -108,9 +114,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> importList, boolean updateSupport) {
+    public ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> importSuppliers, boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importList)) {
+        if (CollUtil.isEmpty(importSuppliers)) {
             throw exception(ERP_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -118,8 +124,8 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).build();
-        for (int i = 0; i < importList.size(); i++) {
-            ErpSupplierImportExcelVO item = importList.get(i);
+        for (int i = 0; i < importSuppliers.size(); i++) {
+            ErpSupplierImportExcelVO item = importSuppliers.get(i);
             String name = StrUtil.trimToEmpty(item.getName());
             String key = StrUtil.isNotBlank(name) ? name : "第" + (i + 1) + "行";
             try {

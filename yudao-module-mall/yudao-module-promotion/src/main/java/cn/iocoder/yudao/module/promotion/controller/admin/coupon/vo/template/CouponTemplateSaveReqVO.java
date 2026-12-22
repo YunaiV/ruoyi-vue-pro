@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionDiscountTypeEnum;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
+import cn.iocoder.yudao.module.promotion.enums.coupon.CouponTakeTypeEnum;
 import cn.iocoder.yudao.module.promotion.enums.coupon.CouponTemplateValidityTypeEnum;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -46,6 +47,7 @@ public class CouponTemplateSaveReqVO {
 
     @Schema(description = "领取方式，参见 CouponTakeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "领取方式不能为空")
+    @InEnum(CouponTakeTypeEnum.class)
     private Integer takeType;
 
     @Schema(description = "是否设置满多少金额可用，单位：分；0 - 不限制", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
@@ -75,11 +77,11 @@ public class CouponTemplateSaveReqVO {
     @JsonFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND, timezone = TIME_ZONE_DEFAULT)
     private LocalDateTime validEndTime;
 
-    @Schema(description = "领取日期 - 开始天数")
+    @Schema(description = "领取日期 - 开始天数", example = "0")
     @Min(value = 0L, message = "开始天数必须大于 0")
     private Integer fixedStartTerm;
 
-    @Schema(description = "领取日期 - 结束天数")
+    @Schema(description = "领取日期 - 结束天数", example = "7")
     @Min(value = 1L, message = "开始天数必须大于 1")
     private Integer fixedEndTerm;
 

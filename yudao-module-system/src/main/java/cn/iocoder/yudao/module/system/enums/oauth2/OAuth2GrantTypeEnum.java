@@ -25,6 +25,9 @@ public enum OAuth2GrantTypeEnum implements ArrayValuable<String> {
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(OAuth2GrantTypeEnum::getGrantType).toArray(String[]::new);
 
+    /**
+     * 授权类型
+     */
     private final String grantType;
 
     public static OAuth2GrantTypeEnum getByGrantType(String grantType) {

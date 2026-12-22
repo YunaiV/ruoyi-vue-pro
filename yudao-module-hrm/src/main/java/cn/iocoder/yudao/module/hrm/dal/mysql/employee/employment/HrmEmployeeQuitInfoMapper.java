@@ -9,6 +9,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * HRM 员工离职信息 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmEmployeeQuitInfoMapper extends BaseMapperX<HrmEmployeeQuitInfoDO> {
 

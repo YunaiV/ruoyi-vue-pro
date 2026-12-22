@@ -15,7 +15,16 @@ import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialUserBindReqDTO;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialUserRespDTO;
-import cn.iocoder.yudao.module.system.controller.admin.auth.vo.*;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthLoginReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthLoginRespVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthQrcodePollReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthQrcodePollRespVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthRegisterReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthResetPasswordReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthSmsLoginReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthSmsSendReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthSocialLoginReqVO;
+import cn.iocoder.yudao.module.system.controller.admin.auth.vo.CaptchaVerificationReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2AccessTokenDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.enums.auth.AuthQrcodeStatusEnum;
@@ -64,14 +73,14 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private SocialUserService socialUserService;
     @Resource
     private MemberService memberService;
+    @Resource
+    private CaptchaService captchaService;
 
     @Resource
     private SmsCodeApi smsCodeApi;
 
     @Resource
     private Validator validator;
-    @Resource
-    private CaptchaService captchaService;
 
     /**
      * 验证码的开关，默认为 true
@@ -282,7 +291,8 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     /**
      * 校验用户已启用；被禁用时先记录登录失败日志，再抛出 AUTH_LOGIN_USER_DISABLED
      */
-    private void validateUserStatus(AdminUserDO user, String username, LoginLogTypeEnum logType) {
+    @VisibleForTesting
+    void validateUserStatus(AdminUserDO user, String username, LoginLogTypeEnum logType) {
         if (CommonStatusEnum.isDisable(user.getStatus())) {
             createLoginLog(user.getId(), username, logType, LoginResultEnum.USER_DISABLED);
             throw exception(AUTH_LOGIN_USER_DISABLED);

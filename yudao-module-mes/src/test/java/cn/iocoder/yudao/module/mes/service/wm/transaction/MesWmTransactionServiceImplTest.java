@@ -14,7 +14,7 @@ import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemTypeService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockServiceImpl;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
@@ -77,7 +77,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     public void testCreateTransaction_inbound() {
         // 准备参数
         BigDecimal quantity = new BigDecimal("5");
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.IN.getType(), quantity);
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.IN.getType(), quantity);
         // mock 数据（同维度已有台账行 10；另一个库位上有别的物料的台账行 10）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("10"), false);
         MesWmMaterialStockDO otherStock = insertMaterialStock(3L, 31L, new BigDecimal("10"), false);
@@ -89,7 +89,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         LocalDateTime startTime = LocalDateTime.now();
 
         // 调用
-        Long transactionId = transactionService.createTransaction(reqDTO);
+        Long transactionId = transactionService.createTransaction(reqBO);
         // 断言：台账行增加 5，别的台账行不变，没有新建台账行
         assertStockQuantity("15", stock.getId());
         assertStockQuantity("10", otherStock.getId());
@@ -118,7 +118,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     public void testCreateTransaction_inboundCreateMaterialStock() {
         // 准备参数
         BigDecimal quantity = new BigDecimal("5");
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.IN.getType(), quantity);
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.IN.getType(), quantity);
         // mock 方法（物料不启用批次管理；仓库、库区、库位都未冻结；该维度还没有台账行）
         mockItem(false);
         mockWarehouse(false);
@@ -126,7 +126,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(null);
 
         // 调用
-        Long transactionId = transactionService.createTransaction(reqDTO);
+        Long transactionId = transactionService.createTransaction(reqBO);
         // 断言：按库存维度新建了一条台账行，数量就是本次入库数量
         List<MesWmMaterialStockDO> stocks = materialStockMapper.selectList();
         assertEquals(1, stocks.size());
@@ -147,7 +147,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransaction_inboundItemMixingNotAllowed() {
         // 准备参数
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.IN.getType(), BigDecimal.ONE);
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.IN.getType(), BigDecimal.ONE);
         // mock 数据（库位上已有别的物料）
         MesWmMaterialStockDO otherStock = insertMaterialStock(3L, AREA_ID, new BigDecimal("10"), false);
         // mock 方法（物料不启用批次管理；库位不允许物料混放）
@@ -155,7 +155,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(false);
 
         // 调用，并断言异常
-        assertServiceException(() -> transactionService.createTransaction(reqDTO),
+        assertServiceException(() -> transactionService.createTransaction(reqBO),
                 WM_MATERIAL_STOCK_AREA_ITEM_MIXING_NOT_ALLOWED, "库位C");
         // 断言：没有新建台账行，原台账行不变，也没有写流水
         assertEquals(1, materialStockMapper.selectCount());
@@ -167,7 +167,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     public void testCreateTransaction_outbound() {
         // 准备参数：出库数量正好等于库存
         BigDecimal quantity = new BigDecimal("-10");
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), quantity);
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), quantity);
         // mock 数据（同维度台账行 10）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("10"), false);
         // mock 方法（仓库、库区、库位都未冻结）
@@ -176,7 +176,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(null);
 
         // 调用
-        Long transactionId = transactionService.createTransaction(reqDTO);
+        Long transactionId = transactionService.createTransaction(reqBO);
         // 断言：库存扣到 0，流水记录负数数量
         assertStockQuantity("0", stock.getId());
         assertEquals(1, transactionMapper.selectCount());
@@ -191,7 +191,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransaction_outboundInsufficient() {
         // 准备参数：出库数量比库存多 1，默认校验库存充足
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-3"));
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-3"));
         // mock 数据（同维度台账行 2）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("2"), false);
         // mock 方法（仓库、库区、库位都未冻结）
@@ -200,7 +200,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(null);
 
         // 调用，并断言异常
-        assertServiceException(() -> transactionService.createTransaction(reqDTO), WM_MATERIAL_STOCK_INSUFFICIENT);
+        assertServiceException(() -> transactionService.createTransaction(reqBO), WM_MATERIAL_STOCK_INSUFFICIENT);
         // 断言：库存不变，也没有写流水
         assertStockQuantity("2", stock.getId());
         assertEquals(0, transactionMapper.selectCount());
@@ -210,7 +210,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     public void testCreateTransaction_outboundAllowNegative() {
         // 准备参数：出库数量比库存多 1，且不校验库存充足（线边库场景）
         BigDecimal quantity = new BigDecimal("-3");
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), quantity)
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), quantity)
                 .setCheckFlag(false);
         // mock 数据（同维度台账行 2）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("2"), false);
@@ -220,7 +220,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(null);
 
         // 调用
-        Long transactionId = transactionService.createTransaction(reqDTO);
+        Long transactionId = transactionService.createTransaction(reqBO);
         // 断言：库存扣成负数，流水照常写入
         assertStockQuantity("-1", stock.getId());
         assertEquals(1, transactionMapper.selectCount());
@@ -230,12 +230,12 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransaction_quantitySignMismatch() {
         // 准备参数：出库事务传了正数
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), BigDecimal.ONE);
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), BigDecimal.ONE);
         // mock 数据（同维度台账行 10）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("10"), false);
 
         // 调用，并断言异常
-        assertThrows(IllegalArgumentException.class, () -> transactionService.createTransaction(reqDTO));
+        assertThrows(IllegalArgumentException.class, () -> transactionService.createTransaction(reqBO));
         // 断言：库存不变，也没有写流水
         assertStockQuantity("10", stock.getId());
         assertEquals(0, transactionMapper.selectCount());
@@ -244,12 +244,12 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransaction_inboundBatchRequired() {
         // 准备参数：入库没有传批次
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.IN.getType(), BigDecimal.ONE);
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.IN.getType(), BigDecimal.ONE);
         // mock 方法（物料启用批次管理）
         mockItem(true);
 
         // 调用，并断言异常
-        assertServiceException(() -> transactionService.createTransaction(reqDTO), WM_TRANSACTION_BATCH_REQUIRED);
+        assertServiceException(() -> transactionService.createTransaction(reqBO), WM_TRANSACTION_BATCH_REQUIRED);
         // 断言：没有新建台账行，也没有写流水
         assertEquals(0, materialStockMapper.selectCount());
         assertEquals(0, transactionMapper.selectCount());
@@ -258,14 +258,14 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransaction_warehouseFrozen() {
         // 准备参数
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-1"));
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-1"));
         // mock 数据（同维度台账行 10）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("10"), false);
         // mock 方法（仓库已冻结）
         mockWarehouse(true);
 
         // 调用，并断言异常
-        assertServiceException(() -> transactionService.createTransaction(reqDTO),
+        assertServiceException(() -> transactionService.createTransaction(reqBO),
                 WM_TRANSACTION_WAREHOUSE_FROZEN, "仓库A");
         // 断言：库存不变，也没有写流水
         assertStockQuantity("10", stock.getId());
@@ -275,7 +275,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransaction_materialStockFrozen() {
         // 准备参数
-        MesWmTransactionSaveReqDTO reqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-1"));
+        MesWmTransactionSaveReqBO reqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-1"));
         // mock 数据（同维度台账行 10，已冻结）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("10"), true);
         // mock 方法（仓库、库区、库位都未冻结）
@@ -284,7 +284,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(null);
 
         // 调用，并断言异常
-        assertServiceException(() -> transactionService.createTransaction(reqDTO),
+        assertServiceException(() -> transactionService.createTransaction(reqBO),
                 WM_TRANSACTION_STOCK_FROZEN, "仓库A", "库区B", "库位C");
         // 断言：库存不变，也没有写流水
         assertStockQuantity("10", stock.getId());
@@ -294,8 +294,8 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransactionList_success() {
         // 准备参数：先入库 5，再出库 3
-        MesWmTransactionSaveReqDTO inReqDTO = createReqDTO(MesWmTransactionTypeEnum.IN.getType(), new BigDecimal("5"));
-        MesWmTransactionSaveReqDTO outReqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-3"));
+        MesWmTransactionSaveReqBO inReqBO = createReqBO(MesWmTransactionTypeEnum.IN.getType(), new BigDecimal("5"));
+        MesWmTransactionSaveReqBO outReqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-3"));
         // mock 数据（同维度台账行 10）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("10"), false);
         // mock 方法（物料不启用批次管理；仓库、库区、库位都未冻结）
@@ -305,7 +305,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(null);
 
         // 调用
-        transactionService.createTransactionList(Arrays.asList(inReqDTO, outReqDTO));
+        transactionService.createTransactionList(Arrays.asList(inReqBO, outReqBO));
         // 断言：库存是两笔的净变化，两笔流水都写入
         assertStockQuantity("12", stock.getId());
         assertEquals(2, transactionMapper.selectCount());
@@ -314,8 +314,8 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateTransactionList_rollback() {
         // 准备参数：第一笔出库 4 可以成功，第二笔出库 7 时库存只剩 6
-        MesWmTransactionSaveReqDTO firstReqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-4"));
-        MesWmTransactionSaveReqDTO secondReqDTO = createReqDTO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-7"));
+        MesWmTransactionSaveReqBO firstReqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-4"));
+        MesWmTransactionSaveReqBO secondReqBO = createReqBO(MesWmTransactionTypeEnum.OUT.getType(), new BigDecimal("-7"));
         // mock 数据（同维度台账行 10）
         MesWmMaterialStockDO stock = insertMaterialStock(ITEM_ID, AREA_ID, new BigDecimal("10"), false);
         // mock 方法（仓库、库区、库位都未冻结）
@@ -324,7 +324,7 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         mockArea(null);
 
         // 调用，并断言异常
-        assertServiceException(() -> transactionService.createTransactionList(Arrays.asList(firstReqDTO, secondReqDTO)),
+        assertServiceException(() -> transactionService.createTransactionList(Arrays.asList(firstReqBO, secondReqBO)),
                 WM_MATERIAL_STOCK_INSUFFICIENT);
         // 断言：第一笔也一起回滚，库存不变，没有流水
         assertStockQuantity("10", stock.getId());
@@ -340,10 +340,8 @@ public class MesWmTransactionServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, transactionMapper.selectCount());
     }
 
-    // ========== 辅助方法 ==========
-
-    private static MesWmTransactionSaveReqDTO createReqDTO(Integer type, BigDecimal quantity) {
-        return new MesWmTransactionSaveReqDTO().setType(type).setQuantity(quantity)
+    private static MesWmTransactionSaveReqBO createReqBO(Integer type, BigDecimal quantity) {
+        return new MesWmTransactionSaveReqBO().setType(type).setQuantity(quantity)
                 .setItemId(ITEM_ID)
                 .setWarehouseId(WAREHOUSE_ID).setLocationId(LOCATION_ID).setAreaId(AREA_ID)
                 .setBizType(1).setBizId(1000L).setBizCode("BIZ001").setBizLineId(1001L);

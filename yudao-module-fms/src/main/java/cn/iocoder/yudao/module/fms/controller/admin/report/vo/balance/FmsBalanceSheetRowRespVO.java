@@ -40,7 +40,7 @@ public class FmsBalanceSheetRowRespVO {
     @Schema(description = "资产项目是否可编辑", example = "true")
     private Boolean assetEditable;
 
-    @Schema(description = "资产项目公式")
+    @Schema(description = "资产项目公式", example = "[{\"operator\":\"+\",\"rules\":0,\"subjectNumber\":\"1001\"}]")
     private String assetFormula;
 
     @Schema(description = "负债和所有者权益项目配置编号", example = "1024")
@@ -68,7 +68,7 @@ public class FmsBalanceSheetRowRespVO {
     @Schema(description = "负债和所有者权益项目是否可编辑", example = "true")
     private Boolean liabilityEditable;
 
-    @Schema(description = "负债和所有者权益项目公式")
+    @Schema(description = "负债和所有者权益项目公式", example = "[{\"operator\":\"+\",\"rules\":0,\"subjectId\":1375,\"subjectName\":\"短期借款\",\"subjectNumber\":\"2001\"}]")
     private String liabilityFormula;
 
 }

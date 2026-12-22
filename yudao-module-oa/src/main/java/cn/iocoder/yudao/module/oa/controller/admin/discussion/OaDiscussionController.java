@@ -125,7 +125,7 @@ public class OaDiscussionController {
         return success(new PageResult<>(buildDiscussionRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接讨论详情

@@ -9,19 +9,19 @@ import java.math.BigDecimal;
 @Data
 public class HrmPerformanceAssessmentQuotaScoreRespVO {
 
-    @Schema(description = "编号")
+    @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "员工评分阶段编号")
+    @Schema(description = "员工评分阶段编号", example = "1024")
     private Long assessmentStageId;
 
-    @Schema(description = "员工绩效指标编号")
+    @Schema(description = "员工绩效指标编号", example = "1024")
     private Long assessmentQuotaId;
 
-    @Schema(description = "得分")
+    @Schema(description = "得分", example = "90")
     private BigDecimal score;
 
-    @Schema(description = "说明")
+    @Schema(description = "说明", example = "本阶段评分完成")
     private String comment;
 
 }

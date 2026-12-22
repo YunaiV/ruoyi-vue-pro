@@ -110,8 +110,6 @@ public class PmsWorkItemCommentServiceImplTest extends BaseDbUnitTest {
         assertNull(commentMapper.selectById(reply.getId()));
     }
 
-    // ========== 随机对象 ==========
-
     private PmsWorkItemCommentDO randomCommentDO(Long workItemId, Long userId, Long mainId) {
         return randomPojo(PmsWorkItemCommentDO.class, comment -> comment.setId(null).setWorkItemId(workItemId)
                 .setUserId(userId).setMainId(mainId).setContent("评论"));

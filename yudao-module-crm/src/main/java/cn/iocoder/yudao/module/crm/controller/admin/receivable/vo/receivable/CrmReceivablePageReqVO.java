@@ -11,7 +11,7 @@ import lombok.Data;
 @Data
 public class CrmReceivablePageReqVO extends PageParam {
 
-    @Schema(description = "回款编号")
+    @Schema(description = "回款编号", example = "31177")
     private String no;
 
     @Schema(description = "回款计划编号", example = "31177")

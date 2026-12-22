@@ -369,7 +369,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         oauth2AccessTokenRedisDAO.set(memberToken);
         doThrow(new IllegalStateException()).doCallRealMethod().when(oauth2AccessTokenRedisDAO).deleteList(anyCollection());
 
-        // 调用，并断言事务提交前仅删除数据库记录
+        // 调用，并断言：事务提交前仅删除数据库记录
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             oauth2TokenService.removeAdminUserTokens(Arrays.asList(userId));
             assertNull(oauth2AccessTokenMapper.selectById(accessToken.getId()));
@@ -396,13 +396,13 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         oauth2AccessTokenRedisDAO.set(randomPojo(OAuth2AccessTokenDO.class)
                 .setAccessToken(refreshToken.getRefreshToken()).setExpiresTime(refreshToken.getExpiresTime()));
 
-        // 调用，并回滚
+        // 调用：调用，并回滚
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             oauth2TokenService.removeAdminUserTokens(Arrays.asList(refreshToken.getUserId()));
             assertNull(oauth2RefreshTokenMapper.selectById(refreshToken.getId()));
             status.setRollbackOnly();
         });
-        // 断言数据库和缓存都保留原令牌
+        // 断言：数据库和缓存都保留原令牌
         assertNotNull(oauth2RefreshTokenMapper.selectById(refreshToken.getId()));
         assertNotNull(oauth2AccessTokenRedisDAO.get(refreshToken.getRefreshToken()));
         oauth2AccessTokenRedisDAO.delete(refreshToken.getRefreshToken());
@@ -418,7 +418,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
 
         AtomicBoolean otherCallbackCalled = new AtomicBoolean();
 
-        // 调用，并断言数据库提交后，缓存异常不影响其他提交回调
+        // 调用，并断言：数据库提交后，缓存异常不影响其他提交回调
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             oauth2TokenService.removeAdminUserTokens(Arrays.asList(refreshToken.getUserId()));
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -442,7 +442,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         oauth2AccessTokenRedisDAO.set(randomPojo(OAuth2AccessTokenDO.class)
                 .setAccessToken(refreshToken.getRefreshToken()).setExpiresTime(refreshToken.getExpiresTime()));
 
-        // 调用，并断言其他提交回调抛错时，令牌缓存仍能清理
+        // 调用，并断言异常：其他提交回调抛错时，令牌缓存仍能清理
         assertThrows(IllegalStateException.class, () -> new TransactionTemplate(transactionManager)
                 .executeWithoutResult(status -> {
                     TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -453,6 +453,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
                     });
                     oauth2TokenService.removeAdminUserTokens(Arrays.asList(refreshToken.getUserId()));
                 }));
+        // 断言
         assertNull(oauth2RefreshTokenMapper.selectById(refreshToken.getId()));
         assertNull(oauth2AccessTokenRedisDAO.get(refreshToken.getRefreshToken()));
     }

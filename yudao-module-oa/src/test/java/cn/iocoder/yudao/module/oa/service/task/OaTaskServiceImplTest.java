@@ -97,6 +97,7 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> taskService.feedbackTask(new OaTaskFeedbackReqVO()
                 .setTaskId(task.getId()).setPublisher(true).setStatus(5), 20L), TASK_ACCESS_DENIED);
+        // 断言
         assertEquals(1, taskReceiverMapper.selectByTaskIdAndUserId(task.getId(), 20L).getStatus());
     }
 
@@ -112,7 +113,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         // 调用
         SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(publisherUserId), new MockHttpServletRequest());
         Long taskId = taskService.createTask(reqVO, publisherUserId);
-
         // 断言
         OaTaskDO task = taskMapper.selectById(taskId);
         verify(adminUserApi).validateUserList(reqVO.getReceiverUserIds());
@@ -137,7 +137,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         // 调用
         SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(userId), new MockHttpServletRequest());
         Long taskId = taskService.createTask(reqVO, userId);
-
         // 断言
         OaTaskDO task = taskMapper.selectById(taskId);
         assertEquals(OaTaskStatusEnum.COMPLETED.getStatus(), task.getStatus());
@@ -165,7 +164,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         taskService.updateTask(reqVO, publisherUserId);
-
         // 断言
         assertEquals("修改后的任务", taskMapper.selectById(task.getId()).getTitle());
         assertEquals(publisherUserId.toString(), taskMapper.selectById(task.getId()).getCreator());
@@ -220,7 +218,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         taskService.feedbackTask(reqVO, firstReceiverUserId);
-
         // 断言
         assertEquals(OaTaskStatusEnum.RECEIVED.getStatus(), taskReceiverMapper
                 .selectByTaskIdAndUserId(task.getId(), firstReceiverUserId).getStatus());
@@ -244,7 +241,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         taskService.feedbackTask(reqVO, receiverUserId);
-
         // 断言
         assertEquals(reqVO.getStatus(), taskReceiverMapper
                 .selectByTaskIdAndUserId(task.getId(), receiverUserId).getStatus());
@@ -263,14 +259,13 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         OaTaskFeedbackReqVO reqVO = new OaTaskFeedbackReqVO().setPublisher(false).setTaskId(task.getId())
                 .setStatus(OaTaskStatusEnum.COMPLETED.getStatus()).setContent("反馈进度");
 
-        // 调用，并断言：接收人不能验收完成
+        // 调用，并断言异常：接收人不能验收完成
         assertServiceException(() -> taskService.feedbackTask(reqVO, userId), TASK_STATUS_TRANSITION_INVALID);
 
         // 调用：提交前可以回退，再直接提交
         taskService.feedbackTask(reqVO.setStatus(OaTaskStatusEnum.NEW.getStatus()), userId);
         assertEquals(OaTaskStatusEnum.NEW.getStatus(), taskReceiverMapper.selectById(receiver.getId()).getStatus());
         taskService.feedbackTask(reqVO.setStatus(OaTaskStatusEnum.SUBMITTED.getStatus()), userId);
-
         // 断言：已提交后不能再次反馈
         assertServiceException(() -> taskService.feedbackTask(reqVO, userId), TASK_STATUS_TRANSITION_INVALID);
         taskReceiverMapper.updateById(receiver.setStatus(OaTaskStatusEnum.COMPLETED.getStatus()));
@@ -293,7 +288,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         taskService.feedbackTask(reqVO, publisherUserId);
-
         // 断言
         assertEquals(OaTaskStatusEnum.COMPLETED.getStatus(), taskMapper.selectById(task.getId()).getStatus());
         assertTrue(taskReceiverMapper.selectListByTaskId(task.getId()).stream()
@@ -311,12 +305,11 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         taskLogMapper.insert(new OaTaskLogDO().setTaskId(task.getId()).setUserId(publisherUserId)
                 .setStatus(OaTaskStatusEnum.NEW.getStatus()).setContent("任务已发布"));
 
-        // 调用，并断言非发布人无法删除
+        // 调用，并断言异常：非发布人无法删除
         assertServiceException(() -> taskService.deleteTask(task.getId(), randomLongId()), TASK_ACCESS_DENIED);
 
         // 调用
         taskService.deleteTask(task.getId(), publisherUserId);
-
         // 断言
         assertNull(taskMapper.selectById(task.getId()));
         assertTrue(taskReceiverMapper.selectListByTaskId(task.getId()).isEmpty());
@@ -337,7 +330,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         taskService.deleteReceivedTask(task.getId(), currentUserId);
-
         // 断言
         assertNull(taskReceiverMapper.selectByTaskIdAndUserId(task.getId(), currentUserId));
         assertEquals(OaTaskStatusEnum.IN_PROGRESS.getStatus(), taskReceiverMapper
@@ -380,7 +372,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<OaTaskDO> publishedPage = taskService.getPublishedTaskPage(publishedPageReqVO, publisherUserId);
         PageResult<OaTaskDO> receivedPage = taskService.getReceivedTaskPage(receivedPageReqVO, receiverUserId);
-
         // 断言
         assertEquals(Collections.singletonList(publishedTask.getId()),
                 convertList(publishedPage.getList(), OaTaskDO::getId));
@@ -409,7 +400,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Integer, Long> statusCountMap = taskService.getTaskStatusCountMap(firstUserId);
         Map<Long, Long> completedCountMap = taskService.getCompletedTaskCountMapByUserId();
-
         // 断言
         assertEquals(1L, statusCountMap.get(OaTaskStatusEnum.NEW.getStatus()));
         assertEquals(2L, statusCountMap.get(OaTaskStatusEnum.COMPLETED.getStatus()));
@@ -435,7 +425,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用：表单置顶和取消任务不改变进度，取消期间禁止反馈
         taskService.updateTask(reqVO, publisherUserId);
-
         // 断言
         assertTrue(taskMapper.selectById(task.getId()).getCanceled());
         assertTrue(taskMapper.selectById(task.getId()).getTop());
@@ -446,7 +435,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用：恢复任务保留取消前的进度
         taskService.updateTask(reqVO.setTop(false).setCanceled(false), publisherUserId);
-
         // 断言
         assertFalse(taskMapper.selectById(task.getId()).getCanceled());
         assertFalse(taskMapper.selectById(task.getId()).getTop());
@@ -464,8 +452,11 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言非创建人无权取消任务
         OaTaskSaveReqVO reqVO = buildTaskSaveReqVO(Arrays.asList(randomLongId()))
                 .setId(task.getId()).setTop(true).setCanceled(true);
+
+        // 调用，并断言异常
         assertServiceException(() -> taskService.updateTask(reqVO, randomLongId()),
                 TASK_ACCESS_DENIED);
+        // 断言
         assertFalse(taskMapper.selectById(task.getId()).getCanceled());
     }
 
@@ -488,7 +479,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<OaTaskDO> page = taskService.getReceivedTaskPage(reqVO, receiverUserId);
-
         // 断言
         assertEquals(Collections.singletonList(task.getId()), convertList(page.getList(), OaTaskDO::getId));
     }
@@ -508,10 +498,9 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
                 .setType(task.getType()).setStatus(task.getStatus()).setCanceled(true)
                 .setPublishTime(new LocalDateTime[]{createTime, createTime});
 
-        // 调用，并断言全部条件匹配
+        // 调用，并断言：全部条件匹配
         assertEquals(1, taskService.getPublishedTaskPage(reqVO, userId).getTotal());
-
-        // 断言标题、类型、状态、取消和时间条件分别生效
+        // 断言：标题、类型、状态、取消和时间条件分别生效
         assertEquals(0, taskService.getPublishedTaskPage(reqVO.setTitle("不匹配"), userId).getTotal());
         reqVO.setTitle("验收");
         assertEquals(0, taskService.getPublishedTaskPage(reqVO.setType(2), userId).getTotal());
@@ -537,7 +526,6 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, List<OaTaskReceiverDO>> receiverListMap = taskService.getTaskReceiverListMap(
                 Collections.singletonList(1L));
-
         // 断言
         assertEquals(1, receiverListMap.size());
         assertEquals(2, receiverListMap.get(1L).size());
@@ -547,16 +535,12 @@ public class OaTaskServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetTaskReceiverListMap_empty() {
-
         // 调用
         Map<Long, List<OaTaskReceiverDO>> receiverListMap = taskService.getTaskReceiverListMap(
                 Collections.emptyList());
-
         // 断言
         assertTrue(CollUtil.isEmpty(receiverListMap));
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造开始时间晚于当前时间的新建任务参数。

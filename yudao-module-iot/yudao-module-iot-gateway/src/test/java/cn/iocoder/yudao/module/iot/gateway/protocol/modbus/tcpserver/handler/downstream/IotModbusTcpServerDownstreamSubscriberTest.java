@@ -98,7 +98,6 @@ public class IotModbusTcpServerDownstreamSubscriberTest extends BaseMockitoUnitT
         assertFalse(result.isComplete());
         // 调用：设备返回异常响应 86 02
         captureSubmittedTx().complete(responsePdu);
-
         // 断言：Future 在事务终态成功完成
         assertTrue(result.succeeded());
         // 断言：设备的实际响应回复给 biz，设备错误为 MODBUS_EXCEPTION（带异常码），带上 encode 时固定的脚本
@@ -116,7 +115,6 @@ public class IotModbusTcpServerDownstreamSubscriberTest extends BaseMockitoUnitT
         captureSubmittedTx().fail(MODBUS_TIMEOUT);
         Future<Void> empty = subscriber.handleRawMessage(buildMessage(), WRITE_PDU, null);
         captureSubmittedTx().complete(new byte[0]);
-
         // 断言：Future 照常在事务终态成功完成；只记日志，不给 biz 构造回复
         assertTrue(timeout.succeeded());
         assertTrue(empty.succeeded());

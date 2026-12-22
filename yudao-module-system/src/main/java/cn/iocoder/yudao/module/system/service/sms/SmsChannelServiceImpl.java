@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.system.dal.mysql.sms.SmsChannelMapper;
 import cn.iocoder.yudao.module.system.framework.sms.core.client.SmsClient;
 import cn.iocoder.yudao.module.system.framework.sms.core.client.SmsClientFactory;
 import cn.iocoder.yudao.module.system.framework.sms.core.property.SmsChannelProperties;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -84,7 +85,8 @@ public class SmsChannelServiceImpl implements SmsChannelService {
      * @param id 渠道编号
      * @return 短信渠道
      */
-    private SmsChannelDO validateSmsChannelExists(Long id) {
+    @VisibleForTesting
+    SmsChannelDO validateSmsChannelExists(Long id) {
         SmsChannelDO channel = smsChannelMapper.selectById(id);
         if (channel == null) {
             throw exception(SMS_CHANNEL_NOT_EXISTS);

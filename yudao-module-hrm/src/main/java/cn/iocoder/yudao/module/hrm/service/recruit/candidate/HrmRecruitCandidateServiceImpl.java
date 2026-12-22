@@ -157,7 +157,7 @@ public class HrmRecruitCandidateServiceImpl implements HrmRecruitCandidateServic
     }
 
     @Override
-    public List<HrmRecruitCandidateDO> getRecruitCandidateListByIds(Collection<Long> ids) {
+    public List<HrmRecruitCandidateDO> getRecruitCandidateList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }

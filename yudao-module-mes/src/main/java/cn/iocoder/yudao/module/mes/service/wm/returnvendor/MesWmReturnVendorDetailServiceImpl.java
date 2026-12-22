@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.wm.returnvendor.MesWmReturnVendorDe
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -65,7 +66,8 @@ public class MesWmReturnVendorDetailServiceImpl implements MesWmReturnVendorDeta
     /**
      * 校验明细创建/修改的公共数据
      */
-    private void validateDetailSaveData(MesWmReturnVendorDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateDetailSaveData(MesWmReturnVendorDetailSaveReqVO reqVO) {
         // 校验父数据（行）存在
         MesWmReturnVendorLineDO line = returnVendorLineService.validateReturnVendorLineExists(reqVO.getLineId());
         if (ObjUtil.notEqual(line.getReturnId(), reqVO.getReturnId())) {
@@ -118,7 +120,8 @@ public class MesWmReturnVendorDetailServiceImpl implements MesWmReturnVendorDeta
     /**
      * 校验供应商退货明细存在
      */
-    private void validateReturnVendorDetailExists(Long id) {
+    @VisibleForTesting
+    void validateReturnVendorDetailExists(Long id) {
         if (returnVendorDetailMapper.selectById(id) == null) {
             throw exception(WM_RETURN_VENDOR_DETAIL_NOT_EXISTS);
         }
@@ -127,7 +130,8 @@ public class MesWmReturnVendorDetailServiceImpl implements MesWmReturnVendorDeta
     /**
      * 校验明细物料与行物料一致
      */
-    private void validateItemConsistency(Long detailItemId, MesWmReturnVendorLineDO line) {
+    @VisibleForTesting
+    void validateItemConsistency(Long detailItemId, MesWmReturnVendorLineDO line) {
         if (ObjUtil.notEqual(detailItemId, line.getItemId())) {
             throw exception(WM_RETURN_VENDOR_DETAIL_ITEM_MISMATCH);
         }
@@ -136,7 +140,8 @@ public class MesWmReturnVendorDetailServiceImpl implements MesWmReturnVendorDeta
     /**
      * 校验库存记录存在且物料与行物料一致
      */
-    private void validateMaterialStock(MesWmReturnVendorDetailSaveReqVO reqVO, MesWmReturnVendorLineDO line) {
+    @VisibleForTesting
+    void validateMaterialStock(MesWmReturnVendorDetailSaveReqVO reqVO, MesWmReturnVendorLineDO line) {
         materialStockService.validateSelectedStock(
                 reqVO.getMaterialStockId(), reqVO.getItemId(), reqVO.getBatchId(), reqVO.getBatchCode(),
                 reqVO.getWarehouseId(), reqVO.getLocationId(), reqVO.getAreaId(), reqVO.getQuantity());

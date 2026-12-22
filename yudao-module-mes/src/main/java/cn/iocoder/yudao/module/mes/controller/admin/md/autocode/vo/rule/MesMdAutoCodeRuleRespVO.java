@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.mes.controller.admin.md.autocode.vo.rule;
 
 import cn.iocoder.yudao.framework.excel.core.annotations.DictFormat;
 import cn.iocoder.yudao.framework.excel.core.convert.DictConvert;
-import cn.iocoder.yudao.module.system.enums.DictTypeConstants;
+import cn.iocoder.yudao.module.mes.enums.DictTypeConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.apache.fesod.sheet.annotation.ExcelIgnoreUnannotated;
@@ -45,12 +45,12 @@ public class MesMdAutoCodeRuleRespVO {
 
     @Schema(description = "补齐方式，参见 MesMdAutoCodePaddedMethodEnum 枚举", example = "1")
     @ExcelProperty(value = "补齐方式", converter = DictConvert.class)
-    @DictFormat("mes_auto_code_padded_method")
+    @DictFormat(DictTypeConstants.MES_MD_AUTO_CODE_PADDED_METHOD)
     private Integer paddedMethod;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
-    @DictFormat(DictTypeConstants.COMMON_STATUS)
+    @DictFormat(cn.iocoder.yudao.module.system.enums.DictTypeConstants.COMMON_STATUS)
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

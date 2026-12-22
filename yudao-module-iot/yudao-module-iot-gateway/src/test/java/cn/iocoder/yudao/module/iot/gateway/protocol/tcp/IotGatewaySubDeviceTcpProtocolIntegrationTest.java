@@ -62,8 +62,6 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
     private static Vertx vertx;
     private static NetClient netClient;
 
-    // ===================== 编解码器 =====================
-
     /**
      * 消息序列化器
      */
@@ -85,7 +83,7 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
 //                    .setFixedLength(256)
     );
 
-    // ===================== 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 网关子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String DEVICE_NAME = "chazuo-it";
@@ -110,8 +108,6 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
         }
     }
 
-    // ===================== 认证测试 =====================
-
     /**
      * 子设备认证测试：获取子设备 Token
      */
@@ -129,13 +125,11 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
         NetSocket socket = connect().get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
         try {
             IotDeviceMessage response = sendAndReceive(socket, request);
-            log.info("[testAuth][响应消息: {}]", response);
+            log.info("[testAuth][响应消息({})]", response);
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 子设备属性上报测试 =====================
 
     /**
      * 子设备属性上报测试
@@ -146,7 +140,7 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
         try {
             // 1. 先进行认证
             IotDeviceMessage authResponse = authenticate(socket);
-            log.info("[testPropertyPost][认证响应: {}]", authResponse);
+            log.info("[testPropertyPost][认证响应({})]", authResponse);
 
             // 2. 构建属性上报消息
             IotDeviceMessage request = IotDeviceMessage.requestOf(
@@ -160,13 +154,11 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
 
             // 3. 发送并接收响应
             IotDeviceMessage response = sendAndReceive(socket, request);
-            log.info("[testPropertyPost][响应消息: {}]", response);
+            log.info("[testPropertyPost][响应消息({})]", response);
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 子设备事件上报测试 =====================
 
     /**
      * 子设备事件上报测试
@@ -177,7 +169,7 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
         try {
             // 1. 先进行认证
             IotDeviceMessage authResponse = authenticate(socket);
-            log.info("[testEventPost][认证响应: {}]", authResponse);
+            log.info("[testEventPost][认证响应({})]", authResponse);
 
             // 2. 构建事件上报消息
             IotDeviceMessage request = IotDeviceMessage.requestOf(
@@ -195,13 +187,11 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
 
             // 3. 发送并接收响应
             IotDeviceMessage response = sendAndReceive(socket, request);
-            log.info("[testEventPost][响应消息: {}]", response);
+            log.info("[testEventPost][响应消息({})]", response);
         } finally {
             socket.close();
         }
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 建立 TCP 连接
@@ -252,13 +242,13 @@ public class IotGatewaySubDeviceTcpProtocolIntegrationTest {
         // 2.1 序列化 + 帧编码
         byte[] serializedData = SERIALIZER.serialize(request);
         Buffer frameData = FRAME_CODEC.encode(serializedData);
-        log.info("[sendAndReceive][发送消息: {}，数据长度: {} 字节]", request.getMethod(), frameData.length());
+        log.info("[sendAndReceive][发送消息 method({}) 数据长度({}) 字节]", request.getMethod(), frameData.length());
         // 2.2 发送请求
         socket.write(frameData);
 
         // 3. 等待响应
         IotDeviceMessage response = responseFuture.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        log.info("[sendAndReceive][收到响应，数据长度: {} 字节]",
+        log.info("[sendAndReceive][收到响应，数据长度({}) 字节]",
                 SERIALIZER.serialize(response).length);
         return response;
     }

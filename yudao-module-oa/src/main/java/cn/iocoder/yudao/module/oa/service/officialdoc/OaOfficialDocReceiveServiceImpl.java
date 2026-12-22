@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import cn.iocoder.yudao.module.oa.enums.officialdoc.OaOfficialDocHandleStatusEnum;
 import cn.iocoder.yudao.module.oa.enums.officialdoc.OaOfficialDocReceiveTypeEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -241,7 +242,8 @@ public class OaOfficialDocReceiveServiceImpl implements OaOfficialDocReceiveServ
      *
      * @param no 单据编号
      */
-    private void validateOfficialDocReceiveNoUnique(String no) {
+    @VisibleForTesting
+    void validateOfficialDocReceiveNoUnique(String no) {
         if (officialDocReceiveMapper.selectByNo(no) != null) {
             throw exception(OFFICIAL_DOC_RECEIVE_NO_DUPLICATE);
         }
@@ -253,7 +255,8 @@ public class OaOfficialDocReceiveServiceImpl implements OaOfficialDocReceiveServ
      * @param id 公文收文编号
      * @return 公文收文
      */
-    private OaOfficialDocReceiveDO validateOfficialDocReceiveExists(Long id) {
+    @VisibleForTesting
+    OaOfficialDocReceiveDO validateOfficialDocReceiveExists(Long id) {
         OaOfficialDocReceiveDO receive = officialDocReceiveMapper.selectById(id);
         if (receive == null) {
             throw exception(OFFICIAL_DOC_NOT_EXISTS);
@@ -267,7 +270,8 @@ public class OaOfficialDocReceiveServiceImpl implements OaOfficialDocReceiveServ
      * @param receive 公文收文
      * @param userId 操作用户编号
      */
-    private void validateOfficialDocReceiveOwner(OaOfficialDocReceiveDO receive, Long userId) {
+    @VisibleForTesting
+    void validateOfficialDocReceiveOwner(OaOfficialDocReceiveDO receive, Long userId) {
         if (ObjUtil.notEqual(receive.getCreator(), userId.toString())) {
             throw exception(OFFICIAL_DOC_ACCESS_DENIED);
         }
@@ -278,7 +282,8 @@ public class OaOfficialDocReceiveServiceImpl implements OaOfficialDocReceiveServ
      *
      * @param receive 公文收文
      */
-    private void validateOfficialDocReceiveDraft(OaOfficialDocReceiveDO receive) {
+    @VisibleForTesting
+    void validateOfficialDocReceiveDraft(OaOfficialDocReceiveDO receive) {
         if (ObjUtil.notEqual(receive.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus())) {
             throw exception(OFFICIAL_DOC_STATUS_INVALID);
         }

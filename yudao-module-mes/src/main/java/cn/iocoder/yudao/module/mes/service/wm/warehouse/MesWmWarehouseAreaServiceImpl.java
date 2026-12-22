@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.BarcodeBizTypeEnum;
 import cn.iocoder.yudao.module.mes.service.md.workstation.MesMdWorkstationService;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -83,7 +84,8 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
     /**
      * 校验库位的保存数据：库区存在，编码、名称在同一库区下唯一
      */
-    private void validateWarehouseAreaSaveData(MesWmWarehouseAreaSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateWarehouseAreaSaveData(MesWmWarehouseAreaSaveReqVO reqVO) {
         // 校验库区存在
         locationService.validateWarehouseLocationExists(reqVO.getLocationId());
         // 校验编码唯一
@@ -95,7 +97,8 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
     /**
      * 校验不是系统预置的虚拟线边库位
      */
-    private void validateNotVirtual(String code) {
+    @VisibleForTesting
+    void validateNotVirtual(String code) {
         if (MesWmWarehouseAreaDO.WIP_VIRTUAL_AREA.equals(code)) {
             throw exception(WM_WAREHOUSE_AREA_IS_VIRTUAL);
         }
@@ -132,7 +135,8 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
     /**
      * 校验库位编码在同一库区下唯一
      */
-    private void validateWarehouseAreaCodeUnique(Long id, Long locationId, String code) {
+    @VisibleForTesting
+    void validateWarehouseAreaCodeUnique(Long id, Long locationId, String code) {
         MesWmWarehouseAreaDO area = areaMapper.selectByCode(locationId, code);
         if (area == null) {
             return;
@@ -145,7 +149,8 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
     /**
      * 校验库位名称在同一库区下唯一
      */
-    private void validateWarehouseAreaNameUnique(Long id, Long locationId, String name) {
+    @VisibleForTesting
+    void validateWarehouseAreaNameUnique(Long id, Long locationId, String name) {
         MesWmWarehouseAreaDO area = areaMapper.selectByName(locationId, name);
         if (area == null) {
             return;
@@ -167,7 +172,7 @@ public class MesWmWarehouseAreaServiceImpl implements MesWmWarehouseAreaService 
 
     @Override
     public List<MesWmWarehouseAreaDO> getWarehouseAreaListByLocationId(Long locationId) {
-        return areaMapper.selectSimpleList(locationId);
+        return areaMapper.selectListByLocationId(locationId);
     }
 
     @Override

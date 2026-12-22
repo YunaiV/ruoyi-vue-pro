@@ -14,8 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class JdbcExceptionUtilsTest {
 
-    // ========== 表不存在：SQLState、错误码 ==========
-
     @Test
     public void testIsTableNotExists_mysql() {
         assertTrue(JdbcExceptionUtils.isTableNotExists(
@@ -55,8 +53,6 @@ public class JdbcExceptionUtilsTest {
                 new RuntimeException("### Cause: Table 'ruoyi-vue-pro.mp_account' doesn't exist")));
     }
 
-    // ========== 表不存在：异常链 ==========
-
     @Test
     public void testIsTableNotExists_causeChain() {
         SQLException sqlException = new SQLException("ERROR: relation \"mp_account\" does not exist", "42P01");
@@ -71,8 +67,6 @@ public class JdbcExceptionUtilsTest {
         batchException.setNextException(new SQLException("ERROR: relation \"mp_account\" does not exist", "42P01"));
         assertTrue(JdbcExceptionUtils.isTableNotExists(new RuntimeException(batchException)));
     }
-
-    // ========== 非表不存在：原样返回 false ==========
 
     @Test
     public void testIsTableNotExists_columnNotExists() {

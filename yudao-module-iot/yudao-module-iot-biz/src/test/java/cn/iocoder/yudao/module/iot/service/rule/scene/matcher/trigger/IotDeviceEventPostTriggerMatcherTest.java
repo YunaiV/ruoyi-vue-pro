@@ -38,7 +38,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         IotSceneRuleTriggerTypeEnum result = matcher.getSupportedTriggerType();
-
         // 断言
         assertEquals(IotSceneRuleTriggerTypeEnum.DEVICE_EVENT_POST, result);
     }
@@ -50,7 +49,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         int result = matcher.getPriority();
-
         // 断言
         assertEquals(30, result);
     }
@@ -62,7 +60,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.isEnabled();
-
         // 断言
         assertTrue(result);
     }
@@ -83,7 +80,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -104,7 +100,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -125,7 +120,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -146,7 +140,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -169,7 +162,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -191,7 +183,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -208,7 +199,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -225,7 +215,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -244,7 +233,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -263,7 +251,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, null);
-
         // 断言
         assertFalse(result);
     }
@@ -285,7 +272,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -308,7 +294,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -326,7 +311,6 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -347,14 +331,11 @@ public class IotDeviceEventPostTriggerMatcherTest extends IotBaseConditionMatche
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         // 根据实际实现，这里可能需要调整期望结果
         // 如果实现是大小写敏感的，则应该为 false
         assertFalse(result);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 创建事件上报消息

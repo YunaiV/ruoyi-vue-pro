@@ -44,4 +44,13 @@ public class IotDeviceMessageProducer {
         messageBus.post(IotDeviceMessageUtils.buildMessageBusGatewayDeviceMessageTopic(serverId), message);
     }
 
+    /**
+     * 发送「转发到 Topic」的消息：由所有内置 MQTT、EMQX 网关消费，推送给订阅了该 Topic 的设备
+     *
+     * @param message 设备消息，需要设置 tenantId、topic
+     */
+    public void sendTopicForwardMessage(IotDeviceMessage message) {
+        messageBus.post(IotDeviceMessage.MESSAGE_BUS_TOPIC_FORWARD_TOPIC, message);
+    }
+
 }

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentImportRespVO;
@@ -27,7 +28,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsPdfWrit
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONException;
@@ -44,7 +45,10 @@ import org.springframework.stereotype.Component;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -115,6 +119,8 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
 
     @Resource
     private DictDataApi dictDataApi;
+    @Resource
+    private FileApi fileApi;
 
     /**
      * 系统中文字体探测，可替换（测试用）
@@ -145,7 +151,7 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
     }
 
     @Override
-    public AjDocumentExportBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share) {
+    public AjDocumentExportRespBO export(AjReportDO report, String setParam, String exportType, boolean restricted, boolean share) {
         AjExcelExportTypeEnum type = validateExportType(exportType);
         return export(expand(report, setParam, false, restricted, share, type), type);
     }
@@ -324,25 +330,25 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
      * @param exportType 导出类型，调用前已校验
      * @return 文件
      */
-    private AjDocumentExportBO export(Expanded expanded, AjExcelExportTypeEnum exportType) {
+    private AjDocumentExportRespBO export(Expanded expanded, AjExcelExportTypeEnum exportType) {
         String fileName = expanded.getReport().getCode();
         try {
             // 1. Excel：直接把工作簿写成 xlsx；插入的图片除嵌入的外，只读宿主文件服务登记过的文件（同大屏导出），
             //    单张上限同内容列容量（嵌入图片能达到的大小），见 AjXlsExportUtil#writeImages
             if (exportType == AjExcelExportTypeEnum.EXCEL) {
-                return new AjDocumentExportBO(fileName + ".xlsx", toXlsx(expanded), ContentTypeEnum.OCTET_STREAM.getType());
+                return new AjDocumentExportRespBO(fileName + ".xlsx", toXlsx(expanded), ContentTypeEnum.OCTET_STREAM.getType());
             }
             // 2. Word：工作簿同 PDF，另写入插入的图片（读取同 xlsx），再把第一个工作表写成表格，见类注释的差异 10
             if (exportType == AjExcelExportTypeEnum.WORD) {
                 try (XSSFWorkbook workbook = AjXlsExportUtil.buildDocxWorkbook(expanded.getSheets(),
-                        url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES))) {
-                    return new AjDocumentExportBO(fileName + ".docx", AjXlsDocxWriter.write(workbook), ContentTypeEnum.DOCX.getType());
+                        url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES))) {
+                    return new AjDocumentExportRespBO(fileName + ".docx", AjXlsDocxWriter.write(workbook), ContentTypeEnum.DOCX.getType());
                 }
             }
             // 3. PDF：先生成 POI 工作簿，再按第一个工作表渲染
             try (XSSFWorkbook workbook = AjXlsExportUtil.buildPdfWorkbook(expanded.getSheets())) {
                 byte[] pdf = AjXlsPdfWriter.write(workbook, properties.getExcel().getPdfFontPath(), fontFinder);
-                return new AjDocumentExportBO(fileName + ".pdf", pdf, ContentTypeEnum.OCTET_STREAM.getType());
+                return new AjDocumentExportRespBO(fileName + ".pdf", pdf, ContentTypeEnum.OCTET_STREAM.getType());
             }
         } catch (ServiceException ex) {
             throw ex;
@@ -362,7 +368,7 @@ public class AjDocumentExcelHandler implements AjDocumentHandler {
             return out.toByteArray();
         }
         // 2. 有公式、图片、图表、富文本的模板：在内存里建整本工作簿写出，延迟生成的单元格建到哪一行才生成
-        return AjXlsExportUtil.toXlsxBytes(expanded.getSheets(), url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES));
+        return AjXlsExportUtil.toXlsxBytes(expanded.getSheets(), url -> AjDashboardImageUtils.read(fileApi, url, CONTENT_MAX_BYTES));
     }
 
     /**

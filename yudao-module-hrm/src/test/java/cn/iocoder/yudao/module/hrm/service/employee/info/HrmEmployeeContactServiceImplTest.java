@@ -48,7 +48,6 @@ public class HrmEmployeeContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = contactService.createContact(reqVO);
-
         // 断言
         assertNotNull(id);
         assertPojoEquals(reqVO, contactMapper.selectById(id), "id");
@@ -68,7 +67,6 @@ public class HrmEmployeeContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.updateContact(reqVO);
-
         // 断言
         HrmEmployeeContactDO contact = contactMapper.selectById(dbRecord.getId());
         assertPojoEquals(reqVO, contact, "employeeId");
@@ -86,7 +84,6 @@ public class HrmEmployeeContactServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         contactService.deleteContact(id);
-
         // 断言
         assertNull(contactMapper.selectById(id));
     }

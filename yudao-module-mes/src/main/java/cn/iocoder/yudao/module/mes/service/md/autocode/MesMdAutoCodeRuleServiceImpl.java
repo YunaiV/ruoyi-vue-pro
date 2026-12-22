@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.md.autocode.vo.rule.MesMdAut
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.autocode.MesMdAutoCodeRuleDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.md.autocode.MesMdAutoCodePartMapper;
 import cn.iocoder.yudao.module.mes.dal.mysql.md.autocode.MesMdAutoCodeRuleMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -104,7 +105,8 @@ public class MesMdAutoCodeRuleServiceImpl implements MesMdAutoCodeRuleService {
     /**
      * 校验编码规则编码唯一
      */
-    private void validateRuleCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateRuleCodeUnique(Long id, String code) {
         MesMdAutoCodeRuleDO rule = ruleMapper.selectByCode(code);
         if (rule == null) {
             return;

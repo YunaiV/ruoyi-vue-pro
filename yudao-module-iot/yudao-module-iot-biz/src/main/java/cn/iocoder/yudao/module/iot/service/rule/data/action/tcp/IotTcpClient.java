@@ -78,10 +78,10 @@ public class IotTcpClient {
 
             // 更新状态
             connected.set(true);
-            log.info("[connect][TCP 客户端连接成功，服务器地址: {}:{}]", host, port);
+            log.info("[connect][TCP 客户端连接成功，host({}) port({})]", host, port);
         } catch (Exception e) {
             close();
-            log.error("[connect][TCP 客户端连接失败，服务器地址: {}:{}]", host, port, e);
+            log.error("[connect][TCP 客户端连接失败，host({}) port({})]", host, port, e);
             throw e;
         }
     }
@@ -111,10 +111,10 @@ public class IotTcpClient {
             outputStream.write(messageData.getBytes(StandardCharsets.UTF_8));
             outputStream.write('\n'); // 添加换行符作为消息分隔符
             outputStream.flush();
-            log.debug("[sendMessage][发送消息成功，设备 ID: {}，消息长度: {}]",
+            log.debug("[sendMessage][发送消息成功，设备 ID({})，消息长度({})]",
                     message.getDeviceId(), messageData.length());
         } catch (Exception e) {
-            log.error("[sendMessage][发送消息失败，设备 ID: {}]", message.getDeviceId(), e);
+            log.error("[sendMessage][发送消息失败，设备 ID({})]", message.getDeviceId(), e);
             throw e;
         }
     }
@@ -153,7 +153,7 @@ public class IotTcpClient {
 
             // 更新状态
             connected.set(false);
-            log.info("[close][TCP 客户端连接已关闭，服务器地址: {}:{}]", host, port);
+            log.info("[close][TCP 客户端连接已关闭，host({}) port({})]", host, port);
         } catch (Exception e) {
             log.error("[close][关闭 TCP 客户端连接异常]", e);
         }

@@ -25,7 +25,7 @@ public class MesCalTeamSaveReqVO {
     @NotNull(message = "班组类型不能为空")
     private Integer calendarType;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

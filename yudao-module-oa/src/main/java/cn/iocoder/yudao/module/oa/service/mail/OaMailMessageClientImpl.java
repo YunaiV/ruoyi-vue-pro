@@ -10,13 +10,33 @@ import cn.hutool.http.ContentType;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.mail.*;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailCapabilityEnum;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailFolderTypeEnum;
 import com.sun.mail.imap.IMAPFolder;
 import com.sun.mail.imap.IMAPStore;
 import lombok.extern.slf4j.Slf4j;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailAccountDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailProviderDO;
+import javax.mail.Address;
+import javax.mail.FetchProfile;
+import javax.mail.Flags;
+import javax.mail.Folder;
+import javax.mail.Message;
+import javax.mail.MessagingException;
+import javax.mail.Multipart;
+import javax.mail.Part;
+import javax.mail.Session;
+import javax.mail.Store;
+import javax.mail.Transport;
+import javax.mail.UIDFolder;
+import javax.mail.internet.AddressException;
+import javax.mail.internet.InternetAddress;
+import javax.mail.internet.MimeBodyPart;
+import javax.mail.internet.MimeMessage;
+import javax.mail.internet.MimeMultipart;
+import javax.mail.internet.MimeUtility;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -31,9 +51,22 @@ import javax.annotation.Resource;
 import javax.mail.*;
 import javax.mail.internet.*;
 import javax.mail.util.ByteArrayDataSource;
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -340,7 +373,7 @@ public class OaMailMessageClientImpl implements OaMailMessageClient {
             }
             return false;
         } catch (IOException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[hasAttachment][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             throw new MessagingException("无法读取附件结构");
         }
     }
@@ -593,7 +626,7 @@ public class OaMailMessageClientImpl implements OaMailMessageClient {
             }
             return store;
         } catch (MessagingException e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[openImapStore][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             try {
                 store.close();
             } catch (MessagingException ignored) {
@@ -633,7 +666,7 @@ public class OaMailMessageClientImpl implements OaMailMessageClient {
             }
             return true;
         } catch (Exception e) {
-            log.warn("[mail][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
+            log.warn("[testConnection][远端操作失败，异常类型({})]", e.getClass().getSimpleName());
             // 不向前端返回可能包含账号、连接参数或凭据的底层异常
             return false;
         }

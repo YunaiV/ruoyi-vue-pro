@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceModbusConfigDO
 import cn.iocoder.yudao.module.iot.dal.dataobject.product.IotProductDO;
 import cn.iocoder.yudao.module.iot.dal.mysql.device.IotDeviceModbusConfigMapper;
 import cn.iocoder.yudao.module.iot.service.product.IotProductService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
@@ -80,7 +81,8 @@ public class IotDeviceModbusConfigServiceImpl implements IotDeviceModbusConfigSe
      * @param saveReqVO    连接配置
      * @param protocolType 产品的协议类型
      */
-    private void validateModbusConfigByProtocolType(IotDeviceModbusConfigSaveReqVO saveReqVO, String protocolType) {
+    @VisibleForTesting
+    void validateModbusConfigByProtocolType(IotDeviceModbusConfigSaveReqVO saveReqVO, String protocolType) {
         IotProtocolTypeEnum protocolTypeEnum = IotProtocolTypeEnum.of(protocolType);
         if (protocolTypeEnum == null) {
             return;

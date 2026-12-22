@@ -16,3 +16,7 @@ DELETE FROM "iot_device_opc_ua_config";
 DELETE FROM "iot_device_opc_ua_point";
 DELETE FROM "iot_opc_ua_server_config";
 DELETE FROM "iot_opc_ua_server_node";
+DELETE FROM "iot_device_group";
+DELETE FROM "iot_device_modbus_config";
+DELETE FROM "iot_product_category";
+DELETE FROM "iot_data_sink";

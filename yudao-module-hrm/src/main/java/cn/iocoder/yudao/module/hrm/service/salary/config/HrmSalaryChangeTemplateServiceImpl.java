@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.config.HrmSalaryChangeT
 import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.config.HrmSalaryOptionDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.salary.config.HrmSalaryChangeTemplateMapper;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -36,6 +37,7 @@ public class HrmSalaryChangeTemplateServiceImpl implements HrmSalaryChangeTempla
 
     @Resource
     private HrmSalaryChangeTemplateMapper salaryChangeTemplateMapper;
+
     @Resource
     private HrmSalaryOptionService salaryOptionService;
 
@@ -110,7 +112,8 @@ public class HrmSalaryChangeTemplateServiceImpl implements HrmSalaryChangeTempla
         }
     }
 
-    private HrmSalaryChangeTemplateDO validateSalaryChangeTemplateExists(Long id) {
+    @VisibleForTesting
+    HrmSalaryChangeTemplateDO validateSalaryChangeTemplateExists(Long id) {
         HrmSalaryChangeTemplateDO template = salaryChangeTemplateMapper.selectById(id);
         if (template == null) {
             throw exception(SALARY_CHANGE_TEMPLATE_NOT_EXISTS);

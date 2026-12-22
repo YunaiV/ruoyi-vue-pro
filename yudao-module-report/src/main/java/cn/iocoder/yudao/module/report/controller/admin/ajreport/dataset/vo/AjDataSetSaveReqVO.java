@@ -64,11 +64,11 @@ public class AjDataSetSaveReqVO {
     @Size(max = 50, message = "数据源编码长度不能超过 50")
     private String sourceCode;
 
-    @Schema(description = "查询内容：sql 类型为查询 SQL；http 类型为请求信息 JSON（apiUrl、method、header、body）")
+    @Schema(description = "查询内容：sql 类型为查询 SQL；http 类型为请求信息 JSON（apiUrl、method、header、body）", example = "select id, nickname from system_users")
     @Size(max = QUERY_MAX_LENGTH, message = "查询内容长度不能超过 " + QUERY_MAX_LENGTH)
     private String query;
 
-    @Schema(description = "结果样例，JSON 数组；保存时只保留第一行")
+    @Schema(description = "结果样例，JSON 数组；保存时只保留第一行", example = "[{\"id\":1,\"nickname\":\"芋道\"}]")
     @Size(max = SAMPLE_RESULT_MAX_LENGTH, message = "结果样例长度不能超过 " + SAMPLE_RESULT_MAX_LENGTH)
     private String sampleResult;
 
@@ -125,7 +125,8 @@ public class AjDataSetSaveReqVO {
         @Schema(description = "是否必填；为空时按必填处理", example = "true")
         private Boolean required;
 
-        @Schema(description = "校验脚本（JS），返回 true 表示通过，也可以返回转换后的参数值；非空时需要脚本权限")
+        @Schema(description = "校验脚本（JS），返回 true 表示通过，也可以返回转换后的参数值；非空时需要脚本权限",
+                example = "function verification(data) { return true; }")
         @Size(max = 2048, message = "校验脚本长度不能超过 2048")
         private String validationScript;
 
@@ -149,7 +150,8 @@ public class AjDataSetSaveReqVO {
         @InEnum(value = AjDataSetTransformTypeEnum.class, message = "转换类型必须是 {value}")
         private String type;
 
-        @Schema(description = "转换脚本：js、javaBean 类型为脚本，非空时需要脚本权限；dict 类型为 {字段: {键: 显示值}} 的 JSON")
+        @Schema(description = "转换脚本：js、javaBean 类型为脚本，非空时需要脚本权限；dict 类型为 {字段: {键: 显示值}} 的 JSON",
+                example = "{\"status\": {\"0\": \"待支付\", \"10\": \"已支付\"}}")
         @Size(max = 10800, message = "转换脚本长度不能超过 10800")
         private String transformScript;
 

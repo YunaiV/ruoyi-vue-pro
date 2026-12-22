@@ -45,7 +45,7 @@ public class CrmClueSaveReqVO {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime contactNextTime;
 
-    @Schema(description = "负责人编号", example = "2048")
+    @Schema(description = "负责人编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
     @NotNull(message = "负责人编号不能为空")
     private Long ownerUserId;
 

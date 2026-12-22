@@ -11,7 +11,7 @@ public interface DictTypeConstants {
 
     String ORDER_STATUS = "pay_order_status"; // 支付状态
 
-    String REFUND_STATUS = "pay_order_status"; // 退款状态
+    String REFUND_STATUS = "pay_refund_status"; // 退款状态
 
     String NOTIFY_STATUS = "pay_notify_status"; // 回调状态
 

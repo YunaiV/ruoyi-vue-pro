@@ -90,7 +90,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：3 天 × 3 班次 = 9 条排班记录，班组按 白班 → 夜班 → 中班 轮转
         // 说明：原先按 白班 → 中班 → 夜班 轮转时，B 组 4/1 中班 24:00 下班后会立即接 4/2 00:00 的夜班，没有休息间隔
         List<MesCalTeamShiftDO> records = getRecords(planId);
@@ -148,7 +147,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：每天 1 条排班记录
         List<MesCalTeamShiftDO> records = getRecords(planId);
         assertEquals(3, records.size());
@@ -230,7 +228,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：3 天 × 2 班次 = 6 条排班记录，每天换班
         List<MesCalTeamShiftDO> records = getRecords(planId);
         assertEquals(6, records.size());
@@ -254,7 +251,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：1 天 × 2 班次 = 2 条排班记录
         List<MesCalTeamShiftDO> records = getRecords(planId);
         assertEquals(2, records.size());
@@ -295,7 +291,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：与默认班次一致，2 天 × 3 班次 = 6 条排班记录，换班后休息 8 / 8 / 32 小时
         List<MesCalTeamShiftDO> records = getRecords(planId);
         assertEquals(6, records.size());
@@ -369,7 +364,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：节假日停班，3 个有效排班日 × 2 班次 = 6 条排班记录
         List<MesCalTeamShiftDO> records = getRecords(planId);
         assertEquals(6, records.size());
@@ -397,7 +391,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：从 10-20 开始排班，10-20 为第 1 个有效排班日，不换班
         List<MesCalTeamShiftDO> records = getRecords(planId);
         assertEquals(4, records.size());
@@ -422,7 +415,6 @@ public class MesCalTeamShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         teamShiftService.generateTeamShiftRecords(planId);
-
         // 断言：不生成排班记录
         assertTrue(teamShiftMapper.selectListByPlanId(planId).isEmpty());
     }

@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.slip.HrmSalarySlipTempl
 import cn.iocoder.yudao.module.hrm.dal.mysql.salary.slip.HrmSalarySlipSendRecordMapper;
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.hrm.enums.salary.monthrecord.HrmSalaryMonthRecordStatusEnum;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
@@ -199,7 +200,8 @@ public class HrmSalarySlipSendRecordServiceImpl implements HrmSalarySlipSendReco
         return convertList(employees, HrmEmployeeDO::getId);
     }
 
-    private HrmSalarySlipSendRecordDO validateSalarySlipSendRecordExists(Long id) {
+    @VisibleForTesting
+    HrmSalarySlipSendRecordDO validateSalarySlipSendRecordExists(Long id) {
         HrmSalarySlipSendRecordDO salarySlipSendRecord = salarySlipSendRecordMapper.selectById(id);
         if (salarySlipSendRecord == null) {
             throw exception(SALARY_SLIP_RECORD_NOT_EXISTS);

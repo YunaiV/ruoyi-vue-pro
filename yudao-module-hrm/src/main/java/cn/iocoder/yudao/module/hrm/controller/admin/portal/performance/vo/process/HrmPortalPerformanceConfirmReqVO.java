@@ -15,7 +15,7 @@ public class HrmPortalPerformanceConfirmReqVO {
     @NotNull(message = "员工绩效考核不能为空")
     private Long assessmentId;
 
-    @Schema(description = "是否通过", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "是否通过，参见 HrmPerformanceConfirmationResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "确认结果不能为空")
     @InEnum(value = HrmPerformanceConfirmationResultEnum.class, message = "确认结果必须是 {value}")
     private Integer pass;

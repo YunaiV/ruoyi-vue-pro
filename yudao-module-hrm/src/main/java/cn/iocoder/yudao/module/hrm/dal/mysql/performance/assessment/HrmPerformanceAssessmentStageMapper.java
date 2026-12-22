@@ -22,6 +22,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * HRM 员工绩效考核阶段 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformanceAssessmentStageMapper
         extends BaseMapperX<HrmPerformanceAssessmentStageDO> {
@@ -140,7 +145,7 @@ public interface HrmPerformanceAssessmentStageMapper
                 .orderByAsc(HrmPerformanceAssessmentStageDO::getId));
     }
 
-    default void deleteByAssessmentIds(Collection<Long> assessmentIds) {
+    default void deleteListByAssessmentIds(Collection<Long> assessmentIds) {
         delete(new LambdaQueryWrapperX<HrmPerformanceAssessmentStageDO>()
                 .in(HrmPerformanceAssessmentStageDO::getAssessmentId, assessmentIds));
     }

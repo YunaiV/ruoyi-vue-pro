@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.iot.enums.rule;
 
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 
@@ -11,7 +11,7 @@ import java.util.Arrays;
  *
  * @author 芋道源码
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum IotDataSinkTypeEnum implements ArrayValuable<Integer> {
 
@@ -26,7 +26,10 @@ public enum IotDataSinkTypeEnum implements ArrayValuable<Integer> {
 
     ROCKETMQ(30, "RocketMQ"),
     RABBITMQ(31, "RabbitMQ"),
-    KAFKA(32, "Kafka");
+    KAFKA(32, "Kafka"),
+
+    DEVICE(40, "转发到设备"),
+    TOPIC(41, "转发到 Topic");
 
     /**
      * 类型

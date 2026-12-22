@@ -63,7 +63,6 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
 
         // 调用
         Long templateId = resultTemplateService.createPerformanceResultTemplate(createReqVO);
-
         // 断言
         HrmPerformanceResultTemplateDO template = resultTemplateMapper.selectById(templateId);
         assertEquals("默认等级模板", template.getName());
@@ -103,7 +102,6 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
 
         // 调用
         resultTemplateService.updatePerformanceResultTemplate(updateReqVO);
-
         // 断言
         HrmPerformanceResultTemplateDO oldTemplate = resultTemplateMapper.selectById(template.getId());
         assertEquals(CommonStatusEnum.DISABLE.getStatus(), oldTemplate.getStatus());
@@ -170,7 +168,6 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
 
         // 调用
         resultTemplateService.deletePerformanceResultTemplate(template.getId());
-
         // 断言
         assertNull(resultTemplateMapper.selectById(template.getId()));
     }
@@ -188,6 +185,7 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
         // 调用，并断言异常
         assertServiceException(() -> resultTemplateService.deletePerformanceResultTemplate(template.getId()),
                 PERFORMANCE_DATA_ILLEGAL);
+        // 断言
         assertEquals(template.getName(), resultTemplateMapper.selectById(template.getId()).getName());
     }
 
@@ -204,7 +202,6 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
         // 调用
         resultTemplateService.deletePerformanceResultTemplateList(
                 Arrays.asList(template01.getId(), template02.getId()));
-
         // 断言
         assertNull(resultTemplateMapper.selectById(template01.getId()));
         assertNull(resultTemplateMapper.selectById(template02.getId()));
@@ -226,6 +223,7 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
         // 调用，并断言异常：批量删除失败时，已处理的模板也不能被删除
         assertServiceException(() -> resultTemplateService.deletePerformanceResultTemplateList(
                 Arrays.asList(template01.getId(), template02.getId())), PERFORMANCE_DATA_ILLEGAL);
+        // 断言
         assertEquals(template01.getName(), resultTemplateMapper.selectById(template01.getId()).getName());
         assertEquals(template02.getName(), resultTemplateMapper.selectById(template02.getId()).getName());
     }
@@ -247,7 +245,6 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
         // 调用
         PageResult<HrmPerformanceResultTemplateDO> pageResult =
                 resultTemplateService.getPerformanceResultTemplatePage(pageReqVO);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(template01.getId(), getFirst(pageResult.getList()).getId());
@@ -270,15 +267,12 @@ public class HrmPerformanceResultTemplateServiceImplTest extends BaseDbUnitTest 
                 resultTemplateService.getPerformanceResultTemplateList(CommonStatusEnum.ENABLE.getStatus());
         List<HrmPerformanceResultTemplateDO> allTemplates =
                 resultTemplateService.getPerformanceResultTemplateList(null);
-
         // 断言
         assertEquals(1, enableTemplates.size());
         assertEquals(enableTemplate.getId(), getFirst(enableTemplates).getId());
         assertEquals(2, allTemplates.size());
         assertEquals(enableTemplate.getId(), getFirst(allTemplates).getId());
     }
-
-    // ========== 随机对象 ==========
 
     private void updateResultTemplateTime(Long id, LocalDateTime updateTime) {
         resultTemplateMapper.update(null, new LambdaUpdateWrapper<HrmPerformanceResultTemplateDO>()

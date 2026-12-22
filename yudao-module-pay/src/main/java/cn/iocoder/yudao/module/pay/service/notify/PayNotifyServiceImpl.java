@@ -192,7 +192,7 @@ public class PayNotifyServiceImpl implements PayNotifyService {
             // 因此，此处我们通过第 notifyTimes 通知次数是否匹配来判断
             PayNotifyTaskDO dbTask = notifyTaskMapper.selectById(task.getId());
             if (ObjectUtil.notEqual(task.getNotifyTimes(), dbTask.getNotifyTimes())) {
-                log.warn("[executeNotify][task({}) 任务被忽略，原因是它的通知不是第 ({}) 次，可能是因为并发执行了]",
+                log.warn("[executeNotify][task({}) 任务被忽略，原因是它的通知不是第({}) 次，可能是因为并发执行了]",
                         JsonUtils.toJsonString(task), dbTask.getNotifyTimes());
                 return;
             }

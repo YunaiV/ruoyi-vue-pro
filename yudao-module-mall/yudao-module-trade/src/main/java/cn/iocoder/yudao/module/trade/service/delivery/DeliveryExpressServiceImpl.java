@@ -3,12 +3,13 @@ package cn.iocoder.yudao.module.trade.service.delivery;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressExportReqVO;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressPageReqVO;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressSaveReqVO;
-import cn.iocoder.yudao.module.trade.convert.delivery.DeliveryExpressConvert;
 import cn.iocoder.yudao.module.trade.dal.dataobject.delivery.DeliveryExpressDO;
 import cn.iocoder.yudao.module.trade.dal.mysql.delivery.DeliveryExpressMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -36,7 +37,7 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
         // 校验编码是否唯一
         validateExpressCodeUnique(createReqVO.getCode(), null);
         // 插入：新增不接受指定编号
-        DeliveryExpressDO deliveryExpress = DeliveryExpressConvert.INSTANCE.convert(createReqVO).setId(null);
+        DeliveryExpressDO deliveryExpress = BeanUtils.toBean(createReqVO, DeliveryExpressDO.class).setId(null);
         deliveryExpressMapper.insert(deliveryExpress);
         // 返回
         return deliveryExpress.getId();
@@ -52,7 +53,7 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
         // 校验编码是否唯一
         validateExpressCodeUnique(updateReqVO.getCode(), updateReqVO.getId());
         // 更新
-        DeliveryExpressDO updateObj = DeliveryExpressConvert.INSTANCE.convert(updateReqVO);
+        DeliveryExpressDO updateObj = BeanUtils.toBean(updateReqVO, DeliveryExpressDO.class);
         deliveryExpressMapper.updateById(updateObj);
     }
 
@@ -70,7 +71,8 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
      * @param code 快递公司编码
      * @param id   快递公司编号，新增时为 null
      */
-    private void validateExpressCodeUnique(String code, Long id) {
+    @VisibleForTesting
+    void validateExpressCodeUnique(String code, Long id) {
         DeliveryExpressDO express = deliveryExpressMapper.selectByCode(code);
         if (express == null) {
             return;
@@ -89,7 +91,8 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
      *
      * @param id 快递公司编号
      */
-    private void validateDeliveryExpressExists(Long id) {
+    @VisibleForTesting
+    void validateDeliveryExpressExists(Long id) {
         if (deliveryExpressMapper.selectById(id) == null) {
             throw exception(EXPRESS_NOT_EXISTS);
         }

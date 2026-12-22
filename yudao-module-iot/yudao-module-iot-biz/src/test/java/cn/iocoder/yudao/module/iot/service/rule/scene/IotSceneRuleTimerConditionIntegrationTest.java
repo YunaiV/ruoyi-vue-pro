@@ -20,7 +20,10 @@ import cn.iocoder.yudao.module.iot.service.rule.scene.matcher.IotSceneRuleMatche
 import cn.iocoder.yudao.module.iot.service.rule.scene.timer.IotSceneRuleTimerHandler;
 import cn.iocoder.yudao.module.iot.service.rule.scene.timer.IotTimerConditionEvaluator;
 import cn.iocoder.yudao.module.iot.service.product.IotProductService;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.context.annotation.Bean;
@@ -28,7 +31,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import java.lang.reflect.Field;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
@@ -117,8 +125,6 @@ public class IotSceneRuleTimerConditionIntegrationTest extends BaseMockitoUnitTe
             throw new RuntimeException("Failed to inject dependencies", e);
         }
     }
-
-    // ========== 辅助方法 ==========
 
     private IotSceneRuleDO createBaseSceneRule() {
         IotSceneRuleDO sceneRule = new IotSceneRuleDO();
@@ -212,8 +218,6 @@ public class IotSceneRuleTimerConditionIntegrationTest extends BaseMockitoUnitTe
         groups.add(group);
         return groups;
     }
-
-    // ========== 测试用例 ==========
 
     @Nested
     @DisplayName("空条件组测试 - Validates: Requirement 2.1")

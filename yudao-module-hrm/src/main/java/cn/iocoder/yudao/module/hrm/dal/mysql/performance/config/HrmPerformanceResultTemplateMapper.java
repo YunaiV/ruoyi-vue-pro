@@ -10,6 +10,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * HRM 绩效结果模板 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmPerformanceResultTemplateMapper extends BaseMapperX<HrmPerformanceResultTemplateDO> {
 

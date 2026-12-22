@@ -30,7 +30,7 @@ public class Demo01ContactSaveReqVO {
     @NotEmpty(message = "简介不能为空")
     private String description;
 
-    @Schema(description = "头像")
+    @Schema(description = "头像", example = "https://www.iocoder.cn/xx.png")
     private String avatar;
 
 }

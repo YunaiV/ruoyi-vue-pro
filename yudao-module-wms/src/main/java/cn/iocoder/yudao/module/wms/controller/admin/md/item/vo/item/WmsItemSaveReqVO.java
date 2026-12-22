@@ -43,7 +43,7 @@ public class WmsItemSaveReqVO {
     @Size(max = 255, message = "备注长度不能超过 255 个字符")
     private String remark;
 
-    @Schema(description = "规格列表")
+    @Schema(description = "规格列表", requiredMode = Schema.RequiredMode.REQUIRED)
     @Valid
     @NotEmpty(message = "至少包含一个商品规格")
     private List<WmsItemSkuSaveReqVO> skus;

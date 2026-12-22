@@ -19,7 +19,15 @@ import org.apache.pdfbox.util.Matrix;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -1588,7 +1596,7 @@ public final class AjWordPdfWriter {
                 image = PDImageXObject.createFromByteArray(document, content, "image");
             }
         } catch (IOException | RuntimeException ex) {
-            log.warn("[image][图片无法读取或格式不支持，不画：{}]", ex.getMessage());
+            log.warn("[image][图片无法读取或格式不支持，不画，原因({})]", ex.getMessage());
         }
         images.put(source, image);
         return image;

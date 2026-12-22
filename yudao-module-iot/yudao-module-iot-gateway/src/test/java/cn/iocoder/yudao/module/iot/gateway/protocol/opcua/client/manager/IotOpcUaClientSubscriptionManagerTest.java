@@ -67,8 +67,6 @@ public class IotOpcUaClientSubscriptionManagerTest {
         vertx.close().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
     }
 
-    // ========== synchronize ==========
-
     @Test
     public void testSynchronize_serviceFailureThrows() throws Exception {
         // mock 方法：CreateMonitoredItems 服务级失败（例如超时、Subscription 失效）
@@ -95,8 +93,6 @@ public class IotOpcUaClientSubscriptionManagerTest {
         assertEquals(1, failures.size());
         assertTrue(failures.get(0).contains("temperature"));
     }
-
-    // ========== execute ==========
 
     @Test
     public void testExecute_serviceFailureRebuildAndRetry() throws Exception {
@@ -134,14 +130,11 @@ public class IotOpcUaClientSubscriptionManagerTest {
             session.nextGeneration();
             return null;
         });
-
         // 断言：旧代的失败不给新代的订阅组标记重建、安排重试
         await().atMost(5, TimeUnit.SECONDS).until(() -> callOnContext(() -> !group.isBusy()));
         assertFalse(callOnContext(group::isRebuild));
         assertNull(callOnContext(group::getRetryTimerId));
     }
-
-    // ========== onSessionActive ==========
 
     @Test
     public void testOnSessionActive_applyMaxMonitoredItemsPerCall() throws Exception {
@@ -159,7 +152,6 @@ public class IotOpcUaClientSubscriptionManagerTest {
             subscriptionManager.onSessionActive(session, false);
             return null;
         });
-
         // 断言：应用到 Subscription（Milo 据此重新计算分批大小），不重建
         verify(subscription).setMaxMonitoredItemsPerCall(eq(uint(2)));
         assertFalse(callOnContext(group::isRebuild));
@@ -187,8 +179,6 @@ public class IotOpcUaClientSubscriptionManagerTest {
         assertNull(callOnContext(group::getRetryTimerId));
     }
 
-    // ========== 过期回调 ==========
-
     @Test
     public void testHandleData_staleGenerationDropped() throws Exception {
         // 准备参数：会话激活，设备的 MonitoredItem
@@ -215,6 +205,7 @@ public class IotOpcUaClientSubscriptionManagerTest {
             subscriptionManager.handleData(session, staleGeneration, group, null, items, values);
             return null;
         });
+        // 断言
         verify(upstreamHandler, never()).collectValue(any(), anyLong(), anyString(), any(), any());
 
         // 调用：当前代的通知正常处理
@@ -222,6 +213,7 @@ public class IotOpcUaClientSubscriptionManagerTest {
             subscriptionManager.handleData(session, session.getGeneration(), group, null, items, values);
             return null;
         });
+        // 断言
         verify(upstreamHandler).collectValue(same(session), eq(DEVICE_ID), eq("temperature"), same(values.get(0)), any());
     }
 
@@ -242,16 +234,17 @@ public class IotOpcUaClientSubscriptionManagerTest {
             subscriptionManager.requestRebuild(session, staleGeneration, group, null, "test");
             return null;
         });
+        // 断言
         assertFalse(callOnContext(group::isRebuild));
+
         // 调用：当前代的重建请求生效
         callOnContext(() -> {
             subscriptionManager.requestRebuild(session, session.getGeneration(), group, null, "test");
             return null;
         });
+        // 断言
         assertTrue(callOnContext(group::isRebuild));
     }
-
-    // ========== 工具方法 ==========
 
     private static ItemBinding newItemBinding() {
         return new ItemBinding(DEVICE_ID, "temperature", NodeId.parse("ns=1;s=Temperature"), 0);

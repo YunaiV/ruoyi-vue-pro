@@ -24,7 +24,7 @@ public class OaDiscussionSaveReqVO {
     @Schema(description = "讨论编号", example = "1024")
     private Long id;
 
-    @Schema(description = "讨论类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "讨论类型，参见 OaDiscussionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "讨论类型不能为空")
     @InEnum(value = OaDiscussionTypeEnum.class, message = "讨论类型必须是 {value}")
     private Integer type;

@@ -1,10 +1,11 @@
 package cn.iocoder.yudao.module.member.service.signin;
 
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigSaveReqVO;
-import cn.iocoder.yudao.module.member.convert.signin.MemberSignInConfigConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.signin.MemberSignInConfigDO;
 import cn.iocoder.yudao.module.member.dal.mysql.signin.MemberSignInConfigMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -35,7 +36,7 @@ public class MemberSignInConfigServiceImpl implements MemberSignInConfigService 
         validateSignInConfigDayUnique(createReqVO.getDay(), null);
 
         // 插入（创建时不接受指定编号）
-        MemberSignInConfigDO signInConfig = MemberSignInConfigConvert.INSTANCE.convert(createReqVO).setId(null);
+        MemberSignInConfigDO signInConfig = BeanUtils.toBean(createReqVO, MemberSignInConfigDO.class).setId(null);
         memberSignInConfigMapper.insert(signInConfig);
         // 返回
         return signInConfig.getId();
@@ -52,7 +53,7 @@ public class MemberSignInConfigServiceImpl implements MemberSignInConfigService 
         validateSignInConfigDayUnique(updateReqVO.getDay(), updateReqVO.getId());
 
         // 更新
-        MemberSignInConfigDO updateObj = MemberSignInConfigConvert.INSTANCE.convert(updateReqVO);
+        MemberSignInConfigDO updateObj = BeanUtils.toBean(updateReqVO, MemberSignInConfigDO.class);
         memberSignInConfigMapper.updateById(updateObj);
     }
 
@@ -67,7 +68,8 @@ public class MemberSignInConfigServiceImpl implements MemberSignInConfigService 
     /**
      * 校验签到规则存在
      */
-    private void validateSignInConfigExists(Long id) {
+    @VisibleForTesting
+    void validateSignInConfigExists(Long id) {
         if (memberSignInConfigMapper.selectById(id) == null) {
             throw exception(SIGN_IN_CONFIG_NOT_EXISTS);
         }
@@ -79,7 +81,8 @@ public class MemberSignInConfigServiceImpl implements MemberSignInConfigService 
      * @param day 天
      * @param id  编号，只有更新的时候会传递
      */
-    private void validateSignInConfigDayUnique(Integer day, Long id) {
+    @VisibleForTesting
+    void validateSignInConfigDayUnique(Integer day, Long id) {
         MemberSignInConfigDO config = memberSignInConfigMapper.selectByDay(day);
         if (config == null) {
             return;

@@ -1,11 +1,12 @@
 package cn.iocoder.yudao.module.promotion.service.banner;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerSaveReqVO;
-import cn.iocoder.yudao.module.promotion.convert.banner.BannerConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.banner.BannerDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.banner.BannerMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -31,7 +32,7 @@ public class BannerServiceImpl implements BannerService {
     @Override
     public Long createBanner(BannerSaveReqVO createReqVO) {
         // 插入
-        BannerDO banner = BannerConvert.INSTANCE.convert(createReqVO).setId(null); // 创建时不接受指定编号
+        BannerDO banner = BeanUtils.toBean(createReqVO, BannerDO.class).setId(null); // 创建时不接受指定编号
         bannerMapper.insert(banner);
         // 返回
         return banner.getId();
@@ -45,7 +46,7 @@ public class BannerServiceImpl implements BannerService {
         }
         validateBannerExists(updateReqVO.getId());
         // 更新
-        BannerDO updateObj = BannerConvert.INSTANCE.convert(updateReqVO);
+        BannerDO updateObj = BeanUtils.toBean(updateReqVO, BannerDO.class);
         bannerMapper.updateById(updateObj);
     }
 
@@ -62,7 +63,8 @@ public class BannerServiceImpl implements BannerService {
      *
      * @param id Banner 编号
      */
-    private void validateBannerExists(Long id) {
+    @VisibleForTesting
+    void validateBannerExists(Long id) {
         if (bannerMapper.selectById(id) == null) {
             throw exception(BANNER_NOT_EXISTS);
         }

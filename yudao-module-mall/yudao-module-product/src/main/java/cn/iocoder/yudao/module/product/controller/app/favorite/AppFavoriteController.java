@@ -13,7 +13,13 @@ import cn.iocoder.yudao.module.product.service.favorite.ProductFavoriteService;
 import cn.iocoder.yudao.module.product.service.spu.ProductSpuService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
@@ -26,6 +32,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "用户 APP - 商品收藏")
 @RestController
 @RequestMapping("/product/favorite")
+@Validated
 public class AppFavoriteController {
 
     @Resource
@@ -48,7 +55,7 @@ public class AppFavoriteController {
 
     @GetMapping(value = "/page")
     @Operation(summary = "查询商品收藏分页")
-    public CommonResult<PageResult<AppFavoriteRespVO>> getFavoritePage(AppFavoritePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AppFavoriteRespVO>> getFavoritePage(@Valid AppFavoritePageReqVO pageReqVO) {
         PageResult<ProductFavoriteDO> favoritePage = productFavoriteService.getFavoritePage(getLoginUserId(), pageReqVO);
         if (CollUtil.isEmpty(favoritePage.getList())) {
             return success(PageResult.empty());

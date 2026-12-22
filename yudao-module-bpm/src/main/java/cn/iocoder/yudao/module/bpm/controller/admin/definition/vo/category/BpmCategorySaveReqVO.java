@@ -31,7 +31,7 @@ public class BpmCategorySaveReqVO {
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
-    @Schema(description = "分类排序", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "分类排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "分类排序不能为空")
     private Integer sort;
 

@@ -86,7 +86,7 @@ public class FmsVoucherWordController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询凭证字精简列表")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
-    public CommonResult<List<FmsVoucherWordRespVO>> getVoucherWordSimpleList(
+    public CommonResult<List<FmsVoucherWordRespVO>> getSimpleVoucherWordList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
         return success(convertList(voucherWordService.getVoucherWordList(
                 accountSetId, getLoginUserId()), voucherWord -> new FmsVoucherWordRespVO()

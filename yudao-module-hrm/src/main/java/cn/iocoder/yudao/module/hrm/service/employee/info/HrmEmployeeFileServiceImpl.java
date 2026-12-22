@@ -34,6 +34,7 @@ public class HrmEmployeeFileServiceImpl implements HrmEmployeeFileService {
 
     @Resource
     private HrmEmployeeFileMapper employeeFileMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
 

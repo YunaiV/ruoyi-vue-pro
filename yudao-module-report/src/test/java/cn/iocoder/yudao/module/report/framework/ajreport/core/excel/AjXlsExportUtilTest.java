@@ -3,7 +3,20 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.FormulaError;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.PrintSetup;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.VerticalAlignment;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.util.Units;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
@@ -78,7 +91,7 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_valuesMergesFormulasAndDimensions() throws IOException {
-        // 调用：用样例工作簿 WORKBOOK 生成 xlsx 并用 POI 读回
+        // 调用，并断言：用样例工作簿 WORKBOOK 生成 xlsx 并用 POI 读回
         try (XSSFWorkbook wb = roundTrip(parse(WORKBOOK))) {
             // 断言：工作表、单元格值与类型、合并区域、行列尺寸（分项见下）
             assertEquals(1, wb.getNumberOfSheets());
@@ -114,7 +127,7 @@ public class AjXlsExportUtilTest {
             // 合并区域：A1:C1、A5:A6（被覆盖的单元格不产生合并）
             List<String> merged = sheet.getMergedRegions().stream().map(CellRangeAddress::formatAsString)
                     .sorted().collect(Collectors.toList());
-            assertEquals(java.util.Arrays.asList("A1:C1", "A5:A6"), merged);
+            assertEquals(Arrays.asList("A1:C1", "A5:A6"), merged);
 
             // 行列数：最后一行 7（第 8 行），第 1 行有 3 个单元格
             assertEquals(7, sheet.getLastRowNum());
@@ -155,7 +168,7 @@ public class AjXlsExportUtilTest {
                 + "{\"r\":8,\"c\":1,\"v\":{\"v\":5,\"f\":\"=SUM((\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
                 + "]}]";
 
-        // 调用：生成 xlsx 并读回
+        // 调用，并断言：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             Sheet sheet = wb.getSheetAt(0);
             // 断言：公式的缓存值按展开后的数据重算
@@ -273,7 +286,7 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_styles_fontFillAlignmentAndBorders() throws IOException {
-        // 调用：用样例工作簿 WORKBOOK 生成 xlsx 并读回
+        // 调用，并断言：用样例工作簿 WORKBOOK 生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(WORKBOOK))) {
             Sheet sheet = wb.getSheetAt(0);
             // 断言：标题单元格的字体、填充、对齐
@@ -317,7 +330,7 @@ public class AjXlsExportUtilTest {
         }
         List<JSONObject> sheets = parse("[{\"name\":\"big\",\"celldata\":[" + cells + "]}]");
 
-        // 调用：生成 xlsx 并读回
+        // 调用，并断言：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(sheets)) {
             // 断言：70000 行全部写出，样式被共用，样式数远小于单元格数
             Sheet sheet = wb.getSheetAt(0);
@@ -336,7 +349,7 @@ public class AjXlsExportUtilTest {
                 + "{\"r\":1,\"c\":1,\"v\":{\"mc\":{\"r\":1,\"c\":0}}}]}]");
         new AjExcelSheetExpander(null, null, null).expand(sheets);
 
-        // 调用
+        // 调用，并断言
         try (XSSFWorkbook wb = roundTrip(sheets)) {
             Sheet sheet = wb.getSheetAt(0);
             // 断言：A1 保留红色填充，内容为空
@@ -434,7 +447,7 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_sheetNamesAreSanitizedAndDeduplicated() throws IOException {
-        // 调用：导出两个非法字符的同名工作表和一个没有名称的工作表
+        // 调用，并断言：导出两个非法字符的同名工作表和一个没有名称的工作表
         try (XSSFWorkbook wb = roundTrip(parse("[{\"name\":\"a/b\"},{\"name\":\"a/b\"},{}]"))) {
             // 断言：非法字符被替换，重名自动加序号，没有名称的按位置命名
             assertEquals(3, wb.getNumberOfSheets());
@@ -446,7 +459,7 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_noSheets_stillProducesAValidWorkbook() throws IOException {
-        // 调用：没有任何工作表
+        // 调用，并断言：没有任何工作表
         try (XSSFWorkbook wb = roundTrip(new ArrayList<>())) {
             // 断言：仍生成合法的工作簿
             assertEquals(1, wb.getNumberOfSheets());
@@ -464,7 +477,7 @@ public class AjXlsExportUtilTest {
                 + "{\"r\":2000000,\"c\":0,\"v\":{\"v\":\"越界\"}},"
                 + "{\"r\":0,\"c\":99999,\"v\":{\"v\":\"越界\"}}]}]";
 
-        // 调用：生成 xlsx 并读回
+        // 调用，并断言：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             // 断言：导出成功，非法内容被忽略或限制
             Sheet sheet = wb.getSheetAt(0);
@@ -485,7 +498,7 @@ public class AjXlsExportUtilTest {
                 + "\"range\":[{\"row\":[-3,0],\"column\":[-3,0]}]}]},"
                 + "\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"A\"}}]}]";
 
-        // 调用：生成 xlsx 并读回
+        // 调用，并断言：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             Sheet sheet = wb.getSheetAt(0);
             // 断言：右下角超界选区中位于工作表范围内的单元格被加上边框
@@ -514,7 +527,7 @@ public class AjXlsExportUtilTest {
         assertEquals(-1, AjXlsExportUtil.parseColor(null));
     }
 
-    // ========== 上游跟进：图片、页面设置 ==========
+    // 上游跟进：图片、页面设置
 
     /**
      * @return 指定大小的 PNG 图片内容
@@ -633,7 +646,7 @@ public class AjXlsExportUtilTest {
         String json = "[{\"name\":\"s\",\"config\":{\"columnlen\":{\"0\":199},\"rowlen\":{\"1\":39},\"rowhidden\":{\"0\":0}},"
                 + "\"celldata\":[],\"images\":{\"img\":" + image(dataUrl, 200, 40, 10, 10, null) + "}}]";
 
-        // 调用
+        // 调用，并断言
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             // 断言：隐藏的第 1 行不占位，第 2 行占 40 像素，图片落在 B3 的左上角
             XSSFClientAnchor anchor = pictures(wb.getSheetAt(0)).get(0).getClientAnchor();
@@ -700,7 +713,7 @@ public class AjXlsExportUtilTest {
         ByteArrayOutputStream streamed = new ByteArrayOutputStream();
         AjXlsExportUtil.writeXlsxStreaming(sheets, streamed);
 
-        // 调用：内存写出、流式写出
+        // 调用，并断言：内存写出、流式写出
         try (XSSFWorkbook wb = roundTrip(sheets);
              XSSFWorkbook streaming = new XSSFWorkbook(new ByteArrayInputStream(streamed.toByteArray()))) {
             for (XSSFWorkbook workbook : Arrays.asList(wb, streaming)) {
@@ -719,7 +732,7 @@ public class AjXlsExportUtilTest {
         }
     }
 
-    // ========== 上游 I9AKF7：流式写出 ==========
+    // 上游 I9AKF7：流式写出
 
     private static XSSFWorkbook streamingRoundTrip(List<JSONObject> sheets) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -764,7 +777,7 @@ public class AjXlsExportUtilTest {
         sheets.get(0).getJSONObject("config").put("rowlen", rowLen);
         assertTrue(AjXlsExportUtil.isStreamable(sheets));
 
-        // 调用：内存写出、流式写出
+        // 调用，并断言：内存写出、流式写出
         try (XSSFWorkbook memory = roundTrip(sheets);
              XSSFWorkbook streaming = streamingRoundTrip(sheets)) {
             for (XSSFWorkbook wb : Arrays.asList(memory, streaming)) {

@@ -61,7 +61,7 @@ public class HrmRecruitCandidatePageReqVO extends PageParam {
     @Schema(description = "创建人用户编号", example = "1")
     private Long creator;
 
-    @Schema(description = "候选人状态", example = "1")
+    @Schema(description = "候选人状态，参见 HrmRecruitCandidateStatusEnum 枚举", example = "1")
     @InEnum(value = HrmRecruitCandidateStatusEnum.class, message = "候选人状态必须是 {value}")
     private Integer status;
 

@@ -67,27 +67,27 @@ public class HrmEmployeeListReqVO {
     @Schema(description = "招聘渠道编号", example = "10")
     private Long channelId;
 
-    @Schema(description = "聘用形式", example = "1")
+    @Schema(description = "聘用形式，参见 HrmEmployeeTypeEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeTypeEnum.class, message = "聘用形式必须是 {value}")
     private Integer type;
 
-    @Schema(description = "入职状态", example = "1")
+    @Schema(description = "入职状态，参见 HrmEmployeeEntryStatusEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeEntryStatusEnum.class, message = "入职状态必须是 {value}")
     private Integer entryStatus;
 
-    @Schema(description = "员工状态", example = "1")
+    @Schema(description = "员工状态，参见 HrmEmployeeStatusEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeStatusEnum.class, message = "员工状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "员工状态分类", example = "12")
+    @Schema(description = "员工状态分类，参见 HrmEmployeeStatusTabEnum 枚举", example = "12")
     @InEnum(value = HrmEmployeeStatusTabEnum.class, message = "员工状态分类必须是 {value}")
     private Integer statusCategory;
 
-    @Schema(description = "首页人事概况筛选类型", example = "1")
+    @Schema(description = "首页人事概况筛选类型，参见 HrmEmployeeSurveyTypeEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeSurveyTypeEnum.class, message = "首页人事概况筛选类型必须是 {value}")
     private Integer surveyType;
 
-    @Schema(description = "首页待办筛选类型", example = "5")
+    @Schema(description = "首页待办筛选类型，参见 HrmEmployeeTodoTypeEnum 枚举", example = "5")
     @InEnum(value = HrmEmployeeTodoTypeEnum.class, message = "首页待办筛选类型必须是 {value}")
     private Integer todoType;
 

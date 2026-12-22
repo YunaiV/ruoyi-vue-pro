@@ -39,7 +39,7 @@ public class FmsClosingTemplateSaveReqVO {
     @InEnum(FmsClosingTemplateCategoryEnum.class)
     private Integer category;
 
-    @Schema(description = "是否期末结转", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否期末结转", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否期末结转不能为空")
     private Boolean periodEnd;
 

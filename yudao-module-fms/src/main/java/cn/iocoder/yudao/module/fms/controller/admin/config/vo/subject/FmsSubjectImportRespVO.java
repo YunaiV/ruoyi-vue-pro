@@ -10,7 +10,7 @@ import java.util.Map;
 @Data
 public class FmsSubjectImportRespVO {
 
-    @Schema(description = "总数量", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "总数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer totalCount;
 
     @Schema(description = "成功科目编码数组", requiredMode = Schema.RequiredMode.REQUIRED)

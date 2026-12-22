@@ -238,8 +238,9 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
             o.setQcType(MesQcTypeEnum.IQC.getType());
         }));
 
-        // 调用（不抛异常即通过）
-        indicatorResultService.validateIndicatorResultExistsByQcIdAndType(1L, MesQcTypeEnum.IQC.getType());
+        // 调用，并断言
+        assertDoesNotThrow(() -> indicatorResultService.validateIndicatorResultExistsByQcIdAndType(
+                1L, MesQcTypeEnum.IQC.getType()));
     }
 
     @Test
@@ -249,8 +250,6 @@ public class MesQcIndicatorResultServiceImplTest extends BaseDbUnitTest {
                 () -> indicatorResultService.validateIndicatorResultExistsByQcIdAndType(randomLongId(), MesQcTypeEnum.IQC.getType()),
                 QC_FINISH_INDICATOR_RESULT_REQUIRED);
     }
-
-    // ==================== 辅助方法 ====================
 
     private void mockIqcAndIndicator(MesQcIndicatorResultSaveReqVO reqVO, Integer resultType) {
         MesQcIqcDO iqc = new MesQcIqcDO();

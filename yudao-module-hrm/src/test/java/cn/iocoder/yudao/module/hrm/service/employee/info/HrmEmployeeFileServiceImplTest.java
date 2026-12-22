@@ -59,7 +59,6 @@ public class HrmEmployeeFileServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         employeeFileService.saveEmployeeFiles(reqVO);
-
         // 断言
         List<HrmEmployeeFileDO> dbFiles = employeeFileMapper.selectListByEmployeeIdAndType(employeeId, fileType);
         assertEquals(2, dbFiles.size());

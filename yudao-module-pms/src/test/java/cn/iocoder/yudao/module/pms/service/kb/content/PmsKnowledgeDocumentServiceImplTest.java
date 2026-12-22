@@ -35,9 +35,11 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
@@ -362,7 +364,7 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 anyCollection(), eq(library.getId()), eq(userId)))
                 .thenReturn(Collections.singletonMap(child.getPermissionId(), 3));
 
-        // 调用并断言
+        // 调用，并断言
         assertTrue(documentService.getDocumentList(library.getId(), userId).isEmpty());
         verify(memberService).validateLibraryReadable(library.getId(), userId);
     }
@@ -457,6 +459,9 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PageResult<PmsKnowledgeDocumentDO> pageResult = documentService.getDocumentSearchPage(pageReqVO, userId);
         // 断言
         assertEquals(2, pageResult.getTotal());
+        assertEquals(2, pageResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList("产品说明", "普通标题")),
+                convertSet(pageResult.getList(), PmsKnowledgeDocumentDO::getTitle));
         assertEquals("产品", pageReqVO.getKeyword());
     }
 
@@ -499,9 +504,10 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PageResult<PmsKnowledgeDocumentDO> pageResult = documentService.getDocumentSearchPage(pageReqVO, userId);
         // 断言：空关键词按当前产品语义返回可读文档
         assertEquals(2, pageResult.getTotal());
+        assertEquals(2, pageResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList("产品说明", "研发规范")),
+                convertSet(pageResult.getList(), PmsKnowledgeDocumentDO::getTitle));
     }
-
-    // ========== 随机对象 ==========
 
     private PmsKnowledgeLibraryDO randomLibraryDO() {
         return randomPojo(PmsKnowledgeLibraryDO.class, library -> library.setId(null).setName("测试知识库")

@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.crm.enums.customer.CrmCustomerLimitConfigTypeEnum
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -106,7 +107,8 @@ public class CrmCustomerLimitConfigServiceImpl implements CrmCustomerLimitConfig
      * @param id 编号
      * @return 客户限制配置
      */
-    private CrmCustomerLimitConfigDO validateCustomerLimitConfigExists(Long id) {
+    @VisibleForTesting
+    CrmCustomerLimitConfigDO validateCustomerLimitConfigExists(Long id) {
         CrmCustomerLimitConfigDO limitConfigDO = customerLimitConfigMapper.selectById(id);
         if (limitConfigDO == null) {
             throw exception(CUSTOMER_LIMIT_CONFIG_NOT_EXISTS);
@@ -120,7 +122,8 @@ public class CrmCustomerLimitConfigServiceImpl implements CrmCustomerLimitConfig
      * @param userIds 用户编号集合
      * @param deptIds 部门编号集合
      */
-    private void validateUserAndDept(Collection<Long> userIds, Collection<Long> deptIds) {
+    @VisibleForTesting
+    void validateUserAndDept(Collection<Long> userIds, Collection<Long> deptIds) {
         deptApi.validateDeptList(deptIds);
         adminUserApi.validateUserList(userIds);
     }

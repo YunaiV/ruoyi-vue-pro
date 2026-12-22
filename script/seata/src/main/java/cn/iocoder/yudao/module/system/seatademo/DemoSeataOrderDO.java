@@ -15,8 +15,6 @@ import lombok.*;
  */
 @TableName("demo_seata_order")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

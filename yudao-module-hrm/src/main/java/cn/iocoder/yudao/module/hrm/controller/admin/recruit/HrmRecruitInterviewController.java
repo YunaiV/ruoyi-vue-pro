@@ -100,7 +100,7 @@ public class HrmRecruitInterviewController {
                 recruitInterviewService.getRecruitInterviewListByCandidateId(candidateId)));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmRecruitInterviewRespVO buildRecruitInterviewRespVO(HrmRecruitInterviewDO recruitInterview) {
         if (recruitInterview == null) {

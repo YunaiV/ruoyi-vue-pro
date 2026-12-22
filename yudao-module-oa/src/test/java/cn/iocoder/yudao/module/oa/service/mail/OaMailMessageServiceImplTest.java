@@ -1,15 +1,27 @@
 package cn.iocoder.yudao.module.oa.service.mail;
 
 import cn.hutool.core.lang.Pair;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.mail.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.mail.*;
 import com.sun.mail.imap.AppendUID;
 import com.sun.mail.imap.IMAPFolder;
 import com.sun.mail.imap.IMAPStore;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailFolderRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageComposeRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessagePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.message.OaMailMessageSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailAccountDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailFolderDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailFolderMapper;
+import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailMessageMapper;
+import javax.mail.Flags;
+import javax.mail.Folder;
+import javax.mail.Message;
+import javax.mail.MessagingException;
+import javax.mail.Session;
+import javax.mail.Store;
+import javax.mail.UIDFolder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -20,12 +32,17 @@ import javax.annotation.Resource;
 import javax.mail.*;
 import javax.mail.internet.MimeMessage;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Properties;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.MAIL_ACCOUNT_NOT_EXISTS;
+import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.MAIL_RESTORE_UNCONFIRMED;
+import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.MAIL_SYNC_FAILED;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -70,9 +87,10 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         when(mailMessageClient.getMessage(eq(folder), any())).thenReturn(message);
         doThrow(new MessagingException("连接中断")).when(mailMessageClient).moveMessage(store, folder, message, "INBOX");
 
-        // 调用，并断言：失败保留本地索引，供同步核实
-        assertThrows(ServiceException.class,
-                () -> mailMessageService.restoreMailMessage(index.getId(), 1L));
+        // 调用，并断言异常：失败保留本地索引，供同步核实
+        assertServiceException(() -> mailMessageService.restoreMailMessage(index.getId(), 1L),
+                MAIL_RESTORE_UNCONFIRMED);
+        // 断言
         assertNotNull(mailMessageMapper.selectById(index.getId()));
         verify(folder).close(false);
         verify(folder, never()).close(true);
@@ -118,7 +136,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
                 exception(
                         MAIL_ACCOUNT_NOT_EXISTS));
 
-        // 调用，并断言：他人不能连接该邮箱下载附件
+        // 调用，并断言异常：他人不能连接该邮箱下载附件
         assertServiceException(
                 () -> mailMessageService.getMailMessageAttachment(message.getId(), "1", 2L),
                 MAIL_ACCOUNT_NOT_EXISTS);
@@ -310,6 +328,8 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         assertEquals("", mailMessageService.getMailMessage(index.getId(), 1L).getContent());
         verifyNoInteractions(mailMessageClient);
         when(mailAccountService.validateMailAccount(1L, 2L)).thenThrow(new IllegalArgumentException("无权访问"));
+
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> mailMessageService.getMailMessage(index.getId(), 2L));
     }
 
@@ -321,7 +341,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(mailAccountService.validateMailAccount(1L, 2L)).thenThrow(new IllegalArgumentException("无权访问"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalArgumentException.class, () -> mailMessageService.getMailMessage(index.getId(), 2L));
         verifyNoInteractions(mailMessageClient);
     }
@@ -398,7 +418,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         when(mailMessageClient.parseAddresses(anyList())).thenAnswer(invocation -> new OaMailMessageClientImpl().parseAddresses(invocation.getArgument(0)));
 
         // 调用
-        OaMailMessageSaveReqVO result = mailMessageService.getMailMessageCompose(index.getId(), "replyAll", 1L);
+        OaMailMessageComposeRespVO result = mailMessageService.getMailMessageCompose(index.getId(), "replyAll", 1L);
         // 断言
         assertEquals(expectedSubject, result.getSubject());
         assertEquals(Arrays.asList("reply@example.com", "other@example.com"), result.getRecipients());
@@ -431,7 +451,7 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
                 invocation -> new OaMailMessageClientImpl().sanitizeHtml(invocation.getArgument(0)));
 
         // 调用
-        OaMailMessageSaveReqVO result = mailMessageService.getMailMessageCompose(index.getId(), "draft", 1L);
+        OaMailMessageComposeRespVO result = mailMessageService.getMailMessageCompose(index.getId(), "draft", 1L);
         // 断言：编辑草稿不把折叠结构降级成普通文本
         assertTrue(result.getContent().contains("<details>"));
         assertTrue(result.getContent().contains("<summary>详细说明</summary>"));
@@ -441,6 +461,44 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         assertTrue(result.getContent().contains("href=\"https://example.com/article\""));
         assertFalse(result.getContent().contains("onerror"));
         assertFalse(result.getContent().contains("javascript:"));
+    }
+
+    @Test
+    public void testGetMailMessageCompose_forwardKeepAttachments() throws Exception {
+        // mock 数据
+        OaMailFolderDO localFolder = randomMailFolderDO();
+        mailFolderMapper.insert(localFolder);
+        OaMailMessageDO index = randomMailMessageDO(localFolder.getId(), 1L);
+        mailMessageMapper.insert(index);
+        OaMailAccountDO account = new OaMailAccountDO().setId(1L).setMail("self@example.com");
+        Store store = mock(Store.class);
+        Folder folder = mock(Folder.class);
+        OaMailMessageDO detail = new OaMailMessageDO().setAccountId(1L).setFolderId(localFolder.getId())
+                .setSender("sender@example.com").setSubject("合同").setContent("<p>正文</p>")
+                .setAttachments(Collections.singletonList(new OaMailMessageDO.Attachment()
+                        .setPart("1.2").setName("合同.pdf").setSize(1024)));
+        // mock 方法
+        when(mailAccountService.validateMailAccount(1L, 1L)).thenReturn(account);
+        when(mailAccountService.lockMailAccount(1L, 1L)).thenReturn(account);
+        when(mailMessageClient.openStore(account)).thenReturn(store);
+        when(store.getFolder("INBOX")).thenReturn(folder);
+        when(mailMessageClient.getDetail(eq(folder), any())).thenReturn(detail);
+        when(mailMessageClient.sanitizeHtml(anyString())).thenAnswer(
+                invocation -> new OaMailMessageClientImpl().sanitizeHtml(invocation.getArgument(0)));
+
+        // 调用
+        OaMailMessageComposeRespVO result = mailMessageService.getMailMessageCompose(index.getId(), "forward", 1L);
+        // 断言：转发回显原附件，并默认保留全部附件路径
+        assertEquals(index.getId(), result.getSourceId());
+        assertNull(result.getDraftId());
+        assertEquals("forward", result.getMode());
+        assertEquals("Fwd: 合同", result.getSubject());
+        assertEquals(Collections.emptyList(), result.getRecipients());
+        assertEquals(Collections.singletonList("1.2"), result.getAttachmentParts());
+        assertEquals(1, result.getAttachments().size());
+        assertEquals("1.2", result.getAttachments().get(0).getPart());
+        assertEquals("合同.pdf", result.getAttachments().get(0).getName());
+        assertEquals(1024, result.getAttachments().get(0).getSize());
     }
 
     @Test
@@ -491,13 +549,12 @@ public class OaMailMessageServiceImplTest extends BaseDbUnitTest {
         when(store.getFolder("INBOX")).thenReturn(folder);
         when(mailMessageClient.getMessageList(folder)).thenThrow(new MessagingException("连接中断"));
 
-        // 调用，并断言
-        assertThrows(ServiceException.class, () -> mailMessageService.syncMailMessageList(1L, 1L));
+        // 调用，并断言异常
+        assertServiceException(() -> mailMessageService.syncMailMessageList(1L, 1L), MAIL_SYNC_FAILED);
+        // 断言
         assertNotNull(mailMessageMapper.selectById(index.getId()));
         assertNull(mailFolderMapper.selectById(localFolder.getId()).getSyncTime());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造可用且尚未同步的收件箱。

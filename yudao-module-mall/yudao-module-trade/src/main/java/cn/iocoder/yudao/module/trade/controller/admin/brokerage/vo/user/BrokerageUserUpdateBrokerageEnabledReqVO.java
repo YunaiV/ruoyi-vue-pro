@@ -15,7 +15,7 @@ public class BrokerageUserUpdateBrokerageEnabledReqVO {
     @NotNull(message = "用户编号不能为空")
     private Long id;
 
-    @Schema(description = "推广资格", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "推广资格", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "推广资格不能为空")
     private Boolean enabled;
 

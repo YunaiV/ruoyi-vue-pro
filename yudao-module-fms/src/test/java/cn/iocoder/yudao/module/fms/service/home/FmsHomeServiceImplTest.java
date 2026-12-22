@@ -124,7 +124,7 @@ public class FmsHomeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMetricDetail_metricInvalid() {
-        // mock 数据
+        // mock 方法
         when(accountSetService.validateAccountSetReadPermission(1L, 10L))
                 .thenReturn(new FmsAccountSetDO().setInitialized(true)
                         .setStartTime(LocalDateTime.of(2026, 1, 1, 0, 0)));
@@ -137,7 +137,7 @@ public class FmsHomeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetHome_notInitialized() {
-        // mock 数据
+        // mock 方法
         when(accountSetService.validateAccountSetReadPermission(1L, 10L))
                 .thenReturn(new FmsAccountSetDO().setInitialized(false));
 
@@ -178,8 +178,6 @@ public class FmsHomeServiceImplTest extends BaseDbUnitTest {
         assertEquals("5001", result.getStructure().get(0).getSubjectCode());
         assertEquals(new BigDecimal("100.00"), result.getStructure().get(0).getAmount());
     }
-
-    // ========== 随机对象 ==========
 
     private List<FmsReportItemRespVO> buildIncomeStatement(String month) {
         if (!"2026-08".equals(month)) {

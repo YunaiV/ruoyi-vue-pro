@@ -61,7 +61,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceMonthRecordPage_fullAttendanceFilterUsesMemoryPage() {
-        // mock 数据
+        // mock 方法
         List<HrmEmployeeDO> employees = new ArrayList<>();
         for (long id = 1L; id <= 201L; id++) {
             employees.add(new HrmEmployeeDO().setId(id).setName("员工" + id)
@@ -79,7 +79,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
         // 调用
         PageResult<HrmAttendanceMonthRecordRespVO> result =
                 attendanceStatisticsService.getAttendanceMonthRecordPage(reqVO);
-
         // 断言
         assertEquals(201L, result.getTotal());
         assertEquals(10, result.getList().size());
@@ -90,7 +89,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceMonthRecordList_actualDaysUsesNetWorkDays() {
-        // mock 数据
+        // mock 方法
         LocalDate attendanceDate = LocalDate.of(2026, 7, 8);
         HrmEmployeeDO employee = new HrmEmployeeDO().setId(1L).setName("张三")
                 .setEntryTime(LocalDate.of(2026, 1, 1).atStartOfDay());
@@ -113,7 +112,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
         // 调用
         List<HrmAttendanceMonthRecordRespVO> result = attendanceStatisticsService
                 .getAttendanceMonthRecordList(2026, 7, Collections.singletonList(employee.getId()));
-
         // 断言
         assertEquals(1, result.size());
         assertEquals(1, result.get(0).getAttendDays());
@@ -123,7 +121,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceDailyDetail_distinguishesRestAndNotScheduled() {
-        // mock 数据
+        // mock 方法
         LocalDate attendanceDate = LocalDate.of(2026, 7, 12);
         HrmEmployeeDO employee = new HrmEmployeeDO().setId(1L).setName("张三");
         HrmAttendanceGroupDO attendanceGroup = new HrmAttendanceGroupDO().setId(10L);
@@ -145,7 +143,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
         HrmAttendanceDailyDetailRespVO restResult = attendanceStatisticsService.getAttendanceDailyDetail(reqVO);
         HrmAttendanceDailyDetailRespVO notScheduledResult =
                 attendanceStatisticsService.getAttendanceDailyDetail(reqVO);
-
         // 断言
         assertEquals(HrmAttendanceResultEnum.REST.getFormat(), restResult.getAttendanceResult());
         assertEquals(HrmAttendanceResultEnum.NOT_SCHEDULED.getFormat(), notScheduledResult.getAttendanceResult());
@@ -153,7 +150,7 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
     @Test
     public void testGetAttendanceDailyDetail_includesCrossDayClockAndLeave() {
-        // mock 数据
+        // mock 方法
         LocalDate attendanceDate = LocalDate.of(2026, 7, 31);
         HrmEmployeeDO employee = new HrmEmployeeDO().setId(1L).setName("张三");
         HrmAttendanceGroupDO attendanceGroup = new HrmAttendanceGroupDO().setId(10L);
@@ -177,7 +174,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
         // 调用
         HrmAttendanceDailyDetailRespVO result = attendanceStatisticsService.getAttendanceDailyDetail(reqVO);
-
         // 断言
         assertEquals(1, result.getClockCount());
         assertEquals(300, result.getLeaveMinutes());
@@ -201,7 +197,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
         // 调用
         LocalDate result = attendanceStatisticsService.getAttendanceDate(
                 clock, Collections.singletonMap(attendanceDate, shift));
-
         // 断言
         assertEquals(attendanceDate, result);
     }
@@ -227,7 +222,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
         // 调用
         LocalDate result = attendanceStatisticsService.getAttendanceDate(
                 clock, Collections.singletonMap(attendanceDate, standardShift()));
-
         // 断言
         assertEquals(attendanceDate, result);
     }
@@ -243,7 +237,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
         HrmAttendanceStatisticsServiceImpl.AttendanceDayCalculation result =
                 attendanceStatisticsService.calculateAttendanceDay(attendanceDate, null,
                         Arrays.asList(firstStageClock, legacySecondStageClock), Collections.emptyList(), null);
-
         // 断言
         assertEquals(1, result.getActualClockCount());
     }
@@ -257,7 +250,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
         HrmAttendanceStatisticsServiceImpl.AttendanceDayCalculation result =
                 attendanceStatisticsService.calculateAttendanceDay(attendanceDate, standardShift(),
                         Collections.emptyList(), Collections.emptyList(), attendanceDate.atTime(9, 30));
-
         // 断言
         assertEquals(0, result.getMisscardCount());
         assertEquals(HrmAttendanceResultEnum.PENDING_CLOCK.getFormat(), result.getAttendanceResult());
@@ -273,7 +265,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
                 attendanceStatisticsService.calculateAttendanceDay(attendanceDate, standardShift(),
                         Collections.emptyList(), Collections.emptyList(),
                         attendanceDate.atTime(9, 30, 0, 1));
-
         // 断言
         assertEquals(1, result.getMisscardCount());
         assertEquals("缺卡 1 次", result.getAttendanceResult());
@@ -289,7 +280,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
                 attendanceStatisticsService.calculateAttendanceDay(attendanceDate, standardShift(),
                         Collections.singletonList(clock(attendanceDate.atTime(9, 0), 1)),
                         Collections.emptyList(), attendanceDate.atTime(18, 30));
-
         // 断言
         assertEquals(0, result.getMisscardCount());
         assertEquals(HrmAttendanceResultEnum.PENDING_CLOCK.getFormat(), result.getAttendanceResult());
@@ -307,7 +297,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
                         Collections.singletonList(leave(
                                 attendanceDate.atTime(9, 0), attendanceDate.atTime(13, 0))),
                         attendanceDate.plusDays(1).atStartOfDay());
-
         // 断言
         assertEquals(480, result.getScheduledMinutes());
         assertEquals(180, result.getLeaveMinutes());
@@ -330,7 +319,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
                         Arrays.asList(leave(attendanceDate.atTime(9, 0), attendanceDate.atTime(9, 30)),
                                 leave(attendanceDate.atTime(17, 30), attendanceDate.atTime(18, 0))),
                         attendanceDate.plusDays(1).atStartOfDay());
-
         // 断言
         assertEquals(30, result.getLateMinutes());
         assertEquals(1, result.getLateCount());
@@ -352,7 +340,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
                         Collections.singletonList(leave(
                                 attendanceDate.atTime(9, 0), attendanceDate.atTime(11, 0))),
                         attendanceDate.plusDays(1).atStartOfDay());
-
         // 断言
         assertEquals(120, result.getLeaveMinutes());
         assertDecimal("0.25", result.getLeaveDays());
@@ -374,7 +361,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
                         Arrays.asList(leave(attendanceDate.atTime(9, 0), attendanceDate.atTime(11, 0)),
                                 leave(attendanceDate.atTime(10, 0), attendanceDate.atTime(12, 0))),
                         attendanceDate.plusDays(1).atStartOfDay());
-
         // 断言
         assertEquals(180, result.getLeaveMinutes());
         assertDecimal("0.38", result.getLeaveDays());
@@ -396,7 +382,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
                         Collections.singletonList(leave(
                                 attendanceDate.atTime(22, 0), attendanceDate.plusDays(1).atTime(3, 0))),
                         attendanceDate.plusDays(2).atStartOfDay());
-
         // 断言
         assertEquals(420, result.getScheduledMinutes());
         assertEquals(240, result.getLeaveMinutes());
@@ -423,7 +408,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
         // 调用
         attendanceStatisticsService.setAttendanceDeductAmounts(respVO, deductRule);
-
         // 断言
         assertDecimal("15.00", respVO.getLateDeductAmount());
         assertDecimal("20.00", respVO.getEarlyDeductAmount());
@@ -450,7 +434,6 @@ public class HrmAttendanceStatisticsServiceImplTest extends BaseMockitoUnitTest 
 
         // 调用
         attendanceStatisticsService.setAttendanceDeductAmounts(respVO, deductRule);
-
         // 断言
         assertDecimal("30.00", respVO.getLateDeductAmount());
         assertDecimal("20.00", respVO.getEarlyDeductAmount());

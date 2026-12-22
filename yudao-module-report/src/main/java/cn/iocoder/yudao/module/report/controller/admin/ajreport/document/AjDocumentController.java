@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjRepo
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportSaveReqVO;
 import cn.iocoder.yudao.module.report.service.ajreport.document.AjDocumentService;
-import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportRespBO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -23,7 +23,14 @@ import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -142,7 +149,7 @@ public class AjDocumentController {
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:document:query', 'report:aj:document:design')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportDocument(@Valid @RequestBody AjDocumentPreviewReqVO reqVO, HttpServletResponse response) throws IOException {
-        AjDocumentExportBO file = documentService.exportDocument(reqVO);
+        AjDocumentExportRespBO file = documentService.exportDocument(reqVO);
         ServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
@@ -151,7 +158,7 @@ public class AjDocumentController {
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:document:query', 'report:aj:document:design')")
     @ApiAccessLog(operateType = EXPORT)
     public void printDocument(@Valid @RequestBody AjDocumentPreviewReqVO reqVO, HttpServletResponse response) throws IOException {
-        AjDocumentExportBO file = documentService.printDocument(reqVO);
+        AjDocumentExportRespBO file = documentService.printDocument(reqVO);
         ServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 

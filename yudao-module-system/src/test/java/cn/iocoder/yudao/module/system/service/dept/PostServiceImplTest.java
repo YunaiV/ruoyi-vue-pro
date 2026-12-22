@@ -215,8 +215,8 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(postDO.getId());
 
-        // 调用，无需断言
-        postService.validatePostList(ids);
+        // 调用，并断言
+        assertDoesNotThrow(() -> postService.validatePostList(ids));
     }
 
     @Test

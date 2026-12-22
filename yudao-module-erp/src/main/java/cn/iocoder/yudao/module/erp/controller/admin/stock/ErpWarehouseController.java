@@ -20,7 +20,14 @@ import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
@@ -98,7 +105,7 @@ public class ErpWarehouseController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询仓库精简列表", description = "只包含被开启的仓库，主要用于前端的下拉选项")
-    public CommonResult<List<ErpWarehouseRespVO>> getWarehouseSimpleList() {
+    public CommonResult<List<ErpWarehouseRespVO>> getSimpleWarehouseList() {
         List<ErpWarehouseDO> list = warehouseService.getWarehouseListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, warehouse -> new ErpWarehouseRespVO().setId(warehouse.getId())
                 .setName(warehouse.getName()).setDefaultStatus(warehouse.getDefaultStatus())));

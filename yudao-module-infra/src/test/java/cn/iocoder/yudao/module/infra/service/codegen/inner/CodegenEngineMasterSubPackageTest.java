@@ -56,7 +56,6 @@ public class CodegenEngineMasterSubPackageTest extends CodegenEngineAbstractTest
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns,
                 Arrays.asList(contactTable, teacherTable), Arrays.asList(contactColumns, teacherColumns));
-
         // 断言：子表 DO、Mapper 仍生成在主表的 module/businessName 下
         String javaRoot = "yudao-module-infra/src/main/java/cn/iocoder/yudao/module/infra/";
         for (String path : Arrays.asList("dal/dataobject/demo/InfraStudentContactDO.java",
@@ -115,7 +114,6 @@ public class CodegenEngineMasterSubPackageTest extends CodegenEngineAbstractTest
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
                 Arrays.asList(contactTable, teacherTable),
                 Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
-
         // 断言：Controller、Service 不用等号横幅分段子表，动作统一为查询、新增、更新、删除
         String controller = findJavaFile(result, "InfraStudentController");
         String service = findJavaFile(result, "InfraStudentService");

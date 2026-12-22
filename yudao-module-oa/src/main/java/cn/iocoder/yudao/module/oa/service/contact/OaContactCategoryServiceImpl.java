@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.oa.controller.admin.contact.vo.category.OaContactCategorySaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.contact.OaContactCategoryDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.contact.OaContactCategoryMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -107,7 +108,8 @@ public class OaContactCategoryServiceImpl implements OaContactCategoryService {
      * @param userId 用户编号
      * @param name 分类名称
      */
-    private void validateContactCategoryNameUnique(Long id, Long userId, String name) {
+    @VisibleForTesting
+    void validateContactCategoryNameUnique(Long id, Long userId, String name) {
         OaContactCategoryDO category = contactCategoryMapper.selectByUserIdAndName(userId, name);
         if (category != null && ObjectUtil.notEqual(category.getId(), id)) {
             throw exception(CONTACT_CATEGORY_NAME_DUPLICATE);

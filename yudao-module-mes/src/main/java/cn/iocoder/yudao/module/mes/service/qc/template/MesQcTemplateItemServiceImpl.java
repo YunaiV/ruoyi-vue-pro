@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.qc.template.vo.item.MesQcTem
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.template.MesQcTemplateDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.template.MesQcTemplateItemDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.qc.template.MesQcTemplateItemMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -63,7 +64,8 @@ public class MesQcTemplateItemServiceImpl implements MesQcTemplateItemService {
     /**
      * 校验质检方案产品关联的保存数据：更新时记录存在，方案存在，产品在同一方案下不重复
      */
-    private void validateTemplateItemSaveData(MesQcTemplateItemSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateTemplateItemSaveData(MesQcTemplateItemSaveReqVO saveReqVO) {
         if (saveReqVO.getId() != null) {
             // 校验存在
             validateTemplateItemExists(saveReqVO.getId());
@@ -85,7 +87,8 @@ public class MesQcTemplateItemServiceImpl implements MesQcTemplateItemService {
     /**
      * 校验质检方案-产品关联存在
      */
-    private void validateTemplateItemExists(Long id) {
+    @VisibleForTesting
+    void validateTemplateItemExists(Long id) {
         if (templateItemMapper.selectById(id) == null) {
             throw exception(QC_TEMPLATE_ITEM_NOT_EXISTS);
         }
@@ -94,7 +97,8 @@ public class MesQcTemplateItemServiceImpl implements MesQcTemplateItemService {
     /**
      * 校验产品在同一质检方案下不重复
      */
-    private void validateTemplateItemNotDuplicate(Long id, Long templateId, Long itemId) {
+    @VisibleForTesting
+    void validateTemplateItemNotDuplicate(Long id, Long templateId, Long itemId) {
         MesQcTemplateItemDO existing = templateItemMapper.selectByTemplateIdAndItemId(templateId, itemId);
         if (existing == null) {
             return;

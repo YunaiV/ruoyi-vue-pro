@@ -40,10 +40,11 @@ public class ApiEncryptTest {
         String responseClientKey = responseRsa.getPrivateKeyBase64();
         String responseServerKey = responseRsa.getPublicKeyBase64();
 
-        // 断言：请求密钥配对（与 ApiEncryptFilter 的 SecureUtil.rsa(requestKey, null) 一致）
+        // 调用，并断言：请求密钥配对（与 ApiEncryptFilter 的 SecureUtil.rsa(requestKey, null) 一致）
         String requestEncrypt = SecureUtil.rsa(null, requestClientKey).encryptBase64(BODY, KeyType.PublicKey);
         assertEquals(BODY, SecureUtil.rsa(requestServerKey, null).decryptStr(requestEncrypt, KeyType.PrivateKey));
-        // 断言：响应密钥配对（与 ApiEncryptFilter 的 SecureUtil.rsa(null, responseKey) 一致）
+
+        // 调用，并断言：响应密钥配对（与 ApiEncryptFilter 的 SecureUtil.rsa(null, responseKey) 一致）
         String responseEncrypt = SecureUtil.rsa(null, responseServerKey).encryptBase64(BODY, KeyType.PublicKey);
         assertEquals(BODY, SecureUtil.rsa(responseClientKey, null).decryptStr(responseEncrypt, KeyType.PrivateKey));
         // 断言：请求、响应是两套独立的密钥
@@ -67,6 +68,7 @@ public class ApiEncryptTest {
         String key = "52549111389893486934626385991395";
         AES aes = SecureUtil.aes(StrUtil.utf8Bytes(key));
 
+        // 调用
         String encrypt = aes.encryptBase64(BODY);
         // 断言：密文为 16 字节分组，且与明文不同
         byte[] encryptBytes = Base64.decode(encrypt);
@@ -80,11 +82,15 @@ public class ApiEncryptTest {
 
     @Test
     public void testEncrypt_rsa() {
+        // 准备参数
         String key = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCls2rIpnGdYnLFgz1XU13GbNQ5DloyPpvW00FPGjqn5Z6JpK+kDtVlnkhwR87iRrE5Vf2WNqRX6vzbLSgveIQY8e8oqGCb829myjf1MuI+ZzN4ghf/7tEYhZJGPI9AbfxFqBUzm+kR3/HByAI22GLT96WM26QiMK8n3tIP/yiLswIDAQAB";
+
+        // 调用：解析示例公钥
         RSA rsa = SecureUtil.rsa(null, key);
         // 断言：示例公钥为 1024 位 RSA 公钥
         assertEquals(1024, ((RSAPublicKey) rsa.getPublicKey()).getModulus().bitLength());
 
+        // 调用：公钥加密
         String encrypt = rsa.encryptBase64(BODY, KeyType.PublicKey);
         // 断言：明文不超过 117 字节，密文为一个 128 字节分组
         assertEquals(128, Base64.decode(encrypt).length);

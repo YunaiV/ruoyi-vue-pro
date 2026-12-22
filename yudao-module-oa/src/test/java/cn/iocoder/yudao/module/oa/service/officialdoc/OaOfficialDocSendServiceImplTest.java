@@ -2,11 +2,12 @@ package cn.iocoder.yudao.module.oa.service.officialdoc;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
-import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.*;
-import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.*;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.OaOfficialDocSendPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.OaOfficialDocSendSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocSendDO;
+import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.OaOfficialDocSendMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import org.junit.jupiter.api.Test;
@@ -14,9 +15,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 
 import javax.annotation.Resource;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
@@ -31,19 +36,20 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import(OaOfficialDocSendServiceImpl.class)
-public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
+@Import({OaOfficialDocSendServiceImpl.class, OaNoRedisDAO.class})
+public class OaOfficialDocSendServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Resource
-    private OaOfficialDocSendService officialDocSendService;
+    private OaOfficialDocSendServiceImpl officialDocSendService;
 
     @Resource
     private OaOfficialDocSendMapper officialDocSendMapper;
 
+    @SpyBean
+    private OaNoRedisDAO noRedisDAO;
+
     @MockBean
     private BpmProcessInstanceApi processInstanceApi;
-    @MockBean
-    private OaNoRedisDAO noRedisDAO;
     @MockBean
     private DeptApi deptApi;
     @MockBean
@@ -59,9 +65,12 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         OaOfficialDocSendDO send = randomOfficialDocSendDO().setStatus(status);
         officialDocSendMapper.insert(send);
 
-        // 调用，并断言：其他人不能删除
+        // 调用，并断言异常：其他人不能删除
         assertServiceException(() -> officialDocSendService.deleteOfficialDocSend(send.getId(), 2L), OFFICIAL_DOC_ACCESS_DENIED);
+
+        // 调用
         officialDocSendService.deleteOfficialDocSend(send.getId(), 1L);
+        // 断言
         assertNull(officialDocSendMapper.selectById(send.getId()));
     }
 
@@ -74,6 +83,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.deleteOfficialDocSend(send.getId(), 1L), OFFICIAL_DOC_STATUS_INVALID);
+        // 断言
         assertNotNull(officialDocSendMapper.selectById(send.getId()));
     }
 
@@ -85,11 +95,12 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OaOfficialDocSendSaveReqVO reqVO = toBean(send, OaOfficialDocSendSaveReqVO.class).setId(null);
         // mock 方法
-        when(noRedisDAO.generate(OaNoRedisDAO.OFFICIAL_DOC_SEND_NO_PREFIX)).thenReturn(send.getNo());
+        doReturn(send.getNo()).when(noRedisDAO).generate(OaNoRedisDAO.OFFICIAL_DOC_SEND_NO_PREFIX);
 
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.createOfficialDocSend(reqVO, 1L),
                 OFFICIAL_DOC_SEND_NO_DUPLICATE);
+        // 断言
         assertEquals(1L, officialDocSendMapper.selectCount());
     }
 
@@ -149,15 +160,14 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
     public void testCreateOfficialDocSend() {
         // 准备参数
         OaOfficialDocSendSaveReqVO reqVO = toBean(randomOfficialDocSendDO(), OaOfficialDocSendSaveReqVO.class).setId(null);
-        // mock 方法
-        when(noRedisDAO.generate("FW")).thenReturn("FW20260913000001");
 
         // 调用
         Long id = officialDocSendService.createOfficialDocSend(reqVO, 1L);
         // 断言
         OaOfficialDocSendDO send = officialDocSendMapper.selectById(id);
         assertEquals(-1, send.getStatus());
-        assertEquals("FW20260913000001", send.getNo());
+        assertTrue(send.getNo().matches("FW\\d{14}"), send.getNo());
+        verify(noRedisDAO).generate(OaNoRedisDAO.OFFICIAL_DOC_SEND_NO_PREFIX);
         assertEquals("测试〔2026〕1号", send.getDocumentNo());
         assertNull(send.getProcessInstanceId());
         assertEquals(Arrays.asList(10L, 11L), send.getMainDeptIds());
@@ -196,6 +206,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.deleteOfficialDocSend(send.getId(), 1L), OFFICIAL_DOC_STATUS_INVALID);
+        // 断言
         assertNotNull(officialDocSendMapper.selectById(send.getId()));
     }
 
@@ -243,8 +254,9 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(processInstanceApi.createProcessInstance(eq(1L), any())).thenThrow(new IllegalStateException("未配置流程"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> officialDocSendService.submitOfficialDocSend(send.getId(), 1L));
+        // 断言
         assertEquals(-1, officialDocSendMapper.selectById(send.getId()).getStatus());
     }
 
@@ -291,7 +303,6 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetOfficialDocSend_notExists() {
-
         // 调用，并断言
         assertNull(officialDocSendService.getOfficialDocSend(999L));
     }
@@ -343,6 +354,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.createOfficialDocSend(reqVO, 1L),
                 OFFICIAL_DOC_SEND_DOCUMENT_NO_DUPLICATE);
+        // 断言
         assertEquals(1L, officialDocSendMapper.selectCount());
         verifyNoInteractions(noRedisDAO, processInstanceApi);
     }
@@ -359,6 +371,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.updateOfficialDocSend(reqVO, 1L),
                 OFFICIAL_DOC_SEND_DOCUMENT_NO_DUPLICATE);
+        // 断言
         assertEquals("测试〔2026〕2号", officialDocSendMapper.selectById(send.getId()).getDocumentNo());
     }
 
@@ -387,6 +400,7 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> officialDocSendService.submitOfficialDocSend(send.getId(), 1L),
                 OFFICIAL_DOC_SEND_DOCUMENT_NO_DUPLICATE);
+        // 断言
         assertEquals(-1, officialDocSendMapper.selectById(send.getId()).getStatus());
         verifyNoInteractions(processInstanceApi);
     }
@@ -397,13 +411,12 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         officialDocSendMapper.insert(randomOfficialDocSendDO().setSequence(null).setDocumentNo("测试〔2026〕"));
         // 准备参数
         OaOfficialDocSendSaveReqVO reqVO = toBean(randomOfficialDocSendDO(), OaOfficialDocSendSaveReqVO.class).setSequence(null);
-        // mock 方法
-        when(noRedisDAO.generate("FW")).thenReturn("FW20260918000001");
 
         // 调用
         Long id = officialDocSendService.createOfficialDocSend(reqVO, 1L);
         // 断言
         assertEquals("测试〔2026〕", officialDocSendMapper.selectById(id).getDocumentNo());
+        assertTrue(officialDocSendMapper.selectById(id).getNo().matches("FW\\d{14}"));
         assertEquals(2L, officialDocSendMapper.selectCount());
     }
 
@@ -415,17 +428,14 @@ public class OaOfficialDocSendServiceImplTest extends BaseDbUnitTest {
         officialDocSendMapper.deleteById(deleted.getId());
         // 准备参数
         OaOfficialDocSendSaveReqVO reqVO = toBean(randomOfficialDocSendDO(), OaOfficialDocSendSaveReqVO.class);
-        // mock 方法
-        when(noRedisDAO.generate("FW")).thenReturn("FW20260918000001");
 
         // 调用
         Long id = officialDocSendService.createOfficialDocSend(reqVO, 1L);
         // 断言
         assertEquals("测试〔2026〕1号", officialDocSendMapper.selectById(id).getDocumentNo());
+        assertTrue(officialDocSendMapper.selectById(id).getNo().matches("FW\\d{14}"));
         assertEquals(1L, officialDocSendMapper.selectCount());
     }
-
-    // ========== 随机对象 ==========
 
     /**
      * 构造测试数据，固定业务字段的合法取值。

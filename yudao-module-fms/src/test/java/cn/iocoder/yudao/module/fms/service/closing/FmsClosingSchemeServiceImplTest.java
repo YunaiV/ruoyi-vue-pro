@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.fms.service.closing;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.resource.ResourceUtil;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsClosingQueryReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsClosingSchemeRespVO;
@@ -43,6 +45,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.CLOSING_SCHEME_IN_USE;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.CLOSING_SCHEME_RATIO_INVALID;
+import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.CLOSING_TEMPLATE_PRESET_INVALID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -191,6 +194,7 @@ public class FmsClosingSchemeServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingSchemeService.updateClosingScheme(reqVO, 10L),
                 CLOSING_SCHEME_RATIO_INVALID);
+        // 断言
         assertEquals("原结转方案", closingSchemeMapper.selectById(closing.getId()).getName());
     }
 
@@ -207,6 +211,7 @@ public class FmsClosingSchemeServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> closingSchemeService.deleteClosingScheme(1L, closing.getId(), 10L),
                 CLOSING_SCHEME_IN_USE);
+        // 断言
         assertNotNull(closingSchemeMapper.selectById(closing.getId()));
     }
 
@@ -287,6 +292,22 @@ public class FmsClosingSchemeServiceImplTest extends BaseDbUnitTest {
                 item -> item.getType().equals(FmsClosingTypeEnum.LOCAL_TAX.getType())).getDigest());
         assertEquals(FmsClosingTypeEnum.INCOME_TAX.getDigest(), CollUtil.findOne(closings,
                 item -> item.getType().equals(FmsClosingTypeEnum.INCOME_TAX.getType())).getDigest());
+    }
+
+    @Test
+    public void testValidateSchemePresets_closingTypeDuplicate() {
+        // 准备参数：系统预置方案均合法，再追加一个编码不同、结账类型重复的方案
+        String json = ResourceUtil.readUtf8Str("fms/closing/closing-scheme-presets.json");
+        List<FmsClosingSchemeServiceImpl.SchemePreset> presets = new ArrayList<>(
+                JsonUtils.parseArray(json, FmsClosingSchemeServiceImpl.SchemePreset.class));
+        FmsClosingSchemeServiceImpl.SchemePreset duplicate = JsonUtils.parseArray(
+                json, FmsClosingSchemeServiceImpl.SchemePreset.class).get(0);
+        duplicate.setCode(duplicate.getCode() + "-copy");
+        presets.add(duplicate);
+
+        // 调用，并断言异常
+        assertServiceException(() -> closingSchemeService.validateSchemePresets(presets),
+                CLOSING_TEMPLATE_PRESET_INVALID);
     }
 
     @Test
@@ -424,8 +445,6 @@ public class FmsClosingSchemeServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(0, results.size());
     }
-
-    // ========== 随机对象 ==========
 
     private FmsClosingSchemeSaveReqVO buildClosingSchemeSaveReqVO() {
         FmsClosingSchemeSaveReqVO reqVO = new FmsClosingSchemeSaveReqVO();

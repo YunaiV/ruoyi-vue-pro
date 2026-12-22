@@ -40,7 +40,6 @@ public class HrmConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         configService.replaceConfigValueList(HrmConfigTypeEnum.RECRUIT_ELIMINATE.getType(), newValues);
-
         // 断言
         assertEquals(newValues, configService.getConfigValueList(HrmConfigTypeEnum.RECRUIT_ELIMINATE.getType()));
         assertEquals(1, hrmConfigMapper.selectListByType(HrmConfigTypeEnum.RECRUIT_ELIMINATE.getType()).get(0).getSort());
@@ -55,7 +54,6 @@ public class HrmConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         configService.replaceConfigValueList(HrmConfigTypeEnum.RECRUIT_ELIMINATE.getType(), Collections.emptyList());
-
         // 断言
         assertTrue(configService.getConfigValueList(HrmConfigTypeEnum.RECRUIT_ELIMINATE.getType()).isEmpty());
     }

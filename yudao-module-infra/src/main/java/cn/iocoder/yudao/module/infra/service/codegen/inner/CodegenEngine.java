@@ -46,7 +46,13 @@ import org.springframework.util.ClassUtils;
 
 import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.hutool.core.map.MapUtil.getStr;
 import static cn.hutool.core.text.CharSequenceUtil.*;
@@ -779,7 +785,7 @@ public class CodegenEngine {
      * @return 是否使用短横线
      */
     private static boolean isFrontKebabCase(Integer frontType) {
-        return !ObjectUtils.equalsAny(frontType, CodegenFrontTypeEnum.VUE2_ELEMENT_UI.getType(),
+        return ObjectUtils.notEqualsAny(frontType, CodegenFrontTypeEnum.VUE2_ELEMENT_UI.getType(),
                 CodegenFrontTypeEnum.VUE3_VBEN2_ANTD_SCHEMA.getType());
     }
 

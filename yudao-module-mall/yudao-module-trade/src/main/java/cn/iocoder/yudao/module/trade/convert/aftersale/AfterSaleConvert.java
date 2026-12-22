@@ -5,10 +5,10 @@ import cn.iocoder.yudao.module.member.api.user.dto.MemberUserRespDTO;
 import cn.iocoder.yudao.module.pay.api.refund.dto.PayRefundCreateReqDTO;
 import cn.iocoder.yudao.module.product.api.property.dto.ProductPropertyValueDetailRespDTO;
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.AfterSaleDetailRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.AfterSaleRespPageItemVO;
+import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.AfterSalePageItemRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.log.AfterSaleLogRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.base.member.user.MemberUserRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.base.product.property.ProductPropertyValueDetailRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.base.vo.member.user.MemberUserRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.base.vo.product.property.ProductPropertyValueDetailRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderItemRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderRespVO;
 import cn.iocoder.yudao.module.trade.controller.app.aftersale.vo.AppAfterSaleCreateReqVO;
@@ -51,11 +51,11 @@ public interface AfterSaleConvert {
 
     MemberUserRespVO convert(MemberUserRespDTO bean);
 
-    PageResult<AfterSaleRespPageItemVO> convertPage(PageResult<AfterSaleDO> page);
+    PageResult<AfterSalePageItemRespVO> convertPage(PageResult<AfterSaleDO> page);
 
-    default PageResult<AfterSaleRespPageItemVO> convertPage(PageResult<AfterSaleDO> pageResult,
+    default PageResult<AfterSalePageItemRespVO> convertPage(PageResult<AfterSaleDO> pageResult,
                                                             Map<Long, MemberUserRespDTO> memberUsers) {
-        PageResult<AfterSaleRespPageItemVO> voPageResult = convertPage(pageResult);
+        PageResult<AfterSalePageItemRespVO> voPageResult = convertPage(pageResult);
         // 处理会员
         voPageResult.getList().forEach(afterSale -> afterSale.setUser(
                 convert(memberUsers.get(afterSale.getUserId()))));

@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.returnvendor.MesWmReturnVen
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.returnvendor.MesWmReturnVendorLineMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,7 +113,8 @@ public class MesWmReturnVendorLineServiceImpl implements MesWmReturnVendorLineSe
     /**
      * 校验供应商退货单行的保存数据：退货单存在且为草稿，物料存在且启用；填了批次时，批次属于该物料和退货单的供应商
      */
-    private void validateReturnVendorLineSaveData(MesWmReturnVendorLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateReturnVendorLineSaveData(MesWmReturnVendorLineSaveReqVO reqVO) {
         // 校验父数据存在且为草稿状态
         MesWmReturnVendorDO returnVendor = returnVendorService.validateReturnVendorExistsAndPrepare(reqVO.getReturnId());
         // 校验物料存在

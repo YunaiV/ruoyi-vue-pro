@@ -45,7 +45,7 @@ public class ApiSignatureAspect {
         }
 
         // 2. 验证不通过，抛出异常
-        log.error("[beforePointCut][方法{} 参数({}) 签名失败]", joinPoint.getSignature().toString(),
+        log.error("[beforePointCut][方法({}) 参数({}) 签名失败]", joinPoint.getSignature().toString(),
                 joinPoint.getArgs());
         throw new ServiceException(BAD_REQUEST.getCode(),
                 StrUtil.blankToDefault(signature.message(), BAD_REQUEST.getMsg()));

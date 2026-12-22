@@ -49,10 +49,10 @@ public class HrmInsuranceMonthRecordServiceImpl implements HrmInsuranceMonthReco
     private HrmInsuranceMonthRecordMapper monthRecordMapper;
 
     @Resource
-    private HrmInsuranceMonthEmployeeRecordService monthEmployeeRecordService;
+    private HrmInsuranceMonthRecordLockRedisDAO monthRecordLockRedisDAO;
 
     @Resource
-    private HrmInsuranceMonthRecordLockRedisDAO monthRecordLockRedisDAO;
+    private HrmInsuranceMonthEmployeeRecordService monthEmployeeRecordService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)

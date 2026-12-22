@@ -19,7 +19,7 @@ public class IotDevicePropertyHistoryListReqVO {
     @NotNull(message = "设备编号不能为空")
     private Long deviceId;
 
-    @Schema(description = "属性标识符", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "属性标识符", requiredMode = Schema.RequiredMode.REQUIRED, example = "temperature")
     @NotEmpty(message = "属性标识符不能为空")
     private String identifier;
 

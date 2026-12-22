@@ -20,7 +20,7 @@ public class CrmStatisticsBusinessSummaryByStatusRespVO {
     private String statusName;
 
     @Schema(description = "赢单率，百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
-    private Integer statusPercent;
+    private BigDecimal statusPercent;
 
     @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;

@@ -71,10 +71,11 @@ public class IotDatabaseDataRuleAction extends
                 }
             };
             jdbcTemplate.execute(statementCreator, statementCallback);
-            log.info("[execute][message({}) config({}) 写入数据库成功，table: {}]",
-                    message.getId(), config, config.getTableName());
+            log.info("[execute][messageId({}) tableName({}) 写入数据库成功]", message.getId(), config.getTableName());
         } catch (Exception e) {
-            log.error("[execute][message({}) config({}) 写入数据库失败]", message, config, e);
+            // 异常信息可能包含 jdbcUrl 中的凭据或写入的消息内容，只记录异常类型
+            log.error("[execute][messageId({}) tableName({}) 写入数据库失败，异常类型({})]",
+                    message.getId(), config.getTableName(), e.getClass().getName());
             throw e;
         }
     }
@@ -109,7 +110,7 @@ public class IotDatabaseDataRuleAction extends
         hikariConfig.setIdleTimeout(300000); // 空闲超时 5 分钟
         hikariConfig.setMaxLifetime(600000); // 最大生命周期 10 分钟
         HikariDataSource dataSource = new HikariDataSource(hikariConfig);
-        log.info("[initProducer][数据库连接池创建成功，jdbcUrl: {}]", config.getJdbcUrl());
+        log.info("[initProducer][数据库连接池创建成功，tableName({})]", config.getTableName());
         return new JdbcTemplate(dataSource);
     }
 

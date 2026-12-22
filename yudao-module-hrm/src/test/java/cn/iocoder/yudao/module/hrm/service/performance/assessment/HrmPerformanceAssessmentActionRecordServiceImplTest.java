@@ -45,8 +45,7 @@ public class HrmPerformanceAssessmentActionRecordServiceImplTest extends BaseDbU
                 HrmPerformanceAssessmentActionTypeEnum.APPEAL_TIMEOUT_REJECT,
                 null, HrmPerformanceAssessmentStageStatusEnum.REJECTED.getStatus(),
                 "，意见：申诉确认超期，系统自动驳回");
-
-        // 断言创建和查询
+        // 断言：创建和查询
         List<HrmPerformanceAssessmentActionRecordDO> records = actionRecordService
                 .getPerformanceAssessmentActionRecordList(assessmentId);
         assertEquals(2, records.size());

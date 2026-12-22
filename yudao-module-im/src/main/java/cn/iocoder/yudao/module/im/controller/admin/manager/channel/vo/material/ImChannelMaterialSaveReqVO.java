@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.im.controller.admin.manager.channel.vo.material;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.im.enums.channel.ImChannelMaterialTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -20,6 +22,7 @@ public class ImChannelMaterialSaveReqVO {
 
     @Schema(description = "内容类型，参见 ImChannelMaterialTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "内容类型不能为空")
+    @InEnum(ImChannelMaterialTypeEnum.class)
     private Integer type;
 
     @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "双十一活动来啦")
@@ -35,7 +38,7 @@ public class ImChannelMaterialSaveReqVO {
     @Size(max = 255, message = "摘要长度不能超过 255")
     private String summary;
 
-    @Schema(description = "正文；富文本 HTML")
+    @Schema(description = "正文；富文本 HTML", example = "<p>欢迎关注本频道</p>")
     private String content;
 
     @Schema(description = "跳转链接；为空表示走客户端内置详情页", example = "https://example.com/activity/123")

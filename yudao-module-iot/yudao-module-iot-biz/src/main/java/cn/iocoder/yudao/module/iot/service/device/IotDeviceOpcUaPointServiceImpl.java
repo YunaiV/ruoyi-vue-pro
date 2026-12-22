@@ -19,10 +19,16 @@ import cn.iocoder.yudao.module.iot.enums.thingmodel.IotThingModelTypeEnum;
 import cn.iocoder.yudao.module.iot.service.product.IotProductService;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
@@ -86,7 +92,8 @@ public class IotDeviceOpcUaPointServiceImpl implements IotDeviceOpcUaPointServic
      * @param id 点位编号
      * @return 点位
      */
-    private IotDeviceOpcUaPointDO validateDeviceOpcUaPointExists(Long id) {
+    @VisibleForTesting
+    IotDeviceOpcUaPointDO validateDeviceOpcUaPointExists(Long id) {
         IotDeviceOpcUaPointDO point = opcUaPointMapper.selectById(id);
         if (point == null) {
             throw exception(DEVICE_OPC_UA_POINT_NOT_EXISTS);
@@ -102,7 +109,8 @@ public class IotDeviceOpcUaPointServiceImpl implements IotDeviceOpcUaPointServic
      * @param reqVO     保存信息
      * @param excludeId 排除的点位编号，新增时为空
      */
-    private void validateDeviceOpcUaPoint(IotDeviceOpcUaPointSaveReqVO reqVO, Long excludeId) {
+    @VisibleForTesting
+    void validateDeviceOpcUaPoint(IotDeviceOpcUaPointSaveReqVO reqVO, Long excludeId) {
         // 1.1 校验设备存在
         IotDeviceDO device = deviceService.validateDeviceExists(reqVO.getDeviceId());
         // 1.2 校验产品协议是 OPC UA Client

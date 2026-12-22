@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.pms.dal.mysql.kb.library.PmsKnowledgeLibraryTempl
 import cn.iocoder.yudao.module.pms.enums.kb.content.PmsKnowledgeDocumentTypeEnum;
 import cn.iocoder.yudao.module.pms.service.kb.content.PmsKnowledgeDocumentService;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -121,7 +122,8 @@ public class PmsKnowledgeLibraryTemplateServiceImpl implements PmsKnowledgeLibra
      * @param id 模板编号
      * @return 知识库模板
      */
-    private PmsKnowledgeLibraryTemplateDO validateLibraryTemplateExists(Long id) {
+    @VisibleForTesting
+    PmsKnowledgeLibraryTemplateDO validateLibraryTemplateExists(Long id) {
         PmsKnowledgeLibraryTemplateDO template = libraryTemplateMapper.selectById(id);
         if (template == null) {
             throw exception(KNOWLEDGE_LIBRARY_TEMPLATE_NOT_EXISTS);
@@ -135,7 +137,8 @@ public class PmsKnowledgeLibraryTemplateServiceImpl implements PmsKnowledgeLibra
      * @param id 模板编号
      * @param name 模板名称
      */
-    private void validateLibraryTemplateNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateLibraryTemplateNameUnique(Long id, String name) {
         PmsKnowledgeLibraryTemplateDO template = libraryTemplateMapper.selectByName(name);
         if (template == null) {
             return;
@@ -154,7 +157,8 @@ public class PmsKnowledgeLibraryTemplateServiceImpl implements PmsKnowledgeLibra
      *
      * @param documents 模板文档列表
      */
-    private void validateLibraryTemplateDocuments(List<PmsKnowledgeLibraryTemplateSaveReqVO.Document> documents) {
+    @VisibleForTesting
+    void validateLibraryTemplateDocuments(List<PmsKnowledgeLibraryTemplateSaveReqVO.Document> documents) {
         if (CollUtil.isEmpty(documents)) {
             throw exception(KNOWLEDGE_LIBRARY_TEMPLATE_INVALID);
         }

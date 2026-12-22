@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>cn.iocoder.boot</groupId>
+        <artifactId>yudao</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <packaging>jar</packaging>
+    <artifactId>yudao-module-ai-langchain4j</artifactId>
+
+    <name>${project.artifactId}</name>
+    <description>
+        基于 LangChain4j 实现的 AI Agent 平台，分为 Agent 和 AI 创作两部分：
+        1. Agent 提供智能体配置、会话、记忆、知识库、Skills、MCP、工作流和用量分析。
+        2. AI 创作提供图片、视频、短剧、音乐、写作、思维导图、PPT、语音和识别等功能。
+        注意：与 yudao-module-ai-springai、yudao-module-ai-agentscope 共用 ai 的表、接口与前端，按部署三选一，不能同时启用。
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-system</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-infra</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!-- 业务组件 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-biz-tenant</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-protection</artifactId>
+        </dependency>
+
+        <!-- Web 相关 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- DB 相关 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-mybatis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-redis</artifactId>
+        </dependency>
+
+        <!-- Job 相关 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-job</artifactId>
+        </dependency>
+
+        <!-- Test 测试相关 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-test</artifactId>
+        </dependency>
+
+        <!-- 工具类相关 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-spring-boot-starter-excel</artifactId>
+        </dependency>
+        <!-- 敏感词检测：sensitive-word（trie 树匹配，与 IM 模块一致），版本由 yudao-dependencies 统一管理 -->
+        <dependency>
+            <groupId>com.github.houbb</groupId>
+            <artifactId>sensitive-word</artifactId>
+        </dependency>
+
+        <!-- LangChain4j：只使用 LangChain4j 与供应商自己的 JAR，不依赖 Spring AI -->
+        <dependency>
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-core</artifactId>
+        </dependency>
+        <dependency>
+            <!-- OpenAI 及其兼容协议的平台 -->
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-open-ai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-http-client-jdk</artifactId>
+        </dependency>
+        <!-- LangChain4j 供应商模块：JDK8 使用 cn.iocoder.langchain4j 移植的版本（官方 JAR 需要 JDK17） -->
+        <dependency>
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-anthropic</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-google-ai-gemini</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.langchain4j</groupId>
+            <artifactId>langchain4j-ollama</artifactId>
+        </dependency>
+
+        <!-- 供应商接口：流式 HTTP 调用 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webflux</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor.netty</groupId>
+            <artifactId>reactor-netty-http</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp-jvm</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Spring Web 6 的 RestClient、HttpStatusCode 在 JDK8（Spring 5.3）的移植，只依赖 Spring Web，不含 Spring AI -->
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-spring-web-compat</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.fastjson2</groupId>
+            <artifactId>fastjson2</artifactId>
+        </dependency>
+        <dependency>
+            <!-- 阿里百炼 DashScope 官方 SDK：通义 OCR、万相 / HappyHorse 视频 -->
+            <groupId>com.alibaba</groupId>
+            <artifactId>dashscope-sdk-java</artifactId>
+        </dependency>
+        <dependency>
+            <!-- 火山方舟：豆包 Seedream 绘图 -->
+            <groupId>com.volcengine</groupId>
+            <artifactId>volcengine-java-sdk-ark-runtime</artifactId>
+            <exclusions>
+                <!-- 由 SpringDoc 统一提供 swagger-annotations，避免旧版本缺少 Schema.requiredMode -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- OCR 文字识别：腾讯云、火山引擎官方 SDK（阿里百炼、硅基流动、百度走 HTTP，无需额外依赖） -->
+        <dependency>
+            <!-- 腾讯云 OCR：GeneralAccurateOCR -->
+            <groupId>com.tencentcloudapi</groupId>
+            <artifactId>tencentcloud-sdk-java-ocr</artifactId>
+        </dependency>
+        <dependency>
+            <!-- 腾讯云 SDK 公共包：语音识别直接使用；与 ocr、tts 统一版本 -->
+            <groupId>com.tencentcloudapi</groupId>
+            <artifactId>tencentcloud-sdk-java-common</artifactId>
+            <exclusions>
+                <!-- 保留统一管理的 logging-interceptor 及现有 commons-logging，避免 SDK 改写版本 -->
+                <exclusion>
+                    <groupId>com.squareup.okhttp3</groupId>
+                    <artifactId>logging-interceptor</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <!-- 火山引擎视觉智能：OCRNormal（不是方舟 Ark runtime） -->
+            <groupId>com.volcengine</groupId>
+            <artifactId>volc-sdk-java</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.google.code.findbugs</groupId>
+                    <artifactId>jsr305</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <!-- 腾讯云语音合成：长文本异步任务，只引入 tts 单产品包 -->
+            <groupId>com.tencentcloudapi</groupId>
+            <artifactId>tencentcloud-sdk-java-tts</artifactId>
+        </dependency>
+
+        <!-- 文档解析 -->
+        <dependency>
+            <!-- Tika：负责内容的解析 -->
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+        </dependency>
+        <dependency>
+            <!-- PDFBox：AI PPT 导出 PDF；POI（导出 PPTX）由 yudao-spring-boot-starter-excel 引入 -->
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+        </dependency>
+        <dependency>
+            <!-- JTokkit：Token 数估算、按 Token 切分 -->
+            <groupId>com.knuddels</groupId>
+            <artifactId>jtokkit</artifactId>
+            <version>1.1.0</version>
+        </dependency>
+
+        <!-- MCP 相关：直接使用 MCP Java SDK，不使用 langchain4j-mcp；JDK8 使用 cn.iocoder.spring-ai 移植的版本（包名不变） -->
+        <dependency>
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-mcp-core-compat</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>spring-ai-mcp-json-jackson2-compat</artifactId>
+        </dependency>
+
+        <!-- LangGraph4j：AI 工作流图引擎 -->
+        <dependency>
+            <groupId>cn.iocoder.langgraph4j</groupId>
+            <artifactId>langgraph4j-core</artifactId>
+        </dependency>
+        <!-- Rhino：AI 工作流「JS 代码」节点，解释模式 + 拒绝全部 Java 类 -->
+        <dependency>
+            <groupId>org.mozilla</groupId>
+            <artifactId>rhino</artifactId>
+        </dependency>
+        <!-- Groovy：AI 自定义工具、自定义 Hook 的 JAVA 脚本，由 GroovyClassLoader 加载；
+             JDK 8 使用 Spring Boot 2.7 管理的 Groovy 3（与报表模块一致） -->
+        <dependency>
+            <groupId>org.codehaus.groovy</groupId>
+            <artifactId>groovy</artifactId>
+        </dependency>
+
+        <!-- A2A：远端 A2A 智能体的客户端，A2A 官方 Java SDK 1.5 的 JDK8 版本（协议 1.0，JSON-RPC 绑定）。
+             JDK8 没有协议 0.3 的 SDK（io.a2a 0.3.X 需要 JDK17），与 yudao-module-ai-agentscope 一致使用协议 1.0 -->
+        <dependency>
+            <groupId>cn.iocoder.agentscope</groupId>
+            <artifactId>agentscope-a2a-sdk-java8</artifactId>
+        </dependency>
+        <!-- A2A SDK 1.5 需要 protobuf 4.x，其它依赖（火山引擎 SDK 等）带进来的是 3.x：直接声明以统一版本 -->
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>4.36.2</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java-util</artifactId>
+            <version>4.36.2</version>
+        </dependency>
+        <!-- A2A 的 Nacos 注册中心：按需引入；没有引入时，连接方式为「Nacos 注册中心」的 Agent 调用会报错 -->
+        <dependency>
+            <groupId>com.alibaba.nacos</groupId>
+            <artifactId>nacos-client</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- Skill 从 Git 仓库导入：JGit，纯 Java 实现，不依赖服务器上安装 git -->
+        <dependency>
+            <groupId>org.eclipse.jgit</groupId>
+            <artifactId>org.eclipse.jgit</artifactId>
+        </dependency>
+        <!-- 沙箱：远程 Runner 经 SSH 执行命令、SFTP 传输文件 -->
+        <dependency>
+            <groupId>com.github.mwiede</groupId>
+            <artifactId>jsch</artifactId>
+        </dependency>
+    </dependencies>
+</project>

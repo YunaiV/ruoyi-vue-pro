@@ -60,11 +60,9 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
 
     private static Vertx vertx;
 
-    // ===================== 编解码器选择 =====================
-
     private static final IotMessageSerializer SERIALIZER = new IotJsonSerializer();
 
-    // ===================== 直连设备信息（根据实际情况修改，从 iot_device 表查询） =====================
+    // 直连设备信息（根据实际情况修改，从 iot_device 表查询）
 
     private static final String PRODUCT_KEY = "4aymZgOTOOCrDKRT";
     private static final String DEVICE_NAME = "small";
@@ -82,8 +80,6 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         }
     }
 
-    // ===================== 认证测试 =====================
-
     /**
      * 认证测试：获取设备 Token
      */
@@ -99,7 +95,7 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 1.2 序列化
         byte[] payload = SERIALIZER.serialize(request);
         String jsonMessage = StrUtil.utf8Str(payload);
-        log.info("[testAuth][Serialize: {}, 请求消息: {}]", SERIALIZER.getType(), request);
+        log.info("[testAuth][Serialize({}), 请求消息({})]", SERIALIZER.getType(), request);
 
         // 2.1 创建 WebSocket 连接（同步）
         WebSocket ws = createWebSocketConnection();
@@ -111,7 +107,7 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 3. 解码响应
         if (response != null) {
             IotDeviceMessage responseMessage = SERIALIZER.deserialize(StrUtil.utf8Bytes(response));
-            log.info("[testAuth][响应消息: {}]", responseMessage);
+            log.info("[testAuth][响应消息({})]", responseMessage);
         } else {
             log.warn("[testAuth][未收到响应]");
         }
@@ -119,8 +115,6 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 4. 关闭连接
         ws.close();
     }
-
-    // ===================== 动态注册测试 =====================
 
     /**
      * 直连设备动态注册测试（一型一密）
@@ -144,7 +138,7 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 1.2 序列化
         byte[] payload = SERIALIZER.serialize(request);
         String jsonMessage = StrUtil.utf8Str(payload);
-        log.info("[testDeviceRegister][Serialize: {}, 请求消息: {}]", SERIALIZER.getType(), request);
+        log.info("[testDeviceRegister][Serialize({}), 请求消息({})]", SERIALIZER.getType(), request);
 
         // 2.1 创建 WebSocket 连接（同步）
         WebSocket ws = createWebSocketConnection();
@@ -156,7 +150,7 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 3. 解码响应
         if (response != null) {
             IotDeviceMessage responseMessage = SERIALIZER.deserialize(StrUtil.utf8Bytes(response));
-            log.info("[testDeviceRegister][响应消息: {}]", responseMessage);
+            log.info("[testDeviceRegister][响应消息({})]", responseMessage);
             log.info("[testDeviceRegister][成功后可使用返回的 deviceSecret 进行一机一密认证]");
         } else {
             log.warn("[testDeviceRegister][未收到响应]");
@@ -165,8 +159,6 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 4. 关闭连接
         ws.close();
     }
-
-    // ===================== 直连设备属性上报测试 =====================
 
     /**
      * 属性上报测试
@@ -179,7 +171,7 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
 
         // 1.2 先进行认证
         IotDeviceMessage authResponse = authenticate(ws);
-        log.info("[testPropertyPost][认证响应: {}]", authResponse);
+        log.info("[testPropertyPost][认证响应({})]", authResponse);
 
         // 2.1 构建属性上报消息
         IotDeviceMessage request = IotDeviceMessage.of(
@@ -193,14 +185,14 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 2.2 序列化
         byte[] payload = SERIALIZER.serialize(request);
         String jsonMessage = StrUtil.utf8Str(payload);
-        log.info("[testPropertyPost][Serialize: {}, 请求消息: {}]", SERIALIZER.getType(), request);
+        log.info("[testPropertyPost][Serialize({}), 请求消息({})]", SERIALIZER.getType(), request);
 
         // 3.1 发送并等待响应
         String response = sendAndReceive(ws, jsonMessage);
         // 3.2 解码响应
         if (response != null) {
             IotDeviceMessage responseMessage = SERIALIZER.deserialize(StrUtil.utf8Bytes(response));
-            log.info("[testPropertyPost][响应消息: {}]", responseMessage);
+            log.info("[testPropertyPost][响应消息({})]", responseMessage);
         } else {
             log.warn("[testPropertyPost][未收到响应]");
         }
@@ -208,8 +200,6 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 4. 关闭连接
         ws.close();
     }
-
-    // ===================== 直连设备事件上报测试 =====================
 
     /**
      * 事件上报测试
@@ -222,7 +212,7 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
 
         // 1.2 先进行认证
         IotDeviceMessage authResponse = authenticate(ws);
-        log.info("[testEventPost][认证响应: {}]", authResponse);
+        log.info("[testEventPost][认证响应({})]", authResponse);
 
         // 2.1 构建事件上报消息
         IotDeviceMessage request = IotDeviceMessage.of(
@@ -236,14 +226,14 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 2.2 序列化
         byte[] payload = SERIALIZER.serialize(request);
         String jsonMessage = StrUtil.utf8Str(payload);
-        log.info("[testEventPost][Serialize: {}, 请求消息: {}]", SERIALIZER.getType(), request);
+        log.info("[testEventPost][Serialize({}), 请求消息({})]", SERIALIZER.getType(), request);
 
         // 3.1 发送并等待响应
         String response = sendAndReceive(ws, jsonMessage);
         // 3.2 解码响应
         if (response != null) {
             IotDeviceMessage responseMessage = SERIALIZER.deserialize(StrUtil.utf8Bytes(response));
-            log.info("[testEventPost][响应消息: {}]", responseMessage);
+            log.info("[testEventPost][响应消息({})]", responseMessage);
         } else {
             log.warn("[testEventPost][未收到响应]");
         }
@@ -251,8 +241,6 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
         // 4. 关闭连接
         ws.close();
     }
-
-    // ===================== 辅助方法 =====================
 
     /**
      * 创建 WebSocket 连接（同步）
@@ -281,13 +269,13 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
 
         // 设置消息处理器
         ws.textMessageHandler(response -> {
-            log.info("[sendAndReceive][收到响应: {}]", response);
+            log.info("[sendAndReceive][收到响应({})]", response);
             responseRef.set(response);
             latch.countDown();
         });
 
         // 发送请求
-        log.info("[sendAndReceive][发送请求: {}]", message);
+        log.info("[sendAndReceive][发送请求({})]", message);
         ws.writeTextMessage(message);
 
         // 等待响应
@@ -314,7 +302,7 @@ public class IotDirectDeviceWebSocketProtocolIntegrationTest {
 
         byte[] payload = SERIALIZER.serialize(request);
         String jsonMessage = StrUtil.utf8Str(payload);
-        log.info("[authenticate][发送认证请求: {}]", jsonMessage);
+        log.info("[authenticate][发送认证请求({})]", jsonMessage);
 
         String response = sendAndReceive(ws, jsonMessage);
         if (response != null) {

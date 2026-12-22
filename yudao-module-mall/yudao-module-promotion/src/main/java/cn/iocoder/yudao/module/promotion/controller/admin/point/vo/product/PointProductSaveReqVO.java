@@ -28,7 +28,7 @@ public class PointProductSaveReqVO {
     @NotNull(message = "可兑换数量不能为空")
     private Integer count;
 
-    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     @NotNull(message = "兑换积分不能为空")
     private Integer point;
 
@@ -40,7 +40,7 @@ public class PointProductSaveReqVO {
     @NotNull(message = "积分商城商品不能为空")
     private Integer stock;
 
-    @Schema(description = "积分商城商品状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "积分商城商品状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "积分商城商品状态不能为空")
     private Integer activityStatus;
 

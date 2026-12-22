@@ -29,7 +29,13 @@ public enum HrmEmployeeEntryStatusEnum implements ArrayValuable<Integer> {
     public static final Set<Integer> ACTIVE_STATUSES = SetUtils.asSet(
             ACTIVE.getStatus(), PENDING_LEAVE.getStatus());
 
+    /**
+     * 状态
+     */
     private final Integer status;
+    /**
+     * 名字
+     */
     private final String name;
 
     @Override

@@ -78,8 +78,7 @@ public interface BargainHelpMapper extends BaseMapperX<BargainHelpDO> {
     }
 
     default List<BargainHelpDO> selectListByRecordId(Long recordId) {
-        return selectList(new LambdaQueryWrapperX<BargainHelpDO>()
-                .eq(BargainHelpDO::getRecordId, recordId));
+        return selectList(BargainHelpDO::getRecordId, recordId);
     }
 
 }

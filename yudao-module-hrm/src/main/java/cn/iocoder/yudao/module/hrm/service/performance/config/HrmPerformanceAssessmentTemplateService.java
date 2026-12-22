@@ -45,7 +45,7 @@ public interface HrmPerformanceAssessmentTemplateService {
     void deletePerformanceAssessmentTemplateList(List<Long> ids);
 
     /**
-     * 获得绩效考核模板
+     * 查询绩效考核模板
      *
      * @param id 模板编号
      * @return 绩效考核模板

@@ -5,11 +5,12 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigSaveReqVO;
-import cn.iocoder.yudao.module.promotion.convert.seckill.SeckillConfigConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillConfigDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.seckill.seckillconfig.SeckillConfigMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -43,7 +44,7 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
         validateSeckillConfigConflict(createReqVO.getStartTime(), createReqVO.getEndTime(), null);
 
         // 插入
-        SeckillConfigDO seckillConfig = SeckillConfigConvert.INSTANCE.convert(createReqVO).setId(null);
+        SeckillConfigDO seckillConfig = BeanUtils.toBean(createReqVO, SeckillConfigDO.class).setId(null);
         seckillConfigMapper.insert(seckillConfig);
         // 返回
         return seckillConfig.getId();
@@ -60,7 +61,7 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
         validateSeckillConfigConflict(updateReqVO.getStartTime(), updateReqVO.getEndTime(), updateReqVO.getId());
 
         // 更新
-        SeckillConfigDO updateObj = SeckillConfigConvert.INSTANCE.convert(updateReqVO);
+        SeckillConfigDO updateObj = BeanUtils.toBean(updateReqVO, SeckillConfigDO.class);
         seckillConfigMapper.updateById(updateObj);
     }
 
@@ -93,7 +94,8 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
      *
      * @param id 秒杀时段编号
      */
-    private void validateSeckillConfigExists(Long id) {
+    @VisibleForTesting
+    void validateSeckillConfigExists(Long id) {
         if (seckillConfigMapper.selectById(id) == null) {
             throw exception(SECKILL_CONFIG_NOT_EXISTS);
         }
@@ -106,7 +108,8 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
      * @param endTimeStr   结束时间
      * @param id           秒杀时段编号，新增时为空
      */
-    private void validateSeckillConfigConflict(String startTimeStr, String endTimeStr, Long id) {
+    @VisibleForTesting
+    void validateSeckillConfigConflict(String startTimeStr, String endTimeStr, Long id) {
         // 1. 查询出所有的时段配置
         LocalTime startTime = LocalTime.parse(startTimeStr);
         LocalTime endTime = LocalTime.parse(endTimeStr);

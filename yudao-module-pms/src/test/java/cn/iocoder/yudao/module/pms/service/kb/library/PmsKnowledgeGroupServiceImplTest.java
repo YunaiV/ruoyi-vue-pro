@@ -190,8 +190,6 @@ public class PmsKnowledgeGroupServiceImplTest extends BaseDbUnitTest {
                 KNOWLEDGE_GROUP_DEFAULT_CANNOT_DELETE);
     }
 
-    // ========== 随机对象 ==========
-
     private PmsKnowledgeGroupDO randomGroupDO(Long userId, Integer type) {
         return randomPojo(PmsKnowledgeGroupDO.class, group -> group.setId(null).setUserId(userId)
                 .setName(PmsKnowledgeGroupTypeEnum.valueOf(type).getName()).setSort(type).setType(type));

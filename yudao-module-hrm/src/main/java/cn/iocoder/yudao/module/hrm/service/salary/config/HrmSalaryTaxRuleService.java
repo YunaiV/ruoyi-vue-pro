@@ -40,7 +40,7 @@ public interface HrmSalaryTaxRuleService {
     void deleteSalaryTaxRule(Long id);
 
     /**
-     * 获得计税规则
+     * 查询计税规则
      *
      * @param id 计税规则编号
      * @return 计税规则

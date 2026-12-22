@@ -1,6 +1,10 @@
 package cn.iocoder.yudao.framework.tracer.core.annotation;
 
-import java.lang.annotation.*;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Inherited;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
 /**
  * 打印业务编号 / 业务类型注解

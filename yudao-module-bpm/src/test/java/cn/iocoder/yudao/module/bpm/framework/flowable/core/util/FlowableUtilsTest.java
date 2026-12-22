@@ -31,7 +31,6 @@ class FlowableUtilsTest {
 
         // 调用
         Long startUserId = FlowableUtils.getProcessInstanceStartUserId(processVariables);
-
         // 断言
         assertEquals(1L, startUserId);
     }
@@ -41,6 +40,7 @@ class FlowableUtilsTest {
         // 准备参数
         Map<String, Object> processVariables = new HashMap<>();
 
+        // 调用，并断言
         // 调用 & 断言
         assertNull(FlowableUtils.getProcessInstanceStartUserId(processVariables));
         assertNull(FlowableUtils.getProcessInstanceStartUserId(null));
@@ -55,7 +55,6 @@ class FlowableUtilsTest {
 
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo, processVariables);
-
         // 断言
         assertEquals(Arrays.asList(
                 new KeyValue<>("请假原因", "事假"),
@@ -72,7 +71,6 @@ class FlowableUtilsTest {
 
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo, processVariables);
-
         // 断言
         assertEquals(Arrays.asList(
                 new KeyValue<>("请假原因", "事假"),
@@ -90,7 +88,6 @@ class FlowableUtilsTest {
 
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo, processVariables);
-
         // 断言
         assertEquals(Arrays.asList(
                 new KeyValue<>("请假原因", "事假"),
@@ -110,7 +107,6 @@ class FlowableUtilsTest {
         // 调用
         List<KeyValue<String, String>> summary = FlowableUtils.getSummary(processDefinitionInfo,
                 Collections.emptyMap());
-
         // 断言
         assertEquals(Collections.emptyList(), summary);
     }
@@ -122,6 +118,7 @@ class FlowableUtilsTest {
                 .formType(BpmModelFormTypeEnum.CUSTOM.getType())
                 .build();
 
+        // 调用，并断言
         // 调用 & 断言
         assertNull(FlowableUtils.getSummary(null, Collections.emptyMap()));
         assertNull(FlowableUtils.getSummary(processDefinitionInfo, Collections.emptyMap()));

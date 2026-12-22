@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.iot.dal.mysql.device;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
@@ -16,6 +17,7 @@ import org.apache.ibatis.annotations.Mapper;
 import javax.annotation.Nullable;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -105,6 +107,32 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
             map -> Long.valueOf(map.get("productId").toString()),
             map -> Integer.valueOf(map.get("deviceCount").toString())
         ));
+    }
+
+    /**
+     * 查询指定分组下的设备数量
+     *
+     * group_ids 以逗号拼接存储，先按它聚合，再拆分累加到各分组；设备属于多个分组时，每个分组各计一次
+     *
+     * @param groupIds 分组编号集合，不能为空
+     * @return 分组编号 -> 设备数量的映射，不包含没有设备的分组
+     */
+    default Map<Long, Long> selectDeviceCountMapByGroupIds(Collection<Long> groupIds) {
+        List<Map<String, Object>> result = selectMaps(new QueryWrapper<IotDeviceDO>()
+                .select("group_ids AS groupIds", "COUNT(1) AS deviceCount")
+                .apply("(" + MyBatisUtils.findInSet("group_ids", groupIds) + ")", groupIds.toArray())
+                .groupBy("group_ids"));
+        Map<Long, Long> deviceCountMap = new HashMap<>();
+        for (Map<String, Object> map : result) {
+            Long deviceCount = Long.valueOf(map.get("deviceCount").toString());
+            for (Long groupId : StrUtils.splitToLongSet(map.get("groupIds").toString())) {
+                // 设备所属的其它分组不在查询范围内，数量不完整，需要排除
+                if (groupIds.contains(groupId)) {
+                    deviceCountMap.merge(groupId, deviceCount, Long::sum);
+                }
+            }
+        }
+        return deviceCountMap;
     }
 
     /**

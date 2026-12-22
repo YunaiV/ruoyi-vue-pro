@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.qc.template.vo.MesQcTemplate
 import cn.iocoder.yudao.module.mes.controller.admin.qc.template.vo.MesQcTemplateSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.template.MesQcTemplateDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.qc.template.MesQcTemplateMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +90,8 @@ public class MesQcTemplateServiceImpl implements MesQcTemplateService {
     /**
      * 校验质检方案编码唯一
      */
-    private void validateTemplateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateTemplateCodeUnique(Long id, String code) {
         MesQcTemplateDO template = templateMapper.selectByCode(code);
         if (template == null) {
             return;

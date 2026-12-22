@@ -3,7 +3,13 @@ package cn.iocoder.yudao.framework.common.util.jdbc;
 import cn.hutool.core.util.StrUtil;
 
 import java.sql.SQLException;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 /**
  * JDBC 异常工具类

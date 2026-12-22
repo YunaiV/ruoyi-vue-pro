@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.crm.service.customer.CrmCustomerService;
 import cn.iocoder.yudao.module.crm.service.followup.bo.CrmFollowUpCreateReqBO;
 import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -97,11 +98,11 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
     }
 
     @Override
-    public void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> list) {
-        if (CollUtil.isEmpty(list)) {
+    public void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> createReqBOs) {
+        if (CollUtil.isEmpty(createReqBOs)) {
             return;
         }
-        followUpRecordMapper.insertBatch(BeanUtils.toBean(list, CrmFollowUpRecordDO.class));
+        followUpRecordMapper.insertBatch(BeanUtils.toBean(createReqBOs, CrmFollowUpRecordDO.class));
     }
 
     @Override
@@ -129,7 +130,8 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
      * @param id 跟进记录编号
      * @return 跟进记录
      */
-    private CrmFollowUpRecordDO validateFollowUpRecordExists(Long id) {
+    @VisibleForTesting
+    CrmFollowUpRecordDO validateFollowUpRecordExists(Long id) {
         CrmFollowUpRecordDO followUpRecord = followUpRecordMapper.selectById(id);
         if (followUpRecord == null) {
             throw exception(FOLLOW_UP_RECORD_NOT_EXISTS);

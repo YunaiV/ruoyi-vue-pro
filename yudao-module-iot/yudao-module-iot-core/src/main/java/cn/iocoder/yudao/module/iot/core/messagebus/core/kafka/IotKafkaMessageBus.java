@@ -8,7 +8,6 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageBus;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageRejectedException;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageSubscriber;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -25,10 +24,9 @@ import org.springframework.kafka.listener.ContainerProperties;
 
 import javax.annotation.PreDestroy;
 import java.lang.reflect.Type;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -43,10 +41,10 @@ public class IotKafkaMessageBus implements IotMessageBus {
 
     private final KafkaProperties kafkaProperties;
 
-    @Getter
-    private final List<IotMessageSubscriber<?>> subscribers = new ArrayList<>();
-
-    private final List<ConcurrentMessageListenerContainer<String, String>> containers = new ArrayList<>();
+    /**
+     * 订阅者对应的消费容器
+     */
+    private final Map<IotMessageSubscriber<?>, ConcurrentMessageListenerContainer<String, String>> containers = new ConcurrentHashMap<>();
 
     /**
      * 生产者的 acks 是否需要 broker 确认：acks=0 时不等待 broker，{@link #postConfirmed} 无法确认
@@ -120,7 +118,7 @@ public class IotKafkaMessageBus implements IotMessageBus {
                 subscriber.onMessage(JsonUtils.parseObject(message.value(), type));
                 acknowledgment.acknowledge();
             } catch (Exception ex) {
-                log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 处理异常]",
+                log.error("[register][topic({}) group({}) message({}) 消费者({}) 处理异常]",
                         subscriber.getTopic(), subscriber.getGroup(), message, subscriber.getClass().getName(), ex);
                 throw ex;
             }
@@ -131,13 +129,22 @@ public class IotKafkaMessageBus implements IotMessageBus {
         container.start();
 
         // 2. 保存消费者引用
-        containers.add(container);
-        subscribers.add(subscriber);
+        containers.put(subscriber, container);
+    }
+
+    @Override
+    public void unregister(IotMessageSubscriber<?> subscriber) {
+        ConcurrentMessageListenerContainer<String, String> container = containers.remove(subscriber);
+        if (container == null) {
+            return;
+        }
+        container.stop();
+        log.info("[unregister][topic({}) group({}) 取消注册成功]", subscriber.getTopic(), subscriber.getGroup());
     }
 
     @PreDestroy
     public void destroy() {
-        for (ConcurrentMessageListenerContainer<String, String> container : containers) {
+        for (ConcurrentMessageListenerContainer<String, String> container : containers.values()) {
             try {
                 container.stop();
                 log.info("[destroy][关闭 Kafka 消费者容器成功]");

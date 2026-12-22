@@ -41,6 +41,38 @@ class NumberUtilsTest {
     }
 
     @Test
+    void testParsePositiveLong() {
+        // 整数类型的正数
+        assertEquals(12L, NumberUtils.parsePositiveLong(12));
+        assertEquals(12L, NumberUtils.parsePositiveLong(12L));
+        assertEquals(12L, NumberUtils.parsePositiveLong(new BigInteger("12")));
+        assertEquals(12L, NumberUtils.parsePositiveLong(new BigDecimal("12")));
+        assertEquals(Long.MAX_VALUE, NumberUtils.parsePositiveLong(Long.MAX_VALUE));
+        assertEquals(Long.MAX_VALUE, NumberUtils.parsePositiveLong(BigInteger.valueOf(Long.MAX_VALUE)));
+    }
+
+    @Test
+    void testParsePositiveLong_invalid() {
+        // 空值、非 Number：数值字符串也不认
+        assertNull(NumberUtils.parsePositiveLong(null));
+        assertNull(NumberUtils.parsePositiveLong("12"));
+        assertNull(NumberUtils.parsePositiveLong("abc"));
+        assertNull(NumberUtils.parsePositiveLong(new Object()));
+        // 0 和负数
+        assertNull(NumberUtils.parsePositiveLong(0));
+        assertNull(NumberUtils.parsePositiveLong(-1L));
+        assertNull(NumberUtils.parsePositiveLong(Long.MIN_VALUE));
+        // 浮点与小数：不截断
+        assertNull(NumberUtils.parsePositiveLong(1.0D));
+        assertNull(NumberUtils.parsePositiveLong(1.5F));
+        assertNull(NumberUtils.parsePositiveLong(new BigDecimal("1.0")));
+        assertNull(NumberUtils.parsePositiveLong(1E20D));
+        // 超出 long 范围：不溢出
+        assertNull(NumberUtils.parsePositiveLong(BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)));
+        assertNull(NumberUtils.parsePositiveLong(new BigDecimal("9223372036854775808")));
+    }
+
+    @Test
     void testGetPlainStringLength() {
         // 普通数字：与去掉末尾 0 后 toPlainString 的长度一致
         for (String value : java.util.Arrays.asList("123", "-123", "0", "-0", "0.000", "12.3400", "-0.05", "123.45", "100", "1.5E+3",

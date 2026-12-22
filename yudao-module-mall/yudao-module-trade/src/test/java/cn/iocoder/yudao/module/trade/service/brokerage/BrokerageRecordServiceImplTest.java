@@ -190,6 +190,7 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
         Integer payPrice = 1000;
         Integer percent = 10;
         Integer fixedPrice = 88;
+
         // 调用
         int brokerage = brokerageRecordService.calculatePrice(payPrice, percent, fixedPrice);
         // 断言
@@ -202,6 +203,7 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
         Integer payPrice = 1000;
         Integer percent = 10;
         Integer fixedPrice = null;
+
         // 调用
         int brokerage = brokerageRecordService.calculatePrice(payPrice, percent, fixedPrice);
         // 断言
@@ -215,6 +217,7 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
         Integer payPrice = 1000;
         Integer percent = 10;
         Integer fixedPrice = 0;
+
         // 调用
         int brokerage = brokerageRecordService.calculatePrice(payPrice, percent, fixedPrice);
         // 断言
@@ -227,6 +230,7 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
         Integer payPrice = null;
         Integer percent = null;
         Integer fixedPrice = null;
+
         // 调用
         int brokerage = brokerageRecordService.calculatePrice(payPrice, percent, fixedPrice);
         // 断言
@@ -253,7 +257,6 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AppBrokerageProductPriceRespVO result = brokerageRecordService.calculateProductBrokeragePrice(100L, 1L);
-
         // 断言：按 10% 比例计算，1000 * 10% = 100 分（向下取整）
         assertTrue(result.getEnabled());
         assertEquals(100, result.getBrokerageMinPrice());
@@ -281,7 +284,6 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AppBrokerageProductPriceRespVO result = brokerageRecordService.calculateProductBrokeragePrice(100L, 2L);
-
         // 断言：独立分销固定佣金为 0，应返回 0，不得回退到全局比例
         assertTrue(result.getEnabled());
         assertEquals(0, result.getBrokerageMinPrice());
@@ -312,7 +314,6 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AppBrokerageProductPriceRespVO result = brokerageRecordService.calculateProductBrokeragePrice(100L, 3L);
-
         // 断言：独立分销固定佣金为空时按 0 处理，避免比较最小/最大佣金时报错
         assertTrue(result.getEnabled());
         assertEquals(0, result.getBrokerageMinPrice());
@@ -336,7 +337,6 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AppBrokerageProductPriceRespVO result = brokerageRecordService.calculateProductBrokeragePrice(100L, 4L);
-
         // 断言：独立分销没有固定佣金时，不回退到全局比例
         assertTrue(result.getEnabled());
         assertEquals(0, result.getBrokerageMinPrice());

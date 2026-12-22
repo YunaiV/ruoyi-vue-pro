@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.wm.productsales.MesWmProductSalesDe
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -100,7 +101,8 @@ public class MesWmProductSalesDetailServiceImpl implements MesWmProductSalesDeta
     /**
      * 校验销售出库明细存在
      */
-    private MesWmProductSalesDetailDO validateProductSalesDetailExists(Long id) {
+    @VisibleForTesting
+    MesWmProductSalesDetailDO validateProductSalesDetailExists(Long id) {
         MesWmProductSalesDetailDO detail = productSalesDetailMapper.selectById(id);
         if (detail == null) {
             throw exception(WM_PRODUCT_SALES_DETAIL_NOT_EXISTS);
@@ -111,7 +113,8 @@ public class MesWmProductSalesDetailServiceImpl implements MesWmProductSalesDeta
     /**
      * 校验销售出库明细的保存数据：行存在且属于该出库单，物料存在启用且与行一致，仓库、库区、库位关系正确，所选库存记录与明细一致且数量充足
      */
-    private void validateProductSalesDetailSaveData(MesWmProductSalesDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateProductSalesDetailSaveData(MesWmProductSalesDetailSaveReqVO reqVO) {
         // 校验父数据（行）存在
         MesWmProductSalesLineDO line = productSalesLineService.getProductSalesLine(reqVO.getLineId());
         if (line == null) {

@@ -89,4 +89,28 @@ public class IotMqttTopicUtilsTest {
         assertFalse(IotMqttTopicUtils.isTopicSubscribeAllowed("/sys/+/+/thing/raw/push", "pk", "dn"));
     }
 
+    @Test
+    public void testIsTopicMatched() {
+        String topic = "/sys/pk/dn/thing/message/forward";
+        // 匹配：完全相同、# 匹配下级、# 匹配上级、+ 匹配一级
+        assertTrue(IotMqttTopicUtils.isTopicMatched(topic, topic));
+        assertTrue(IotMqttTopicUtils.isTopicMatched("/sys/pk/dn/#", topic));
+        assertTrue(IotMqttTopicUtils.isTopicMatched(topic + "/#", topic));
+        assertTrue(IotMqttTopicUtils.isTopicMatched("/sys/pk/dn/+/message/+", topic));
+        // 不匹配：级数不同、内容不同、# 不在最后
+        assertFalse(IotMqttTopicUtils.isTopicMatched("/sys/pk/dn/+", topic));
+        assertFalse(IotMqttTopicUtils.isTopicMatched(topic + "/+", topic));
+        assertFalse(IotMqttTopicUtils.isTopicMatched("/sys/pk/dn/thing/property/#", topic));
+        assertFalse(IotMqttTopicUtils.isTopicMatched("/sys/pk/dn/#/forward", topic));
+        assertFalse(IotMqttTopicUtils.isTopicMatched("", topic));
+    }
+
+    @Test
+    public void testIsMessageForwardTopic() {
+        assertTrue(IotMqttTopicUtils.isMessageForwardTopic("/sys/pk/dn/thing/message/forward"));
+        assertFalse(IotMqttTopicUtils.isMessageForwardTopic("/sys/pk/dn/thing/property/post"));
+        assertFalse(IotMqttTopicUtils.isMessageForwardTopic("/sys/pk/thing/message/forward"));
+        assertFalse(IotMqttTopicUtils.isMessageForwardTopic(null));
+    }
+
 }

@@ -29,7 +29,7 @@ public class HrmSalaryMonthEmployeeRecordListReqVO {
     @Schema(description = "部门编号", example = "100")
     private Long deptId;
 
-    @Schema(description = "员工异动类型", example = "1")
+    @Schema(description = "员工异动类型，参见 HrmSalaryEmployeeChangeTypeEnum 枚举", example = "1")
     @InEnum(value = HrmSalaryEmployeeChangeTypeEnum.class, message = "员工异动分类必须是 {value}")
     private Integer employeeChangeType;
 

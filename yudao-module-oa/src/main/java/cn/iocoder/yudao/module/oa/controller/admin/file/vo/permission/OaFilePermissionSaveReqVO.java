@@ -4,6 +4,8 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.oa.enums.file.OaFilePermissionLevelEnum;
 import cn.iocoder.yudao.module.oa.enums.file.OaFileSubjectTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.Future;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 
 import javax.validation.constraints.*;
@@ -17,7 +19,7 @@ public class OaFilePermissionSaveReqVO {
     @NotNull(message = "节点编号不能为空")
     private Long nodeId;
 
-    @Schema(description = "共享主体", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "共享主体，参见 OaFileSubjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "共享主体类型不能为空")
     @InEnum(value = OaFileSubjectTypeEnum.class, message = "共享主体类型必须是 {value}")
     private Integer subjectType;
@@ -26,7 +28,7 @@ public class OaFilePermissionSaveReqVO {
     @NotNull(message = "主体编号不能为空")
     private Long subjectId;
 
-    @Schema(description = "权限", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "权限，参见 OaFilePermissionLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "权限级别不能为空")
     @InEnum(value = OaFilePermissionLevelEnum.class, message = "权限级别必须是 {value}")
     private Integer level;

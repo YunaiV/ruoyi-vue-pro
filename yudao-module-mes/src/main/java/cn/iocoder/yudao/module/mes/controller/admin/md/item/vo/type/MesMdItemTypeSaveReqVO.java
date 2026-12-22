@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.type;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.md.MesMdItemTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -27,6 +30,7 @@ public class MesMdItemTypeSaveReqVO {
 
     @Schema(description = "物料/产品标识，参见 MesMdItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "ITEM")
     @NotEmpty(message = "物料/产品标识不能为空")
+    @InEnum(MesMdItemTypeEnum.class)
     private String itemOrProduct;
 
     @Schema(description = "显示排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
@@ -35,6 +39,7 @@ public class MesMdItemTypeSaveReqVO {
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

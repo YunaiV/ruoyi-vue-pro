@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.booking;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.oa.enums.meetingroom.*;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomReminderTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
 import lombok.Data;
 
 import javax.validation.constraints.*;
@@ -41,7 +44,7 @@ public class OaMeetingRoomBookingSaveReqVO {
     @NotNull(message = "参会人不能为空")
     private List<@NotNull(message = "参会人不能为空") Long> attendeeUserIds;
 
-    @Schema(description = "会议提醒", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "会议提醒，参见 OaMeetingRoomReminderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "会议提醒不能为空")
     @InEnum(value = OaMeetingRoomReminderTypeEnum.class, message = "会议提醒不正确")
     private Integer reminderType;

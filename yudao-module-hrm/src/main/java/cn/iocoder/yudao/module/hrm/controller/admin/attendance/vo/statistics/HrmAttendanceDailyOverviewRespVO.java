@@ -13,7 +13,7 @@ public class HrmAttendanceDailyOverviewRespVO {
     @Schema(description = "打卡记录")
     private List<HrmAttendanceClockRespVO> clocks;
 
-    @Schema(description = "考勤结果")
+    @Schema(description = "考勤结果", example = "正常")
     private String attendanceResult;
 
     @Schema(description = "打卡概况展示项")
@@ -23,16 +23,16 @@ public class HrmAttendanceDailyOverviewRespVO {
     @Data
     public static class OverviewItem {
 
-        @Schema(description = "打卡类型")
+        @Schema(description = "打卡类型", example = "上班")
         private String type;
 
-        @Schema(description = "打卡时间")
+        @Schema(description = "打卡时间", example = "08:58:30")
         private String time;
 
-        @Schema(description = "打卡状态")
+        @Schema(description = "打卡状态", example = "正常")
         private String status;
 
-        @Schema(description = "考勤结果")
+        @Schema(description = "考勤结果", example = "休息")
         private String text;
 
     }

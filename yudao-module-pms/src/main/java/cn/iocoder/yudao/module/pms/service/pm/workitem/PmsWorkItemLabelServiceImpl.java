@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.pms.controller.admin.pm.workitem.vo.label.PmsWork
 import cn.iocoder.yudao.module.pms.dal.dataobject.pm.workitem.PmsWorkItemLabelDO;
 import cn.iocoder.yudao.module.pms.dal.mysql.pm.workitem.PmsWorkItemLabelMapper;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -86,7 +87,8 @@ public class PmsWorkItemLabelServiceImpl implements PmsWorkItemLabelService {
      *
      * @param id 标签编号
      */
-    private void validateLabelExists(Long id) {
+    @VisibleForTesting
+    void validateLabelExists(Long id) {
         if (labelMapper.selectById(id) == null) {
             throw exception(WORK_ITEM_LABEL_NOT_EXISTS);
         }

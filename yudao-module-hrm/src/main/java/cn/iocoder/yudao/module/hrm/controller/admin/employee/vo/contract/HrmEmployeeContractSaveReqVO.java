@@ -34,7 +34,7 @@ public class HrmEmployeeContractSaveReqVO {
     @DiffLogField(name = "合同编号")
     private String no;
 
-    @Schema(description = "合同类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "合同类型，参见 HrmEmployeeContractTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "合同类型不能为空")
     @InEnum(value = HrmEmployeeContractTypeEnum.class, message = "合同类型必须是 {value}")
     @DiffLogField(name = "合同类型")
@@ -56,7 +56,7 @@ public class HrmEmployeeContractSaveReqVO {
     @DiffLogField(name = "合同期限")
     private Integer term;
 
-    @Schema(description = "合同状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "合同状态，参见 HrmEmployeeContractStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "合同状态不能为空")
     @InEnum(value = HrmEmployeeContractStatusEnum.class, message = "合同状态必须是 {value}")
     @DiffLogField(name = "合同状态")

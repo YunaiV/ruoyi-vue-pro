@@ -37,6 +37,7 @@ import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
 import cn.iocoder.yudao.module.fms.service.config.FmsVoucherWordService;
 import cn.iocoder.yudao.module.fms.util.FmsClosingUtils;
 import cn.iocoder.yudao.module.fms.util.FmsPeriodUtils;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -101,7 +102,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
     @Override
     public List<FmsClosingVoucherDO> getClosingVoucherListByPeriod(Long accountSetId,
             LocalDateTime beginTime, LocalDateTime endTime) {
-        return closingVoucherMapper.selectListByPeriod(accountSetId, beginTime, endTime);
+        return closingVoucherMapper.selectListByAccountSetIdAndPeriod(accountSetId, beginTime, endTime);
     }
 
     @Override
@@ -433,7 +434,8 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
      * @param subjects 账套下的科目列表
      * @param parentIds 父级科目编号集合
      */
-    private void validateProfitLossSubjects(FmsClosingSchemeDO closing,
+    @VisibleForTesting
+    void validateProfitLossSubjects(FmsClosingSchemeDO closing,
             List<FmsSubjectDO> subjects, Set<Long> parentIds) {
         Map<Long, FmsSubjectDO> subjectMap = convertMap(subjects, FmsSubjectDO::getId);
         FmsSubjectDO adjustmentSubject = subjectMap.get(closing.getPriorYearAdjustmentSubjectId());
@@ -681,7 +683,8 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
      *
      * @param closing 结账方案
      */
-    private void validatePeriodEndClosing(FmsClosingSchemeDO closing) {
+    @VisibleForTesting
+    void validatePeriodEndClosing(FmsClosingSchemeDO closing) {
         if (ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.REGULAR.getType())
                 && !Boolean.TRUE.equals(closing.getPeriodEnd())) {
             throw exception(CLOSING_SCHEME_NOT_PERIOD_END);
@@ -696,7 +699,8 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
      * @param userId 用户编号
      * @return 已校验的账套
      */
-    private FmsAccountSetDO validateCurrentPeriod(Long accountSetId, String month, Long userId) {
+    @VisibleForTesting
+    FmsAccountSetDO validateCurrentPeriod(Long accountSetId, String month, Long userId) {
         // 1. 校验账套写权限并锁定账套，避免同一账套并发生成结转凭证
         FmsAccountSetDO accountSet = accountSetService.validateAccountSetWritePermission(accountSetId, userId);
         accountSetService.lockAccountSet(accountSetId);

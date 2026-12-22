@@ -40,8 +40,6 @@ public class ImFacePackItemServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ImFacePackService facePackService;
 
-    // ========== getEnabledItemListByPackIds ==========
-
     @Test
     public void testGetEnabledItemListByPackIds_emptyShortReturn() {
         // 调用 + 断言：空入参直接返回空列表，不查 DB
@@ -61,8 +59,6 @@ public class ImFacePackItemServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(1, service.getEnabledItemListByPackIds(packIds).size());
     }
 
-    // ========== createFacePackItem ==========
-
     @Test
     public void testCreateFacePackItem_success() {
         // 准备
@@ -73,7 +69,6 @@ public class ImFacePackItemServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.createFacePackItem(reqVO);
-
         // 断言
         ArgumentCaptor<ImFacePackItemDO> captor = ArgumentCaptor.forClass(ImFacePackItemDO.class);
         verify(facePackItemMapper).insert(captor.capture());
@@ -91,11 +86,10 @@ public class ImFacePackItemServiceImplTest extends BaseMockitoUnitTest {
                 .thenThrow(new ServiceException(FACE_PACK_NOT_EXISTS.getCode(), FACE_PACK_NOT_EXISTS.getMsg()));
 
         // 调用 + 断言：不落库
-        assertThrows(ServiceException.class, () -> service.createFacePackItem(reqVO));
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.createFacePackItem(reqVO));
+        assertEquals(FACE_PACK_NOT_EXISTS.getCode(), exception.getCode());
         verify(facePackItemMapper, never()).insert(any(ImFacePackItemDO.class));
     }
-
-    // ========== updateFacePackItem ==========
 
     @Test
     public void testUpdateFacePackItem_success() {
@@ -108,7 +102,6 @@ public class ImFacePackItemServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.updateFacePackItem(reqVO);
-
         // 断言
         verify(facePackItemMapper).updateById(any(ImFacePackItemDO.class));
     }
@@ -125,8 +118,6 @@ public class ImFacePackItemServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(FACE_PACK_ITEM_NOT_EXISTS.getCode(), exception.getCode());
         verify(facePackItemMapper, never()).updateById(any(ImFacePackItemDO.class));
     }
-
-    // ========== deleteFacePackItem ==========
 
     @Test
     public void testDeleteFacePackItem_success() {

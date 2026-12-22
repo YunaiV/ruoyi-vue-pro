@@ -11,7 +11,10 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
@@ -125,7 +128,7 @@ public class ProductSpuDO extends BaseDO {
     /**
      * 配送方式数组
      *
-     * 对应 DeliveryTypeEnum 枚举
+     * 枚举 {@link cn.iocoder.yudao.module.trade.enums.delivery.DeliveryTypeEnum}
      */
     @TableField(typeHandler = IntegerListTypeHandler.class)
     private List<Integer> deliveryTypes;

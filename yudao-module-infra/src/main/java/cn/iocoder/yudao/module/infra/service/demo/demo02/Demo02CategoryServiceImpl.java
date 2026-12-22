@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.infra.controller.admin.demo.demo02.vo.Demo02Categ
 import cn.iocoder.yudao.module.infra.dal.dataobject.demo.demo02.Demo02CategoryDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.demo.demo02.Demo02CategoryMapper;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -67,13 +68,15 @@ public class Demo02CategoryServiceImpl implements Demo02CategoryService {
         demo02CategoryMapper.deleteById(id);
     }
 
-    private void validateDemo02CategoryExists(Long id) {
+    @VisibleForTesting
+    void validateDemo02CategoryExists(Long id) {
         if (demo02CategoryMapper.selectById(id) == null) {
             throw exception(DEMO02_CATEGORY_NOT_EXISTS);
         }
     }
 
-    private void validateParentDemo02Category(Long id, Long parentId) {
+    @VisibleForTesting
+    void validateParentDemo02Category(Long id, Long parentId) {
         if (parentId == null || Demo02CategoryDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
         }
@@ -107,7 +110,8 @@ public class Demo02CategoryServiceImpl implements Demo02CategoryService {
         }
     }
 
-    private void validateDemo02CategoryNameUnique(Long id, Long parentId, String name) {
+    @VisibleForTesting
+    void validateDemo02CategoryNameUnique(Long id, Long parentId, String name) {
         Demo02CategoryDO demo02Category = demo02CategoryMapper.selectByParentIdAndName(parentId, name);
         if (demo02Category == null) {
             return;

@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.hrm.enums.performance.plan.HrmPerformanceStageTyp
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.hrm.util.HrmPerformanceUtils;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
@@ -360,9 +361,7 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         HrmEmployeeDO operator = employeeService.getEmployeeByUserId(userId);
         performanceAssessmentService.terminatePerformanceAssessmentListByPlanId(
                 id, operator == null ? null : operator.getId());
-        performancePlanMapper.updateById(new HrmPerformancePlanDO().setId(id)
-                .setStatus(HrmPerformancePlanStatusEnum.TERMINATED.getStatus())
-                .setOperationType(null).setTerminateTime(LocalDateTime.now()));
+        performancePlanMapper.updateTerminatedById(id, LocalDateTime.now());
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("performancePlan", plan);
@@ -528,7 +527,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
      *
      * @param reqVO 计划保存参数
      */
-    private void validatePlanReferences(HrmPerformancePlanSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validatePlanReferences(HrmPerformancePlanSaveReqVO reqVO) {
         // 1. 收集关联的员工和部门编号
         Set<Long> employeeIds = new LinkedHashSet<>();
         Set<Long> deptIds = new LinkedHashSet<>();
@@ -577,7 +577,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
      *
      * @param plan 绩效计划
      */
-    private void validatePlanEditable(HrmPerformancePlanDO plan) {
+    @VisibleForTesting
+    void validatePlanEditable(HrmPerformancePlanDO plan) {
         if (plan == null) {
             throw exception(PERFORMANCE_PLAN_NOT_EXISTS);
         }
@@ -587,7 +588,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         }
     }
 
-    private void validatePlanScoreRange(HrmPerformanceAssessmentTemplateDO assessmentTemplate) {
+    @VisibleForTesting
+    void validatePlanScoreRange(HrmPerformanceAssessmentTemplateDO assessmentTemplate) {
         if (assessmentTemplate.getUpperLimitScore() == null
                 || assessmentTemplate.getUpperLimitScore().compareTo(BigDecimal.valueOf(100)) > 0) {
             throw exception(PERFORMANCE_DATA_ILLEGAL);
@@ -602,7 +604,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
      * @param quotaSettingType 指标设置类型
      * @param assessmentTemplate 考核模板
      */
-    private void validatePlanQuotaTargetValues(Integer quotaSettingType, HrmPerformanceAssessmentTemplateDO assessmentTemplate) {
+    @VisibleForTesting
+    void validatePlanQuotaTargetValues(Integer quotaSettingType, HrmPerformanceAssessmentTemplateDO assessmentTemplate) {
         if (CollUtil.isEmpty(assessmentTemplate.getDimensions())) {
             return;
         }
@@ -623,7 +626,8 @@ public class HrmPerformancePlanServiceImpl implements HrmPerformancePlanService 
         }
     }
 
-    private void validateNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateNameUnique(Long id, String name) {
         HrmPerformancePlanDO plan = performancePlanMapper.selectByName(name);
         if (plan != null && ObjUtil.notEqual(plan.getId(), id)) {
             throw exception(PERFORMANCE_PLAN_NAME_DUPLICATE);

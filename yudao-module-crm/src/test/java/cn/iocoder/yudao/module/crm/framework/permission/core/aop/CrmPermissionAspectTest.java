@@ -92,8 +92,6 @@ public class CrmPermissionAspectTest extends BaseMockitoUnitTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ========== 读权限 ==========
-
     @Test
     public void testRead_noPermission() {
         // mock 方法：该数据没有任何数据权限（公海数据）
@@ -145,8 +143,6 @@ public class CrmPermissionAspectTest extends BaseMockitoUnitTest {
         assertServiceException(() -> targetProxy.read(1L), CRM_PERMISSION_DENIED, BIZ_TYPE_NAME);
     }
 
-    // ========== 负责人权限 ==========
-
     @Test
     public void testOwner_noPermission() {
         // mock 方法：该数据没有任何数据权限
@@ -196,8 +192,6 @@ public class CrmPermissionAspectTest extends BaseMockitoUnitTest {
         verifyNoInteractions(adminUserApi);
     }
 
-    // ========== 多个数据编号 ==========
-
     @Test
     public void testWriteList_allPass() {
         // mock 方法：当前用户是两个数据的读写成员、负责人
@@ -225,8 +219,6 @@ public class CrmPermissionAspectTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：任一数据没有权限，整体拒绝
         assertServiceException(() -> targetProxy.writeList(Arrays.asList(1L, 2L)), CRM_PERMISSION_DENIED, BIZ_TYPE_NAME);
     }
-
-    // ========== 类型表达式、无登录用户 ==========
 
     @Test
     public void testReadByType_bizTypeValue() {

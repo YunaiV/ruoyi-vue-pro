@@ -9,19 +9,24 @@ import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
-import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.*;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.OaOfficialDocSendPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.send.OaOfficialDocSendSaveReqVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocSendDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.OaOfficialDocSendMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
@@ -192,7 +197,8 @@ public class OaOfficialDocSendServiceImpl implements OaOfficialDocSendService {
      * @param id 公文发文编号
      * @return 公文发文
      */
-    private OaOfficialDocSendDO validateOfficialDocSendExists(Long id) {
+    @VisibleForTesting
+    OaOfficialDocSendDO validateOfficialDocSendExists(Long id) {
         OaOfficialDocSendDO send = officialDocSendMapper.selectById(id);
         if (send == null) {
             throw exception(OFFICIAL_DOC_NOT_EXISTS);
@@ -206,7 +212,8 @@ public class OaOfficialDocSendServiceImpl implements OaOfficialDocSendService {
      * @param send 公文发文
      * @param userId 操作用户编号
      */
-    private void validateOfficialDocSendOwner(OaOfficialDocSendDO send, Long userId) {
+    @VisibleForTesting
+    void validateOfficialDocSendOwner(OaOfficialDocSendDO send, Long userId) {
         if (ObjUtil.notEqual(send.getCreator(), userId.toString())) {
             throw exception(OFFICIAL_DOC_ACCESS_DENIED);
         }
@@ -217,7 +224,8 @@ public class OaOfficialDocSendServiceImpl implements OaOfficialDocSendService {
      *
      * @param send 公文发文
      */
-    private void validateOfficialDocSendDraft(OaOfficialDocSendDO send) {
+    @VisibleForTesting
+    void validateOfficialDocSendDraft(OaOfficialDocSendDO send) {
         if (ObjUtil.notEqual(send.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus())) {
             throw exception(OFFICIAL_DOC_STATUS_INVALID);
         }
@@ -229,7 +237,8 @@ public class OaOfficialDocSendServiceImpl implements OaOfficialDocSendService {
      * @param reqVO 发文信息
      * @param id 当前发文编号，新增时为空
      */
-    private void validateOfficialDocSend(OaOfficialDocSendSaveReqVO reqVO, Long id) {
+    @VisibleForTesting
+    void validateOfficialDocSend(OaOfficialDocSendSaveReqVO reqVO, Long id) {
         // 1. 校验套红模板可用
         officialDocTemplateService.validateOfficialDocTemplate(reqVO.getTemplateId());
         // 2. 校验发文及接收部门

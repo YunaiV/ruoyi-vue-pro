@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.qc.defect.vo.MesQcDefectPage
 import cn.iocoder.yudao.module.mes.controller.admin.qc.defect.vo.MesQcDefectSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.qc.defect.MesQcDefectDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.qc.defect.MesQcDefectMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -65,7 +66,8 @@ public class MesQcDefectServiceImpl implements MesQcDefectService {
     /**
      * 校验缺陷类型存在
      */
-    private void validateDefectExists(Long id) {
+    @VisibleForTesting
+    void validateDefectExists(Long id) {
         if (defectMapper.selectById(id) == null) {
             throw exception(QC_DEFECT_NOT_EXISTS);
         }
@@ -74,7 +76,8 @@ public class MesQcDefectServiceImpl implements MesQcDefectService {
     /**
      * 校验缺陷类型的保存数据：编码、名称唯一
      */
-    private void validateDefectSaveData(Long id, MesQcDefectSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateDefectSaveData(Long id, MesQcDefectSaveReqVO reqVO) {
         validateDefectCodeUnique(id, reqVO.getCode());
         validateDefectNameUnique(id, reqVO.getName());
     }
@@ -82,7 +85,8 @@ public class MesQcDefectServiceImpl implements MesQcDefectService {
     /**
      * 校验缺陷类型编码唯一
      */
-    private void validateDefectCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateDefectCodeUnique(Long id, String code) {
         MesQcDefectDO defect = defectMapper.selectByCode(code);
         if (defect == null) {
             return;
@@ -95,7 +99,8 @@ public class MesQcDefectServiceImpl implements MesQcDefectService {
     /**
      * 校验缺陷类型名称唯一
      */
-    private void validateDefectNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateDefectNameUnique(Long id, String name) {
         MesQcDefectDO defect = defectMapper.selectByName(name);
         if (defect == null) {
             return;

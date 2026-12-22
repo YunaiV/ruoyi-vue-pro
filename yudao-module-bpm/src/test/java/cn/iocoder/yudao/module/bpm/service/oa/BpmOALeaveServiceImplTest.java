@@ -73,7 +73,6 @@ public class BpmOALeaveServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> leaveService.createLeave(1L, reqVO));
-
         // 断言
         assertEquals(0, leaveMapper.selectCount());
     }

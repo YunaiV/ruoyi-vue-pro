@@ -115,7 +115,7 @@ public class OaFilePermissionServiceImpl implements OaFilePermissionService {
         if (CollUtil.isEmpty(nodeIds)) {
             return;
         }
-        filePermissionMapper.deleteByNodeIds(nodeIds);
+        filePermissionMapper.deleteListByNodeIds(nodeIds);
     }
 
 }

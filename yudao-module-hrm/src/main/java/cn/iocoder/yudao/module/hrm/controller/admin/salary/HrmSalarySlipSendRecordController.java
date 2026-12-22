@@ -127,7 +127,7 @@ public class HrmSalarySlipSendRecordController {
                 Collections.singletonList(slipSendRecord))));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<HrmSalarySlipSendRecordRespVO> buildSalarySlipSendRecordRespVOList(
             List<HrmSalarySlipSendRecordDO> slipSendRecords) {

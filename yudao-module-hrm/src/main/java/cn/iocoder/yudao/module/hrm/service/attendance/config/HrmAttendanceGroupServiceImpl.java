@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.hrm.enums.attendance.config.HrmAttendanceHolidayT
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -66,11 +67,11 @@ public class HrmAttendanceGroupServiceImpl implements HrmAttendanceGroupService 
 
     @Resource
     private HrmEmployeeService employeeService;
+    @Resource
+    private HrmAttendanceHolidayService attendanceHolidayService;
 
     @Resource
     private DeptApi deptApi;
-    @Resource
-    private HrmAttendanceHolidayService attendanceHolidayService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -303,14 +304,16 @@ public class HrmAttendanceGroupServiceImpl implements HrmAttendanceGroupService 
                 shift -> shift != null && CollUtil.contains(shift.getWeeks(), week));
     }
 
-    private void validateAttendanceGroupNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateAttendanceGroupNameUnique(Long id, String name) {
         HrmAttendanceGroupDO group = attendanceGroupMapper.selectByName(name);
         if (group != null && ObjUtil.notEqual(group.getId(), id)) {
             throw exception(ATTENDANCE_NAME_DUPLICATE);
         }
     }
 
-    private void validateAttendanceGroup(HrmAttendanceGroupSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateAttendanceGroup(HrmAttendanceGroupSaveReqVO reqVO) {
         // 1. 校验适用部门存在
         deptApi.validateDeptList(reqVO.getDeptIds());
         // 2. 校验适用员工存在

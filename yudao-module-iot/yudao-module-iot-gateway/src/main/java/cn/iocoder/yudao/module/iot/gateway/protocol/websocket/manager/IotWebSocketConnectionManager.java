@@ -49,7 +49,7 @@ public class IotWebSocketConnectionManager {
         // 如果设备已有其他连接，先清理旧连接
         ServerWebSocket oldSocket = deviceSocketMap.get(deviceId);
         if (oldSocket != null && oldSocket != socket) {
-            log.info("[registerConnection][设备已有其他连接，断开旧连接，设备 ID: {}，旧连接: {}]",
+            log.info("[registerConnection][设备已有其他连接，断开旧连接，设备 ID({})，旧连接({})]",
                     deviceId, oldSocket.remoteAddress());
             // 先清理映射，再关闭连接
             connectionMap.remove(oldSocket);
@@ -63,7 +63,7 @@ public class IotWebSocketConnectionManager {
         // 注册新连接
         connectionMap.put(socket, connectionInfo);
         deviceSocketMap.put(deviceId, socket);
-        log.info("[registerConnection][注册设备连接，设备 ID: {}，连接: {}，product key: {}，device name: {}]",
+        log.info("[registerConnection][注册设备连接，设备 ID({})，连接({})，product key({})，device name({})]",
                 deviceId, socket.remoteAddress(), connectionInfo.getProductKey(), connectionInfo.getDeviceName());
     }
 
@@ -80,7 +80,7 @@ public class IotWebSocketConnectionManager {
         Long deviceId = connectionInfo.getDeviceId();
         // 仅当 deviceSocketMap 中的 socket 是当前 socket 时才移除，避免误删新连接
         deviceSocketMap.remove(deviceId, socket);
-        log.info("[unregisterConnection][注销设备连接，设备 ID: {}，连接: {}]",
+        log.info("[unregisterConnection][注销设备连接，设备 ID({})，连接({})]",
                 deviceId, socket.remoteAddress());
     }
 
@@ -100,6 +100,17 @@ public class IotWebSocketConnectionManager {
     }
 
     /**
+     * 判断设备连接的发送缓冲是否已满：设备接收慢时，待发送的数据会一直占用网关内存
+     *
+     * @param deviceId 设备 ID
+     * @return 是否已满；设备未连接时，返回 false
+     */
+    public boolean isWriteQueueFull(Long deviceId) {
+        ServerWebSocket socket = deviceSocketMap.get(deviceId);
+        return socket != null && socket.writeQueueFull();
+    }
+
+    /**
      * 发送消息到设备（文本消息）
      *
      * @param deviceId 设备 ID
@@ -109,16 +120,16 @@ public class IotWebSocketConnectionManager {
     public boolean sendToDevice(Long deviceId, String message) {
         ServerWebSocket socket = deviceSocketMap.get(deviceId);
         if (socket == null) {
-            log.warn("[sendToDevice][设备未连接，设备 ID: {}]", deviceId);
+            log.warn("[sendToDevice][设备未连接，设备 ID({})]", deviceId);
             return false;
         }
 
         try {
             socket.writeTextMessage(message);
-            log.debug("[sendToDevice][发送消息成功，设备 ID: {}，数据长度: {} 字节]", deviceId, message.length());
+            log.debug("[sendToDevice][发送消息成功，设备编号({}) 数据长度({}) 字节]", deviceId, message.length());
             return true;
         } catch (Exception e) {
-            log.error("[sendToDevice][发送消息失败，设备 ID: {}]", deviceId, e);
+            log.error("[sendToDevice][发送消息失败，设备 ID({})]", deviceId, e);
             // 发送失败时清理连接
             unregisterConnection(socket);
             return false;
@@ -137,18 +148,18 @@ public class IotWebSocketConnectionManager {
     public Future<Void> sendBinaryToDeviceAsync(Long deviceId, byte[] data) {
         ServerWebSocket socket = deviceSocketMap.get(deviceId);
         if (socket == null) {
-            log.warn("[sendBinaryToDeviceAsync][设备未连接，设备 ID: {}]", deviceId);
+            log.warn("[sendBinaryToDeviceAsync][设备未连接，设备 ID({})]", deviceId);
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
 
         try {
             return socket.writeBinaryMessage(Buffer.buffer(data))
                     .recover(e -> {
-                        log.warn("[sendBinaryToDeviceAsync][发送消息失败，设备 ID: {}，错误: {}]", deviceId, e.getMessage());
+                        log.warn("[sendBinaryToDeviceAsync][发送消息失败，设备 ID({})，错误({})]", deviceId, e.getMessage());
                         return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
                     });
         } catch (Exception e) {
-            log.error("[sendBinaryToDeviceAsync][发送消息异常，设备 ID: {}]", deviceId, e);
+            log.error("[sendBinaryToDeviceAsync][发送消息异常，设备 ID({})]", deviceId, e);
             return Future.failedFuture(exception(DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
     }

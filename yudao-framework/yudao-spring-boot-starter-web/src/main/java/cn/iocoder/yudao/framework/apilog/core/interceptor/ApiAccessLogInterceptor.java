@@ -73,7 +73,7 @@ public class ApiAccessLogInterceptor implements HandlerInterceptor {
         if (!SpringUtils.isProd()) {
             StopWatch stopWatch = (StopWatch) request.getAttribute(ATTRIBUTE_STOP_WATCH);
             stopWatch.stop();
-            log.info("[afterCompletion][完成请求 URL({}) 耗时({} ms)]",
+            log.info("[afterCompletion][完成请求 URL({}) 耗时({}) ms]",
                     request.getRequestURI(), stopWatch.getTotalTimeMillis());
         }
     }

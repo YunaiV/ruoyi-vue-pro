@@ -104,7 +104,7 @@ public class IotAlertTriggerSceneRuleAction implements IotSceneRuleAction {
         String templateCode = resolveTemplateCode(config, typeEnum);
         if (StrUtil.isBlank(templateCode)) { // 为了兼容老的结构
             templateCode = typeEnum.getTemplateCode();
-            log.warn("[sendAlertMessageToUser][配置({}) 用户({}) 接收方式({}) 未配置模板，使用默认模板（{}）]",
+            log.warn("[sendAlertMessageToUser][配置({}) 用户({}) 接收方式({}) 未配置模板，使用默认模板({})]",
                     config.getId(), userId, typeEnum, templateCode);
         }
         try {
@@ -125,7 +125,7 @@ public class IotAlertTriggerSceneRuleAction implements IotSceneRuleAction {
         } catch (Exception ex) {
             // 状态事务内，数据访问异常不吞掉，交给事务回滚（例如说，单体部署下写短信、邮件、站内信日志失败）
             JdbcUtils.throwIfDataAccessExceptionInTransaction(ex);
-            log.error("[sendAlertMessageToUser][用户({}) 模板参数({}) 发送 {} 告警失败]",
+            log.error("[sendAlertMessageToUser][用户({}) 模板参数({}) 接收方式({}) 发送告警失败]",
                     userId, templateParams, typeEnum, ex);
         }
     }

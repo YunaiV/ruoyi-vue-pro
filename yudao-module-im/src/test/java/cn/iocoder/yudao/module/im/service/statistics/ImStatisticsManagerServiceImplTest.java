@@ -69,8 +69,6 @@ public class ImStatisticsManagerServiceImplTest extends BaseDbUnitTest {
         jdbcTemplate = new JdbcTemplate(dataSource);
     }
 
-    // ========== 用户 ==========
-
     @Test
     public void testGetTotalUserCount() {
         // mock 数据：3 个未删除用户、1 个已删除用户
@@ -166,8 +164,6 @@ public class ImStatisticsManagerServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, result.get(DAY3));
     }
 
-    // ========== 群 ==========
-
     @Test
     public void testGetTotalGroupCount() {
         // mock 数据：2 个正常群
@@ -218,8 +214,6 @@ public class ImStatisticsManagerServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, result.get("1-9 人"));
         assertEquals(1L, result.get("10-49 人"));
     }
-
-    // ========== 消息 ==========
 
     @Test
     public void testGetPrivateMessageCount() {
@@ -357,8 +351,6 @@ public class ImStatisticsManagerServiceImplTest extends BaseDbUnitTest {
         assertEquals(10L, result.get(1L));
         assertEquals(5L, result.get(2L));
     }
-
-    // ========== 工具方法 ==========
 
     private void insertUser(Long id, LocalDateTime createTime, boolean deleted) {
         jdbcTemplate.update(

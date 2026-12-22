@@ -21,7 +21,7 @@ public class PageUtilsTest {
         pageParam.setPageSize(2);
         List<Integer> list = java.util.Arrays.asList(1, 2, 3);
 
-        // 调用并断言首页和末页
+        // 调用，并断言：首页和末页
         PageResult<Integer> result = PageUtils.buildPageResult(pageParam, list);
         assertEquals(3L, result.getTotal());
         assertEquals(java.util.Arrays.asList(1, 2), result.getList());

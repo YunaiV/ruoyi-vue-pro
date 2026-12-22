@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.qc.indicator.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.qc.MesQcResultValueTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -18,6 +20,7 @@ public class MesQcIndicatorPageReqVO extends PageParam {
     private Integer type;
 
     @Schema(description = "结果值类型，参见 MesQcResultValueTypeEnum 枚举", example = "1")
+    @InEnum(MesQcResultValueTypeEnum.class)
     private Integer resultType;
 
 }

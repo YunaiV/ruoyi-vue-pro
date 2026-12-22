@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * HRM 员工材料附件 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmEmployeeFileMapper extends BaseMapperX<HrmEmployeeFileDO> {
 

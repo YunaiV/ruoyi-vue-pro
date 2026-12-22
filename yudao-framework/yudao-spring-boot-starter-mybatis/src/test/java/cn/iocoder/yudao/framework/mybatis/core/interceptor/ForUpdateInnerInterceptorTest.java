@@ -58,8 +58,6 @@ public class ForUpdateInnerInterceptorTest {
         }
     }
 
-    // ========== 内置查询 ==========
-
     @Test
     public void testMappedStatement() {
         for (SelectForUpdateMethod.Kind kind : SelectForUpdateMethod.Kind.values()) {
@@ -97,15 +95,14 @@ public class ForUpdateInnerInterceptorTest {
         String firstIds = normalize(getBoundSql(SelectForUpdateMethod.Kind.FIRST_IDS, wrapper, null).getSql());
         assertTrue(firstIds.startsWith("SELECT id FROM infra_lock_demo"), firstIds);
         assertTrue(firstIds.endsWith("ORDER BY id"), firstIds);
-        // 调用、断言：设置排序时使用 Wrapper 的排序
+
+        // 调用，并断言：设置排序时使用 Wrapper 的排序
         wrapper.orderByDesc(LockDO::getStatus);
         assertTrue(normalize(getBoundSql(SelectForUpdateMethod.Kind.LOCK, wrapper, null).getSql())
                 .endsWith("ORDER BY status DESC FOR UPDATE"));
         assertTrue(normalize(getBoundSql(SelectForUpdateMethod.Kind.FIRST_IDS, wrapper, null).getSql())
                 .endsWith("ORDER BY status DESC"));
     }
-
-    // ========== 拦截 ==========
 
     @Test
     public void testBeforePrepare_notLockStatement() {
@@ -126,28 +123,26 @@ public class ForUpdateInnerInterceptorTest {
 
     @Test
     public void testBeforePrepare_sqlServerLock() throws SQLException {
-        // 准备参数
+        // 调用
         BoundSql boundSql = beforePrepare(SelectForUpdateMethod.Kind.LOCK,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), 1L,
                 mockConnection(SQL_SERVER, false, Connection.TRANSACTION_READ_COMMITTED));
+        // 断言：删除 FOR UPDATE，表之后增加提示
         String original = getBoundSql(SelectForUpdateMethod.Kind.LOCK,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), 1L).getSql();
-
-        // 断言：删除 FOR UPDATE，表之后增加提示
         assertEquals(normalize(original.replace("FROM infra_lock_demo", "FROM infra_lock_demo WITH (UPDLOCK, ROWLOCK)")
                 .replace("FOR UPDATE", "")), normalize(boundSql.getSql()));
     }
 
     @Test
     public void testBeforePrepare_sqlServerLockFirst() throws SQLException {
-        // 准备参数
+        // 调用
         BoundSql boundSql = beforePrepare(SelectForUpdateMethod.Kind.LOCK_FIRST,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), null,
                 mockConnection(SQL_SERVER, false, Connection.TRANSACTION_REPEATABLE_READ));
+        // 断言：LIMIT 1 改为 TOP (1)，删除 FOR UPDATE，表之后增加提示
         String original = getBoundSql(SelectForUpdateMethod.Kind.LOCK_FIRST,
                 new LambdaQueryWrapper<LockDO>().eq(LockDO::getName, "a").orderByAsc(LockDO::getId), null).getSql();
-
-        // 断言：LIMIT 1 改为 TOP (1)，删除 FOR UPDATE，表之后增加提示
         assertEquals(normalize(original.replaceFirst("SELECT", "SELECT TOP (1)")
                 .replace("FROM infra_lock_demo", "FROM infra_lock_demo WITH (UPDLOCK, ROWLOCK)")
                 .replace("LIMIT 1 FOR UPDATE", "")), normalize(boundSql.getSql()));
@@ -204,7 +199,9 @@ public class ForUpdateInnerInterceptorTest {
         // 调用，并断言异常：非 READ COMMITTED
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> beforePrepare(SelectForUpdateMethod.Kind.FIRST_IDS,
                 wrapper, null, mockConnection(ORACLE, false, Connection.TRANSACTION_SERIALIZABLE)));
+        // 断言
         assertTrue(ex.getMessage().contains("READ COMMITTED"));
+
         // 调用：READ COMMITTED
         BoundSql boundSql = beforePrepare(SelectForUpdateMethod.Kind.FIRST_IDS, wrapper, null,
                 mockConnection(ORACLE, false, Connection.TRANSACTION_READ_COMMITTED));
@@ -224,8 +221,6 @@ public class ForUpdateInnerInterceptorTest {
         assertThrows(IllegalStateException.class, () -> beforePrepare(SelectForUpdateMethod.Kind.LOCK_FIRST, wrapper, null,
                 mockConnection(ORACLE, false, Connection.TRANSACTION_READ_COMMITTED)));
     }
-
-    // ========== SQL Server 改写 ==========
 
     @Test
     public void testRewriteForSqlServer() {
@@ -261,8 +256,6 @@ public class ForUpdateInnerInterceptorTest {
         assertThrows(IllegalStateException.class, () -> ForUpdateInnerInterceptor.rewriteForSqlServer(
                 "SELECT DISTINCT id FROM t LIMIT 1 FOR UPDATE", true));
     }
-
-    // ========== 工具方法 ==========
 
     private BoundSql beforePrepare(SelectForUpdateMethod.Kind kind, LambdaQueryWrapper<LockDO> wrapper, Object id,
                                    Connection connection) {

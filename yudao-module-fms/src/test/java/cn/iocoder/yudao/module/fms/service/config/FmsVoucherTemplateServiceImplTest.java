@@ -322,8 +322,6 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
         assertEquals(0L, emptyItemCount);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsVoucherTemplateCategorySaveReqVO buildCategorySaveReqVO(
             Long id, Long accountSetId, String name) {
         FmsVoucherTemplateCategorySaveReqVO reqVO = new FmsVoucherTemplateCategorySaveReqVO();

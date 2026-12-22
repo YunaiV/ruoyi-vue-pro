@@ -4,8 +4,8 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ArrayUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 import java.util.Set;
@@ -16,7 +16,7 @@ import java.util.Set;
  * @author 芋道源码
  */
 @Getter
-@RequiredArgsConstructor
+@AllArgsConstructor
 public enum ImContentTypeEnum implements ArrayValuable<Integer> {
 
     // ========== 用户聊天消息（101-105 直接复用 OpenIM 段位编号） ==========

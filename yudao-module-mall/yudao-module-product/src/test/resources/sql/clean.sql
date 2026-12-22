@@ -5,3 +5,5 @@ DELETE FROM "product_brand";
 DELETE FROM "product_property";
 DELETE FROM "product_property_value";
 DELETE FROM "product_comment";
+DELETE FROM "product_favorite";
+DELETE FROM "product_browse_history";

@@ -42,7 +42,6 @@ public class ImChannelMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         channelMessageService.readChannelMessages(1L, 10L, 999L);
-
         // 断言：不推进读位置
         verify(conversationReadService, never()).updateConversationReadPosition(anyLong(), anyInt(), anyLong(), anyLong());
     }
@@ -56,7 +55,6 @@ public class ImChannelMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：声称读的是频道 10
         channelMessageService.readChannelMessages(1L, 10L, 100L);
-
         // 断言：不推进读位置
         verify(conversationReadService, never()).updateConversationReadPosition(anyLong(), anyInt(), anyLong(), anyLong());
     }
@@ -85,7 +83,6 @@ public class ImChannelMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         channelMessageService.readChannelMessages(1L, 10L, 100L);
-
         // 断言：读位置未前进 → 不推 READ 事件
         verify(webSocketService, never()).sendNotificationAsync(anyLong(), anyInt(), anyInt(), any());
     }

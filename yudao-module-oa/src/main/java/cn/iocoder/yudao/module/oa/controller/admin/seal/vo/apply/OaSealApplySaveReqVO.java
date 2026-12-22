@@ -1,8 +1,15 @@
 package cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.oa.enums.seal.*;
+import cn.iocoder.yudao.module.oa.enums.seal.OaSealApplyTypeEnum;
+import cn.iocoder.yudao.module.oa.enums.seal.OaSealUseModeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Digits;
+import javax.validation.constraints.Min;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
 import lombok.Data;
 
 import javax.validation.constraints.*;
@@ -26,12 +33,12 @@ public class OaSealApplySaveReqVO {
     @Size(max = 500, message = "用印事由长度不能超过 {max} 个字符")
     private String reason;
 
-    @Schema(description = "用印类型", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "用印类型，参见 OaSealApplyTypeEnum 枚举", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "用印类型不能为空")
     @InEnum(value = OaSealApplyTypeEnum.class, message = "用印类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "用印方式", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "用印方式，参见 OaSealUseModeEnum 枚举", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "用印方式不能为空")
     @InEnum(value = OaSealUseModeEnum.class, message = "用印方式必须是 {value}")
     private Integer mode;

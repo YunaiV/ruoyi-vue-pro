@@ -58,7 +58,6 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
 
         // 调用
         Long templateId = assessmentTemplateService.createPerformanceAssessmentTemplate(reqVO);
-
         // 断言
         assertNotNull(templateId);
         HrmPerformanceAssessmentTemplateDO template = assessmentTemplateMapper.selectById(templateId);
@@ -94,7 +93,6 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
 
         // 调用
         Long templateId = assessmentTemplateService.createPerformanceAssessmentTemplate(reqVO);
-
         // 断言
         HrmPerformanceAssessmentTemplateDO template = assessmentTemplateMapper.selectById(templateId);
         assertEquals("100", template.getDimensions().get(0).getQuotas().get(0).getTargetValue());
@@ -128,7 +126,6 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
 
         // 调用
         assessmentTemplateService.updatePerformanceAssessmentTemplate(reqVO);
-
         // 断言
         HrmPerformanceAssessmentTemplateDO oldTemplate = assessmentTemplateMapper.selectById(templateId);
         assertEquals(CommonStatusEnum.DISABLE.getStatus(), oldTemplate.getStatus());
@@ -185,7 +182,6 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
 
         // 调用
         assessmentTemplateService.updatePerformanceAssessmentTemplate(reqVO);
-
         // 断言：既有计划继续引用旧版本，新版本使用新的模板编号
         HrmPerformanceAssessmentTemplateDO oldTemplate = assessmentTemplateMapper.selectById(templateId);
         assertEquals("季度考核模板", oldTemplate.getName());
@@ -204,7 +200,6 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
 
         // 调用
         assessmentTemplateService.deletePerformanceAssessmentTemplate(templateId);
-
         // 断言
         assertNull(assessmentTemplateMapper.selectById(templateId));
     }
@@ -243,7 +238,6 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
 
         // 调用
         assessmentTemplateService.deletePerformanceAssessmentTemplateList(templateIds);
-
         // 断言
         assertNull(assessmentTemplateMapper.selectById(firstTemplateId));
         assertNull(assessmentTemplateMapper.selectById(secondTemplateId));
@@ -269,7 +263,6 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
         // 调用
         PageResult<HrmPerformanceAssessmentTemplateDO> pageResult =
                 assessmentTemplateService.getPerformanceAssessmentTemplatePage(pageReqVO);
-
         // 断言
         assertEquals(2, pageResult.getTotal());
         assertEquals(newTemplateId, pageResult.getList().get(0).getId());
@@ -294,14 +287,11 @@ public class HrmPerformanceAssessmentTemplateServiceImplTest extends BaseDbUnitT
         List<HrmPerformanceAssessmentTemplateDO> templates =
                 assessmentTemplateService.getPerformanceAssessmentTemplateListByStatus(
                         CommonStatusEnum.ENABLE.getStatus());
-
         // 断言
         assertEquals(2, templates.size());
         assertEquals(newTemplateId, templates.get(0).getId());
         assertEquals(oldTemplateId, templates.get(1).getId());
     }
-
-    // ========== 随机对象 ==========
 
     private void updateAssessmentTemplateTime(Long id, LocalDateTime updateTime) {
         assessmentTemplateMapper.update(null, new LambdaUpdateWrapper<HrmPerformanceAssessmentTemplateDO>()

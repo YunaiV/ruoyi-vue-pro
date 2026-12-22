@@ -161,7 +161,10 @@ async function getDetail() {
   formLoading.value = true
   try {
     const data = await get${subSimpleClassName}(id)
-    if (!data) return handleBack()
+    if (!data) {
+      toast.warning('记录不存在或已删除')
+      return delay(handleBack)
+    }
     formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失

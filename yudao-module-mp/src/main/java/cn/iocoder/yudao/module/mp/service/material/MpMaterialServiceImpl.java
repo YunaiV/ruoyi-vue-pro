@@ -224,7 +224,7 @@ public class MpMaterialServiceImpl implements MpMaterialService {
                 // 第二步，上传到文件服务
                 return uploadFile(mediaId, file);
             } catch (WxErrorException e) {
-                log.error("[downloadMedia][media({}) 第 ({}) 次下载失败]", mediaId, i, e);
+                log.error("[downloadMedia][media({}) 第({}) 次下载失败]", mediaId, i, e);
             }
         }
         return null;

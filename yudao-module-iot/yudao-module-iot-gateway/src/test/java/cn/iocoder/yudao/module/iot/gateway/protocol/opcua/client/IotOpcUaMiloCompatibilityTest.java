@@ -19,10 +19,14 @@ public class IotOpcUaMiloCompatibilityTest {
 
     @Test
     public void testDependencyVersions() {
-        // 断言：运行时使用的是芋道 BOM 管理的版本，而不是 Milo 构建时的 4.1.138 / 1.86
+        // 调用：获取 Netty 运行时版本
         String nettyVersion = Version.identify().get("netty-common").artifactVersion();
+        // 断言：运行时使用的是芋道 BOM 管理的版本，而不是 Milo 构建时的 4.1.138
         assertTrue(nettyVersion.startsWith("4.2."), "netty-common: " + nettyVersion);
+
+        // 调用：获取 BouncyCastle 运行时版本
         String bcVersion = BouncyCastleProvider.class.getPackage().getImplementationVersion();
+        // 断言：运行时使用的是芋道 BOM 管理的版本，而不是 Milo 构建时的 1.86
         assertTrue(bcVersion == null || bcVersion.startsWith("1.87"), "bcprov: " + bcVersion);
     }
 

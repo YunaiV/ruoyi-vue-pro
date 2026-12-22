@@ -19,7 +19,7 @@ public class FmsClosingSchemeRespVO {
     @Schema(description = "方案名称", example = "结转本月房租")
     private String name;
 
-    @Schema(description = "是否期末结转")
+    @Schema(description = "是否期末结转", example = "true")
     private Boolean periodEnd;
 
     @Schema(description = "来源科目编号", example = "1024")
@@ -49,7 +49,7 @@ public class FmsClosingSchemeRespVO {
     @Schema(description = "其他损益结转科目编号", example = "1026")
     private Long otherClosingSubjectId;
 
-    @Schema(description = "是否按余额反向结转")
+    @Schema(description = "是否按余额反向结转", example = "true")
     private Boolean reverseBalance;
 
     @Schema(description = "结转日期", example = "31")

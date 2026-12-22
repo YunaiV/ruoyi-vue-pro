@@ -9,7 +9,7 @@ import javax.validation.constraints.NotNull;
 @Data
 public class AppCouponTakeReqVO {
 
-    @Schema(description = "优惠券模板编号", example = "1")
+    @Schema(description = "优惠券模板编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "优惠劵模板编号不能为空")
     private Long templateId;
 

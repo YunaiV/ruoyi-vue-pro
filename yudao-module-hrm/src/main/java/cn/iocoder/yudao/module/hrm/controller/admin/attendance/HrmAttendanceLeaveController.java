@@ -52,7 +52,7 @@ public class HrmAttendanceLeaveController {
     private DeptApi deptApi;
 
     @GetMapping("/get")
-    @Operation(summary = "获得请假")
+    @Operation(summary = "查询请假记录")
     @Parameter(name = "id", description = "请假记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('hrm:attendance:leave:query', "
             + "'bpm:process-instance:query', 'bpm:task:query')")
@@ -71,10 +71,10 @@ public class HrmAttendanceLeaveController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出请假")
+    @Operation(summary = "导出请假记录 Excel")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:leave:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportAttendanceLeave(@Validated HrmAttendanceLeavePageReqVO exportReqVO,
+    public void exportAttendanceLeaveExcel(@Validated HrmAttendanceLeavePageReqVO exportReqVO,
                                       HttpServletResponse response) throws IOException {
         exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<HrmAttendanceLeaveRespVO> list = buildAttendanceLeaveRespVOList(
@@ -82,7 +82,7 @@ public class HrmAttendanceLeaveController {
         ExcelUtils.write(response, "请假记录.xls", "数据", HrmAttendanceLeaveRespVO.class, list);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmAttendanceLeaveRespVO buildAttendanceLeaveRespVO(HrmAttendanceLeaveDO attendanceLeave) {
         if (attendanceLeave == null) {

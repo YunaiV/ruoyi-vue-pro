@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.order.ErpPurchaseOrderPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import com.github.yulichang.autoconfigure.MybatisPlusJoinAutoConfiguration;
 import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -31,8 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  * @author 芋道源码
  */
-@Import(ErpPurchaseOrderServiceImpl.class)
-public class ErpPurchaseOrderServiceImplIntegrationTest extends BaseDbUnitTest {
+@Import({ErpPurchaseOrderServiceImpl.class, ErpNoRedisDAO.class, MybatisPlusJoinAutoConfiguration.class})
+public class ErpPurchaseOrderServiceImplIntegrationTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ErpPurchaseOrderService purchaseOrderService;
@@ -41,9 +42,6 @@ public class ErpPurchaseOrderServiceImplIntegrationTest extends BaseDbUnitTest {
     private ErpPurchaseOrderMapper purchaseOrderMapper;
     @Resource
     private ErpPurchaseOrderItemMapper purchaseOrderItemMapper;
-
-    @MockBean
-    private ErpNoRedisDAO noRedisDAO;
 
     @MockBean
     private ErpProductService productService;

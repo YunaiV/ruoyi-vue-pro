@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.opcuaserver.IotOpcUaServerConf
 import cn.iocoder.yudao.module.iot.dal.mysql.opcuaserver.IotOpcUaServerConfigMapper;
 import cn.iocoder.yudao.module.iot.dal.mysql.opcuaserver.IotOpcUaServerNodeMapper;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -70,7 +71,8 @@ public class IotOpcUaServerConfigServiceImpl implements IotOpcUaServerConfigServ
      * <p>
      * 与 OPC UA Client 一致只做应用层校验不加锁；并发产生的重复别名，网关按编号最小的一条生效
      */
-    private void validateCredentialAliasUnique(Long id, String credentialAlias) {
+    @VisibleForTesting
+    void validateCredentialAliasUnique(Long id, String credentialAlias) {
         IotOpcUaServerConfigDO config = TenantUtils.executeIgnore(
                 () -> opcUaServerConfigMapper.selectByCredentialAlias(credentialAlias));
         if (config != null && ObjUtil.notEqual(config.getId(), id)) {

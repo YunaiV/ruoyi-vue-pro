@@ -14,7 +14,13 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -77,20 +83,20 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         // 1.1 从 configCache 获取最新配置
         IotModbusDeviceConfigRespDTO config = configCacheService.getConfig(deviceId);
         if (config == null || CollUtil.isEmpty(config.getPoints())) {
-            log.warn("[pollTask][设备 {} 没有配置]", deviceId);
+            log.warn("[pollTask][设备({}) 没有配置]", deviceId);
             return;
         }
         // 1.2 查找读取段。配置变化后，如果当前 taskKey 已不存在，直接跳过等待下一轮 updatePolling 清理 timer
         ReadSegment segment = findReadSegment(config, taskKey);
         if (segment == null) {
-            log.debug("[pollTask][设备 {} 读取段 {} 未找到，跳过陈旧轮询任务]", deviceId, taskKey);
+            log.debug("[pollTask][设备({}) 读取段({}) 未找到，跳过陈旧轮询任务]", deviceId, taskKey);
             return;
         }
 
         // 2.1 获取连接
         IotModbusTcpClientConnectionManager.ModbusConnection connection = connectionManager.getConnection(deviceId);
         if (connection == null) {
-            log.warn("[pollTask][设备 {} 没有连接]", deviceId);
+            log.warn("[pollTask][设备({}) 没有连接]", deviceId);
             return;
         }
         // 2.2 获取 slave ID
@@ -100,7 +106,7 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         // 3.1 上一次读取还没结束（排队或执行中）：跳过本次，等下一个周期
         String inFlightKey = deviceId + ":" + taskKey;
         if (!inFlightTasks.add(inFlightKey)) {
-            log.debug("[pollTask][设备 {} 读取段 {} 上次读取未结束，跳过本次]", deviceId, taskKey);
+            log.debug("[pollTask][设备({}) 读取段({}) 上次读取未结束，跳过本次]", deviceId, taskKey);
             return;
         }
         // 3.2 执行 Modbus 批量读取：读取结束（成功或失败）释放在途标记；读取结果的上报交给连接的 worker 队列
@@ -116,7 +122,7 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         future.onComplete(ar -> inFlightTasks.remove(inFlightKey))
                 .onSuccess(rawValues -> submitReadResult(connection, deviceId,
                         () -> handleSegmentReadResult(config, segment, rawValues)))
-                .onFailure(e -> log.error("[pollTask][读取点位段失败, deviceId={}, segment={}]",
+                .onFailure(e -> log.error("[pollTask][读取点位段失败, deviceId({}), segment({})]",
                         deviceId, segment.getKey(), e));
     }
 
@@ -128,20 +134,20 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         // 1.1 从 configCache 获取最新配置
         IotModbusDeviceConfigRespDTO config = configCacheService.getConfig(deviceId);
         if (config == null || CollUtil.isEmpty(config.getPoints())) {
-            log.warn("[pollPoint][设备 {} 没有配置]", deviceId);
+            log.warn("[pollPoint][设备({}) 没有配置]", deviceId);
             return;
         }
         // 1.2 查找点位
         IotModbusPointRespDTO point = IotModbusCommonUtils.findPointById(config, pointId);
         if (point == null) {
-            log.warn("[pollPoint][设备 {} 点位 {} 未找到]", deviceId, pointId);
+            log.warn("[pollPoint][设备({}) 点位({}) 未找到]", deviceId, pointId);
             return;
         }
 
         // 2.1 获取连接
         IotModbusTcpClientConnectionManager.ModbusConnection connection = connectionManager.getConnection(deviceId);
         if (connection == null) {
-            log.warn("[pollPoint][设备 {} 没有连接]", deviceId);
+            log.warn("[pollPoint][设备({}) 没有连接]", deviceId);
             return;
         }
         // 2.2 获取 slave ID
@@ -152,7 +158,7 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
         IotModbusTcpClientUtils.read(connection, slaveId, point)
                 .onSuccess(rawValue -> submitReadResult(connection, deviceId,
                         () -> upstreamHandler.handleReadResult(config, point, rawValue)))
-                .onFailure(e -> log.error("[pollPoint][读取点位失败, deviceId={}, identifier={}]",
+                .onFailure(e -> log.error("[pollPoint][读取点位失败, deviceId({}), identifier({})]",
                         deviceId, point.getIdentifier(), e));
     }
 
@@ -173,10 +179,10 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
             return null;
         }).onFailure(e -> {
             if (e instanceof RejectedExecutionException) {
-                log.warn("[submitReadResult][设备 {} 读取结果上报积压, 丢弃本次上报: {}]", deviceId, e.getMessage());
+                log.warn("[submitReadResult][设备({}) 读取结果上报积压，丢弃本次上报，原因({})]", deviceId, e.getMessage());
                 return;
             }
-            log.error("[submitReadResult][设备 {} 读取结果上报失败]", deviceId, e);
+            log.error("[submitReadResult][设备({}) 读取结果上报失败]", deviceId, e);
         });
     }
 
@@ -190,7 +196,7 @@ public class IotModbusTcpClientPollScheduler extends AbstractIotModbusPollSchedu
             // 批量读取返回的是整个连续地址段，需要按点位地址切片后再复用单点上报逻辑
             int[] pointRawValues = extractPointRawValues(rawValues, segment, point);
             if (pointRawValues == null) {
-                log.warn("[handleSegmentReadResult][读取段结果长度不足, deviceId={}, segment={}, identifier={}]",
+                log.warn("[handleSegmentReadResult][读取段结果长度不足, deviceId({}), segment({}), identifier({})]",
                         config.getDeviceId(), segment.getKey(), point.getIdentifier());
                 continue;
             }

@@ -44,7 +44,6 @@ public class IdTypeEnvironmentPostProcessorTest {
 
         // 调用
         processor.postProcessEnvironment(environment, null);
-
         // 断言：与 PostgreSQL 一致，使用序列主键及 PostgreSQLDelegate
         assertEquals("INPUT", environment.getProperty(ID_TYPE_KEY));
         assertEquals(POSTGRESQL_DELEGATE, environment.getProperty(QUARTZ_DELEGATE_KEY));
@@ -58,7 +57,6 @@ public class IdTypeEnvironmentPostProcessorTest {
 
         // 调用
         processor.postProcessEnvironment(environment, null);
-
         // 断言：GaussDB（PG 兼容模式）与 PostgreSQL 一致，使用序列主键及 PostgreSQLDelegate
         assertEquals("INPUT", environment.getProperty(ID_TYPE_KEY));
         assertEquals(POSTGRESQL_DELEGATE, environment.getProperty(QUARTZ_DELEGATE_KEY));
@@ -72,7 +70,6 @@ public class IdTypeEnvironmentPostProcessorTest {
 
         // 调用
         processor.postProcessEnvironment(environment, null);
-
         // 断言：与 PostgreSQL 一致，使用序列主键及 PostgreSQLDelegate
         assertEquals("INPUT", environment.getProperty(ID_TYPE_KEY));
         assertEquals(POSTGRESQL_DELEGATE, environment.getProperty(QUARTZ_DELEGATE_KEY));
@@ -86,7 +83,6 @@ public class IdTypeEnvironmentPostProcessorTest {
 
         // 调用
         processor.postProcessEnvironment(environment, null);
-
         // 断言：神通不按 PostgreSQL 处理，使用序列主键（复用 PostgreKeyGenerator），但不设置 Quartz Delegate
         assertEquals("INPUT", environment.getProperty(ID_TYPE_KEY));
         assertNull(environment.getProperty(QUARTZ_DELEGATE_KEY));
@@ -117,7 +113,6 @@ public class IdTypeEnvironmentPostProcessorTest {
 
         // 调用
         processor.postProcessEnvironment(environment, null);
-
         // 断言
         assertEquals("INPUT", environment.getProperty(ID_TYPE_KEY));
         assertEquals(POSTGRESQL_DELEGATE, environment.getProperty(QUARTZ_DELEGATE_KEY));
@@ -131,7 +126,6 @@ public class IdTypeEnvironmentPostProcessorTest {
 
         // 调用
         processor.postProcessEnvironment(environment, null);
-
         // 断言：MySQL 保持自增主键，且不设置 Quartz Delegate
         assertEquals("AUTO", environment.getProperty(ID_TYPE_KEY));
         assertNull(environment.getProperty(QUARTZ_DELEGATE_KEY));
@@ -147,7 +141,6 @@ public class IdTypeEnvironmentPostProcessorTest {
 
         // 调用
         processor.postProcessEnvironment(environment, null);
-
         // 断言：不覆盖用户配置
         assertEquals("ASSIGN_ID", environment.getProperty(ID_TYPE_KEY));
         assertEquals("org.quartz.impl.jdbcjobstore.StdJDBCDelegate", environment.getProperty(QUARTZ_DELEGATE_KEY));

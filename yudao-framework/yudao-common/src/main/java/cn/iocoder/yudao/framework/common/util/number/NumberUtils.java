@@ -33,6 +33,22 @@ public class NumberUtils {
     }
 
     /**
+     * 解析正整数：只认 {@link Number} 类型，且十进制文本能表示为 long 的正数
+     *
+     * 不截断小数，也不溢出：例如 1.0、超出 long 范围的 BigInteger 都返回 null
+     *
+     * @param value 值
+     * @return 正整数；不是 Number、不是整数、超出 long 范围或不大于 0 时返回 null
+     */
+    public static Long parsePositiveLong(Object value) {
+        if (!(value instanceof Number) || !NumberUtil.isLong(value.toString())) {
+            return null;
+        }
+        long number = Long.parseLong(value.toString());
+        return number > 0 ? number : null;
+    }
+
+    /**
      * 获得数字，为 null 时返回 {@link BigDecimal#ZERO}
      *
      * @param value 数字

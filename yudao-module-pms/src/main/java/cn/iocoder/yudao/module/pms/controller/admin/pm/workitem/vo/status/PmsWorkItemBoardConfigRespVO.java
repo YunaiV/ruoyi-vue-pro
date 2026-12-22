@@ -19,10 +19,10 @@ public class PmsWorkItemBoardConfigRespVO {
     @Data
     public static class Board {
 
-        @Schema(description = "看板列编号")
+        @Schema(description = "看板列编号", example = "1024")
         private Long id;
 
-        @Schema(description = "看板列名称")
+        @Schema(description = "看板列名称", example = "进行中")
         private String name;
 
         @Schema(description = "关联状态编号列表")

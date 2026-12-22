@@ -95,7 +95,7 @@ public class PmsKnowledgeInteractionTargetServiceImplTest extends BaseMockitoUni
         when(documentService.getDocument(documentId, userId)).thenReturn(new PmsKnowledgeDocumentDO()
                 .setId(documentId).setLibraryId(randomLongId()).setType(PmsKnowledgeObjectTypeEnum.FILE.getType()));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> interactionTargetService.validateTargetReadable(
                 PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), documentId, userId),
                 KNOWLEDGE_INTERACTION_OBJECT_INVALID);

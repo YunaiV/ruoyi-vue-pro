@@ -35,7 +35,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -909,7 +916,7 @@ public final class AjPdfWriter {
             // 2. 非底图页的背景色
             if (!excludeBase && !basePage) {
                 float[] background = color(pageMeta.getString("backgroundColor"));
-                if (background != null && !"#ffffff".equalsIgnoreCase(pageMeta.getString("backgroundColor"))) {
+                if (background != null && !StrUtil.equalsIgnoreCase("#ffffff", pageMeta.getString("backgroundColor"))) {
                     cs.setNonStrokingColor(background[0], background[1], background[2]);
                     cs.addRect(mediaBox.getLowerLeftX(), mediaBox.getLowerLeftY(), mediaBox.getWidth(), mediaBox.getHeight());
                     cs.fill();
@@ -1086,7 +1093,7 @@ public final class AjPdfWriter {
             try {
                 rendered = new PDFRenderer(base).renderImageWithDPI(sourcePageNumber - 1, dpi, ImageType.RGB);
             } catch (IOException | RuntimeException ex) {
-                log.warn("[rasterBasePage][底图第 {} 页渲染失败]", sourcePageNumber, ex);
+                log.warn("[rasterBasePage][底图第({}) 页渲染失败]", sourcePageNumber, ex);
                 throw exception(AJ_PDF_EXPORT_FAILED, "底图第 " + sourcePageNumber + " 页无法渲染");
             }
             image = JPEGFactory.createFromImage(document, rendered, PUBLIC_BASE_JPEG_QUALITY);
@@ -1153,7 +1160,7 @@ public final class AjPdfWriter {
                 }
             }
         } catch (IOException | RuntimeException ex) {
-            log.warn("[usedResourceNames][底图第 {} 页内容解析失败]", sourcePageNumber, ex);
+            log.warn("[usedResourceNames][底图第({}) 页内容解析失败]", sourcePageNumber, ex);
             throw exception(AJ_PDF_EXPORT_FAILED, "底图第 " + sourcePageNumber + " 页的内容无法解析");
         }
         return names;

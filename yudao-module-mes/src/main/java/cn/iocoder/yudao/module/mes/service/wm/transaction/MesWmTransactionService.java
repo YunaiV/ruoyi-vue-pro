@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.mes.service.wm.transaction;
 
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 
 import javax.validation.Valid;
 import java.util.List;
@@ -15,16 +15,16 @@ public interface MesWmTransactionService {
     /**
      * 新增库存事务（含校验 + 库存更新 + 插入流水）
      *
-     * @param reqDTO 事务数据
+     * @param reqBO 事务数据
      * @return 事务流水编号
      */
-    Long createTransaction(@Valid MesWmTransactionSaveReqDTO reqDTO);
+    Long createTransaction(@Valid MesWmTransactionSaveReqBO reqBO);
 
     /**
      * 批量新增库存事务
      *
-     * @param reqDTOs 事务数据列表
+     * @param reqBOs 事务数据列表
      */
-    void createTransactionList(List<MesWmTransactionSaveReqDTO> reqDTOs);
+    void createTransactionList(List<MesWmTransactionSaveReqBO> reqBOs);
 
 }

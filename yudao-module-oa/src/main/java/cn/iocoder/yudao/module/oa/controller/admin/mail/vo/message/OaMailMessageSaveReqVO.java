@@ -5,6 +5,9 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailMessageDO;
 import cn.iocoder.yudao.module.oa.enums.mail.OaMailComposeModeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -39,16 +42,13 @@ public class OaMailMessageSaveReqVO {
     @Schema(description = "回复或转发的原邮件编号", example = "1024")
     private Long sourceId;
 
-    @Schema(description = "写信方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "new")
+    @Schema(description = "写信方式，参见 OaMailComposeModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "new")
     @InEnum(value = OaMailComposeModeEnum.class, message = "写信方式必须是 {value}")
     @NotBlank(message = "写信方式不能为空")
     private String mode;
 
     @Schema(description = "保留的原邮件附件路径；空列表表示移除全部原附件")
     private List<String> attachmentParts;
-
-    @Schema(description = "原邮件附件，仅用于写信回显", accessMode = Schema.AccessMode.READ_ONLY)
-    private List<OaMailMessageDO.Attachment> attachments;
 
     @JsonIgnore
     @Schema(hidden = true)

@@ -76,10 +76,11 @@ public class AppPointActivityController {
         // 2. 拼接数据
         List<PointProductDO> products = pointActivityService.getPointProductListByActivityIds(Collections.singletonList(id));
         PointProductDO minProduct = getMinObject(products, PointProductDO::getPoint);
-        assert minProduct != null;
         AppPointActivityDetailRespVO respVO = BeanUtils.toBean(activity, AppPointActivityDetailRespVO.class)
-                .setProducts(BeanUtils.toBean(products, AppPointActivityDetailRespVO.Product.class))
-                .setPoint(minProduct.getPoint()).setPrice(minProduct.getPrice());
+                .setProducts(BeanUtils.toBean(products, AppPointActivityDetailRespVO.Product.class));
+        if (minProduct != null) {
+            respVO.setPoint(minProduct.getPoint()).setPrice(minProduct.getPrice());
+        }
         return success(respVO);
     }
 
@@ -109,8 +110,9 @@ public class AppPointActivityController {
         result.forEach(activity -> {
             // 设置 product 信息
             PointProductDO minProduct = getMinObject(productsMap.get(activity.getId()), PointProductDO::getPoint);
-            assert minProduct != null;
-            activity.setPoint(minProduct.getPoint()).setPrice(minProduct.getPrice());
+            if (minProduct != null) {
+                activity.setPoint(minProduct.getPoint()).setPrice(minProduct.getPrice());
+            }
             findAndThen(spuMap, activity.getSpuId(),
                     spu -> activity.setSpuName(spu.getName()).setPicUrl(spu.getPicUrl()).setMarketPrice(spu.getMarketPrice()));
         });

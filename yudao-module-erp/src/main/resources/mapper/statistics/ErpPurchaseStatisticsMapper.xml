@@ -29,4 +29,45 @@
         ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@fromDual()}
     </select>
 
+    <resultMap id="PurchaseTimeSummaryRespVOMap"
+               type="cn.iocoder.yudao.module.erp.controller.admin.statistics.vo.purchase.ErpPurchaseTimeSummaryRespVO">
+        <result column="statMonth" property="time"/>
+        <result column="price" property="price"/>
+    </resultMap>
+
+    <!-- 逐月保留开始、结束时间，不合并为连续区间：避免月末最后时刻的数据，因数据库的时间精度不同而计入 -->
+    <select id="selectPurchaseTimeSummaryList" resultMap="PurchaseTimeSummaryRespVOMap">
+        SELECT statMonth, COALESCE(SUM(price), 0) AS price
+        FROM (
+            SELECT ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@formatYearDashMonth('in_time')} AS statMonth,
+                   SUM(total_price) AS price
+            FROM erp_purchase_in
+            WHERE
+              <foreach collection="timeRanges" item="timeRange" open="(" separator=" OR " close=")">
+                  (in_time >= #{timeRange.startTime} AND in_time &lt; #{timeRange.endTime})
+              </foreach>
+              <if test="@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId() != null">
+                  AND tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
+              </if>
+              AND deleted = 0
+              AND status = ${@cn.iocoder.yudao.module.erp.enums.ErpAuditStatus@APPROVE.status}
+            GROUP BY ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@formatYearDashMonth('in_time')}
+            UNION ALL
+            SELECT ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@formatYearDashMonth('return_time')} AS statMonth,
+                   -SUM(total_price) AS price
+            FROM erp_purchase_return
+            WHERE
+              <foreach collection="timeRanges" item="timeRange" open="(" separator=" OR " close=")">
+                  (return_time >= #{timeRange.startTime} AND return_time &lt; #{timeRange.endTime})
+              </foreach>
+              <if test="@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId() != null">
+                  AND tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
+              </if>
+              AND deleted = 0
+              AND status = ${@cn.iocoder.yudao.module.erp.enums.ErpAuditStatus@APPROVE.status}
+            GROUP BY ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@formatYearDashMonth('return_time')}
+        ) t
+        GROUP BY statMonth
+    </select>
+
 </mapper>

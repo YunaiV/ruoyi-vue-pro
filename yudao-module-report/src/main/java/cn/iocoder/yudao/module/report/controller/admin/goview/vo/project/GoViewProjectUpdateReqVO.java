@@ -3,9 +3,9 @@ package cn.iocoder.yudao.module.report.controller.admin.goview.vo.project;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.*;
+import lombok.Data;
 
-import javax.validation.constraints.*;
+import javax.validation.constraints.NotNull;
 
 @Schema(description = "管理后台 - GoView 项目更新 Request VO")
 @Data
@@ -22,7 +22,7 @@ public class GoViewProjectUpdateReqVO {
     @InEnum(value = CommonStatusEnum.class, message = "发布状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "报表内容") // JSON 格式
+    @Schema(description = "报表内容", example = "{}") // JSON 格式
     private String content;
 
     @Schema(description = "预览图片 URL", example = "https://www.iocoder.cn")

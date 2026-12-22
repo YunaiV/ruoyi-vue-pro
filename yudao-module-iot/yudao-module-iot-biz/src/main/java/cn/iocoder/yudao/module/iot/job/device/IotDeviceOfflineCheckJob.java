@@ -35,8 +35,8 @@ import java.util.Map;
  * 1. 活跃型设备（HTTP、CoAP、UDP 直连设备、网关子设备）：超时即离线
  * 2. 连接型设备（MQTT、TCP 等长连接）：在线状态由连接决定，超时后还要所在网关的协议实例已停止或重启过，才离线
  *
- * @see <a href="https://help.aliyun.com/zh/iot/support/faq-about-device-status#98f7056b2957y">阿里云 IoT —— 设备离线分析</a>
  * @author 芋道源码
+ * @see <a href="https://help.aliyun.com/zh/iot/support/faq-about-device-status#98f7056b2957y">阿里云 IoT —— 设备离线分析</a>
  */
 @Component
 @Slf4j

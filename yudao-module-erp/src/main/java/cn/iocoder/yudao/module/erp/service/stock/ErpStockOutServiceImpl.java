@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -64,7 +65,9 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
         // 1.1 校验出库项的有效性
         List<ErpStockOutItemDO> stockOutItems = validateStockOutItems(createReqVO.getItems());
         // 1.2 校验客户
-        customerService.validateCustomer(createReqVO.getCustomerId());
+        if (createReqVO.getCustomerId() != null) {
+            customerService.validateCustomer(createReqVO.getCustomerId());
+        }
         // 1.3 生成出库单号，并校验唯一性
         String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_OUT_NO_PREFIX);
         if (stockOutMapper.selectByNo(no) != null) {
@@ -92,7 +95,9 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
             throw exception(STOCK_OUT_UPDATE_FAIL_APPROVE, stockOut.getNo());
         }
         // 1.2 校验客户
-        customerService.validateCustomer(updateReqVO.getCustomerId());
+        if (updateReqVO.getCustomerId() != null) {
+            customerService.validateCustomer(updateReqVO.getCustomerId());
+        }
         // 1.3 校验出库项的有效性
         List<ErpStockOutItemDO> stockOutItems = validateStockOutItems(updateReqVO.getItems());
 
@@ -100,7 +105,7 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
         ErpStockOutDO updateObj = BeanUtils.toBean(updateReqVO, ErpStockOutDO.class, in -> in
                 .setTotalCount(getSumValue(stockOutItems, ErpStockOutItemDO::getCount, BigDecimal::add))
                 .setTotalPrice(getSumValue(stockOutItems, ErpStockOutItemDO::getTotalPrice, BigDecimal::add)));
-        stockOutMapper.updateById(updateObj);
+        stockOutMapper.updateForSave(updateObj);
         // 2.2 更新出库单项
         updateStockOutItemList(updateReqVO.getId(), stockOutItems);
     }
@@ -140,7 +145,8 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
      *
      * 产品单位取产品当前的单位，合计金额由后端按单价、数量计算
      */
-    private List<ErpStockOutItemDO> validateStockOutItems(List<ErpStockOutSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpStockOutItemDO> validateStockOutItems(List<ErpStockOutSaveReqVO.Item> list) {
         // 1.1 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpStockOutSaveReqVO.Item::getProductId));
@@ -204,7 +210,8 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
      * @param id 编号
      * @return 其它出库单
      */
-    private ErpStockOutDO validateStockOutExists(Long id) {
+    @VisibleForTesting
+    ErpStockOutDO validateStockOutExists(Long id) {
         ErpStockOutDO stockOut = stockOutMapper.selectById(id);
         if (stockOut == null) {
             throw exception(STOCK_OUT_NOT_EXISTS);

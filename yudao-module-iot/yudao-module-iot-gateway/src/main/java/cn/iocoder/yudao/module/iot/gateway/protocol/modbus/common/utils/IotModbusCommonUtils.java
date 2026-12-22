@@ -389,7 +389,7 @@ public class IotModbusCommonUtils {
             return true;
         }
         String str = value instanceof String ? StrUtil.trim((String) value) : null;
-        return "true".equalsIgnoreCase(str) || "false".equalsIgnoreCase(str);
+        return StrUtil.equalsIgnoreCase("true", str) || StrUtil.equalsIgnoreCase("false", str);
     }
 
     /**
@@ -417,7 +417,7 @@ public class IotModbusCommonUtils {
     private static Number parseRawValue(int[] rawValues, String rawDataType, String byteOrder) {
         IotModbusRawDataTypeEnum dataTypeEnum = IotModbusRawDataTypeEnum.getByType(rawDataType);
         if (dataTypeEnum == null) {
-            log.warn("[parseRawValue][不支持的数据类型: {}]", rawDataType);
+            log.warn("[parseRawValue][不支持的数据类型({})]", rawDataType);
             return rawValues[0];
         }
         switch (dataTypeEnum) {
@@ -436,7 +436,7 @@ public class IotModbusCommonUtils {
             case DOUBLE:
                 return parseDouble(rawValues, byteOrder);
             default:
-                log.warn("[parseRawValue][不支持的数据类型: {}]", rawDataType);
+                log.warn("[parseRawValue][不支持的数据类型({})]", rawDataType);
                 return rawValues[0];
         }
     }
@@ -670,7 +670,7 @@ public class IotModbusCommonUtils {
             case FC_READ_INPUT_REGISTERS:
                 return extractRegisterValues(pdu);
             default:
-                log.warn("[extractValues][不支持的功能码: {}]", functionCode);
+                log.warn("[extractValues][不支持的功能码({})]", functionCode);
                 return null;
         }
     }
@@ -877,7 +877,7 @@ public class IotModbusCommonUtils {
             return (Boolean) value;
         }
         String str = StrUtil.trim(String.valueOf(value));
-        if ("true".equalsIgnoreCase(str) || "false".equalsIgnoreCase(str)) {
+        if (StrUtil.equalsIgnoreCase("true", str) || StrUtil.equalsIgnoreCase("false", str)) {
             return Boolean.parseBoolean(str);
         }
         return new BigDecimal(str).signum() != 0;

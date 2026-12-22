@@ -493,7 +493,7 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
             try {
                 connection = client.connect();
             } catch (RedisException ex) {
-                log.warn("[execute][Redis({}) 连接失败：{}]", config, AjJdbcManager.brief(ex));
+                log.warn("[execute][Redis({}) 连接失败，原因({})]", config, AjJdbcManager.brief(ex));
                 throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, AjJdbcManager.brief(ex));
             }
             // 2. 执行命令
@@ -506,7 +506,7 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
                 }
                 throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, AjJdbcManager.brief(ex));
             } catch (RedisException ex) {
-                log.warn("[execute][Redis({}) 执行失败：{}]", config, AjJdbcManager.brief(ex));
+                log.warn("[execute][Redis({}) 执行失败，原因({})]", config, AjJdbcManager.brief(ex));
                 throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, AjJdbcManager.brief(ex));
             }
         } finally {

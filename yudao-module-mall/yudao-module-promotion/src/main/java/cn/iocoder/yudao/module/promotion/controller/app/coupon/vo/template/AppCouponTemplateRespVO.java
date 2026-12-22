@@ -44,12 +44,10 @@ public class AppCouponTemplateRespVO {
     @Schema(description = "固定日期 - 生效结束时间")
     private LocalDateTime validEndTime;
 
-    @Schema(description = "领取日期 - 开始天数")
-    @Min(value = 0L, message = "开始天数必须大于 0")
+    @Schema(description = "领取日期 - 开始天数", example = "0")
     private Integer fixedStartTerm;
 
-    @Schema(description = "领取日期 - 结束天数")
-    @Min(value = 1L, message = "开始天数必须大于 1")
+    @Schema(description = "领取日期 - 结束天数", example = "7")
     private Integer fixedEndTerm;
 
     @Schema(description = "优惠类型，参见 PromotionDiscountTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -59,7 +57,6 @@ public class AppCouponTemplateRespVO {
     private Integer discountPercent;
 
     @Schema(description = "优惠金额，单位：分", example = "10")
-    @Min(value = 0, message = "优惠金额需要大于等于 0")
     private Integer discountPrice;
 
     @Schema(description = "折扣上限，单位：分，仅在 discountType 为 PERCENT 使用", example = "100")

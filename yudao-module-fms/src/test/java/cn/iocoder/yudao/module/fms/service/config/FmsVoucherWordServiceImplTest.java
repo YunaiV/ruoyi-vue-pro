@@ -205,8 +205,6 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
         assertFalse(voucherWords.get(3).getDefaultStatus());
     }
 
-    // ========== 随机对象 ==========
-
     private FmsVoucherWordSaveReqVO buildSaveReqVO(Long id, Long accountSetId, String name,
             String printTitle, boolean defaultStatus) {
         return randomPojo(FmsVoucherWordSaveReqVO.class, reqVO -> reqVO.setId(id)

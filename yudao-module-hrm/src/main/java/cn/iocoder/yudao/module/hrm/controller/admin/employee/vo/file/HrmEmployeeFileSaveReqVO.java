@@ -18,7 +18,7 @@ public class HrmEmployeeFileSaveReqVO {
     @NotNull(message = "员工编号不能为空")
     private Long employeeId;
 
-    @Schema(description = "附件类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "11")
+    @Schema(description = "附件类型，参见 HrmEmployeeFileTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "11")
     @NotNull(message = "附件类型不能为空")
     @InEnum(value = HrmEmployeeFileTypeEnum.class, message = "附件类型必须是 {value}")
     private Integer type;

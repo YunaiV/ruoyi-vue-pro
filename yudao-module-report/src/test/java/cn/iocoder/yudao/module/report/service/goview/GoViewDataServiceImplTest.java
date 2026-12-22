@@ -97,8 +97,6 @@ public class GoViewDataServiceImplTest extends BaseMockitoUnitTest {
         h2Connection.close();
     }
 
-    // ========== getDataBySQL ==========
-
     @Test
     @SuppressWarnings("unchecked")
     public void testGetDataBySQL_mysql() throws SQLException {
@@ -185,6 +183,7 @@ public class GoViewDataServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：抛出原始的查询异常，复原的异常作为 suppressed
         QueryTimeoutException exception = assertThrows(QueryTimeoutException.class,
                 () -> goViewDataService.getDataBySQL("SELECT id FROM system_users"));
+        // 断言
         assertSame(queryFailure, exception);
         assertArrayEquals(new Throwable[]{resetFailure}, exception.getSuppressed());
         // 断言
@@ -204,6 +203,7 @@ public class GoViewDataServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：抛出原始的 Error
         AssertionError exception = assertThrows(AssertionError.class,
                 () -> goViewDataService.getDataBySQL("SELECT id FROM system_users"));
+        // 断言
         assertSame(queryError, exception);
         // 断言：仍复原 SQL_SELECT_LIMIT，并回滚
         InOrder inOrder = inOrder(resetStatement, transactionManager);
@@ -224,6 +224,7 @@ public class GoViewDataServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：仍然抛出复原的异常，不返回结果
         DataAccessResourceFailureException exception = assertThrows(DataAccessResourceFailureException.class,
                 () -> goViewDataService.getDataBySQL("SELECT id FROM system_users"));
+        // 断言
         assertSame(resetFailure, exception);
         // 断言
         verify(transactionManager).rollback(transactionStatus);
@@ -293,8 +294,6 @@ public class GoViewDataServiceImplTest extends BaseMockitoUnitTest {
         // 断言
         verifyNoInteractions(transactionManager, jdbcTemplate);
     }
-
-    // ========== validateSql ==========
 
     @ParameterizedTest
     @ValueSource(strings = {

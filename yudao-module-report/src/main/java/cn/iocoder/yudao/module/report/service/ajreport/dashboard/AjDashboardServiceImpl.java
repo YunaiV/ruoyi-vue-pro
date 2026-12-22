@@ -38,6 +38,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.JSONWriter;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
@@ -57,7 +58,14 @@ import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -342,7 +350,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * @param report     报表，不存在时为 null
      * @param reportCode 报表编码，用于错误提示
      */
-    private static void validateDashboardReport(AjReportDO report, String reportCode) {
+    @VisibleForTesting
+    static void validateDashboardReport(AjReportDO report, String reportCode) {
         if (report == null) {
             throw exception(AJ_REPORT_NOT_EXISTS);
         }
@@ -397,7 +406,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      *
      * @return 当前用户是否有大屏设计权限
      */
-    private boolean validateChartDataAccess(AjDashboardGetDataReqVO reqVO) {
+    @VisibleForTesting
+    boolean validateChartDataAccess(AjDashboardGetDataReqVO reqVO) {
         if (StrUtil.isBlank(reqVO.getReportCode())) {
             throw exception(AJ_PARAM_REQUIRED, "报表编码");
         }
@@ -681,7 +691,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             return address;
         }
         return exported.computeIfAbsent(address, key -> {
-            byte[] content = AjDashboardImageUtils.read(key, MAX_ENTRY_BYTES);
+            byte[] content = AjDashboardImageUtils.read(fileApi, key, MAX_ENTRY_BYTES);
             String ext = detectImageExt(content);
             if (ext == null || totalBytes.get() + content.length > MAX_TOTAL_BYTES) {
                 return key;
@@ -729,7 +739,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 if (!securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)) {
                     throw exception(AJ_DASHBOARD_IMPORT_PERMISSION_DENIED, AJ_DATA_SET_CREATE);
                 }
-                if (dataSetService.containsDataSetDefinitionScript(dataSetDefinitions)
+                if (dataSetService.hasDataSetDefinitionScript(dataSetDefinitions)
                         && !securityFrameworkService.hasPermission(AJ_DATA_SET_SCRIPT)) {
                     throw exception(AJ_DASHBOARD_IMPORT_PERMISSION_DENIED, AJ_DATA_SET_SCRIPT);
                 }

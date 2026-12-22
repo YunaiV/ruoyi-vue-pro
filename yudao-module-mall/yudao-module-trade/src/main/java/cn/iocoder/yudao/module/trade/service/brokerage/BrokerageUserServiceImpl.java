@@ -28,13 +28,18 @@ import cn.iocoder.yudao.module.trade.enums.brokerage.BrokerageRecordBizTypeEnum;
 import cn.iocoder.yudao.module.trade.enums.brokerage.BrokerageRecordStatusEnum;
 import cn.iocoder.yudao.module.trade.service.config.TradeConfigService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMapByFilter;
@@ -114,7 +119,8 @@ public class BrokerageUserServiceImpl implements BrokerageUserService {
      * @param id 用户编号
      * @return 分销用户
      */
-    private BrokerageUserDO validateBrokerageUserExists(Long id) {
+    @VisibleForTesting
+    BrokerageUserDO validateBrokerageUserExists(Long id) {
         BrokerageUserDO brokerageUserDO = brokerageUserMapper.selectById(id);
         if (brokerageUserDO == null) {
             throw exception(BROKERAGE_USER_NOT_EXISTS);
@@ -342,7 +348,8 @@ public class BrokerageUserServiceImpl implements BrokerageUserService {
      * @param user       分销用户
      * @param bindUserId 推广人编号
      */
-    private void validateCanBindUser(BrokerageUserDO user, Long bindUserId) {
+    @VisibleForTesting
+    void validateCanBindUser(BrokerageUserDO user, Long bindUserId) {
         // 1.1 校验推广人是否存在
         MemberUserRespDTO bindUserInfo = memberUserApi.getUser(bindUserId);
         if (bindUserInfo == null) {

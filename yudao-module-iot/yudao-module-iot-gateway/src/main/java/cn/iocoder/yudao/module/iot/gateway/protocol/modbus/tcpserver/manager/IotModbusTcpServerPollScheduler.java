@@ -53,20 +53,20 @@ public class IotModbusTcpServerPollScheduler extends AbstractIotModbusPollSchedu
         // 1.1 从 configCache 获取最新配置
         IotModbusDeviceConfigRespDTO config = configCacheService.getConfig(deviceId);
         if (config == null || CollUtil.isEmpty(config.getPoints())) {
-            log.warn("[pollPoint][设备 {} 没有配置]", deviceId);
+            log.warn("[pollPoint][设备({}) 没有配置]", deviceId);
             return;
         }
         // 1.2 查找点位
         IotModbusPointRespDTO point = IotModbusCommonUtils.findPointById(config, pointId);
         if (point == null) {
-            log.warn("[pollPoint][设备 {} 点位 {} 未找到]", deviceId, pointId);
+            log.warn("[pollPoint][设备({}) 点位({}) 未找到]", deviceId, pointId);
             return;
         }
 
         // 2.1 获取连接
         ConnectionInfo connection = connectionManager.getConnectionInfoByDeviceId(deviceId);
         if (connection == null) {
-            log.debug("[pollPoint][设备 {} 没有连接，跳过轮询]", deviceId);
+            log.debug("[pollPoint][设备({}) 没有连接，跳过轮询]", deviceId);
             return;
         }
         // 2.2 获取 slave ID
@@ -91,11 +91,11 @@ public class IotModbusTcpServerPollScheduler extends AbstractIotModbusPollSchedu
         pendingRequestManager.addRequest(pendingRequest);
         // 3.3 发送读请求（与登记用同一条连接）
         channel.send(data).onSuccess(v ->
-                log.debug("[pollPoint][设备={}, 点位={}, FC={}, 地址={}, 数量={}]",
+                log.debug("[pollPoint][设备({}) 点位({}) FC({}) 地址({}) 数量({})]",
                         deviceId, point.getIdentifier(), point.getFunctionCode(),
                         point.getRegisterAddress(), point.getRegisterCount())
         ).onFailure(e ->
-                log.warn("[pollPoint][发送失败, 设备={}, 点位={}]", deviceId, point.getIdentifier(), e)
+                log.warn("[pollPoint][发送失败，设备({}) 点位({})]", deviceId, point.getIdentifier(), e)
         );
     }
 

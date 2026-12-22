@@ -115,8 +115,8 @@ public class HrmEmployeeController {
     public CommonResult<List<Long>> createEmployeeList(
             @RequestBody @NotEmpty(message = "待创建员工列表不能为空")
             @Size(max = 100, message = "单次最多创建 100 名员工")
-            List<@Valid HrmEmployeeCreateFromUserReqVO> createReqVOList) {
-        return success(employeeService.createEmployeeList(createReqVOList));
+            List<@Valid HrmEmployeeCreateFromUserReqVO> createReqVOs) {
+        return success(employeeService.createEmployeeList(createReqVOs));
     }
 
     @GetMapping("/bound-user-id-list")
@@ -256,7 +256,7 @@ public class HrmEmployeeController {
     @Parameter(name = "ids", description = "员工编号列表", required = true, example = "[1024]")
     @PreAuthorize("@ss.hasPermission('hrm:employee:query')")
     public CommonResult<List<HrmEmployeeRespVO>> getEmployeeList(@RequestParam("ids") @NotEmpty List<Long> ids) {
-        return success(buildEmployeeRespVOList(employeeService.getEmployeeListByIds(ids)));
+        return success(buildEmployeeRespVOList(employeeService.getEmployeeList(ids)));
     }
 
     @GetMapping("/simple-page")
@@ -270,16 +270,16 @@ public class HrmEmployeeController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得员工精简列表", description = "用于员工选择器回显已选员工")
     @Parameter(name = "ids", description = "员工编号列表", required = true, example = "[1024]")
-    public CommonResult<List<HrmEmployeeRespVO>> getEmployeeSimpleList(
+    public CommonResult<List<HrmEmployeeRespVO>> getSimpleEmployeeList(
             @RequestParam("ids") @NotEmpty List<Long> ids) {
-        return success(buildEmployeeSimpleRespVOList(employeeService.getEmployeeListByIds(ids)));
+        return success(buildEmployeeSimpleRespVOList(employeeService.getEmployeeList(ids)));
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出员工档案")
+    @Operation(summary = "导出员工档案 Excel")
     @PreAuthorize("@ss.hasPermission('hrm:employee:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportEmployee(@Validated HrmEmployeePageReqVO exportReqVO,
+    public void exportEmployeeExcel(@Validated HrmEmployeePageReqVO exportReqVO,
                                HttpServletResponse response) throws IOException {
         exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<HrmEmployeeRespVO> list = buildEmployeeExportRespVOList(employeeService.getEmployeeList(
@@ -361,7 +361,7 @@ public class HrmEmployeeController {
         }));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmEmployeeRespVO buildEmployeeRespVO(HrmEmployeeDO employee) {
         if (employee == null) {

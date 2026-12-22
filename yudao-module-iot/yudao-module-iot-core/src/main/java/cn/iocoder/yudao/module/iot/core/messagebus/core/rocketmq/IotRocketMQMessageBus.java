@@ -23,8 +23,8 @@ import org.apache.rocketmq.spring.core.RocketMQTemplate;
 
 import javax.annotation.PreDestroy;
 import java.lang.reflect.Type;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 基于 RocketMQ 的 {@link IotMessageBus} 实现类
@@ -40,16 +40,16 @@ public class IotRocketMQMessageBus implements IotMessageBus {
     private final RocketMQTemplate rocketMQTemplate;
 
     /**
-     * 已启动的消费者列表：每个订阅者一个，销毁时逐个关闭
+     * 已启动的消费者：每个订阅者一个，取消注册、销毁时关闭
      */
-    private final List<DefaultMQPushConsumer> topicConsumers = new ArrayList<>();
+    private final Map<IotMessageSubscriber<?>, DefaultMQPushConsumer> topicConsumers = new ConcurrentHashMap<>();
 
     /**
      * 销毁时关闭所有消费者
      */
     @PreDestroy
     public void destroy() {
-        for (DefaultMQPushConsumer consumer : topicConsumers) {
+        for (DefaultMQPushConsumer consumer : topicConsumers.values()) {
             try {
                 consumer.shutdown();
                 log.info("[destroy][关闭 group({}) 的消费者成功]", consumer.getConsumerGroup());
@@ -126,7 +126,7 @@ public class IotRocketMQMessageBus implements IotMessageBus {
                     byte[] body = messageExt.getBody();
                     subscriber.onMessage(JsonUtils.parseObject(body, type));
                 } catch (Exception ex) {
-                    log.error("[onMessage][topic({}/{}) message({}) 消费者({}) 处理异常]",
+                    log.error("[register][topic({}) group({}) message({}) 消费者({}) 处理异常]",
                             subscriber.getTopic(), subscriber.getGroup(), messageExt, subscriber.getClass().getName(), ex);
                     return ConsumeConcurrentlyStatus.RECONSUME_LATER;
                 }
@@ -137,7 +137,17 @@ public class IotRocketMQMessageBus implements IotMessageBus {
         consumer.start();
 
         // 2. 保存消费者引用
-        topicConsumers.add(consumer);
+        topicConsumers.put(subscriber, consumer);
+    }
+
+    @Override
+    public void unregister(IotMessageSubscriber<?> subscriber) {
+        DefaultMQPushConsumer consumer = topicConsumers.remove(subscriber);
+        if (consumer == null) {
+            return;
+        }
+        consumer.shutdown();
+        log.info("[unregister][topic({}) group({}) 取消注册成功]", subscriber.getTopic(), subscriber.getGroup());
     }
 
 }

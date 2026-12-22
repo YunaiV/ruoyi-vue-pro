@@ -36,12 +36,12 @@ public class FmsFinanceIndicatorSaveReqVO {
     @InEnum(FmsFinanceIndicatorTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "指标公式，支持 L1+L2 或科目公式 JSON", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "指标公式，支持 L1+L2 或科目公式 JSON", requiredMode = Schema.RequiredMode.REQUIRED, example = "L1+L2")
     @NotBlank(message = "指标公式不能为空")
     @Size(max = 2000, message = "指标公式长度不能超过 2000 个字符")
     private String formula;
 
-    @Schema(description = "展示顺序", example = "10")
+    @Schema(description = "展示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @NotNull(message = "展示顺序不能为空")
     private Integer sort;
 

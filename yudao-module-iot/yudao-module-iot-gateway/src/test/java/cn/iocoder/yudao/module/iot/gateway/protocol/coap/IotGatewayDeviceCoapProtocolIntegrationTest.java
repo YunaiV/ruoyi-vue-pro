@@ -60,7 +60,7 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
     private static final String SERVER_HOST = "127.0.0.1";
     private static final int SERVER_PORT = 5683;
 
-    // ===================== 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备） =====================
+    // 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备）
 
     private static final String GATEWAY_PRODUCT_KEY = "m6XcS1ZJ3TW8eC0v";
     private static final String GATEWAY_DEVICE_NAME = "sub-ddd";
@@ -71,7 +71,7 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
      */
     private static final String GATEWAY_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcm9kdWN0S2V5IjoibTZYY1MxWkozVFc4ZUMwdiIsImV4cCI6MTc2OTg2NjY3OCwiZGV2aWNlTmFtZSI6InN1Yi1kZGQifQ.nCLSAfHEjXLtTDRXARjOoFqpuo5WfArjFWweUAzrjKU";
 
-    // ===================== 子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String SUB_DEVICE_PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String SUB_DEVICE_NAME = "chazuo-it";
@@ -85,8 +85,6 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
         // 创建默认配置
         Configuration.setStandard(Configuration.createStandardWithoutFile());
     }
-
-    // ===================== 认证测试 =====================
 
     /**
      * 网关设备认证测试：获取网关设备 Token
@@ -103,23 +101,21 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
                 .setPassword(authInfo.getPassword());
         String payload = JsonUtils.toJsonString(authReqDTO);
         // 1.2 输出请求
-        log.info("[testAuth][请求 URI: {}]", uri);
-        log.info("[testAuth][请求体: {}]", payload);
+        log.info("[testAuth][请求 URI({})]", uri);
+        log.info("[testAuth][请求体({})]", payload);
 
         // 2.1 发送请求
         CoapClient client = new CoapClient(uri);
         try {
             CoapResponse response = client.post(payload, MediaTypeRegistry.APPLICATION_JSON);
             // 2.2 输出结果
-            log.info("[testAuth][响应码: {}]", response.getCode());
-            log.info("[testAuth][响应体: {}]", response.getResponseText());
+            log.info("[testAuth][响应码({})]", response.getCode());
+            log.info("[testAuth][响应体({})]", response.getResponseText());
             log.info("[testAuth][请将返回的 token 复制到 GATEWAY_TOKEN 常量中]");
         } finally {
             client.shutdown();
         }
     }
-
-    // ===================== 拓扑管理测试 =====================
 
     /**
      * 添加子设备拓扑关系测试
@@ -149,8 +145,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.4 输出请求
-        log.info("[testTopoAdd][请求 URI: {}]", uri);
-        log.info("[testTopoAdd][请求体: {}]", payload);
+        log.info("[testTopoAdd][请求 URI({})]", uri);
+        log.info("[testTopoAdd][请求体({})]", payload);
 
         // 2.1 发送请求
         CoapClient client = new CoapClient(uri);
@@ -163,8 +159,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
 
             CoapResponse response = client.advanced(request);
             // 2.2 输出结果
-            log.info("[testTopoAdd][响应码: {}]", response.getCode());
-            log.info("[testTopoAdd][响应体: {}]", response.getResponseText());
+            log.info("[testTopoAdd][响应码({})]", response.getCode());
+            log.info("[testTopoAdd][响应体({})]", response.getResponseText());
         } finally {
             client.shutdown();
         }
@@ -192,8 +188,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.3 输出请求
-        log.info("[testTopoDelete][请求 URI: {}]", uri);
-        log.info("[testTopoDelete][请求体: {}]", payload);
+        log.info("[testTopoDelete][请求 URI({})]", uri);
+        log.info("[testTopoDelete][请求体({})]", payload);
 
         // 2.1 发送请求
         CoapClient client = new CoapClient(uri);
@@ -206,8 +202,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
 
             CoapResponse response = client.advanced(request);
             // 2.2 输出结果
-            log.info("[testTopoDelete][响应码: {}]", response.getCode());
-            log.info("[testTopoDelete][响应体: {}]", response.getResponseText());
+            log.info("[testTopoDelete][响应码({})]", response.getCode());
+            log.info("[testTopoDelete][响应体({})]", response.getResponseText());
         } finally {
             client.shutdown();
         }
@@ -233,8 +229,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.3 输出请求
-        log.info("[testTopoGet][请求 URI: {}]", uri);
-        log.info("[testTopoGet][请求体: {}]", payload);
+        log.info("[testTopoGet][请求 URI({})]", uri);
+        log.info("[testTopoGet][请求体({})]", payload);
 
         // 2.1 发送请求
         CoapClient client = new CoapClient(uri);
@@ -247,14 +243,12 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
 
             CoapResponse response = client.advanced(request);
             // 2.2 输出结果
-            log.info("[testTopoGet][响应码: {}]", response.getCode());
-            log.info("[testTopoGet][响应体: {}]", response.getResponseText());
+            log.info("[testTopoGet][响应码({})]", response.getCode());
+            log.info("[testTopoGet][响应体({})]", response.getResponseText());
         } finally {
             client.shutdown();
         }
     }
-
-    // ===================== 子设备注册测试 =====================
 
     /**
      * 子设备动态注册测试
@@ -280,8 +274,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
                 .put("params", Collections.singletonList(subDevice))
                 .build());
         // 1.3 输出请求
-        log.info("[testSubDeviceRegister][请求 URI: {}]", uri);
-        log.info("[testSubDeviceRegister][请求体: {}]", payload);
+        log.info("[testSubDeviceRegister][请求 URI({})]", uri);
+        log.info("[testSubDeviceRegister][请求体({})]", payload);
 
         // 2.1 发送请求
         CoapClient client = new CoapClient(uri);
@@ -294,14 +288,12 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
 
             CoapResponse response = client.advanced(request);
             // 2.2 输出结果
-            log.info("[testSubDeviceRegister][响应码: {}]", response.getCode());
-            log.info("[testSubDeviceRegister][响应体: {}]", response.getResponseText());
+            log.info("[testSubDeviceRegister][响应码({})]", response.getCode());
+            log.info("[testSubDeviceRegister][响应体({})]", response.getResponseText());
         } finally {
             client.shutdown();
         }
     }
-
-    // ===================== 批量上报测试 =====================
 
     /**
      * 批量上报属性测试（网关 + 子设备）
@@ -353,8 +345,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.8 输出请求
-        log.info("[testPropertyPackPost][请求 URI: {}]", uri);
-        log.info("[testPropertyPackPost][请求体: {}]", payload);
+        log.info("[testPropertyPackPost][请求 URI({})]", uri);
+        log.info("[testPropertyPackPost][请求体({})]", payload);
 
         // 2.1 发送请求
         CoapClient client = new CoapClient(uri);
@@ -367,8 +359,8 @@ public class IotGatewayDeviceCoapProtocolIntegrationTest {
 
             CoapResponse response = client.advanced(request);
             // 2.2 输出结果
-            log.info("[testPropertyPackPost][响应码: {}]", response.getCode());
-            log.info("[testPropertyPackPost][响应体: {}]", response.getResponseText());
+            log.info("[testPropertyPackPost][响应码({})]", response.getCode());
+            log.info("[testPropertyPackPost][响应体({})]", response.getResponseText());
         } finally {
             client.shutdown();
         }

@@ -5,10 +5,13 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.*;
-import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.issue.*;
-import cn.iocoder.yudao.module.oa.dal.dataobject.supply.*;
-import cn.iocoder.yudao.module.oa.service.supply.*;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplyPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplyRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.apply.OaSupplyApplySaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.supply.vo.issue.OaSupplyIssueRespVO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyDO;
+import cn.iocoder.yudao.module.oa.dal.dataobject.supply.OaSupplyApplyItemDO;
+import cn.iocoder.yudao.module.oa.service.supply.OaSupplyApplyService;
 import cn.iocoder.yudao.module.system.api.dept.DeptApi;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -18,11 +21,20 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
-import java.util.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -100,7 +112,7 @@ public class OaSupplyApplyController {
         return success(new PageResult<>(buildSupplyApplyRespVOList(page.getList()), page.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 拼接用品领用申请详情

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.outsourcereceipt.MesWmOutso
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.outsourcereceipt.MesWmOutsourceReceiptDetailMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -89,7 +90,8 @@ public class MesWmOutsourceReceiptDetailServiceImpl implements MesWmOutsourceRec
     /**
      * 校验保存时的关联数据
      */
-    private void validateDetailSaveData(MesWmOutsourceReceiptDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateDetailSaveData(MesWmOutsourceReceiptDetailSaveReqVO reqVO) {
         // 校验物料存在
         itemService.validateItemExistsAndEnable(reqVO.getItemId());
         // 校验仓库、库区、库位的层级关系
@@ -99,7 +101,8 @@ public class MesWmOutsourceReceiptDetailServiceImpl implements MesWmOutsourceRec
     /**
      * 校验外协入库明细存在
      */
-    private void validateOutsourceReceiptDetailExists(Long id) {
+    @VisibleForTesting
+    void validateOutsourceReceiptDetailExists(Long id) {
         if (detailMapper.selectById(id) == null) {
             throw exception(WM_OUTSOURCE_RECEIPT_DETAIL_NOT_EXISTS);
         }

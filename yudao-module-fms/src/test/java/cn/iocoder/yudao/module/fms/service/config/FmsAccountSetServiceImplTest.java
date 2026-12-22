@@ -271,8 +271,6 @@ public class FmsAccountSetServiceImplTest extends BaseDbUnitTest {
                 closingTemplateService, closingSchemeService);
     }
 
-    // ========== 随机对象 ==========
-
     private FmsAccountSetInitializeReqVO buildInitializeReqVO(Long accountSetId) {
         return new FmsAccountSetInitializeReqVO().setAccountSetId(accountSetId)
                 .setCurrencyCode(FmsCurrencyPresetEnum.RMB.getCode())

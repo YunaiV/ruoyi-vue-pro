@@ -27,12 +27,12 @@ public class HrmSalaryEmployeeInfoUpdateListReqVO {
     @Schema(description = "部门编号列表", example = "[100, 101]")
     private List<@NotNull(message = "部门不能为空") Long> deptIds;
 
-    @Schema(description = "调薪方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "调薪方式，参见 HrmSalaryBatchAdjustTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "调薪方式不能为空")
     @InEnum(value = HrmSalaryBatchAdjustTypeEnum.class, message = "调薪方式必须是 {value}")
     private Integer type;
 
-    @Schema(description = "调整原因", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "调整原因，参见 HrmSalaryChangeReasonEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "调薪原因不能为空")
     @InEnum(value = HrmSalaryChangeReasonEnum.class, message = "调薪原因必须是 {value}")
     private Integer changeReason;

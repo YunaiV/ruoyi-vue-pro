@@ -33,7 +33,7 @@ public class MesCalPlanShiftSaveReqVO {
     @NotEmpty(message = "结束时间不能为空")
     private String endTime;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     }

@@ -17,7 +17,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
@@ -81,7 +88,7 @@ public class MesMdAutoCodeRuleController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询编码规则精简列表", description = "只包含被开启的编码规则，主要用于前端的下拉选项")
-    public CommonResult<List<MesMdAutoCodeRuleRespVO>> getAutoCodeRuleSimpleList() {
+    public CommonResult<List<MesMdAutoCodeRuleRespVO>> getSimpleAutoCodeRuleList() {
         List<MesMdAutoCodeRuleDO> list = ruleService.getAutoCodeRuleListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, rule -> new MesMdAutoCodeRuleRespVO()
                 .setId(rule.getId()).setName(rule.getName()).setCode(rule.getCode())));

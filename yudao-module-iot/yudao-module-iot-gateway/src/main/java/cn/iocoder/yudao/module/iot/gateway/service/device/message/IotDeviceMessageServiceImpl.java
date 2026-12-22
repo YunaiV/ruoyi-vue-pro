@@ -175,7 +175,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             if (!deviceMessageSpoolService.isEnabled()) {
                 throw ex;
             }
-            log.warn("[sendDeviceStateMessage][设备({}/{}) 状态消息发送消息总线失败，不阻断：{}]",
+            log.warn("[sendDeviceStateMessage][设备 productKey({}) deviceName({}) 状态消息发送消息总线失败，不阻断，原因({})]",
                     productKey, deviceName, ex.getMessage());
         }
     }
@@ -191,11 +191,11 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
     private void sendDeviceMessage(IotDeviceMessage message, IotDeviceRespDTO device, String serverId,
                                    IotProtocolTypeEnum protocol) {
         // 1.1 补全消息：接收时刻只取样一次，reportTime 与离线暂存的 spoolTime 一致；
-        //     spoolTime 只由离线暂存赋值，设备、脚本带上的一律清空
+        //     spoolTime 只由离线暂存赋值，topic 只由 biz 的「转发到 Topic」赋值，设备、脚本带上的一律清空
         long now = System.currentTimeMillis();
         message.setId(IotDeviceMessageUtils.generateMessageId()).setReportTime(LocalDateTimeUtil.of(now))
                 .setDeviceId(device.getId()).setTenantId(device.getTenantId()).setServerId(serverId)
-                .setSpoolTime(null);
+                .setSpoolTime(null).setTopic(null);
         // 1.2 特殊：如果设备没有指定 requestId，则使用 messageId
         if (StrUtil.isEmpty(message.getRequestId())) {
             message.setRequestId(message.getId());
@@ -226,7 +226,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         String raw = IotDeviceMessageUtils.encodeRaw(payload);
         // 1.3 排队已超过截止：不执行脚本，不投递，只记错误日志
         if (System.nanoTime() >= deadlineNanos) {
-            log.error("[sendRawMessage][设备({}/{}) 排队超过截止时间，不投递]", productKey, deviceName);
+            log.error("[sendRawMessage][设备 productKey({}) deviceName({}) 排队超过截止时间，不投递]", productKey, deviceName);
             throw exception(SCRIPT_TIMEOUT);
         }
 
@@ -240,7 +240,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         }
         // 2.3 已启用但内容为空（配置不合法）：不投递，只记错误日志
         if (StrUtil.isBlank(device.getScriptContent())) {
-            log.error("[sendRawMessage][设备({}/{}) 数据解析脚本已启用但内容为空，不投递]", productKey, deviceName);
+            log.error("[sendRawMessage][设备 productKey({}) deviceName({}) 数据解析脚本已启用但内容为空，不投递]", productKey, deviceName);
             throw exception(SCRIPT_EXECUTE_FAILED, "已启用但脚本内容为空");
         }
 
@@ -250,7 +250,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
                 device.getDeviceName(), System.currentTimeMillis(), payload, null);
         IotScriptResult result = scriptExecutor.execute(source, IotScriptUtils.FUNCTION_DECODE, ctx, deadlineNanos);
         if (!result.isSuccess()) {
-            log.error("[sendRawMessage][设备({}/{}) 脚本执行失败({})：{}，不投递]", productKey, deviceName,
+            log.error("[sendRawMessage][设备 productKey({}) deviceName({}) 脚本执行失败 status({}) message({})，不投递]", productKey, deviceName,
                     result.getStatus(), result.getMessage());
             throw scriptException(result.getStatus(), result.getMessage());
         }
@@ -259,12 +259,12 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         try {
             message = IotScriptUtils.validateDecode(result.getJson(), null);
         } catch (IotScriptException e) {
-            log.error("[sendRawMessage][设备({}/{}) 脚本输出不合法：{}，不投递]", productKey, deviceName, e.getMessage());
+            log.error("[sendRawMessage][设备 productKey({}) deviceName({}) 脚本输出不合法，原因({})，不投递]", productKey, deviceName, e.getMessage());
             throw exception(SCRIPT_OUTPUT_INVALID, StrUtil.maxLength(e.getMessage(), 200));
         }
         // 3.3 投递之前核对截止：迟到的结果（包括 decode 返回 null）不投递，只记错误日志
         if (System.nanoTime() >= deadlineNanos) {
-            log.error("[sendRawMessage][设备({}/{}) 脚本完成时已超过截止时间，不投递]", productKey, deviceName);
+            log.error("[sendRawMessage][设备 productKey({}) deviceName({}) 脚本完成时已超过截止时间，不投递]", productKey, deviceName);
             throw exception(SCRIPT_TIMEOUT);
         }
         // 3.4 decode 返回 null：没有业务消息，只记录原始消息
@@ -319,7 +319,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
                 device.getDeviceName(), message);
         IotScriptResult result = scriptExecutor.execute(source, IotScriptUtils.FUNCTION_ENCODE, ctx, deadlineNanos);
         if (!result.isSuccess()) {
-            log.warn("[encodeDownstreamCommand][下行({}) 脚本执行失败({})：{}]", message.getRequestId(),
+            log.warn("[encodeDownstreamCommand][下行({}) 脚本执行失败 status({}) message({})]", message.getRequestId(),
                     result.getStatus(), result.getMessage());
             return null;
         }
@@ -328,7 +328,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         try {
             output = IotScriptUtils.validateEncode(result.getJson(), protocol);
         } catch (IotScriptException e) {
-            log.warn("[encodeDownstreamCommand][下行({}) 脚本输出不合法：{}]", message.getRequestId(), e.getMessage());
+            log.warn("[encodeDownstreamCommand][下行({}) 脚本输出不合法，原因({})]", message.getRequestId(), e.getMessage());
             return null;
         }
         if (output == null) {
@@ -377,7 +377,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
                 device.getDeviceName(), System.currentTimeMillis(), payload, request);
         IotScriptResult result = scriptExecutor.execute(source, IotScriptUtils.FUNCTION_DECODE, ctx, deadlineNanos);
         if (!result.isSuccess()) {
-            log.warn("[sendRawReply][下行({}) 脚本执行失败({})：{}]", request.getRequestId(),
+            log.warn("[sendRawReply][下行({}) 脚本执行失败 status({}) message({})]", request.getRequestId(),
                     result.getStatus(), result.getMessage());
             return;
         }
@@ -385,7 +385,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         try {
             reply = IotScriptUtils.validateDecode(result.getJson(), request);
         } catch (IotScriptException e) {
-            log.warn("[sendRawReply][下行({}) 脚本输出不合法：{}]", request.getRequestId(), e.getMessage());
+            log.warn("[sendRawReply][下行({}) 脚本输出不合法，原因({})]", request.getRequestId(), e.getMessage());
             return;
         }
         reply.setRaw(IotDeviceMessageUtils.encodeRaw(payload));

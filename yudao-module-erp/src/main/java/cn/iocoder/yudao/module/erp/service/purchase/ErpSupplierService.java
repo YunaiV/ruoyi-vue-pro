@@ -96,10 +96,10 @@ public interface ErpSupplierService {
     /**
      * 导入供应商
      *
-     * @param list           Excel 数据
+     * @param importSuppliers Excel 数据
      * @param updateSupport 是否支持更新已存在的供应商
      * @return 导入结果
      */
-    ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> list, boolean updateSupport);
+    ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> importSuppliers, boolean updateSupport);
 
 }

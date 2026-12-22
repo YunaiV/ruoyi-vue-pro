@@ -53,7 +53,7 @@ public class MailLogRespVO {
     @Schema(description = "邮件参数", requiredMode = Schema.RequiredMode.REQUIRED)
     private Map<String, Object> templateParams;
 
-    @Schema(description = "发送状态，参见 MailSendStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "发送状态，参见 MailSendStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Byte sendStatus;
 
     @Schema(description = "发送时间")
@@ -62,7 +62,7 @@ public class MailLogRespVO {
     @Schema(description = "发送返回的消息 ID", example = "28568")
     private String sendMessageId;
 
-    @Schema(description = "发送异常")
+    @Schema(description = "发送异常", example = "邮件服务器认证失败")
     private String sendException;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

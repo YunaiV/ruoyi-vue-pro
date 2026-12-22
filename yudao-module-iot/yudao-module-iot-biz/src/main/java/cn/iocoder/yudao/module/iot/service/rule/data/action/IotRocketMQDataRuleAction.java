@@ -39,9 +39,11 @@ public class IotRocketMQDataRuleAction extends
         SendResult sendResult = producer.send(msg);
         // 2.3 处理发送结果
         if (SendStatus.SEND_OK.equals(sendResult.getSendStatus())) {
-            log.info("[execute][message({}) config({}) 发送成功，结果({})]", message, config, sendResult);
+            log.info("[execute][messageId({}) topic({}) 发送成功，sendStatus({}) msgId({})]",
+                    message.getId(), config.getTopic(), sendResult.getSendStatus(), sendResult.getMsgId());
         } else {
-            log.error("[execute][message({}) config({}) 发送失败，结果({})]", message, config, sendResult);
+            log.error("[execute][messageId({}) topic({}) 发送失败，sendStatus({}) msgId({})]",
+                    message.getId(), config.getTopic(), sendResult.getSendStatus(), sendResult.getMsgId());
         }
     }
 

@@ -46,10 +46,10 @@ public class CouponTemplateRespVO {
     @Schema(description = "固定日期 - 生效结束时间")
     private LocalDateTime validEndTime;
 
-    @Schema(description = "领取日期 - 开始天数")
+    @Schema(description = "领取日期 - 开始天数", example = "0")
     private Integer fixedStartTerm;
 
-    @Schema(description = "领取日期 - 结束天数")
+    @Schema(description = "领取日期 - 结束天数", example = "7")
     private Integer fixedEndTerm;
 
     @Schema(description = "优惠类型，参见 PromotionDiscountTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.crm.controller.admin.followup.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -17,6 +19,7 @@ public class CrmFollowUpRecordSaveReqVO {
 
     @Schema(description = "数据类型，参见 CrmBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "数据类型不能为空")
+    @InEnum(CrmBizTypeEnum.class)
     private Integer bizType;
 
     @Schema(description = "数据编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "5564")
@@ -27,7 +30,7 @@ public class CrmFollowUpRecordSaveReqVO {
     @NotNull(message = "跟进类型不能为空")
     private Integer type;
 
-    @Schema(description = "跟进内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "跟进内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "电话沟通产品报价")
     @NotEmpty(message = "跟进内容不能为空")
     private String content;
 

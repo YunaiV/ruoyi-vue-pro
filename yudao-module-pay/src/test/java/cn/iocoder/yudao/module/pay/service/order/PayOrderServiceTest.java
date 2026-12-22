@@ -150,11 +150,11 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         // 测试 channelCode 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelCode(PayChannelEnum.ALIPAY_APP.getCode())));
         // 测试 merchantOrderId 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId("450")));
         // 测试 channelOrderNo 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo("560")));
         // 测试 no 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo("670")));
         // 测试 status 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setStatus(PayOrderStatusEnum.CLOSED.getStatus())));
         // 测试 createTime 不匹配
@@ -195,11 +195,11 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         // 测试 channelCode 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelCode(PayChannelEnum.ALIPAY_APP.getCode())));
         // 测试 merchantOrderId 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setMerchantOrderId("450")));
         // 测试 channelOrderNo 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setChannelOrderNo("560")));
         // 测试 no 不匹配
-        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo(randomString())));
+        orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setNo("670")));
         // 测试 status 不匹配
         orderMapper.insert(cloneIgnoreId(dbOrder, o -> o.setStatus(PayOrderStatusEnum.CLOSED.getStatus())));
         // 测试 createTime 不匹配
@@ -427,7 +427,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
             // 调用
             PayOrderSubmitRespVO result = orderService.submitOrder(reqVO, userIp);
-            // 断言，数据记录（PayOrderExtensionDO）
+            // 断言：数据记录（PayOrderExtensionDO）
             PayOrderExtensionDO orderExtension = orderExtensionMapper.selectOne(null);
             assertNotNull(orderExtension);
             assertThat(orderExtension).extracting("no", "orderId").isNotNull();
@@ -437,11 +437,11 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
                     .containsExactly(10L, PayChannelEnum.ALIPAY_APP.getCode(), userIp,
                             PayOrderStatusEnum.WAITING.getStatus(), reqVO.getChannelExtras(),
                             null, null, null);
-            // 断言，返回（PayOrderSubmitRespVO）
+            // 断言：返回（PayOrderSubmitRespVO）
             assertThat(result)
                     .extracting("status", "displayMode", "displayContent")
                     .containsExactly(PayOrderStatusEnum.WAITING.getStatus(), PayOrderDisplayModeEnum.URL.getMode(), "tudou");
-            // 断言，调用
+            // 断言：调用
             verify(payOrderServiceImpl).notifyOrder(same(channel), same(unifiedOrderResp));
         }
     }
@@ -1119,8 +1119,10 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         when(client.getOrder(eq(orderExtension.getNo()))).thenReturn(randomPojo(PayOrderRespDTO.class,
                 o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())));
 
-        // 调用，并断言异常
+        // 调用
         orderService.validateOrderActuallyPaid(id);
+        // 断言：已向渠道查询支付单状态
+        verify(client).getOrder(eq(orderExtension.getNo()));
     }
 
     @Test
@@ -1189,7 +1191,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> orderService.notifyOrder(channel, notify),
                 PAY_ORDER_NOT_FOUND);
-        // 断言 PayOrderExtensionDO ：数据更新被回滚
+        // 断言：PayOrderExtensionDO ：数据更新被回滚
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
     }
 
@@ -1249,7 +1251,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         orderService.notifyOrder(channel, notify);
-        // 断言 PayOrderExtensionDO ：数据未更新，因为它是 SUCCESS
+        // 断言：PayOrderExtensionDO ：数据未更新，因为它是 SUCCESS
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
         // 断言 PayOrderDO ：数据未更新，因为它是 SUCCESS
         assertPojoEquals(order, orderMapper.selectOne(null), "updateTime", "updater");
@@ -1279,7 +1281,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常
         orderService.notifyOrder(channel, notify);
-        // 断言 PayOrderExtensionDO ：数据未更新，因为它是 SUCCESS
+        // 断言：PayOrderExtensionDO ：数据未更新，因为它是 SUCCESS
         orderExtension.setStatus(PayOrderStatusEnum.SUCCESS.getStatus())
                 .setChannelNotifyData(toJsonString(notify));
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null),
@@ -1380,7 +1382,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         orderService.notifyOrder(channel, notify);
-        // 断言 PayOrderExtensionDO
+        // 断言：PayOrderExtensionDO
         orderExtension.setStatus(PayOrderStatusEnum.CLOSED.getStatus()).setChannelNotifyData(toJsonString(notify))
                 .setChannelErrorCode(notify.getChannelErrorCode()).setChannelErrorMsg(notify.getChannelErrorMsg());
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null),
@@ -1890,7 +1892,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         orderService.closeOrder(order.getId());
-        // 断言 order 没有变化，因为没更新
+        // 断言：order 没有变化，因为没更新
         assertPojoEquals(order, orderMapper.selectOne(null));
     }
 
@@ -1909,7 +1911,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         orderService.closeOrder(order.getId());
-        // 断言 order、extension 没有变化，因为没更新
+        // 断言：order、extension 没有变化，因为没更新
         assertPojoEquals(order, orderMapper.selectOne(null));
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
     }
@@ -1936,7 +1938,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         orderService.closeOrder(order.getId());
-        // 断言 order、extension 没有变化，因为没更新
+        // 断言：order、extension 没有变化，因为没更新
         assertPojoEquals(order, orderMapper.selectOne(null));
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
     }
@@ -1971,7 +1973,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
 
             // 调用
             orderService.closeOrder(order.getId());
-            // 断言 order、extension 没有变化，因为没更新
+            // 断言：order、extension 没有变化，因为没更新
             assertPojoEquals(order, orderMapper.selectOne(null));
             assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
             verify(payOrderServiceImpl).notifyOrder(same(channel), same(respDTO));
@@ -2007,7 +2009,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
                 .setChannelNotifyData(toJsonString(respDTO));
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null),
                 "updateTime", "updater");
-        // 断言 order 变化
+        // 断言：order 变化
         order.setStatus(PayOrderStatusEnum.CLOSED.getStatus());
         assertPojoEquals(order, orderMapper.selectOne(null),
                 "updateTime", "updater");

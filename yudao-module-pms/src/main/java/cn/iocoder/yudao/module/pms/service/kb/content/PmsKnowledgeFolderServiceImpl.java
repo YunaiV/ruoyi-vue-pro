@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.pms.service.kb.interaction.PmsKnowledgeViewRecord
 import cn.iocoder.yudao.module.pms.service.kb.library.PmsKnowledgeLibraryMemberService;
 import cn.iocoder.yudao.module.pms.service.kb.recycle.PmsKnowledgeRecycleService;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -268,7 +269,8 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
      * @param id 文件夹编号
      * @return 文件夹
      */
-    private PmsKnowledgeFolderDO validateFolderExists(Long id) {
+    @VisibleForTesting
+    PmsKnowledgeFolderDO validateFolderExists(Long id) {
         PmsKnowledgeFolderDO folder = folderMapper.selectById(id);
         if (folder == null || PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus().equals(folder.getStatus())) {
             throw exception(KNOWLEDGE_FOLDER_NOT_EXISTS);
@@ -283,7 +285,8 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
      * @param parentId 父文件夹编号，为空或根节点时不校验
      * @return 父文件夹；放在知识库根目录时返回 null
      */
-    private PmsKnowledgeFolderDO validateFolderParent(Long libraryId, Long parentId) {
+    @VisibleForTesting
+    PmsKnowledgeFolderDO validateFolderParent(Long libraryId, Long parentId) {
         if (parentId == null || PmsKnowledgeFolderDO.PARENT_ID_ROOT.equals(parentId)) {
             return null;
         }

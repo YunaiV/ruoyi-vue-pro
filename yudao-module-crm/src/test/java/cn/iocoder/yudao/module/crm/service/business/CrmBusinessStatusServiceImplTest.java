@@ -1,11 +1,15 @@
 package cn.iocoder.yudao.module.crm.service.business;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.crm.controller.admin.business.vo.status.CrmBusinessStatusSaveReqVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.business.CrmBusinessStatusDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.business.CrmBusinessStatusTypeDO;
 import cn.iocoder.yudao.module.crm.dal.mysql.business.CrmBusinessStatusMapper;
 import cn.iocoder.yudao.module.crm.dal.mysql.business.CrmBusinessStatusTypeMapper;
+import javax.validation.Validation;
+import javax.validation.Validator;
+import javax.validation.ValidatorFactory;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -17,11 +21,14 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -66,6 +73,46 @@ public class CrmBusinessStatusServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateBusinessStatus_decimalPercent() {
+        // 准备参数：赢单率带小数，其中 12.500000 是数据库读回后原样回填的值
+        CrmBusinessStatusSaveReqVO reqVO = new CrmBusinessStatusSaveReqVO().setName("销售流程")
+                .setStatuses(Arrays.asList(buildStatus(null, "初步沟通", "0"), buildStatus(null, "需求确认", "12.50"),
+                        buildStatus(null, "方案报价", "99.99"), buildStatus(null, "合同签订", "100.00"),
+                        buildStatus(null, "回填", "12.500000")));
+
+        // 调用
+        businessStatusService.createBusinessStatus(reqVO);
+        // 断言：赢单率按数值保存，不截断小数
+        List<String> expected = Arrays.asList("0", "12.5", "99.99", "100", "12.5");
+        verify(businessStatusMapper).insertBatch(argThat((Collection<CrmBusinessStatusDO> statuses) -> {
+            List<BigDecimal> percents = convertList(statuses, CrmBusinessStatusDO::getPercent);
+            return percents.size() == expected.size() && IntStream.range(0, expected.size())
+                    .allMatch(i -> ObjUtil.equals(percents.get(i), new BigDecimal(expected.get(i))));
+        }));
+    }
+
+    @Test
+    public void testValidateStatusPercent() {
+        try (ValidatorFactory validatorFactory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = validatorFactory.getValidator();
+            // 合法：边界 0、100，两位小数，以及数据库读回带末尾 0 的值原样回填
+            for (String percent : new String[]{"0", "100", "100.00", "12.50", "99.99", "12.500000", "100.000000"}) {
+                assertTrue(validator.validate(buildStatus(null, "初步沟通", percent)).isEmpty(), percent);
+            }
+            // 不合法：越界，或超过两位有效小数
+            for (String percent : new String[]{"-0.01", "100.01", "12.345", "12.345000"}) {
+                assertFalse(validator.validate(buildStatus(null, "初步沟通", percent)).isEmpty(), percent);
+            }
+            // 不合法：为空
+            assertFalse(validator.validate(new CrmBusinessStatusSaveReqVO.Status().setName("初步沟通")).isEmpty());
+        }
+        // 两位以内的小数位保持原样，超过两位时才去掉末尾的 0
+        assertEquals(new BigDecimal("12.50"), buildStatus(null, "初步沟通", "12.50").getPercent());
+        assertEquals(new BigDecimal("12.5"), buildStatus(null, "初步沟通", "12.500000").getPercent());
+        assertEquals(new BigDecimal("100"), buildStatus(null, "初步沟通", "100.000000").getPercent());
+    }
+
+    @Test
     public void testCreateBusinessStatus_nameExists() {
         // 准备参数
         CrmBusinessStatusSaveReqVO reqVO = new CrmBusinessStatusSaveReqVO().setName("销售流程")
@@ -84,7 +131,7 @@ public class CrmBusinessStatusServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateBusinessStatus_statusList() {
         // 准备参数：保留状态 1，新增一个状态，去掉状态 2
         CrmBusinessStatusSaveReqVO reqVO = new CrmBusinessStatusSaveReqVO().setId(TYPE_ID).setName("销售流程")
-                .setStatuses(Arrays.asList(buildStatus(1L, "初步沟通", "20"), buildStatus(null, "合同签订", "80")));
+                .setStatuses(Arrays.asList(buildStatus(1L, "初步沟通", "20.5"), buildStatus(null, "合同签订", "80.25")));
         // mock 方法（状态组记录，名称没有变化；已有状态 1、2）
         when(businessStatusTypeMapper.selectById(TYPE_ID)).thenReturn(new CrmBusinessStatusTypeDO().setId(TYPE_ID));
         when(businessStatusTypeMapper.selectByName("销售流程")).thenReturn(new CrmBusinessStatusTypeDO().setId(TYPE_ID));
@@ -97,10 +144,11 @@ public class CrmBusinessStatusServiceImplTest extends BaseMockitoUnitTest {
         verify(businessStatusMapper).insertBatch(argThat((Collection<CrmBusinessStatusDO> statuses) ->
                 statuses.size() == 1 && statuses.stream().allMatch(status ->
                         Objects.equals(status.getName(), "合同签订") && Objects.equals(status.getTypeId(), TYPE_ID)
-                                && Objects.equals(status.getSort(), 1))));
+                                && Objects.equals(status.getSort(), 1) && ObjUtil.equals(status.getPercent(), new BigDecimal("80.25")))));
         verify(businessStatusMapper).updateBatch(argThat((Collection<CrmBusinessStatusDO> statuses) ->
                 statuses.size() == 1 && statuses.stream().allMatch(status ->
-                        Objects.equals(status.getId(), 1L) && Objects.equals(status.getSort(), 0))));
+                        Objects.equals(status.getId(), 1L) && Objects.equals(status.getSort(), 0)
+                                && ObjUtil.equals(status.getPercent(), new BigDecimal("20.5")))));
         verify(businessStatusMapper).deleteByIds(Collections.singleton(2L));
     }
 

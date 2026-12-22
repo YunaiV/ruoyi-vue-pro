@@ -47,7 +47,6 @@ public class HrmAttendanceHolidayServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = attendanceHolidayService.createAttendanceHoliday(reqVO);
-
         // 断言
         HrmAttendanceHolidayDO dbHoliday = attendanceHolidayMapper.selectById(id);
         assertPojoEquals(reqVO, dbHoliday, "id", "date");
@@ -84,7 +83,6 @@ public class HrmAttendanceHolidayServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         attendanceHolidayService.updateAttendanceHoliday(reqVO);
-
         // 断言
         HrmAttendanceHolidayDO updatedHoliday = attendanceHolidayMapper.selectById(dbHoliday.getId());
         assertPojoEquals(reqVO, updatedHoliday, "date");
@@ -133,7 +131,6 @@ public class HrmAttendanceHolidayServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         attendanceHolidayService.deleteAttendanceHoliday(dbHoliday.getId());
-
         // 断言
         assertNull(attendanceHolidayMapper.selectById(dbHoliday.getId()));
     }
@@ -172,7 +169,6 @@ public class HrmAttendanceHolidayServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<HrmAttendanceHolidayDO> pageResult = attendanceHolidayService.getAttendanceHolidayPage(reqVO);
-
         // 断言
         assertEquals(2, pageResult.getTotal());
         assertEquals(endBoundaryHoliday.getId(), pageResult.getList().get(0).getId());
@@ -199,7 +195,6 @@ public class HrmAttendanceHolidayServiceImplTest extends BaseDbUnitTest {
         List<HrmAttendanceHolidayDO> result = attendanceHolidayService.getAttendanceHolidayListByDateRange(
                 new LocalDateTime[]{LocalDateTime.of(2026, 10, 1, 0, 0),
                         LocalDateTime.of(2026, 10, 8, 0, 0)});
-
         // 断言
         assertEquals(3, result.size());
         assertEquals(firstHoliday.getId(), result.get(0).getId());
@@ -223,7 +218,6 @@ public class HrmAttendanceHolidayServiceImplTest extends BaseDbUnitTest {
         Map<LocalDate, HrmAttendanceHolidayDO> result = attendanceHolidayService.getAttendanceHolidayMap(
                 new LocalDateTime[]{LocalDate.of(2026, 10, 1).atStartOfDay(),
                         LocalDate.of(2026, 10, 8).atStartOfDay()});
-
         // 断言
         assertEquals(2, result.size());
         assertEquals(latestHoliday.getId(), result.get(LocalDate.of(2026, 10, 2)).getId());
@@ -231,8 +225,6 @@ public class HrmAttendanceHolidayServiceImplTest extends BaseDbUnitTest {
         assertEquals(latestHoliday.getId(), attendanceHolidayService.checkAttendanceHoliday(
                 LocalDateTime.of(2026, 10, 2, 23, 59)).getId());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmAttendanceHolidayDO randomAttendanceHoliday(LocalDateTime date, Integer type) {
         return randomPojo(HrmAttendanceHolidayDO.class,

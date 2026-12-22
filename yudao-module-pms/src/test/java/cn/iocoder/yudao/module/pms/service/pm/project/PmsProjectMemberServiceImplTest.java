@@ -413,8 +413,6 @@ public class PmsProjectMemberServiceImplTest extends BaseDbUnitTest {
                 asList(memberUserId, outsiderUserId)), PROJECT_MEMBER_NOT_EXISTS);
     }
 
-    // ========== 随机对象 ==========
-
     private static PmsProjectDO randomProjectDO(Long projectId, Long creatorId) {
         return randomPojo(PmsProjectDO.class, project -> project.setId(projectId).setName("测试项目")
                 .setStatus(1).setType(1).setLevel(3).setOpenStatus(false).setCreator(String.valueOf(creatorId)));

@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.iot.enums.product.IotProductStatusEnum;
 import cn.iocoder.yudao.module.iot.enums.thingmodel.IotDataSpecsDataTypeEnum;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceModbusPointService;
 import cn.iocoder.yudao.module.iot.service.product.IotProductService;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -504,7 +505,8 @@ public class IotThingModelServiceImpl implements IotThingModelService {
      *
      * @param id 物模型编号
      */
-    private void validateProductThingModelExists(Long id) {
+    @VisibleForTesting
+    void validateProductThingModelExists(Long id) {
         if (thingModelMapper.selectById(id) == null) {
             throw exception(THING_MODEL_NOT_EXISTS);
         }
@@ -517,7 +519,8 @@ public class IotThingModelServiceImpl implements IotThingModelService {
      * @param productId  产品编号
      * @param identifier 功能标识符
      */
-    private void validateIdentifierUnique(Long id, Long productId, String identifier) {
+    @VisibleForTesting
+    void validateIdentifierUnique(Long id, Long productId, String identifier) {
         // 1. 情况一：创建时校验
         if (id == null) {
             // 1.1 系统保留字段，不能用于标识符定义
@@ -544,7 +547,8 @@ public class IotThingModelServiceImpl implements IotThingModelService {
      *
      * @param productId 产品编号
      */
-    private void validateProductStatus(Long productId) {
+    @VisibleForTesting
+    void validateProductStatus(Long productId) {
         IotProductDO product = productService.validateProductExists(productId);
         if (Objects.equals(product.getStatus(), IotProductStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PRODUCT_STATUS_NOT_ALLOW_THING_MODEL);
@@ -557,7 +561,8 @@ public class IotThingModelServiceImpl implements IotThingModelService {
      * @param productId 产品编号
      * @param name      功能名称
      */
-    private void validateNameUnique(Long productId, String name) {
+    @VisibleForTesting
+    void validateNameUnique(Long productId, String name) {
         IotThingModelDO thingModel = thingModelMapper.selectByProductIdAndName(productId, name);
         if (thingModel != null) {
             throw exception(THING_MODEL_NAME_EXISTS);

@@ -23,7 +23,7 @@ import java.util.Map;
 public interface ImGroupMemberMapper extends BaseMapperX<ImGroupMemberDO> {
 
     default List<ImGroupMemberDO> selectListByGroupId(Long groupId) {
-        return selectList(new LambdaQueryWrapperX<ImGroupMemberDO>().eq(ImGroupMemberDO::getGroupId, groupId));
+        return selectList(ImGroupMemberDO::getGroupId, groupId);
     }
 
     default ImGroupMemberDO selectByGroupIdAndUserId(Long groupId, Long userId) {

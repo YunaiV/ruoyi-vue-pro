@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.promotion.service.kefu;
 
 import cn.iocoder.yudao.module.promotion.controller.admin.kefu.vo.message.KeFuMessageListReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.kefu.vo.message.KeFuMessageSendReqVO;
-import cn.iocoder.yudao.module.promotion.controller.app.kefu.vo.message.AppKeFuMessagePageReqVO;
+import cn.iocoder.yudao.module.promotion.controller.app.kefu.vo.message.AppKeFuMessageListReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.kefu.vo.message.AppKeFuMessageSendReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.kefu.KeFuMessageDO;
 
@@ -57,10 +57,10 @@ public interface KeFuMessageService {
      *
      * 只查询该用户自己的会话，忽略请求里的会话编号
      *
-     * @param pageReqVO 请求
+     * @param listReqVO 请求
      * @param userId    用户编号
      * @return 客服消息列表
      */
-    List<KeFuMessageDO> getKeFuMessageList(AppKeFuMessagePageReqVO pageReqVO, Long userId);
+    List<KeFuMessageDO> getKeFuMessageList(AppKeFuMessageListReqVO listReqVO, Long userId);
 
 }

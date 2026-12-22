@@ -74,7 +74,7 @@ export function getStudentPage(params: InfraStudentPageReqVO) {
 
 /** 查询学生 */
 export function getStudent(id: number) {
-  return http.get<InfraStudentRespVO>(`/infra/student/get?id=${id}`)
+  return http.get<InfraStudentRespVO | null>(`/infra/student/get?id=${id}`)
 }
 
 /** 新增学生 */
@@ -99,7 +99,7 @@ export function getStudentContactPage(params: PageParam & { studentId: number })
 
 /** 查询学生联系人 */
 export function getStudentContact(id: number) {
-  return http.get<StudentContact>(`/infra/student/student-contact/get?id=${id}`)
+  return http.get<StudentContact | null>(`/infra/student/student-contact/get?id=${id}`)
 }
 
 /** 新增学生联系人 */
@@ -124,7 +124,7 @@ export function getStudentTeacherPage(params: PageParam & { studentId: number })
 
 /** 查询学生班主任 */
 export function getStudentTeacher(id: number) {
-  return http.get<StudentTeacher>(`/infra/student/student-teacher/get?id=${id}`)
+  return http.get<StudentTeacher | null>(`/infra/student/student-teacher/get?id=${id}`)
 }
 
 /** 新增学生班主任 */

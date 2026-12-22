@@ -65,7 +65,7 @@ public interface HrmAttendanceClockService {
     void deleteAttendanceClockList(List<Long> ids);
 
     /**
-     * 获得打卡记录
+     * 查询打卡记录
      *
      * @param id 打卡记录编号
      * @return 打卡记录
@@ -101,7 +101,7 @@ public interface HrmAttendanceClockService {
     PageResult<HrmAttendanceClockDO> getAttendanceClockPage(HrmAttendanceClockPageReqVO pageReqVO);
 
     /**
-     * 获得打卡记录列表
+     * 查询打卡记录列表
      *
      * @param reqVO 查询条件
      * @return 打卡记录列表

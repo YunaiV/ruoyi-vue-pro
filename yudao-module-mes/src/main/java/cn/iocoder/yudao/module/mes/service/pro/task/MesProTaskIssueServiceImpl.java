@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo.MesProTaskIssueS
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.task.MesProTaskIssueDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.pro.task.MesProTaskIssueMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -91,7 +92,8 @@ public class MesProTaskIssueServiceImpl implements MesProTaskIssueService {
     /**
      * 校验生产任务投料存在
      */
-    private void validateTaskIssueExists(Long id) {
+    @VisibleForTesting
+    void validateTaskIssueExists(Long id) {
         if (taskIssueMapper.selectById(id) == null) {
             throw exception(PRO_TASK_ISSUE_NOT_EXISTS);
         }

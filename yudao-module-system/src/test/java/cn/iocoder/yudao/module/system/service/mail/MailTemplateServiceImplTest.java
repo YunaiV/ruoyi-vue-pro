@@ -278,6 +278,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 测试 HTML 实体按标准 HTML 解析为文字，不再反转义成标签
         String content = "<h1>{title}</h1>&lt;p&gt;这是一个测试&lt;/p&gt;&amp;nbsp;空格";
+
         // 调用，并断言
         Document document = Jsoup.parseBodyFragment(mailTemplateService.formatMailTemplateContent(content, params));
         assertEquals("测试标题", document.select("h1").text());
@@ -294,7 +295,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         // 测试代码块格式化
         String content = "<pre><code>public class Test {\n    public static void main(String[] args) {\n        System.out.println(\"Hello {name}\"));\n    }\n}</code></pre>";
 
-        // 调用，并断言结果
+        // 调用，并断言：结果
         String result = mailTemplateService.formatMailTemplateContent(content, params);
         // 断言 pre 标签被替换为 div 标签
         assertTrue(result.contains("<div><code>public class Test {"));
@@ -310,8 +311,10 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 测试 pre 标签替换为 div 标签
         String content = "<pre><code>{content}</code></pre>";
+
+        // 调用
         String result = mailTemplateService.formatMailTemplateContent(content, params);
-        // 断言结果中包含 div 标签，而不包含 pre 标签
+        // 断言：结果中包含 div 标签，而不包含 pre 标签
         assertTrue(result.contains("<div><code>测试内容</code></div>"));
     }
 
@@ -325,7 +328,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         // 测试完整的 HTML 邮件模板
         String content = "<!DOCTYPE html>\n <html lang=\"en\">\n <head>\n  <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\n  <meta charset=\"UTF-8\">\n  <title>Title</title>\n </head>\n <body>\n <div>\n  <includetail>\n      <div>\n          <div class=\"open_email\" style=\"margin: 8px; \">\n              <div>\n                  <br>\n                  <span class=\"genEmailContent\">\n                      <div id=\"cTMail-Wrap\" style=\"word-break: break-all;box-sizing:border-box;text-align:left;min-width:320px; max-width:660px; border:1px solid #f6f6f6; background-color:#f7f8fa; margin:auto; padding:20px 0 30px; font-family:'helvetica neue',PingFangSC-Light,arial,'hiragino sans gb','microsoft yahei ui','microsoft yahei',simsun,sans-serif\">\n                          <div class=\"main-content\">\n                              <table style=\"width:100%;font-weight:300;margin-bottom:10px;border-collapse:collapse\">\n                                  <tbody>\n                                  <tr style=\"font-weight:300\">\n                                      <td style=\"width:3%;max-width:30px;\"></td>\n                                      <td style=\"max-width:600px;\">\n                                          <div id=\"cTMail-logo\" style=\"width:92px; height:36px;\">\n                                              <a href=\"\">\n                                                  <img border=\"0\" src=\"左上角图片logo\" style=\"width:120px; height:36px;display:block\">\n                                              </a>\n                                          </div>\n                                          <div style=\"color: #C2C5C9;width: 260px;float: right;font-size: 12px;\">此邮件由系统发出，请勿直接回复或转发他人</div>\n                                          <p style=\"height:2px;background-color: #00a4ff;border: 0;font-size:0;padding:0;width:100%;margin-top:20px;\"></p>\n                                          <div id=\"cTMail-inner\" style=\"background-color:#fff; padding:23px 0 20px;box-shadow: 0px 1px 1px 0px rgba(122, 55, 55, 0.2);text-align:left;\">\n                                              <table style=\"width:100%;font-weight:300;margin-bottom:10px;border-collapse:collapse;\">\n                                                  <tbody>\n                                                  <tr style=\"font-weight:300\">\n                                                      <td style=\"width:3.2%;max-width:30px;\"></td>\n                                                      <td style=\"max-width:480px;\">\n                                                          <h1 id=\"cTMail-title\" style=\"font-size: 20px; line-height: 36px; margin: 0px 0px 22px;\">\n                                                              尊敬的 {username}，\n                                                          </h1>\n                                                          <dl style=\"font-size: 14px; color: #595E65; line-height: 18px;\">\n                                                              <dd style=\"margin: 0px 0px 6px; padding: 0px; font-size: 14px; line-height: 22px;\">\n                                                                  <p id=\"cTMail-sender\" style=\"font-size: 14px; line-height: 26px; word-wrap: break-word; word-break: break-all; margin-top: 32px;\">\n                                                                     内容<br>\n 内容<br>\n 内容123<br><br>\n\n 如果您在使用过程中遇到任何问题或者有任何建议，都可以随时联系我们的客户团队，我们将竭诚为您服务。\n\n\n\n\n <br>\n                                                                      <br>\n                                                                      {company}<br>\n                                                                      地址：xxxxx<br>\n                                                                      邮箱：lambc77@163.com\n                                                                  </p>\n                                                              </dd>\n                                                          </dl>\n                                                          <hr style=\"border: 0.1px solid #e5e5e5;\"/>\n                                                           <dl style=\"font-size: 14px; color: #595E65; line-height: 18px;\">\n                                                               <div style=\"color: #93979B;\">\n                                                                   <strong>声明：本邮件含有保密信息，仅限于收件人所用。禁止任何人未经发件人许可，以任何形式（包括但不限于部分的泄露、复制或散发）不当的使用本邮件中的信息。如果您错收了本邮件，请您立即电话或邮件通知发件人并删除本邮件，谢谢！\n </strong><br>\n                                                               </div>\n                                                           </dl>\n                                                      </td>\n                                                      <td style=\"width:3.2%;max-width:30px;\"></td>\n                                                  </tr>\n                                                  </tbody>\n                                              </table>\n                                          </div>\n                                      </td>\n                                      <td style=\"width:3%;max-width:30px;\"></td>\n                                  </tr>\n                                  </tbody>\n                              </table>\n                          </div>\n                      </div>\n                  </span>\n              </div>\n          </div>\n      </div>\n  </includetail>\n </div>\n </body>\n <script>\n\n </script>\n </html>";
 
-        // 调用，并断言成功处理
+        // 调用，并断言：成功处理
         String result = mailTemplateService.formatMailTemplateContent(content, params);
         // 断言结果中包含替换后的变量
         assertTrue(result.contains("尊敬的 testuser"));
@@ -348,8 +351,9 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         String content = "<!DOCTYPE html><html lang=\"zh\"><head><meta charset=\"UTF-8\"><title>{title}</title>"
                 + "<style>.code > span { color: #f00; }</style></head>"
                 + "<body><p>你好</p><pre class=\"p\"><code class=\"c\">x</code></pre></body></html>";
-        String result = mailTemplateService.formatMailTemplateContent(content, params);
 
+        // 调用
+        String result = mailTemplateService.formatMailTemplateContent(content, params);
         // 断言
         assertTrue(StrUtil.startWithIgnoreCase(result, "<!doctype html>"));
         assertTrue(result.contains("<style>.code > span { color: #f00; }</style>"));
@@ -365,6 +369,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Map<String, Object> params = new HashMap<>();
 
+        // 调用，并断言
         // 测试空内容
         assertEquals("", mailTemplateService.formatMailTemplateContent("", params));
         assertNull(mailTemplateService.formatMailTemplateContent(null, params));
@@ -377,7 +382,10 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 测试没有参数需要替换的情况
         String content = "<pre><code>System.out.println(\"Hello World\");</code></pre>";
+
+        // 调用
         String result = mailTemplateService.formatMailTemplateContent(content, params);
+        // 断言
         assertTrue(result.contains("<div><code>System.out.println(\"Hello World\");</code></div>"));
     }
 
@@ -392,8 +400,10 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         String content = "<pre><code>First code block: {param1}</code></pre>\n" +
                 "<p>Some text between code blocks</p>\n" +
                 "<pre><code>Second code block: {param2}</code></pre>";
+
+        // 调用
         String result = mailTemplateService.formatMailTemplateContent(content, params);
-        // 断言两个pre标签都被替换为div标签
+        // 断言：两个pre标签都被替换为div标签
         assertTrue(result.contains("<div><code>First code block: value1</code></div>"));
         assertTrue(result.contains("<div><code>Second code block: value2</code></div>"));
     }
@@ -405,8 +415,10 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 简化测试，只测试基本的 HTML 特殊字符
         String content = "&lt;div&gt;测试 &amp; 特殊字符&lt;/div&gt;";
+
+        // 调用
         String result = mailTemplateService.formatMailTemplateContent(content, params);
-        // 断言特殊字符按标准 HTML 显示为文字
+        // 断言：特殊字符按标准 HTML 显示为文字
         Document document = Jsoup.parseBodyFragment(result);
         assertTrue(document.body().children().isEmpty());
         assertEquals("<div>测试 & 特殊字符</div>", document.body().text());
@@ -450,9 +462,9 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         params.put("role", "admin");
         params.put("activationLink", "https://example.com/activate?code=12345");
 
+        // 调用
         // 1. 使用 parseTemplateContentParams：只提取参数名称，忽略了 HTML 格式
         List<String> parsedParams = mailTemplateService.parseTemplateContentParams(content);
-
         // 断言：只提取了纯参数名称，没有 HTML 格式
         assertEquals(6, parsedParams.size());
         // 检查所有参数类型
@@ -492,7 +504,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         // 测试代码块中包含 $ 与 \\（历史上 appendReplacement 会抛 IllegalArgumentException: Illegal group reference）
         String content = "<pre><code>echo $HOME && ls \\root</code></pre>";
 
-        // 调用，并断言内容原样保留
+        // 调用，并断言：内容原样保留
         String result = mailTemplateService.formatMailTemplateContent(content, params);
         assertTrue(result.contains("<div><code>"));
         assertEquals("echo $HOME && ls \\root", Jsoup.parseBodyFragment(result).selectFirst("div > code").wholeText());
@@ -519,7 +531,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         String content02 = StrUtil.repeat("<pre><code class=\"a\">", 20000) + "末尾";
         String content03 = StrUtil.repeat("&lt;pre title=&quot;", 20000);
 
-        // 调用，并断言可终止，未闭合的标签按标准 HTML 自动修复，可见文字保留
+        // 调用，并断言：可终止，未闭合的标签按标准 HTML 自动修复，可见文字保留
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
             String result01 = mailTemplateService.formatMailTemplateContent(content01, params);
             assertFalse(result01.contains("<pre"));
@@ -539,7 +551,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         String content = "<pre class=\"a &lt; b\" title='c &gt; d'><code class=\"x &gt; y\" data-a='&lt;z&gt;'>int a = 1;</code></pre>"
                 + "<p>after</p>";
 
-        // 调用，并断言属性被去掉，正文完整
+        // 调用，并断言：属性被去掉，正文完整
         assertEquals("<div><code>int a = 1;</code></div><p>after</p>",
                 mailTemplateService.formatMailTemplateContent(content, params));
     }
@@ -552,7 +564,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
                 + "<span class=\"hljs-tag\" title=\"&lt;/pre&gt;\">&lt;/pre&gt;</span></code></pre>"
                 + "<pre><code>second</code></pre>";
 
-        // 调用，并断言 code 属性被去掉，span 及其中的文字保留
+        // 调用，并断言：code 属性被去掉，span 及其中的文字保留
         String result = mailTemplateService.formatMailTemplateContent(content, params);
         assertFalse(result.contains("<pre"));
         Document document = Jsoup.parseBodyFragment(result);
@@ -571,7 +583,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         String content = "<pre title=\"say &quot;&gt;&quot;\"><code class='it&#39;s &gt; ok'>first</code></pre>"
                 + "<pre><code>second</code></pre>";
 
-        // 调用，并断言后续代码块仍正常格式化
+        // 调用，并断言：后续代码块仍正常格式化
         assertEquals("<div><code>first</code></div><div><code>second</code></div>",
                 mailTemplateService.formatMailTemplateContent(content, params));
     }
@@ -582,7 +594,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         Map<String, Object> params = new HashMap<>();
         String content = "<pre title=&quot;a><code class=&#39;b>first</code></pre><pre><code>second</code></pre>";
 
-        // 调用，并断言不会误吞后续代码块
+        // 调用，并断言：不会误吞后续代码块
         assertEquals("<div><code>first</code></div><div><code>second</code></div>",
                 mailTemplateService.formatMailTemplateContent(content, params));
     }
@@ -596,7 +608,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         String mixed01 = "<pre>&lt;code class=&quot;java&quot;&gt;x&lt;/code&gt;</pre>";
         String mixed02 = "&lt;pre&gt;<code class=\"java\">x</code>&lt;/pre&gt;";
 
-        // 调用，并断言转义的标签按标准 HTML 显示为文字，不会变成标签
+        // 调用，并断言：转义的标签按标准 HTML 显示为文字，不会变成标签
         Document document = Jsoup.parseBodyFragment(mailTemplateService.formatMailTemplateContent(escaped, params));
         assertTrue(document.body().children().isEmpty());
         assertEquals("<pre class=\"a > b\"><code>x &lt; y</code></pre>", document.body().text());
@@ -618,7 +630,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         Map<String, Object> params = new HashMap<>();
         String content = "<pre><code>&lt;img title=&quot;未闭合 alt=&#39;</code></pre><pre><code>second</code></pre>";
 
-        // 调用，并断言两段代码正文均保留为文字，不会吞掉本块或下一块
+        // 调用，并断言：两段代码正文均保留为文字，不会吞掉本块或下一块
         String result = mailTemplateService.formatMailTemplateContent(content, params);
         Document document = Jsoup.parseBodyFragment(result);
         assertTrue(document.select("img").isEmpty());
@@ -633,7 +645,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         Map<String, Object> params = new HashMap<>();
         String content = "<pre class=\"x\">plain &amp; text</pre><pre> <code class=\"y\">z</code></pre>";
 
-        // 调用，并断言 pre 替换为 div，内容保留
+        // 调用，并断言：pre 替换为 div，内容保留
         assertEquals("<div>plain &amp; text</div><div> <code class=\"y\">z</code></div>",
                 mailTemplateService.formatMailTemplateContent(content, params));
     }

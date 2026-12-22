@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.barcode.vo;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.BarcodeBizTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -18,6 +21,7 @@ public class MesWmBarcodeSaveReqVO {
 
     @Schema(description = "业务类型，参见 BarcodeBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
     @NotNull(message = "业务类型不能为空")
+    @InEnum(BarcodeBizTypeEnum.class)
     private Integer bizType;
 
     @Schema(description = "条码内容", example = "WH-WH001")
@@ -35,6 +39,7 @@ public class MesWmBarcodeSaveReqVO {
     private String bizName;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

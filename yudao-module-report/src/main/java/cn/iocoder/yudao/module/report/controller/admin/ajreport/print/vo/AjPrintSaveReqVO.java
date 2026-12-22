@@ -24,14 +24,16 @@ public class AjPrintSaveReqVO {
     @Size(max = 100, message = "模板名称长度不能超过 100")
     private String name;
 
-    @Schema(description = "模板内容 JSON（paper 纸张、template 为 HiPrint 模板），按最低安全规则校验：新增时必填；修改时不使用，版式在保存设计的接口里改")
+    @Schema(description = "模板内容 JSON（paper 纸张、template 为 HiPrint 模板），按最低安全规则校验：新增时必填；修改时不使用，版式在保存设计的接口里改",
+            example = "{\"paper\":{\"width\":210,\"height\":297},"
+                    + "\"template\":{\"panels\":[{\"printElements\":[{\"printElementType\":{\"type\":\"text\"},\"options\":{\"field\":\"order.orderNo\"}}]}]}}")
     private String content;
 
     @Schema(description = "关联的数据集编码：新增时为空不关联；修改时不使用，关联在保存设计的接口里改", example = "order_list")
     @Size(max = 50, message = "数据集编码长度不能超过 50")
     private String setCode;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "你猜")
     @Size(max = 255, message = "备注长度不能超过 255")
     private String remark;
 

@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.group.BpmUserG
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.group.BpmUserGroupSaveReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmUserGroupDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.definition.BpmUserGroupMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -57,7 +58,8 @@ public class BpmUserGroupServiceImpl implements BpmUserGroupService {
         userGroupMapper.deleteById(id);
     }
 
-    private void validateUserGroupExists(Long id) {
+    @VisibleForTesting
+    void validateUserGroupExists(Long id) {
         if (userGroupMapper.selectById(id) == null) {
             throw exception(USER_GROUP_NOT_EXISTS);
         }

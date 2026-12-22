@@ -3,9 +3,9 @@ package cn.iocoder.yudao.module.member.service.group;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupSaveReqVO;
-import cn.iocoder.yudao.module.member.convert.group.MemberGroupConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 import cn.iocoder.yudao.module.member.dal.mysql.group.MemberGroupMapper;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
@@ -40,7 +40,7 @@ public class MemberGroupServiceImpl implements MemberGroupService {
     @Override
     public Long createGroup(MemberGroupSaveReqVO createReqVO) {
         // 插入（创建时不接受指定编号）
-        MemberGroupDO group = MemberGroupConvert.INSTANCE.convert(createReqVO).setId(null);
+        MemberGroupDO group = BeanUtils.toBean(createReqVO, MemberGroupDO.class).setId(null);
         memberGroupMapper.insert(group);
         // 返回
         return group.getId();
@@ -54,7 +54,7 @@ public class MemberGroupServiceImpl implements MemberGroupService {
         }
         validateGroupExists(updateReqVO.getId());
         // 更新
-        MemberGroupDO updateObj = MemberGroupConvert.INSTANCE.convert(updateReqVO);
+        MemberGroupDO updateObj = BeanUtils.toBean(updateReqVO, MemberGroupDO.class);
         memberGroupMapper.updateById(updateObj);
     }
 

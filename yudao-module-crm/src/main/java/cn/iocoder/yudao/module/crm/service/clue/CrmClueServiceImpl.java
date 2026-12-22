@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -114,7 +115,8 @@ public class CrmClueServiceImpl implements CrmClueService {
      *
      * @param reqVO 新增/更新请求 VO
      */
-    private void validateRelationDataExists(CrmClueSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateRelationDataExists(CrmClueSaveReqVO reqVO) {
         // 校验负责人存在
         if (Objects.nonNull(reqVO.getOwnerUserId()) &&
                 Objects.isNull(adminUserApi.getUser(reqVO.getOwnerUserId()))) {
@@ -215,7 +217,8 @@ public class CrmClueServiceImpl implements CrmClueService {
      * @param id 线索编号
      * @return 线索
      */
-    private CrmClueDO validateClueExists(Long id) {
+    @VisibleForTesting
+    CrmClueDO validateClueExists(Long id) {
         CrmClueDO clue = clueMapper.selectById(id);
         if (clue == null) {
             throw exception(CLUE_NOT_EXISTS);

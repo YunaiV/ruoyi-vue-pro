@@ -450,7 +450,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
 
 #if ( $table.templateType != 2 && $deleteBatchEnable)
 	private void delete${subSimpleClassName}By${SubJoinColumnName}s(List<${primaryColumn.javaType}> ${subJoinColumn.javaField}s) {
-        ${subClassNameVars.get($index)}Mapper.deleteBy${SubJoinColumnName}s(${subJoinColumn.javaField}s);
+        ${subClassNameVars.get($index)}Mapper.deleteListBy${SubJoinColumnName}s(${subJoinColumn.javaField}s);
 	}
 #end
 

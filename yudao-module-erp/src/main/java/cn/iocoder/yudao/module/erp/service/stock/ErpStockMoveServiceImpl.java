@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -140,7 +141,8 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
      *
      * 产品单位取产品当前的单位，合计金额由后端按单价、数量计算
      */
-    private List<ErpStockMoveItemDO> validateStockMoveItems(List<ErpStockMoveSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpStockMoveItemDO> validateStockMoveItems(List<ErpStockMoveSaveReqVO.Item> list) {
         // 1.1 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpStockMoveSaveReqVO.Item::getProductId));
@@ -205,7 +207,8 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
      * @param id 编号
      * @return 库存调拨单
      */
-    private ErpStockMoveDO validateStockMoveExists(Long id) {
+    @VisibleForTesting
+    ErpStockMoveDO validateStockMoveExists(Long id) {
         ErpStockMoveDO stockMove = stockMoveMapper.selectById(id);
         if (stockMove == null) {
             throw exception(STOCK_MOVE_NOT_EXISTS);

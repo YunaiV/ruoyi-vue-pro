@@ -59,7 +59,6 @@ import {
 
 const emit = defineEmits<{ success: [] }>()
 
-const { t } = useI18n()
 const message = useMessage()
 
 const dialogVisible = ref(false)
@@ -113,7 +112,13 @@ async function open(id: number | undefined, ${subJoinColumn.javaField}: ${subJoi
     formData.value.id = id
     formLoading.value = true
     try {
-      formData.value = await get${subSimpleClassName}(id)
+      const data = await get${subSimpleClassName}(id)
+      if (!data) {
+        message.warning('记录不存在或已删除')
+        dialogVisible.value = false
+        return
+      }
+      formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
       formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
@@ -143,11 +148,10 @@ async function submitForm() {
     const data = formData.value as ${subSimpleClassName}
     if (data.id) {
       await update${subSimpleClassName}(data)
-      message.success(t('common.updateSuccess'))
     } else {
       await create${subSimpleClassName}(data)
-      message.success(t('common.createSuccess'))
     }
+    message.success('操作成功')
     dialogVisible.value = false
     // 发送操作成功的事件
     emit('success')
@@ -171,7 +175,7 @@ defineExpose({ open })
 
 <template>
   <Dialog :title="title" v-model="dialogVisible">
-    <el-form
+    <ElForm
       ref="formRef"
       :model="formData"
       :rules="formRules"
@@ -197,87 +201,87 @@ defineExpose({ open })
         #end
         #if ( $column.id == $subJoinColumn.id) ## 特殊：忽略主子表的 join 字段，不用填写
         #elseif ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-input v-model="formData.${javaField}" placeholder="请输入${comment}" />
-      </el-form-item>
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElInput v-model="formData.${javaField}" placeholder="请输入${comment}" />
+      </ElFormItem>
         #elseif($column.htmlType == "imageUpload")## 图片上传
-      <el-form-item label="${comment}" prop="${javaField}">
+      <ElFormItem label="${comment}" prop="${javaField}">
         <ImageUpload v-model="formData.${javaField}" />
-      </el-form-item>
+      </ElFormItem>
         #elseif($column.htmlType == "fileUpload")## 文件上传
-      <el-form-item label="${comment}" prop="${javaField}">
+      <ElFormItem label="${comment}" prop="${javaField}">
         <FileUpload v-model="formData.${javaField}" />
-      </el-form-item>
+      </ElFormItem>
         #elseif($column.htmlType == "editor")## 文本编辑器
-      <el-form-item label="${comment}" prop="${javaField}">
+      <ElFormItem label="${comment}" prop="${javaField}">
         <Editor v-model="formData.${javaField}" height="150px" />
-      </el-form-item>
+      </ElFormItem>
         #elseif($column.htmlType == "select")## 下拉框
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-select v-model="formData.${javaField}" placeholder="请选择${comment}">
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElSelect v-model="formData.${javaField}" placeholder="请选择${comment}">
                 #if ("" != $dictType)## 有数据字典
-          <el-option
+          <ElOption
             v-for="dict in $dictMethod(DICT_TYPE.$dictType.toUpperCase())"
             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
             :label="dict.label"
             :value="dict.value"
           />
                 #else##没数据字典
-          <el-option label="请选择字典生成" value="" />
+          <ElOption label="请选择字典生成" value="" />
                 #end
-        </el-select>
-      </el-form-item>
+        </ElSelect>
+      </ElFormItem>
         #elseif($column.htmlType == "checkbox")## 多选框
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-checkbox-group v-model="formData.${javaField}">
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElCheckboxGroup v-model="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
-          <el-checkbox
+          <ElCheckbox
             v-for="dict in $dictMethod(DICT_TYPE.$dictType.toUpperCase())"
             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
             :label="dict.label"
             :value="dict.value"
           />
                 #else##没数据字典
-          <el-checkbox label="请选择字典生成" />
+          <ElCheckbox label="请选择字典生成" />
                 #end
-        </el-checkbox-group>
-      </el-form-item>
+        </ElCheckboxGroup>
+      </ElFormItem>
         #elseif($column.htmlType == "radio")## 单选框
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-radio-group v-model="formData.${javaField}">
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElRadioGroup v-model="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
-          <el-radio
+          <ElRadio
             v-for="dict in $dictMethod(DICT_TYPE.$dictType.toUpperCase())"
             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
             :value="dict.value"
           >
             {{ dict.label }}
-          </el-radio>
+          </ElRadio>
                 #else##没数据字典
-          <el-radio value="1">请选择字典生成</el-radio>
+          <ElRadio value="1">请选择字典生成</ElRadio>
                 #end
-        </el-radio-group>
-      </el-form-item>
+        </ElRadioGroup>
+      </ElFormItem>
         #elseif($column.htmlType == "datetime")## 时间框
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-date-picker
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElDatePicker
           v-model="formData.${javaField}"
           type="date"
           value-format="x"
           placeholder="选择${comment}"
         />
-      </el-form-item>
+      </ElFormItem>
         #elseif($column.htmlType == "textarea")## 文本框
-      <el-form-item label="${comment}" prop="${javaField}">
-        <el-input v-model="formData.${javaField}" type="textarea" placeholder="请输入${comment}" />
-      </el-form-item>
+      <ElFormItem label="${comment}" prop="${javaField}">
+        <ElInput v-model="formData.${javaField}" type="textarea" placeholder="请输入${comment}" />
+      </ElFormItem>
         #end
     #end
 #end
-    </el-form>
+    </ElForm>
     <template #footer>
-      <el-button @click="submitForm" type="primary" :disabled="formLoading">确 定</el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
+      <ElButton @click="submitForm" type="primary" :disabled="formLoading">确 定</ElButton>
+      <ElButton @click="dialogVisible = false">取 消</ElButton>
     </template>
   </Dialog>
 </template>

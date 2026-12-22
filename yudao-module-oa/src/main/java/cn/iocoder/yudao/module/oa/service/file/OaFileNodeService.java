@@ -1,7 +1,13 @@
 package cn.iocoder.yudao.module.oa.service.file;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.*;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeCopyReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeMoveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeRenameReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeRespVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileNodeSaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.file.vo.node.OaFileStorageRespVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.file.OaFileNodeDO;
 
 import javax.validation.Valid;

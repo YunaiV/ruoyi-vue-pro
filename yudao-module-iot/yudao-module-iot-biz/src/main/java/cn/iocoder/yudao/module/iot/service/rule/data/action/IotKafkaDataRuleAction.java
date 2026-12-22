@@ -47,16 +47,16 @@ public class IotKafkaDataRuleAction extends
                     .get(SEND_TIMEOUT.getSeconds(), TimeUnit.SECONDS);
             // 3. 处理发送结果
             if (sendResult != null && sendResult.getRecordMetadata() != null) {
-                log.info("[execute][message({}) config({}) 发送成功，结果: partition={}, offset={}, timestamp={}]",
-                        message, config,
+                log.info("[execute][messageId({}) topic({}) 发送成功，partition({}) offset({}) timestamp({})]",
+                        message.getId(), config.getTopic(),
                         sendResult.getRecordMetadata().partition(),
                         sendResult.getRecordMetadata().offset(),
                         sendResult.getRecordMetadata().timestamp());
             } else {
-                log.warn("[execute][message({}) config({}) 发送结果为空]", message, config);
+                log.warn("[execute][messageId({}) topic({}) 发送结果为空]", message.getId(), config.getTopic());
             }
         } catch (Exception e) {
-            log.error("[execute][message({}) config({}) 发送失败]", message, config, e);
+            log.error("[execute][messageId({}) topic({}) 发送失败]", message.getId(), config.getTopic(), e);
             throw e;
         }
     }

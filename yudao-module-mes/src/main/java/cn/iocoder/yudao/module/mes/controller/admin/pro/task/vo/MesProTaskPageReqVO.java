@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.pro.task.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.pro.MesProTaskStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,6 +35,7 @@ public class MesProTaskPageReqVO extends PageParam {
     private Long workstationId;
 
     @Schema(description = "任务状态，参见 MesProTaskStatusEnum 枚举", example = "0")
+    @InEnum(MesProTaskStatusEnum.class)
     private Integer status;
 
     @Schema(description = "任务状态列表（IN 查询）", example = "[0, 1, 2]")

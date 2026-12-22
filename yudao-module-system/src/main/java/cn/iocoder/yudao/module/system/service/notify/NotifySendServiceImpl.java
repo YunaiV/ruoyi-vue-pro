@@ -44,7 +44,7 @@ public class NotifySendServiceImpl implements NotifySendService {
         // 1.1 校验模版
         NotifyTemplateDO template = validateNotifyTemplate(templateCode);
         if (CommonStatusEnum.isDisable(template.getStatus())) {
-            log.info("[sendSingleNotify][模版({})已经关闭，无法给用户({}/{})发送]", templateCode, userId, userType);
+            log.info("[sendSingleNotify][模版({}) 已经关闭，无法给用户 userId({}) userType({}) 发送]", templateCode, userId, userType);
             return null;
         }
         // 1.2 校验参数

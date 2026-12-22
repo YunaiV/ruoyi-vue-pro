@@ -23,6 +23,7 @@ import org.mockito.MockedStatic;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Collections;
 import java.util.concurrent.Callable;
 
 import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVICE_OFFLINE_OR_WRITE_FAILED;
@@ -90,6 +91,7 @@ public class IotEmqxProtocolTest extends BaseMockitoUnitTest {
         // mock 方法：MQTT Client 已断开
         ReflectUtil.setFieldValue(protocol, "mqttClient", mqttClient);
         when(mqttClient.isConnected()).thenReturn(false);
+
         // 调用，并断言
         assertFailed(protocol.publishMessageAsync(RAW_PUSH_TOPIC, BYTES), DEVICE_OFFLINE_OR_WRITE_FAILED);
         verify(mqttClient, never()).publish(any(), any(Buffer.class), any(), anyBoolean(), anyBoolean());
@@ -124,6 +126,23 @@ public class IotEmqxProtocolTest extends BaseMockitoUnitTest {
         assertDoesNotThrow(() -> protocol.publishMessage(RAW_PUSH_TOPIC, BYTES));
         // 断言：publish 使用的是做过连接检查的同一个客户端
         verify(mqttClient).publish(eq(RAW_PUSH_TOPIC), any(Buffer.class), eq(MqttQoS.AT_LEAST_ONCE), eq(false), eq(false));
+    }
+
+    @Test
+    public void testConnectMqttClient_sharedSubscription() throws Exception {
+        // 准备参数：默认配置的共享订阅
+        String topic = "$share/iot-gateway//sys/#";
+        IotEmqxConfig emqxConfig = (IotEmqxConfig) ReflectUtil.getFieldValue(protocol, "emqxConfig");
+        emqxConfig.setMqttTopics(Collections.singletonList(topic));
+        // mock 方法
+        when(mqttClient.connect(anyInt(), any())).thenReturn(Future.succeededFuture());
+        when(mqttClient.isConnected()).thenReturn(true);
+        when(mqttClient.subscribe(anyMap())).thenReturn(Future.succeededFuture(1));
+
+        // 调用
+        assertTrue(connectMqttClient(mqttClient));
+        // 断言：按配置原样订阅
+        verify(mqttClient).subscribe(Collections.singletonMap(topic, 1));
     }
 
     @Test

@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.crm.controller.admin.business.vo.business;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.crm.enums.business.CrmBusinessEndStatusEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -24,6 +25,7 @@ public class CrmBusinessUpdateStatusReqVO {
     private Integer endStatus;
 
     @AssertTrue(message = "变更状态不正确")
+    @JsonIgnore
     public boolean isStatusValid() {
         return statusId != null || endStatus != null;
     }

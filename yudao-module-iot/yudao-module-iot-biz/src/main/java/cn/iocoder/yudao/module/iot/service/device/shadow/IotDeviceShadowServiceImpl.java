@@ -63,6 +63,7 @@ public class IotDeviceShadowServiceImpl implements IotDeviceShadowService {
 
     @Resource
     private IotDeviceShadowMapper deviceShadowMapper;
+
     @Resource
     private DeviceShadowRedisDAO deviceShadowRedisDAO;
 

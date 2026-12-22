@@ -102,7 +102,7 @@ public class HrmAttendanceClockController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得打卡记录")
+    @Operation(summary = "查询打卡记录")
     @Parameter(name = "id", description = "打卡记录编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:clock:query')")
     public CommonResult<HrmAttendanceClockRespVO> getAttendanceClock(@RequestParam("id") Long id) {
@@ -131,10 +131,10 @@ public class HrmAttendanceClockController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出打卡记录")
+    @Operation(summary = "导出打卡记录 Excel")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:clock:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
-    public void exportAttendanceClock(@Validated HrmAttendanceClockPageReqVO exportReqVO,
+    public void exportAttendanceClockExcel(@Validated HrmAttendanceClockPageReqVO exportReqVO,
                                       HttpServletResponse response) throws IOException {
         exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<HrmAttendanceClockRespVO> list = buildAttendanceClockRespVOList(
@@ -142,7 +142,7 @@ public class HrmAttendanceClockController {
         ExcelUtils.write(response, "打卡记录.xls", "数据", HrmAttendanceClockRespVO.class, list);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmAttendanceClockShiftRespVO buildAttendanceClockShiftRespVO(
             HrmAttendanceClockShiftReqVO reqVO, HrmAttendanceGroupDO.Shift shift) {

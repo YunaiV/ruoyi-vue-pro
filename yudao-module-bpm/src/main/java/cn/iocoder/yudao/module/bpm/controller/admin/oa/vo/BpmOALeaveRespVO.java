@@ -27,7 +27,7 @@ public class BpmOALeaveRespVO {
     @Schema(description = "请假的结束时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
 
-    @Schema(description = "流程编号")
+    @Schema(description = "流程编号", example = "8761d8e0-0922-11f0-bd37-00ff1db677bf")
     private String processInstanceId;
 
     @Schema(description = "审批结果，参见 BpmProcessInstanceStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

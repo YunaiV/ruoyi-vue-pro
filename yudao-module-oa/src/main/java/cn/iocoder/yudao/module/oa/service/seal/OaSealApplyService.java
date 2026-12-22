@@ -1,7 +1,8 @@
 package cn.iocoder.yudao.module.oa.service.seal;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.*;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.OaSealApplyPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.seal.vo.apply.OaSealApplySaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.seal.OaSealApplyDO;
 
 import javax.validation.Valid;

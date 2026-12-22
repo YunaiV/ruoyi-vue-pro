@@ -18,7 +18,7 @@ public class DeliveryExpressTemplateRespVO {
     @Schema(description = "配送计费方式，参见 DeliveryExpressChargeModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer chargeMode;
 
-    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sort;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

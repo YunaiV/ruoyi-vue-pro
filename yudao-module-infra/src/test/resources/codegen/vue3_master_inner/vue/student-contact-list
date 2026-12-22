@@ -29,43 +29,43 @@ onMounted(handleRefresh)
 <template>
   <!-- 列表 -->
   <ContentWrap>
-    <el-table
+    <ElTable
         row-key="id"
         v-loading="loading"
         :data="list"
         :stripe="true"
         :show-overflow-tooltip="true"
     >
-      <el-table-column label="编号" align="center" prop="id" />
-       <el-table-column label="名字" align="center" prop="name" />
-      <el-table-column label="简介" align="center" prop="description" />
-      <el-table-column
+      <ElTableColumn label="编号" align="center" prop="id" />
+       <ElTableColumn label="名字" align="center" prop="name" />
+      <ElTableColumn label="简介" align="center" prop="description" />
+      <ElTableColumn
         label="出生日期"
         align="center"
         prop="birthday"
         :formatter="dateTimeColumnFormatter"
         width="180px"
       />
-      <el-table-column label="性别" align="center" prop="sex">
+      <ElTableColumn label="性别" align="center" prop="sex">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.SYSTEM_USER_SEX" :value="scope.row.sex" />
         </template>
-      </el-table-column>
-      <el-table-column label="是否有效" align="center" prop="enabled">
+      </ElTableColumn>
+      <ElTableColumn label="是否有效" align="center" prop="enabled">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="scope.row.enabled" />
         </template>
-      </el-table-column>
-      <el-table-column label="头像" align="center" prop="avatar" />
-      <el-table-column label="附件" align="center" prop="video" />
-      <el-table-column label="备注" align="center" prop="memo" />
-      <el-table-column
+      </ElTableColumn>
+      <ElTableColumn label="头像" align="center" prop="avatar" />
+      <ElTableColumn label="附件" align="center" prop="video" />
+      <ElTableColumn label="备注" align="center" prop="memo" />
+      <ElTableColumn
         label="创建时间"
         align="center"
         prop="createTime"
         :formatter="dateTimeColumnFormatter"
         width="180px"
       />
-    </el-table>
+    </ElTable>
   </ContentWrap>
 </template>

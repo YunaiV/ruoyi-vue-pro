@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import cn.iocoder.yudao.module.pay.dal.mysql.app.PayAppMapper;
 import cn.iocoder.yudao.module.pay.service.order.PayOrderService;
 import cn.iocoder.yudao.module.pay.service.refund.PayRefundService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -76,6 +77,7 @@ public class PayAppServiceImpl implements PayAppService {
      * @param id 应用编号；为空时表示新增，只要存在相同 appKey 的应用就不通过
      * @param appKey 应用标识
      */
+    @VisibleForTesting
     void validateAppKeyUnique(Long id, String appKey) {
         PayAppDO app = appMapper.selectByAppKey(appKey);
         if (app == null) {
@@ -115,7 +117,8 @@ public class PayAppServiceImpl implements PayAppService {
      *
      * @param id 应用编号
      */
-    private void validateAppExists(Long id) {
+    @VisibleForTesting
+    void validateAppExists(Long id) {
         if (appMapper.selectById(id) == null) {
             throw exception(APP_NOT_FOUND);
         }
@@ -162,7 +165,8 @@ public class PayAppServiceImpl implements PayAppService {
      * @param app 待校验的支付应用实体
      * @return 校验通过的支付应用实体
      */
-    private PayAppDO validatePayApp(PayAppDO app) {
+    @VisibleForTesting
+    PayAppDO validatePayApp(PayAppDO app) {
         // 校验是否存在
         if (app == null) {
             throw exception(APP_NOT_FOUND);

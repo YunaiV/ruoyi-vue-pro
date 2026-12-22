@@ -14,7 +14,7 @@ public class MesWmReturnVendorPageReqVO extends PageParam {
     @Schema(description = "退货单名称", example = "供应商退货")
     private String name;
 
-    @Schema(description = "采购订单编号")
+    @Schema(description = "采购订单编号", example = "PO20250226001")
     private String purchaseOrderCode;
 
     @Schema(description = "供应商 ID", example = "1")

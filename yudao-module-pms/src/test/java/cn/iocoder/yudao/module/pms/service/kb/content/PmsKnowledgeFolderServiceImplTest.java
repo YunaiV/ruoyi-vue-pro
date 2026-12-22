@@ -226,8 +226,6 @@ public class PmsKnowledgeFolderServiceImplTest extends BaseDbUnitTest {
         verify(memberService).validateLibraryReadable(library.getId(), userId);
     }
 
-    // ========== 随机对象 ==========
-
     private PmsKnowledgeLibraryDO randomLibraryDO() {
         return randomPojo(PmsKnowledgeLibraryDO.class, library -> library.setId(null).setName("测试知识库")
                 .setDescription("测试").setOpenStatus(false));

@@ -52,7 +52,6 @@ public class HrmSalaryConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = salaryConfigService.createSalaryConfig(createReqVO);
-
         // 断言
         assertNotNull(id);
         HrmSalaryConfigDO config = salaryConfigMapper.selectById(id);
@@ -86,7 +85,6 @@ public class HrmSalaryConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryConfigService.updateSalaryConfig(updateReqVO);
-
         // 断言
         HrmSalaryConfigDO updatedConfig = salaryConfigMapper.selectById(dbConfig.getId());
         assertEquals(HrmSalarySocialSecurityMonthTypeEnum.NEXT_MONTH.getType(), updatedConfig.getSocialSecurityMonthType());
@@ -106,8 +104,6 @@ public class HrmSalaryConfigServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> salaryConfigService.updateSalaryConfig(reqVO), SALARY_CONFIG_NOT_EXISTS);
     }
-
-    // ========== 随机对象 ==========
 
     private HrmSalaryConfigDO randomSalaryConfigDO() {
         return randomPojo(HrmSalaryConfigDO.class, o -> {

@@ -8,7 +8,13 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -124,7 +130,7 @@ public abstract class AbstractIotModbusPollScheduler {
             PollTimerInfo timerInfo = currentTimers.remove(taskKey);
             if (timerInfo != null) {
                 vertx.cancelTimer(timerInfo.getTimerId());
-                log.debug("[updatePolling][设备 {} 轮询任务 {} 定时器已删除]", deviceId, taskKey);
+                log.debug("[updatePolling][设备({}) 轮询任务({}) 定时器已删除]", deviceId, taskKey);
             }
         }
 
@@ -141,7 +147,7 @@ public abstract class AbstractIotModbusPollScheduler {
                 Long timerId = createPollTimer(deviceId, taskKey, newPollInterval);
                 if (timerId != null) {
                     currentTimers.put(taskKey, new PollTimerInfo(timerId, newPollInterval));
-                    log.debug("[updatePolling][设备 {} 轮询任务 {} 定时器已创建, interval={}ms]",
+                    log.debug("[updatePolling][设备({}) 轮询任务({}) 定时器已创建，interval({}) ms]",
                             deviceId, taskKey, newPollInterval);
                 }
             } else if (!Objects.equals(existingTimer.getPollInterval(), newPollInterval)) {
@@ -150,7 +156,7 @@ public abstract class AbstractIotModbusPollScheduler {
                 Long timerId = createPollTimer(deviceId, taskKey, newPollInterval);
                 if (timerId != null) {
                     currentTimers.put(taskKey, new PollTimerInfo(timerId, newPollInterval));
-                    log.debug("[updatePolling][设备 {} 轮询任务 {} 定时器已更新, interval={}ms -> {}ms]",
+                    log.debug("[updatePolling][设备({}) 轮询任务({}) 定时器已更新，旧 interval({}) ms 新 interval({}) ms]",
                             deviceId, taskKey, existingTimer.getPollInterval(), newPollInterval);
                 } else {
                     currentTimers.remove(taskKey);
@@ -180,7 +186,7 @@ public abstract class AbstractIotModbusPollScheduler {
             try {
                 submitPollRequest(deviceId, taskKey);
             } catch (Exception e) {
-                log.error("[createPollTimer][轮询任务失败, deviceId={}, taskKey={}]", deviceId, taskKey, e);
+                log.error("[createPollTimer][轮询任务失败, deviceId({}), taskKey({})]", deviceId, taskKey, e);
             }
         });
     }
@@ -203,7 +209,7 @@ public abstract class AbstractIotModbusPollScheduler {
         while (queue.size() >= MAX_QUEUE_SIZE) {
             // 超出上限时，丢弃最旧的请求
             queue.poll();
-            log.warn("[submitPollRequest][设备 {} 请求队列已满({}), 丢弃最旧请求]", deviceId, MAX_QUEUE_SIZE);
+            log.warn("[submitPollRequest][设备({}) 请求队列已满({}), 丢弃最旧请求]", deviceId, MAX_QUEUE_SIZE);
         }
         queue.offer(() -> pollTask(deviceId, taskKey));
 
@@ -313,7 +319,7 @@ public abstract class AbstractIotModbusPollScheduler {
         if (delayTimerId != null) {
             vertx.cancelTimer(delayTimerId);
         }
-        log.debug("[stopPolling][设备 {} 停止了 {} 个轮询定时器]", deviceId,
+        log.debug("[stopPolling][设备({}) 停止轮询定时器数量({})]", deviceId,
                 CollUtil.isEmpty(timers) ? 0 : timers.size());
     }
 

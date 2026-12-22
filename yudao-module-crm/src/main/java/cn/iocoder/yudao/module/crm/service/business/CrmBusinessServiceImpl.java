@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqB
 import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferReqBO;
 import cn.iocoder.yudao.module.crm.service.product.CrmProductService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -198,7 +199,8 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
      *
      * @param saveReqVO 新增/修改请求 VO
      */
-    private void validateRelationDataExists(CrmBusinessSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateRelationDataExists(CrmBusinessSaveReqVO saveReqVO) {
         // 校验商机状态
         if (saveReqVO.getStatusTypeId() != null) {
             businessStatusService.validateBusinessStatusType(saveReqVO.getStatusTypeId());
@@ -229,7 +231,8 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
      * @param list 产品项
      * @return 商机产品列表，已计算每项的总计价格
      */
-    private List<CrmBusinessProductDO> validateBusinessProducts(List<CrmBusinessSaveReqVO.BusinessProduct> list) {
+    @VisibleForTesting
+    List<CrmBusinessProductDO> validateBusinessProducts(List<CrmBusinessSaveReqVO.BusinessProduct> list) {
         // 1. 校验产品存在
         productService.validateProductList(convertSet(list, CrmBusinessSaveReqVO.BusinessProduct::getProductId));
         // 2. 转化为 CrmBusinessProductDO 列表
@@ -310,7 +313,8 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
      * @param businessId 商机编号
      * @author lzxhqs
      */
-    private void validateContractExists(Long businessId) {
+    @VisibleForTesting
+    void validateContractExists(Long businessId) {
         if (contractService.getContractCountByBusinessId(businessId) > 0) {
             throw exception(BUSINESS_DELETE_FAIL_CONTRACT_EXISTS);
         }
@@ -322,7 +326,8 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
      * @param id 商机编号
      * @return 商机
      */
-    private CrmBusinessDO validateBusinessExists(Long id) {
+    @VisibleForTesting
+    CrmBusinessDO validateBusinessExists(Long id) {
         CrmBusinessDO business = businessMapper.selectById(id);
         if (business == null) {
             throw exception(BUSINESS_NOT_EXISTS);

@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ureport2.vo.UReport2FilePageReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ureport2.vo.UReport2FileSaveReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ureport2.UReport2FileDO;
@@ -24,6 +24,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.annotation.Resource;
@@ -37,19 +39,20 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * {@link UReport2FileServiceImpl} 的单元测试类
  *
  * @author 芋道源码
  */
-@Import({UReport2FileServiceImpl.class, UReport2ReportDefinitionCache.class,
+@Import({UReport2FileServiceImpl.class, UReport2FileVersionRedisDAO.class, UReport2ReportDefinitionCache.class,
         UReport2FileServiceImplTest.TenantTestConfiguration.class})
-public class UReport2FileServiceImplTest extends BaseDbUnitTest {
+public class UReport2FileServiceImplTest extends BaseDbAndRedisUnitTest {
 
     private static final Long TENANT_ID = 2L;
     private static final Long OTHER_TENANT_ID = 3L;
@@ -90,24 +93,48 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
     @Resource
     private UReport2FileMapper ureport2FileMapper;
 
-    @MockBean
+    /**
+     * 真实读写 Redis；包装为 Spy，用于核对发布次数，以及构造 Redis 不可用、版本号不变的场景
+     */
+    @SpyBean
     private UReport2FileVersionRedisDAO ureport2FileVersionRedisDAO;
 
     @Resource
     private UReport2ReportDefinitionCache reportDefinitionCache;
 
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
     @BeforeEach
     public void setUp() {
         TenantContextHolder.setTenantId(TENANT_ID);
-        // mock 版本号
-        when(ureport2FileVersionRedisDAO.refresh(anyLong(), anyString())).thenReturn(VERSION);
+        clearVersions();
         clearReportDefinitionCache();
     }
 
     @AfterEach
     public void tearDown() {
         clearReportDefinitionCache();
+        clearVersions();
         TenantContextHolder.clear();
+    }
+
+    /**
+     * 清理各租户 {@link #FILE} 的版本号：jedis-mock 的数据在共用 Spring 上下文的用例之间保留，断言依赖这两个键
+     */
+    private void clearVersions() {
+        stringRedisTemplate.delete(versionKey(TENANT_ID));
+        stringRedisTemplate.delete(versionKey(OTHER_TENANT_ID));
+    }
+
+    /**
+     * 获得 {@link #FILE} 版本号的 Redis key，格式为 report:ureport2_file_version:{tenantId}:{file}
+     *
+     * @param tenantId 租户编号
+     * @return Redis key
+     */
+    private static String versionKey(Long tenantId) {
+        return "report:ureport2_file_version:" + tenantId + ":" + FILE;
     }
 
     /**
@@ -124,27 +151,32 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
         // 调用
         String version = ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>中文</ureport>"));
         // 断言
-        assertEquals(VERSION, version);
         UReport2FileDO file = ureport2FileMapper.selectByName(NAME);
         assertNotNull(file);
         assertEquals("<ureport>中文</ureport>", file.getContent());
         assertEquals(TENANT_ID, file.getTenantId());
-        // 断言：按当前租户、包含存储前缀的模板名称，发布版本号
+        // 断言：按当前租户、包含存储前缀的模板名称，发布随机版本号，并返回该版本号
         verify(ureport2FileVersionRedisDAO).refresh(eq(TENANT_ID), eq(FILE));
+        assertTrue(version.matches("[0-9a-f]{32}"), version);
+        assertEquals(version, stringRedisTemplate.opsForValue().get(versionKey(TENANT_ID)));
+        assertNull(stringRedisTemplate.opsForValue().get(versionKey(OTHER_TENANT_ID)));
     }
 
     @Test
     public void testSaveFile_update() {
         // mock 数据
-        ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
+        String oldVersion = ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
         Long id = ureport2FileMapper.selectByName(NAME).getId();
 
         // 调用
-        ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v2</ureport>"));
+        String version = ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v2</ureport>"));
         // 断言：更新原记录，不新增
         assertEquals(1L, ureport2FileMapper.selectCount());
         UReport2FileDO file = ureport2FileMapper.selectById(id);
         assertEquals("<ureport>v2</ureport>", file.getContent());
+        // 断言：发布新的版本号，替换旧版本号
+        assertNotEquals(oldVersion, version);
+        assertEquals(version, ureport2FileVersionRedisDAO.get(TENANT_ID, FILE));
     }
 
     @Test
@@ -239,7 +271,7 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDeleteFileByName_success() {
         // mock 数据
-        ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
+        String savedVersion = ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
         Long oldId = ureport2FileMapper.selectByName(NAME).getId();
 
         // 调用
@@ -247,8 +279,9 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
         // 断言：逻辑删除后，查询不到
         assertNull(ureport2FileService.getFileByName(NAME));
         assertNull(ureport2FileMapper.selectById(oldId));
-        // 断言：保存、删除各发布一次版本号
+        // 断言：保存、删除各发布一次版本号，删除后的版本号不同于保存时
         verify(ureport2FileVersionRedisDAO, times(2)).refresh(eq(TENANT_ID), eq(FILE));
+        assertVersionChanged(savedVersion);
         // 断言：可以重新创建同名模板，并且是新的记录
         ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v2</ureport>"));
         UReport2FileDO file = ureport2FileService.getFileByName(NAME);
@@ -259,7 +292,7 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDeleteFile_success() {
         // mock 数据
-        ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
+        String savedVersion = ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
         Long id = ureport2FileMapper.selectByName(NAME).getId();
 
         // 调用
@@ -268,6 +301,7 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
         assertNull(ureport2FileService.getFileByName(NAME));
         assertNull(ureport2FileMapper.selectById(id));
         verify(ureport2FileVersionRedisDAO, times(2)).refresh(eq(TENANT_ID), eq(FILE));
+        assertVersionChanged(savedVersion);
     }
 
     @Test
@@ -281,6 +315,7 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
         // 断言：按规范化后的名称发布版本号，与模板缓存使用的名称一致
         assertNull(ureport2FileMapper.selectById(legacyFile.getId()));
         verify(ureport2FileVersionRedisDAO).refresh(eq(TENANT_ID), eq(FILE));
+        assertNotNull(ureport2FileVersionRedisDAO.get(TENANT_ID, FILE));
     }
 
     @Test
@@ -298,12 +333,15 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
             ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>other</ureport>"));
             return ureport2FileMapper.selectByName(NAME).getId();
         });
+        String otherVersion = ureport2FileVersionRedisDAO.get(OTHER_TENANT_ID, FILE);
 
         // 调用，并断言异常：当前租户无法按编号删除其它租户的模板
         assertServiceException(() -> ureport2FileService.deleteFile(id), UREPORT2_FILE_NOT_EXISTS);
-        // 断言
+        // 断言：其它租户的模板、版本号都不变
         assertNotNull(TenantUtils.execute(OTHER_TENANT_ID, () -> ureport2FileMapper.selectById(id)));
         verify(ureport2FileVersionRedisDAO, never()).refresh(eq(TENANT_ID), anyString());
+        assertNotNull(otherVersion);
+        assertEquals(otherVersion, ureport2FileVersionRedisDAO.get(OTHER_TENANT_ID, FILE));
     }
 
     @Test
@@ -356,18 +394,20 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDeleteFile_evictReportDefinitionCacheWhenPublishFail() {
         // mock 数据：当前租户、其它租户的同名模板，都已缓存
-        ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
+        String savedVersion = ureport2FileService.saveFile(buildSaveReqVO(NAME, "<ureport>v1</ureport>"));
         Long id = ureport2FileMapper.selectByName(NAME).getId();
         cacheReportDefinition();
         ReportDefinition otherDefinition = TenantUtils.execute(OTHER_TENANT_ID, () -> cacheReportDefinition());
         // mock 方法：发布版本号失败，例如说 Redis 不可用
-        when(ureport2FileVersionRedisDAO.refresh(eq(TENANT_ID), eq(FILE))).thenThrow(new IllegalStateException("Redis 不可用"));
+        doThrow(new IllegalStateException("Redis 不可用")).when(ureport2FileVersionRedisDAO).refresh(eq(TENANT_ID), eq(FILE));
 
         // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> ureport2FileService.deleteFile(id));
         // 断言：数据库已删除，本实例也不再保留已删除模板的缓存
         assertNull(ureport2FileMapper.selectById(id));
         assertReportDefinitionEvicted(otherDefinition);
+        // 断言：版本号没有发布成功，Redis 仍是保存时的版本号
+        assertEquals(savedVersion, stringRedisTemplate.opsForValue().get(versionKey(TENANT_ID)));
     }
 
     /**
@@ -377,7 +417,7 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
      */
     private ReportDefinition cacheReportDefinition() {
         // mock 版本号：删除前后保持不变，用于验证缓存对象本身被移除，而不只是版本号失效
-        when(ureport2FileVersionRedisDAO.get(anyLong(), eq(FILE))).thenReturn(VERSION);
+        doReturn(VERSION).when(ureport2FileVersionRedisDAO).get(anyLong(), eq(FILE));
         ReportDefinition definition = new ReportDefinition();
         assertNull(reportDefinitionCache.getReportDefinition(FILE));
         reportDefinitionCache.cacheReportDefinition(FILE, definition);
@@ -394,6 +434,17 @@ public class UReport2FileServiceImplTest extends BaseDbUnitTest {
         Map<?, ?> reportDefinitions = (Map<?, ?>) ReflectionTestUtils.getField(reportDefinitionCache, "reportDefinitions");
         assertNotNull(reportDefinitions);
         assertEquals(1, reportDefinitions.size());
+    }
+
+    /**
+     * 断言当前租户的模板版本号，已替换为新的随机版本号
+     *
+     * @param oldVersion 旧的版本号
+     */
+    private void assertVersionChanged(String oldVersion) {
+        String version = ureport2FileVersionRedisDAO.get(TENANT_ID, FILE);
+        assertNotNull(version);
+        assertNotEquals(oldVersion, version);
     }
 
     private static UReport2FileSaveReqVO buildSaveReqVO(String name, String content) {

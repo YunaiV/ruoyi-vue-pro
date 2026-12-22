@@ -291,7 +291,7 @@ public class SqlDialectUtils {
     }
 
     /**
-     * 按月格式化为 yyyy-MM 字符串；原有片段为 CONCAT(EXTRACT(YEAR ...), '-', LPAD(...))
+     * 按月格式化为 yyyy-MM 字符串，避免在达梦和 H2 中使用单参数 CONCAT
      *
      * @param column 列名
      * @return SQL 片段
@@ -316,7 +316,7 @@ public class SqlDialectUtils {
             case SQLSERVER:
                 return "CONVERT(varchar(7), " + column + ", 120)";
             default:
-                return "CONCAT(EXTRACT(YEAR FROM " + column + "), '-', LPAD(CONCAT(EXTRACT(MONTH FROM " + column + ")), 2, '0'))";
+                return "DATE_FORMAT(" + column + ", '%Y-%m')";
         }
     }
 

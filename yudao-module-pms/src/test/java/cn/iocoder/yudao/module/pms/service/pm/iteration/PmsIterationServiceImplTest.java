@@ -299,8 +299,6 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
                 iterationMapper.selectById(iteration.getId()).getStatus());
     }
 
-    // ========== 随机对象 ==========
-
     private static PmsIterationSaveReqVO randomIterationSaveReqVO(Long projectId) {
         LocalDateTime startTime = LocalDateTime.now().plusDays(1);
         return randomPojo(PmsIterationSaveReqVO.class,

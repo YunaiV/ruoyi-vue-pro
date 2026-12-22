@@ -55,8 +55,6 @@ public class MesWmItemReceiptServiceImplTest extends BaseDbUnitTest {
     @MockBean
     private MesWmTransactionService wmTransactionService;
 
-    // ========== finishItemReceipt ==========
-
     @Test
     public void testFinishItemReceipt_success_withNoticeId() {
         // mock 数据：插入一条待入库状态的入库单（有关联到货通知单）
@@ -81,7 +79,7 @@ public class MesWmItemReceiptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         itemReceiptService.finishItemReceipt(receiptId);
-        // 断言 1：状态更新为已完成
+        // 断言：1：状态更新为已完成
         MesWmItemReceiptDO updated = itemReceiptMapper.selectById(receiptId);
         assertEquals(MesWmItemReceiptStatusEnum.FINISHED.getStatus(), updated.getStatus());
         // 断言 2：库存事务被创建（2 条明细）
@@ -105,7 +103,7 @@ public class MesWmItemReceiptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         itemReceiptService.finishItemReceipt(receiptId);
-        // 断言 1：状态更新为已完成
+        // 断言：1：状态更新为已完成
         MesWmItemReceiptDO updated = itemReceiptMapper.selectById(receiptId);
         assertEquals(MesWmItemReceiptStatusEnum.FINISHED.getStatus(), updated.getStatus());
         // 断言 2：库存事务仍被调用（空列表）

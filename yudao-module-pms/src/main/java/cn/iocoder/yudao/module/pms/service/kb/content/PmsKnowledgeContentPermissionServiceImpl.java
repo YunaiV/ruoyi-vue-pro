@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -412,7 +413,8 @@ public class PmsKnowledgeContentPermissionServiceImpl implements PmsKnowledgeCon
      * @param permissionId 内容权限编号
      * @return 内容权限
      */
-    private PmsKnowledgeContentPermissionDO validatePermissionExists(Long permissionId) {
+    @VisibleForTesting
+    PmsKnowledgeContentPermissionDO validatePermissionExists(Long permissionId) {
         PmsKnowledgeContentPermissionDO permission = permissionMapper.selectById(permissionId);
         if (permission == null) {
             throw exception(KNOWLEDGE_CONTENT_PERMISSION_NOT_EXISTS);

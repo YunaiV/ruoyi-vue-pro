@@ -77,7 +77,7 @@ public class PmsKnowledgeDocumentCommentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeDocumentCommentSaveReqVO reqVO = new PmsKnowledgeDocumentCommentSaveReqVO()
                 .setDocumentId(targetDocumentId).setMainId(mainId).setContent("非法回复");
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> commentService.createDocumentComment(reqVO, randomLongId()),
                 KNOWLEDGE_DOCUMENT_COMMENT_REPLY_INVALID);
     }
@@ -128,12 +128,10 @@ public class PmsKnowledgeDocumentCommentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeDocumentCommentSaveReqVO reqVO = new PmsKnowledgeDocumentCommentSaveReqVO()
                 .setDocumentId(documentId).setContent("文件评论");
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> commentService.createDocumentComment(reqVO, userId),
                 KNOWLEDGE_DOCUMENT_COMMENT_TYPE_INVALID);
     }
-
-    // ========== Mock 方法 ==========
 
     private void mockRichTextDocument(Long documentId) {
         when(documentService.getDocument(eq(documentId), anyLong())).thenReturn(new PmsKnowledgeDocumentDO()

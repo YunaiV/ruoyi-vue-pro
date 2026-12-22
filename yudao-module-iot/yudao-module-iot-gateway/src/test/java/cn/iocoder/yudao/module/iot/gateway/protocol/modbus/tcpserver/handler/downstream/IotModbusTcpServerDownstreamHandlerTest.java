@@ -167,7 +167,6 @@ public class IotModbusTcpServerDownstreamHandlerTest extends BaseMockitoUnitTest
 
         // 调用
         Map<String, IotDevicePropertySetResultDTO> results = await(downstreamHandler.handle(message));
-
         // 断言：位点位不写出（需要读-改-写，整字写会冲掉其它位）；越界值不截断；单个失败不影响普通点位写入
         assertResult(results.get("alarm"), MODBUS_BIT_WRITE_NOT_SUPPORTED);
         assertResult(results.get("pressure"), PROPERTY_SET_VALUE_INVALID);
@@ -390,8 +389,6 @@ public class IotModbusTcpServerDownstreamHandlerTest extends BaseMockitoUnitTest
         assertFalse(result.succeeded());
         assertEquals(errorCode.getCode(), result.getCode());
     }
-
-    // ========== 随机对象 ==========
 
     @SafeVarargs
     private static IotModbusPointRespDTO randomPoint(Consumer<IotModbusPointRespDTO>... consumers) {

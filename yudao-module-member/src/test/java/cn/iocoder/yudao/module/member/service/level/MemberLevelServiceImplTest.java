@@ -235,6 +235,7 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> levelService.validateExperienceOutRange(list, null, level + 1, experience - 1), LEVEL_EXPERIENCE_MIN, name, level);
+
         // 调用，并断言异常
         assertServiceException(() -> levelService.validateExperienceOutRange(list, null, level - 1, experience + 1), LEVEL_EXPERIENCE_MAX, name, level);
     }
@@ -256,6 +257,7 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> levelService.validateExperienceOutRange(list, id, level + 1, experience - 1), LEVEL_EXPERIENCE_MIN, name, level);
+
         // 调用，并断言异常
         assertServiceException(() -> levelService.validateExperienceOutRange(list, id, level - 1, experience + 1), LEVEL_EXPERIENCE_MAX, name, level);
     }
@@ -275,8 +277,6 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
         // 断言：等级没有被删除
         assertNotNull(memberlevelMapper.selectById(id));
     }
-
-    // ========== addExperience ==========
 
     @Test
     public void testAddExperience_levelUp() {
@@ -345,8 +345,6 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
         // 断言：经验为 0 时不做任何处理
         verifyNoInteractions(memberUserService, memberExperienceRecordService, memberLevelRecordService);
     }
-
-    // ========== updateUserLevel ==========
 
     @Test
     public void testUpdateUserLevel_success() {
@@ -437,8 +435,6 @@ public class MemberLevelServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(memberLevelRecordService, memberExperienceRecordService);
         verify(memberUserService, never()).updateUserLevel(any(), any(), any());
     }
-
-    // ========== 随机对象 ==========
 
     private MemberLevelDO insertLevel(Integer level, Integer experience, Integer status) {
         MemberLevelDO levelDO = randomLevelDO(o -> o.setLevel(level).setExperience(experience).setStatus(status));

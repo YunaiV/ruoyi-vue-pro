@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.fms.service.config.FmsAccountSetService;
 import cn.iocoder.yudao.module.fms.service.config.FmsInitialBalanceService;
 import cn.iocoder.yudao.module.fms.service.config.FmsSubjectService;
 import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
+import com.google.common.annotations.VisibleForTesting;
 import cn.iocoder.yudao.module.fms.service.config.FmsVoucherTemplateService;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -206,7 +207,8 @@ public class FmsAuxiliaryTypeServiceImpl implements FmsAuxiliaryTypeService {
     /**
      * 校验辅助核算类别存在且属于指定账套
      */
-    private FmsAuxiliaryTypeDO validateAuxiliaryTypeExists(Long accountSetId, Long id) {
+    @VisibleForTesting
+    FmsAuxiliaryTypeDO validateAuxiliaryTypeExists(Long accountSetId, Long id) {
         FmsAuxiliaryTypeDO auxiliaryType = auxiliaryTypeMapper.selectById(id);
         if (auxiliaryType == null || ObjUtil.notEqual(auxiliaryType.getAccountSetId(), accountSetId)) {
             throw exception(AUXILIARY_TYPE_NOT_EXISTS);
@@ -217,7 +219,8 @@ public class FmsAuxiliaryTypeServiceImpl implements FmsAuxiliaryTypeService {
     /**
      * 校验同一账套下类别名称唯一，id 为空表示新增
      */
-    private void validateAuxiliaryTypeNameUnique(Long id, Long accountSetId, String name) {
+    @VisibleForTesting
+    void validateAuxiliaryTypeNameUnique(Long id, Long accountSetId, String name) {
         FmsAuxiliaryTypeDO auxiliaryType = auxiliaryTypeMapper.selectByAccountSetIdAndName(accountSetId, name);
         if (auxiliaryType != null && ObjUtil.notEqual(auxiliaryType.getId(), id)) {
             throw exception(AUXILIARY_TYPE_NAME_DUPLICATE);
@@ -227,7 +230,8 @@ public class FmsAuxiliaryTypeServiceImpl implements FmsAuxiliaryTypeService {
     /**
      * 校验是自定义类别，系统预置类别不允许编辑和删除
      */
-    private void validateCustomAuxiliaryType(FmsAuxiliaryTypeDO auxiliaryType) {
+    @VisibleForTesting
+    void validateCustomAuxiliaryType(FmsAuxiliaryTypeDO auxiliaryType) {
         if (Boolean.TRUE.equals(auxiliaryType.getSystemPreset())) {
             throw exception(AUXILIARY_TYPE_SYSTEM_NOT_EDITABLE);
         }

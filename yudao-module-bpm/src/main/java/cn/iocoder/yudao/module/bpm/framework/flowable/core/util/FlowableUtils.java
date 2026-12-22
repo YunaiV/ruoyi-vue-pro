@@ -9,7 +9,6 @@ import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.form.BpmFormFieldVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmModelFormTypeEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.core.enums.BpmnVariableConstants;
@@ -284,8 +283,8 @@ public class FlowableUtils {
             return null;
         }
 
-        // 解析表单配置
-        Map<String, BpmFormFieldVO> formFieldsMap = new LinkedHashMap<>();
+        // 解析表单配置：key 为字段标识，value 为字段标题
+        Map<String, String> formFieldsMap = new LinkedHashMap<>();
         processDefinitionInfo.getFormFields().forEach(formFieldStr -> {
             JsonNode formFieldNode = JsonUtils.parseObject(formFieldStr, JsonNode.class);
             parseFormField(formFieldNode, formFieldsMap);
@@ -295,9 +294,8 @@ public class FlowableUtils {
         if (ObjectUtil.isNotNull(processDefinitionInfo.getSummarySetting())
                 && Boolean.TRUE.equals(processDefinitionInfo.getSummarySetting().getEnable())) {
             return convertList(processDefinitionInfo.getSummarySetting().getSummary(), item -> {
-                BpmFormFieldVO formField = formFieldsMap.get(item);
-                if (formField != null) {
-                    return new KeyValue<String, String>(formField.getTitle(),
+                if (formFieldsMap.containsKey(item)) {
+                    return new KeyValue<String, String>(formFieldsMap.get(item),
                             processVariables.getOrDefault(item, "").toString());
                 }
                 return null;
@@ -307,15 +305,15 @@ public class FlowableUtils {
         // 情况二：默认摘要展示前三个表单字段
         return formFieldsMap.entrySet().stream()
                 .limit(3)
-                .map(entry -> new KeyValue<>(entry.getValue().getTitle(),
-                        MapUtil.getStr(processVariables, entry.getValue().getField(), "")))
+                .map(entry -> new KeyValue<>(entry.getValue(),
+                        MapUtil.getStr(processVariables, entry.getKey(), "")))
                 .collect(Collectors.toList());
     }
 
     /**
      * 递归解析表单字段
      */
-    private static void parseFormField(JsonNode formFieldNode, Map<String, BpmFormFieldVO> formFieldsMap) {
+    private static void parseFormField(JsonNode formFieldNode, Map<String, String> formFieldsMap) {
         if (formFieldNode == null || !formFieldNode.isObject()) {
             return;
         }
@@ -337,12 +335,9 @@ public class FlowableUtils {
         }
 
         // 真实字段才加入 map
-        BpmFormFieldVO formField = new BpmFormFieldVO()
-                .setType(JsonUtils.getText(formFieldNode, "type"))
-                .setField(JsonUtils.getText(formFieldNode, "field"))
-                .setTitle(JsonUtils.getText(formFieldNode, "title"));
-        if (StrUtil.isNotBlank(formField.getField())) {
-            formFieldsMap.put(formField.getField(), formField);
+        String field = JsonUtils.getText(formFieldNode, "field");
+        if (StrUtil.isNotBlank(field)) {
+            formFieldsMap.put(field, JsonUtils.getText(formFieldNode, "title"));
         }
     }
 
@@ -487,9 +482,7 @@ public class FlowableUtils {
 
     private static Object getExpressionValue(VariableContainer variableContainer, String expressionString,
                                              ProcessEngineConfigurationImpl processEngineConfiguration) {
-        assert processEngineConfiguration != null;
         ExpressionManager expressionManager = processEngineConfiguration.getExpressionManager();
-        assert expressionManager != null;
         Expression expression = expressionManager.createExpression(expressionString);
         return expression.getValue(variableContainer);
     }
@@ -501,7 +494,6 @@ public class FlowableUtils {
         }
         // 如果 ProcessEngineConfigurationImpl 获取不到，则需要通过 ManagementService 来获取
         ManagementService managementService = SpringUtil.getBean(ManagementService.class);
-        assert managementService != null;
         return managementService.executeCommand(context ->
                 getExpressionValue(variableContainer, expressionString, CommandContextUtil.getProcessEngineConfiguration()));
     }

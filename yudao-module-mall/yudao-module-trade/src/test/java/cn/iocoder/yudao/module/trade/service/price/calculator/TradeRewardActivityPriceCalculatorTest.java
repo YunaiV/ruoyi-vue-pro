@@ -77,7 +77,6 @@ public class TradeRewardActivityPriceCalculatorTest extends BaseMockitoUnitTest 
 
         // 调用：SKU1+SKU2 总 payPrice=200+150=350, 命中 limit=200 规则
         tradeRewardActivityPriceCalculator.calculate(param, result);
-
         // 断言：Price 部分（SKU3 仍按原价计入）
         TradePriceCalculateRespBO.Price price = result.getPrice();
         assertEquals(price.getTotalPrice(), 470);
@@ -149,7 +148,6 @@ public class TradeRewardActivityPriceCalculatorTest extends BaseMockitoUnitTest 
 
         // 调用
         tradeRewardActivityPriceCalculator.calculate(param, result);
-
         // 断言：未优惠
         TradePriceCalculateRespBO.Price price = result.getPrice();
         assertEquals(price.getTotalPrice(), 200);
@@ -186,7 +184,6 @@ public class TradeRewardActivityPriceCalculatorTest extends BaseMockitoUnitTest 
 
         // 调用：非普通订单直接跳过，不会调用 API
         tradeRewardActivityPriceCalculator.calculate(param, result);
-
         // 断言：未产生促销
         assertEquals(result.getPromotions().size(), 0);
     }

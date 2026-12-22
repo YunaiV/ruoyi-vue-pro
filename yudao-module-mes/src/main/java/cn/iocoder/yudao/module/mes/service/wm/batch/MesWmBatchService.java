@@ -1,9 +1,9 @@
 package cn.iocoder.yudao.module.mes.service.wm.batch;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo.MesWmBatchGenerateReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo.MesWmBatchPageReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.batch.MesWmBatchDO;
+import cn.iocoder.yudao.module.mes.service.wm.batch.bo.MesWmBatchGenerateReqBO;
 
 import java.util.List;
 
@@ -43,10 +43,10 @@ public interface MesWmBatchService {
      * <p>
      * 根据物料批次配置，查询或生成批次记录
      *
-     * @param reqVO 批次参数（包含 itemId 及其他可选属性）
+     * @param reqBO 批次参数（包含 itemId 及其他可选属性）
      * @return 批次记录（如果物料未启用批次管理则返回 null）
      */
-    MesWmBatchDO getOrGenerateBatchCode(MesWmBatchGenerateReqVO reqVO);
+    MesWmBatchDO getOrGenerateBatchCode(MesWmBatchGenerateReqBO reqBO);
 
     /**
      * 批次向前追溯（递归查询）

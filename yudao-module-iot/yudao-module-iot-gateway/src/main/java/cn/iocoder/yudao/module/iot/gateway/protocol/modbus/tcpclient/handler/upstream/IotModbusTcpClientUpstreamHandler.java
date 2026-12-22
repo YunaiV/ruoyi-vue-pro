@@ -43,7 +43,7 @@ public class IotModbusTcpClientUpstreamHandler {
         try {
             // 1.1 转换原始值为物模型属性值（点位翻译）
             Object convertedValue = IotModbusCommonUtils.convertToPropertyValue(rawValue, point);
-            log.debug("[handleReadResult][设备={}, 属性={}, 原始值={}, 转换值={}]",
+            log.debug("[handleReadResult][设备({}), 属性({}), 原始值({}), 转换值({})]",
                     config.getDeviceId(), point.getIdentifier(), rawValue, convertedValue);
             // 1.2 构造属性上报消息
             Map<String, Object> params = MapUtil.of(point.getIdentifier(), convertedValue);
@@ -53,7 +53,7 @@ public class IotModbusTcpClientUpstreamHandler {
             messageService.sendDeviceMessage(message, config.getProductKey(),
                     config.getDeviceName(), serverId, IotProtocolTypeEnum.MODBUS_TCP_CLIENT);
         } catch (Exception e) {
-            log.error("[handleReadResult][处理读取结果失败, deviceId={}, identifier={}]",
+            log.error("[handleReadResult][处理读取结果失败, deviceId({}), identifier({})]",
                     config.getDeviceId(), point.getIdentifier(), e);
         }
     }

@@ -101,10 +101,10 @@ public class DefaultController {
                 "[OA 协同办公 yudao-module-oa - 已禁用][参考 https://doc.iocoder.cn/oa/build/ 开启]");
     }
 
-    @RequestMapping(value = { "/admin-api/ai1/**"})
+    @RequestMapping(value = { "/admin-api/ai/**"})
     public CommonResult<Boolean> ai404() {
         return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                "[AI Agent 平台（SpringAI） yudao-module-ai1-springai - 已禁用][参考 https://doc.iocoder.cn/ai/build/ 开启]");
+                "[AI Agent 平台（SpringAI） yudao-module-ai-springai - 已禁用][参考 https://doc.iocoder.cn/ai/build/ 开启]");
     }
 
     @RequestMapping(value = { "/admin-api/iot/**"})
@@ -126,11 +126,11 @@ public class DefaultController {
     @PermitAll
     public CommonResult<Boolean> test(HttpServletRequest request) {
         // 打印查询参数
-        log.info("Query: {}", ServletUtils.getParamMap(request));
+        log.info("[test][query({})]", ServletUtils.getParamMap(request));
         // 打印请求头
-        log.info("Header: {}", ServletUtils.getHeaderMap(request));
+        log.info("[test][header({})]", ServletUtils.getHeaderMap(request));
         // 打印请求体
-        log.info("Body: {}", ServletUtils.getBody(request));
+        log.info("[test][body({})]", ServletUtils.getBody(request));
         return CommonResult.success(true);
     }
 

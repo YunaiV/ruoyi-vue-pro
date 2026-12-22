@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.oa.service.officialdoc;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.template.*;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.template.OaOfficialDocTemplatePageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.officialdoc.vo.template.OaOfficialDocTemplateSaveReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.officialdoc.OaOfficialDocTemplateDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.officialdoc.OaOfficialDocTemplateMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -98,7 +100,8 @@ public class OaOfficialDocTemplateServiceImpl implements OaOfficialDocTemplateSe
      * @param id 套红模板编号
      * @return 套红模板
      */
-    private OaOfficialDocTemplateDO validateOfficialDocTemplateExists(Long id) {
+    @VisibleForTesting
+    OaOfficialDocTemplateDO validateOfficialDocTemplateExists(Long id) {
         OaOfficialDocTemplateDO template = officialDocTemplateMapper.selectById(id);
         if (template == null) {
             throw exception(OFFICIAL_DOC_TEMPLATE_NOT_EXISTS);

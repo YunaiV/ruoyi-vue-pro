@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemWorkLogService
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -341,7 +342,8 @@ public class PmsProjectServiceImpl implements PmsProjectService {
      * @param projectId 项目编号
      * @param userId 后台用户编号
      */
-    private void validateProjectManagerPermission(Long projectId, Long userId) {
+    @VisibleForTesting
+    void validateProjectManagerPermission(Long projectId, Long userId) {
         if (!projectMemberService.hasProjectManagerPermission(projectId, userId)) {
             throw exception(PROJECT_ADMIN_REQUIRED);
         }
@@ -353,7 +355,8 @@ public class PmsProjectServiceImpl implements PmsProjectService {
      * @param projectId 项目编号
      * @param userId 后台用户编号
      */
-    private void validateProjectOwnerPermission(Long projectId, Long userId) {
+    @VisibleForTesting
+    void validateProjectOwnerPermission(Long projectId, Long userId) {
         if (!projectMemberService.hasProjectOwnerPermission(projectId, userId)) {
             throw exception(PROJECT_OWNER_REQUIRED);
         }
@@ -364,7 +367,8 @@ public class PmsProjectServiceImpl implements PmsProjectService {
      *
      * @param project 项目
      */
-    private void validateActiveProject(PmsProjectDO project) {
+    @VisibleForTesting
+    void validateActiveProject(PmsProjectDO project) {
         if (ObjUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), project.getStatus())) {
             throw exception(PROJECT_STATUS_INVALID);
         }
@@ -376,7 +380,8 @@ public class PmsProjectServiceImpl implements PmsProjectService {
      * @param id 项目编号
      * @return 项目
      */
-    private PmsProjectDO validateProjectExists(Long id) {
+    @VisibleForTesting
+    PmsProjectDO validateProjectExists(Long id) {
         PmsProjectDO project = projectMapper.selectById(id);
         if (project == null) {
             throw exception(PROJECT_NOT_EXISTS);

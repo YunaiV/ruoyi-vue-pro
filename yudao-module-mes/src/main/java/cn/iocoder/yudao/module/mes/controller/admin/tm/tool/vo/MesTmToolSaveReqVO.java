@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.mes.controller.admin.tm.tool.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.tm.MesTmMaintenTypeEnum;
+import cn.iocoder.yudao.module.mes.enums.tm.MesTmToolStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -46,6 +49,7 @@ public class MesTmToolSaveReqVO {
     private Integer availableQuantity;
 
     @Schema(description = "保养维护类型，参见 MesTmMaintenTypeEnum 枚举", example = "1")
+    @InEnum(MesTmMaintenTypeEnum.class)
     private Integer maintenType;
 
     @Schema(description = "下次保养周期（次数）", example = "100")
@@ -56,6 +60,7 @@ public class MesTmToolSaveReqVO {
 
     @Schema(description = "状态，参见 MesTmToolStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
+    @InEnum(MesTmToolStatusEnum.class)
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

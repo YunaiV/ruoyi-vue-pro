@@ -61,7 +61,6 @@ public class BpmTaskEventListenerTest extends BaseMockitoUnitTest {
 
         // 调用
         taskEventListener.timerFired(event);
-
         // 断言：使用解析出的 activityId 查找边界事件，并触发用户任务超时处理
         verify(taskUpdateService).processTaskTimeout("process-instance-1", "task",
                 BpmUserTaskTimeoutHandlerTypeEnum.REMINDER.getType());

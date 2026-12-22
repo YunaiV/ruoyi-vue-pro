@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.member.service.config;
 
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.config.vo.MemberConfigSaveReqVO;
-import cn.iocoder.yudao.module.member.convert.config.MemberConfigConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.config.MemberConfigDO;
 import cn.iocoder.yudao.module.member.dal.mysql.config.MemberConfigMapper;
 import org.springframework.stereotype.Service;
@@ -28,11 +28,11 @@ public class MemberConfigServiceImpl implements MemberConfigService {
         // 存在，则进行更新
         MemberConfigDO dbConfig = getConfig();
         if (dbConfig != null) {
-            memberConfigMapper.updateById(MemberConfigConvert.INSTANCE.convert(saveReqVO).setId(dbConfig.getId()));
+            memberConfigMapper.updateById(BeanUtils.toBean(saveReqVO, MemberConfigDO.class).setId(dbConfig.getId()));
             return;
         }
         // 不存在，则进行插入
-        memberConfigMapper.insert(MemberConfigConvert.INSTANCE.convert(saveReqVO));
+        memberConfigMapper.insert(BeanUtils.toBean(saveReqVO, MemberConfigDO.class));
     }
 
     @Override

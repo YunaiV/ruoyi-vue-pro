@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.fms.dal.mysql.config.FmsVoucherWordMapper;
 import cn.iocoder.yudao.module.fms.enums.config.FmsVoucherWordPresetEnum;
 import cn.iocoder.yudao.module.fms.service.closing.FmsClosingSchemeService;
 import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
@@ -189,7 +190,8 @@ public class FmsVoucherWordServiceImpl implements FmsVoucherWordService {
     /**
      * 校验同一账套下凭证字名称唯一，id 为空表示新增
      */
-    private void validateVoucherWordNameUnique(Long id, Long accountSetId, String name) {
+    @VisibleForTesting
+    void validateVoucherWordNameUnique(Long id, Long accountSetId, String name) {
         FmsVoucherWordDO voucherWord = voucherWordMapper.selectByAccountSetIdAndName(accountSetId, name);
         if (voucherWord != null && ObjUtil.notEqual(voucherWord.getId(), id)) {
             throw exception(VOUCHER_WORD_NAME_DUPLICATE);

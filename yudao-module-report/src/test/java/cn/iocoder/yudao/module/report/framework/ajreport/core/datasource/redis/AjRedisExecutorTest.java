@@ -56,8 +56,6 @@ public class AjRedisExecutorTest {
         return page;
     }
 
-    // ========== 查询配置 ==========
-
     @Test
     public void testParseQuery_valid() {
         // 五种类型；hash 可带 field，zset 可带 reverse
@@ -89,6 +87,7 @@ public class AjRedisExecutorTest {
         assertServiceExceptionCode(() -> AjRedisExecutor.parseQuery("{\"dataType\":\"eval\",\"key\":\"k\"}"), AJ_DATA_SET_QUERY_INVALID);
         assertServiceExceptionCode(() -> AjRedisExecutor.parseQuery("{\"dataType\":\"string\"}"), AJ_DATA_SET_QUERY_INVALID);
         assertServiceExceptionCode(() -> AjRedisExecutor.parseQuery("{\"dataType\":\"string\",\"key\":1}"), AJ_DATA_SET_QUERY_INVALID);
+
         // 调用，并断言异常：field 只用于 hash、reverse 只用于 zset 且是布尔
         assertServiceExceptionCode(() -> AjRedisExecutor.parseQuery("{\"dataType\":\"list\",\"key\":\"k\",\"field\":\"f\"}"),
                 AJ_DATA_SET_QUERY_INVALID);
@@ -107,8 +106,6 @@ public class AjRedisExecutorTest {
         assertServiceExceptionCode(() -> AjRedisExecutor.bindParams("k:${v}", params("v", Collections.singletonList(1))),
                 AJ_DATA_SET_QUERY_INVALID);
     }
-
-    // ========== 行格式 ==========
 
     @Test
     public void testBuildRow() {
@@ -147,8 +144,6 @@ public class AjRedisExecutorTest {
         assertTrue(row.containsKey("remark") && row.get("remark") == null);
     }
 
-    // ========== 连接配置 ==========
-
     @Test
     public void testBuildRedisClientConfig() {
         // 调用：有用户名时按 ACL 认证
@@ -178,8 +173,6 @@ public class AjRedisExecutorTest {
         assertEquals(5_000, passwordOnly.getCommandTimeout());
         assertNull(AjRedisExecutor.buildRedisClientConfig(new AjRedisConnectionConfig("h", 6379, 0, null, null, false), 0).getPassword());
     }
-
-    // ========== 真实 Redis ==========
 
     /**
      * 真实 Redis：五种类型的读取、分页、空值、类型不符、行数上限、错误口令。

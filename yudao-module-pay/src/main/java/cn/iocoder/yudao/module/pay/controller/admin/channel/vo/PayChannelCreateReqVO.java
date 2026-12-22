@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.pay.controller.admin.channel.vo;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.pay.enums.PayChannelEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -30,9 +31,11 @@ public class PayChannelCreateReqVO {
 
     @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "alipay_pc")
     @NotNull(message = "渠道编码不能为空")
+    @InEnum(PayChannelEnum.class)
     private String code;
 
-    @Schema(description = "渠道配置的 json 字符串")
+    @Schema(description = "渠道配置的 json 字符串", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"serverUrl\":\"https://openapi-sandbox.dl.alipaydev.com/gateway.do\",\"appId\":\"2021000000000000\",\"signType\":\"RSA2\",\"mode\":1,\"privateKey\":\"EXAMPLE_PRIVATE_KEY\",\"alipayPublicKey\":\"EXAMPLE_ALIPAY_PUBLIC_KEY\"}")
     @NotBlank(message = "渠道配置不能为空")
     private String config;
 

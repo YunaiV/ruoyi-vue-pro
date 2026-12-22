@@ -47,7 +47,7 @@ public class HrmPerformanceAssessmentActionRecordServiceImpl
         if (CollUtil.isEmpty(assessmentIds)) {
             return;
         }
-        assessmentActionRecordMapper.deleteByAssessmentIds(assessmentIds);
+        assessmentActionRecordMapper.deleteListByAssessmentIds(assessmentIds);
     }
 
 }

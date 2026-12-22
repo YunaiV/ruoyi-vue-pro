@@ -169,7 +169,7 @@ public final class IotSceneRuleMatcherHelper {
      * @param trigger     触发器配置
      */
     public static void logTriggerMatchSuccess(IotDeviceMessage message, IotSceneRuleDO.Trigger trigger) {
-        log.debug("[isMatched][message({}) trigger({}) 匹配触发器成功]",
+        log.debug("[logTriggerMatchSuccess][message({}) trigger({}) 匹配触发器成功]",
                 message != null ? message.getRequestId() : null,
                 trigger != null ? trigger.getType() : null);
     }
@@ -182,7 +182,7 @@ public final class IotSceneRuleMatcherHelper {
      * @param reason      失败原因
      */
     public static void logTriggerMatchFailure(IotDeviceMessage message, IotSceneRuleDO.Trigger trigger, String reason) {
-        log.debug("[isMatched][message({}) trigger({}) reason({}) 匹配触发器失败]",
+        log.debug("[logTriggerMatchFailure][message({}) trigger({}) reason({}) 匹配触发器失败]",
                 message != null ? message.getRequestId() : null,
                 trigger != null ? trigger.getType() : null,
                 reason);
@@ -219,7 +219,7 @@ public final class IotSceneRuleMatcherHelper {
      * @param condition   触发条件
      */
     public static void logConditionMatchSuccess(IotDeviceMessage message, IotSceneRuleDO.TriggerCondition condition) {
-        log.debug("[isMatched][message({}) condition({}) 匹配条件成功]",
+        log.debug("[logConditionMatchSuccess][message({}) condition({}) 匹配条件成功]",
                 message != null ? message.getRequestId() : null,
                 condition != null ? condition.getType() : null);
     }
@@ -232,7 +232,7 @@ public final class IotSceneRuleMatcherHelper {
      * @param reason      失败原因
      */
     public static void logConditionMatchFailure(IotDeviceMessage message, IotSceneRuleDO.TriggerCondition condition, String reason) {
-        log.debug("[isMatched][message({}) condition({}) reason({}) 匹配条件失败]",
+        log.debug("[logConditionMatchFailure][message({}) condition({}) reason({}) 匹配条件失败]",
                 message != null ? message.getRequestId() : null,
                 condition != null ? condition.getType() : null,
                 reason);

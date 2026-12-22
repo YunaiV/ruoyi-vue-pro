@@ -13,7 +13,7 @@
         5. 其它 FIELD：STRING，n:/v: 编码，均为非 NULL
     -->
 
-    <select id="selectColumnList" resultType="java.util.Map">
+    <select id="selectColumnList" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         DESC device_message
     </select>
 
@@ -120,7 +120,7 @@
     </select>
 
     <!-- 按 epoch 整点分桶；upstream 为 -1 的消息不计入上行、下行 -->
-    <select id="selectCountGroupByHour" resultType="java.util.Map">
+    <select id="selectCountGroupByHour" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         SELECT
             date_bin(1h, time) AS time,
             count_if(upstream = 1) AS upstream_count,

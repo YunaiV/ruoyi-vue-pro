@@ -139,7 +139,7 @@ public abstract class AbstractWebSocketMessageSender implements WebSocketMessage
                     () -> sessionManager.getSessionList(message.getUserType())), tenantId);
         }
         if (CollUtil.isEmpty(sessions) && log.isDebugEnabled()) {
-            log.debug("[send][sessionId({}) userType({}) userId({}) messageType({}) messageContent({}) 未匹配到会话]",
+            log.debug("[getSessionList][sessionId({}) userType({}) userId({}) messageType({}) messageContent({}) 未匹配到会话]",
                     message.getSessionId(), message.getUserType(), message.getUserId(),
                     message.getMessageType(), message.getMessageContent());
         }

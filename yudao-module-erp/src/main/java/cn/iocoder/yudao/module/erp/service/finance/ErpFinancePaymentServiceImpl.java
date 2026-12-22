@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseInService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseReturnService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpSupplierService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -164,7 +165,8 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
      *
      * 应付金额、业务单号取自关联单据，采购退货的应付金额记为负数
      */
-    private List<ErpFinancePaymentItemDO> validateFinancePaymentItems(
+    @VisibleForTesting
+    List<ErpFinancePaymentItemDO> validateFinancePaymentItems(
             Long supplierId,
             List<ErpFinancePaymentSaveReqVO.Item> list) {
         return convertList(list, o -> BeanUtils.toBean(o, ErpFinancePaymentItemDO.class, item -> {
@@ -257,7 +259,8 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
      * @param id 编号
      * @return 付款单
      */
-    private ErpFinancePaymentDO validateFinancePaymentExists(Long id) {
+    @VisibleForTesting
+    ErpFinancePaymentDO validateFinancePaymentExists(Long id) {
         ErpFinancePaymentDO payment = financePaymentMapper.selectById(id);
         if (payment == null) {
             throw exception(FINANCE_PAYMENT_NOT_EXISTS);

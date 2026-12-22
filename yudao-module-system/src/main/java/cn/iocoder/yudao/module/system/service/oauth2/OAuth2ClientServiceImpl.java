@@ -86,7 +86,8 @@ public class OAuth2ClientServiceImpl implements OAuth2ClientService {
      *
      * @param id 编号
      */
-    private void validateOAuth2ClientExists(Long id) {
+    @VisibleForTesting
+    void validateOAuth2ClientExists(Long id) {
         if (oauth2ClientMapper.selectById(id) == null) {
             throw exception(OAUTH2_CLIENT_NOT_EXISTS);
         }

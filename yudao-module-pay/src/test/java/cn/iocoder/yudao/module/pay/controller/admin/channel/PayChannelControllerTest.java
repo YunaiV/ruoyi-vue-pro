@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PayChannelControllerTest {
 
     @Test
-    void shouldSanitizeConfigWhenCreateChannel() throws NoSuchMethodException {
+    void testCreateChannel_sanitizeConfig() throws NoSuchMethodException {
         // 准备参数：微信支付配置使用真实的客户端配置类序列化成 JSON 字符串
         WxPayClientConfig config = new WxPayClientConfig();
         config.setMchId("fake-mch-id");
@@ -30,7 +30,6 @@ class PayChannelControllerTest {
 
         // 调用
         String result = sanitize("createChannel", PayChannelCreateReqVO.class, JsonUtils.toJsonString(reqVO));
-
         // 断言：config 字符串整体移除，其它字段保留
         assertFalse(result.contains("FAKE_MCH_KEY"));
         assertFalse(result.contains("FAKE_KEY_CONTENT"));
@@ -41,7 +40,7 @@ class PayChannelControllerTest {
     }
 
     @Test
-    void shouldSanitizeConfigWhenUpdateChannel() throws NoSuchMethodException {
+    void testUpdateChannel_sanitizeConfig() throws NoSuchMethodException {
         // 准备参数：支付宝配置使用真实的客户端配置类序列化成 JSON 字符串
         AlipayPayClientConfig config = new AlipayPayClientConfig();
         config.setAppId("fake-app-id");
@@ -54,7 +53,6 @@ class PayChannelControllerTest {
 
         // 调用
         String result = sanitize("updateChannel", PayChannelUpdateReqVO.class, JsonUtils.toJsonString(reqVO));
-
         // 断言
         assertFalse(result.contains("FAKE_PRIVATE_KEY"));
         assertFalse(result.contains("FAKE_ENCRYPT_KEY"));

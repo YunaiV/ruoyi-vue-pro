@@ -85,7 +85,7 @@ public class IotModbusFrameDecoder {
      */
     private IotModbusFrame decodeTcpResponse(byte[] data) {
         if (data.length < 8) {
-            log.warn("[decodeTcpResponse][数据长度不足: {}]", data.length);
+            log.warn("[decodeTcpResponse][数据长度({}) 不足]", data.length);
             return null;
         }
         ByteBuffer buf = ByteBuffer.wrap(data).order(ByteOrder.BIG_ENDIAN);
@@ -107,7 +107,7 @@ public class IotModbusFrameDecoder {
      */
     private IotModbusFrame decodeRtuResponse(byte[] data) {
         if (data.length < 4) {
-            log.warn("[decodeRtuResponse][数据长度不足: {}]", data.length);
+            log.warn("[decodeRtuResponse][数据长度({}) 不足]", data.length);
             return null;
         }
         // 校验 CRC

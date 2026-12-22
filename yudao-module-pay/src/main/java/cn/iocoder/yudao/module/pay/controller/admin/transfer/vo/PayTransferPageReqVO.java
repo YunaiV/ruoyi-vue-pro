@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.pay.controller.admin.transfer.vo;
 
-import lombok.*;
+import lombok.Data;
 import io.swagger.v3.oas.annotations.media.Schema;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -12,7 +12,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class PayTransferPageReqVO extends PageParam {
 
-    @Schema(description = "转账单号")
+    @Schema(description = "转账单号", example = "2014888")
     private String no;
 
     @Schema(description = "应用编号", example = "12831")
@@ -24,7 +24,7 @@ public class PayTransferPageReqVO extends PageParam {
     @Schema(description = "商户转账单编号", example = "17481")
     private String merchantOrderId;
 
-    @Schema(description = "转账状态，参见 PayTransferStatusEnum 枚举", example = "2")
+    @Schema(description = "转账状态，参见 PayTransferStatusEnum 枚举", example = "10")
     private Integer status;
 
     @Schema(description = "收款人姓名", example = "王五")
@@ -33,7 +33,7 @@ public class PayTransferPageReqVO extends PageParam {
     @Schema(description = "收款人账号", example = "26589")
     private String userAccount;
 
-    @Schema(description = "渠道转账单号")
+    @Schema(description = "渠道转账单号", example = "2048")
     private String channelTransferNo;
 
     @Schema(description = "创建时间")

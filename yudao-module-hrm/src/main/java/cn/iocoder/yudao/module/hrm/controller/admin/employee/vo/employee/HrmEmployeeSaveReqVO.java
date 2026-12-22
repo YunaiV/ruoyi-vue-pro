@@ -58,7 +58,7 @@ public class HrmEmployeeSaveReqVO {
     @Size(max = 64, message = "民族不能超过 64 个字符")
     private String nation;
 
-    @Schema(description = "证件类型", example = "1")
+    @Schema(description = "证件类型，参见 HrmEmployeeIdTypeEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeIdTypeEnum.class, message = "证件类型必须是 {value}")
     private Integer idType;
 
@@ -89,7 +89,7 @@ public class HrmEmployeeSaveReqVO {
     @Size(max = 255, message = "户籍地址不能超过 255 个字符")
     private String address;
 
-    @Schema(description = "最高学历", example = "8")
+    @Schema(description = "最高学历，参见 HrmEmployeeEducationEnum 枚举", example = "8")
     @InEnum(value = HrmEmployeeEducationEnum.class, message = "最高学历必须是 {value}")
     private Integer highestEducation;
 
@@ -99,16 +99,16 @@ public class HrmEmployeeSaveReqVO {
     @Schema(description = "直属上级员工编号", example = "1")
     private Long leaderEmployeeId;
 
-    @Schema(description = "入职状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "入职状态，参见 HrmEmployeeEntryStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "入职状态不能为空")
     @InEnum(value = HrmEmployeeEntryStatusEnum.class, message = "入职状态必须是 {value}")
     private Integer entryStatus;
 
-    @Schema(description = "员工状态", example = "1")
+    @Schema(description = "员工状态，参见 HrmEmployeeStatusEnum 枚举", example = "1")
     @InEnum(value = HrmEmployeeStatusEnum.class, message = "员工状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "聘用形式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "聘用形式，参见 HrmEmployeeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "聘用形式不能为空")
     @InEnum(value = HrmEmployeeTypeEnum.class, message = "聘用形式必须是 {value}")
     private Integer type;

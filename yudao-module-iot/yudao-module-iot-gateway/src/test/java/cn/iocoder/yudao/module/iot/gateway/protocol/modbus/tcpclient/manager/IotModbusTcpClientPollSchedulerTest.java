@@ -199,8 +199,9 @@ public class IotModbusTcpClientPollSchedulerTest extends BaseMockitoUnitTest {
         when(connection.executeBlocking(any())).thenThrow(new IllegalStateException("Context 已关闭"))
                 .thenAnswer(invocation -> Promise.promise().future());
 
-        // 调用 + 断言：同步异常照常抛出
+        // 调用，并断言异常：同步异常照常抛出
         assertThrows(IllegalStateException.class, () -> pollScheduler.submitPollRequest(DEVICE_ID, taskKey));
+
         // 调用：再次触发
         pollScheduler.submitPollRequest(DEVICE_ID, taskKey);
         // 断言：在途标记已释放，第 2 次照常发出读取
@@ -262,7 +263,6 @@ public class IotModbusTcpClientPollSchedulerTest extends BaseMockitoUnitTest {
 
         // 调用
         List<ReadSegment> segments = IotModbusTcpClientPollScheduler.buildReadSegments(config);
-
         // 断言
         assertEquals(2, segments.size());
         assertEquals(0, segments.get(0).getStartAddress());
@@ -282,7 +282,6 @@ public class IotModbusTcpClientPollSchedulerTest extends BaseMockitoUnitTest {
 
         // 调用
         List<ReadSegment> segments = IotModbusTcpClientPollScheduler.buildReadSegments(config);
-
         // 断言
         assertEquals(1, segments.size());
         assertEquals(0, segments.get(0).getStartAddress());
@@ -300,7 +299,6 @@ public class IotModbusTcpClientPollSchedulerTest extends BaseMockitoUnitTest {
 
         // 调用
         List<ReadSegment> segments = IotModbusTcpClientPollScheduler.buildReadSegments(config);
-
         // 断言
         assertEquals(3, segments.size());
         assertEquals(FC_READ_HOLDING_REGISTERS, segments.get(0).getFunctionCode());
@@ -320,7 +318,6 @@ public class IotModbusTcpClientPollSchedulerTest extends BaseMockitoUnitTest {
 
         // 调用
         List<ReadSegment> segments = IotModbusTcpClientPollScheduler.buildReadSegments(config);
-
         // 断言
         assertEquals(2, segments.size());
         assertEquals(0, segments.get(0).getStartAddress());
@@ -338,7 +335,6 @@ public class IotModbusTcpClientPollSchedulerTest extends BaseMockitoUnitTest {
 
         // 调用
         int[] pointRawValues = IotModbusTcpClientPollScheduler.extractPointRawValues(rawValues, segment, point);
-
         // 断言
         assertArrayEquals(new int[]{300, 400}, pointRawValues);
     }
@@ -352,7 +348,6 @@ public class IotModbusTcpClientPollSchedulerTest extends BaseMockitoUnitTest {
 
         // 调用
         int[] pointRawValues = IotModbusTcpClientPollScheduler.extractPointRawValues(rawValues, segment, point);
-
         // 断言
         assertArrayEquals(new int[]{1, 0}, pointRawValues);
     }

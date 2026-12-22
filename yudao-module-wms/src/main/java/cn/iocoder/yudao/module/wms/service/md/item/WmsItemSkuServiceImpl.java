@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.wms.service.order.check.WmsCheckOrderDetailServic
 import cn.iocoder.yudao.module.wms.service.order.movement.WmsMovementOrderDetailService;
 import cn.iocoder.yudao.module.wms.service.order.receipt.WmsReceiptOrderDetailService;
 import cn.iocoder.yudao.module.wms.service.order.shipment.WmsShipmentOrderDetailService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -149,7 +150,8 @@ public class WmsItemSkuServiceImpl implements WmsItemSkuService {
      *
      * @param skus SKU 列表
      */
-    private void validateItemSkuList(List<WmsItemSkuSaveReqVO> skus) {
+    @VisibleForTesting
+    void validateItemSkuList(List<WmsItemSkuSaveReqVO> skus) {
         // 校验至少存在一个商品 SKU
         if (CollUtil.isEmpty(skus)) {
             throw exception(ITEM_SKU_REQUIRED);
@@ -168,7 +170,8 @@ public class WmsItemSkuServiceImpl implements WmsItemSkuService {
      *
      * @param skus SKU 列表
      */
-    private void validateItemSkuUnused(List<WmsItemSkuDO> skus) {
+    @VisibleForTesting
+    void validateItemSkuUnused(List<WmsItemSkuDO> skus) {
         if (CollUtil.isEmpty(skus)) {
             return;
         }
@@ -185,7 +188,8 @@ public class WmsItemSkuServiceImpl implements WmsItemSkuService {
      *
      * @param sku SKU
      */
-    private void validateItemSkuOrderUnused(WmsItemSkuDO sku) {
+    @VisibleForTesting
+    void validateItemSkuOrderUnused(WmsItemSkuDO sku) {
         if (receiptOrderDetailService.getReceiptOrderDetailCountBySkuId(sku.getId()) > 0) {
             throw exception(ITEM_SKU_HAS_ORDER, sku.getName(), WmsOrderTypeEnum.RECEIPT.getName());
         }

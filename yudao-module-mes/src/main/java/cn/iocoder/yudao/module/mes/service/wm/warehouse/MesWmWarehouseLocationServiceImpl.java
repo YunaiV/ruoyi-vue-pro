@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.BarcodeBizTypeEnum;
 import cn.iocoder.yudao.module.mes.service.md.workstation.MesMdWorkstationService;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import cn.iocoder.yudao.module.mes.service.wm.materialstock.MesWmMaterialStockService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -83,7 +84,8 @@ public class MesWmWarehouseLocationServiceImpl implements MesWmWarehouseLocation
     /**
      * 校验库区的保存数据：仓库存在，编码、名称在同一仓库下唯一
      */
-    private void validateWarehouseLocationSaveData(MesWmWarehouseLocationSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateWarehouseLocationSaveData(MesWmWarehouseLocationSaveReqVO reqVO) {
         // 校验仓库存在
         warehouseService.validateWarehouseExists(reqVO.getWarehouseId());
         // 校验编码唯一
@@ -95,7 +97,8 @@ public class MesWmWarehouseLocationServiceImpl implements MesWmWarehouseLocation
     /**
      * 校验不是系统预置的虚拟线边库区
      */
-    private void validateNotVirtual(String code) {
+    @VisibleForTesting
+    void validateNotVirtual(String code) {
         if (MesWmWarehouseLocationDO.WIP_VIRTUAL_LOCATION.equals(code)) {
             throw exception(WM_WAREHOUSE_LOCATION_IS_VIRTUAL);
         }
@@ -136,7 +139,8 @@ public class MesWmWarehouseLocationServiceImpl implements MesWmWarehouseLocation
     /**
      * 校验库区编码在同一仓库下唯一
      */
-    private void validateWarehouseLocationCodeUnique(Long id, Long warehouseId, String code) {
+    @VisibleForTesting
+    void validateWarehouseLocationCodeUnique(Long id, Long warehouseId, String code) {
         MesWmWarehouseLocationDO location = locationMapper.selectByCode(warehouseId, code);
         if (location == null) {
             return;
@@ -149,7 +153,8 @@ public class MesWmWarehouseLocationServiceImpl implements MesWmWarehouseLocation
     /**
      * 校验库区名称在同一仓库下唯一
      */
-    private void validateWarehouseLocationNameUnique(Long id, Long warehouseId, String name) {
+    @VisibleForTesting
+    void validateWarehouseLocationNameUnique(Long id, Long warehouseId, String name) {
         MesWmWarehouseLocationDO location = locationMapper.selectByName(warehouseId, name);
         if (location == null) {
             return;
@@ -171,7 +176,7 @@ public class MesWmWarehouseLocationServiceImpl implements MesWmWarehouseLocation
 
     @Override
     public List<MesWmWarehouseLocationDO> getWarehouseLocationListByWarehouseId(Long warehouseId) {
-        return locationMapper.selectSimpleList(warehouseId);
+        return locationMapper.selectListByWarehouseId(warehouseId);
     }
 
     @Override

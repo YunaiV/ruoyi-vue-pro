@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.plan.OaPlanDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.plan.OaPlanMapper;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -120,7 +121,8 @@ public class OaPlanServiceImpl implements OaPlanService {
      * @param userId 用户编号
      * @return 工作计划
      */
-    private OaPlanDO validatePlanOwner(Long id, Long userId) {
+    @VisibleForTesting
+    OaPlanDO validatePlanOwner(Long id, Long userId) {
         OaPlanDO plan = validatePlanExists(id);
         if (ObjUtil.notEqual(plan.getCreator(), userId.toString())) {
             throw exception(PLAN_ACCESS_DENIED);
@@ -134,7 +136,8 @@ public class OaPlanServiceImpl implements OaPlanService {
      * @param id 计划编号
      * @return 工作计划
      */
-    private OaPlanDO validatePlanExists(Long id) {
+    @VisibleForTesting
+    OaPlanDO validatePlanExists(Long id) {
         OaPlanDO plan = planMapper.selectById(id);
         if (plan == null) {
             throw exception(PLAN_NOT_EXISTS);

@@ -26,7 +26,7 @@ public class AppRewardActivityRespVO {
     @Schema(description = "结束时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime endTime;
 
-    @Schema(description = "条件类型，参见 PromotionConditionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "条件类型，参见 PromotionConditionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer conditionType;
 
     @Schema(description = "商品范围，参见 PromotionProductScopeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -42,7 +42,7 @@ public class AppRewardActivityRespVO {
     @Data
     public static class Rule extends RewardActivityRespVO.Rule {
 
-        @Schema(description = "规则描述")
+        @Schema(description = "规则描述", example = "满 1.00 元减 1.00、包邮、送 100 积分")
         private String description; // 通过 {@link #limit}、{@link #discountPrice} 等字段进行拼接
 
     }

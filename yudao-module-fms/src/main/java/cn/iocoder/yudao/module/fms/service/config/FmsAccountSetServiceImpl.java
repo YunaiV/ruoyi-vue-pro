@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.fms.enums.config.FmsAccountUserLevelEnum;
 import cn.iocoder.yudao.module.fms.enums.config.FmsCurrencyPresetEnum;
 import cn.iocoder.yudao.module.fms.service.closing.FmsClosingSchemeService;
 import cn.iocoder.yudao.module.fms.service.closing.FmsClosingTemplateService;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -223,7 +224,8 @@ public class FmsAccountSetServiceImpl implements FmsAccountSetService {
     /**
      * 校验公司编码唯一，id 为空表示新增
      */
-    private void validateAccountSetCompanyCodeUnique(Long id, String companyCode) {
+    @VisibleForTesting
+    void validateAccountSetCompanyCodeUnique(Long id, String companyCode) {
         FmsAccountSetDO accountSet = accountSetMapper.selectByCompanyCode(companyCode);
         if (accountSet != null && ObjUtil.notEqual(id, accountSet.getId())) {
             throw exception(ACCOUNT_SET_CODE_DUPLICATE);

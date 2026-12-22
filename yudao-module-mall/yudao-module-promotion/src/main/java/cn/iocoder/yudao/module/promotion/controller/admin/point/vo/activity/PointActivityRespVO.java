@@ -22,7 +22,7 @@ public class PointActivityRespVO {
     @ExcelProperty("积分商城活动商品")
     private Long spuId;
 
-    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("活动状态")
     private Integer status;
 
@@ -38,7 +38,7 @@ public class PointActivityRespVO {
     @ExcelProperty("备注")
     private String remark;
 
-    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("排序")
     private Integer sort;
 
@@ -63,7 +63,7 @@ public class PointActivityRespVO {
 
     //======================= 显示所需兑换积分最少的 sku 信息 =======================
 
-    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer point;
 
     @Schema(description = "兑换金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "15860")

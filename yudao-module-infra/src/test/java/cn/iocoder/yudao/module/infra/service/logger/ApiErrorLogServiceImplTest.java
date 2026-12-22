@@ -72,7 +72,7 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<ApiErrorLogDO> pageResult = apiErrorLogService.getApiErrorLogPage(reqVO);
-        // 断言，只查到了一条符合条件的
+        // 断言：只查到了一条符合条件的
         assertEquals(1, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
         assertPojoEquals(apiErrorLogDO, pageResult.getList().get(0));

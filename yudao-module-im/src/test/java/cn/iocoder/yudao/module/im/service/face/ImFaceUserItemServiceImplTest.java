@@ -40,8 +40,6 @@ public class ImFaceUserItemServiceImplTest extends BaseMockitoUnitTest {
     @Spy
     private ImProperties imProperties = new ImProperties();
 
-    // ========== createFaceUserItem ==========
-
     @Test
     public void testCreateFaceUserItem_success() {
         // 准备
@@ -52,7 +50,6 @@ public class ImFaceUserItemServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.createFaceUserItem(1L, reqVO);
-
         // 断言：写入用户编号
         ArgumentCaptor<ImFaceUserItemDO> captor = ArgumentCaptor.forClass(ImFaceUserItemDO.class);
         verify(faceUserItemMapper).insert(captor.capture());
@@ -106,7 +103,7 @@ public class ImFaceUserItemServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(FACE_USER_ITEM_DUPLICATED.getCode(), exception.getCode());
     }
 
-    // ========== deleteFaceUserItem（用户端） ==========
+    // deleteFaceUserItem（用户端）
 
     @Test
     public void testDeleteFaceUserItem_userOwn_success() {
@@ -115,7 +112,6 @@ public class ImFaceUserItemServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         service.deleteFaceUserItem(1L, 10L);
-
         // 断言
         verify(faceUserItemMapper).deleteById(10L);
     }
@@ -141,7 +137,7 @@ public class ImFaceUserItemServiceImplTest extends BaseMockitoUnitTest {
         verify(faceUserItemMapper, never()).deleteById(anyLong());
     }
 
-    // ========== deleteFaceUserItem（管理后台） ==========
+    // deleteFaceUserItem（管理后台）
 
     @Test
     public void testDeleteFaceUserItemAdmin_success() {

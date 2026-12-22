@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressSaveRe
 import cn.iocoder.yudao.module.member.convert.address.AddressConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.address.MemberAddressDO;
 import cn.iocoder.yudao.module.member.dal.mysql.address.MemberAddressMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -73,7 +74,8 @@ public class AddressServiceImpl implements AddressService {
     /**
      * 校验收件地址存在，并且属于该用户
      */
-    private void validateAddressExists(Long userId, Long id) {
+    @VisibleForTesting
+    void validateAddressExists(Long userId, Long id) {
         MemberAddressDO addressDO = getAddress(userId, id);
         if (addressDO == null) {
             throw exception(ADDRESS_NOT_EXISTS);

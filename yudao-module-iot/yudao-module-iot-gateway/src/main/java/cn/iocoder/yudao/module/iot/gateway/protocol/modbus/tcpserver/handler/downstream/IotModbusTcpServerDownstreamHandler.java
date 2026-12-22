@@ -20,7 +20,11 @@ import io.vertx.core.Future;
 import io.vertx.core.Promise;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -63,13 +67,13 @@ public class IotModbusTcpServerDownstreamHandler {
         }
         if (ObjUtil.notEqual(IotDeviceMessageMethodEnum.PROPERTY_SET.getMethod(), message.getMethod())
                 || IotDeviceMessageUtils.isReplyMessage(message)) {
-            log.debug("[handle][忽略非属性设置消息: {}]", message.getMethod());
+            log.debug("[handle][忽略非属性设置消息({})]", message.getMethod());
             return null;
         }
         // 1.2 校验参数
         Object params = message.getParams();
         if (!(params instanceof Map) || MapUtil.isEmpty((Map<?, ?>) params)) {
-            log.warn("[handle][params 不是非空的 Map: {}]", params);
+            log.warn("[handle][params({}) 不是非空的 Map]", params);
             return Future.failedFuture(exception(PROPERTY_SET_PARAMS_INVALID, "params 需要是非空的属性 Map"));
         }
         Map<String, Object> propertyMap = (Map<String, Object>) params;
@@ -78,13 +82,13 @@ public class IotModbusTcpServerDownstreamHandler {
         // 1.3 获取设备配置
         IotModbusDeviceConfigRespDTO config = configCacheService.getConfig(message.getDeviceId());
         if (config == null) {
-            log.warn("[handle][设备 {} 没有 Modbus 配置]", message.getDeviceId());
+            log.warn("[handle][设备({}) 没有 Modbus 配置]", message.getDeviceId());
             return Future.succeededFuture(failAll(propertyMap, results, PROPERTY_SET_DEVICE_NOT_CONFIGURED));
         }
         // 1.4 获取连接（未连接、未认证的连接没有事务通道）
         ConnectionInfo connInfo = connectionManager.getConnectionInfoByDeviceId(message.getDeviceId());
         if (connInfo == null || connInfo.getChannel() == null) {
-            log.warn("[handle][设备 {} 没有连接]", message.getDeviceId());
+            log.warn("[handle][设备({}) 没有连接]", message.getDeviceId());
             return Future.succeededFuture(failAll(propertyMap, results, DEVICE_OFFLINE_OR_WRITE_FAILED));
         }
         IotModbusTcpServerTransactionChannel channel = connInfo.getChannel();
@@ -111,13 +115,13 @@ public class IotModbusTcpServerDownstreamHandler {
                 channel.submitRaw(IotModbusTx.ofServer(channel, pdu, message, checkPoint,
                         (responsePdu, failure) -> promise.tryComplete(toResult(pdu, responsePdu, failure))));
             } catch (RuntimeException e) {
-                log.warn("[handle][设备 {} 属性 {} 无法提交写入]", config.getDeviceId(), identifier, e);
+                log.warn("[handle][设备({}) 属性({}) 无法提交写入]", config.getDeviceId(), identifier, e);
                 results.put(identifier, IotDevicePropertySetResultDTO.failure(DEVICE_OFFLINE_OR_WRITE_FAILED));
                 continue;
             }
             // 2.3 结果先写入 results 再参与聚合（map 在 join 之前完成），避免汇总时漏掉结果
             futures.add(promise.future().map(result -> {
-                log.info("[handle][设备 {} 属性 {} 写入结果: {}]", config.getDeviceId(), identifier, result.getMsg());
+                log.info("[handle][设备({}) 属性({}) 写入结果({})]", config.getDeviceId(), identifier, result.getMsg());
                 results.put(identifier, result);
                 return result;
             }));
@@ -136,13 +140,13 @@ public class IotModbusTcpServerDownstreamHandler {
         // 1.1 查找对应的点位配置
         IotModbusPointRespDTO point = IotModbusCommonUtils.findPoint(config, identifier);
         if (point == null) {
-            log.warn("[buildWritePdu][设备 {} 没有点位配置: {}]", config.getDeviceId(), identifier);
+            log.warn("[buildWritePdu][设备({}) 没有点位配置 identifier({})]", config.getDeviceId(), identifier);
             throw new PropertySetException(IotDevicePropertySetResultDTO.failure(PROPERTY_SET_POINT_NOT_EXISTS));
         }
         // 1.2 检查是否支持写操作
         int readFunctionCode = point.getFunctionCode();
         if (!IotModbusCommonUtils.isWritable(readFunctionCode)) {
-            log.warn("[buildWritePdu][点位 {} 不支持写操作, 功能码={}]", identifier, readFunctionCode);
+            log.warn("[buildWritePdu][点位({}) 不支持写操作，功能码({})]", identifier, readFunctionCode);
             throw new PropertySetException(IotDevicePropertySetResultDTO.failure(PROPERTY_SET_POINT_NOT_WRITABLE,
                     "功能码 " + readFunctionCode + " 只读"));
         }
@@ -153,7 +157,7 @@ public class IotModbusTcpServerDownstreamHandler {
         //  2）设备支持时改用 FC22（Mask Write Register），一个事务完成，无需读取。
         //  边界：线圈（FC01/FC05）、普通寄存器点位不受影响；在实现之前，位点位写入一律失败，不做整字写
         if (IotModbusCommonUtils.isBitPoint(point)) {
-            log.warn("[buildWritePdu][点位 {} 是寄存器位点位, Modbus TCP Server 暂不支持位写入]", identifier);
+            log.warn("[buildWritePdu][点位({}) 是寄存器位点位，Modbus TCP Server 暂不支持位写入]", identifier);
             throw new PropertySetException(IotDevicePropertySetResultDTO.failure(MODBUS_BIT_WRITE_NOT_SUPPORTED));
         }
         // 2.1 转换属性值为原始值
@@ -161,7 +165,7 @@ public class IotModbusTcpServerDownstreamHandler {
         try {
             rawValues = IotModbusCommonUtils.convertToRawValues(value, point);
         } catch (IllegalArgumentException e) {
-            log.warn("[buildWritePdu][设备 {} 属性 {} 的值 {} 不合法: {}]", config.getDeviceId(), identifier, value, e.getMessage());
+            log.warn("[buildWritePdu][设备({}) 属性({}) 的值({}) 不合法，原因({})]", config.getDeviceId(), identifier, value, e.getMessage());
             throw new PropertySetException(IotDevicePropertySetResultDTO.failure(PROPERTY_SET_VALUE_INVALID, e.getMessage()));
         }
         // 2.2 构造 PDU

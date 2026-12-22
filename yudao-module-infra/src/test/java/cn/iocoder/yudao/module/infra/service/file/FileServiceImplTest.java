@@ -597,6 +597,87 @@ public class FileServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetFileContentByUrl_success() throws Exception {
+        // 准备参数
+        String url = "http://files.test/a.png";
+        // mock 数据：同一地址有两条记录，另有一条其它地址的记录
+        fileMapper.insert(randomPojo(FileDO.class, o -> o.setId(null).setConfigId(10L).setPath("old/a.png")
+                .setUrl(url).setSize(3L)));
+        fileMapper.insert(randomPojo(FileDO.class, o -> o.setId(null).setConfigId(20L).setPath("new/a.png")
+                .setUrl(url).setSize(3L)));
+        fileMapper.insert(randomPojo(FileDO.class, o -> o.setId(null).setConfigId(30L).setPath("other/a.png")
+                .setUrl(url + ".bak").setSize(3L)));
+        // mock 方法（文件客户端）
+        FileClient client = mock(FileClient.class);
+        when(fileConfigService.getFileClient(eq(20L))).thenReturn(client);
+        byte[] content = new byte[]{1, 2, 3};
+        when(client.getContent(eq("new/a.png"))).thenReturn(content);
+
+        // 调用：大小恰好等于上限也可以读取
+        byte[] result = fileService.getFileContentByUrl(url, content.length);
+        // 断言：读取的是查询结果最后一条（后插入）记录的内容
+        assertSame(content, result);
+        // 断言：先插入的记录、其它地址记录的存储从未被读取
+        verify(fileConfigService, never()).getFileClient(eq(10L));
+        verify(fileConfigService, never()).getFileClient(eq(30L));
+    }
+
+    @Test
+    public void testGetFileContentByUrl_notExists() {
+        // mock 数据：只登记了其它地址
+        fileMapper.insert(randomPojo(FileDO.class, o -> o.setId(null).setConfigId(10L).setPath("a.png")
+                .setUrl("http://files.test/a.png").setSize(3L)));
+
+        // 调用，并断言：没有登记的地址（含内网地址、其他域名）都返回 null
+        for (String url : new String[]{"http://169.254.169.254/latest/meta-data", "http://evil.example/a.png",
+                "http://files.test/a.png.bak"}) {
+            assertNull(fileService.getFileContentByUrl(url, 1024), url);
+        }
+        // 断言：没有获取存储客户端读取任何文件
+        verify(fileConfigService, never()).getFileClient(any());
+    }
+
+    @Test
+    public void testGetFileContentByUrl_tooLarge() throws Exception {
+        // mock 数据：记录的大小超过上限
+        fileMapper.insert(randomPojo(FileDO.class, o -> o.setId(null).setConfigId(10L).setPath("big.png")
+                .setUrl("http://files.test/big.png").setSize(2048L)));
+        // mock 数据：记录的大小未超上限，实际内容超过上限
+        fileMapper.insert(randomPojo(FileDO.class, o -> o.setId(null).setConfigId(20L).setPath("small.png")
+                .setUrl("http://files.test/small.png").setSize(2L)));
+        // mock 方法（文件客户端）
+        FileClient client = mock(FileClient.class);
+        when(fileConfigService.getFileClient(eq(20L))).thenReturn(client);
+        when(client.getContent(eq("small.png"))).thenReturn(new byte[]{1, 2, 3});
+
+        // 调用
+        byte[] result = fileService.getFileContentByUrl("http://files.test/big.png", 1024);
+        byte[] result2 = fileService.getFileContentByUrl("http://files.test/small.png", 2);
+        // 断言：记录超限的不读取存储，实际内容超限的读取后丢弃
+        assertNull(result);
+        assertNull(result2);
+        verify(fileConfigService, never()).getFileClient(eq(10L));
+        verify(client).getContent(eq("small.png"));
+    }
+
+    @Test
+    public void testGetFileContentByUrl_readFailed() throws Exception {
+        // mock 数据
+        fileMapper.insert(randomPojo(FileDO.class, o -> o.setId(null).setConfigId(10L).setPath("a.png")
+                .setUrl("http://files.test/a.png").setSize(3L)));
+        // mock 方法（文件客户端读取失败）
+        FileClient client = mock(FileClient.class);
+        when(fileConfigService.getFileClient(eq(10L))).thenReturn(client);
+        when(client.getContent(eq("a.png"))).thenThrow(new IOException("存储不可用"));
+
+        // 调用
+        byte[] result = fileService.getFileContentByUrl("http://files.test/a.png", 1024);
+        // 断言：读取存储失败时返回 null，不向外抛异常
+        assertNull(result);
+        verify(client).getContent(eq("a.png"));
+    }
+
+    @Test
     public void testGetFileByConfigIdAndPath() {
         // mock 数据
         FileDO dbFile = randomPojo(FileDO.class, o -> o.setConfigId(10L).setPath("avatar/中文 100%+文件.jpg"));
@@ -1024,6 +1105,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言：直接返回客户端的文件流，不读取整个内容
         assertSame(content, fileService.getFileStream(10L, "tudou.jpg"));
         verify(client, never()).getContent(anyString());
+
         // 调用，并断言异常：路径不合法
         assertServiceException(() -> fileService.getFileStream(10L, "../tudou.jpg"), FILE_PATH_INVALID);
     }

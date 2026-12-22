@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.trade.enums.aftersale;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 /**
  * 售后操作类型的枚举
@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
  * @author 陈賝
  * @since 2023/6/13 13:53
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum AfterSaleOperateTypeEnum {
 

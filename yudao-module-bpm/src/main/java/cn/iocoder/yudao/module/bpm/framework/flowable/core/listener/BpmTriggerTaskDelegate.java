@@ -46,7 +46,7 @@ public class BpmTriggerTaskDelegate implements JavaDelegate {
         BpmTriggerTypeEnum bpmTriggerType = BpmnModelUtils.parserTriggerType(flowElement);
         BpmTrigger bpmTrigger = triggerMap.get(bpmTriggerType);
         if (bpmTrigger == null) {
-            log.error("[execute][FlowElement({}), {} 找不到匹配的触发器]", execution.getCurrentActivityId(), flowElement);
+            log.error("[execute][activityId({}) flowElement({}) 找不到匹配的触发器]", execution.getCurrentActivityId(), flowElement);
             return;
         }
         bpmTrigger.execute(execution.getProcessInstanceId(), BpmnModelUtils.parserTriggerParam(flowElement));

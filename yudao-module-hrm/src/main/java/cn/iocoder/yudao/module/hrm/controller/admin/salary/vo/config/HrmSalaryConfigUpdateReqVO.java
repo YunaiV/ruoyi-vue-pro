@@ -12,7 +12,7 @@ import lombok.Data;
 @Data
 public class HrmSalaryConfigUpdateReqVO {
 
-    @Schema(description = "社保对应月份类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "社保对应月份类型，参见 HrmSalarySocialSecurityMonthTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "社保对应月份类型不能为空")
     @InEnum(value = HrmSalarySocialSecurityMonthTypeEnum.class, message = "社保对应月份类型必须是 {value}")
     @DiffLogField(name = "社保对应月份", function = HrmSalarySocialSecurityMonthTypeParseFunction.NAME)

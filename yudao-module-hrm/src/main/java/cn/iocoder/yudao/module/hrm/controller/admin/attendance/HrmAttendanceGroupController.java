@@ -76,7 +76,7 @@ public class HrmAttendanceGroupController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得考勤组")
+    @Operation(summary = "查询考勤组")
     @Parameter(name = "id", description = "考勤组编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:group:query')")
     public CommonResult<HrmAttendanceGroupRespVO> getAttendanceGroup(@RequestParam("id") Long id) {
@@ -104,12 +104,12 @@ public class HrmAttendanceGroupController {
     @GetMapping("/simple-list")
     @Operation(summary = "获得考勤组精简列表")
     @PreAuthorize("@ss.hasPermission('hrm:attendance:group:query')")
-    public CommonResult<List<HrmAttendanceGroupRespVO>> getAttendanceGroupSimpleList() {
+    public CommonResult<List<HrmAttendanceGroupRespVO>> getSimpleAttendanceGroupList() {
         return success(convertList(attendanceGroupService.getAttendanceGroupList(),
                 group -> new HrmAttendanceGroupRespVO().setId(group.getId()).setName(group.getName())));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmAttendanceGroupRespVO buildAttendanceGroupRespVO(HrmAttendanceGroupDO group) {
         if (group == null) {

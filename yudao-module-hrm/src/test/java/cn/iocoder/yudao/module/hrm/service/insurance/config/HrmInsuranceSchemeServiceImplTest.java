@@ -63,7 +63,6 @@ public class HrmInsuranceSchemeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long schemeId = insuranceSchemeService.createScheme(reqVO);
-
         // 断言
         assertNotNull(schemeId);
         assertEquals(reqVO.getName(), insuranceSchemeMapper.selectById(schemeId).getName());
@@ -96,7 +95,6 @@ public class HrmInsuranceSchemeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         insuranceSchemeService.updateScheme(reqVO);
-
         // 断言
         assertNull(insuranceSchemeMapper.selectById(schemeId));
         assertNull(insuranceSchemeProjectMapper.selectById(retainedProjectId));
@@ -133,7 +131,6 @@ public class HrmInsuranceSchemeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         insuranceSchemeService.deleteScheme(schemeId);
-
         // 断言
         assertNull(insuranceSchemeMapper.selectById(schemeId));
         assertEquals(0, insuranceSchemeProjectMapper.selectListBySchemeId(schemeId).size());
@@ -156,8 +153,9 @@ public class HrmInsuranceSchemeServiceImplTest extends BaseDbUnitTest {
         insuranceSchemeService.createScheme(createProportionSchemeReqVO("深圳比例方案B"));
         insuranceSchemeService.createScheme(createAmountSchemeReqVO("北京金额方案"));
 
-        // 调用，并断言异常
+        // 调用
         List<HrmInsuranceSchemeDO> schemeList = insuranceSchemeService.getSchemeListByAreaId(440300);
+        // 断言
         assertEquals(2, schemeList.size());
         assertEquals(3, insuranceSchemeService.getSchemeList().size());
     }
@@ -201,7 +199,6 @@ public class HrmInsuranceSchemeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long schemeId = insuranceSchemeService.createScheme(reqVO);
-
         // 断言
         assertEquals(440300, insuranceSchemeMapper.selectById(schemeId).getAreaId());
     }
@@ -238,8 +235,6 @@ public class HrmInsuranceSchemeServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> insuranceSchemeService.deleteScheme(schemeId), INSURANCE_SCHEME_USED);
     }
-
-    // ========== 随机对象 ==========
 
     private HrmInsuranceSchemeSaveReqVO createProportionSchemeReqVO(String name) {
         HrmInsuranceSchemeSaveReqVO reqVO = new HrmInsuranceSchemeSaveReqVO();

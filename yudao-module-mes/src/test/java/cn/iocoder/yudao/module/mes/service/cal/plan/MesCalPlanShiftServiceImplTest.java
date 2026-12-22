@@ -37,7 +37,6 @@ public class MesCalPlanShiftServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planShiftService.addDefaultPlanShift(planId, MesCalShiftTypeEnum.SINGLE.getType());
-
         // 断言：生成 1 条默认班次（白班 08:00~18:00）
         List<MesCalPlanShiftDO> shifts = planShiftMapper.selectListByPlanId(planId);
         assertEquals(1, shifts.size());

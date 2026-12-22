@@ -88,8 +88,8 @@ public class IotDeviceMessageSpoolStoreTest {
         // 调用：重新打开
         IotDeviceMessageSpoolStore reopened = new IotDeviceMessageSpoolStore(file);
         reopened.open();
+        // 断言：从文件统计已暂存的消息
         try {
-            // 断言：从文件统计已暂存的消息
             assertEquals(2, reopened.getCount());
             assertEquals(30, reopened.getBytes());
             assertEquals("m1", reopened.selectList(1).get(0).getMessage());
@@ -105,8 +105,9 @@ public class IotDeviceMessageSpoolStoreTest {
         FileUtil.writeString("not a sqlite database file, just some garbage bytes", file, StandardCharsets.UTF_8);
         IotDeviceMessageSpoolStore store = new IotDeviceMessageSpoolStore(file.getPath());
 
-        // 调用，并断言：打开失败，文件保留
+        // 调用，并断言异常：打开失败，文件保留
         assertThrows(SQLException.class, store::open);
+        // 断言
         assertTrue(file.exists());
     }
 

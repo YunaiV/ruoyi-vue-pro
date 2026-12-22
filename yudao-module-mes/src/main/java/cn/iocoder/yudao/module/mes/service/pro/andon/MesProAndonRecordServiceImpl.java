@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.mes.enums.pro.MesProAndonStatusEnum;
 import cn.iocoder.yudao.module.mes.service.md.workstation.MesMdWorkstationService;
 import cn.iocoder.yudao.module.mes.service.pro.process.MesProProcessService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -89,7 +90,8 @@ public class MesProAndonRecordServiceImpl implements MesProAndonRecordService {
      * @param id 编号
      * @return 安灯记录
      */
-    private MesProAndonRecordDO validateAndonRecordNotHandled(Long id) {
+    @VisibleForTesting
+    MesProAndonRecordDO validateAndonRecordNotHandled(Long id) {
         MesProAndonRecordDO record = andonRecordMapper.selectById(id);
         if (record == null) {
             throw exception(PRO_ANDON_RECORD_NOT_EXISTS);

@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.im.service.websocket.notification.friend.FriendRe
 import cn.iocoder.yudao.module.im.service.websocket.notification.friend.FriendRequestRejectedNotification;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -248,7 +249,8 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
     /**
      * 校验申请可被「当前用户」处理：申请存在 + 未处理 + 操作人 = 接收方
      */
-    private ImFriendRequestDO validateRequestForHandle(Long userId, Long requestId) {
+    @VisibleForTesting
+    ImFriendRequestDO validateRequestForHandle(Long userId, Long requestId) {
         ImFriendRequestDO request = friendRequestMapper.selectById(requestId);
         if (request == null) {
             throw exception(FRIEND_REQUEST_NOT_EXISTS);

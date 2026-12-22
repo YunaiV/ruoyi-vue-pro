@@ -88,7 +88,7 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
     @Override
     public void start() {
         messageBus.register(this);
-        log.info("[start][{} 下行消息订阅成功，Topic：{}]", protocol.getType().name(), getTopic());
+        log.info("[start][协议({}) 下行消息订阅成功，Topic({})]", protocol.getType().name(), getTopic());
     }
 
     @Override
@@ -98,18 +98,18 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
         synchronized (deviceCommandQueues) {
             deviceCommandQueues.clear();
         }
-        log.info("[stop][{} 下行消息订阅已停止，Topic：{}]", protocol.getType().name(), getTopic());
+        log.info("[stop][协议({}) 下行消息订阅已停止，Topic({})]", protocol.getType().name(), getTopic());
     }
 
     @Override
     public void onMessage(IotDeviceMessage message) {
-        log.debug("[onMessage][接收到下行消息, messageId: {}, method: {}, deviceId: {}]",
+        log.debug("[onMessage][接收到下行消息, messageId({}), method({}), deviceId({})]",
                 message.getId(), message.getMethod(), message.getDeviceId());
         try {
             // 1. 校验
             String method = message.getMethod();
             if (StrUtil.isBlank(method)) {
-                log.warn("[onMessage][消息方法为空, messageId: {}, deviceId: {}]",
+                log.warn("[onMessage][消息方法为空, messageId({}), deviceId({})]",
                         message.getId(), message.getDeviceId());
                 return;
             }
@@ -137,7 +137,7 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
             // 2.3 其它（OTA、影子、配置、回复等，功能开关关闭，或协议不支持透传下发）：标准路径
             handleMessage(message);
         } catch (Exception e) {
-            log.error("[onMessage][处理下行消息失败, messageId: {}, method: {}, deviceId: {}]",
+            log.error("[onMessage][处理下行消息失败, messageId({}), method({}), deviceId({})]",
                     message.getId(), message.getMethod(), message.getDeviceId(), e);
         }
     }
@@ -163,7 +163,7 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
             Deque<Runnable> pending = deviceCommandQueues.get(deviceId);
             if (pending != null) {
                 if (pending.size() >= maxPending) {
-                    log.error("[enqueueDeviceCommand][设备({}) 待处理的下行指令已达上限 {}，丢弃 messageId: {}, method: {}]",
+                    log.error("[enqueueDeviceCommand][设备({}) 待处理的下行指令已达上限({})，丢弃 messageId({}) method({})]",
                             deviceId, maxPending, message.getId(), message.getMethod());
                 } else {
                     pending.add(task);
@@ -282,7 +282,7 @@ public abstract class AbstractIotProtocolDownstreamSubscriber implements IotMess
             log.warn("[writeRawMessage][下行({}) 设备不在线或写入失败]", message.getRequestId());
             return;
         }
-        write.onFailure(e -> log.warn("[writeRawMessage][下行({}) 写出失败：{}]", message.getRequestId(), e.getMessage()));
+        write.onFailure(e -> log.warn("[writeRawMessage][下行({}) 写出失败({})]", message.getRequestId(), e.getMessage()));
     }
 
     /**

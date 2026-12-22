@@ -14,7 +14,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
@@ -85,7 +92,7 @@ public class BpmCategoryController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询流程分类精简列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
-    public CommonResult<List<BpmCategoryRespVO>> getCategorySimpleList() {
+    public CommonResult<List<BpmCategoryRespVO>> getSimpleCategoryList() {
         List<BpmCategoryDO> list = categoryService.getCategoryListByStatus(CommonStatusEnum.ENABLE.getStatus());
         list.sort(Comparator.comparingInt(BpmCategoryDO::getSort));
         return success(convertList(list, category -> new BpmCategoryRespVO().setId(category.getId())

@@ -22,7 +22,7 @@ public class CrmBusinessStatusRespVO {
     @Schema(description = "使用的部门名称", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<String> deptNames;
 
-    @Schema(description = "创建人", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "创建人", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private String creator;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

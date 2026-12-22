@@ -13,8 +13,8 @@ import cn.iocoder.yudao.module.wms.dal.dataobject.inventory.WmsInventoryHistoryD
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.item.WmsItemDO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.item.WmsItemSkuDO;
 import cn.iocoder.yudao.module.wms.dal.mysql.inventory.WmsInventoryMapper;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryChangeReqDTO;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryCheckReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryChangeReqBO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryCheckReqBO;
 import cn.iocoder.yudao.module.wms.service.md.item.WmsItemService;
 import cn.iocoder.yudao.module.wms.service.md.item.WmsItemSkuService;
 import lombok.extern.slf4j.Slf4j;
@@ -77,15 +77,15 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void checkInventory(WmsInventoryCheckReqDTO reqDTO) {
-        if (reqDTO == null || CollUtil.isEmpty(reqDTO.getItems())) {
+    public void checkInventory(WmsInventoryCheckReqBO reqBO) {
+        if (reqBO == null || CollUtil.isEmpty(reqBO.getItems())) {
             return;
         }
 
         // 1. 逐条复核账面库存，并计算库存调整和库存流水
-        List<WmsInventoryDO> updateInventories = new ArrayList<>(reqDTO.getItems().size());
-        List<WmsInventoryHistoryDO> histories = new ArrayList<>(reqDTO.getItems().size());
-        for (WmsInventoryCheckReqDTO.Item item : reqDTO.getItems()) {
+        List<WmsInventoryDO> updateInventories = new ArrayList<>(reqBO.getItems().size());
+        List<WmsInventoryHistoryDO> histories = new ArrayList<>(reqBO.getItems().size());
+        for (WmsInventoryCheckReqBO.Item item : reqBO.getItems()) {
             // 1.1 锁定或创建库存余额行
             WmsInventoryDO inventory = getOrCreateCheckInventory(item);
             // 1.2 无盈亏时不更新库存，也不生成库存流水
@@ -95,7 +95,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
                 continue;
             }
             updateInventories.add(new WmsInventoryDO().setId(inventory.getId()).setQuantity(afterQuantity));
-            histories.add(buildInventoryHistory(reqDTO, item, beforeQuantity, afterQuantity));
+            histories.add(buildInventoryHistory(reqBO, item, beforeQuantity, afterQuantity));
         }
 
         // 2.1 批量更新库存余额
@@ -110,18 +110,18 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void changeInventory(WmsInventoryChangeReqDTO reqDTO) {
-        if (reqDTO == null || CollUtil.isEmpty(reqDTO.getItems())) {
+    public void changeInventory(WmsInventoryChangeReqBO reqBO) {
+        if (reqBO == null || CollUtil.isEmpty(reqBO.getItems())) {
             return;
         }
 
         // 1. 补齐并锁定本次涉及的库存余额行，再计算库存变更
-        Map<WmsInventoryChangeReqDTO.Item, Tuple> resultMap = changeInventoryList(reqDTO.getItems());
+        Map<WmsInventoryChangeReqBO.Item, Tuple> resultMap = changeInventoryList(reqBO.getItems());
 
         // 2. 批量写入库存流水
-        List<WmsInventoryHistoryDO> histories = new ArrayList<>(reqDTO.getItems().size());
-        for (WmsInventoryChangeReqDTO.Item item : reqDTO.getItems()) {
-            histories.add(buildInventoryHistory(reqDTO, item, resultMap.get(item)));
+        List<WmsInventoryHistoryDO> histories = new ArrayList<>(reqBO.getItems().size());
+        for (WmsInventoryChangeReqBO.Item item : reqBO.getItems()) {
+            histories.add(buildInventoryHistory(reqBO, item, resultMap.get(item)));
         }
         inventoryHistoryService.createInventoryHistoryList(histories);
     }
@@ -135,15 +135,15 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
      * @param items 库存变更明细列表
      * @return 每条变更明细对应的变更前数量、变更后数量
      */
-    private Map<WmsInventoryChangeReqDTO.Item, Tuple> changeInventoryList(List<WmsInventoryChangeReqDTO.Item> items) {
+    private Map<WmsInventoryChangeReqBO.Item, Tuple> changeInventoryList(List<WmsInventoryChangeReqBO.Item> items) {
         // 1.1 获得库存行，不存在的先创建（这一步不加锁）
         List<WmsInventoryDO> inventories = getOrCreateInventoryList(items);
         // 1.2 锁定库存：避免 quantity 变更时的并发问题，导致 quantity 前后计算不对
         inventories = inventoryMapper.selectListByIdsForUpdate(convertSet(inventories, WmsInventoryDO::getId));
 
         // 2.1 校验库存充足
-        Map<WmsInventoryChangeReqDTO.Item, Tuple> resultMap = new IdentityHashMap<>(items.size());
-        for (WmsInventoryChangeReqDTO.Item item : items) {
+        Map<WmsInventoryChangeReqBO.Item, Tuple> resultMap = new IdentityHashMap<>(items.size());
+        for (WmsInventoryChangeReqBO.Item item : items) {
             WmsInventoryDO inventory = findInventory(inventories, item);
             if (inventory == null) {
                 throw new IllegalStateException("库存行不存在，skuId=" + item.getSkuId()
@@ -171,10 +171,10 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
      * @param items 库存变更明细列表
      * @return 库存行列表，每个库存维度（SKU + 仓库）一行，尚未加锁
      */
-    private List<WmsInventoryDO> getOrCreateInventoryList(List<WmsInventoryChangeReqDTO.Item> items) {
+    private List<WmsInventoryDO> getOrCreateInventoryList(List<WmsInventoryChangeReqBO.Item> items) {
         // 1.1 先按库存维度在内存去重，避免同一批明细重复查询或重复补行
         List<WmsInventoryDO> inventoryDimensions = new ArrayList<>(items.size());
-        for (WmsInventoryChangeReqDTO.Item item : items) {
+        for (WmsInventoryChangeReqBO.Item item : items) {
             if (findInventory(inventoryDimensions, item) == null) {
                 inventoryDimensions.add(new WmsInventoryDO().setSkuId(item.getSkuId())
                         .setWarehouseId(item.getWarehouseId()));
@@ -231,19 +231,19 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
     /**
      * 构建库存变更的库存流水
      *
-     * @param reqDTO 库存变更请求
+     * @param reqBO 库存变更请求
      * @param item 库存变更明细
      * @param result 变更前数量、变更后数量
      * @return 库存流水
      */
-    private WmsInventoryHistoryDO buildInventoryHistory(WmsInventoryChangeReqDTO reqDTO,
-                                                       WmsInventoryChangeReqDTO.Item item,
+    private WmsInventoryHistoryDO buildInventoryHistory(WmsInventoryChangeReqBO reqBO,
+                                                       WmsInventoryChangeReqBO.Item item,
                                                        Tuple result) {
         return new WmsInventoryHistoryDO()
                 .setWarehouseId(item.getWarehouseId()).setSkuId(item.getSkuId())
                 .setQuantity(item.getQuantity()).setBeforeQuantity(result.get(0)).setAfterQuantity(result.get(1))
                 .setPrice(item.getPrice()).setTotalPrice(item.getTotalPrice()).setRemark(item.getRemark())
-                .setOrderId(reqDTO.getOrderId()).setOrderNo(reqDTO.getOrderNo()).setOrderType(reqDTO.getOrderType());
+                .setOrderId(reqBO.getOrderId()).setOrderNo(reqBO.getOrderNo()).setOrderType(reqBO.getOrderType());
     }
 
     /**
@@ -251,21 +251,21 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
      *
      * 变化数量为变更后数量 - 变更前数量，变化金额按单价 × 变化数量计算
      *
-     * @param reqDTO 库存盘点请求
+     * @param reqBO 库存盘点请求
      * @param item 库存盘点明细
      * @param beforeQuantity 变更前数量
      * @param afterQuantity 变更后数量
      * @return 库存流水
      */
-    private WmsInventoryHistoryDO buildInventoryHistory(WmsInventoryCheckReqDTO reqDTO,
-                                                       WmsInventoryCheckReqDTO.Item item,
+    private WmsInventoryHistoryDO buildInventoryHistory(WmsInventoryCheckReqBO reqBO,
+                                                       WmsInventoryCheckReqBO.Item item,
                                                        BigDecimal beforeQuantity,
                                                        BigDecimal afterQuantity) {
         BigDecimal quantity = afterQuantity.subtract(beforeQuantity);
         return new WmsInventoryHistoryDO().setWarehouseId(item.getWarehouseId()).setSkuId(item.getSkuId())
                 .setQuantity(quantity).setBeforeQuantity(beforeQuantity).setAfterQuantity(afterQuantity)
                 .setPrice(item.getPrice()).setTotalPrice(MoneyUtils.priceMultiply(item.getPrice(), quantity))
-                .setOrderId(reqDTO.getOrderId()).setOrderNo(reqDTO.getOrderNo()).setOrderType(reqDTO.getOrderType())
+                .setOrderId(reqBO.getOrderId()).setOrderNo(reqBO.getOrderNo()).setOrderType(reqBO.getOrderType())
                 .setRemark(item.getRemark());
     }
 
@@ -277,7 +277,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
      * @param item 库存盘点明细
      * @return 库存行，数量为盘点前的数量
      */
-    private WmsInventoryDO getOrCreateCheckInventory(WmsInventoryCheckReqDTO.Item item) {
+    private WmsInventoryDO getOrCreateCheckInventory(WmsInventoryCheckReqBO.Item item) {
         if (item.getInventoryId() == null) {
             return createCheckInventory(item);
         }
@@ -297,7 +297,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
      * @param item 库存盘点明细
      * @return 新建的库存行，数量在内存中重置为 0
      */
-    private WmsInventoryDO createCheckInventory(WmsInventoryCheckReqDTO.Item item) {
+    private WmsInventoryDO createCheckInventory(WmsInventoryCheckReqBO.Item item) {
         WmsInventoryDO inventory = new WmsInventoryDO()
                 .setSkuId(item.getSkuId()).setWarehouseId(item.getWarehouseId())
                 .setQuantity(item.getCheckQuantity());
@@ -318,7 +318,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
      * @param item 库存变更明细
      * @return 库存行，找不到时返回 null
      */
-    private static WmsInventoryDO findInventory(List<WmsInventoryDO> inventories, WmsInventoryChangeReqDTO.Item item) {
+    private static WmsInventoryDO findInventory(List<WmsInventoryDO> inventories, WmsInventoryChangeReqBO.Item item) {
         return CollUtil.findOne(inventories, inventory -> isSameInventory(inventory, item));
     }
 
@@ -336,7 +336,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
     /**
      * 判断库存行和变更明细是否属于同一库存维度（SKU + 仓库）
      */
-    private static boolean isSameInventory(WmsInventoryDO inventory, WmsInventoryChangeReqDTO.Item item) {
+    private static boolean isSameInventory(WmsInventoryDO inventory, WmsInventoryChangeReqBO.Item item) {
         return ObjUtil.equals(inventory.getSkuId(), item.getSkuId())
                 && ObjUtil.equals(inventory.getWarehouseId(), item.getWarehouseId());
     }
@@ -344,7 +344,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
     /**
      * 判断库存行和盘点明细是否属于同一库存维度（SKU + 仓库）
      */
-    private static boolean isSameInventory(WmsInventoryDO inventory, WmsInventoryCheckReqDTO.Item item) {
+    private static boolean isSameInventory(WmsInventoryDO inventory, WmsInventoryCheckReqBO.Item item) {
         return ObjUtil.equals(inventory.getSkuId(), item.getSkuId())
                 && ObjUtil.equals(inventory.getWarehouseId(), item.getWarehouseId());
     }
@@ -364,7 +364,7 @@ public class WmsInventoryServiceImpl implements WmsInventoryService {
      * @param beforeQuantity 变更前数量
      * @return 业务异常
      */
-    private ServiceException buildInventoryQuantityNotEnoughException(WmsInventoryChangeReqDTO.Item item,
+    private ServiceException buildInventoryQuantityNotEnoughException(WmsInventoryChangeReqBO.Item item,
                                                                       BigDecimal beforeQuantity) {
         WmsItemSkuDO skuDO = itemSkuService.validateItemSkuExists(item.getSkuId());
         WmsItemDO itemDO = itemService.validateItemExists(skuDO.getItemId());

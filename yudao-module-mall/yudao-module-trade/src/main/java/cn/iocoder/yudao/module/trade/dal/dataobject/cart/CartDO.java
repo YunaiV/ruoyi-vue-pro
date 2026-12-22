@@ -27,7 +27,7 @@ public class CartDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 MemberUserDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}
      */
     private Long userId;
 
@@ -36,13 +36,13 @@ public class CartDO extends BaseDO {
     /**
      * 商品 SPU 编号
      *
-     * 关联 ProductSpuDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.product.dal.dataobject.spu.ProductSpuDO#getId()}
      */
     private Long spuId;
     /**
      * 商品 SKU 编号
      *
-     * 关联 ProductSkuDO 的 id 编号
+     * 关联 {@link cn.iocoder.yudao.module.product.dal.dataobject.sku.ProductSkuDO#getId()}
      */
     private Long skuId;
     /**

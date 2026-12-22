@@ -12,6 +12,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 
 import javax.annotation.Resource;
+import cn.iocoder.yudao.module.mes.service.wm.salesnotice.MesWmSalesNoticeLineService;
 
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
@@ -42,6 +43,8 @@ public class MesWmProductSalesLineServiceImplTest extends BaseDbUnitTest {
     private MesMdItemService itemService;
     @MockBean
     private MesWmBatchService batchService;
+    @MockBean
+    private MesWmSalesNoticeLineService salesNoticeLineService;
 
     @Test
     public void testUpdateProductSalesLineWhenOqcFinish_pass() {

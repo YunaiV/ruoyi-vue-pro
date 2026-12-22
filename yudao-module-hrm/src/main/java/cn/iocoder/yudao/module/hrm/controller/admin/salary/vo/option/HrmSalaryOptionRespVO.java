@@ -21,7 +21,7 @@ public class HrmSalaryOptionRespVO {
     @Schema(description = "薪资项名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "基本工资")
     private String name;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "固定薪资项")
     private String remark;
 
     @Schema(description = "是否系统默认项", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")

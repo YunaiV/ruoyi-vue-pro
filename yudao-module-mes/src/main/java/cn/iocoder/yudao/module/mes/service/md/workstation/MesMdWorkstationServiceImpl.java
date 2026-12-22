@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,7 +95,8 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     /**
      * 校验工作站的保存数据：编码、名称唯一，车间存在，工序存在且启用；并处理仓库层级（未指定仓库时补成虚拟线边库）
      */
-    private void validateWorkstationSaveData(Long id, MesMdWorkstationSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateWorkstationSaveData(Long id, MesMdWorkstationSaveReqVO reqVO) {
         // 校验编码唯一
         validateWorkstationCodeUnique(id, reqVO.getCode());
         // 校验名称唯一
@@ -142,7 +144,8 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     /**
      * 校验车间存在
      */
-    private void validateWorkshopExists(Long workshopId) {
+    @VisibleForTesting
+    void validateWorkshopExists(Long workshopId) {
         MesMdWorkshopDO workshop = workshopService.getWorkshop(workshopId);
         if (workshop == null) {
             throw exception(MD_WORKSHOP_NOT_EXISTS);
@@ -217,7 +220,8 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     /**
      * 校验工作站编码唯一
      */
-    private void validateWorkstationCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateWorkstationCodeUnique(Long id, String code) {
         MesMdWorkstationDO workstation = workstationMapper.selectByCode(code);
         if (workstation == null) {
             return;
@@ -230,7 +234,8 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     /**
      * 校验工作站名称唯一
      */
-    private void validateWorkstationNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateWorkstationNameUnique(Long id, String name) {
         MesMdWorkstationDO workstation = workstationMapper.selectByName(name);
         if (workstation == null) {
             return;

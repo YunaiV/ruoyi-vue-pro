@@ -19,7 +19,9 @@ public class AjDataSourceTestReqVO {
     @InEnum(value = AjDataSourceTypeEnum.class, message = "数据源类型必须是 {value}")
     private String type;
 
-    @Schema(description = "连接配置 JSON；password 按提交的值测试，不沿用已保存的口令", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "连接配置 JSON；password 按提交的值测试，不沿用已保存的口令", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"driverName\":\"com.mysql.cj.jdbc.Driver\","
+                    + "\"jdbcUrl\":\"jdbc:mysql://127.0.0.1:3306/db\",\"username\":\"root\",\"password\":\"\"}")
     @NotBlank(message = "连接配置不能为空")
     @Size(max = AjDataSourceDO.CONFIG_MAX_LENGTH, message = "连接配置长度不能超过 {max}")
     @ToString.Exclude // 含口令，不进日志

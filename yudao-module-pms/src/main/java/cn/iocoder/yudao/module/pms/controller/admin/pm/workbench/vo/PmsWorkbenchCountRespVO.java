@@ -9,16 +9,16 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 public class PmsWorkbenchCountRespVO {
 
-    @Schema(description = "需求数量", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "需求数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer requirementCount;
 
-    @Schema(description = "任务数量", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "任务数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer taskCount;
 
-    @Schema(description = "缺陷数量", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "缺陷数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer defectCount;
 
-    @Schema(description = "迭代数量", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "迭代数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer iterationCount;
 
 }

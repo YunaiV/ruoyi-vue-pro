@@ -30,7 +30,8 @@ public class PayChannelRespVO {
     @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "alipay_pc")
     private String code;
 
-    @Schema(description = "配置", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "配置", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"@class\":\"cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.alipay.AlipayPayClientConfig\",\"serverUrl\":\"https://openapi-sandbox.dl.alipaydev.com/gateway.do\",\"appId\":\"2021000000000000\",\"signType\":\"RSA2\",\"mode\":1,\"privateKey\":\"EXAMPLE_PRIVATE_KEY\",\"alipayPublicKey\":\"EXAMPLE_ALIPAY_PUBLIC_KEY\"}")
     private String config;
 
 }

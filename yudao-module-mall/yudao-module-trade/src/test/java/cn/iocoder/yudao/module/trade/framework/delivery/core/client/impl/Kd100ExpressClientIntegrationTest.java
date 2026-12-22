@@ -34,7 +34,7 @@ public class Kd100ExpressClientIntegrationTest {
     }
 
     @Test
-    @Disabled("集成测试，暂时忽略")
+    @Disabled("需要可用的快递 100 账号配置（key、customer）与可查询的真实运单号，手动执行")
     public void testGetExpressTrackList() {
         ExpressTrackQueryReqDTO reqDTO = new ExpressTrackQueryReqDTO();
         reqDTO.setExpressCode("STO");

@@ -88,6 +88,12 @@ public interface MesWmArrivalNoticeService {
      */
     List<MesWmArrivalNoticeDO> getArrivalNoticeList(Collection<Long> ids);
 
+    /**
+     * 按编号查询到货通知单 Map
+     *
+     * @param ids 编号集合
+     * @return 到货通知单 Map，key 为编号
+     */
     default Map<Long, MesWmArrivalNoticeDO> getArrivalNoticeMap(Collection<Long> ids) {
         return convertMap(getArrivalNoticeList(ids), MesWmArrivalNoticeDO::getId);
     }

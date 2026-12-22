@@ -5,7 +5,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance.BpmProcessInstanceCopyPageReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.task.BpmProcessInstanceCopyDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.task.BpmProcessInstanceCopyMapper;
-import cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.bpm.service.definition.BpmProcessDefinitionService;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.engine.repository.ProcessDefinition;
@@ -21,6 +20,9 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.PROCESS_DEFINITION_NOT_EXISTS;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.PROCESS_INSTANCE_NOT_EXISTS;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.TASK_NOT_EXISTS;
 
 /**
  * 流程抄送 Service 实现类
@@ -38,7 +40,6 @@ public class BpmProcessInstanceCopyServiceImpl implements BpmProcessInstanceCopy
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private BpmTaskQueryService taskQueryService;
-
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private BpmProcessInstanceQueryService processInstanceQueryService;
@@ -50,7 +51,7 @@ public class BpmProcessInstanceCopyServiceImpl implements BpmProcessInstanceCopy
     public void createProcessInstanceCopy(Collection<Long> userIds, String reason, String taskId) {
         Task task = taskQueryService.getTask(taskId);
         if (ObjectUtil.isNull(task)) {
-            throw exception(ErrorCodeConstants.TASK_NOT_EXISTS);
+            throw exception(TASK_NOT_EXISTS);
         }
         // 执行抄送
         createProcessInstanceCopy(userIds, reason,
@@ -63,13 +64,13 @@ public class BpmProcessInstanceCopyServiceImpl implements BpmProcessInstanceCopy
         // 1.1 校验流程实例存在
         ProcessInstance processInstance = processInstanceQueryService.getProcessInstance(processInstanceId);
         if (processInstance == null) {
-            throw exception(ErrorCodeConstants.PROCESS_INSTANCE_NOT_EXISTS);
+            throw exception(PROCESS_INSTANCE_NOT_EXISTS);
         }
         // 1.2 校验流程定义存在
         ProcessDefinition processDefinition = processDefinitionService.getProcessDefinition(
                 processInstance.getProcessDefinitionId());
         if (processDefinition == null) {
-            throw exception(ErrorCodeConstants.PROCESS_DEFINITION_NOT_EXISTS);
+            throw exception(PROCESS_DEFINITION_NOT_EXISTS);
         }
 
         // 2. 创建抄送流程

@@ -64,7 +64,7 @@ public class HrmAttendanceLeaveRespVO {
     @ExcelProperty(value = "请假事由", index = 10)
     private String reason;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "请审批")
     @ExcelProperty(value = "备注", index = 11)
     private String remark;
 
@@ -75,13 +75,13 @@ public class HrmAttendanceLeaveRespVO {
     @Schema(description = "审批状态", example = "1")
     private Integer approvalStatus;
 
-    @Schema(description = "流程实例编号")
+    @Schema(description = "流程实例编号", example = "1024")
     private String processInstanceId;
 
     @Schema(description = "审批时间")
     private LocalDateTime approvalTime;
 
-    @Schema(description = "审批意见")
+    @Schema(description = "审批意见", example = "同意")
     private String approvalReason;
 
 }

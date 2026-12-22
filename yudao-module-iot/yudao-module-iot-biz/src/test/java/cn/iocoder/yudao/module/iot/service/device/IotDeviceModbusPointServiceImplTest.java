@@ -393,8 +393,6 @@ public class IotDeviceModbusPointServiceImplTest extends BaseDbUnitTest {
         return thingModel;
     }
 
-    // ========== 随机对象 ==========
-
     /**
      * 随机点位：默认是位点位（FC03、BOOLEAN、1 个寄存器，位索引 0-15）
      */
@@ -417,6 +415,7 @@ public class IotDeviceModbusPointServiceImplTest extends BaseDbUnitTest {
     @SafeVarargs
     private static IotDeviceModbusPointSaveReqVO randomSaveReqVO(Consumer<IotDeviceModbusPointSaveReqVO>... consumers) {
         Consumer<IotDeviceModbusPointSaveReqVO> consumer = (o) -> {
+            o.setStatus(randomCommonStatus());
             o.setFunctionCode(IotModbusFunctionCodeEnum.READ_HOLDING_REGISTERS.getCode());
             o.setRegisterCount(1);
             o.setBitIndex(RandomUtil.randomInt(0, 16));

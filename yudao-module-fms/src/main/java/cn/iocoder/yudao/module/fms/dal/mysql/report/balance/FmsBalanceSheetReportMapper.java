@@ -15,7 +15,7 @@ import java.util.List;
 @Mapper
 public interface FmsBalanceSheetReportMapper extends BaseMapperX<FmsBalanceSheetReportDO> {
 
-    default List<FmsBalanceSheetReportDO> selectListByPeriod(
+    default List<FmsBalanceSheetReportDO> selectListByAccountSetIdAndFromPeriodAndToPeriodAndType(
             Long accountSetId, Integer fromPeriod, Integer toPeriod, Integer type) {
         return selectList(new LambdaQueryWrapperX<FmsBalanceSheetReportDO>()
                 .eq(FmsBalanceSheetReportDO::getAccountSetId, accountSetId)

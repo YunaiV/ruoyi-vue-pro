@@ -25,8 +25,6 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
     @Resource
     private MesWmProductSalesDetailMapper detailMapper;
 
-    // ==================== 辅助方法 ====================
-
     /**
      * 创建明细 DO，固定 BigDecimal 精度为 2 位，避免 H2 decimal(14,2) 精度不匹配
      */
@@ -36,8 +34,6 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
             consumer.accept(o);
         });
     }
-
-    // ==================== selectListByLineId ====================
 
     @Test
     public void testSelectListByLineId_match() {
@@ -94,8 +90,6 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
         assertTrue(result.isEmpty());
     }
 
-    // ==================== selectListBySalesId ====================
-
     @Test
     public void testSelectListBySalesId_match() {
         // mock 数据
@@ -151,8 +145,6 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
         assertTrue(result.isEmpty());
     }
 
-    // ==================== deleteByLineId ====================
-
     @Test
     public void testDeleteByLineId_deletesOnlyTargetLine() {
         // mock 数据
@@ -191,8 +183,6 @@ public class MesWmProductSalesDetailMapperTest extends BaseDbUnitTest {
         List<MesWmProductSalesDetailDO> result = detailMapper.selectListByLineId(lineId);
         assertTrue(result.isEmpty(), "同 lineId 下的所有记录均应被删除");
     }
-
-    // ==================== deleteBySalesId ====================
 
     @Test
     public void testDeleteBySalesId_deletesOnlyTargetSales() {

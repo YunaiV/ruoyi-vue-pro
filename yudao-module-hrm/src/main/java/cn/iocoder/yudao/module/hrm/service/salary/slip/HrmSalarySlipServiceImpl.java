@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDT
 import cn.iocoder.yudao.module.hrm.enums.salary.slip.HrmSalarySlipReadStatusEnum;
 import cn.iocoder.yudao.module.hrm.enums.salary.slip.HrmSalarySlipTemplateOptionTypeEnum;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -52,8 +53,10 @@ public class HrmSalarySlipServiceImpl implements HrmSalarySlipService {
 
     @Resource
     private HrmSalarySlipMapper salarySlipMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
+
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
 
@@ -164,13 +167,15 @@ public class HrmSalarySlipServiceImpl implements HrmSalarySlipService {
         salarySlipMapper.updateById(new HrmSalarySlipDO().setId(reqVO.getId()).setRemark(reqVO.getRemark()));
     }
 
-    private void validateSalarySlipExists(Long id) {
+    @VisibleForTesting
+    void validateSalarySlipExists(Long id) {
         if (salarySlipMapper.selectById(id) == null) {
             throw exception(SALARY_SLIP_NOT_EXISTS);
         }
     }
 
-    private HrmSalarySlipDO validateSalarySlipByEmployeeId(Long id, Long employeeId) {
+    @VisibleForTesting
+    HrmSalarySlipDO validateSalarySlipByEmployeeId(Long id, Long employeeId) {
         HrmSalarySlipDO salarySlip = salarySlipMapper.selectById(id);
         if (salarySlip == null || ObjectUtil.notEqual(salarySlip.getEmployeeId(), employeeId)) {
             throw exception(SALARY_SLIP_NOT_EXISTS);

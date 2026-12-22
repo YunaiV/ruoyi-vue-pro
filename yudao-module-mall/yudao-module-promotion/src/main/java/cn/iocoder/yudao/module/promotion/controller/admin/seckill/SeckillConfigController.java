@@ -3,8 +3,12 @@ package cn.iocoder.yudao.module.promotion.controller.admin.seckill;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.*;
-import cn.iocoder.yudao.module.promotion.convert.seckill.SeckillConfigConvert;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigPageReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigRespVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigSaveReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigSimpleRespVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigUpdateStatusReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillConfigDO;
 import cn.iocoder.yudao.module.promotion.service.seckill.SeckillConfigService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,7 +16,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
@@ -67,7 +78,7 @@ public class SeckillConfigController {
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:query')")
     public CommonResult<SeckillConfigRespVO> getSeckillConfig(@RequestParam("id") Long id) {
         SeckillConfigDO seckillConfig = seckillConfigService.getSeckillConfig(id);
-        return success(SeckillConfigConvert.INSTANCE.convert(seckillConfig));
+        return success(BeanUtils.toBean(seckillConfig, SeckillConfigRespVO.class));
     }
 
     @GetMapping("/list")
@@ -75,7 +86,7 @@ public class SeckillConfigController {
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:query')")
     public CommonResult<List<SeckillConfigRespVO>> getSeckillConfigList() {
         List<SeckillConfigDO> list = seckillConfigService.getSeckillConfigList();
-        return success(SeckillConfigConvert.INSTANCE.convertList(list));
+        return success(BeanUtils.toBean(list, SeckillConfigRespVO.class));
     }
 
     @GetMapping("/simple-list")
@@ -83,7 +94,7 @@ public class SeckillConfigController {
     public CommonResult<List<SeckillConfigSimpleRespVO>> getSimpleSeckillConfigList() {
         List<SeckillConfigDO> list = seckillConfigService.getSeckillConfigListByStatus(
                 CommonStatusEnum.ENABLE.getStatus());
-        return success(SeckillConfigConvert.INSTANCE.convertList1(list));
+        return success(BeanUtils.toBean(list, SeckillConfigSimpleRespVO.class));
     }
 
     @GetMapping("/page")
@@ -91,7 +102,7 @@ public class SeckillConfigController {
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:query')")
     public CommonResult<PageResult<SeckillConfigRespVO>> getSeckillConfigPage(@Valid SeckillConfigPageReqVO pageReqVO) {
         PageResult<SeckillConfigDO> pageResult = seckillConfigService.getSeckillConfigPage(pageReqVO);
-        return success(SeckillConfigConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, SeckillConfigRespVO.class));
     }
 
 }

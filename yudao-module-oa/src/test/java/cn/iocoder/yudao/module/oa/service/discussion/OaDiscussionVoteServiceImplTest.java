@@ -54,6 +54,7 @@ public class OaDiscussionVoteServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> discussionVoteService.voteDiscussion(discussionId,
                 Collections.singleton(randomLongId()), randomLongId()), DISCUSSION_VOTE_EXPIRED);
+        // 断言
         assertEquals(0L, voteRecordMapper.selectCount());
     }
 
@@ -75,6 +76,7 @@ public class OaDiscussionVoteServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> discussionVoteService.voteDiscussion(discussionId,
                 Collections.singleton(option.getId()), randomLongId()), DISCUSSION_VOTE_OPTION_NOT_EXISTS);
+        // 断言
         assertEquals(0L, voteRecordMapper.selectCount());
     }
 
@@ -97,7 +99,6 @@ public class OaDiscussionVoteServiceImplTest extends BaseDbUnitTest {
         // 调用
         discussionVoteService.voteDiscussion(discussionId, Collections.singleton(firstOption.getId()), userId);
         discussionVoteService.voteDiscussion(discussionId, Collections.singleton(secondOption.getId()), userId);
-
         // 断言
         assertEquals(2, voteRecordMapper.selectListByDiscussionIdAndUserId(discussionId, userId).size());
     }

@@ -42,7 +42,7 @@ public class PayOrderRespVO {
     @Schema(description = "渠道手续金额，单位：分", example = "100")
     private Integer channelFeePrice;
 
-    @Schema(description = "支付状态，参见 PayOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "支付状态，参见 PayOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "用户 IP", requiredMode = Schema.RequiredMode.REQUIRED, example = "127.0.0.1")

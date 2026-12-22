@@ -46,6 +46,7 @@ public interface PayWalletService {
      * @param walletId   钱包编号
      * @param outTradeNo 外部订单号
      * @param price      金额
+     * @return 钱包支付流水
      */
     PayWalletTransactionDO orderPay(Long walletId, String outTradeNo, Integer price);
 
@@ -57,6 +58,7 @@ public interface PayWalletService {
      * @param outRefundNo 外部退款号
      * @param refundPrice 退款金额
      * @param reason      退款原因
+     * @return 钱包退款流水
      */
     PayWalletTransactionDO orderRefund(String outRefundNo, Integer refundPrice, String reason);
 

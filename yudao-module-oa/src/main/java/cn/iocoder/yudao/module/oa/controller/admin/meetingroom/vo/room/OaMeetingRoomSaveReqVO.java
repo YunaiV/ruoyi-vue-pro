@@ -1,8 +1,14 @@
 package cn.iocoder.yudao.module.oa.controller.admin.meetingroom.vo.room;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.oa.enums.meetingroom.*;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomBookingScopeEnum;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomStatusEnum;
+import cn.iocoder.yudao.module.oa.enums.meetingroom.OaMeetingRoomTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.Min;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
 import lombok.Data;
 
 import javax.validation.constraints.*;
@@ -25,7 +31,7 @@ public class OaMeetingRoomSaveReqVO {
     @Size(max = 255, message = "位置长度不能超过 {max} 个字符")
     private String location;
 
-    @Schema(description = "会议室类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "会议室类型，参见 OaMeetingRoomTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "类型不能为空")
     @InEnum(value = OaMeetingRoomTypeEnum.class, message = "会议室类型不正确")
     private Integer type;
@@ -34,7 +40,7 @@ public class OaMeetingRoomSaveReqVO {
     @NotNull(message = "负责人不能为空")
     private Long managerUserId;
 
-    @Schema(description = "可用状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "可用状态，参见 OaMeetingRoomStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "可用状态不能为空")
     @InEnum(value = OaMeetingRoomStatusEnum.class, message = "可用状态不正确")
     private Integer status;
@@ -59,7 +65,7 @@ public class OaMeetingRoomSaveReqVO {
     @NotNull(message = "预定需审批不能为空")
     private Boolean needApproval;
 
-    @Schema(description = "可预定范围", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "可预定范围，参见 OaMeetingRoomBookingScopeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "可预定范围不能为空")
     @InEnum(value = OaMeetingRoomBookingScopeEnum.class, message = "可预定范围不正确")
     private Integer bookingScope;

@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.mes.enums.wm.BarcodeBizTypeEnum;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -149,7 +150,8 @@ public class MesProCardServiceImpl implements MesProCardService {
     /**
      * 校验流转卡存在，并返回流转卡
      */
-    private MesProCardDO validateCardExistsInternal(Long id) {
+    @VisibleForTesting
+    MesProCardDO validateCardExistsInternal(Long id) {
         MesProCardDO card = cardMapper.selectById(id);
         if (card == null) {
             throw exception(PRO_CARD_NOT_EXISTS);
@@ -160,7 +162,8 @@ public class MesProCardServiceImpl implements MesProCardService {
     /**
      * 校验流转卡存在，且处于指定状态
      */
-    private MesProCardDO validateCardExistsAndStatus(Long id, MesProWorkOrderStatusEnum status) {
+    @VisibleForTesting
+    MesProCardDO validateCardExistsAndStatus(Long id, MesProWorkOrderStatusEnum status) {
         MesProCardDO card = validateCardExistsInternal(id);
         if (ObjUtil.notEqual(status.getStatus(), card.getStatus())) {
             throw exception(PRO_CARD_STATUS_ERROR);
@@ -171,7 +174,8 @@ public class MesProCardServiceImpl implements MesProCardService {
     /**
      * 校验流转卡编码唯一；编码为空时不校验
      */
-    private void validateCardCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCardCodeUnique(Long id, String code) {
         if (code == null) {
             return;
         }
@@ -187,7 +191,8 @@ public class MesProCardServiceImpl implements MesProCardService {
     /**
      * 校验流转卡的保存数据：编码唯一、工单已确认、物料存在且就是工单的产品
      */
-    private void validateCardSaveData(MesProCardSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCardSaveData(MesProCardSaveReqVO reqVO) {
         // 校验编码唯一
         validateCardCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验工单存在

@@ -34,7 +34,12 @@ public class AjDocumentDesignReqVO {
     private String setParam;
 
     @Schema(description = "设计内容：报表类型对应的 Univer 快照（Excel 工作簿、Word 文档、PDF）的 JSON 串，UTF-8 编码后 ≤ 16777215 字节",
-            requiredMode = Schema.RequiredMode.REQUIRED)
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"id\":\"w\",\"sheetOrder\":[\"a\"],\"styles\":{},"
+                    + "\"custom\":{\"ajFormat\":{\"type\":\"univer\",\"version\":1}},"
+                    + "\"sheets\":{\"a\":{\"id\":\"a\",\"name\":\"A\","
+                    + "\"cellData\":{\"0\":{\"0\":{\"v\":\"x\",\"t\":1},"
+                    + "\"1\":{\"v\":\"y\",\"t\":1,\"s\":{\"vt\":2}}}}}}}")
     @NotBlank(message = "报表内容不能为空")
     private String content;
 

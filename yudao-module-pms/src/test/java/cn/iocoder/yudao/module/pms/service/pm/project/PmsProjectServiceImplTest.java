@@ -395,8 +395,6 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         assertEquals(managedProject.getId(), pageResult.getList().get(0).getId());
     }
 
-    // ========== 随机对象 ==========
-
     private static PmsProjectSaveReqVO randomProjectSaveReqVO() {
         LocalDateTime startTime = LocalDateTime.now().plusDays(1);
         return randomPojo(PmsProjectSaveReqVO.class,

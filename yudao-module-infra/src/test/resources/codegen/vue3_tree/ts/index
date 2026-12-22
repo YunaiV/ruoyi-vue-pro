@@ -27,7 +27,7 @@ export const getCategoryList = async (params?: InfraCategoryListReqVO) => {
 
 /** 查询分类 */
 export const getCategory = async (id: number) => {
-  return await request.get<InfraCategoryRespVO>({ url: `/infra/category/get?id=` + id })
+  return await request.get<InfraCategoryRespVO | null>({ url: `/infra/category/get?id=` + id })
 }
 
 /** 新增分类 */

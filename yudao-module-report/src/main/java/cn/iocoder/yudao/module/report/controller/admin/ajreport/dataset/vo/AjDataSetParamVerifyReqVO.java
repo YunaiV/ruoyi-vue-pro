@@ -32,7 +32,7 @@ public class AjDataSetParamVerifyReqVO {
     @Schema(description = "是否必填", example = "true")
     private Boolean required;
 
-    @Schema(description = "校验脚本（JS）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "校验脚本（JS）", requiredMode = Schema.RequiredMode.REQUIRED, example = "function verification(data){\n\treturn true;\n}")
     @NotBlank(message = "校验脚本不能为空")
     @Size(max = 2048, message = "校验脚本长度不能超过 2048")
     private String validationScript;

@@ -52,7 +52,7 @@ public class MesCalPlanRespVO {
     @ExcelProperty("状态")
     private Integer status;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     @ExcelProperty("备注")
     private String remark;
 

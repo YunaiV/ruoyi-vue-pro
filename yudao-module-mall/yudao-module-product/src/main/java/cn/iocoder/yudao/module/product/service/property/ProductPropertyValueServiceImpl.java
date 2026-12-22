@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.product.controller.admin.property.vo.value.Produc
 import cn.iocoder.yudao.module.product.dal.dataobject.property.ProductPropertyValueDO;
 import cn.iocoder.yudao.module.product.dal.mysql.property.ProductPropertyValueMapper;
 import cn.iocoder.yudao.module.product.service.sku.ProductSkuService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -79,7 +80,8 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
      *
      * @param id 属性值编号
      */
-    private void validatePropertyValueExists(Long id) {
+    @VisibleForTesting
+    void validatePropertyValueExists(Long id) {
         if (productPropertyValueMapper.selectById(id) == null) {
             throw exception(PROPERTY_VALUE_NOT_EXISTS);
         }

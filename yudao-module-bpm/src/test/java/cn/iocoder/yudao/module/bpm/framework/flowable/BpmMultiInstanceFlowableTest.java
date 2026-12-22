@@ -98,8 +98,6 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         deploymentIds.forEach(id -> repositoryService.deleteDeployment(id, true));
     }
 
-    // ========== 多人审批 ==========
-
     @Test
     public void testApproveTask_any() {
         // 准备参数
@@ -141,7 +139,8 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         // 调用 + 断言：用户 1 审批通过，仍需等待用户 2 审批
         approveTask(tasks.get(0));
         assertEquals(ListUtil.of(tasks.get(1).getId()), convertList(getRunningTasks(processInstanceId), Task::getId));
-        // 调用 + 断言：用户 2 审批通过，流程审批通过
+
+        // 调用，并断言：用户 2 审批通过，流程审批通过
         approveTask(tasks.get(1));
         assertProcessInstanceStatus(processInstanceId, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
     }
@@ -158,7 +157,8 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         approveTask(tasks.get(0));
         assertEquals(ListUtil.of(tasks.get(1).getId(), tasks.get(2).getId()),
                 convertList(getRunningTasks(processInstanceId), Task::getId));
-        // 调用 + 断言：用户 2 审批通过（2/3 >= 60%），用户 3 的任务被取消，流程审批通过
+
+        // 调用，并断言：用户 2 审批通过（2/3 >= 60%），用户 3 的任务被取消，流程审批通过
         approveTask(tasks.get(1));
         assertTaskStatus(tasks.get(2).getId(), BpmTaskStatusEnum.CANCEL.getStatus(),
                 BpmReasonEnum.CANCEL_BY_SYSTEM.getReason());
@@ -268,12 +268,11 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         approveTask(task1);
         Task task2 = getRunningTask(processInstanceId);
         assertEquals("2", task2.getAssignee());
-        // 调用 + 断言：用户 2 审批通过，流程审批通过
+
+        // 调用，并断言：用户 2 审批通过，流程审批通过
         approveTask(task2);
         assertProcessInstanceStatus(processInstanceId, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
     }
-
-    // ========== 子流程多实例 ==========
 
     @Test
     public void testCallActivity_fixedQuantity() {
@@ -313,8 +312,6 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         assertProcessInstanceStatus(processInstanceId, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
     }
 
-    // ========== Simple 设计器模型 ==========
-
     @Test
     public void testSimpleModel_ratioApproveThenChildProcess() {
         // 准备参数：由 SimpleModelUtils 生成【会签 -> 子流程（固定数量 2 个）】的流程，与 Simple 设计器保存后部署的模型一致
@@ -346,14 +343,13 @@ public class BpmMultiInstanceFlowableTest extends BaseFlowableUnitTest {
         List<Task> tasks = getRunningTasks(processInstanceId);
         assertEquals(ListUtil.of("1", "2"), convertList(tasks, Task::getAssignee));
         tasks.forEach(this::approveTask);
-        // 调用 + 断言：并行发起 2 个子流程，全部审批通过后，主流程结束
+
+        // 调用，并断言：并行发起 2 个子流程，全部审批通过后，主流程结束
         List<ProcessInstance> children = getChildProcessInstances(processInstanceId);
         assertEquals(2, children.size());
         children.forEach(child -> approveTask(getRunningTask(child.getId())));
         assertProcessInstanceStatus(processInstanceId, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
     }
-
-    // ========== 私有方法 ==========
 
     private String startProcessInstance(String processDefinitionKey, Map<String, Object> variables) {
         return processInstanceUpdateService.createProcessInstance(1L, new BpmProcessInstanceCreateReqDTO()

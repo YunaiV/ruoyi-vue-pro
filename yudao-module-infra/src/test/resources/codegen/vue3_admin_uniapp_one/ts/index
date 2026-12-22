@@ -44,7 +44,7 @@ export function getStudentPage(params: InfraStudentPageReqVO) {
 
 /** 查询学生 */
 export function getStudent(id: number) {
-  return http.get<InfraStudentRespVO>(`/infra/student/get?id=${id}`)
+  return http.get<InfraStudentRespVO | null>(`/infra/student/get?id=${id}`)
 }
 
 /** 新增学生 */

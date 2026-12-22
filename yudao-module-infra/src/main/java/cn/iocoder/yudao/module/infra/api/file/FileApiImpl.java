@@ -1,10 +1,11 @@
 package cn.iocoder.yudao.module.infra.api.file;
 
 import cn.iocoder.yudao.module.infra.service.file.FileService;
+import javax.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import javax.annotation.Resource;
+import java.util.List;
 
 /**
  * 文件 API 实现类
@@ -26,6 +27,16 @@ public class FileApiImpl implements FileApi {
     @Override
     public String presignGetUrl(String url, Integer expirationSeconds) {
         return fileService.presignGetUrl(url, expirationSeconds);
+    }
+
+    @Override
+    public List<String> presignGetUrlList(List<String> urls, Integer expirationSeconds) {
+        return fileService.presignGetUrlList(urls, expirationSeconds);
+    }
+
+    @Override
+    public byte[] getFileContentByUrl(String url, long maxBytes) {
+        return fileService.getFileContentByUrl(url, maxBytes);
     }
 
 }

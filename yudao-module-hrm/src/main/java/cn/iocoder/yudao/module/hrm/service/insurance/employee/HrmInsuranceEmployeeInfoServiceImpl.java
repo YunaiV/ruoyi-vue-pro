@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeEntryStatusEnu
 import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeStatusEnum;
 import cn.iocoder.yudao.module.hrm.service.employee.info.HrmEmployeeService;
 import cn.iocoder.yudao.module.hrm.service.insurance.config.HrmInsuranceSchemeService;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -52,6 +53,7 @@ public class HrmInsuranceEmployeeInfoServiceImpl implements HrmInsuranceEmployee
 
     @Resource
     private HrmInsuranceEmployeeInfoMapper insuranceEmployeeInfoMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
     @Resource
@@ -219,7 +221,8 @@ public class HrmInsuranceEmployeeInfoServiceImpl implements HrmInsuranceEmployee
      *
      * @param employee 员工
      */
-    private void validateEmployeeEligible(HrmEmployeeDO employee) {
+    @VisibleForTesting
+    void validateEmployeeEligible(HrmEmployeeDO employee) {
         if (!HrmEmployeeStatusEnum.FULL_TIME_STATUSES.contains(employee.getStatus())
                 || !HrmEmployeeEntryStatusEnum.ACTIVE_STATUSES.contains(employee.getEntryStatus())) {
             throw exception(INSURANCE_EMP_STATUS_ILLEGAL);

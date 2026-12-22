@@ -32,7 +32,7 @@ public class HrmInsuranceSchemeSaveReqVO {
     @Size(max = 64, message = "户籍类型不能超过 64 个字符")
     private String householdType;
 
-    @Schema(description = "方案类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "方案类型，参见 HrmInsuranceSchemeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "方案类型不能为空")
     @InEnum(value = HrmInsuranceSchemeTypeEnum.class, message = "方案类型必须是 {value}")
     private Integer type;

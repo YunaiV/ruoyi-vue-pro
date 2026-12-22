@@ -21,12 +21,12 @@ public class OaPlanSaveReqVO {
     @Schema(description = "计划编号", example = "1024")
     private Long id;
 
-    @Schema(description = "计划类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "计划类型，参见 OaPlanTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "计划类型不能为空")
     @InEnum(value = OaPlanTypeEnum.class, message = "计划类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "计划状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "计划状态，参见 OaPlanStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "计划状态不能为空")
     @InEnum(value = OaPlanStatusEnum.class, message = "计划状态必须是 {value}")
     private Integer status;

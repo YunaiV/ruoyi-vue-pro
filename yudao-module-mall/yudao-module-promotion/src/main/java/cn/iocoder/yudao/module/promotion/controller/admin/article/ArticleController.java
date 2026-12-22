@@ -2,10 +2,10 @@ package cn.iocoder.yudao.module.promotion.controller.admin.article;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticlePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleRespVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleSaveReqVO;
-import cn.iocoder.yudao.module.promotion.convert.article.ArticleConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleDO;
 import cn.iocoder.yudao.module.promotion.service.article.ArticleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,7 +13,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
@@ -59,7 +66,7 @@ public class ArticleController {
     @PreAuthorize("@ss.hasPermission('promotion:article:query')")
     public CommonResult<ArticleRespVO> getArticle(@RequestParam("id") Long id) {
         ArticleDO article = articleService.getArticle(id);
-        return success(ArticleConvert.INSTANCE.convert(article));
+        return success(BeanUtils.toBean(article, ArticleRespVO.class));
     }
 
     @GetMapping("/page")
@@ -67,7 +74,7 @@ public class ArticleController {
     @PreAuthorize("@ss.hasPermission('promotion:article:query')")
     public CommonResult<PageResult<ArticleRespVO>> getArticlePage(@Valid ArticlePageReqVO pageReqVO) {
         PageResult<ArticleDO> pageResult = articleService.getArticlePage(pageReqVO);
-        return success(ArticleConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, ArticleRespVO.class));
     }
 
 }

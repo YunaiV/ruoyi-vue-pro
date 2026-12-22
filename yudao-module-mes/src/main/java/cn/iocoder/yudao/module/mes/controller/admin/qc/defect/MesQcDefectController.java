@@ -16,7 +16,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
@@ -79,7 +86,7 @@ public class MesQcDefectController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "查询缺陷类型精简列表", description = "主要用于前端的下拉选项")
-    public CommonResult<List<MesQcDefectRespVO>> getDefectSimpleList() {
+    public CommonResult<List<MesQcDefectRespVO>> getSimpleDefectList() {
         List<MesQcDefectDO> list = defectService.getDefectList();
         return success(BeanUtils.toBean(list, MesQcDefectRespVO.class));
     }

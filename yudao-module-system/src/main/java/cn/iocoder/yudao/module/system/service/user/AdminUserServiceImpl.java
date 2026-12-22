@@ -48,7 +48,16 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
 import javax.validation.ConstraintViolationException;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -335,7 +344,8 @@ public class AdminUserServiceImpl implements AdminUserService {
      * @param id 用户编号
      * @param errorCode 是管理员时抛出的错误码，由调用方按禁用或删除场景传入
      */
-    private void validateUserNotAdmin(Long id, ErrorCode errorCode) {
+    @VisibleForTesting
+    void validateUserNotAdmin(Long id, ErrorCode errorCode) {
         Set<Long> roleIds = permissionService.getUserRoleIdListByUserId(id);
         if (CollUtil.isEmpty(roleIds)) {
             return;
@@ -471,7 +481,8 @@ public class AdminUserServiceImpl implements AdminUserService {
      * @param id 用户编号，新增时为 null
      * @return 修改时返回更新前的用户，新增时返回 null
      */
-    private AdminUserDO validateUserForCreateOrUpdate(Long id, String username, String mobile, String email,
+    @VisibleForTesting
+    AdminUserDO validateUserForCreateOrUpdate(Long id, String username, String mobile, String email,
                                                Long deptId, Set<Long> postIds) {
         // 关闭数据权限，避免因为没有数据权限，查询不到数据，进而导致唯一校验不正确
         return DataPermissionUtils.executeIgnore(() -> {

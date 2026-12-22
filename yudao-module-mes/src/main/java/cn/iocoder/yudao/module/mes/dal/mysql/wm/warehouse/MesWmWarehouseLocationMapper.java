@@ -30,8 +30,7 @@ public interface MesWmWarehouseLocationMapper extends BaseMapperX<MesWmWarehouse
     }
 
     default MesWmWarehouseLocationDO selectByCode(String code) {
-        return selectOne(new LambdaQueryWrapperX<MesWmWarehouseLocationDO>()
-                .eq(MesWmWarehouseLocationDO::getCode, code));
+        return selectOne(MesWmWarehouseLocationDO::getCode, code);
     }
 
     default MesWmWarehouseLocationDO selectByName(Long warehouseId, String name) {
@@ -40,7 +39,7 @@ public interface MesWmWarehouseLocationMapper extends BaseMapperX<MesWmWarehouse
                 .eq(MesWmWarehouseLocationDO::getName, name));
     }
 
-    default List<MesWmWarehouseLocationDO> selectSimpleList(Long warehouseId) {
+    default List<MesWmWarehouseLocationDO> selectListByWarehouseId(Long warehouseId) {
         return selectList(new LambdaQueryWrapperX<MesWmWarehouseLocationDO>()
                 .eqIfPresent(MesWmWarehouseLocationDO::getWarehouseId, warehouseId)
                 .orderByDesc(MesWmWarehouseLocationDO::getId));

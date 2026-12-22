@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.pay.controller.admin.refund.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.pay.enums.PayChannelEnum;
+import cn.iocoder.yudao.module.pay.enums.refund.PayRefundStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,6 +20,7 @@ public class PayRefundPageReqVO extends PageParam {
     private Long appId;
 
     @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", example = "wx_app")
+    @InEnum(PayChannelEnum.class)
     private String channelCode;
 
     @Schema(description = "商户支付单号", example = "10")
@@ -32,6 +36,7 @@ public class PayRefundPageReqVO extends PageParam {
     private String channelRefundNo;
 
     @Schema(description = "退款状态，参见 PayRefundStatusEnum 枚举", example = "0")
+    @InEnum(PayRefundStatusEnum.class)
     private Integer status;
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

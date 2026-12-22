@@ -13,7 +13,16 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
@@ -44,7 +53,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         return AjSqlTemplate.parse(template, MYSQL_URL, values, values, null);
     }
 
-    // ========== 原版示例模板（doc/example、文档） ==========
+    // 原版示例模板（doc/example、文档）
 
     @Test
     public void testParse_ajExampleTemplates() {
@@ -61,8 +70,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
                 + " where city_name =? group by create_time ;", single.getSql());
         assertEquals(Collections.singletonList("北京"), AjSqlTemplate.getArgs(single));
     }
-
-    // ========== 引号里的参数 ==========
 
     @Test
     public void testParse_quotedValue_structureUnchanged() {
@@ -120,8 +127,8 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         String template = "select * from t where a = N'${u}' and b = n'${u}' and c in (N'${u}') and d = N'${v}' and e = N'${p}'"
                 + " and f = N'%${u}%' and g = case when x = 1 then'${u}'end and h = colN'${u}'";
 
-        // 调用：Oracle、MySQL、PostgreSQL 都有 N'…' 字符串
         for (String url : new String[]{"jdbc:oracle:thin:@//127.0.0.1:1521/orcl", MYSQL_URL, PG_URL}) {
+            // 调用：Oracle、MySQL、PostgreSQL 都有 N'…' 字符串
             BoundSql boundSql = AjSqlTemplate.parse(template, url, values, values, null, serverNames);
             // 断言：只由服务端参数组成、值为 null 时，N 前缀一并换成 NULL；有值、普通参数、与其他文字写在一起时同原约定（N 后接 ?）；
             // then'…' 的 N 属于关键字，不是前缀，NULL 与前后的关键字之间补空格；colN 也不是前缀
@@ -266,11 +273,10 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：MySQL 字符串里除 \% \_ 外的反斜杠转义、没有闭合的引号
         assertServiceExceptionCode(() -> parse("select * from t where a = '\\n${a}'", ctx("a", "1")), AJ_DATA_SET_SQL_TEMPLATE_INVALID);
         assertServiceExceptionCode(() -> parse("select * from t where a = '${a}", ctx("a", "1")), AJ_DATA_SET_SQL_TEMPLATE_INVALID);
+        // 断言
         // 不含参数的字符串原样保留，由数据库判断
         assertEquals("select 'a\\'b'", parse("select 'a\\'b'", ctx()).getSql());
     }
-
-    // ========== 引号外的参数 ==========
 
     @Test
     public void testParse_bareValue_types() {
@@ -362,12 +368,11 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         assertServiceException(() -> parse("select ${a", ctx()), AJ_DATA_SET_PARAM_INCOMPLETE);
         assertServiceException(() -> parse("select '${a'", ctx()), AJ_DATA_SET_PARAM_INCOMPLETE);
         assertServiceException(() -> parse("select ${a${b}}", ctx()), AJ_DATA_SET_PARAM_INCOMPLETE);
+        // 断言
         // 没有参数、空白模板
         assertEquals("select 1", parse("select 1", null).getSql());
         assertEquals("", parse(null, null).getSql());
     }
-
-    // ========== SQL 片段 ==========
 
     @Test
     public void testParse_sqlFragment() {
@@ -448,7 +453,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         org.mockito.Mockito.verify(oscar).setString(1, "2024-01-01");
     }
 
-    // ========== 动态 SQL（UP-F15） ==========
+    // 动态 SQL（UP-F15）
 
     @Test
     public void testParse_dynamic_ifKeepsWhenHasValue() {
@@ -747,6 +752,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：美元引用里的占位符绑定不上，报错
         assertServiceExceptionCode(() -> AjSqlTemplate.parse("--#dynamic\nselect $q$ ${id} $q$", PG_URL, ctx("id", 1), null, null),
                 AJ_DATA_SET_SQL_TEMPLATE_INVALID);
+
         // 调用
         BoundSql old = AjSqlTemplate.parse("select $$ '${id}' $$", PG_URL, ctx("id", 1), null, null);
         // 断言：旧模式（没有 --#dynamic）同原来，美元引用不单独识别
@@ -914,8 +920,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         assertEquals(expected.toString(), boundSql.getSql());
         assertEquals(expectedArgs, AjSqlTemplate.getArgs(boundSql));
     }
-
-    // ========== 绑定、包装 ==========
 
     @Test
     public void testBindAndWrap_executeOnH2() throws SQLException {

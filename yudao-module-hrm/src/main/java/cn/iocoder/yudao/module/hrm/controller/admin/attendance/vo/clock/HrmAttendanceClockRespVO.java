@@ -56,17 +56,17 @@ public class HrmAttendanceClockRespVO {
     @ExcelProperty(value = "应打卡时间", index = 7)
     private LocalDateTime attendanceTime;
 
-    @Schema(description = "打卡来源")
+    @Schema(description = "打卡来源", example = "1")
     @ExcelProperty(value = "来源", index = 10, converter = DictConvert.class)
     @DictFormat(DictTypeConstants.HRM_ATTENDANCE_CLOCK_SOURCE)
     private Integer sourceType;
 
-    @Schema(description = "打卡状态")
+    @Schema(description = "打卡状态", example = "0")
     @ExcelProperty(value = "打卡状态", index = 9, converter = DictConvert.class)
     @DictFormat(DictTypeConstants.HRM_ATTENDANCE_CLOCK_STATUS)
     private Integer status;
 
-    @Schema(description = "打卡阶段")
+    @Schema(description = "打卡阶段", example = "1")
     private Integer stage;
 
     @Schema(description = "打卡地址", example = "总部大楼")

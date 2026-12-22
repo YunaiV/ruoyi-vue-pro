@@ -9,6 +9,11 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * HRM 定薪/调薪记录 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmSalaryChangeRecordMapper extends BaseMapperX<HrmSalaryChangeRecordDO> {
 

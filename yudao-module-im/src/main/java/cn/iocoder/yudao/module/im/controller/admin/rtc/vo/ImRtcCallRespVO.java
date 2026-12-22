@@ -15,7 +15,7 @@ public class ImRtcCallRespVO {
     @Schema(description = "LiveKit Server WebSocket 地址；前端 connect 用", example = "ws://127.0.0.1:7880")
     private String livekitUrl;
 
-    @Schema(description = "LiveKit 接入 Token；通话已结束时为空")
+    @Schema(description = "LiveKit 接入 Token；通话已结束时为空", example = "example-header.example-payload.example-signature")
     private String token;
 
     @Schema(description = "会话类型，参见 ImConversationTypeEnum 枚举", example = "1")

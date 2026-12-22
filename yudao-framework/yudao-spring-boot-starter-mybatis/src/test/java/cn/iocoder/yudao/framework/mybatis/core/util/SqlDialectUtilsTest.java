@@ -67,8 +67,6 @@ public class SqlDialectUtilsTest {
         new SpringUtil().postProcessBeanFactory(originBeanFactory);
     }
 
-    // ========== SQL 片段 ==========
-
     @Test
     public void testFormatDate() {
         assertEquals("DATE_FORMAT(create_time, '%Y-%m-%d')", SqlDialectUtils.formatDate(Dialect.ORIGINAL, "create_time"));
@@ -87,7 +85,7 @@ public class SqlDialectUtilsTest {
 
     @Test
     public void testFormatYearDashMonth() {
-        assertEquals("CONCAT(EXTRACT(YEAR FROM pay_time), '-', LPAD(CONCAT(EXTRACT(MONTH FROM pay_time)), 2, '0'))",
+        assertEquals("DATE_FORMAT(pay_time, '%Y-%m')",
                 SqlDialectUtils.formatYearDashMonth(Dialect.ORIGINAL, "pay_time"));
         assertEquals("TO_CHAR(pay_time, 'YYYY-MM')", SqlDialectUtils.formatYearDashMonth(Dialect.POSTGRESQL, "pay_time"));
         assertEquals("TO_CHAR(pay_time, 'YYYY-MM')", SqlDialectUtils.formatYearDashMonth(Dialect.ORACLE, "pay_time"));
@@ -239,8 +237,6 @@ public class SqlDialectUtilsTest {
         }
     }
 
-    // ========== 逗号分隔列表 ==========
-
     @Test
     public void testFindInSetColumn() {
         // 原有片段保持不变，不追加 <> 0
@@ -350,8 +346,6 @@ public class SqlDialectUtilsTest {
             assertNotNull(CCJSqlParserUtil.parse(sql), route.getValue() + " " + sql);
         }
     }
-
-    // ========== JSON 数组 ==========
 
     @Test
     public void testJsonArrayContains() {
@@ -733,8 +727,6 @@ public class SqlDialectUtilsTest {
         assertEquals(Dialect.POSTGRESQL, SqlDialectUtils.getJsonDialect());
     }
 
-    // ========== 行数限制 ==========
-
     @Test
     public void testLimitRows() {
         assertEquals("LIMIT 1", SqlDialectUtils.limitRows(Dialect.ORIGINAL, 1, false));
@@ -775,8 +767,6 @@ public class SqlDialectUtilsTest {
             assertThrows(IllegalArgumentException.class, () -> SqlDialectUtils.limitParam(dialect, null, true));
         }
     }
-
-    // ========== 分批删除 ==========
 
     @Test
     public void testDeleteBatchByLessThan() {
@@ -827,8 +817,6 @@ public class SqlDialectUtilsTest {
             assertNotNull(CCJSqlParserUtil.parse(unorderedSql), dialect + " " + unorderedSql);
         }
     }
-
-    // ========== 方言识别 ==========
 
     @Test
     public void testResolveDialect_accepted() throws SQLException {
@@ -1120,8 +1108,6 @@ public class SqlDialectUtilsTest {
         Exception ex = assertThrows(Exception.class, () -> sqlSource.getBoundSql(com.google.common.collect.ImmutableMap.of("year", 2026)));
         assertTrue(causeMessages(ex).contains("不支持的数据库产品：SQLite"), causeMessages(ex));
     }
-
-    // ========== 工具方法 ==========
 
     private static Dialect resolveJson(String productName, String url, int majorVersion) throws SQLException {
         return SqlDialectUtils.resolveJsonDialect(new FakeDataSource(productName, url, majorVersion).getMetaData());

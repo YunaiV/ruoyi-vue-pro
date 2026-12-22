@@ -2,15 +2,15 @@ package cn.iocoder.yudao.module.iot.enums.rule;
 
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 
 /**
  * IoT 场景联动的执行动作类型枚举
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 @Getter
 public enum IotSceneRuleActionTypeEnum implements ArrayValuable<Integer> {
 

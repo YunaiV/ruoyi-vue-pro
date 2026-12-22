@@ -169,8 +169,6 @@ public class SmsLogServiceImplTest extends BaseDbUnitTest {
         assertEquals(apiReceiveMsg, dbSmsLog.getApiReceiveMsg());
     }
 
-    // ========== 随机对象 ==========
-
     @SafeVarargs
     private static SmsLogDO randomSmsLogDO(Consumer<SmsLogDO>... consumers) {
         Consumer<SmsLogDO> consumer = (o) -> {

@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.oa.controller.admin.mail.vo.account.OaMailAccount
 import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailAccountDO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.mail.OaMailProviderDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.mail.OaMailAccountMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -176,7 +177,8 @@ public class OaMailAccountServiceImpl implements OaMailAccountService {
      * @param providerId 邮箱服务配置编号
      * @return 邮箱服务配置
      */
-    private OaMailProviderDO validateMailProviderEnabled(Long providerId) {
+    @VisibleForTesting
+    OaMailProviderDO validateMailProviderEnabled(Long providerId) {
         OaMailProviderDO provider = mailProviderService.validateMailProviderExists(providerId);
         if (CommonStatusEnum.isDisable(provider.getStatus())) {
             throw exception(MAIL_PROVIDER_DISABLED);

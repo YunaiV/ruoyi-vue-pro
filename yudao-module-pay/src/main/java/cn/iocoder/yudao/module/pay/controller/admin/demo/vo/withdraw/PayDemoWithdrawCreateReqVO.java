@@ -3,7 +3,13 @@ package cn.iocoder.yudao.module.pay.controller.admin.demo.vo.withdraw;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.pay.enums.demo.PayDemoWithdrawTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.AssertTrue;
+import javax.validation.constraints.Min;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 
 import javax.validation.constraints.*;
@@ -34,6 +40,7 @@ public class PayDemoWithdrawCreateReqVO {
     private Integer type;
 
     @AssertTrue(message = "收款人姓名")
+    @JsonIgnore
     public boolean isUserNameValid() {
         // 特殊：支付宝必须填写用户名！！！
         return ObjectUtil.notEqual(type, PayDemoWithdrawTypeEnum.ALIPAY.getType())

@@ -111,7 +111,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：CON 先回空 ACK，再（在透传 worker 上）处理，最后以分离响应返回一次 JSON 结果，data = {messageId}
         Map<String, Object> json = captureResponse();
         InOrder inOrder = inOrder(exchange, deviceMessageService);
@@ -137,7 +136,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：NON 不回空 ACK，直接响应一次 JSON 结果
         verify(exchange, never()).accept();
         Map<String, Object> json = captureResponse();
@@ -158,7 +156,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：CON 已先回空 ACK；截止前失败，响应一次错误 JSON
         verify(exchange).accept();
         Map<String, Object> json = captureResponse();
@@ -289,7 +286,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：立即响应一次 429，不调用发送
         assertEquals(TOO_MANY_REQUESTS.getCode(), captureResponse().get("code"));
         verify(deviceMessageService, never()).sendRawMessage(any(), any(), any(), any(), any(), anyLong());
@@ -305,7 +301,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：响应一次 500
         assertEquals(INTERNAL_SERVER_ERROR.getCode(), captureResponse().get("code"));
     }
@@ -320,7 +315,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言
         assertEquals(BAD_REQUEST.getCode(), captureResponse().get("code"));
     }
@@ -334,7 +328,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：不走透传
         assertEquals(0, captureResponse().get("code"));
         verify(deviceMessageService, never()).sendRawMessage(any(), any(), any(), any(), any(), anyLong());
@@ -342,8 +335,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
                 eq(IotProtocolTypeEnum.COAP));
         verify(exchange, never()).accept();
     }
-
-    // ========== 标准上报、认证 ==========
 
     @Test
     public void testHandle_propertyPost() {
@@ -354,7 +345,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：CON 先回空 ACK，再（在 worker 上）发送，最后以分离响应返回成功；按路径的设备身份交给标准路径，不走透传
         Map<String, Object> json = captureResponse();
         assertEquals(0, json.get("code"));
@@ -388,11 +378,13 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
         try {
             // 调用：处理入口立即返回，不等待阻塞中的发送
             handler.handle(exchange);
+            // 断言：发送已进入阻塞，尚未响应
             assertTrue(entered.await(5, TimeUnit.SECONDS));
             verify(exchange, never()).respond(any(CoAP.ResponseCode.class), anyString(), anyInt());
 
-            // 放行后响应一次成功
+            // 调用：放行阻塞中的发送
             release.countDown();
+            // 断言：放行后响应一次成功
             assertEquals(0, captureResponse().get("code"));
         } finally {
             release.countDown();
@@ -411,7 +403,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：与原来的同步响应一致，返回错误码
         Map<String, Object> json = captureResponse();
         assertEquals(DEVICE_MESSAGE_REJECTED.getCode(), json.get("code"));
@@ -428,7 +419,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：立即响应一次 429，不调用发送
         assertEquals(TOO_MANY_REQUESTS.getCode(), captureResponse().get("code"));
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any(), any(), any());
@@ -441,7 +431,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：400，不投递
         assertEquals(BAD_REQUEST.getCode(), captureResponse().get("code"));
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any(), any(), any());
@@ -455,7 +444,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：400，不投递
         assertEquals(BAD_REQUEST.getCode(), captureResponse().get("code"));
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any(), any(), any());
@@ -469,7 +457,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：401，不投递
         assertEquals(UNAUTHORIZED.getCode(), captureResponse().get("code"));
         verifyNoInteractions(deviceMessageService);
@@ -483,7 +470,6 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：401，不投递
         assertEquals(UNAUTHORIZED.getCode(), captureResponse().get("code"));
         verifyNoInteractions(deviceMessageService);
@@ -498,13 +484,10 @@ public class IotCoapUpstreamHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         handler.handle(exchange);
-
         // 断言：403，不投递
         assertEquals(FORBIDDEN.getCode(), captureResponse().get("code"));
         verifyNoInteractions(deviceMessageService);
     }
-
-    // ========== 辅助方法 ==========
 
     private void mockRawPostRequest(CoAP.Type type) {
         // 请求：thing/raw/post、content-format 42

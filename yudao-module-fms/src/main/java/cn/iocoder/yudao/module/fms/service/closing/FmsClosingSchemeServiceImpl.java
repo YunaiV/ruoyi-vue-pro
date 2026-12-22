@@ -38,6 +38,7 @@ import cn.iocoder.yudao.module.fms.service.report.FmsIncomeStatementService;
 import cn.iocoder.yudao.module.fms.service.config.FmsVoucherWordService;
 import cn.iocoder.yudao.module.fms.util.FmsClosingUtils;
 import cn.iocoder.yudao.module.fms.util.FmsPeriodUtils;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
 import lombok.Data;
@@ -446,7 +447,8 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
      *
      * @param presets 预置方案数组
      */
-    private void validateSchemePresets(List<SchemePreset> presets) {
+    @VisibleForTesting
+    void validateSchemePresets(List<SchemePreset> presets) {
         // 1. 校验预置编码和结账类型唯一
         if (CollUtil.isEmpty(presets)
                 || convertSet(presets, SchemePreset::getCode).size() != presets.size()
@@ -588,7 +590,8 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
      * @param userId 用户编号
      * @return 账套下的科目列表
      */
-    private List<FmsSubjectDO> validateClosingScheme(
+    @VisibleForTesting
+    List<FmsSubjectDO> validateClosingScheme(
             FmsClosingSchemeSaveReqVO saveReqVO, Long userId) {
         // 1. 校验来源科目和规则科目存在且为末级科目
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(
@@ -644,7 +647,8 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
      * @param userId 用户编号
      * @return 账套下的科目列表
      */
-    private List<FmsSubjectDO> validateSpecialClosingSettings(Integer closingType,
+    @VisibleForTesting
+    List<FmsSubjectDO> validateSpecialClosingSettings(Integer closingType,
             FmsSpecialClosingSettingsSaveReqVO saveReqVO, Long userId) {
         // 1. 校验规则科目存在且为末级科目
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(
@@ -697,7 +701,8 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
      * @param saveReqVO 设置信息
      * @param userId 用户编号
      */
-    private void validateProfitLossSettings(FmsProfitLossSettingsSaveReqVO saveReqVO, Long userId) {
+    @VisibleForTesting
+    void validateProfitLossSettings(FmsProfitLossSettingsSaveReqVO saveReqVO, Long userId) {
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(saveReqVO.getAccountSetId(), null, userId);
         Set<Long> parentIds = convertSet(subjects, FmsSubjectDO::getParentId, Objects::nonNull);
         validateProfitLossSubjects(BeanUtils.toBean(saveReqVO, FmsClosingSchemeDO.class),
@@ -711,7 +716,8 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
      * @param subjects 账套下的科目列表
      * @param parentIds 父级科目编号集合
      */
-    private void validateProfitLossSubjects(FmsClosingSchemeDO closing,
+    @VisibleForTesting
+    void validateProfitLossSubjects(FmsClosingSchemeDO closing,
             List<FmsSubjectDO> subjects, Set<Long> parentIds) {
         Map<Long, FmsSubjectDO> subjectMap = convertMap(subjects, FmsSubjectDO::getId);
         FmsSubjectDO adjustmentSubject = subjectMap.get(closing.getPriorYearAdjustmentSubjectId());
@@ -773,7 +779,7 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
     }
 
     @Data
-    private static class SchemePreset {
+    static class SchemePreset {
 
         /**
          * 预置编码

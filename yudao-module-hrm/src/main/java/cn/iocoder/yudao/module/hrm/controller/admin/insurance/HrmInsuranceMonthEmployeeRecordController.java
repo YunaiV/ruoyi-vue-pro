@@ -142,7 +142,7 @@ public class HrmInsuranceMonthEmployeeRecordController {
         Map<Long, HrmEmployeeDO> employeeMap = employeeService.getEmployeeMap(employeeIds);
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(employeeMap.values(), HrmEmployeeDO::getDeptId));
         // 1.2 批量查询社保方案和员工社保资料
-        Map<Long, HrmInsuranceSchemeDO> schemeMap = convertMap(insuranceSchemeService.getSchemeListByIds(
+        Map<Long, HrmInsuranceSchemeDO> schemeMap = convertMap(insuranceSchemeService.getSchemeList(
                 convertSet(employeeRecords, HrmInsuranceMonthEmployeeRecordDO::getSchemeId)),
                 HrmInsuranceSchemeDO::getId);
         Map<Long, HrmInsuranceEmployeeInfoDO> insuranceEmployeeInfoMap =

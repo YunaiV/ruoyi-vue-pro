@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.iot.core.messagebus.core.local;
 import cn.iocoder.yudao.module.iot.core.messagebus.config.IotMessageBusAutoConfiguration;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageBus;
 import cn.iocoder.yudao.module.iot.core.messagebus.core.IotMessageSubscriber;
+import cn.iocoder.yudao.module.iot.core.messagebus.core.TestMessage;
+import cn.iocoder.yudao.module.iot.core.messagebus.core.TestMessageSubscriber;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,7 +45,7 @@ public class LocalIotMessageBusIntegrationTest {
      */
     @Test
     public void testSendMessageWithTwoSubscribers() throws InterruptedException {
-        // 准备
+        // 准备参数
         String topic = "test-topic";
         String testMessage = "Hello IoT Message Bus!";
         // 用于等待消息处理完成
@@ -100,17 +102,39 @@ public class LocalIotMessageBusIntegrationTest {
         messageBus.register(subscriber1);
         messageBus.register(subscriber2);
 
-        // 发送消息
-        log.info("[测试] 发送消息 - Topic: {}, Message: {}", topic, testMessage);
+        // 调用：发送消息
+        log.info("[testSendMessageWithTwoSubscribers][测试 发送消息 - Topic({}), Message({})]", topic, testMessage);
         messageBus.post(topic, testMessage);
         // 等待消息处理完成（最多等待 10 秒）
         boolean completed = latch.await(10, TimeUnit.SECONDS);
-
-        // 验证结果
+        // 断言
         assertTrue(completed, "消息处理超时");
         assertEquals(1, subscriber1Count.get(), "订阅者 1 应该收到 1 条消息");
         assertEquals(1, subscriber2Count.get(), "订阅者 2 应该收到 1 条消息");
-        log.info("[测试] 测试完成 - 订阅者 1 收到{}条消息，订阅者 2 收到{}条消息", subscriber1Count.get(), subscriber2Count.get());
+        log.info("[testSendMessageWithTwoSubscribers][测试完成，订阅者 1 收到消息数({}) 订阅者 2 收到消息数({})]", subscriber1Count.get(), subscriber2Count.get());
+    }
+
+    /**
+     * 取消注册后，由重新注册的订阅者消费
+     */
+    @Test
+    public void testUnregister() {
+        // 准备参数
+        TestMessageSubscriber oldSubscriber = new TestMessageSubscriber();
+        TestMessageSubscriber newSubscriber = new TestMessageSubscriber();
+        messageBus.register(oldSubscriber);
+
+        // 调用
+        messageBus.unregister(oldSubscriber);
+        messageBus.unregister(oldSubscriber); // 重复取消，忽略
+        messageBus.register(newSubscriber);
+        messageBus.post(newSubscriber.getTopic(), new TestMessage());
+        // 断言
+        assertEquals(0, oldSubscriber.getMessages().size());
+        assertEquals(1, newSubscriber.getMessages().size());
+
+        // 清理：避免影响使用同一个 Topic 的其它测试
+        messageBus.unregister(newSubscriber);
     }
 
     /**
@@ -177,7 +201,7 @@ public class LocalIotMessageBusIntegrationTest {
         // 等待消息处理完成
         boolean completed = latch.await(10, TimeUnit.SECONDS);
         assertTrue(completed, "消息处理超时");
-        log.info("[测试] 多主题测试完成");
+        log.info("[testMultipleTopics][测试 多主题测试完成]");
     }
 
     /**
@@ -238,7 +262,6 @@ public class LocalIotMessageBusIntegrationTest {
         }
         // 调用：注册完成后，发送一次消息（本地总线同步投递）
         messageBus.post(topic, testMessage);
-
         // 断言：每个订阅者都收到 1 条消息，没有因并发注册而丢失
         for (int i = 0; i < threadCount; i++) {
             assertEquals(1, receivedCounts.get(i).get(), "订阅者 " + i + " 应该收到 1 条消息");

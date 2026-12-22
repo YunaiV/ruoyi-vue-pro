@@ -11,7 +11,10 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
@@ -74,7 +77,7 @@ public class AjReportDO extends BaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；关闭后分享链接不可访问
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**

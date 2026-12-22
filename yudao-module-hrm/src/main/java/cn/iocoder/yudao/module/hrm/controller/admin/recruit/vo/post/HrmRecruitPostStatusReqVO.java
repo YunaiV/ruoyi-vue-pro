@@ -19,7 +19,7 @@ public class HrmRecruitPostStatusReqVO {
     @NotNull(message = "招聘职位编号不能为空")
     private Long id;
 
-    @Schema(description = "职位状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "职位状态，参见 HrmRecruitPostStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "职位状态不能为空")
     @InEnum(value = HrmRecruitPostStatusEnum.class, message = "职位状态必须是 {value}")
     private Integer status;

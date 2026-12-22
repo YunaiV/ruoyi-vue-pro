@@ -24,7 +24,7 @@ public class MesMdWorkstationToolRespVO {
     @Schema(description = "数量", example = "1")
     private Integer quantity;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     @Schema(description = "创建时间")

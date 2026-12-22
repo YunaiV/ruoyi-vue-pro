@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.oa.vo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -36,6 +37,7 @@ public class BpmOALeaveCreateReqVO {
     private Map<String, List<Long>> startUserSelectAssignees;
 
     @AssertTrue(message = "结束时间，需要在开始时间之后")
+    @JsonIgnore
     public boolean isEndTimeValid() {
         return !getEndTime().isBefore(getStartTime());
     }

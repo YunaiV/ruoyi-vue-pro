@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.iot.enums.ota.IotOtaTaskDeviceScopeEnum;
 import cn.iocoder.yudao.module.iot.enums.ota.IotOtaTaskRecordStatusEnum;
 import cn.iocoder.yudao.module.iot.enums.ota.IotOtaTaskStatusEnum;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -121,7 +122,8 @@ public class IotOtaTaskServiceImpl implements IotOtaTaskService {
      * @param productId   固件所属的产品编号
      * @return 要升级的设备
      */
-    private List<IotDeviceDO> validateOtaTaskDeviceScope(IotOtaTaskCreateReqVO createReqVO, Long productId) {
+    @VisibleForTesting
+    List<IotDeviceDO> validateOtaTaskDeviceScope(IotOtaTaskCreateReqVO createReqVO, Long productId) {
         // 情况一：选择设备
         if (Objects.equals(createReqVO.getDeviceScope(), IotOtaTaskDeviceScopeEnum.SELECT.getScope())) {
             // 1.1 校验设备存在
@@ -172,7 +174,8 @@ public class IotOtaTaskServiceImpl implements IotOtaTaskService {
      * @param id 升级任务编号
      * @return 升级任务
      */
-    private IotOtaTaskDO validateOtaTaskExists(Long id) {
+    @VisibleForTesting
+    IotOtaTaskDO validateOtaTaskExists(Long id) {
         IotOtaTaskDO upgradeTask = otaTaskMapper.selectById(id);
         if (Objects.isNull(upgradeTask)) {
             throw exception(OTA_TASK_NOT_EXISTS);

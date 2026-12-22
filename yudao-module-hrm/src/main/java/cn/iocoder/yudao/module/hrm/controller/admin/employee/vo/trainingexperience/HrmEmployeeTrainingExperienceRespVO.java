@@ -36,7 +36,7 @@ public class HrmEmployeeTrainingExperienceRespVO {
     @Schema(description = "培训证书名称", example = "PMP")
     private String certificateName;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "公司内部培训")
     private String remark;
 
     @Schema(description = "排序", example = "1")

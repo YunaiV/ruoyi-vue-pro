@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.statistics.controller.admin.pay;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.statistics.controller.admin.pay.vo.PaySummaryRespVO;
-import cn.iocoder.yudao.module.statistics.convert.pay.PayStatisticsConvert;
 import cn.iocoder.yudao.module.statistics.service.pay.PayWalletStatisticsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,7 +29,7 @@ public class PayStatisticsController {
     @Operation(summary = "查询充值金额")
     public CommonResult<PaySummaryRespVO> getWalletRechargePrice() {
         Integer rechargePrice = payWalletStatisticsService.getRechargePriceSummary();
-        return success(PayStatisticsConvert.INSTANCE.convert(rechargePrice));
+        return success(rechargePrice != null ? new PaySummaryRespVO().setRechargePrice(rechargePrice) : null);
     }
 
 }

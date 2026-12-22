@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationA
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationProductDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.combination.CombinationActivityMapper;
 import cn.iocoder.yudao.module.promotion.dal.mysql.combination.CombinationProductMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -79,7 +80,8 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
      * @param spuId      商品 SPU 编号
      * @param activityId 拼团活动编号
      */
-    private void validateProductConflict(Long spuId, Long activityId) {
+    @VisibleForTesting
+    void validateProductConflict(Long spuId, Long activityId) {
         // 查询所有开启的拼团活动
         List<CombinationActivityDO> activityList = combinationActivityMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
         if (activityId != null) { // 更新时排除自己
@@ -98,7 +100,8 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
      * @param spuId    商品 SPU 编号
      * @param products 拼团商品
      */
-    private void validateProductExists(Long spuId, List<CombinationProductSaveReqVO> products) {
+    @VisibleForTesting
+    void validateProductExists(Long spuId, List<CombinationProductSaveReqVO> products) {
         // 1. 校验商品 spu 是否存在
         ProductSpuRespDTO spu = productSpuApi.getSpu(spuId);
         if (spu == null) {
@@ -135,7 +138,8 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
         // 更新活动
         CombinationActivityDO updateObj = CombinationActivityConvert.INSTANCE.convert(updateReqVO);
         combinationActivityMapper.updateById(updateObj);
-        // 更新商品
+        // 更新商品（商品明细沿用活动的原状态）
+        updateObj.setStatus(activityDO.getStatus());
         updateCombinationProductList(updateObj, updateReqVO.getProducts());
     }
 

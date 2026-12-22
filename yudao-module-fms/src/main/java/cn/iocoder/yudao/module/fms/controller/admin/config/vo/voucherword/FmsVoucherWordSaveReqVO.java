@@ -31,7 +31,7 @@ public class FmsVoucherWordSaveReqVO {
     @Size(max = 255, message = "打印标题长度不能超过 255 个字符")
     private String printTitle;
 
-    @Schema(description = "是否默认凭证字", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否默认凭证字", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否默认凭证字不能为空")
     private Boolean defaultStatus;
 

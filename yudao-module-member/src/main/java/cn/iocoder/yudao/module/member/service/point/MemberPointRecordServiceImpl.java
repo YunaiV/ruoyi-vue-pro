@@ -78,7 +78,7 @@ public class MemberPointRecordServiceImpl implements MemberPointRecordService {
             if (bizType == MemberPointBizTypeEnum.ORDER_USE) {
                 throw exception(USER_POINT_NOT_ENOUGH);
             }
-            log.error("[createPointRecord][userId({}) point({}) bizType({}) bizId({}) {}]", userId, point, bizType, bizId,
+            log.error("[createPointRecord][userId({}) point({}) bizType({}) bizId({}) 错误码({})]", userId, point, bizType, bizId,
                     USER_POINT_NOT_ENOUGH);
             return;
         }

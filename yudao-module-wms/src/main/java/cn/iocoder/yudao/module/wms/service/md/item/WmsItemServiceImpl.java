@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.item.WmsItemPageR
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.item.WmsItemSaveReqVO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.item.WmsItemDO;
 import cn.iocoder.yudao.module.wms.dal.mysql.md.item.WmsItemMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,7 +78,8 @@ public class WmsItemServiceImpl implements WmsItemService {
      *
      * @param reqVO 商品保存信息
      */
-    private void validateItemSaveData(WmsItemSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateItemSaveData(WmsItemSaveReqVO reqVO) {
         // 校验商品编号唯一
         validateItemCodeUnique(reqVO.getId(), reqVO.getCode());
         // 校验商品名称唯一
@@ -94,7 +96,8 @@ public class WmsItemServiceImpl implements WmsItemService {
      * @param id 主键，新增时为空
      * @param code 商品编号
      */
-    private void validateItemCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateItemCodeUnique(Long id, String code) {
         WmsItemDO item = itemMapper.selectByCode(code);
         if (item == null) {
             return;
@@ -110,7 +113,8 @@ public class WmsItemServiceImpl implements WmsItemService {
      * @param id 主键，新增时为空
      * @param name 商品名称
      */
-    private void validateItemNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateItemNameUnique(Long id, String name) {
         WmsItemDO item = itemMapper.selectByName(name);
         if (item == null) {
             return;
@@ -125,7 +129,8 @@ public class WmsItemServiceImpl implements WmsItemService {
      *
      * @param categoryId 商品分类编号
      */
-    private void validateCategoryExists(Long categoryId) {
+    @VisibleForTesting
+    void validateCategoryExists(Long categoryId) {
         categoryService.validateItemCategoryExists(categoryId);
     }
 
@@ -134,7 +139,8 @@ public class WmsItemServiceImpl implements WmsItemService {
      *
      * @param brandId 商品品牌编号
      */
-    private void validateBrandExists(Long brandId) {
+    @VisibleForTesting
+    void validateBrandExists(Long brandId) {
         if (brandId == null) {
             return;
         }

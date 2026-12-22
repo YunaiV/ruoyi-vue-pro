@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.dv.maintenrecord.vo.line;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.dv.MesDvMaintenStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -22,6 +24,7 @@ public class MesDvMaintenRecordLineSaveReqVO {
 
     @Schema(description = "保养结果，参见 MesDvMaintenStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "保养结果不能为空")
+    @InEnum(MesDvMaintenStatusEnum.class)
     private Integer status;
 
     @Schema(description = "异常描述", example = "发现损坏")

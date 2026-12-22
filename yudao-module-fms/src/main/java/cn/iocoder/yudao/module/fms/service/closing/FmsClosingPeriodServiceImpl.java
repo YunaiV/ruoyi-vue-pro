@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.fms.service.report.FmsBalanceSheetServiceImpl;
 import cn.iocoder.yudao.module.fms.service.report.FmsIncomeStatementService;
 import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
 import cn.iocoder.yudao.module.fms.util.FmsClosingUtils;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -99,7 +100,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
     public boolean isPeriodClosed(Long accountSetId, LocalDateTime businessTime) {
         YearMonth month = YearMonth.from(businessTime);
         LocalDateTime monthBeginTime = LocalDateTimeUtils.getMonthBeginTime(month);
-        return closingPeriodMapper.selectByPeriod(accountSetId, monthBeginTime,
+        return closingPeriodMapper.selectByAccountSetIdAndPeriod(accountSetId, monthBeginTime,
                 LocalDateTimeUtils.endOfMonth(monthBeginTime)) != null;
     }
 
@@ -173,7 +174,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
         boolean balanceSheetBalanced = balanceCheck != null && Boolean.TRUE.equals(balanceCheck.getBalanced());
         int balanceUnmappedCount = balanceCheck == null || balanceCheck.getUnmappedSubjects() == null
                 ? 0 : balanceCheck.getUnmappedSubjects().size();
-        boolean closed = closingPeriodMapper.selectByPeriod(
+        boolean closed = closingPeriodMapper.selectByAccountSetIdAndPeriod(
                 queryReqVO.getAccountSetId(), beginTime, endTime) != null;
         boolean canClose = !closed
                 && (!voucherReviewRequired || pendingVoucherCount == 0)
@@ -319,7 +320,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
     private void cancelSinglePeriod(Long accountSetId, YearMonth month) {
         LocalDateTime beginTime = LocalDateTimeUtils.getMonthBeginTime(month);
         LocalDateTime endTime = LocalDateTimeUtils.endOfMonth(beginTime);
-        FmsClosingPeriodDO period = closingPeriodMapper.selectByPeriod(accountSetId, beginTime, endTime);
+        FmsClosingPeriodDO period = closingPeriodMapper.selectByAccountSetIdAndPeriod(accountSetId, beginTime, endTime);
         if (period == null) {
             throw exception(CLOSING_PERIOD_NOT_CLOSED);
         }
@@ -331,7 +332,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
     public boolean isPeriodClosed(Long accountSetId, String monthValue) {
         YearMonth month = LocalDateTimeUtils.parseYearMonth(monthValue);
         LocalDateTime beginTime = LocalDateTimeUtils.getMonthBeginTime(month);
-        FmsClosingPeriodDO period = closingPeriodMapper.selectByPeriod(accountSetId, beginTime, LocalDateTimeUtils.endOfMonth(beginTime));
+        FmsClosingPeriodDO period = closingPeriodMapper.selectByAccountSetIdAndPeriod(accountSetId, beginTime, LocalDateTimeUtils.endOfMonth(beginTime));
         return period != null;
     }
 
@@ -488,7 +489,8 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
      * @param userId 用户编号
      * @return 当前会计期间
      */
-    private YearMonth validateCloseTargetPeriod(Long accountSetId, String month, Long userId) {
+    @VisibleForTesting
+    YearMonth validateCloseTargetPeriod(Long accountSetId, String month, Long userId) {
         FmsAccountSetDO accountSet = accountSetService.validateAccountSetWritePermission(accountSetId, userId);
         accountSetService.lockAccountSet(accountSetId);
         if (ObjUtil.notEqual(accountSet.getInitialized(), true) || accountSet.getStartTime() == null) {

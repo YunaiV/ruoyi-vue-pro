@@ -104,7 +104,8 @@ public class NotifyTemplateServiceImpl implements NotifyTemplateService {
      *
      * @param id 模版编号
      */
-    private void validateNotifyTemplateExists(Long id) {
+    @VisibleForTesting
+    void validateNotifyTemplateExists(Long id) {
         if (notifyTemplateMapper.selectById(id) == null) {
             throw exception(NOTIFY_TEMPLATE_NOT_EXISTS);
         }

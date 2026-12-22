@@ -180,7 +180,7 @@ public interface AjDataSetService {
      *
      * 要新建的 SQL 数据集，引用的数据源必须在当前租户存在（同页面新增），否则整批不导入
      *
-     * 调用方负责权限判断：需要数据集新增权限；定义里含 JS、Groovy 脚本时还需要脚本权限，见 {@link #containsDataSetDefinitionScript(List)}
+     * 调用方负责权限判断：需要数据集新增权限；定义里含 JS、Groovy 脚本时还需要脚本权限，见 {@link #hasDataSetDefinitionScript(List)}
      *
      * @param definitions {@link #exportDataSetDefinitionList(Collection)} 的结果
      */
@@ -194,6 +194,6 @@ public interface AjDataSetService {
      * @param definitions 数据集定义
      * @return 是否含 JS、Groovy 转换脚本或 JS 参数校验规则；定义不合法时抛出（不当成不含脚本）
      */
-    boolean containsDataSetDefinitionScript(List<AjDataSetDefinitionBO> definitions);
+    boolean hasDataSetDefinitionScript(List<AjDataSetDefinitionBO> definitions);
 
 }

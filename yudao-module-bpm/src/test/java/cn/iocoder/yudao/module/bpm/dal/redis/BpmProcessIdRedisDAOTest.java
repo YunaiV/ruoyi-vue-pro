@@ -76,6 +76,7 @@ public class BpmProcessIdRedisDAOTest extends BaseMockitoUnitTest {
         when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.increment(anyString())).thenReturn(1L);
 
+        // 调用
         infixLengths.forEach((infix, length) -> {
             BpmModelMetaInfoVO.ProcessIdRule rule = new BpmModelMetaInfoVO.ProcessIdRule()
                     .setPrefix("OA").setInfix(infix).setPostfix("X").setLength(3);

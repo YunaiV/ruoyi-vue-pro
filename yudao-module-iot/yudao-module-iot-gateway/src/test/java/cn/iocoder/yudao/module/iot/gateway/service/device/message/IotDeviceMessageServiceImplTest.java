@@ -96,8 +96,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         ReflectUtil.setFieldValue(deviceMessageService, "scriptExecutor", scriptExecutor);
     }
 
-    // ========== sendRawMessage ==========
-
     @Test
     public void testSendRawMessage_decodeSuccess() {
         // 准备参数：截止 = 收到的时刻 + gateway.script.deadline
@@ -112,7 +110,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         String messageId = deviceMessageService.sendRawMessage(PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID,
                 IotProtocolTypeEnum.TCP, receivedNanos);
-
         // 断言：只投递 1 条解析出的标准消息，raw 带上原始帧
         IotDeviceMessage message = captureSentMessage();
         assertEquals(messageId, message.getId());
@@ -149,7 +146,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         String messageId = deviceMessageService.sendRawMessage(PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID,
                 IotProtocolTypeEnum.MQTT, System.nanoTime());
-
         // 断言：脚本返回的 requestId 保留，id 由服务端生成
         IotDeviceMessage message = captureSentMessage();
         assertEquals(messageId, message.getId());
@@ -172,7 +168,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         String messageId = deviceMessageService.sendRawMessage(PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID,
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：只投递 1 条 thing.raw.post
         IotDeviceMessage message = captureSentMessage();
         assertEquals(messageId, message.getId());
@@ -266,10 +261,9 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             when(scriptExecutor.execute(sameScript(), eq("decode"), anyString(), anyLong()))
                     .thenReturn(IotScriptResult.success(output, 1));
 
-            // 调用
+            // 调用，并断言异常
             ServiceException exception = assertThrows(ServiceException.class, () -> deviceMessageService.sendRawMessage(
                     PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID, IotProtocolTypeEnum.TCP, System.nanoTime()), output);
-
             // 断言：抛出 SCRIPT_OUTPUT_INVALID
             assertEquals(SCRIPT_OUTPUT_INVALID.getCode(), exception.getCode(), output);
         }
@@ -286,7 +280,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         String messageId = deviceMessageService.sendRawMessage(PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID,
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：只投递 1 条 thing.raw.post；不执行脚本
         IotDeviceMessage message = captureSentMessage();
         assertEquals(messageId, message.getId());
@@ -305,7 +298,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         String messageId = deviceMessageService.sendRawMessage(PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID,
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：只投递 1 条 thing.raw.post；不执行脚本
         IotDeviceMessage message = captureSentMessage();
         assertEquals(messageId, message.getId());
@@ -324,7 +316,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         deviceMessageService.sendRawMessage(PAYLOAD, PRODUCT_KEY, DEVICE_NAME, SERVER_ID,
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：与停用一致，只投递 1 条 thing.raw.post；不执行脚本
         assertRawPost(captureSentMessage());
         verifyNoInteractions(scriptExecutor);
@@ -424,7 +415,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         deviceMessageService.sendRawMessage(payload, PRODUCT_KEY, DEVICE_NAME, SERVER_ID,
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：原始帧完整保留
         IotDeviceMessage message = captureSentMessage();
         assertArrayEquals(payload, Base64.getDecoder().decode(message.getRaw()));
@@ -438,25 +428,23 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(deviceMessageProducer, scriptExecutor);
     }
 
-    // ========== sendDeviceMessage ==========
-
     @Test
     public void testSendDeviceMessage_clearForgedRaw() {
-        // 准备参数：设备经标准路径上报，试图伪造 raw、编号、时间、身份
+        // 准备参数：设备经标准路径上报，试图伪造 raw、topic、编号、时间、身份
         LocalDateTime forgedTime = LocalDateTime.of(2000, 1, 1, 0, 0);
         IotDeviceMessage message = IotDeviceMessage.requestOf("thing.property.post", Collections.singletonMap("t", 1))
-                .setId("forged-id").setReportTime(forgedTime).setRaw(RAW)
+                .setId("forged-id").setReportTime(forgedTime).setRaw(RAW).setTopic("/broadcast/1024/alarm")
                 .setDeviceId(999L).setTenantId(999L).setServerId("forged-server");
         // mock 方法
         mockDevice();
 
         // 调用
         deviceMessageService.sendDeviceMessage(message, PRODUCT_KEY, DEVICE_NAME, SERVER_ID);
-
-        // 断言：raw 被清空；编号、时间、身份由服务端设置
+        // 断言：raw、topic 被清空；编号、时间、身份由服务端设置
         IotDeviceMessage sent = captureSentMessage();
         assertSame(message, sent);
         assertNull(sent.getRaw());
+        assertNull(sent.getTopic());
         assertNotEquals("forged-id", sent.getId());
         assertNotEquals(forgedTime, sent.getReportTime());
         assertEquals(sent.getId(), sent.getRequestId());
@@ -474,7 +462,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendDeviceMessage(message, PRODUCT_KEY, DEVICE_NAME, SERVER_ID, IotProtocolTypeEnum.MQTT);
-
         // 断言：交给离线暂存，不直接发送；spoolTime 被清空，暂存的接收时刻与 reportTime 是同一次取样
         ArgumentCaptor<Long> spoolTimeCaptor = ArgumentCaptor.forClass(Long.class);
         verify(deviceMessageSpoolService).sendSpoolableMessage(same(message), spoolTimeCaptor.capture());
@@ -493,7 +480,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendDeviceMessage(message, PRODUCT_KEY, DEVICE_NAME, SERVER_ID);
-
         // 断言：设备的 requestId 保留
         IotDeviceMessage sent = captureSentMessage();
         assertEquals("req-1", sent.getRequestId());
@@ -524,8 +510,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(deviceMessageProducer);
     }
 
-    // ========== sendDeviceStateMessage ==========
-
     @Test
     public void testSendDeviceStateMessage_busFailureSpoolEnabled() {
         // 准备参数
@@ -537,7 +521,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用：不抛出，不阻断调用方（例如说设备认证）
         deviceMessageService.sendDeviceStateMessage(message, PRODUCT_KEY, DEVICE_NAME, SERVER_ID);
-
         // 断言：直接发送，不走离线暂存
         assertSame(message, captureSentMessage());
         assertDeviceIdentity(message);
@@ -554,6 +537,7 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：与原来一致，失败照常抛出
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> deviceMessageService
                 .sendDeviceStateMessage(buildStateMessage(), PRODUCT_KEY, DEVICE_NAME, SERVER_ID));
+        // 断言
         assertEquals("redis down", ex.getMessage());
     }
 
@@ -581,8 +565,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
                 Collections.singletonMap("state", 1));
     }
 
-    // ========== encodeDownstreamCommand ==========
-
     @Test
     public void testEncodeDownstreamCommand_deviceQueryFailed() {
         // mock 方法
@@ -591,7 +573,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         IotDownstreamEncodeRespDTO result = deviceMessageService.encodeDownstreamCommand(buildPropertySet(),
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：按设备不存在处理，走标准路径，不丢弃指令
         assertTrue(result.isStandard());
         verifyNoInteractions(scriptExecutor, deviceMessageProducer);
@@ -602,7 +583,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         IotDownstreamEncodeRespDTO result = deviceMessageService.encodeDownstreamCommand(buildPropertySet(),
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：与未启用脚本一致，走标准路径
         assertTrue(result.isStandard());
         verifyNoInteractions(scriptExecutor, deviceMessageProducer);
@@ -653,7 +633,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         IotDownstreamEncodeRespDTO result = deviceMessageService.encodeDownstreamCommand(message,
                 IotProtocolTypeEnum.TCP, receivedNanos);
-
         // 断言：透传 encode 的字节，带上固定的脚本
         assertFalse(result.isStandard());
         assertArrayEquals(new byte[]{1, 2, (byte) 0xFF}, result.getBytes());
@@ -680,7 +659,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         IotDownstreamEncodeRespDTO result = deviceMessageService.encodeDownstreamCommand(buildPropertySet(),
                 IotProtocolTypeEnum.TCP, System.nanoTime());
-
         // 断言：走标准路径
         assertTrue(result.isStandard());
         assertNull(result.getBytes());
@@ -718,6 +696,7 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言：Modbus 协议，encode 输出不是合法的请求 PDU → 不下发
         assertNull(deviceMessageService.encodeDownstreamCommand(buildPropertySet(),
                 IotProtocolTypeEnum.MODBUS_TCP_CLIENT, System.nanoTime()));
+
         // 调用，并断言：合法的请求 PDU → 透传
         IotDownstreamEncodeRespDTO result = deviceMessageService.encodeDownstreamCommand(buildPropertySet(),
                 IotProtocolTypeEnum.MODBUS_TCP_CLIENT, System.nanoTime());
@@ -740,7 +719,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         IotDownstreamEncodeRespDTO result = deviceMessageService.encodeDownstreamCommand(buildPropertySet(),
                 IotProtocolTypeEnum.TCP, receivedNanos);
-
         // 断言：迟到的结果不下发（不写设备，也不改走标准路径）
         assertNull(result);
         verifyNoInteractions(deviceMessageProducer);
@@ -759,13 +737,10 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         IotDownstreamEncodeRespDTO result = deviceMessageService.encodeDownstreamCommand(buildPropertySet(),
                 IotProtocolTypeEnum.TCP, receivedNanos);
-
         // 断言：不下发（不写设备，也不改走标准路径）
         assertNull(result);
         verifyNoInteractions(deviceMessageProducer);
     }
-
-    // ========== sendRawReply ==========
 
     @Test
     public void testSendRawReply_rawPushResponse() {
@@ -777,7 +752,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendRawReply(request, null, responsePdu, null, SERVER_ID);
-
         // 断言：回复 code = 0，raw = 响应 PDU；不执行脚本
         IotDeviceMessage reply = captureSentMessage();
         assertEquals("req-raw", reply.getRequestId());
@@ -803,7 +777,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendRawReply(request, null, responsePdu, deviceError, SERVER_ID);
-
         // 断言：回复协议判定的结果码与文案；raw = 响应 PDU
         IotDeviceMessage reply = captureSentMessage();
         assertEquals("req-raw", reply.getRequestId());
@@ -829,7 +802,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         long beginNanos = System.nanoTime();
         deviceMessageService.sendRawReply(request, source, responsePdu, null, SERVER_ID);
-
         // 断言：用固定的脚本 decode，入参带原请求、截止时间 = 现在 + deadline
         ArgumentCaptor<String> ctxCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Long> deadlineCaptor = ArgumentCaptor.forClass(Long.class);
@@ -865,7 +837,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             deviceMessageService.sendRawReply(buildPropertySet(), source, new byte[]{0x06, 0x00, 0x10, 0x00, 0x01},
                     null, SERVER_ID);
         }
-
         // 断言：不解析响应，不回复
         verifyNoInteractions(scriptExecutor, deviceMessageProducer);
     }
@@ -906,7 +877,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendRawReply(request, source, new byte[]{0x06, 0x00, 0x10, 0x00, 0x01}, null, SERVER_ID);
-
         // 断言：不回复
         verifyNoInteractions(deviceMessageProducer);
     }
@@ -926,7 +896,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
             deviceMessageService.sendRawReply(buildPropertySet(), source, new byte[]{0x06, 0x00, 0x10, 0x00, 0x01},
                     null, SERVER_ID);
         }
-
         // 断言：只记日志，不回复
         verifyNoInteractions(deviceMessageProducer);
     }
@@ -935,12 +904,9 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
     public void testSendRawReply_deviceNotExists() {
         // 调用
         deviceMessageService.sendRawReply(buildRawPush(), null, new byte[]{0x03, 0x02, 0x00, 0x01}, null, SERVER_ID);
-
         // 断言：不回复
         verifyNoInteractions(deviceMessageProducer, scriptExecutor);
     }
-
-    // ========== sendPropertySetReply ==========
 
     @Test
     public void testSendPropertySetReply_allSuccess() {
@@ -952,7 +918,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendPropertySetReply(buildPropertySet(), results, null, SERVER_ID);
-
         // 断言：回复成功，data 为每个属性的结果
         IotDeviceMessage reply = captureSentMessage();
         assertEquals("req-1", reply.getRequestId());
@@ -973,7 +938,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendPropertySetReply(buildPropertySet(), results, null, SERVER_ID);
-
         // 断言：整体为属性设置失败，带失败数量；逐项结果原样带回
         IotDeviceMessage reply = captureSentMessage();
         assertEquals(PROPERTY_SET_FAILED.getCode(), reply.getCode());
@@ -990,7 +954,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         deviceMessageService.sendPropertySetReply(buildPropertySet(), null, failure, SERVER_ID);
-
         // 断言：回复错误码与文案，没有逐项结果
         IotDeviceMessage reply = captureSentMessage();
         assertEquals(failure.getCode(), reply.getCode());
@@ -1010,7 +973,6 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用：有缺失的结果、没有任何结果
         deviceMessageService.sendPropertySetReply(buildPropertySet(), results, null, SERVER_ID);
         deviceMessageService.sendPropertySetReply(buildPropertySet(), Collections.emptyMap(), null, SERVER_ID);
-
         // 断言：缺失的结果按失败计数；没有任何结果时按整条失败回复，不误回成功
         ArgumentCaptor<IotDeviceMessage> captor = ArgumentCaptor.forClass(IotDeviceMessage.class);
         verify(deviceMessageProducer, times(2)).sendDeviceMessage(captor.capture());
@@ -1025,12 +987,9 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         deviceMessageService.sendPropertySetReply(buildPropertySet(),
                 Collections.singletonMap("power", IotDevicePropertySetResultDTO.success()), null, SERVER_ID);
-
         // 断言：不回复
         verifyNoInteractions(deviceMessageProducer);
     }
-
-    // ========== 辅助方法 ==========
 
     private void mockDevice() {
         when(deviceService.getDeviceFromCache(PRODUCT_KEY, DEVICE_NAME)).thenReturn(device);

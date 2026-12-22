@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.weixin.
  *
  * @author 芋道源码
  */
-@Disabled
+@Disabled("需要真实的微信支付商户配置与证书，以及已支付订单号，会真实下单和退款，手动执行")
 public class WxNativePayClientIntegrationTest {
 
     @Test

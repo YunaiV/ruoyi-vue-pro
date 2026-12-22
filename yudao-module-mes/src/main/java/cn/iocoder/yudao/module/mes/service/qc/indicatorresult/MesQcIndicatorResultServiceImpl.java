@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.mes.service.qc.iqc.MesQcIqcService;
 import cn.iocoder.yudao.module.mes.service.qc.oqc.MesQcOqcService;
 import cn.iocoder.yudao.module.mes.service.qc.rqc.MesQcRqcService;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,11 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -150,7 +155,8 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
     /**
      * 校验检验结果存在
      */
-    private MesQcIndicatorResultDO validateIndicatorResultExists(Long id) {
+    @VisibleForTesting
+    MesQcIndicatorResultDO validateIndicatorResultExists(Long id) {
         MesQcIndicatorResultDO result = resultMapper.selectById(id);
         if (result == null) {
             throw exception(QC_RESULT_NOT_EXISTS);
@@ -161,7 +167,8 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
     /**
      * 校验明细保存数据（indicatorId 存在性 + 值格式）
      */
-    private void validateItemsSaveData(List<MesQcIndicatorResultSaveReqVO.Item> items) {
+    @VisibleForTesting
+    void validateItemsSaveData(List<MesQcIndicatorResultSaveReqVO.Item> items) {
         // 校验所有明细的 indicatorId 是否存在
         Map<Long, MesQcIndicatorDO> indicatorMap = validateIndicatorIds(items);
         // 校验明细值格式是否符合指标的 resultType
@@ -173,7 +180,8 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
      *
      * @return indicatorId -> MesQcIndicatorDO 映射，供后续值格式校验使用
      */
-    private Map<Long, MesQcIndicatorDO> validateIndicatorIds(List<MesQcIndicatorResultSaveReqVO.Item> items) {
+    @VisibleForTesting
+    Map<Long, MesQcIndicatorDO> validateIndicatorIds(List<MesQcIndicatorResultSaveReqVO.Item> items) {
         if (CollUtil.isEmpty(items)) {
             return Collections.emptyMap();
         }
@@ -187,7 +195,8 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
      * <p>FLOAT → 必须可解析为 BigDecimal；INTEGER → 必须可解析为整数；
      * DICT → 必须属于字典值域；FILE → 必须为 http/https URL；TEXT → 放行
      */
-    private void validateDetailValues(List<MesQcIndicatorResultSaveReqVO.Item> items,
+    @VisibleForTesting
+    void validateDetailValues(List<MesQcIndicatorResultSaveReqVO.Item> items,
                                       Map<Long, MesQcIndicatorDO> indicatorMap) {
         if (CollUtil.isEmpty(items)) {
             return;
@@ -240,7 +249,7 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
             URI uri = URI.create(value);
             String scheme = uri.getScheme();
             return StrUtil.isNotBlank(uri.getHost())
-                    && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme));
+                    && (StrUtil.equalsIgnoreCase("http", scheme) || StrUtil.equalsIgnoreCase("https", scheme));
         } catch (IllegalArgumentException e) {
             return false;
         }

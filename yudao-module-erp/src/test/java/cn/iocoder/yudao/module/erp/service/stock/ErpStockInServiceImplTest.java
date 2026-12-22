@@ -101,6 +101,49 @@ public class ErpStockInServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateStockIn_noSupplier() {
+        // 准备参数（不选供应商）
+        ErpStockInSaveReqVO reqVO = new ErpStockInSaveReqVO().setItems(Collections.singletonList(
+                new ErpStockInSaveReqVO.Item().setWarehouseId(2L).setProductId(1000L).setCount(new BigDecimal("3"))));
+        // mock 方法（产品、单号）
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(noRedisDAO.generate(ErpNoRedisDAO.STOCK_IN_NO_PREFIX)).thenReturn("QTRK001");
+
+        // 调用
+        stockInService.createStockIn(reqVO);
+        // 断言：不校验供应商，入库单的供应商为空
+        verify(supplierService, never()).validateSupplier(any());
+        ArgumentCaptor<ErpStockInDO> stockInCaptor = ArgumentCaptor.forClass(ErpStockInDO.class);
+        verify(stockInMapper).insert(stockInCaptor.capture());
+        assertNull(stockInCaptor.getValue().getSupplierId());
+    }
+
+    @Test
+    public void testUpdateStockIn_clearSupplier() {
+        // 准备参数（编辑已有入库项，清空供应商）
+        ErpStockInSaveReqVO reqVO = new ErpStockInSaveReqVO().setId(1L).setItems(Collections.singletonList(
+                new ErpStockInSaveReqVO.Item().setId(11L).setWarehouseId(2L).setProductId(1000L)
+                        .setCount(new BigDecimal("3"))));
+        // mock 方法（有供应商的未审核入库单、产品、原入库项）
+        when(stockInMapper.selectById(1L)).thenReturn(new ErpStockInDO().setId(1L).setSupplierId(60L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+        when(stockInItemMapper.selectListByInId(1L)).thenReturn(Collections.singletonList(
+                new ErpStockInItemDO().setId(11L).setInId(1L)));
+
+        // 调用
+        stockInService.updateStockIn(reqVO);
+        // 断言：不校验供应商，供应商为空，交给 updateForSave 写成 null
+        verify(supplierService, never()).validateSupplier(any());
+        ArgumentCaptor<ErpStockInDO> stockInCaptor = ArgumentCaptor.forClass(ErpStockInDO.class);
+        verify(stockInMapper).updateForSave(stockInCaptor.capture());
+        assertEquals(1L, stockInCaptor.getValue().getId());
+        assertNull(stockInCaptor.getValue().getSupplierId());
+    }
+
+    @Test
     public void testUpdateStockInStatus_approve() {
         // mock 方法（未审核的入库单、入库项）
         when(stockInMapper.selectById(1L)).thenReturn(new ErpStockInDO().setId(1L).setNo("QTRK001")
@@ -174,7 +217,7 @@ public class ErpStockInServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> stockInService.updateStockIn(new ErpStockInSaveReqVO().setId(1L)),
                 STOCK_IN_UPDATE_FAIL_APPROVE, "QTRK001");
         // 断言：入库单不更新
-        verify(stockInMapper, never()).updateById(any(ErpStockInDO.class));
+        verify(stockInMapper, never()).updateForSave(any());
     }
 
     @Test

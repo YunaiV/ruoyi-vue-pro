@@ -13,7 +13,7 @@ public class PmsProjectWorkLogReportRespVO {
     @Schema(description = "报表日期列表")
     private List<String> dates;
 
-    @Schema(description = "总工时")
+    @Schema(description = "总工时", example = "8")
     private Integer totalHours;
 
     @Schema(description = "迭代分组")
@@ -23,13 +23,13 @@ public class PmsProjectWorkLogReportRespVO {
     @Data
     public static class Group {
 
-        @Schema(description = "迭代编号，未规划事项为空")
+        @Schema(description = "迭代编号，未规划事项为空", example = "2048")
         private Long iterationId;
 
-        @Schema(description = "迭代名称")
+        @Schema(description = "迭代名称", example = "第一轮迭代")
         private String iterationName;
 
-        @Schema(description = "分组总工时")
+        @Schema(description = "分组总工时", example = "8")
         private Integer totalHours;
 
         @Schema(description = "工作项列表")

@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.stocktaking.task.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmStockTakingTaskStatusEnum;
+import cn.iocoder.yudao.module.mes.enums.wm.MesWmStockTakingTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -20,9 +23,11 @@ public class MesWmStockTakingTaskPageReqVO extends PageParam {
     private String name;
 
     @Schema(description = "盘点类型，参见 MesWmStockTakingTypeEnum 枚举", example = "1")
+    @InEnum(MesWmStockTakingTypeEnum.class)
     private Integer type;
 
     @Schema(description = "状态，参见 MesWmStockTakingTaskStatusEnum 枚举", example = "0")
+    @InEnum(MesWmStockTakingTaskStatusEnum.class)
     private Integer status;
 
     @Schema(description = "盘点人 ID", example = "1")

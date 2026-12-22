@@ -24,13 +24,13 @@ public class HrmEmployeeContactRespVO {
     @Schema(description = "联系人电话", example = "15601691301")
     private String phone;
 
-    @Schema(description = "联系人工作单位")
+    @Schema(description = "联系人工作单位", example = "示例科技")
     private String workUnit;
 
-    @Schema(description = "联系人职务")
+    @Schema(description = "联系人职务", example = "产品经理")
     private String postName;
 
-    @Schema(description = "联系人地址")
+    @Schema(description = "联系人地址", example = "杭州市西湖区")
     private String address;
 
     @Schema(description = "排序", example = "1")

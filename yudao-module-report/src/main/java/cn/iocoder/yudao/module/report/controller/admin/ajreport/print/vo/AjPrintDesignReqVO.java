@@ -15,7 +15,9 @@ public class AjPrintDesignReqVO {
     private Long id;
 
     @Schema(description = "模板内容 JSON（paper 纸张、template 为 HiPrint 模板），保存时按最低安全规则校验",
-            requiredMode = Schema.RequiredMode.REQUIRED)
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "{\"paper\":{\"width\":210,\"height\":297},"
+                    + "\"template\":{\"panels\":[{\"printElements\":[{\"printElementType\":{\"type\":\"text\"},\"options\":{\"field\":\"order.orderNo\"}}]}]}}")
     @NotBlank(message = "模板内容不能为空")
     private String content;
 

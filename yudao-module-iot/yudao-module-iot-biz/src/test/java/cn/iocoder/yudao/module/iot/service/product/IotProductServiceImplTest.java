@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.iot.service.product;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.iot.controller.admin.product.vo.product.IotProductSaveReqVO;
 import cn.iocoder.yudao.module.iot.controller.admin.product.vo.product.IotProductScriptDebugReqVO;
@@ -51,6 +52,39 @@ public class IotProductServiceImplTest extends BaseMockitoUnitTest {
     private IotDeviceService deviceService;
     @Mock
     private IotDevicePropertyService devicePropertyDataService;
+
+    @Test
+    public void testCreateProduct_success() {
+        // 准备参数
+        IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
+        reqVO.setProductKey("pk");
+        // mock 方法：只在当前租户内查询，不能忽略租户
+        when(productMapper.selectByProductKey("pk")).thenAnswer(invocation -> {
+            assertFalse(TenantContextHolder.isIgnore());
+            return null;
+        });
+
+        // 调用
+        productService.createProduct(reqVO);
+        // 断言
+        ArgumentCaptor<IotProductDO> captor = ArgumentCaptor.forClass(IotProductDO.class);
+        verify(productMapper).insert(captor.capture());
+        assertEquals("pk", captor.getValue().getProductKey());
+        assertEquals(IotProductStatusEnum.UNPUBLISHED.getStatus(), captor.getValue().getStatus());
+    }
+
+    @Test
+    public void testCreateProduct_productKeyExists() {
+        // 准备参数
+        IotProductSaveReqVO reqVO = new IotProductSaveReqVO();
+        reqVO.setProductKey("pk");
+        // mock 方法：当前租户已经使用该标识
+        when(productMapper.selectByProductKey("pk")).thenReturn(buildProduct(1L, null));
+
+        // 调用，并断言异常
+        assertServiceException(() -> productService.createProduct(reqVO), PRODUCT_KEY_EXISTS);
+        verify(productMapper, never()).insert(any(IotProductDO.class));
+    }
 
     @Test
     public void testDeleteProduct_success() {

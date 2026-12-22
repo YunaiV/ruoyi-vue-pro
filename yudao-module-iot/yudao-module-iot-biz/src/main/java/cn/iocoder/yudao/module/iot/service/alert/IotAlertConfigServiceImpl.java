@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.iot.dal.mysql.alert.IotAlertConfigMapper;
 import cn.iocoder.yudao.module.iot.enums.alert.IotAlertReceiveTypeEnum;
 import cn.iocoder.yudao.module.iot.service.rule.scene.IotSceneRuleService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -83,7 +84,8 @@ public class IotAlertConfigServiceImpl implements IotAlertConfigService {
      *
      * @param id 告警配置编号
      */
-    private void validateAlertConfigExists(Long id) {
+    @VisibleForTesting
+    void validateAlertConfigExists(Long id) {
         if (alertConfigMapper.selectById(id) == null) {
             throw exception(ALERT_CONFIG_NOT_EXISTS);
         }
@@ -94,7 +96,8 @@ public class IotAlertConfigServiceImpl implements IotAlertConfigService {
      *
      * @param reqVO 告警配置
      */
-    private void validateReceiveTemplates(IotAlertConfigSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateReceiveTemplates(IotAlertConfigSaveReqVO reqVO) {
         if (CollUtil.isEmpty(reqVO.getReceiveTypes())) {
             return;
         }

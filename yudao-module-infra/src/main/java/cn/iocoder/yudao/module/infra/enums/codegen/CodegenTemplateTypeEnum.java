@@ -1,9 +1,12 @@
 package cn.iocoder.yudao.module.infra.enums.codegen;
 
 import cn.hutool.core.util.ObjUtil;
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Arrays;
 
 /**
  * 代码生成模板类型
@@ -12,7 +15,7 @@ import lombok.Getter;
  */
 @AllArgsConstructor
 @Getter
-public enum CodegenTemplateTypeEnum {
+public enum CodegenTemplateTypeEnum implements ArrayValuable<Integer> {
 
     ONE(1), // 单表（增删改查）
     TREE(2), // 树表（增删改查）
@@ -23,10 +26,17 @@ public enum CodegenTemplateTypeEnum {
     SUB(15), // 主子表 - 子表
     ;
 
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(CodegenTemplateTypeEnum::getType).toArray(Integer[]::new);
+
     /**
      * 类型
      */
     private final Integer type;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
 
     /**
      * 是否为主表

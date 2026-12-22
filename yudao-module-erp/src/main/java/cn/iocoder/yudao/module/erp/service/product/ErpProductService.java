@@ -131,10 +131,10 @@ public interface ErpProductService {
     /**
      * 导入产品
      *
-     * @param list           Excel 数据
+     * @param importProducts Excel 数据
      * @param updateSupport 是否支持更新已存在的产品
      * @return 导入结果
      */
-    ErpImportRespVO importProductList(List<ErpProductImportExcelVO> list, boolean updateSupport);
+    ErpImportRespVO importProductList(List<ErpProductImportExcelVO> importProducts, boolean updateSupport);
 
 }

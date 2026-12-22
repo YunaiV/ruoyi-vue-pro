@@ -23,7 +23,9 @@ import java.math.BigDecimal;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.AdditionalMatchers.cmpEq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -80,9 +82,9 @@ public class MesQcIqcServiceImplTest extends BaseDbUnitTest {
         // 断言：验证状态更新为已完成
         MesQcIqcDO updatedIqc = iqcMapper.selectById(iqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedIqc.getStatus());
-        // 断言：验证回写到货通知单（参数使用 any 避免 BigDecimal 精度问题）
+        // 断言：验证回写到货通知单（数量按数值比较，不要求小数位数一致）
         verify(arrivalNoticeService).updateArrivalNoticeWhenIqcFinish(
-                eq(sourceDocId), eq(sourceLineId), eq(iqc.getId()), any(BigDecimal.class));
+                eq(sourceDocId), eq(sourceLineId), eq(iqc.getId()), cmpEq(BigDecimal.valueOf(100)));
         // 断言：不应该调用外协入库单的回写
         verify(outsourceReceiptService, never()).updateOutsourceReceiptWhenIqcFinish(
                 anyLong(), anyLong(), anyLong(), any(), any());
@@ -109,9 +111,10 @@ public class MesQcIqcServiceImplTest extends BaseDbUnitTest {
         // 断言：验证状态更新为已完成
         MesQcIqcDO updatedIqc = iqcMapper.selectById(iqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedIqc.getStatus());
-        // 断言：验证回写外协入库单（参数使用 any 避免 BigDecimal 精度问题）
+        // 断言：验证回写外协入库单（数量按数值比较，不要求小数位数一致）
         verify(outsourceReceiptService).updateOutsourceReceiptWhenIqcFinish(
-                eq(sourceDocId), eq(sourceLineId), eq(iqc.getId()), any(BigDecimal.class), any(BigDecimal.class));
+                eq(sourceDocId), eq(sourceLineId), eq(iqc.getId()),
+                cmpEq(BigDecimal.valueOf(80)), cmpEq(BigDecimal.valueOf(20)));
         // 断言：不应该调用到货通知单的回写
         verify(arrivalNoticeService, never()).updateArrivalNoticeWhenIqcFinish(
                 anyLong(), anyLong(), anyLong(), any());
@@ -198,6 +201,32 @@ public class MesQcIqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常（不是草稿状态）
         assertThrows(Exception.class, () -> iqcService.finishIqc(iqc.getId()));
+    }
+
+    @Test
+    public void testGetIqc_success() {
+        // mock 数据
+        MesQcIqcDO dbIqc = randomPojo(MesQcIqcDO.class);
+        iqcMapper.insert(dbIqc);
+        // 准备参数
+        Long id = dbIqc.getId();
+
+        // 调用
+        MesQcIqcDO iqc = iqcService.getIqc(id);
+        // 断言
+        assertEquals(id, iqc.getId());
+        assertEquals(dbIqc.getCode(), iqc.getCode());
+    }
+
+    @Test
+    public void testGetIqc_notExists() {
+        // 准备参数
+        Long id = randomLongId();
+
+        // 调用
+        MesQcIqcDO iqc = iqcService.getIqc(id);
+        // 断言
+        assertNull(iqc);
     }
 
 }

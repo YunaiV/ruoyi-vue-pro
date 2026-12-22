@@ -5,12 +5,13 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePropertyUpdateRequestVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePropertyUpdateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.diy.DiyPageConvert;
 import cn.iocoder.yudao.module.promotion.convert.diy.DiyTemplateConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyTemplateDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.diy.DiyTemplateMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -84,6 +85,7 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
      * @param id   装修模板编号，新增时为空
      * @param name 模板名称
      */
+    @VisibleForTesting
     void validateNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
@@ -123,7 +125,8 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
      * @param id 装修模板编号
      * @return 装修模板
      */
-    private DiyTemplateDO validateDiyTemplateExists(Long id) {
+    @VisibleForTesting
+    DiyTemplateDO validateDiyTemplateExists(Long id) {
         DiyTemplateDO diyTemplateDO = diyTemplateMapper.selectById(id);
         if (diyTemplateDO == null) {
             throw exception(DIY_TEMPLATE_NOT_EXISTS);
@@ -175,7 +178,7 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateDiyTemplateProperty(DiyTemplatePropertyUpdateRequestVO updateReqVO) {
+    public void updateDiyTemplateProperty(DiyTemplatePropertyUpdateReqVO updateReqVO) {
         // 校验存在
         validateDiyTemplateExists(updateReqVO.getId());
         // 更新模板属性

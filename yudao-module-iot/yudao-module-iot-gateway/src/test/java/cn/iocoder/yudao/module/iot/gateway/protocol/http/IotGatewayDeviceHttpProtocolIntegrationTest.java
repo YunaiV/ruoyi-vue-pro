@@ -52,7 +52,7 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
     private static final String SERVER_HOST = "127.0.0.1";
     private static final int SERVER_PORT = 8092;
 
-    // ===================== 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备） =====================
+    // 网关设备信息（根据实际情况修改，从 iot_device 表查询网关设备）
 
     private static final String GATEWAY_PRODUCT_KEY = "m6XcS1ZJ3TW8eC0v";
     private static final String GATEWAY_DEVICE_NAME = "sub-ddd";
@@ -63,13 +63,11 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
      */
     private static final String GATEWAY_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwcm9kdWN0S2V5IjoibTZYY1MxWkozVFc4ZUMwdiIsImV4cCI6MTc2OTg2NjY3OCwiZGV2aWNlTmFtZSI6InN1Yi1kZGQifQ.nCLSAfHEjXLtTDRXARjOoFqpuo5WfArjFWweUAzrjKU";
 
-    // ===================== 子设备信息（根据实际情况修改，从 iot_device 表查询子设备） =====================
+    // 子设备信息（根据实际情况修改，从 iot_device 表查询子设备）
 
     private static final String SUB_DEVICE_PRODUCT_KEY = "jAufEMTF1W6wnPhn";
     private static final String SUB_DEVICE_NAME = "chazuo-it";
     private static final String SUB_DEVICE_SECRET = "d46ef9b28ab14238b9c00a3a668032af";
-
-    // ===================== 认证测试 =====================
 
     /**
      * 网关设备认证测试：获取网关设备 Token
@@ -86,17 +84,15 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .setPassword(authInfo.getPassword());
         String payload = JsonUtils.toJsonString(authReqDTO);
         // 1.2 输出请求
-        log.info("[testAuth][请求 URL: {}]", url);
-        log.info("[testAuth][请求体: {}]", payload);
+        log.info("[testAuth][请求 URL({})]", url);
+        log.info("[testAuth][请求体({})]", payload);
 
         // 2.1 发送请求
         String response = HttpUtil.post(url, payload);
         // 2.2 输出结果
-        log.info("[testAuth][响应体: {}]", response);
+        log.info("[testAuth][响应体({})]", response);
         log.info("[testAuth][请将返回的 token 复制到 GATEWAY_TOKEN 常量中]");
     }
-
-    // ===================== 拓扑管理测试 =====================
 
     /**
      * 添加子设备拓扑关系测试
@@ -123,8 +119,8 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.4 输出请求
-        log.info("[testTopoAdd][请求 URL: {}]", url);
-        log.info("[testTopoAdd][请求体: {}]", payload);
+        log.info("[testTopoAdd][请求 URL({})]", url);
+        log.info("[testTopoAdd][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -132,7 +128,7 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testTopoAdd][响应体: {}]", httpResponse.body());
+            log.info("[testTopoAdd][响应体({})]", httpResponse.body());
         }
     }
 
@@ -155,8 +151,8 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.3 输出请求
-        log.info("[testTopoDelete][请求 URL: {}]", url);
-        log.info("[testTopoDelete][请求体: {}]", payload);
+        log.info("[testTopoDelete][请求 URL({})]", url);
+        log.info("[testTopoDelete][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -164,7 +160,7 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testTopoDelete][响应体: {}]", httpResponse.body());
+            log.info("[testTopoDelete][响应体({})]", httpResponse.body());
         }
     }
 
@@ -185,8 +181,8 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.3 输出请求
-        log.info("[testTopoGet][请求 URL: {}]", url);
-        log.info("[testTopoGet][请求体: {}]", payload);
+        log.info("[testTopoGet][请求 URL({})]", url);
+        log.info("[testTopoGet][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -194,11 +190,9 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testTopoGet][响应体: {}]", httpResponse.body());
+            log.info("[testTopoGet][响应体({})]", httpResponse.body());
         }
     }
-
-    // ===================== 子设备注册测试 =====================
 
     /**
      * 子设备动态注册测试
@@ -221,8 +215,8 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .put("params", Collections.singletonList(subDevice))
                 .build());
         // 1.3 输出请求
-        log.info("[testSubDeviceRegister][请求 URL: {}]", url);
-        log.info("[testSubDeviceRegister][请求体: {}]", payload);
+        log.info("[testSubDeviceRegister][请求 URL({})]", url);
+        log.info("[testSubDeviceRegister][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -230,11 +224,9 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testSubDeviceRegister][响应体: {}]", httpResponse.body());
+            log.info("[testSubDeviceRegister][响应体({})]", httpResponse.body());
         }
     }
-
-    // ===================== 批量上报测试 =====================
 
     /**
      * 批量上报属性测试（网关 + 子设备）
@@ -283,8 +275,8 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .put("params", params)
                 .build());
         // 1.8 输出请求
-        log.info("[testPropertyPackPost][请求 URL: {}]", url);
-        log.info("[testPropertyPackPost][请求体: {}]", payload);
+        log.info("[testPropertyPackPost][请求 URL({})]", url);
+        log.info("[testPropertyPackPost][请求体({})]", payload);
 
         // 2.1 发送请求
         try (HttpResponse httpResponse = HttpUtil.createPost(url)
@@ -292,7 +284,7 @@ public class IotGatewayDeviceHttpProtocolIntegrationTest {
                 .body(payload)
                 .execute()) {
             // 2.2 输出结果
-            log.info("[testPropertyPackPost][响应体: {}]", httpResponse.body());
+            log.info("[testPropertyPackPost][响应体({})]", httpResponse.body());
         }
     }
 

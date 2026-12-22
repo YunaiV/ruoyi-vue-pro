@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model;
 
-import cn.iocoder.yudao.module.bpm.controller.admin.base.dept.DeptSimpleRespVO;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.vo.dept.DeptSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.vo.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.process.BpmProcessDefinitionRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -43,7 +43,7 @@ public class BpmModelRespVO extends BpmModelMetaInfoVO {
     @Schema(description = "可发起的部门数组")
     private List<DeptSimpleRespVO> startDepts;
 
-    @Schema(description = "BPMN XML")
+    @Schema(description = "BPMN XML", example = BPMN_XML_EXAMPLE)
     private String bpmnXml;
 
     @Schema(description = "仿钉钉流程设计模型对象")
@@ -52,6 +52,7 @@ public class BpmModelRespVO extends BpmModelMetaInfoVO {
     /**
      * 最新部署的流程定义
      */
+    @Schema(description = "最新部署的流程定义")
     private BpmProcessDefinitionRespVO processDefinition;
 
 }

@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.promotion.enums.common.PromotionDiscountTypeEnum;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
 import cn.iocoder.yudao.module.promotion.enums.coupon.CouponTakeTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -21,9 +23,11 @@ public class CouponTemplatePageReqVO extends PageParam {
     private String name;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
+    @InEnum(CommonStatusEnum.class)
     private Integer status;
 
     @Schema(description = "优惠类型，参见 PromotionDiscountTypeEnum 枚举", example = "1")
+    @InEnum(PromotionDiscountTypeEnum.class)
     private Integer discountType;
 
     @Schema(description = "创建时间")

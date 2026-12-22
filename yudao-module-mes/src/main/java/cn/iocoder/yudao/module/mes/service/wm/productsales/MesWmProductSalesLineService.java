@@ -91,6 +91,6 @@ public interface MesWmProductSalesLineService {
      * @param ids 行 ID 列表
      * @param qualityStatus 质量状态
      */
-    void updateProductSalesLineQualityStatus(List<Long> ids, Integer qualityStatus);
+    void updateProductSalesLineListQualityStatus(List<Long> ids, Integer qualityStatus);
 
 }

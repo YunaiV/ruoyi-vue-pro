@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -210,7 +211,8 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
      *
      * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
      */
-    private List<ErpPurchaseReturnItemDO> validatePurchaseReturnItems(List<ErpPurchaseReturnSaveReqVO.Item> list) {
+    @VisibleForTesting
+    List<ErpPurchaseReturnItemDO> validatePurchaseReturnItems(List<ErpPurchaseReturnSaveReqVO.Item> list) {
         // 1. 校验产品存在
         List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpPurchaseReturnSaveReqVO.Item::getProductId));
@@ -283,7 +285,8 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
      * @param id 编号
      * @return 采购退货
      */
-    private ErpPurchaseReturnDO validatePurchaseReturnExists(Long id) {
+    @VisibleForTesting
+    ErpPurchaseReturnDO validatePurchaseReturnExists(Long id) {
         ErpPurchaseReturnDO purchaseReturn = purchaseReturnMapper.selectById(id);
         if (purchaseReturn == null) {
             throw exception(PURCHASE_RETURN_NOT_EXISTS);

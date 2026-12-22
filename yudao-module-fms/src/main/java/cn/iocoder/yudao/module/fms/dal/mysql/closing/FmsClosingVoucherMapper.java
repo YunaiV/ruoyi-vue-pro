@@ -17,7 +17,7 @@ import java.util.List;
 @Mapper
 public interface FmsClosingVoucherMapper extends BaseMapperX<FmsClosingVoucherDO> {
 
-    default List<FmsClosingVoucherDO> selectListByPeriod(Long accountSetId,
+    default List<FmsClosingVoucherDO> selectListByAccountSetIdAndPeriod(Long accountSetId,
             LocalDateTime beginTime, LocalDateTime endTime) {
         return selectList(new LambdaQueryWrapperX<FmsClosingVoucherDO>()
                 .eq(FmsClosingVoucherDO::getAccountSetId, accountSetId)

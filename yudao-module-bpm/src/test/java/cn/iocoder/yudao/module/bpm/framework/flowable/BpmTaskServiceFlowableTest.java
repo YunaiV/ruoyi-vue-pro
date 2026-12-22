@@ -13,7 +13,16 @@ import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance.BpmApproval
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance.BpmApprovalDetailRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance.BpmProcessInstanceCancelReqVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.instance.BpmProcessInstanceCreateReqVO;
-import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.*;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskApproveReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskDelegateReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskPageReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRejectReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskResubmitReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskReturnReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskSignCreateReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskSignDeleteReqVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.task.vo.task.BpmTaskTransferReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmAutoApproveTypeEnum;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmModelFormTypeEnum;
@@ -353,7 +362,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 .setTargetTaskDefinitionKey("task2").setReason("退回")), TASK_RETURN_FAIL_SOURCE_TARGET_ERROR);
     }
 
-    // ========== 退回修改相关（退回后【从当前节点审批】，见 revision-approve.bpmn20.xml） ==========
+    // 退回修改相关（退回后【从当前节点审批】，见 revision-approve.bpmn20.xml）
 
     @Test
     public void testReturnTask_resumeSource_resubmitByStartUser() {
@@ -403,6 +412,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 TASK_RESUBMIT_NOT_ALLOWED);
         assertServiceException(() -> taskUpdateService.resubmitTask(2L, new BpmTaskResubmitReqVO().setTaskId(taskId)),
                 TASK_RESUBMIT_NOT_ALLOWED);
+
         // 调用，并断言：其它租户下，同一用户编号既查询不到，也不能重新提交
         assertEquals(0L, TenantUtils.execute(2L, () ->
                 taskQueryService.getRevisionTaskPage(1L, new BpmTaskPageReqVO()).getTotal()));
@@ -447,6 +457,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         assertResubmitFieldNotWritable(taskId, "notExists", 1, "notExists");
         assertResubmitFieldNotWritable(taskId, "price", 99, "price");
         assertResubmitFieldNotWritable(taskId, "items.price", 99, "items.price");
+
         // 调用，并断言异常：与工作流保留变量同名的表单字段，即使配置为可编辑，也不能修改
         assertResubmitFieldNotWritable(taskId, BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS,
                 BpmProcessInstanceStatusEnum.APPROVE.getStatus(), BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS);
@@ -462,6 +473,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         assertResubmitFieldNotWritable(taskId, "items", ListUtil.of("a"), "items");
         assertResubmitFieldNotWritable(taskId, "items", ImmutableMap.of("name", "a"), "items");
         assertResubmitFieldNotWritable(taskId, "items", null, "items");
+
         // 调用，并断言异常：子表单配置 props.field 时，每行是 tag 的值，只读的 tag 同样不能修改，也不能是包含 tag 的对象
         assertResubmitFieldNotWritable(taskId, "tags", ListUtil.of("a", "y"), "tags.tag");
         assertResubmitFieldNotWritable(taskId, "tags", ListUtil.of(ImmutableMap.of("tag", "a")), "tags");
@@ -645,6 +657,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 .setReason("同意").setVariables(ImmutableMap.of("amount", 100))), TASK_REVISION_EXPIRED);
         assertServiceException(() -> taskUpdateService.rejectTask(3L, new BpmTaskRejectReqVO().setId(taskId)
                 .setReason("不同意")), TASK_REVISION_EXPIRED);
+        // 断言
         assertEquals(200, runtimeService.getVariable(processInstanceId, "amount"));
 
         // 准备参数：第二次退回修改，生成新的批次
@@ -652,11 +665,14 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 .setTargetTaskDefinitionKey(BpmnModelConstants.START_USER_NODE_ID).setReason("第二次修改"));
         String revisionId2 = getRevisionId(taskId);
         assertNotEquals(revisionId1, revisionId2);
+
         // 调用，并断言异常：第一次退回修改的页面，不能提交到第二次
         assertServiceException(() -> taskUpdateService.resubmitTask(1L, new BpmTaskResubmitReqVO().setTaskId(taskId)
                 .setRevisionId(revisionId1).setVariables(ImmutableMap.of("amount", 300))), TASK_REVISION_EXPIRED);
+        // 断言
         assertEquals(200, runtimeService.getVariable(processInstanceId, "amount"));
         assertEquals(BpmTaskStatusEnum.WAIT_REVISION.getStatus(), getTaskStatus(taskId));
+
         // 调用：使用第二次的批次，重新提交
         taskUpdateService.resubmitTask(1L, new BpmTaskResubmitReqVO().setTaskId(taskId).setRevisionId(revisionId2)
                 .setVariables(ImmutableMap.of("amount", 300)));
@@ -1222,8 +1238,6 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS));
     }
 
-    // ========== 流程实例相关 ==========
-
     @Test
     public void testCreateProcessInstance_withTitle() {
         // 准备参数：开启标题设置
@@ -1278,6 +1292,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         assertServiceException(() -> processInstanceUpdateService.cancelProcessInstanceByStartUser(2L,
                 new BpmProcessInstanceCancelReqVO().setId(processInstanceId).setReason("取消")),
                 PROCESS_INSTANCE_CANCEL_FAIL_NOT_SELF);
+        // 断言
         assertNotNull(processInstanceQueryService.getProcessInstance(processInstanceId));
     }
 
@@ -1306,7 +1321,8 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         // 调用 + 断言：更新变量
         processInstanceUpdateService.updateProcessInstanceVariables(processInstanceId, ImmutableMap.of("day", 5));
         assertEquals(5, runtimeService.getVariable(processInstanceId, "day"));
-        // 调用 + 断言：删除变量
+
+        // 调用，并断言：删除变量
         processInstanceUpdateService.removeProcessInstanceVariables(processInstanceId, ImmutableSet.of("day"));
         assertFalse(runtimeService.hasVariable(processInstanceId, "day"));
     }
@@ -1344,11 +1360,12 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         pageReqVO.setStatus(BpmTaskStatusEnum.APPROVE.getStatus());
         List<HistoricTaskInstance> doneTasks = taskQueryService.getTaskDonePage(1L, pageReqVO).getList();
         assertEquals(ListUtil.of("task1"), doneTasks.stream().map(HistoricTaskInstance::getTaskDefinitionKey).collect(Collectors.toList()));
-        // 调用 + 断言：其它用户没有待办
+
+        // 调用，并断言：其它用户没有待办
         assertEquals(0, taskQueryService.getTaskTodoPage(2L, new BpmTaskPageReqVO()).getTotal());
     }
 
-    // ========== 状态回调相关（依赖 BpmTaskEventListener、BpmProcessInstanceEventListener） ==========
+    // 状态回调相关（依赖 BpmTaskEventListener、BpmProcessInstanceEventListener）
 
     @Test
     public void testProcessCallback_approve() {
@@ -1445,7 +1462,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         assertEquals(BpmReasonEnum.CANCEL_PROCESS_INSTANCE_BY_ADMIN.format("用户100", "流程配置错误"), event.getReason());
     }
 
-    // ========== 自动审批相关（依赖 getSelf() 获取 Spring 代理） ==========
+    // 自动审批相关（依赖 getSelf() 获取 Spring 代理）
 
     @Test
     public void testProcessTaskCreated_autoApprove() {
@@ -1512,7 +1529,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         assertNull(processInstanceQueryService.getProcessInstance(processInstanceId));
     }
 
-    // ========== 定时器超时相关（依赖 BpmTaskEventListener#timerFired） ==========
+    // 定时器超时相关（依赖 BpmTaskEventListener#timerFired）
 
     @Test
     public void testTimerFired_userTaskTimeoutApprove() {
@@ -1596,8 +1613,6 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS));
     }
 
-    // ========== 子流程相关 ==========
-
     @Test
     public void testTimerFired_childProcessTimeout() {
         // 准备参数：主流程发起 twoStepApprove 子流程
@@ -1671,8 +1686,6 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 new BpmProcessInstanceCancelReqVO().setId(child.getId()).setReason("取消")),
                 PROCESS_INSTANCE_CANCEL_CHILD_FAIL_NOT_ALLOW);
     }
-
-    // ========== 私有方法 ==========
 
     private String startProcessInstance() {
         return startProcessInstance("twoStepApprove");

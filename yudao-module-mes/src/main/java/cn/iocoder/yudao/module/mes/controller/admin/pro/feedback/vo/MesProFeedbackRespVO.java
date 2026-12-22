@@ -65,7 +65,7 @@ public class MesProFeedbackRespVO {
     @ExcelProperty("工序名称")
     private String processName;
 
-    @Schema(description = "是否需要检验")
+    @Schema(description = "是否需要检验", example = "true")
     private Boolean checkFlag;
 
     @Schema(description = "生产工单编号", example = "1")

@@ -19,6 +19,7 @@ import cn.iocoder.yudao.module.member.enums.point.MemberPointBizTypeEnum;
 import cn.iocoder.yudao.module.member.service.level.MemberLevelService;
 import cn.iocoder.yudao.module.member.service.point.MemberPointRecordService;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
+import com.google.common.annotations.VisibleForTesting;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -138,7 +139,8 @@ public class MemberSignInRecordServiceImpl implements MemberSignInRecordService 
      *
      * @param signInRecordDO 用户最近的一条签到记录；从未签到时为空
      */
-    private void validateSigned(MemberSignInRecordDO signInRecordDO) {
+    @VisibleForTesting
+    void validateSigned(MemberSignInRecordDO signInRecordDO) {
         if (signInRecordDO == null) {
             return;
         }

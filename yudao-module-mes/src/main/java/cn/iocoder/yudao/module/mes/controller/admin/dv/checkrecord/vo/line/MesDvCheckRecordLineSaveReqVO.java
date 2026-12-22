@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.dv.checkrecord.vo.line;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.dv.MesDvCheckResultEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -22,6 +24,7 @@ public class MesDvCheckRecordLineSaveReqVO {
 
     @Schema(description = "点检结果，参见 MesDvCheckResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "点检结果不能为空")
+    @InEnum(MesDvCheckResultEnum.class)
     private Integer checkStatus;
 
     @Schema(description = "异常描述", example = "设备异响")

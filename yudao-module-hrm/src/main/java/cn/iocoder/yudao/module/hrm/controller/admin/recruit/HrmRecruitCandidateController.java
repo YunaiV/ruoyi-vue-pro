@@ -185,7 +185,7 @@ public class HrmRecruitCandidateController {
                         countMap.getOrDefault(status.getStatus(), 0L))));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private HrmRecruitCandidateRespVO buildRecruitCandidateRespVO(HrmRecruitCandidateDO recruitCandidate) {
         if (recruitCandidate == null) {

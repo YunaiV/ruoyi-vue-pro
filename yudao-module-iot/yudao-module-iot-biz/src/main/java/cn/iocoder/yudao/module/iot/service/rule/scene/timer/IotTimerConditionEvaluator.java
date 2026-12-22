@@ -52,7 +52,7 @@ public class IotTimerConditionEvaluator {
         IotSceneRuleConditionTypeEnum conditionType =
                 IotSceneRuleConditionTypeEnum.typeOf(condition.getType());
         if (conditionType == null) {
-            log.warn("[evaluate][未知的条件类型: {}]", condition.getType());
+            log.warn("[evaluate][未知的条件类型({})]", condition.getType());
             return false;
         }
 
@@ -65,7 +65,7 @@ public class IotTimerConditionEvaluator {
             case CURRENT_TIME:
                 return evaluateCurrentTimeCondition(condition);
             default:
-                log.warn("[evaluate][未知的条件类型: {}]", conditionType);
+                log.warn("[evaluate][未知的条件类型({})]", conditionType);
                 return false;
         }
     }
@@ -109,7 +109,7 @@ public class IotTimerConditionEvaluator {
         // 3. 使用现有的条件评估逻辑进行比较
         boolean matched = IotSceneRuleMatcherHelper.evaluateCondition(
                 property.getValue(), condition.getOperator(), condition.getParam());
-        log.debug("[evaluateDevicePropertyCondition][设备({}) 属性({}) 值({}) 操作符({}) 参数({}) 匹配结果: {}]",
+        log.debug("[evaluateDevicePropertyCondition][设备({}) 属性({}) 值({}) 操作符({}) 参数({}) 匹配结果({})]",
                 condition.getDeviceId(), condition.getIdentifier(), property.getValue(),
                 condition.getOperator(), condition.getParam(), matched);
         return matched;
@@ -148,7 +148,7 @@ public class IotTimerConditionEvaluator {
         // 3. 比较状态
         boolean matched = IotSceneRuleMatcherHelper.evaluateCondition(
                 state.toString(), condition.getOperator(), condition.getParam());
-        log.debug("[evaluateDeviceStateCondition][设备({}) 状态({}) 操作符({}) 参数({}) 匹配结果: {}]",
+        log.debug("[evaluateDeviceStateCondition][设备({}) 状态({}) 操作符({}) 参数({}) 匹配结果({})]",
                 condition.getDeviceId(), state, condition.getOperator(), condition.getParam(), matched);
         return matched;
     }
@@ -169,17 +169,17 @@ public class IotTimerConditionEvaluator {
         IotSceneRuleConditionOperatorEnum operatorEnum =
                 IotSceneRuleConditionOperatorEnum.operatorOf(condition.getOperator());
         if (operatorEnum == null) {
-            log.debug("[evaluateCurrentTimeCondition][无效的操作符: {}]", condition.getOperator());
+            log.debug("[evaluateCurrentTimeCondition][无效的操作符({})]", condition.getOperator());
             return false;
         }
         if (IotSceneRuleTimeHelper.isNotTimeOperator(operatorEnum)) {
-            log.debug("[evaluateCurrentTimeCondition][不支持的时间操作符: {}]", condition.getOperator());
+            log.debug("[evaluateCurrentTimeCondition][不支持的时间操作符({})]", condition.getOperator());
             return false;
         }
 
         // 2. 执行时间匹配
         boolean matched = IotSceneRuleTimeHelper.executeTimeMatching(operatorEnum, condition.getParam());
-        log.debug("[evaluateCurrentTimeCondition][操作符({}) 参数({}) 匹配结果: {}]",
+        log.debug("[evaluateCurrentTimeCondition][操作符({}) 参数({}) 匹配结果({})]",
                 condition.getOperator(), condition.getParam(), matched);
         return matched;
     }

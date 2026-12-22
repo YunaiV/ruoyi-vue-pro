@@ -2,10 +2,12 @@ package cn.iocoder.yudao.module.promotion.controller.app.point.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import org.apache.fesod.sheet.annotation.ExcelIgnoreUnannotated;
 import org.apache.fesod.sheet.annotation.ExcelProperty;
 
 @Schema(description = "用户 App - 积分商城活动 Response VO")
 @Data
+@ExcelIgnoreUnannotated
 public class AppPointActivityRespVO {
 
     @Schema(description = "积分商城活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "11373")
@@ -16,7 +18,7 @@ public class AppPointActivityRespVO {
     @ExcelProperty("积分商城活动商品")
     private Long spuId;
 
-    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("活动状态")
     private Integer status;
 
@@ -42,7 +44,7 @@ public class AppPointActivityRespVO {
 
     //======================= 显示所需兑换积分最少的 sku 信息 =======================
 
-    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "兑换积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer point;
 
     @Schema(description = "兑换金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "15860")

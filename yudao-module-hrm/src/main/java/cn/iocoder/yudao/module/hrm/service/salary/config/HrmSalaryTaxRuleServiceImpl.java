@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.taxrule.HrmSalaryTaxRuleSaveReqVO;
 import cn.iocoder.yudao.module.hrm.dal.dataobject.salary.config.HrmSalaryTaxRuleDO;
 import cn.iocoder.yudao.module.hrm.dal.mysql.salary.config.HrmSalaryTaxRuleMapper;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -121,7 +122,8 @@ public class HrmSalaryTaxRuleServiceImpl implements HrmSalaryTaxRuleService {
         return taxRule;
     }
 
-    private void validateSalaryTaxRuleNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validateSalaryTaxRuleNameUnique(Long id, String name) {
         HrmSalaryTaxRuleDO salaryTaxRule = salaryTaxRuleMapper.selectByName(name);
         if (salaryTaxRule != null && ObjUtil.notEqual(salaryTaxRule.getId(), id)) {
             throw exception(SALARY_TAX_RULE_NAME_DUPLICATE);

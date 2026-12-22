@@ -94,7 +94,6 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用：模拟发起转账接口随后返回 PROCESSING，并携带微信确认收款 package 信息
         transferService.notifyTransfer(channel, createNotify);
-
         // 断言：已是 PROCESSING 时仍会补写 package 信息
         PayTransferDO dbTransfer = transferMapper.selectById(transfer.getId());
         assertEquals(PayTransferStatusEnum.PROCESSING.getStatus(), dbTransfer.getStatus());
@@ -117,7 +116,6 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用：后续同步任务不返回 package 信息
         transferService.notifyTransfer(channel, syncNotify);
-
         // 断言：已有 package 信息不被空值覆盖
         PayTransferDO dbTransfer = transferMapper.selectById(transfer.getId());
         assertEquals("package-info-110", dbTransfer.getChannelPackageInfo());
@@ -478,6 +476,7 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言异常：抛出真实的通知异常，而不是渠道错误
         RuntimeException ex = assertThrows(RuntimeException.class, () -> transferService.createTransfer(reqDTO));
+        // 断言
         assertSame(notifyTaskException, ex);
         // 断言：关闭状态随通知事务回滚
         PayTransferDO dbTransfer = transferMapper.selectByAppIdAndMerchantTransferId(1L, reqDTO.getMerchantTransferId());
@@ -607,6 +606,7 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> transferService.createTransfer(buildTransferCreateReqDTO()),
                 PAY_TRANSFER_CREATE_CHANNEL_NOT_MATCH);
+        // 断言
         assertEquals(PayTransferStatusEnum.CLOSED.getStatus(), transferMapper.selectById(transfer.getId()).getStatus());
         verify(client, never()).unifiedTransfer(any());
     }
@@ -622,6 +622,7 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> transferService.createTransfer(buildTransferCreateReqDTO()),
                 PAY_TRANSFER_CREATE_PRICE_NOT_MATCH);
+        // 断言
         assertEquals(PayTransferStatusEnum.CLOSED.getStatus(), transferMapper.selectById(transfer.getId()).getStatus());
         verify(client, never()).unifiedTransfer(any());
     }
@@ -723,6 +724,7 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
 
         // 调用：调用方事务中，先写入自己的数据，再发起转账，渠道错误导致调用方事务回滚
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        // 调用，并断言异常
         assertServiceException(() -> transactionTemplate.executeWithoutResult(status -> {
             transferMapper.insert(outerTransfer);
             transferService.createTransfer(buildTransferCreateReqDTO());
@@ -740,6 +742,7 @@ public class PayTransferServiceTest extends BaseDbAndRedisUnitTest {
             return PayTransferRespDTO.successOf("CHANNEL_T001", LocalDateTime.now(),
                     unifiedReqDTO.getOutTransferNo(), "success");
         }).when(client).unifiedTransfer(any());
+
         // 调用：使用相同的商户转账编号再次发起
         PayTransferCreateRespDTO respDTO = transactionTemplate.execute(status ->
                 transferService.createTransfer(buildTransferCreateReqDTO()));

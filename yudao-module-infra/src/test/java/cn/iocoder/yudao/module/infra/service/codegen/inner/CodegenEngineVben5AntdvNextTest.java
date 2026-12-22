@@ -63,7 +63,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = executeMaster(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_SCHEMA.getType(),
                 CodegenTemplateTypeEnum.MASTER_NORMAL);
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertSchemaRangePickerGenerated(result);
@@ -75,7 +74,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = executeMaster(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_SCHEMA.getType(),
                 CodegenTemplateTypeEnum.MASTER_ERP);
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertSchemaRangePickerGenerated(result);
@@ -87,7 +85,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = executeMaster(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_SCHEMA.getType(),
                 CodegenTemplateTypeEnum.MASTER_INNER);
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertSchemaRangePickerGenerated(result);
@@ -98,7 +95,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
     public void testExecute_generalTree() {
         // 调用
         Map<String, String> result = executeTree(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_GENERAL.getType());
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertRuleGenerated(result);
@@ -110,7 +106,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
     public void testExecute_generalTree_customColumn() {
         // 调用：名称、上级字段分别为 title、superiorId
         Map<String, String> result = executeCustomTree(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_GENERAL.getType());
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertCustomTreeGeneralForm(result);
@@ -120,7 +115,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
     public void testExecute_schemaTree_customColumn() {
         // 调用：名称、上级字段分别为 title、superiorId
         Map<String, String> result = executeCustomTree(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_SCHEMA.getType());
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertCustomTreeSchemaData(result);
@@ -131,7 +125,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = executeMaster(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_GENERAL.getType(),
                 CodegenTemplateTypeEnum.MASTER_NORMAL);
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertRuleGenerated(result);
@@ -143,7 +136,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
     public void testExecute_generalMasterNormal_oneToOneJoinColumnOnlySelect() {
         // 调用
         Map<String, String> result = executeGeneralMasterNormalWithOneToOneJoinSelect();
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         String content = result.get(STUDENT_TEACHER_FORM_PATH);
@@ -161,7 +153,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
     public void testExecute_generalMasterNormal_oneToManyJoinColumnOnlySelect() {
         // 调用
         Map<String, String> result = executeGeneralMasterNormalWithOneToManyJoinSelect();
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         String content = result.get(STUDENT_CONTACT_FORM_PATH);
@@ -181,7 +172,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = executeMaster(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_GENERAL.getType(),
                 CodegenTemplateTypeEnum.MASTER_INNER);
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertRuleGenerated(result);
@@ -194,7 +184,6 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         // 调用
         Map<String, String> result = executeMaster(CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_GENERAL.getType(),
                 CodegenTemplateTypeEnum.MASTER_ERP);
-
         // 断言
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         assertRuleGenerated(result);

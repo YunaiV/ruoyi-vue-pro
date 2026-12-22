@@ -19,7 +19,7 @@ public class PmsProjectAnnouncementSaveReqVO {
     @NotNull(message = "项目编号不能为空")
     private Long projectId;
 
-    @Schema(description = "公告内容", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "公告内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "项目启动")
     @NotBlank(message = "公告内容不能为空")
     @Size(max = 5000, message = "公告内容不能超过 5000 个字符")
     private String content;

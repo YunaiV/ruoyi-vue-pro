@@ -57,14 +57,14 @@ public class RedisStreamMessageCleanupJob {
             try {
                 execute();
             } catch (Exception ex) {
-                log.error("[cleanup][执行异常][lockKey={}]", cleanupLockKey, ex);
+                log.error("[cleanup][执行异常 lockKey({})]", cleanupLockKey, ex);
             } finally {
                 if (lock.isHeldByCurrentThread()) {
                     lock.unlock();
                 }
             }
         } else {
-            log.debug("[cleanup][未获取到锁，跳过本轮][lockKey={}]", cleanupLockKey);
+            log.debug("[cleanup][未获取到锁，跳过本轮 lockKey({})]", cleanupLockKey);
         }
     }
 

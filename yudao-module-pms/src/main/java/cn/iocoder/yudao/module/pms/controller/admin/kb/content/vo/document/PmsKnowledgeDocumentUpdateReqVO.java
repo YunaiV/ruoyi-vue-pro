@@ -21,7 +21,7 @@ public class PmsKnowledgeDocumentUpdateReqVO {
     @Size(max = 255, message = "文档标题不能超过 255 个字符")
     private String title;
 
-    @Schema(description = "文档内容或文件地址")
+    @Schema(description = "文档内容或文件地址", example = "## 需求说明\n支持手机号登录")
     private String content;
 
     @Schema(description = "标签编号列表；传空集合表示清空标签")

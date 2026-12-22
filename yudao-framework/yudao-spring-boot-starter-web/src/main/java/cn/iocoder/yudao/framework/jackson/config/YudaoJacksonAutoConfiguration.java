@@ -71,7 +71,7 @@ public class YudaoJacksonAutoConfiguration {
     @SuppressWarnings("InstantiationOfUtilityClass")
     public JsonUtils jsonUtils(ObjectMapper objectMapper) {
         JsonUtils.init(objectMapper);
-        log.debug("[init][初始化 JsonUtils 成功]");
+        log.debug("[jsonUtils][初始化 JsonUtils 成功]");
         return new JsonUtils();
     }
 

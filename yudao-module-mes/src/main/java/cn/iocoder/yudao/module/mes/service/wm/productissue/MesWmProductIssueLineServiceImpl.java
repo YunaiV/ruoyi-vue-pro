@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productissue.MesWmProductIs
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.productissue.MesWmProductIssueLineMapper;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderBomService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -108,7 +109,8 @@ public class MesWmProductIssueLineServiceImpl implements MesWmProductIssueLineSe
     /**
      * 校验保存时的关联数据
      */
-    private void validateProductIssueLineSaveData(MesWmProductIssueLineSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateProductIssueLineSaveData(MesWmProductIssueLineSaveReqVO reqVO) {
         // 校验父数据存在 + 草稿状态才允许新增/修改行
         issueService.validateProductIssueExistsAndPrepare(reqVO.getIssueId());
         // 校验物料在工单 BOM 中
@@ -120,7 +122,8 @@ public class MesWmProductIssueLineServiceImpl implements MesWmProductIssueLineSe
     /**
      * 校验物料在领料单所属工单的 BOM 中（防错料）；工单没有 BOM 时不校验
      */
-    private void validateItemInWorkOrderBom(Long issueId, Long itemId) {
+    @VisibleForTesting
+    void validateItemInWorkOrderBom(Long issueId, Long itemId) {
         // 校验领料单存在，并获取工单编号
         MesWmProductIssueDO issue = issueService.validateProductIssueExists(issueId);
         // 校验物料是否在工单 BOM 中（防错料）

@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
-import cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo.MesWmBatchGenerateReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.feedback.MesProFeedbackDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.workorder.MesProWorkOrderDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.batch.MesWmBatchDO;
@@ -21,11 +20,13 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmQualityStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
+import cn.iocoder.yudao.module.mes.service.wm.batch.bo.MesWmBatchGenerateReqBO;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseLocationService;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -100,7 +101,7 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
             }
             // 2. 按明细创建库存事务（产品产出到线边库）
             for (MesWmProductProduceDetailDO detail : details) {
-                wmTransactionService.createTransaction(new MesWmTransactionSaveReqDTO()
+                wmTransactionService.createTransaction(new MesWmTransactionSaveReqBO()
                         .setType(MesWmTransactionTypeEnum.IN.getType()).setItemId(detail.getItemId())
                         .setQuantity(detail.getQuantity())
                         .setBatchId(detail.getBatchId()).setBatchCode(detail.getBatchCode())
@@ -126,7 +127,7 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
         productProduceMapper.insert(produce);
 
         // 2. 获取或生成批次
-        MesWmBatchGenerateReqVO batchReqVO = new MesWmBatchGenerateReqVO()
+        MesWmBatchGenerateReqBO batchReqBO = new MesWmBatchGenerateReqBO()
                 .setItemId(feedback.getItemId())
                 .setProduceDate(LocalDate.now().atStartOfDay()) // 截断到当天零点，确保同一天的报工生成相同批次号
                 .setExpireDate(feedback.getExpireDate())
@@ -135,7 +136,7 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
                 .setSalesOrderCode(workOrder != null ? workOrder.getOrderSourceCode() : null)
                 .setWorkstationId(feedback.getWorkstationId())
                 .setLotNumber(feedback.getLotNumber());
-        MesWmBatchDO batch = batchService.getOrGenerateBatchCode(batchReqVO);
+        MesWmBatchDO batch = batchService.getOrGenerateBatchCode(batchReqBO);
         Long batchId = batch != null ? batch.getId() : null;
         String batchCode = batch != null ? batch.getCode() : null;
 
@@ -221,7 +222,8 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
     /**
      * 校验生产入库单存在且为准备中状态
      */
-    private MesWmProductProduceDO validateProductProduceExistsAndPrepare(Long id) {
+    @VisibleForTesting
+    MesWmProductProduceDO validateProductProduceExistsAndPrepare(Long id) {
         MesWmProductProduceDO produce = validateProductProduceExists(id);
         if (ObjUtil.notEqual(produce.getStatus(), MesWmProductProduceStatusEnum.PREPARE.getStatus())) {
             throw exception(WM_PRODUCT_PRODUCE_STATUS_INVALID);

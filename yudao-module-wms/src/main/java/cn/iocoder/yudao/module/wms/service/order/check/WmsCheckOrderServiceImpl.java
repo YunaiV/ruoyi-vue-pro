@@ -15,8 +15,9 @@ import cn.iocoder.yudao.module.wms.dal.mysql.order.check.WmsCheckOrderMapper;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryCheckReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryCheckReqBO;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -114,7 +115,7 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
         }
 
         // 3. 盘点库存
-        inventoryService.checkInventory(buildCheckInventoryReqDTO(order, details));
+        inventoryService.checkInventory(buildCheckInventoryReqBO(order, details));
     }
 
     @Override
@@ -150,7 +151,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      *
      * @param reqVO 盘库单保存信息
      */
-    private void validateCheckOrderSaveData(WmsCheckOrderSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCheckOrderSaveData(WmsCheckOrderSaveReqVO reqVO) {
         // 校验盘库单号唯一
         validateCheckOrderNoUnique(reqVO.getId(), reqVO.getNo());
         // 校验仓库存在
@@ -163,7 +165,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param id 盘库单编号，新增时为空
      * @param no 盘库单号
      */
-    private void validateCheckOrderNoUnique(Long id, String no) {
+    @VisibleForTesting
+    void validateCheckOrderNoUnique(Long id, String no) {
         WmsCheckOrderDO order = checkOrderMapper.selectByNo(no);
         if (order == null) {
             return;
@@ -223,7 +226,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param id 盘库单编号
      * @return 盘库单
      */
-    private WmsCheckOrderDO validateCheckOrderExists(Long id) {
+    @VisibleForTesting
+    WmsCheckOrderDO validateCheckOrderExists(Long id) {
         WmsCheckOrderDO order = id == null ? null : checkOrderMapper.selectById(id);
         if (order == null) {
             throw exception(CHECK_ORDER_NOT_EXISTS);
@@ -237,7 +241,8 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param id 盘库单编号
      * @return 盘库单
      */
-    private WmsCheckOrderDO validateCheckOrderPrepare(Long id) {
+    @VisibleForTesting
+    WmsCheckOrderDO validateCheckOrderPrepare(Long id) {
         WmsCheckOrderDO order = validateCheckOrderExists(id);
         if (ObjUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
             throw exception(CHECK_ORDER_STATUS_NOT_PREPARE);
@@ -252,12 +257,12 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      * @param details 盘库单明细列表
      * @return 库存盘点请求
      */
-    private WmsInventoryCheckReqDTO buildCheckInventoryReqDTO(WmsCheckOrderDO order,
-                                                             List<WmsCheckOrderDetailDO> details) {
-        return new WmsInventoryCheckReqDTO()
+    private WmsInventoryCheckReqBO buildCheckInventoryReqBO(WmsCheckOrderDO order,
+                                                            List<WmsCheckOrderDetailDO> details) {
+        return new WmsInventoryCheckReqBO()
                 .setOrderId(order.getId()).setOrderNo(order.getNo())
                 .setOrderType(WmsOrderTypeEnum.CHECK.getType())
-                .setItems(BeanUtils.toBean(details, WmsInventoryCheckReqDTO.Item.class));
+                .setItems(BeanUtils.toBean(details, WmsInventoryCheckReqBO.Item.class));
     }
 
 }

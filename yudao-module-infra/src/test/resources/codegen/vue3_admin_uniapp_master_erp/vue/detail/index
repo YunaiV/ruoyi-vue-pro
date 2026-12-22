@@ -59,12 +59,17 @@ async function getDetail() {
     toast.loading('加载中...')
     nextTick(handleStudentContactRefresh)
     nextTick(handleStudentTeacherRefresh)
-    detailData.value = await getStudent(id)
+    detailData.value = (await getStudent(id)) ?? undefined
   } catch (error) {
     handleBack()
     throw error
   } finally {
     toast.close()
+  }
+  // 等加载提示关闭后，再提示记录不存在并返回
+  if (!detailData.value) {
+    toast.warning('记录不存在或已删除')
+    delay(handleBack)
   }
 }
 

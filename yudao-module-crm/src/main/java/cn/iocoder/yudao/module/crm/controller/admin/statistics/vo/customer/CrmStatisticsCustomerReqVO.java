@@ -34,7 +34,7 @@ public class CrmStatisticsCustomerReqVO {
     @Schema(description = "负责人用户 id 集合", hidden = true, example = "2")
     private List<Long> userIds;
 
-    @Schema(description = "时间间隔类型，参见 DateIntervalEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "时间间隔类型，参见 DateIntervalEnum 枚举，按日期统计时必填", requiredMode = Schema.RequiredMode.NOT_REQUIRED, example = "1")
     @InEnum(value = DateIntervalEnum.class, message = "时间间隔类型，必须是 {value}")
     private Integer interval;
 

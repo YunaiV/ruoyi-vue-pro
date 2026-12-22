@@ -31,7 +31,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-
+/**
+ * HRM 员工档案 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface HrmEmployeeMapper extends BaseMapperX<HrmEmployeeDO> {
 
@@ -87,6 +91,9 @@ public interface HrmEmployeeMapper extends BaseMapperX<HrmEmployeeDO> {
                 .orderByAsc(HrmEmployeeDO::getId));
     }
 
+    /**
+     * 获得已关联用户的员工列表，仅查询 userId 字段
+     */
     default List<HrmEmployeeDO> selectListWithUserId() {
         return selectList(new LambdaQueryWrapperX<HrmEmployeeDO>()
                 .select(HrmEmployeeDO::getUserId)

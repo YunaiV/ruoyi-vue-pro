@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.iot.gateway.protocol.websocket.handler.downstream;
 
+import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.iot.gateway.protocol.websocket.manager.IotWebSocketConnectionManager;
 import cn.iocoder.yudao.module.iot.gateway.serialize.IotMessageSerializer;
@@ -26,14 +28,21 @@ public class IotWebSocketDownstreamHandler {
      */
     public void handle(IotDeviceMessage message) {
         try {
-            log.info("[handle][处理下行消息，设备 ID: {}，方法: {}，消息 ID: {}]",
+            log.info("[handle][处理下行消息，设备 ID({})，方法({})，消息 ID({})]",
                     message.getDeviceId(), message.getMethod(), message.getId());
 
-            // 1. 获取连接信息
+            // 1.1 获取连接信息
             IotWebSocketConnectionManager.ConnectionInfo connectionInfo = connectionManager.getConnectionInfoByDeviceId(
                     message.getDeviceId());
             if (connectionInfo == null) {
-                log.error("[handle][连接信息不存在，设备 ID: {}]", message.getDeviceId());
+                log.error("[handle][连接信息不存在，设备 ID({})]", message.getDeviceId());
+                return;
+            }
+            // 1.2 消息转发：发送缓冲已满时丢弃
+            if (ObjUtil.equals(IotDeviceMessageMethodEnum.MESSAGE_FORWARD.getMethod(), message.getMethod())
+                    && connectionManager.isWriteQueueFull(message.getDeviceId())) {
+                log.warn("[handle][发送缓冲已满，丢弃消息转发，设备 ID({})，消息 ID({})]",
+                        message.getDeviceId(), message.getId());
                 return;
             }
 
@@ -46,10 +55,10 @@ public class IotWebSocketDownstreamHandler {
             if (!success) {
                 throw new RuntimeException("下行消息发送失败");
             }
-            log.info("[handle][下行消息发送成功，设备 ID: {}，方法: {}，消息 ID: {}，数据长度: {} 字节]",
+            log.info("[handle][下行消息发送成功，设备编号({}) 方法({}) 消息编号({}) 数据长度({}) 字节]",
                     message.getDeviceId(), message.getMethod(), message.getId(), bytes.length);
         } catch (Exception e) {
-            log.error("[handle][处理下行消息失败，设备 ID: {}，方法: {}，消息内容: {}]",
+            log.error("[handle][处理下行消息失败，设备 ID({})，方法({})，消息内容({})]",
                     message.getDeviceId(), message.getMethod(), message, e);
         }
     }

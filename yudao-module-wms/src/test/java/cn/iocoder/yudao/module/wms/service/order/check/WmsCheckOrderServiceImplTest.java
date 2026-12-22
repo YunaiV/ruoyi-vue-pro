@@ -10,7 +10,7 @@ import cn.iocoder.yudao.module.wms.dal.mysql.order.check.WmsCheckOrderMapper;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.service.inventory.WmsInventoryService;
-import cn.iocoder.yudao.module.wms.service.inventory.dto.WmsInventoryCheckReqDTO;
+import cn.iocoder.yudao.module.wms.service.inventory.bo.WmsInventoryCheckReqBO;
 import cn.iocoder.yudao.module.wms.service.md.item.WmsItemSkuService;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
 import org.junit.jupiter.api.Test;
@@ -131,19 +131,19 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         assertNotNull(dbOrder);
         assertEquals(WmsOrderStatusEnum.FINISHED.getStatus(), dbOrder.getStatus());
         // 断言：库存盘点
-        ArgumentCaptor<WmsInventoryCheckReqDTO> captor = ArgumentCaptor.forClass(WmsInventoryCheckReqDTO.class);
+        ArgumentCaptor<WmsInventoryCheckReqBO> captor = ArgumentCaptor.forClass(WmsInventoryCheckReqBO.class);
         verify(inventoryService).checkInventory(captor.capture());
-        WmsInventoryCheckReqDTO inventoryReqDTO = captor.getValue();
-        assertEquals(order.getId(), inventoryReqDTO.getOrderId());
-        assertEquals(order.getNo(), inventoryReqDTO.getOrderNo());
-        assertEquals(WmsOrderTypeEnum.CHECK.getType(), inventoryReqDTO.getOrderType());
-        assertEquals(1, inventoryReqDTO.getItems().size());
-        assertEquals(skuId, inventoryReqDTO.getItems().get(0).getSkuId());
-        assertEquals(warehouseId, inventoryReqDTO.getItems().get(0).getWarehouseId());
-        assertEquals(300L, inventoryReqDTO.getItems().get(0).getInventoryId());
-        assertEquals(0, new BigDecimal("10.00").compareTo(inventoryReqDTO.getItems().get(0).getQuantity()));
-        assertEquals(0, new BigDecimal("7.00").compareTo(inventoryReqDTO.getItems().get(0).getCheckQuantity()));
-        assertEquals(0, new BigDecimal("30.00").compareTo(inventoryReqDTO.getItems().get(0).getPrice()));
+        WmsInventoryCheckReqBO inventoryReqBO = captor.getValue();
+        assertEquals(order.getId(), inventoryReqBO.getOrderId());
+        assertEquals(order.getNo(), inventoryReqBO.getOrderNo());
+        assertEquals(WmsOrderTypeEnum.CHECK.getType(), inventoryReqBO.getOrderType());
+        assertEquals(1, inventoryReqBO.getItems().size());
+        assertEquals(skuId, inventoryReqBO.getItems().get(0).getSkuId());
+        assertEquals(warehouseId, inventoryReqBO.getItems().get(0).getWarehouseId());
+        assertEquals(300L, inventoryReqBO.getItems().get(0).getInventoryId());
+        assertEquals(0, new BigDecimal("10.00").compareTo(inventoryReqBO.getItems().get(0).getQuantity()));
+        assertEquals(0, new BigDecimal("7.00").compareTo(inventoryReqBO.getItems().get(0).getCheckQuantity()));
+        assertEquals(0, new BigDecimal("30.00").compareTo(inventoryReqBO.getItems().get(0).getPrice()));
     }
 
     @Test
@@ -176,15 +176,15 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         // 调用
         checkOrderService.completeCheckOrder(order.getId());
         // 断言
-        ArgumentCaptor<WmsInventoryCheckReqDTO> captor = ArgumentCaptor.forClass(WmsInventoryCheckReqDTO.class);
+        ArgumentCaptor<WmsInventoryCheckReqBO> captor = ArgumentCaptor.forClass(WmsInventoryCheckReqBO.class);
         verify(inventoryService).checkInventory(captor.capture());
-        WmsInventoryCheckReqDTO inventoryReqDTO = captor.getValue();
-        assertEquals(1, inventoryReqDTO.getItems().size());
-        assertEquals(skuId, inventoryReqDTO.getItems().get(0).getSkuId());
-        assertEquals(warehouseId, inventoryReqDTO.getItems().get(0).getWarehouseId());
-        assertNull(inventoryReqDTO.getItems().get(0).getInventoryId());
-        assertEquals(0, new BigDecimal("0.00").compareTo(inventoryReqDTO.getItems().get(0).getQuantity()));
-        assertEquals(0, new BigDecimal("5.00").compareTo(inventoryReqDTO.getItems().get(0).getCheckQuantity()));
+        WmsInventoryCheckReqBO inventoryReqBO = captor.getValue();
+        assertEquals(1, inventoryReqBO.getItems().size());
+        assertEquals(skuId, inventoryReqBO.getItems().get(0).getSkuId());
+        assertEquals(warehouseId, inventoryReqBO.getItems().get(0).getWarehouseId());
+        assertNull(inventoryReqBO.getItems().get(0).getInventoryId());
+        assertEquals(0, new BigDecimal("0.00").compareTo(inventoryReqBO.getItems().get(0).getQuantity()));
+        assertEquals(0, new BigDecimal("5.00").compareTo(inventoryReqBO.getItems().get(0).getCheckQuantity()));
     }
 
     @Test

@@ -225,8 +225,6 @@ public class MesProWorkOrderServiceImplTest extends BaseDbUnitTest {
         assertTaskUnchanged(canceledWorkOrderTask);
     }
 
-    // ========== 辅助方法 ==========
-
     /**
      * 插入一个工单；已完成的带原完成时间，已取消的带原取消时间
      */

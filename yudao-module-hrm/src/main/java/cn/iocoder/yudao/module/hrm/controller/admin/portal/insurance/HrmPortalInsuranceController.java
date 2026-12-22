@@ -76,7 +76,7 @@ public class HrmPortalInsuranceController {
                 record, insuranceSchemeService.getScheme(record.getSchemeId()), true));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     /**
      * 构建社保记录响应列表

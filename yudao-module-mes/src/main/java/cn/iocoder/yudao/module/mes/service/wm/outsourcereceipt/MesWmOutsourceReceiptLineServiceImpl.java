@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.mes.service.wm.outsourcereceipt;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo.MesWmBatchGenerateReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.outsourcereceipt.vo.line.MesWmOutsourceReceiptLinePageReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.outsourcereceipt.vo.line.MesWmOutsourceReceiptLineSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.workorder.MesProWorkOrderDO;
@@ -14,6 +13,8 @@ import cn.iocoder.yudao.module.mes.enums.wm.MesWmQualityStatusEnum;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.batch.MesWmBatchService;
+import cn.iocoder.yudao.module.mes.service.wm.batch.bo.MesWmBatchGenerateReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,13 +39,11 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
     @Resource
     private MesMdItemService itemService;
     @Resource
-    @Lazy
     private MesWmOutsourceReceiptDetailService outsourceReceiptDetailService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MesWmOutsourceReceiptService outsourceReceiptService;
     @Resource
-    @Lazy
     private MesProWorkOrderService workOrderService;
     @Resource
     private MesWmBatchService batchService;
@@ -121,7 +120,8 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
     /**
      * 校验外协入库单行存在
      */
-    private void validateOutsourceReceiptLineExists(Long id) {
+    @VisibleForTesting
+    void validateOutsourceReceiptLineExists(Long id) {
         if (lineMapper.selectById(id) == null) {
             throw exception(WM_OUTSOURCE_RECEIPT_LINE_NOT_EXISTS);
         }
@@ -157,23 +157,23 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
      * @return 批次记录（如果物料未启用批次管理则返回 null）
      */
     private MesWmBatchDO generateOrGetBatch(MesWmOutsourceReceiptLineSaveReqVO reqVO) {
-        MesWmBatchGenerateReqVO batchReqVO = new MesWmBatchGenerateReqVO();
-        batchReqVO.setItemId(reqVO.getItemId()).setProduceDate(reqVO.getProductionDate())
+        MesWmBatchGenerateReqBO batchReqBO = new MesWmBatchGenerateReqBO();
+        batchReqBO.setItemId(reqVO.getItemId()).setProduceDate(reqVO.getProductionDate())
                 .setExpireDate(reqVO.getExpireDate()).setLotNumber(reqVO.getLotNumber());
         MesWmOutsourceReceiptDO receipt = outsourceReceiptService.getOutsourceReceipt(reqVO.getReceiptId());
         if (receipt != null) {
-            batchReqVO.setVendorId(receipt.getVendorId())
+            batchReqBO.setVendorId(receipt.getVendorId())
                     .setWorkOrderId(receipt.getWorkOrderId())
                     .setReceiptDate(receipt.getReceiptDate());
             if (receipt.getWorkOrderId() != null) {
                 MesProWorkOrderDO workOrder = workOrderService.getWorkOrder(receipt.getWorkOrderId());
                 if (workOrder != null) {
-                    batchReqVO.setClientId(workOrder.getClientId());
+                    batchReqBO.setClientId(workOrder.getClientId());
                 }
             }
         }
         // 调用批次服务生成或获取批次
-        return batchService.getOrGenerateBatchCode(batchReqVO);
+        return batchService.getOrGenerateBatchCode(batchReqBO);
     }
 
 }

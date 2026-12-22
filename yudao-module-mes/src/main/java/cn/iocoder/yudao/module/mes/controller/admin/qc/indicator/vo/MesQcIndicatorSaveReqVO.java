@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.mes.controller.admin.qc.indicator.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.mes.enums.qc.MesQcResultValueTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -30,6 +32,7 @@ public class MesQcIndicatorSaveReqVO {
 
     @Schema(description = "结果值类型，参见 MesQcResultValueTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "结果值类型不能为空")
+    @InEnum(MesQcResultValueTypeEnum.class)
     private Integer resultType;
 
     @Schema(description = "结果值属性", example = "IMG")

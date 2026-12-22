@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.pay.service.order.PayOrderService;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialWxaOrderUploadShippingInfoReqDTO;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialWxaSubscribeMessageSendReqDTO;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -238,7 +239,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         }
         // 1.2 校验退款单号，与充值记录绑定的退款单号一致
         if (notEqual(walletRecharge.getPayRefundId(), payRefundId)) {
-            log.error("[updateWalletRechargeRefunded][钱包充值({}) 退款单不匹配({})，请进行处理！钱包充值的数据是：{}]",
+            log.error("[updateWalletRechargeRefunded][钱包充值({}) 退款单不匹配({})，请进行处理！钱包充值的数据({})]",
                     walletRecharge.getId(), payRefundId, toJsonString(walletRecharge));
             throw exception(WALLET_RECHARGE_REFUND_FAIL_REFUND_ORDER_ID_ERROR);
         }
@@ -296,7 +297,8 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
      * @param payRefundId 退款单编号
      * @return 退款单
      */
-    private PayRefundRespDTO validateWalletRechargeCanRefunded(PayWalletRechargeDO walletRecharge, Long payRefundId) {
+    @VisibleForTesting
+    PayRefundRespDTO validateWalletRechargeCanRefunded(PayWalletRechargeDO walletRecharge, Long payRefundId) {
         // 1. 校验退款订单
         PayRefundRespDTO payRefund = payRefundApi.getRefund(payRefundId);
         if (payRefund == null) {
@@ -305,13 +307,13 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         }
         // 2. 校验退款金额一致
         if (notEqual(payRefund.getRefundPrice(), walletRecharge.getPayPrice())) {
-            log.error("[validateWalletRechargeCanRefunded][钱包({}) payRefund({}) 退款金额不匹配，请进行处理！钱包数据是：{}，payRefund 数据是：{}]",
+            log.error("[validateWalletRechargeCanRefunded][钱包({}) payRefund({}) 退款金额不匹配，请进行处理！钱包数据({}) payRefund 数据({})]",
                     walletRecharge.getId(), payRefundId, toJsonString(walletRecharge), toJsonString(payRefund));
             throw exception(WALLET_RECHARGE_REFUND_FAIL_REFUND_PRICE_NOT_MATCH);
         }
         // 3. 校验退款订单商户退款单是否匹配
         if (notEqual(payRefund.getMerchantRefundId(), walletRecharge.getId() + "-refund")) {
-            log.error("[validateWalletRechargeCanRefunded][钱包({}) 退款单不匹配({})，请进行处理！payRefund 数据是：{}]",
+            log.error("[validateWalletRechargeCanRefunded][钱包({}) 退款单不匹配({})，请进行处理！payRefund 数据({})]",
                     walletRecharge.getId(), payRefundId, toJsonString(payRefund));
             throw exception(WALLET_RECHARGE_REFUND_FAIL_REFUND_ORDER_ID_ERROR);
         }
@@ -324,7 +326,8 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
      * @param walletRecharge 钱包充值记录
      * @return 钱包
      */
-    private PayWalletDO validateWalletRechargeCanRefund(PayWalletRechargeDO walletRecharge) {
+    @VisibleForTesting
+    PayWalletDO validateWalletRechargeCanRefund(PayWalletRechargeDO walletRecharge) {
         // 校验充值订单是否支付
         if (!walletRecharge.getPayStatus()) {
             throw exception(WALLET_RECHARGE_REFUND_FAIL_NOT_PAID);
@@ -335,7 +338,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         }
         // 校验钱包余额是否足够
         PayWalletDO wallet = payWalletService.getWallet(walletRecharge.getWalletId());
-        Assert.notNull(wallet, "用户钱包({}) 不存在", wallet.getId());
+        Assert.notNull(wallet, "用户钱包({}) 不存在", walletRecharge.getWalletId());
         if (wallet.getBalance() < walletRecharge.getTotalPrice()) {
             throw exception(WALLET_RECHARGE_REFUND_BALANCE_NOT_ENOUGH);
         }
@@ -350,7 +353,8 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
      * @param payOrderId 支付订单编号
      * @return 支付订单
      */
-    private PayOrderDO validatePayOrderPaid(PayWalletRechargeDO recharge, Long payOrderId) {
+    @VisibleForTesting
+    PayOrderDO validatePayOrderPaid(PayWalletRechargeDO recharge, Long payOrderId) {
         // 1. 校验支付单是否存在
         PayOrderDO payOrder = payOrderService.getOrder(payOrderId);
         if (payOrder == null) {
@@ -361,19 +365,19 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
 
         // 2.1 校验支付单已支付
         if (!PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
-            log.error("[validatePayOrderPaid][充值订单({}) payOrder({}) 未支付，请进行处理！payOrder 数据是：{}]",
+            log.error("[validatePayOrderPaid][充值订单({}) payOrder({}) 未支付，请进行处理！payOrder 数据({})]",
                     recharge.getId(), payOrderId, toJsonString(payOrder));
             throw exception(WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_STATUS_NOT_SUCCESS);
         }
         // 2.2 校验支付金额一致
         if (notEqual(payOrder.getPrice(), recharge.getPayPrice())) {
-            log.error("[validatePayOrderPaid][充值订单({}) payOrder({}) 支付金额不匹配，请进行处理！钱包 数据是：{}，payOrder 数据是：{}]",
+            log.error("[validatePayOrderPaid][充值订单({}) payOrder({}) 支付金额不匹配，请进行处理！钱包 数据({}) payOrder 数据({})]",
                     recharge.getId(), payOrderId, toJsonString(recharge), toJsonString(payOrder));
             throw exception(WALLET_RECHARGE_UPDATE_PAID_PAY_PRICE_NOT_MATCH);
         }
         // 2.3 校验支付订单的商户订单匹配
         if (notEqual(payOrder.getMerchantOrderId(), recharge.getId().toString())) {
-            log.error("[validatePayOrderPaid][充值订单({}) 支付单不匹配({})，请进行处理！payOrder 数据是：{}]",
+            log.error("[validatePayOrderPaid][充值订单({}) 支付单不匹配({})，请进行处理！payOrder 数据({})]",
                     recharge.getId(), payOrderId, toJsonString(payOrder));
             throw exception(WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR);
         }

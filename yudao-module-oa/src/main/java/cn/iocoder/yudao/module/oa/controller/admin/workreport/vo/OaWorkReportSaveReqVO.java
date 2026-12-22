@@ -25,7 +25,7 @@ public class OaWorkReportSaveReqVO {
     @Schema(description = "汇报编号", example = "1024")
     private Long id;
 
-    @Schema(description = "汇报类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "汇报类型，参见 OaWorkReportTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "汇报类型不能为空")
     @InEnum(value = OaWorkReportTypeEnum.class, message = "汇报类型必须是 {value}")
     private Integer type;

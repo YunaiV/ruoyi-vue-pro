@@ -66,6 +66,7 @@ public class OaMailAccountServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> mailAccountService.updateMailAccount(reqVO, 1L), MAIL_ACCOUNT_IDENTITY_IMMUTABLE);
         reqVO.setUsername(account.getUsername()).setProviderId(account.getProviderId() + 1);
         assertServiceException(() -> mailAccountService.updateMailAccount(reqVO, 1L), MAIL_ACCOUNT_IDENTITY_IMMUTABLE);
+        // 断言
         assertEquals(account.getMail(), mailAccountMapper.selectById(account.getId()).getMail());
     }
 
@@ -100,7 +101,6 @@ public class OaMailAccountServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<OaMailAccountDO> accounts = mailAccountService.getMailAccountListByStatus(0);
-
         // 断言
         assertEquals(Arrays.asList("a@example.com", "a@example.com", "b@example.com"),
                 convertList(accounts, OaMailAccountDO::getMail));
@@ -114,7 +114,6 @@ public class OaMailAccountServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMailAccountListByStatus_empty() {
-
         // 调用，并断言
         assertTrue(mailAccountService.getMailAccountListByStatus(0).isEmpty());
     }
@@ -224,6 +223,7 @@ public class OaMailAccountServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> mailAccountService.deleteMailAccount(account.getId(), 2L), MAIL_ACCOUNT_NOT_EXISTS);
+        // 断言
         assertNotNull(mailAccountMapper.selectById(account.getId()));
     }
 
@@ -238,7 +238,6 @@ public class OaMailAccountServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(mailMessageClient);
     }
 
-    // ========== 随机对象 ==========
     /**
      * 构造已启用且非默认的测试邮箱账号。
      *

@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProdu
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductCategoryDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.product.ErpProductCategoryMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -91,7 +92,8 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
      *
      * @param id 编号
      */
-    private void validateProductCategoryExists(Long id) {
+    @VisibleForTesting
+    void validateProductCategoryExists(Long id) {
         if (erpProductCategoryMapper.selectById(id) == null) {
             throw exception(PRODUCT_CATEGORY_NOT_EXISTS);
         }
@@ -103,7 +105,8 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
      * @param id 分类编号，新增时为空
      * @param parentId 父分类编号，为空或根节点时不校验
      */
-    private void validateParentProductCategory(Long id, Long parentId) {
+    @VisibleForTesting
+    void validateParentProductCategory(Long id, Long parentId) {
         if (parentId == null || ErpProductCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
         }
@@ -144,7 +147,8 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
      * @param parentId 父分类编号
      * @param name 分类名称
      */
-    private void validateProductCategoryNameUnique(Long id, Long parentId, String name) {
+    @VisibleForTesting
+    void validateProductCategoryNameUnique(Long id, Long parentId, String name) {
         ErpProductCategoryDO productCategory = erpProductCategoryMapper.selectByParentIdAndName(parentId, name);
         if (productCategory == null) {
             return;
@@ -185,10 +189,10 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> importList,
+    public ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> importCategories,
                                                      boolean updateSupport) {
         // 1. 参数校验
-        if (CollUtil.isEmpty(importList)) {
+        if (CollUtil.isEmpty(importCategories)) {
             throw exception(ERP_IMPORT_LIST_IS_EMPTY);
         }
 
@@ -196,8 +200,8 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
         ErpImportRespVO respVO = ErpImportRespVO.builder()
                 .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
                 .failureNames(new LinkedHashMap<>()).build();
-        for (int i = 0; i < importList.size(); i++) {
-            ErpProductCategoryImportExcelVO item = importList.get(i);
+        for (int i = 0; i < importCategories.size(); i++) {
+            ErpProductCategoryImportExcelVO item = importCategories.get(i);
             String name = StrUtil.trimToEmpty(item.getName());
             String code = StrUtil.trimToEmpty(item.getCode());
             String parentCode = StrUtil.trimToEmpty(item.getParentCode());

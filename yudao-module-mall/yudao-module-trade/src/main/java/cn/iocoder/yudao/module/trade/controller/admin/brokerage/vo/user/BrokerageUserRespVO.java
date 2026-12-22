@@ -22,7 +22,7 @@ public class BrokerageUserRespVO {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime bindUserTime;
 
-    @Schema(description = "推广资格", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "推广资格", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean brokerageEnabled;
 
     @Schema(description = "成为分销员时间")

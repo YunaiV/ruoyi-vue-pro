@@ -7,7 +7,10 @@ import cn.iocoder.yudao.module.trade.enums.aftersale.AfterSaleStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * 交易售后日志 DO
@@ -30,8 +33,8 @@ public class AfterSaleLogDO extends BaseDO {
     /**
      * 用户编号
      *
-     * 关联 1：AdminUserDO 的 id 字段
-     * 关联 2：MemberUserDO 的 id 字段
+     * 关联 1：{@link cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO#getId()}
+     * 关联 2：{@link cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO#getId()}
      */
     private Long userId;
     /**

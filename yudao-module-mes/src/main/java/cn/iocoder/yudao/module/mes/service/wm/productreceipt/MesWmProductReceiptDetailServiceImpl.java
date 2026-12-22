@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.productreceipt.vo.detail.
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productreceipt.MesWmProductReceiptDetailDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.productreceipt.MesWmProductReceiptDetailMapper;
 import cn.iocoder.yudao.module.mes.service.wm.warehouse.MesWmWarehouseAreaService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -94,7 +95,8 @@ public class MesWmProductReceiptDetailServiceImpl implements MesWmProductReceipt
     /**
      * 校验产品收货单明细存在
      */
-    private MesWmProductReceiptDetailDO validateProductReceiptDetailExists(Long id) {
+    @VisibleForTesting
+    MesWmProductReceiptDetailDO validateProductReceiptDetailExists(Long id) {
         MesWmProductReceiptDetailDO detail = productReceiptDetailMapper.selectById(id);
         if (detail == null) {
             throw exception(WM_PRODUCT_RECPT_DETAIL_NOT_EXISTS);
@@ -105,7 +107,8 @@ public class MesWmProductReceiptDetailServiceImpl implements MesWmProductReceipt
     /**
      * 校验明细保存时的关联数据
      */
-    private void validateProductReceiptDetailSaveData(MesWmProductReceiptDetailSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateProductReceiptDetailSaveData(MesWmProductReceiptDetailSaveReqVO reqVO) {
         // 校验父单据存在且为可编辑状态
         productReceiptService.validateProductReceiptEditable(reqVO.getReceiptId());
         // 校验仓库层级关系

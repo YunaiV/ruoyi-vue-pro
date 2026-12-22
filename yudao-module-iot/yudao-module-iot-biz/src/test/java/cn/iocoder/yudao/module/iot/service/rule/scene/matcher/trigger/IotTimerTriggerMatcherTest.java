@@ -32,7 +32,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         IotSceneRuleTriggerTypeEnum result = matcher.getSupportedTriggerType();
-
         // 断言
         assertEquals(IotSceneRuleTriggerTypeEnum.TIMER, result);
     }
@@ -44,7 +43,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         int result = matcher.getPriority();
-
         // 断言
         assertEquals(50, result);
     }
@@ -56,7 +54,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.isEnabled();
-
         // 断言
         assertTrue(result);
     }
@@ -70,7 +67,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -84,7 +80,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -98,7 +93,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -112,7 +106,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -126,7 +119,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -141,7 +133,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -153,7 +144,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, null);
-
         // 断言
         assertFalse(result);
     }
@@ -168,7 +158,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -182,7 +171,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -196,7 +184,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -210,7 +197,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -224,7 +210,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
@@ -238,7 +223,6 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertFalse(result);
     }
@@ -252,12 +236,9 @@ public class IotTimerTriggerMatcherTest extends IotBaseConditionMatcherTest {
 
         // 调用
         boolean result = matcher.matches(message, trigger);
-
         // 断言
         assertTrue(result);
     }
-
-    // ========== 辅助方法 ==========
 
     /**
      * 创建设备消息

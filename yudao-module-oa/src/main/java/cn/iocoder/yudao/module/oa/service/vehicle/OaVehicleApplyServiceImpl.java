@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.oa.enums.vehicle.OaVehicleReturnStatusEnum;
 import cn.iocoder.yudao.module.oa.enums.vehicle.OaVehicleStatusEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -41,10 +42,10 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaVehicleApplyServiceImpl implements OaVehicleApplyService {
 
     @Resource
-    private OaNoRedisDAO noRedisDAO;
+    private OaVehicleApplyMapper vehicleApplyMapper;
 
     @Resource
-    private OaVehicleApplyMapper vehicleApplyMapper;
+    private OaNoRedisDAO noRedisDAO;
 
     @Resource
     private OaVehicleService vehicleService;
@@ -210,7 +211,8 @@ public class OaVehicleApplyServiceImpl implements OaVehicleApplyService {
      * @param reqVO 申请信息
      * @return 车辆
      */
-    private OaVehicleDO validateVehicleApply(OaVehicleApplySaveReqVO reqVO) {
+    @VisibleForTesting
+    OaVehicleDO validateVehicleApply(OaVehicleApplySaveReqVO reqVO) {
         // 1. 校验车辆存在，空闲状态仅在提交时校验
         OaVehicleDO vehicle = vehicleService.validateVehicleExists(reqVO.getVehicleId());
         // 2. 用车时间采用左闭右开区间，结束必须晚于开始
@@ -226,7 +228,8 @@ public class OaVehicleApplyServiceImpl implements OaVehicleApplyService {
      * @param apply 用车申请
      * @param userId 当前用户编号
      */
-    private void validateVehicleApplyOwner(OaVehicleApplyDO apply, Long userId) {
+    @VisibleForTesting
+    void validateVehicleApplyOwner(OaVehicleApplyDO apply, Long userId) {
         if (ObjUtil.notEqual(apply.getUserId(), userId)) {
             throw exception(VEHICLE_APPLY_NOT_OWNER);
         }
@@ -237,7 +240,8 @@ public class OaVehicleApplyServiceImpl implements OaVehicleApplyService {
      *
      * @param apply 用车申请
      */
-    private void validateVehicleApplyDraft(OaVehicleApplyDO apply) {
+    @VisibleForTesting
+    void validateVehicleApplyDraft(OaVehicleApplyDO apply) {
         if (ObjUtil.notEqual(apply.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus())) {
             throw exception(VEHICLE_APPLY_STATUS_INVALID);
         }
@@ -248,7 +252,8 @@ public class OaVehicleApplyServiceImpl implements OaVehicleApplyService {
      *
      * @param no 申请单号
      */
-    private void validateVehicleApplyNoUnique(String no) {
+    @VisibleForTesting
+    void validateVehicleApplyNoUnique(String no) {
         OaVehicleApplyDO apply = vehicleApplyMapper.selectByNo(no);
         if (apply != null) {
             throw exception(VEHICLE_APPLY_NO_DUPLICATE);

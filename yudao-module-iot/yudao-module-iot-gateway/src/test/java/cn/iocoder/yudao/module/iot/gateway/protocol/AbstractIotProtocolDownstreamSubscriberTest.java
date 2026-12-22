@@ -79,8 +79,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         springUtilMockedStatic.close();
     }
 
-    // ========== onMessage：raw.push ==========
-
     @Test
     public void testOnMessage_rawPush() {
         // 准备参数：字节在 raw 字段；功能开关关闭时也照常写出
@@ -89,7 +87,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
 
         // 调用
         subscriber.onMessage(message);
-
         // 断言：从 raw 解码后直接交给协议写出，不经过脚本、不读开关
         assertEquals(1, subscriber.rawMessages.size());
         assertSame(message, subscriber.rawMessages.get(0));
@@ -105,7 +102,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         // 调用：4097 字节、4096 字节（公共层只按通用上限解码，协议自己的字节规则由协议写出前校验）
         subscriber.onMessage(buildRawPush(Base64.getEncoder().encodeToString(new byte[4097])));
         subscriber.onMessage(buildRawPush(Base64.getEncoder().encodeToString(new byte[4096])));
-
         // 断言：超过上限的不写出（只记日志），不改走标准路径
         assertEquals(1, subscriber.rawBytes.size());
         assertEquals(4096, subscriber.rawBytes.get(0).length);
@@ -117,7 +113,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         // 调用：raw 为空、不是合法的 Base64
         subscriber.onMessage(buildRawPush(null));
         subscriber.onMessage(buildRawPush("!!not-base64!!"));
-
         // 断言：不写出，也不改走标准路径
         assertTrue(subscriber.rawMessages.isEmpty());
         assertTrue(subscriber.handledMessages.isEmpty());
@@ -146,13 +141,10 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
 
         // 调用
         subscriber.onMessage(reply);
-
         // 断言：直接走标准路径
         assertEquals(Collections.singletonList(reply), subscriber.handledMessages);
         assertTrue(subscriber.rawMessages.isEmpty());
     }
-
-    // ========== onMessage：指令与标准路径 ==========
 
     @Test
     public void testOnMessage_commandSwitchOff() {
@@ -162,7 +154,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
 
         // 调用
         subscriber.onMessage(message);
-
         // 断言：与原来一致，直接走标准路径，不切 worker、不调用设备消息 Service
         assertEquals(Collections.singletonList(message), subscriber.handledMessages);
         verify(protocol, never()).getVertx();
@@ -182,7 +173,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         long beginNanos = System.nanoTime();
         subscriber.onMessage(message);
         long endNanos = System.nanoTime();
-
         // 断言：切到协议的 worker，交给设备消息 Service 按协议 encode，带上收到指令的时刻
         ArgumentCaptor<Long> receivedCaptor = ArgumentCaptor.forClass(Long.class);
         verify(deviceMessageService).encodeDownstreamCommand(same(message), eq(IotProtocolTypeEnum.TCP),
@@ -215,7 +205,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         subscriber.onMessage(standard);
         subscriber.onMessage(raw);
         subscriber.onMessage(notSend);
-
         // 断言：标准路径 → handleMessage；透传 → handleRawMessage，带上 encode 时固定的脚本；不下发 → 都不调用
         assertEquals(Collections.singletonList(standard), subscriber.handledMessages);
         assertEquals(Collections.singletonList(raw), subscriber.rawMessages);
@@ -234,7 +223,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
 
         // 调用
         subscriber.onMessage(message);
-
         // 断言：直接走标准路径
         assertEquals(Collections.singletonList(message), subscriber.handledMessages);
         verify(protocol, never()).getVertx();
@@ -256,7 +244,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
 
         // 调用
         messages.forEach(subscriber::onMessage);
-
         // 断言：都走标准路径
         assertEquals(messages, subscriber.handledMessages);
         verify(protocol, never()).getVertx();
@@ -267,14 +254,11 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
     public void testOnMessage_blankMethod() {
         // 调用
         subscriber.onMessage(new IotDeviceMessage().setDeviceId(DEVICE_ID));
-
         // 断言：直接忽略
         assertTrue(subscriber.handledMessages.isEmpty());
         assertTrue(subscriber.rawMessages.isEmpty());
         springUtilMockedStatic.verifyNoInteractions();
     }
-
-    // ========== onMessage：同一设备的指令保序 ==========
 
     @Test
     public void testOnMessage_commandsOrderedPerDevice() throws Exception {
@@ -361,7 +345,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         // 调用
         subscriber.onMessage(c1);
         subscriber.onMessage(c2);
-
         // 断言：c1 失败只记日志，c2 照常执行
         InOrder inOrder = inOrder(deviceMessageService);
         inOrder.verify(deviceMessageService).encodeDownstreamCommand(same(c1), any(), anyLong());
@@ -530,8 +513,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         }
     }
 
-    // ========== replyRawResult ==========
-
     @Test
     public void testReplyRawResult() {
         // 准备参数：设备的异常响应（协议判定的设备错误）
@@ -545,14 +526,11 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
 
         // 调用
         subscriber.reply(request, source, payload, MODBUS_EXCEPTION);
-
         // 断言：切到协议的 worker 回复给 biz，serverId 为本协议实例，设备错误原样传入
         verify(vertx).executeBlocking(any(Callable.class), eq(false));
         verify(deviceMessageService).sendRawReply(same(request), same(source), aryEq(payload), same(MODBUS_EXCEPTION),
                 eq(SERVER_ID));
     }
-
-    // ========== replyPropertySetResult ==========
 
     @Test
     public void testReplyPropertySetResult() {
@@ -568,7 +546,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
 
         // 调用
         subscriber.replyPropertySet(request, Future.succeededFuture(results));
-
         // 断言：切到协议的 worker 回复给 biz，带每个属性的结果
         verify(vertx).executeBlocking(any(Callable.class), eq(false));
         verify(deviceMessageService).sendPropertySetReply(same(request), same(results), isNull(), eq(SERVER_ID));
@@ -587,7 +564,6 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
         subscriber.replyPropertySet(request, Future.failedFuture(
                 ServiceExceptionUtil.exception(PROPERTY_SET_PARAMS_INVALID, "params 需要是非空的属性 Map")));
         subscriber.replyPropertySet(request, Future.failedFuture(new IllegalStateException("closed")));
-
         // 断言：业务异常保留错误码和消息；其它异常转为写入失败
         ArgumentCaptor<ErrorCode> captor = ArgumentCaptor.forClass(ErrorCode.class);
         verify(deviceMessageService, times(2)).sendPropertySetReply(same(request), isNull(), captor.capture(),
@@ -601,13 +577,10 @@ public class AbstractIotProtocolDownstreamSubscriberTest extends BaseMockitoUnit
     public void testReplyPropertySetResult_null() {
         // 调用：不是属性设置，不回复
         subscriber.replyPropertySet(buildPropertySet(), null);
-
         // 断言
         verify(protocol, never()).getVertx();
         springUtilMockedStatic.verifyNoInteractions();
     }
-
-    // ========== 辅助方法 ==========
 
     private void mockScriptProperties() {
         springUtilMockedStatic.when(() -> SpringUtil.getBean(IotGatewayProperties.class)).thenReturn(gatewayProperties);

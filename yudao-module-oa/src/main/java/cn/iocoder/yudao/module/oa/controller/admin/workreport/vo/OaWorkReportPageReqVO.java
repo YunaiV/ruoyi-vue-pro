@@ -16,11 +16,11 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class OaWorkReportPageReqVO extends PageParam {
 
-    @Schema(description = "汇报类型", example = "1")
+    @Schema(description = "汇报类型，参见 OaWorkReportTypeEnum 枚举", example = "1")
     @InEnum(value = OaWorkReportTypeEnum.class, message = "汇报类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "汇报状态", example = "1")
+    @Schema(description = "汇报状态，参见 OaWorkReportStatusEnum 枚举", example = "1")
     @InEnum(value = OaWorkReportStatusEnum.class, message = "汇报状态必须是 {value}")
     private Integer status;
 

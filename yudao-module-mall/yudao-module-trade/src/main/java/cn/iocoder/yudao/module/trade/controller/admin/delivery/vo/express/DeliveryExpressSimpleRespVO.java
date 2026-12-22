@@ -5,8 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import javax.validation.constraints.NotNull;
-
 @Schema(description = "管理后台 - 快递公司精简信息 Response VO")
 @Data
 @NoArgsConstructor
@@ -14,11 +12,9 @@ import javax.validation.constraints.NotNull;
 public class DeliveryExpressSimpleRespVO {
 
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "6592")
-    @NotNull(message = "编号不能为空")
     private Long id;
 
     @Schema(description = "快递公司名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "顺丰速运")
-    @NotNull(message = "快递公司名称不能为空")
     private String name;
 
 }

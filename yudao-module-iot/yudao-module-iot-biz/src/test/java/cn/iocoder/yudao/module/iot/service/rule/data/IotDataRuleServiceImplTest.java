@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.iot.service.rule.data;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
+import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotDataRuleDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.rule.IotDataSinkDO;
 import cn.iocoder.yudao.module.iot.dal.mysql.rule.IotDataRuleMapper;
@@ -23,12 +25,15 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -84,9 +89,8 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言：sink action 被调用一次
-        verify(dataRuleAction).execute(eq(message), eq(sink));
+        verify(dataRuleAction).execute(eq(buildFilteredMessage(message, message.getParams())), eq(sink));
     }
 
     @Test
@@ -103,9 +107,12 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
-        // 断言
-        verify(dataRuleAction).execute(eq(message), eq(sink));
+        // 断言：只转发 humidity，并清空 raw
+        verify(dataRuleAction).execute(eq(buildFilteredMessage(message,
+                Collections.singletonMap("humidity", 60))), eq(sink));
+        // 断言：不修改原消息
+        assertEquals(2, ((Map<?, ?>) message.getParams()).size());
+        assertNotNull(message.getRaw());
     }
 
     @Test
@@ -122,17 +129,16 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言：去重后只触发一次，而不是 2 次
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
 
     @Test
     public void testExecuteDataRule_propertyPost_multiRuleSameSinkDeduped() {
-        // 准备参数：上报 {temperature, humidity}，两条规则分别命中不同 identifier，但都指向同一 sink
+        // 准备参数：上报 {temperature, humidity, pressure}，两条规则分别命中不同 identifier，但都指向同一 sink
         Long deviceId = randomLongId();
-        IotDeviceMessage message = createPropertyPostMessage(deviceId,
-                MapUtil.<String, Object>builder().put("temperature", 25.5).put("humidity", 60).build());
+        IotDeviceMessage message = createPropertyPostMessage(deviceId, MapUtil.<String, Object>builder()
+                .put("temperature", 25.5).put("humidity", 60).put("pressure", 101).build());
         // mock 数据：插入两条规则，identifier 分别为 temperature 与 humidity，sinkId 相同
         Long sinkId = randomLongId();
         insertEnabledRule(deviceId, IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), "temperature", sinkId);
@@ -142,9 +148,131 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
+        // 断言：跨规则去重后，sink action 只触发一次；属性取并集，不含未选择的 pressure
+        verify(dataRuleAction).execute(eq(buildFilteredMessage(message,
+                MapUtil.<String, Object>builder().put("temperature", 25.5).put("humidity", 60).build())), eq(sink));
+        verify(dataRuleAction, times(1)).execute(any(), any());
+    }
 
-        // 断言：跨规则去重后，sink action 只触发一次，而不是 2 次
+    @Test
+    public void testExecuteDataRule_propertyPost_allPropertiesPreferred() {
+        // 准备参数：上报 {temperature, humidity}，一条规则限定 temperature，另一条不限定，都指向同一 sink
+        Long deviceId = randomLongId();
+        IotDeviceMessage message = createPropertyPostMessage(deviceId,
+                MapUtil.<String, Object>builder().put("temperature", 25.5).put("humidity", 60).build());
+        // mock 数据
+        Long sinkId = randomLongId();
+        insertEnabledRule(deviceId, IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), "temperature", sinkId);
+        insertEnabledRule(deviceId, IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), null, sinkId);
+        // mock 方法
+        IotDataSinkDO sink = mockEnabledSink(sinkId);
+
+        // 调用
+        dataRuleService.executeDataRule(message);
+        // 断言：只转发一次原消息，包含全部属性和 raw
         verify(dataRuleAction).execute(eq(message), eq(sink));
+        verify(dataRuleAction, times(1)).execute(any(), any());
+    }
+
+    @Test
+    public void testExecuteDataRule_propertyPost_filteredBySink() {
+        // 准备参数：上报 {temperature, humidity}，两条规则分别限定一个属性，指向不同的 sink
+        Long deviceId = randomLongId();
+        IotDeviceMessage message = createPropertyPostMessage(deviceId,
+                MapUtil.<String, Object>builder().put("temperature", 25.5).put("humidity", 60).build());
+        // mock 数据
+        Long sinkId1 = randomLongId();
+        Long sinkId2 = randomLongId();
+        insertEnabledRule(deviceId, IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), "temperature", sinkId1);
+        insertEnabledRule(deviceId, IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), "humidity", sinkId2);
+        // mock 方法
+        IotDataSinkDO sink1 = mockEnabledSink(sinkId1);
+        IotDataSinkDO sink2 = mockEnabledSink(sinkId2);
+        sink1.setType(sink2.getType());
+
+        // 调用
+        dataRuleService.executeDataRule(message);
+        // 断言：每个 sink 只收到自己的属性
+        verify(dataRuleAction).execute(eq(buildFilteredMessage(message,
+                Collections.singletonMap("temperature", 25.5))), eq(sink1));
+        verify(dataRuleAction).execute(eq(buildFilteredMessage(message,
+                Collections.singletonMap("humidity", 60))), eq(sink2));
+    }
+
+    @Test
+    public void testExecuteDataRule_allDevice_productMatched() {
+        // 准备参数
+        Long deviceId = randomLongId();
+        Long productId = randomLongId();
+        IotDeviceMessage message = createPropertyPostMessage(deviceId,
+                MapUtil.<String, Object>builder().put("temperature", 25.5).build());
+        // mock 数据：规则选择该产品的全部设备
+        Long sinkId = randomLongId();
+        insertAllDeviceRule(productId, sinkId);
+        // mock 方法
+        IotDataSinkDO sink = mockEnabledSink(sinkId);
+        when(deviceService.getDeviceFromCache(deviceId)).thenReturn(
+                new IotDeviceDO().setId(deviceId).setProductId(productId));
+
+        // 调用
+        dataRuleService.executeDataRule(message);
+        // 断言
+        verify(dataRuleAction).execute(eq(message), eq(sink));
+    }
+
+    @Test
+    public void testExecuteDataRule_allDevice_otherProduct() {
+        // 准备参数
+        Long deviceId = randomLongId();
+        IotDeviceMessage message = createPropertyPostMessage(deviceId,
+                MapUtil.<String, Object>builder().put("temperature", 25.5).build());
+        // mock 数据：规则选择产品 1 的全部设备
+        Long sinkId = randomLongId();
+        insertAllDeviceRule(1L, sinkId);
+        // mock 方法：消息来自产品 2 的设备
+        mockEnabledSink(sinkId);
+        when(deviceService.getDeviceFromCache(deviceId)).thenReturn(new IotDeviceDO().setId(deviceId).setProductId(2L));
+
+        // 调用
+        dataRuleService.executeDataRule(message);
+        // 断言：不转发其它产品的设备消息
+        verify(dataRuleAction, never()).execute(any(), any());
+    }
+
+    @Test
+    public void testExecuteDataRule_allDevice_productIdNull() {
+        // 准备参数
+        Long deviceId = randomLongId();
+        IotDeviceMessage message = createPropertyPostMessage(deviceId,
+                MapUtil.<String, Object>builder().put("temperature", 25.5).build());
+        // mock 数据：规则没有选择产品
+        Long sinkId = randomLongId();
+        insertAllDeviceRule(null, sinkId);
+        // mock 方法
+        IotDataSinkDO sink = mockEnabledSink(sinkId);
+        when(deviceService.getDeviceFromCache(deviceId)).thenReturn(new IotDeviceDO().setId(deviceId).setProductId(2L));
+
+        // 调用
+        dataRuleService.executeDataRule(message);
+        // 断言：匹配任意产品的设备
+        verify(dataRuleAction).execute(eq(message), eq(sink));
+    }
+
+    @Test
+    public void testExecuteDataRule_allDevice_deviceNotExists() {
+        // 准备参数
+        IotDeviceMessage message = createPropertyPostMessage(randomLongId(),
+                MapUtil.<String, Object>builder().put("temperature", 25.5).build());
+        // mock 数据
+        Long sinkId = randomLongId();
+        insertAllDeviceRule(1L, sinkId);
+        // mock 方法：设备不存在，deviceService 默认返回 null
+        mockEnabledSink(sinkId);
+
+        // 调用
+        dataRuleService.executeDataRule(message);
+        // 断言
+        verify(dataRuleAction, never()).execute(any(), any());
     }
 
     @Test
@@ -161,7 +289,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
@@ -178,7 +305,6 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言：sink action 不应被调用
         verify(dataRuleAction, never()).execute(any(), any());
     }
@@ -202,12 +328,11 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         dataRuleService.executeDataRule(message);
-
         // 断言
         verify(dataRuleAction).execute(eq(message), eq(sink));
     }
 
-    // ========== executeDataRule：状态事务内的数据访问异常 ==========
+    // executeDataRule：状态事务内的数据访问异常
 
     @Test
     public void testExecuteDataRule_actionDataAccessException() {
@@ -221,11 +346,12 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
         insertEnabledRule(deviceId, IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), identifier, sinkId);
         // mock 方法：数据目的访问数据失败
         IotDataSinkDO sink = mockEnabledSink(sinkId);
-        doThrow(new QueryTimeoutException("data access failed")).when(dataRuleAction).execute(eq(message), eq(sink));
+        doThrow(new QueryTimeoutException("data access failed")).when(dataRuleAction).execute(any(), eq(sink));
 
         // 调用，并断言异常：状态事务内，数据访问异常不吞掉，交给事务回滚
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 assertThrows(QueryTimeoutException.class, () -> dataRuleService.executeDataRule(message)));
+
         // 调用：非事务内，与原逻辑一致，记录日志后结束
         assertDoesNotThrow(() -> dataRuleService.executeDataRule(message));
     }
@@ -249,9 +375,10 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 assertThrows(QueryTimeoutException.class, () -> dataRuleService.executeDataRule(message)));
         verify(dataRuleAction, never()).execute(any(), any());
+
         // 调用：非事务内，与原逻辑一致，记录日志后继续执行第二个数据目的
         assertDoesNotThrow(() -> dataRuleService.executeDataRule(message));
-        verify(dataRuleAction, times(1)).execute(eq(message), eq(sink2));
+        verify(dataRuleAction, times(1)).execute(eq(buildFilteredMessage(message, message.getParams())), eq(sink2));
     }
 
     @Test
@@ -287,14 +414,12 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
         insertEnabledRule(deviceId, IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod(), identifier, sinkId);
         // mock 方法：数据目的的其它异常（例如说参数错误）
         IotDataSinkDO sink = mockEnabledSink(sinkId);
-        doThrow(new IllegalArgumentException("config invalid")).when(dataRuleAction).execute(eq(message), eq(sink));
+        doThrow(new IllegalArgumentException("config invalid")).when(dataRuleAction).execute(any(), eq(sink));
 
-        // 调用：与原逻辑一致，记录日志后继续
+        // 调用，并断言：与原逻辑一致，记录日志后继续
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 assertDoesNotThrow(() -> dataRuleService.executeDataRule(message)));
     }
-
-    // ========== 辅助方法 ==========
 
     private IotDeviceMessage createPropertyPostMessage(Long deviceId, Map<String, Object> params) {
         return randomPojo(IotDeviceMessage.class, o -> {
@@ -305,14 +430,37 @@ class IotDataRuleServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
+     * 构造筛选属性后的期望消息：只替换 params，清空 raw、data、msg，其它字段与原消息一致
+     */
+    private static IotDeviceMessage buildFilteredMessage(IotDeviceMessage message, Object params) {
+        return BeanUtils.toBean(message, IotDeviceMessage.class).setParams(params)
+                .setRaw(null).setData(null).setMsg(null);
+    }
+
+    /**
      * 向 H2 中插入一条启用状态的数据流转规则，命中后会路由到 {@code sinkIds}
      */
     private void insertEnabledRule(Long deviceId, String method, String identifier, Long... sinkIds) {
-        IotDataRuleDO.SourceConfig config = randomPojo(IotDataRuleDO.SourceConfig.class, o -> {
+        insertEnabledRule(randomPojo(IotDataRuleDO.SourceConfig.class, o -> {
             o.setDeviceId(deviceId);
             o.setMethod(method);
             o.setIdentifier(identifier);
-        });
+        }), sinkIds);
+    }
+
+    /**
+     * 向 H2 中插入一条启用状态的数据流转规则，数据源为指定产品的全部设备、全部属性
+     */
+    private void insertAllDeviceRule(Long productId, Long... sinkIds) {
+        insertEnabledRule(randomPojo(IotDataRuleDO.SourceConfig.class, o -> {
+            o.setProductId(productId);
+            o.setDeviceId(IotDeviceDO.DEVICE_ID_ALL);
+            o.setMethod(IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod());
+            o.setIdentifier(null);
+        }), sinkIds);
+    }
+
+    private void insertEnabledRule(IotDataRuleDO.SourceConfig config, Long... sinkIds) {
         IotDataRuleDO rule = randomPojo(IotDataRuleDO.class, o -> {
             o.setId(null);
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());

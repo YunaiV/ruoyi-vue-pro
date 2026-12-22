@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.member.controller.admin.point.vo.recrod;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.member.enums.point.MemberPointBizTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -20,6 +22,7 @@ public class MemberPointRecordPageReqVO extends PageParam {
     private Long userId;
 
     @Schema(description = "业务类型，参见 MemberPointBizTypeEnum 枚举", example = "1")
+    @InEnum(MemberPointBizTypeEnum.class)
     private Integer bizType;
 
     @Schema(description = "积分标题", example = "呵呵")

@@ -191,13 +191,13 @@ public class IotModbusTcpServerTransactionChannel {
         // 1. 已超时、写失败或已关闭：迟到的响应丢弃
         IotModbusTx tx = request.getTx();
         if (sent.remove(tx) == null) {
-            log.debug("[onRawResponse][设备 {} 迟到的透传响应, 丢弃, FC={}]", deviceId, frame.getFunctionCode());
+            log.debug("[onRawResponse][设备({}) 迟到的透传响应, 丢弃, FC({})]", deviceId, frame.getFunctionCode());
             return;
         }
         // 2. 进入终态：异常响应原样回给透传请求；正常响应核对格式
         byte[] responsePdu = IotModbusCommonUtils.buildResponsePdu(frame);
         if (!frame.isException() && !IotModbusCommonUtils.isResponseShapeValid(tx.getPdu(), responsePdu)) {
-            log.warn("[onRawResponse][设备 {} 透传响应格式与请求不一致, FC={}]", deviceId, frame.getFunctionCode());
+            log.warn("[onRawResponse][设备({}) 透传响应格式与请求不一致, FC({})]", deviceId, frame.getFunctionCode());
             tx.fail(MODBUS_RESPONSE_INVALID);
         } else {
             tx.complete(responsePdu);
@@ -259,7 +259,7 @@ public class IotModbusTcpServerTransactionChannel {
      * owner：透传写出失败，结束这一笔并继续发送排队中的透传
      */
     private void onRawWriteFailed(IotModbusTx tx, Throwable e) {
-        log.warn("[onRawWriteFailed][设备 {} 透传写出失败]", deviceId, e);
+        log.warn("[onRawWriteFailed][设备({}) 透传写出失败]", deviceId, e);
         // 只结束这一笔透传，不主动关闭连接：连接真的异常时由 closeHandler 收尾
         if (release(tx)) {
             tx.fail(DEVICE_OFFLINE_OR_WRITE_FAILED);

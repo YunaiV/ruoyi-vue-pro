@@ -197,7 +197,7 @@ public class TradePriceCalculatorHelper {
     public static Integer calculateTotalPayPrice(List<TradePriceCalculateRespBO.OrderItem> orderItems) {
         return getSumValue(orderItems,
                 orderItem -> orderItem.getSelected() ? orderItem.getPayPrice() : 0, // 未选中的情况下，不计算支付金额
-                Integer::sum);
+                Integer::sum, 0);
     }
 
     /**
@@ -209,7 +209,7 @@ public class TradePriceCalculatorHelper {
     public static Integer calculateTotalCount(List<TradePriceCalculateRespBO.OrderItem> orderItems) {
         return getSumValue(orderItems,
                 orderItem -> orderItem.getSelected() ? orderItem.getCount() : 0, // 未选中的情况下，不计算数量
-                Integer::sum);
+                Integer::sum, 0);
     }
 
     /**
@@ -223,7 +223,6 @@ public class TradePriceCalculatorHelper {
      */
     public static List<Integer> dividePrice(List<TradePriceCalculateRespBO.OrderItem> orderItems, Integer price) {
         Integer total = calculateTotalPayPrice(orderItems);
-        assert total != null;
         // 遍历每一个，进行分摊
         List<Integer> prices = new ArrayList<>(orderItems.size());
         int remainPrice = price;
@@ -258,8 +257,7 @@ public class TradePriceCalculatorHelper {
      * @return 分摊金额数组，和传入的 orderItems 一一对应
      */
     public static List<Integer> dividePrice2(List<TradeOrderItemDO> items, Integer price) {
-        Integer total = getSumValue(items, TradeOrderItemDO::getPayPrice, Integer::sum);
-        assert total != null;
+        Integer total = getSumValue(items, TradeOrderItemDO::getPayPrice, Integer::sum, 0);
         // 遍历每一个，进行分摊
         List<Integer> prices = new ArrayList<>(items.size());
         int remainPrice = price;

@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.oa.dal.mysql.task.OaTaskMapper;
 import cn.iocoder.yudao.module.oa.dal.mysql.task.OaTaskReceiverMapper;
 import cn.iocoder.yudao.module.oa.enums.task.OaTaskStatusEnum;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -237,7 +238,8 @@ public class OaTaskServiceImpl implements OaTaskService {
      * @param userId 发布人用户编号
      * @return 任务
      */
-    private OaTaskDO validateTaskPublisher(Long id, Long userId) {
+    @VisibleForTesting
+    OaTaskDO validateTaskPublisher(Long id, Long userId) {
         OaTaskDO task = validateTaskExists(id);
         if (ObjUtil.notEqual(task.getCreator(), userId.toString())) {
             throw exception(TASK_ACCESS_DENIED);
@@ -252,7 +254,8 @@ public class OaTaskServiceImpl implements OaTaskService {
      * @param userId 用户编号
      * @return 任务接收人
      */
-    private OaTaskReceiverDO validateTaskReceiver(Long taskId, Long userId) {
+    @VisibleForTesting
+    OaTaskReceiverDO validateTaskReceiver(Long taskId, Long userId) {
         OaTaskReceiverDO receiver = taskReceiverMapper.selectByTaskIdAndUserId(taskId, userId);
         if (receiver == null) {
             throw exception(TASK_RECEIVER_NOT_EXISTS);
@@ -266,7 +269,8 @@ public class OaTaskServiceImpl implements OaTaskService {
      * @param id 任务编号
      * @return 任务
      */
-    private OaTaskDO validateTaskExists(Long id) {
+    @VisibleForTesting
+    OaTaskDO validateTaskExists(Long id) {
         OaTaskDO task = taskMapper.selectById(id);
         if (task == null) {
             throw exception(TASK_NOT_EXISTS);

@@ -119,7 +119,7 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         // 准备参数
         HrmEmployeeDO employee = HrmEmployeeDO.builder().id(EMPLOYEE_ID)
                 .name("测试员工").userId(EMPLOYEE_USER_ID).build();
-        // mock 被考核员工
+        // mock 方法（被考核员工）
         when(employeeService.validateEmployeeExists(EMPLOYEE_ID)).thenReturn(employee);
         for (HrmPerformanceRaterTypeEnum type : Arrays.asList(
                 HrmPerformanceRaterTypeEnum.SUPERIOR, HrmPerformanceRaterTypeEnum.DEPT_LEADER)) {
@@ -131,7 +131,7 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
                         plan.getId(), HrmPerformanceStageTypeEnum.NOT_STARTED.getType());
                 assessmentMapper.insert(assessment);
 
-                // 调用、断言
+                // 调用，并断言异常
                 assertServiceException(() -> processService.initializeAssessmentStages(plan, assessment),
                         PERFORMANCE_PROCESS_CONFIG_INVALID);
                 // 断言：非法配置没有生成任何流程阶段
@@ -163,9 +163,10 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
                 Collections.singletonMap(EMPLOYEE_ID,
                         HrmEmployeeDO.builder().id(EMPLOYEE_ID).name("测试员工").userId(null).build()));
 
-        // 调用、断言
+        // 调用，并断言异常
         assertServiceException(() -> processService.initializeAssessmentStages(plan, assessment),
                 PERFORMANCE_STAGE_HANDLER_USER_NOT_BOUND, "测试员工");
+        // 断言
         assertTrue(assessmentStageMapper.selectListByAssessmentId(assessment.getId()).isEmpty());
     }
 
@@ -209,7 +210,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.initializeAssessmentStages(plan, assessment);
-
         // 断言
         List<HrmPerformanceAssessmentStageDO> stages =
                 assessmentStageMapper.selectListByAssessmentId(assessment.getId());
@@ -251,7 +251,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.confirmTarget(HANDLER_USER_ID, reqVO);
-
         // 断言
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformanceStageTypeEnum.EXECUTING.getType(), updated.getStageType());
@@ -311,7 +310,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.confirmTarget(HANDLER_USER_ID, reqVO);
-
         // 断言
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformanceStageTypeEnum.FILL_QUOTA.getType(), updated.getStageType());
@@ -355,7 +353,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         processService.handleResultAudit(2002L,
                 buildHandleReqVO(assessment.getId(), secondStage.getId(),
                         HrmPerformanceConfirmationResultEnum.PASS.getResult()));
-
         // 断言
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.PROCESSED.getStatus(),
                 assessmentStageMapper.selectById(firstStage.getId()).getStatus());
@@ -405,7 +402,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         // 调用
         PageResult<HrmPerformanceAssessmentStageDO> result =
                 processService.getMyResultConfirmationTaskPage(HANDLER_USER_ID, reqVO);
-
         // 断言
         assertEquals(1, result.getList().size());
         assertEquals(pendingAssessment.getId(), CollUtil.getFirst(result.getList()).getAssessmentId());
@@ -427,7 +423,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.notifyPendingStage(assessment, stage);
-
         // 断言
         ArgumentCaptor<NotifySendSingleToUserReqDTO> captor =
                 ArgumentCaptor.forClass(NotifySendSingleToUserReqDTO.class);
@@ -446,7 +441,7 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         HrmPerformancePlanDO plan = randomPlan();
         HrmPerformanceAssessmentDO assessment = randomAssessment(
                 plan.getId(), HrmPerformanceStageTypeEnum.RESULT_AUDIT.getType());
-        when(employeeService.getEmployeeListByIds(Collections.singleton(EMPLOYEE_ID)))
+        when(employeeService.getEmployeeList(Collections.singleton(EMPLOYEE_ID)))
                 .thenReturn(Collections.singletonList(
                         new HrmEmployeeDO().setId(EMPLOYEE_ID).setUserId(3001L)));
         when(planService.getPerformancePlan(plan.getId())).thenReturn(plan);
@@ -454,7 +449,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         // 调用
         processService.notifyProcessResult(assessment, Collections.singleton(EMPLOYEE_ID),
                 "结果审核", "已驳回，请重新评分");
-
         // 断言
         ArgumentCaptor<NotifySendSingleToUserReqDTO> captor =
                 ArgumentCaptor.forClass(NotifySendSingleToUserReqDTO.class);
@@ -489,7 +483,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         // 调用
         Map<Integer, Map<Integer, Long>> countMap =
                 processService.getMyTaskCountMap(HANDLER_USER_ID, null);
-
         // 断言
         assertEquals(1L, countMap.get(HrmPerformanceStageTypeEnum.SELF_SCORE.getType())
                 .get(HrmPerformanceAssessmentStageStatusEnum.PENDING.getStatus()));
@@ -513,7 +506,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         // 调用
         HrmPerformanceAssessmentStageDO result = processService.validateTaskStage(
                 HANDLER_USER_ID, assessment.getId(), stage.getId());
-
         // 断言
         assertEquals(stage.getId(), result.getId());
     }
@@ -553,7 +545,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.startResultAudit(assessment.getId());
-
         // 断言
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformanceResultAuditStatusEnum.PASS.getStatus(), updated.getResultAuditStatus());
@@ -590,7 +581,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         HrmPortalPerformanceProcessRespVO result = processService.startResultAudit(assessment.getId());
-
         // 断言
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.PROCESSED.getStatus(),
                 assessmentStageMapper.selectById(processedStage.getId()).getStatus());
@@ -615,7 +605,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         HrmPortalPerformanceProcessRespVO processResult = processService.startResultAudit(assessment.getId());
-
         // 断言
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformanceAssessmentProcessStatusEnum.FINISHED.getStatus(), updated.getProcessStatus());
@@ -653,7 +642,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         processService.handleResultAudit(HANDLER_USER_ID,
                 buildHandleReqVO(assessment.getId(), auditStage.getId(),
                         HrmPerformanceConfirmationResultEnum.PASS.getResult()));
-
         // 断言：申诉前已经发起绩效面谈，重评完成后无需再次发起
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformanceStageTypeEnum.RESULT_CONFIRM.getType(), updated.getStageType());
@@ -712,7 +700,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.handleResultAudit(2002L, reqVO);
-
         // 断言
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformanceStageTypeEnum.OTHER_SCORE.getType(), updated.getStageType());
@@ -772,7 +759,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.handleResultAudit(2002L, reqVO);
-
         // 断言：仅激活首个评分阶段，其余阶段排队，首个阶段可以修正实际值
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(firstReviewStage.getSort(), updated.getStageSort());
@@ -816,7 +802,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
 
         // 调用
         processService.confirmResult(EMPLOYEE_USER_ID, reqVO);
-
         // 断言
         HrmPerformanceAssessmentDO updated = assessmentMapper.selectById(assessment.getId());
         assertEquals(HrmPerformanceAssessmentProcessStatusEnum.FINISHED.getStatus(), updated.getProcessStatus());
@@ -853,7 +838,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         processService.handleAppeal(HANDLER_USER_ID,
                 buildHandleReqVO(fixture.assessment.getId(), appealStage.getId(),
                         HrmPerformanceConfirmationResultEnum.PASS.getResult()));
-
         // 断言
         HrmPerformanceAssessmentDO updated =
                 assessmentMapper.selectById(fixture.assessment.getId());
@@ -893,7 +877,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         processService.handleAppeal(HANDLER_USER_ID,
                 buildHandleReqVO(fixture.assessment.getId(), fixture.appealStage.getId(),
                         HrmPerformanceConfirmationResultEnum.REJECT.getResult()));
-
         // 断言
         HrmPerformanceAssessmentDO updated =
                 assessmentMapper.selectById(fixture.assessment.getId());
@@ -922,13 +905,13 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         fixture.assessment.setStageType(HrmPerformanceStageTypeEnum.APPEAL_CONFIRM.getType())
                 .setAppealStatus(HrmPerformanceAppealStatusEnum.PENDING.getStatus());
         assessmentMapper.updateById(fixture.assessment);
+
         // 调用
         List<HrmPerformanceAssessmentStageDO> timeoutStages =
                 processService.getAppealTimeoutStageList(LocalDateTime.now());
         assertEquals(1, timeoutStages.size());
         assertTrue(processService.processAppealTimeout(fixture.appealStage.getId()));
         assertFalse(processService.processAppealTimeout(fixture.appealStage.getId()));
-
         // 断言
         HrmPerformanceAssessmentDO updated =
                 assessmentMapper.selectById(fixture.assessment.getId());
@@ -939,8 +922,6 @@ public class HrmPerformanceAssessmentProcessServiceImplTest extends BaseDbUnitTe
         assertEquals(HrmPerformanceAssessmentStageStatusEnum.REJECTED.getStatus(), updatedStage.getStatus());
         assertEquals("申诉确认超期，系统自动驳回", updatedStage.getRejectReason());
     }
-
-    // ========== 随机对象 ==========
 
     private AppealFixture randomAppealFixture() {
         HrmPerformancePlanDO plan = randomPlan();

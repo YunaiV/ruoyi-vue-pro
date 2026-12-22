@@ -20,7 +20,7 @@ public class MesDvCheckPlanMachinerySaveReqVO {
     @NotNull(message = "设备不能为空")
     private Long machineryId;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     }

@@ -24,7 +24,7 @@ public class MesCalPlanTeamRespVO {
     @Schema(description = "班组名称", example = "A组")
     private String teamName;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     @Schema(description = "创建时间")

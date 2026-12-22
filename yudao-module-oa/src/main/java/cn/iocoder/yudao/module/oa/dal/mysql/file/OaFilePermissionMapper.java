@@ -57,7 +57,7 @@ public interface OaFilePermissionMapper extends BaseMapperX<OaFilePermissionDO> 
                 .eq(OaFilePermissionDO::getSubjectId, subjectId));
     }
 
-    default void deleteByNodeIds(Collection<Long> nodeIds) {
+    default void deleteListByNodeIds(Collection<Long> nodeIds) {
         delete(new LambdaQueryWrapperX<OaFilePermissionDO>().in(OaFilePermissionDO::getNodeId, nodeIds));
     }
 }

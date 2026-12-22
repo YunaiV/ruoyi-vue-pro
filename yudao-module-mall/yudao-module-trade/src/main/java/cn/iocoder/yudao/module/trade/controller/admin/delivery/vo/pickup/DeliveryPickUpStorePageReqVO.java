@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.pickup;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import lombok.*;
+import lombok.Data;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -18,7 +18,7 @@ public class DeliveryPickUpStorePageReqVO extends PageParam {
     @Schema(description = "门店名称", example = "李四")
     private String name;
 
-    @Schema(description = "门店手机")
+    @Schema(description = "门店手机", example = "15601892312")
     private String phone;
 
     @Schema(description = "区域编号", example = "18733")

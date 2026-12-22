@@ -34,13 +34,13 @@ public class HrmEmployeeContractRespVO {
     @Schema(description = "合同状态", example = "1")
     private Integer status;
 
-    @Schema(description = "签约公司")
+    @Schema(description = "签约公司", example = "示例科技有限公司")
     private String signCompany;
 
     @Schema(description = "合同签订日期")
     private LocalDateTime signTime;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "首次签订劳动合同")
     private String remark;
 
     @Schema(description = "是否到期提醒", example = "true")

@@ -20,7 +20,7 @@ public class MesDvCheckPlanSubjectSaveReqVO {
     @NotNull(message = "点检保养项目不能为空")
     private Long subjectId;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
     }

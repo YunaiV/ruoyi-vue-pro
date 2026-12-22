@@ -32,7 +32,7 @@ public class MesProRouteProductBomSaveReqVO {
     @Schema(description = "用料比例", example = "1.50")
     private BigDecimal quantity;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "测试备注")
     private String remark;
 
 }

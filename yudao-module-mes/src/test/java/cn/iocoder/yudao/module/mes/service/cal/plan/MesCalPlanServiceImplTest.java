@@ -65,8 +65,7 @@ public class MesCalPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long planId = planService.createPlan(reqVO);
-
-        // 断言 1：计划状态为草稿
+        // 断言：1：计划状态为草稿
         MesCalPlanDO plan = planMapper.selectById(planId);
         assertEquals(MesCalPlanStatusEnum.PREPARE.getStatus(), plan.getStatus());
         // 断言 2：自动生成默认班次
@@ -175,8 +174,7 @@ public class MesCalPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.confirmPlan(plan.getId());
-
-        // 断言 1：计划状态更新为已确认
+        // 断言：1：计划状态更新为已确认
         MesCalPlanDO updatePlan = planMapper.selectById(plan.getId());
         assertEquals(MesCalPlanStatusEnum.CONFIRMED.getStatus(), updatePlan.getStatus());
         // 断言 2：触发生成班组排班记录
@@ -257,7 +255,6 @@ public class MesCalPlanServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<MesCalPlanDO> list = planService.getPlanListByStatusAndDay(
                 MesCalPlanStatusEnum.CONFIRMED.getStatus(), LocalDate.of(2026, 10, 19));
-
         // 断言：只返回包含当天的已确认计划（起止日期为当天也算）
         assertEquals(SetUtils.asSet(plan01.getId(), plan02.getId()), convertSet(list, MesCalPlanDO::getId));
     }
@@ -309,7 +306,7 @@ public class MesCalPlanServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         planService.deletePlan(plan.getId());
-        // 断言 1：计划被删除
+        // 断言：1：计划被删除
         assertNull(planMapper.selectById(plan.getId()));
         // 断言 2：级联删除班次和班组关联
         verify(planShiftService).deletePlanShiftByPlanId(plan.getId());

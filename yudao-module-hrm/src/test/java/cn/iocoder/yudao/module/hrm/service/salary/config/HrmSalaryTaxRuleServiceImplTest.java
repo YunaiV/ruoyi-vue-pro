@@ -54,7 +54,6 @@ public class HrmSalaryTaxRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long salaryTaxRuleId = salaryTaxRuleService.createSalaryTaxRule(reqVO);
-
         // 断言
         assertNotNull(salaryTaxRuleId);
         assertPojoEquals(reqVO, salaryTaxRuleMapper.selectById(salaryTaxRuleId), "id");
@@ -87,7 +86,6 @@ public class HrmSalaryTaxRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryTaxRuleService.updateSalaryTaxRule(reqVO);
-
         // 断言
         HrmSalaryTaxRuleDO salaryTaxRule = salaryTaxRuleMapper.selectById(dbSalaryTaxRule.getId());
         assertPojoEquals(reqVO, salaryTaxRule);
@@ -116,7 +114,6 @@ public class HrmSalaryTaxRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         salaryTaxRuleService.deleteSalaryTaxRule(dbSalaryTaxRule.getId());
-
         // 断言
         assertNull(salaryTaxRuleMapper.selectById(dbSalaryTaxRule.getId()));
     }
@@ -142,7 +139,6 @@ public class HrmSalaryTaxRuleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         HrmSalaryTaxRuleDO salaryTaxRule = salaryTaxRuleService.getSalaryTaxRule(dbSalaryTaxRule.getId());
-
         // 断言
         assertPojoEquals(dbSalaryTaxRule, salaryTaxRule);
     }
@@ -159,14 +155,11 @@ public class HrmSalaryTaxRuleServiceImplTest extends BaseDbUnitTest {
         List<HrmSalaryTaxRuleDO> salaryTaxRules = salaryTaxRuleService.getSalaryTaxRuleList();
         Map<Long, HrmSalaryTaxRuleDO> salaryTaxRuleMap = salaryTaxRuleService.getSalaryTaxRuleMap(
                 Arrays.asList(firstSalaryTaxRule.getId(), secondSalaryTaxRule.getId()));
-
         // 断言
         assertEquals(Arrays.asList(firstSalaryTaxRule, secondSalaryTaxRule), salaryTaxRules);
         assertPojoEquals(firstSalaryTaxRule, salaryTaxRuleMap.get(firstSalaryTaxRule.getId()));
         assertEquals(2, salaryTaxRuleMap.size());
     }
-
-    // ========== 随机对象 ==========
 
     private HrmSalaryTaxRuleDO randomSalaryTaxRuleDO(Consumer<HrmSalaryTaxRuleDO>... consumers) {
         return randomPojo(HrmSalaryTaxRuleDO.class, o -> {

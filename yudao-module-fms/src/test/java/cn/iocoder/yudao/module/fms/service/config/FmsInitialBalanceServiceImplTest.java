@@ -320,8 +320,6 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
         assertEquals(101L, initialBalanceMapper.selectById(otherAccountSetBalance.getId()).getSubjectId());
     }
 
-    // ========== 随机对象 ==========
-
     private FmsSubjectDO buildSubject(Long id, Long parentId, Integer direction) {
         return randomPojo(FmsSubjectDO.class, subject -> subject.setId(id)
                 .setCode(String.valueOf(id)).setName("测试科目")

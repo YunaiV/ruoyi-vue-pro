@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.oa.dal.dataobject.vehicle.OaVehicleReturnDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.vehicle.OaVehicleReturnMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
 import cn.iocoder.yudao.module.oa.enums.vehicle.OaVehicleReturnStatusEnum;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -35,10 +36,10 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaVehicleReturnServiceImpl implements OaVehicleReturnService {
 
     @Resource
-    private OaNoRedisDAO noRedisDAO;
+    private OaVehicleReturnMapper vehicleReturnMapper;
 
     @Resource
-    private OaVehicleReturnMapper vehicleReturnMapper;
+    private OaNoRedisDAO noRedisDAO;
 
     @Resource
     private OaVehicleApplyService vehicleApplyService;
@@ -178,7 +179,8 @@ public class OaVehicleReturnServiceImpl implements OaVehicleReturnService {
      *
      * @param no 还车申请单号
      */
-    private void validateVehicleReturnNoUnique(String no) {
+    @VisibleForTesting
+    void validateVehicleReturnNoUnique(String no) {
         OaVehicleReturnDO vehicleReturn = vehicleReturnMapper.selectByNo(no);
         if (vehicleReturn != null) {
             throw exception(VEHICLE_RETURN_NO_DUPLICATE);
@@ -191,7 +193,8 @@ public class OaVehicleReturnServiceImpl implements OaVehicleReturnService {
      * @param id 还车申请编号
      * @return 还车申请
      */
-    private OaVehicleReturnDO validateVehicleReturnExists(Long id) {
+    @VisibleForTesting
+    OaVehicleReturnDO validateVehicleReturnExists(Long id) {
         OaVehicleReturnDO vehicleReturn = vehicleReturnMapper.selectById(id);
         if (vehicleReturn == null) {
             throw exception(VEHICLE_RETURN_NOT_EXISTS);
@@ -205,7 +208,8 @@ public class OaVehicleReturnServiceImpl implements OaVehicleReturnService {
      * @param vehicleReturn 还车申请
      * @param userId 当前用户编号
      */
-    private void validateVehicleReturnOwner(OaVehicleReturnDO vehicleReturn, Long userId) {
+    @VisibleForTesting
+    void validateVehicleReturnOwner(OaVehicleReturnDO vehicleReturn, Long userId) {
         if (ObjUtil.notEqual(vehicleReturn.getUserId(), userId)) {
             throw exception(VEHICLE_RETURN_NOT_OWNER);
         }
@@ -216,7 +220,8 @@ public class OaVehicleReturnServiceImpl implements OaVehicleReturnService {
      *
      * @param vehicleReturn 还车申请
      */
-    private void validateVehicleReturnDraft(OaVehicleReturnDO vehicleReturn) {
+    @VisibleForTesting
+    void validateVehicleReturnDraft(OaVehicleReturnDO vehicleReturn) {
         if (ObjUtil.notEqual(vehicleReturn.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus())) {
             throw exception(VEHICLE_RETURN_STATUS_INVALID);
         }
@@ -228,7 +233,8 @@ public class OaVehicleReturnServiceImpl implements OaVehicleReturnService {
      * @param apply 用车申请
      * @param userId 当前用户编号
      */
-    private void validateVehicleApplyReturnable(OaVehicleApplyDO apply, Long userId) {
+    @VisibleForTesting
+    void validateVehicleApplyReturnable(OaVehicleApplyDO apply, Long userId) {
         if (ObjUtil.notEqual(apply.getUserId(), userId)) {
             throw exception(VEHICLE_RETURN_NOT_OWNER);
         }
@@ -243,7 +249,8 @@ public class OaVehicleReturnServiceImpl implements OaVehicleReturnService {
      *
      * @param reqVO 还车信息
      */
-    private void validateVehicleReturn(OaVehicleReturnSaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateVehicleReturn(OaVehicleReturnSaveReqVO reqVO) {
         if (reqVO.getActualStartTime() == null
                 || reqVO.getActualReturnTime().isBefore(reqVO.getActualStartTime())
                 || reqVO.getActualReturnTime().isAfter(LocalDateTime.now())) {

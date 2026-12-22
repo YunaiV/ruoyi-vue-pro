@@ -30,9 +30,14 @@ import cn.iocoder.yudao.module.im.service.message.ImPrivateMessageService;
 import cn.iocoder.yudao.module.im.service.message.dto.ImGroupMessageSendDTO;
 import cn.iocoder.yudao.module.im.service.message.dto.ImPrivateMessageSendDTO;
 import cn.iocoder.yudao.module.im.service.websocket.ImWebSocketService;
-import cn.iocoder.yudao.module.im.service.websocket.notification.rtc.*;
+import cn.iocoder.yudao.module.im.service.websocket.notification.rtc.ImRtcCallEndNotification;
+import cn.iocoder.yudao.module.im.service.websocket.notification.rtc.ImRtcCallNotification;
+import cn.iocoder.yudao.module.im.service.websocket.notification.rtc.ImRtcCallStartNotification;
+import cn.iocoder.yudao.module.im.service.websocket.notification.rtc.ImRtcParticipantConnectedNotification;
+import cn.iocoder.yudao.module.im.service.websocket.notification.rtc.ImRtcParticipantDisconnectedNotification;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -43,7 +48,13 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.*;
@@ -721,7 +732,8 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
     /**
      * 校验实时通话功能已开启
      */
-    private void validateEnabled() {
+    @VisibleForTesting
+    void validateEnabled() {
         if (!imProperties.getRtc().isEnabled()) {
             throw exception(RTC_NOT_ENABLED);
         }
@@ -733,7 +745,8 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
      * @param room 业务通话编号
      * @return 通话主表
      */
-    private ImRtcCallDO validateCallActive(String room) {
+    @VisibleForTesting
+    ImRtcCallDO validateCallActive(String room) {
         ImRtcCallDO call = rtcCallMapper.selectByRoom(room);
         if (call == null || ImRtcCallStatusEnum.isEnded(call.getStatus())) {
             throw exception(RTC_SESSION_NOT_EXISTS);
@@ -748,7 +761,8 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
      * @param userId 用户编号
      * @return 参与者记录
      */
-    private ImRtcParticipantDO validateParticipant(ImRtcCallDO call, Long userId) {
+    @VisibleForTesting
+    ImRtcParticipantDO validateParticipant(ImRtcCallDO call, Long userId) {
         ImRtcParticipantDO participant = rtcParticipantMapper.selectByRoomAndUserId(call.getRoom(), userId);
         if (participant == null) {
             throw exception(RTC_NOT_PARTICIPANT);
@@ -762,7 +776,8 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
      * @param userId 用户编号
      * @param room   当前房间标识
      */
-    private void validateUserNotInOtherCall(Long userId, String room) {
+    @VisibleForTesting
+    void validateUserNotInOtherCall(Long userId, String room) {
         // 查询当前房间外的活跃参与记录
         ImRtcParticipantDO participant = rtcParticipantMapper.selectLastOneByUserIdAndStatusesAndRoomNot(
                 userId, ImRtcParticipantStatusEnum.ACTIVE_STATUSES, room);
@@ -843,7 +858,8 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
      * @param userId 发起人编号
      * @param reqVO  创建请求
      */
-    private void validateCreateCall(Long userId, ImRtcCallCreateReqVO reqVO) {
+    @VisibleForTesting
+    void validateCreateCall(Long userId, ImRtcCallCreateReqVO reqVO) {
         Integer conversationType = reqVO.getConversationType();
         if (ImConversationTypeEnum.isPrivate(conversationType)) {
             // 私聊必须 1 个对端

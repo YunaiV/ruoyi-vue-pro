@@ -216,6 +216,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
         ServiceException ex = assertThrows(ServiceException.class, () ->
                 productProduceService.splitPendingAndFinishProduce(feedbackId, sourceLineId,
                         BigDecimal.TEN, BigDecimal.ZERO));
+        // 断言
         assertEquals(WM_PRODUCT_PRODUCE_NOT_EXISTS.getCode(), ex.getCode());
     }
 
@@ -245,6 +246,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
         ServiceException ex = assertThrows(ServiceException.class, () ->
                 productProduceService.splitPendingAndFinishProduce(feedbackId, sourceLineId,
                         BigDecimal.TEN, BigDecimal.ZERO));
+        // 断言
         assertEquals(WM_PRODUCT_PRODUCE_LINE_NOT_EXISTS.getCode(), ex.getCode());
     }
 

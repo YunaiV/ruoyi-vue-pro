@@ -1,9 +1,15 @@
 package cn.iocoder.yudao.module.mp.dal.dataobject.tag;
 
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-import com.baomidou.mybatisplus.annotation.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import me.chanjar.weixin.mp.bean.tag.WxUserTag;
 

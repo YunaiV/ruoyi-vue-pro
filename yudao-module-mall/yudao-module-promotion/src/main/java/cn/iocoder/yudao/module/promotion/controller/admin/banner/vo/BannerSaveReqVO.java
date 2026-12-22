@@ -43,7 +43,7 @@ public class BannerSaveReqVO {
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
-    @Schema(description = "备注")
+    @Schema(description = "备注", example = "首页轮播")
     private String memo;
 
 }

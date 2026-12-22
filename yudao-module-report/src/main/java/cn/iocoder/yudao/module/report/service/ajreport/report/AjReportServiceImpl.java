@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.system.api.permission.RoleApi;
 import cn.iocoder.yudao.module.system.api.permission.dto.RoleRespDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
+import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
@@ -31,7 +32,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -67,7 +74,6 @@ public class AjReportServiceImpl implements AjReportService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AjShareService shareService;
-
     @Resource
     private SecurityFrameworkService securityFrameworkService;
 
@@ -204,7 +210,8 @@ public class AjReportServiceImpl implements AjReportService {
      * @param types 允许的报表类型
      * @return 报表
      */
-    private AjReportDO validateReportExists(Long id, Collection<String> types) {
+    @VisibleForTesting
+    AjReportDO validateReportExists(Long id, Collection<String> types) {
         AjReportDO report = id == null ? null : reportMapper.selectMetaById(id, types);
         if (report == null) {
             throw exception(AJ_REPORT_NOT_EXISTS);
@@ -215,7 +222,8 @@ public class AjReportServiceImpl implements AjReportService {
     /**
      * 校验编码在同租户未删除的报表、打印模板里唯一；并发创建同编码时由数据库唯一索引拦下
      */
-    private void validateReportCodeUnique(String reportCode) {
+    @VisibleForTesting
+    void validateReportCodeUnique(String reportCode) {
         if (reportMapper.selectMetaByCode(reportCode) != null) {
             throw exception(AJ_REPORT_CODE_DUPLICATE);
         }
@@ -371,7 +379,8 @@ public class AjReportServiceImpl implements AjReportService {
     /**
      * 校验名单里的用户、角色存在且属于当前租户
      */
-    private void validateViewScopeIds(AjReportDO report) {
+    @VisibleForTesting
+    void validateViewScopeIds(AjReportDO report) {
         if (CollUtil.isNotEmpty(report.getViewUserIds())) {
             adminUserApi.validateUserList(report.getViewUserIds());
         }

@@ -13,9 +13,11 @@ import cn.iocoder.yudao.module.crm.dal.mysql.permission.CrmPermissionMapper;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.common.CrmSceneTypeEnum;
 import cn.iocoder.yudao.module.crm.enums.permission.CrmPermissionLevelEnum;
+import cn.iocoder.yudao.module.crm.util.CrmPermissionUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
+import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import javax.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,8 +71,6 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         SecurityContextHolder.clearContext();
     }
 
-    // ========== 分页：数据权限场景 ==========
-
     @Test
     public void testSelectPage_owner() {
         // mock 数据：我负责的、别人负责的、公海的客户
@@ -110,8 +110,8 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
     @Test
     public void testSelectPage_involvedCrmAdmin() {
         // mock 数据：都是别人负责的客户，我不在团队
-        insertCustomer(OTHER_USER_ID);
-        insertCustomer(OTHER_USER_ID);
+        CrmCustomerDO customer1 = insertCustomer(OTHER_USER_ID);
+        CrmCustomerDO customer2 = insertCustomer(OTHER_USER_ID);
         // 准备参数
         CrmCustomerPageReqVO reqVO = new CrmCustomerPageReqVO().setSceneType(CrmSceneTypeEnum.INVOLVED.getType());
         // mock 方法（当前用户是 CRM 管理员）
@@ -121,6 +121,9 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         PageResult<CrmCustomerDO> pageResult = customerMapper.selectPage(reqVO, LOGIN_USER_ID);
         // 断言：CRM 管理员不过滤数据权限
         assertEquals(2, pageResult.getTotal());
+        assertEquals(2, pageResult.getList().size());
+        assertEquals(new HashSet<>(Arrays.asList(customer1.getId(), customer2.getId())),
+                convertSet(pageResult.getList(), CrmCustomerDO::getId));
     }
 
     @Test
@@ -157,6 +160,30 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         assertEquals(0, pageResult.getTotal());
     }
 
+    /**
+     * 现有 Service 查询都使用默认主表别名，无法覆盖自定义别名，所以直接构造连表查询验证
+     */
+    @Test
+    public void testSelectJoinList_customAlias() {
+        // mock 数据：我负责的客户（同时有只读权限）；别人负责、我是只读成员的客户；别人负责、我不在团队的客户
+        CrmCustomerDO ownCustomer = insertCustomer(LOGIN_USER_ID);
+        insertPermission(ownCustomer.getId(), LOGIN_USER_ID, CrmPermissionLevelEnum.READ);
+        CrmCustomerDO involvedCustomer = insertCustomer(OTHER_USER_ID);
+        insertPermission(involvedCustomer.getId(), LOGIN_USER_ID, CrmPermissionLevelEnum.READ);
+        insertCustomer(OTHER_USER_ID);
+        // 准备参数
+        MPJLambdaWrapper<CrmCustomerDO> query = new MPJLambdaWrapper<>(CrmCustomerDO.class, "customer");
+        query.selectAll(CrmCustomerDO.class);
+        CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
+                CrmCustomerDO::getId, LOGIN_USER_ID, CrmSceneTypeEnum.INVOLVED.getType());
+
+        // 调用
+        List<CrmCustomerDO> list = customerMapper.selectJoinList(CrmCustomerDO.class, query);
+        // 断言：负责人条件使用自定义别名，只返回我参与、但不是我负责的
+        assertEquals(1, list.size());
+        assertEquals(involvedCustomer.getId(), list.get(0).getId());
+    }
+
     @Test
     public void testSelectPage_pool() {
         // mock 数据：有负责人的、公海的客户
@@ -171,8 +198,6 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         assertEquals(1, pageResult.getTotal());
         assertEquals(poolCustomer.getId(), pageResult.getList().get(0).getId());
     }
-
-    // ========== 公海 ==========
 
     @Test
     public void testSelectListByAutoPool() {
@@ -209,7 +234,7 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         CrmCustomerPageReqVO reqVO = new CrmCustomerPageReqVO().setSceneType(CrmSceneTypeEnum.OWNER.getType());
         LocalDateTime now = LocalDateTime.now();
         // mock 数据：还有 1 天成交超时（在提醒区间内）；刚成为负责人、最近跟进过（不在提醒区间内）
-        insertCustomer(LOGIN_USER_ID, customer -> customer
+        CrmCustomerDO remindCustomer = insertCustomer(LOGIN_USER_ID, customer -> customer
                 .setOwnerTime(now.minusDays(29)).setContactLastTime(now.minusDays(1)));
         insertCustomer(LOGIN_USER_ID, customer -> customer
                 .setOwnerTime(now.minusDays(1)).setContactLastTime(now.minusDays(1)));
@@ -225,6 +250,8 @@ public class CrmCustomerMapperTest extends BaseDbUnitTest {
         // 断言：数量和分页的条件一致
         assertEquals(1L, count);
         assertEquals(1, pageResult.getTotal());
+        assertEquals(1, pageResult.getList().size());
+        assertEquals(remindCustomer.getId(), pageResult.getList().get(0).getId());
     }
 
     private CrmCustomerDO insertCustomer(Long ownerUserId) {

@@ -8,7 +8,10 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * AJ 数据集 DO
@@ -66,7 +69,7 @@ public class AjDataSetDO extends BaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；关闭的数据集不出现在精简列表里
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**

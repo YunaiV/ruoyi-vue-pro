@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.pms.dal.mysql.kb.content.PmsKnowledgeDocumentMapp
 import cn.iocoder.yudao.module.pms.enums.kb.content.PmsKnowledgeDocumentStatusEnum;
 import cn.iocoder.yudao.module.pms.service.kb.library.PmsKnowledgeLibraryMemberService;
 import javax.annotation.Resource;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -129,7 +130,8 @@ public class PmsKnowledgeDocumentLabelServiceImpl implements PmsKnowledgeDocumen
      * @param id 文档标签编号
      * @return 文档标签
      */
-    private PmsKnowledgeDocumentLabelDO validateDocumentLabelExists(Long id) {
+    @VisibleForTesting
+    PmsKnowledgeDocumentLabelDO validateDocumentLabelExists(Long id) {
         PmsKnowledgeDocumentLabelDO documentLabel = documentLabelMapper.selectById(id);
         if (documentLabel == null) {
             throw exception(KNOWLEDGE_DOCUMENT_LABEL_NOT_EXISTS);

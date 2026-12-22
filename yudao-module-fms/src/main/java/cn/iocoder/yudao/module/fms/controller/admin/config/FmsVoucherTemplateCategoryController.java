@@ -86,7 +86,7 @@ public class FmsVoucherTemplateCategoryController {
     @GetMapping("/simple-list")
     @Operation(summary = "查询凭证模板分类精简列表", description = "主要用于前端的下拉选项")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
-    public CommonResult<List<FmsVoucherTemplateCategoryRespVO>> getTemplateCategorySimpleList(
+    public CommonResult<List<FmsVoucherTemplateCategoryRespVO>> getSimpleTemplateCategoryList(
             @RequestParam("accountSetId") @NotNull Long accountSetId) {
         accountSetService.validateAccountSetReadPermission(accountSetId, getLoginUserId());
         List<FmsVoucherTemplateCategoryDO> categories = voucherTemplateService.getTemplateCategoryList(accountSetId);

@@ -20,6 +20,7 @@ import com.alibaba.druid.wall.WallProvider;
 import com.alibaba.druid.wall.spi.MySqlWallProvider;
 import com.alibaba.druid.wall.spi.PGWallProvider;
 import com.baomidou.dynamic.datasource.tx.TransactionContext;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Maps;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -185,6 +186,7 @@ public class GoViewDataServiceImpl implements GoViewDataService {
      * @param dbType 数据库类型
      * @return 实际执行的 SQL
      */
+    @VisibleForTesting
     static String validateSql(String sql, DbType dbType) {
         if (StrUtil.length(sql) > MAX_SQL_LENGTH) {
             throw exception(GO_VIEW_SQL_INVALID, "长度不能超过 " + MAX_SQL_LENGTH);
@@ -218,7 +220,8 @@ public class GoViewDataServiceImpl implements GoViewDataService {
      * 2. 赋值（:=）：MySQL、MariaDB 的用户变量赋值，回滚后仍保留在连接池的连接上
      * 3. 禁止的函数调用（包括整个 dblink_* 系列）：函数名（包括 schema 限定、加引号）后接左括号；防火墙、AST 访问器会遗漏部分位置，例如说窗口 frame 的起止表达式
      */
-    private static void validateTokens(String sql, DbType dbType, Set<String> denyFunctions) {
+    @VisibleForTesting
+    static void validateTokens(String sql, DbType dbType, Set<String> denyFunctions) {
         Lexer lexer = SQLParserUtils.createLexer(sql, dbType);
         lexer.config(SQLParserFeature.SkipComments, false);
         try {

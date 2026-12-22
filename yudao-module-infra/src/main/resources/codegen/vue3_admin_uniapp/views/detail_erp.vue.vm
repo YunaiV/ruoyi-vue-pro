@@ -99,12 +99,17 @@ async function getDetail() {
 #foreach ($subClassNameVar in $subClassNameVars)
     nextTick(handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Refresh)
 #end
-    detailData.value = await get${simpleClassName}(id)
+    detailData.value = (await get${simpleClassName}(id)) ?? undefined
   } catch (error) {
     handleBack()
     throw error
   } finally {
     toast.close()
+  }
+  // 等加载提示关闭后，再提示记录不存在并返回
+  if (!detailData.value) {
+    toast.warning('记录不存在或已删除')
+    delay(handleBack)
   }
 }
 

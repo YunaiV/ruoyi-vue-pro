@@ -46,10 +46,10 @@ public class HrmRecruitInterviewRespVO {
     @Schema(description = "面试结果", example = "1")
     private Integer result;
 
-    @Schema(description = "评价")
+    @Schema(description = "评价", example = "基础扎实")
     private String evaluate;
 
-    @Schema(description = "取消原因")
+    @Schema(description = "取消原因", example = "候选人临时改期")
     private String cancelReason;
 
     @Schema(description = "创建时间")

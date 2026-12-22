@@ -201,4 +201,30 @@ public class MesQcOqcServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> oqcService.deleteOqc(oqc.getId()), QC_OQC_NOT_PREPARE);
     }
 
+    @Test
+    public void testGetOqc_success() {
+        // mock 数据
+        MesQcOqcDO dbOqc = randomPojo(MesQcOqcDO.class);
+        oqcMapper.insert(dbOqc);
+        // 准备参数
+        Long id = dbOqc.getId();
+
+        // 调用
+        MesQcOqcDO oqc = oqcService.getOqc(id);
+        // 断言
+        assertEquals(id, oqc.getId());
+        assertEquals(dbOqc.getCode(), oqc.getCode());
+    }
+
+    @Test
+    public void testGetOqc_notExists() {
+        // 准备参数
+        Long id = randomLongId();
+
+        // 调用
+        MesQcOqcDO oqc = oqcService.getOqc(id);
+        // 断言
+        assertNull(oqc);
+    }
+
 }

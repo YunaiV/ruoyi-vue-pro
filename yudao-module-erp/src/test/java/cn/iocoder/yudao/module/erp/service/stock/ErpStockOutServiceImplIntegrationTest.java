@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.stock;
 
-import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.out.ErpStockOutSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockOutDO;
@@ -21,22 +22,24 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Collections;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link ErpStockOutServiceImpl} 的数据库单元测试类：审核经库存明细、库存两个 Service 落库，使用真实的 Mapper 与事务，核对中途失败的回滚
+ * {@link ErpStockOutServiceImpl} 的数据库单元测试类：审核经库存明细、库存两个 Service 落库，使用真实的 Mapper 与事务，核对中途失败的回滚，以及保存、审核对客户字段的实际写入
  *
  * 编排、金额计算等分支见 {@link ErpStockOutServiceImplTest}
  *
  * @author 芋道源码
  */
-@Import({ErpStockOutServiceImpl.class, ErpStockRecordServiceImpl.class, ErpStockServiceImpl.class})
-public class ErpStockOutServiceImplIntegrationTest extends BaseDbUnitTest {
+@Import({ErpStockOutServiceImpl.class, ErpStockRecordServiceImpl.class, ErpStockServiceImpl.class, ErpNoRedisDAO.class})
+public class ErpStockOutServiceImplIntegrationTest extends BaseDbAndRedisUnitTest {
 
     @Resource
     private ErpStockOutService stockOutService;
@@ -49,9 +52,6 @@ public class ErpStockOutServiceImplIntegrationTest extends BaseDbUnitTest {
     private ErpStockMapper stockMapper;
     @Resource
     private ErpStockRecordMapper stockRecordMapper;
-
-    @MockBean
-    private ErpNoRedisDAO noRedisDAO;
 
     @MockBean
     private ErpProductService productService;
@@ -86,6 +86,46 @@ public class ErpStockOutServiceImplIntegrationTest extends BaseDbUnitTest {
         // 断言：第一条出库项已经扣掉的库存、已经写入的库存明细一起回滚
         assertEquals(0, new BigDecimal("5").compareTo(stockMapper.selectById(stock.getId()).getCount()));
         assertTrue(stockRecordMapper.selectList().isEmpty());
+    }
+
+    @Test
+    public void testUpdateStockOut_clearCustomer() {
+        // mock 数据：有客户的未审核出库单和一条出库项
+        ErpStockOutDO stockOut = new ErpStockOutDO().setNo("QCKD001").setCustomerId(50L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus());
+        stockOutMapper.insert(stockOut);
+        ErpStockOutItemDO stockOutItem = new ErpStockOutItemDO().setOutId(stockOut.getId()).setWarehouseId(2L)
+                .setProductId(1000L).setCount(new BigDecimal("3"));
+        stockOutItemMapper.insert(stockOutItem);
+        // mock 方法（产品）
+        when(productService.validateProductList(Collections.singleton(1000L))).thenReturn(
+                Collections.singletonList(new ErpProductDO().setId(1000L).setUnitId(7L)));
+
+        // 调用：编辑时清空客户
+        stockOutService.updateStockOut(new ErpStockOutSaveReqVO().setId(stockOut.getId())
+                .setItems(Collections.singletonList(new ErpStockOutSaveReqVO.Item().setId(stockOutItem.getId())
+                        .setWarehouseId(2L).setProductId(1000L).setCount(new BigDecimal("3")))));
+        // 断言：出库单的客户已清空
+        assertNull(stockOutMapper.selectById(stockOut.getId()).getCustomerId());
+    }
+
+    @Test
+    public void testUpdateStockOutStatus_keepCustomer() {
+        // mock 数据：仓库 2 里产品 1000 有 5 个
+        stockMapper.insert(new ErpStockDO().setProductId(1000L).setWarehouseId(2L).setCount(new BigDecimal("5")));
+        // mock 数据：有客户的未审核出库单，出库 3 个
+        ErpStockOutDO stockOut = new ErpStockOutDO().setNo("QCKD001").setCustomerId(50L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus());
+        stockOutMapper.insert(stockOut);
+        stockOutItemMapper.insert(new ErpStockOutItemDO().setOutId(stockOut.getId()).setWarehouseId(2L)
+                .setProductId(1000L).setCount(new BigDecimal("3")));
+
+        // 调用：审核
+        stockOutService.updateStockOutStatus(stockOut.getId(), ErpAuditStatus.APPROVE.getStatus());
+        // 断言：只改状态，客户保留
+        ErpStockOutDO dbStockOut = stockOutMapper.selectById(stockOut.getId());
+        assertEquals(ErpAuditStatus.APPROVE.getStatus(), dbStockOut.getStatus());
+        assertEquals(50L, dbStockOut.getCustomerId());
     }
 
 }

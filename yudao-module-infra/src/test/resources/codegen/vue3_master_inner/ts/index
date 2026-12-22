@@ -75,7 +75,7 @@ export const getStudentPage = async (params: InfraStudentPageReqVO) => {
 
 /** 查询学生 */
 export const getStudent = async (id: number) => {
-  return await request.get<InfraStudentRespVO>({ url: `/infra/student/get?id=` + id })
+  return await request.get<InfraStudentRespVO | null>({ url: `/infra/student/get?id=` + id })
 }
 
 /** 新增学生 */

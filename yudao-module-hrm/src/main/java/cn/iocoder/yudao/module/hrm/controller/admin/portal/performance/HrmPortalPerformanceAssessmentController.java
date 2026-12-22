@@ -293,7 +293,7 @@ public class HrmPortalPerformanceAssessmentController {
         return performanceAssessmentService.getPerformanceAssessment(assessmentId);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private PageResult<HrmPortalPerformanceAssessmentRespVO> buildPortalAssessmentRespVOPage(
             PageResult<HrmPerformanceAssessmentDO> pageResult) {

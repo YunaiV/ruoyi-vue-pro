@@ -38,7 +38,7 @@ public class SmsTemplateDO extends BaseDO {
      */
     private Integer type;
     /**
-     * 启用状态
+     * 状态
      *
      * 枚举 {@link CommonStatusEnum}
      */

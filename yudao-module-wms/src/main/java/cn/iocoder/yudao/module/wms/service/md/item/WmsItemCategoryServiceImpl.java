@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.category.WmsItemC
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.category.WmsItemCategorySaveReqVO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.item.WmsItemCategoryDO;
 import cn.iocoder.yudao.module.wms.dal.mysql.md.item.WmsItemCategoryMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -64,7 +65,8 @@ public class WmsItemCategoryServiceImpl implements WmsItemCategoryService {
      *
      * @param reqVO 商品分类保存信息
      */
-    private void validateCategorySaveData(WmsItemCategorySaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCategorySaveData(WmsItemCategorySaveReqVO reqVO) {
         validateCategoryCodeUnique(reqVO.getId(), reqVO.getCode());
         validateCategoryNameUnique(reqVO.getId(), reqVO.getParentId(), reqVO.getName());
         validateParentCategory(reqVO.getId(), reqVO.getParentId());
@@ -76,7 +78,8 @@ public class WmsItemCategoryServiceImpl implements WmsItemCategoryService {
      * @param id 主键，新增时为空
      * @param code 分类编号
      */
-    private void validateCategoryCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCategoryCodeUnique(Long id, String code) {
         WmsItemCategoryDO category = categoryMapper.selectByCode(code);
         if (category == null) {
             return;
@@ -94,7 +97,8 @@ public class WmsItemCategoryServiceImpl implements WmsItemCategoryService {
      * @param parentId 父分类编号
      * @param name 分类名称
      */
-    private void validateCategoryNameUnique(Long id, Long parentId, String name) {
+    @VisibleForTesting
+    void validateCategoryNameUnique(Long id, Long parentId, String name) {
         WmsItemCategoryDO category = categoryMapper.selectByParentIdAndName(parentId, name);
         if (category == null) {
             return;
@@ -111,7 +115,8 @@ public class WmsItemCategoryServiceImpl implements WmsItemCategoryService {
      * @param id 主键，新增时为空
      * @param parentId 父分类编号，为空或根节点时不校验
      */
-    private void validateParentCategory(Long id, Long parentId) {
+    @VisibleForTesting
+    void validateParentCategory(Long id, Long parentId) {
         if (parentId == null || WmsItemCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
         }

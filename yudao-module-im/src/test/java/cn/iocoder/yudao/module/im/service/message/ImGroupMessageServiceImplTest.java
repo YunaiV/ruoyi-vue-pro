@@ -81,8 +81,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         return reqVO;
     }
 
-    // ========== 发送测试 ==========
-
     @Test
     public void testSendMessage_success() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -186,7 +184,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImGroupMessageDO result = groupMessageService.sendGroupMessage(1L, reqVO);
-
         // 断言
         assertEquals(100L, result.getId());
         verify(groupMessageMapper, never()).insert(any(ImGroupMessageDO.class));
@@ -234,6 +231,7 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：引用定向消息被拒绝，避免原文随广播泄漏给全群
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.sendGroupMessage(1L, reqVO));
+        // 断言
         assertEquals(MESSAGE_QUOTE_INVALID.getCode(), exception.getCode());
         // 断言：未入库
         verify(groupMessageMapper, never()).insert(any(ImGroupMessageDO.class));
@@ -269,8 +267,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(99L, result.getId());
         verify(groupMessageMapper).insert(any(ImGroupMessageDO.class));
     }
-
-    // ========== pull 测试 ==========
 
     @Test
     public void testPullMessages_doesNotOverwriteStatus() {
@@ -381,8 +377,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         verify(conversationReadService, never()).getUserReadMessageIdMap(anyInt(), anyLong());
     }
 
-    // ========== 撤回测试 ==========
-
     @Test
     public void testRecallMessage_success() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -475,8 +469,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(MESSAGE_RECALL_TIMEOUT.getCode(), exception.getCode());
     }
 
-    // ========== 群已读测试 ==========
-
     @Test
     public void testReadMessages_messageInvisible() {
         // mock 方法（消息不在用户接收快照内）
@@ -487,6 +479,7 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.readGroupMessages(1L, 10L, 100L));
+        // 断言
         assertEquals(MESSAGE_NOT_IN_GROUP.getCode(), exception.getCode());
         // 断言：读位置未更新
         verify(conversationReadService, never()).updateConversationReadPosition(anyLong(), anyInt(), anyLong(), anyLong());
@@ -564,8 +557,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(GROUP_MEMBER_NOT_IN_GROUP.getCode(), exception.getCode());
     }
 
-    // ========== 发送边界 ==========
-
     @Test
     public void testSendMessage_receiptPending() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
@@ -610,16 +601,15 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         doThrow(new ServiceException(MESSAGE_SENSITIVE_WORD_BLOCKED))
                 .when(sensitiveWordService).validateText(reqVO.getContent());
 
-        // 调用并断言
+        // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.sendGroupMessage(1L, reqVO));
+        // 断言
         assertEquals(MESSAGE_SENSITIVE_WORD_BLOCKED.getCode(), exception.getCode());
         // 断言：不入库、不推送
         verify(groupMessageMapper, never()).insert(any(ImGroupMessageDO.class));
         verify(imWebSocketService, never()).sendNotificationAsync(anyCollection(), anyInt(), anyInt(), any());
     }
-
-    // ========== 撤回边界 ==========
 
     @Test
     public void testRecallMessage_notExists() {
@@ -641,15 +631,15 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         when(groupMemberService.validateMemberInGroup(10L, 1L))
                 .thenThrow(new ServiceException(GROUP_MEMBER_NOT_IN_GROUP.getCode(), GROUP_MEMBER_NOT_IN_GROUP.getMsg()));
 
+        // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.recallGroupMessage(1L, 50L));
+        // 断言
         assertEquals(GROUP_MEMBER_NOT_IN_GROUP.getCode(), exception.getCode());
         // 断言：不执行更新、不插 tip
         verify(groupMessageMapper, never()).updateById(any(ImGroupMessageDO.class));
         verify(groupMessageMapper, never()).insert(any(ImGroupMessageDO.class));
     }
-
-    // ========== 已读事件 ==========
 
     @Test
     public void testReadGroupMessages_success() {
@@ -683,9 +673,10 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         // 准备：关闭群聊已读
         imProperties.getMessage().setGroupReadEnabled(false);
 
-        // 调用并断言
+        // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.readGroupMessages(1L, 10L, 100L));
+        // 断言
         assertEquals(MESSAGE_GROUP_READ_DISABLED.getCode(), exception.getCode());
         // 断言：已读位置不写、不推送
         verify(conversationReadService, never()).updateConversationReadPosition(anyLong(), anyInt(), anyLong(), anyLong());
@@ -801,12 +792,11 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.readGroupMessages(1L, 10L, 100L));
+        // 断言
         assertEquals(MESSAGE_NOT_IN_GROUP.getCode(), exception.getCode());
         // 断言：读位置未更新
         verify(conversationReadService, never()).updateConversationReadPosition(anyLong(), anyInt(), anyLong(), anyLong());
     }
-
-    // ========== 回执状态迁移 ==========
 
     @Test
     public void testReadGroupMessageEvent_receiptDoneTransition() {
@@ -886,8 +876,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         verify(imWebSocketService).sendNotificationAsync(eq(5L), anyInt(), anyInt(), any());
     }
 
-    // ========== 定向群消息 ==========
-
     @Test
     public void testSendGroupMessage_noReceiverUserIds_broadcastsToAllMembers() {
         // 准备参数：无定向 → 应发给所有 ENABLE 成员（含发送者自己，多端同步）
@@ -946,8 +934,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
                                 && ids.contains(99L) && !ids.contains(4L)),
                 anyInt(), anyInt(), any());
     }
-
-    // ========== DTO 群消息 ==========
 
     @Test
     public void testSendGroupMessage_dto_persistsAndSerializesPojoContent() {
@@ -1036,8 +1022,6 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         verify(imWebSocketService).sendNotificationAsync(eq(targets), anyInt(), anyInt(), any());
     }
 
-    // ========== getGroupMessageList ==========
-
     @Test
     public void testGetGroupMessageList_delegatesToMapper() {
         // mock 方法（用户 1 是群成员）
@@ -1076,9 +1060,10 @@ public class ImGroupMessageServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setLimit(20);
         when(groupMemberService.getGroupMember(10L, 1L)).thenReturn(null);
 
-        // 调用并断言：鉴权失败
+        // 调用，并断言异常：鉴权失败
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> groupMessageService.getGroupMessageList(1L, reqVO));
+        // 断言
         assertEquals(GROUP_MEMBER_NOT_IN_GROUP.getCode(), exception.getCode());
         // 断言：不查询 DB
         verify(groupMessageMapper, never()).selectHistoryListByUser(anyLong(), anyLong(), anyLong(), anyInt());

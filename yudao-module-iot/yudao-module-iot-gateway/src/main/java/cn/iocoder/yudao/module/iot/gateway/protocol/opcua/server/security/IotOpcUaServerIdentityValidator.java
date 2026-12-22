@@ -108,7 +108,7 @@ public class IotOpcUaServerIdentityValidator extends AbstractUsernameIdentityVal
         int maxSessions = serverConfig.getMaxSessions() != null && serverConfig.getMaxSessions() > 0
                 ? serverConfig.getMaxSessions() : 1;
         if (!tryAcquireSession(alias, session, maxSessions)) {
-            log.warn("[authenticateUsernamePassword][凭据别名 {} 的会话数已达上限 {}]", alias, maxSessions);
+            log.warn("[authenticateUsernamePassword][凭据别名({}) 的会话数已达上限({})]", alias, maxSessions);
             return null;
         }
         // 3. 会话身份：userData 记录凭据别名，用于租户隔离
@@ -128,7 +128,7 @@ public class IotOpcUaServerIdentityValidator extends AbstractUsernameIdentityVal
     public IotOpcUaServerConfigRespDTO authenticate(SecurityPolicy policy, String username, String password) {
         // 1. None 安全通道：默认拒绝
         if (policy == SecurityPolicy.None && !Boolean.TRUE.equals(config.getSecurityNoneAllowed())) {
-            log.warn("[authenticate][未开启 security-none-allowed，拒绝在 None 安全通道上登录，用户 {}]", username);
+            log.warn("[authenticate][未开启 security-none-allowed，拒绝在 None 安全通道上登录，用户({})]", username);
             return null;
         }
         // 2. 用户名、口令：空白口令视为未配置
@@ -146,13 +146,13 @@ public class IotOpcUaServerIdentityValidator extends AbstractUsernameIdentityVal
             }
         }
         if (alias == null) {
-            log.warn("[authenticate][用户 {} 的用户名或口令不正确]", username);
+            log.warn("[authenticate][用户({}) 的用户名或口令不正确]", username);
             return null;
         }
         // 3. 配置与租户
         IotOpcUaServerConfigRespDTO serverConfig = configLookup.apply(alias);
         if (serverConfig == null) {
-            log.warn("[authenticate][凭据别名 {} 没有启用的 OPC UA Server 配置]", alias);
+            log.warn("[authenticate][凭据别名({}) 没有启用的 OPC UA Server 配置]", alias);
             return null;
         }
         if (!Objects.equals(alias, serverConfig.getCredentialAlias())
@@ -174,7 +174,7 @@ public class IotOpcUaServerIdentityValidator extends AbstractUsernameIdentityVal
                 ? config.getCredentials().get(alias) : null;
         if (credential == null || CollUtil.isEmpty(credential.getTenantIds())
                 || !credential.getTenantIds().contains(tenantId)) {
-            log.warn("[isTenantAllowed][凭据别名 {} 不允许租户 {} 使用]", alias, tenantId);
+            log.warn("[isTenantAllowed][凭据别名({}) 不允许租户({}) 使用]", alias, tenantId);
             return false;
         }
         return true;

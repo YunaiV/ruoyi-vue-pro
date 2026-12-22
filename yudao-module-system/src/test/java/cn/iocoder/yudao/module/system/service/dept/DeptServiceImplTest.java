@@ -452,8 +452,8 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         List<Long> ids = singletonList(deptDO.getId());
 
-        // 调用，无需断言
-        deptService.validateDeptList(ids);
+        // 调用，并断言
+        assertDoesNotThrow(() -> deptService.validateDeptList(ids));
     }
 
     @Test

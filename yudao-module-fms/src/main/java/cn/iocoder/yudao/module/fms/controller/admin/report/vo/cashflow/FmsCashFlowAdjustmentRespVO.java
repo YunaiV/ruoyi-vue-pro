@@ -18,10 +18,10 @@ public class FmsCashFlowAdjustmentRespVO {
     @Schema(description = "行次", example = "1")
     private Integer rowNo;
 
-    @Schema(description = "公式")
+    @Schema(description = "公式", example = "[{\"operator\":\"+\",\"rules\":5,\"subjectNumber\":\"5601\"}]")
     private String formula;
 
-    @Schema(description = "说明")
+    @Schema(description = "说明", example = "一般纳税人")
     private String remark;
 
     @Schema(description = "是否可编辑", example = "true")

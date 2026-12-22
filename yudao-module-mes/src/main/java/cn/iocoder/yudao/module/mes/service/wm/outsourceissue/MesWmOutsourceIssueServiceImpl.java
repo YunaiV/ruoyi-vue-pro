@@ -23,7 +23,8 @@ import cn.iocoder.yudao.module.mes.service.md.autocode.MesMdAutoCodeRecordServic
 import cn.iocoder.yudao.module.mes.service.md.vendor.MesMdVendorService;
 import cn.iocoder.yudao.module.mes.service.pro.workorder.MesProWorkOrderService;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -184,7 +185,7 @@ public class MesWmOutsourceIssueServiceImpl implements MesWmOutsourceIssueServic
      */
     private void createTransactionList(MesWmOutsourceIssueDO issue) {
         List<MesWmOutsourceIssueDetailDO> details = outsourceIssueDetailService.getOutsourceIssueDetailListByIssueId(issue.getId());
-        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
+        wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqBO()
                 .setType(MesWmTransactionTypeEnum.OUT.getType()).setItemId(detail.getItemId())
                 .setQuantity(detail.getQuantity().negate()) // 出库数量为负数
                 .setBatchId(detail.getBatchId())
@@ -237,7 +238,8 @@ public class MesWmOutsourceIssueServiceImpl implements MesWmOutsourceIssueServic
     /**
      * 校验外协发料单存在
      */
-    private MesWmOutsourceIssueDO validateOutsourceIssueExists(Long id) {
+    @VisibleForTesting
+    MesWmOutsourceIssueDO validateOutsourceIssueExists(Long id) {
         MesWmOutsourceIssueDO issue = outsourceIssueMapper.selectById(id);
         if (issue == null) {
             throw exception(WM_OUTSOURCE_ISSUE_NOT_EXISTS);
@@ -248,7 +250,8 @@ public class MesWmOutsourceIssueServiceImpl implements MesWmOutsourceIssueServic
     /**
      * 校验外协发料单存在且为草稿状态
      */
-    private MesWmOutsourceIssueDO validateOutsourceIssueExistsAndDraft(Long id) {
+    @VisibleForTesting
+    MesWmOutsourceIssueDO validateOutsourceIssueExistsAndDraft(Long id) {
         MesWmOutsourceIssueDO issue = validateOutsourceIssueExists(id);
         if (ObjUtil.notEqual(MesWmOutsourceIssueStatusEnum.PREPARE.getStatus(), issue.getStatus())) {
             throw exception(WM_OUTSOURCE_ISSUE_STATUS_NOT_PREPARE);
@@ -259,7 +262,8 @@ public class MesWmOutsourceIssueServiceImpl implements MesWmOutsourceIssueServic
     /**
      * 校验外协发料单的保存数据：编码唯一；填了供应商时，供应商存在且启用；工单已确认且为外协类型
      */
-    private void validateOutsourceIssueSaveData(MesWmOutsourceIssueSaveReqVO saveReqVO) {
+    @VisibleForTesting
+    void validateOutsourceIssueSaveData(MesWmOutsourceIssueSaveReqVO saveReqVO) {
         // 校验编码唯一
         validateCodeUnique(saveReqVO.getId(), saveReqVO.getCode());
         // 校验供应商存在
@@ -276,7 +280,8 @@ public class MesWmOutsourceIssueServiceImpl implements MesWmOutsourceIssueServic
     /**
      * 校验编码唯一性
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmOutsourceIssueDO issue = outsourceIssueMapper.selectByCode(code);
         if (issue == null) {
             return;

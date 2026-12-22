@@ -11,6 +11,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
 /**
  * IM 群聊消息 Service 接口
  *
@@ -130,7 +132,9 @@ public interface ImGroupMessageService {
      * @param ids 消息编号集合
      * @return 消息 Map（key = 消息编号）
      */
-    Map<Long, ImGroupMessageDO> getGroupMessageMap(Collection<Long> ids);
+    default Map<Long, ImGroupMessageDO> getGroupMessageMap(Collection<Long> ids) {
+        return convertMap(getGroupMessageList(ids), ImGroupMessageDO::getId);
+    }
 
 }
 

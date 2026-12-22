@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.system.controller.admin.dept.vo.post.PostPageReqV
 import cn.iocoder.yudao.module.system.controller.admin.dept.vo.post.PostSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.dept.PostDO;
 import cn.iocoder.yudao.module.system.dal.mysql.dept.PostMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -75,7 +76,8 @@ public class PostServiceImpl implements PostService {
      * @param name 岗位名称
      * @param code 岗位编码
      */
-    private void validatePostForCreateOrUpdate(Long id, String name, String code) {
+    @VisibleForTesting
+    void validatePostForCreateOrUpdate(Long id, String name, String code) {
         // 校验自己存在
         validatePostExists(id);
         // 校验岗位名的唯一性
@@ -90,7 +92,8 @@ public class PostServiceImpl implements PostService {
      * @param id 岗位编号，新增时为空
      * @param name 岗位名称
      */
-    private void validatePostNameUnique(Long id, String name) {
+    @VisibleForTesting
+    void validatePostNameUnique(Long id, String name) {
         PostDO post = postMapper.selectByName(name);
         if (post == null) {
             return;
@@ -107,7 +110,8 @@ public class PostServiceImpl implements PostService {
      * @param id 岗位编号，新增时为空
      * @param code 岗位编码
      */
-    private void validatePostCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validatePostCodeUnique(Long id, String code) {
         PostDO post = postMapper.selectByCode(code);
         if (post == null) {
             return;
@@ -123,7 +127,8 @@ public class PostServiceImpl implements PostService {
      *
      * @param id 岗位编号
      */
-    private void validatePostExists(Long id) {
+    @VisibleForTesting
+    void validatePostExists(Long id) {
         if (id == null) {
             return;
         }

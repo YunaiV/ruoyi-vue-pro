@@ -32,6 +32,7 @@ public class HrmEmployeeCertificateServiceImpl implements HrmEmployeeCertificate
 
     @Resource
     private HrmEmployeeCertificateMapper certificateMapper;
+
     @Resource
     private HrmEmployeeService employeeService;
 

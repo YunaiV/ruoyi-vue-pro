@@ -37,6 +37,7 @@ import cn.iocoder.yudao.module.im.service.message.ImGroupMessageService;
 import cn.iocoder.yudao.module.im.service.message.dto.ImGroupMessageSendDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Lazy;
@@ -46,7 +47,13 @@ import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -392,7 +399,8 @@ public class ImGroupServiceImpl implements ImGroupService {
     /**
      * 校验管理员变更目标都是当前群的有效成员（status=ENABLE）且非群主
      */
-    private void validateAdminTargets(Set<Long> targetUserIds, Map<Long, ImGroupMemberDO> targetMap) {
+    @VisibleForTesting
+    void validateAdminTargets(Set<Long> targetUserIds, Map<Long, ImGroupMemberDO> targetMap) {
         for (Long targetUserId : targetUserIds) {
             ImGroupMemberDO target = targetMap.get(targetUserId);
             if (target == null || CommonStatusEnum.isDisable(target.getStatus())) {
@@ -497,7 +505,8 @@ public class ImGroupServiceImpl implements ImGroupService {
     /**
      * 校验登录用户是群主或管理员，同时锁定群信息
      */
-    private ImGroupDO validateOwnerOrAdminAndGetGroupForUpdate(Long groupId, Long userId) {
+    @VisibleForTesting
+    ImGroupDO validateOwnerOrAdminAndGetGroupForUpdate(Long groupId, Long userId) {
         ImGroupDO group = validateGroupExistsForUpdate(groupId);
         ImGroupMemberDO member = groupMemberService.validateMemberInGroup(groupId, userId);
         if (!ImGroupMemberRoleEnum.isOwnerOrAdmin(member.getRole())) {
@@ -538,7 +547,8 @@ public class ImGroupServiceImpl implements ImGroupService {
     /**
      * 锁定群记录，并校验群存在、未封禁、未解散，且操作人是群主
      */
-    private ImGroupDO validateGroupOwnerForUpdate(Long groupId, Long userId) {
+    @VisibleForTesting
+    ImGroupDO validateGroupOwnerForUpdate(Long groupId, Long userId) {
         ImGroupDO group = validateGroupExistsForUpdate(groupId);
         if (ObjUtil.notEqual(group.getOwnerUserId(), userId)) {
             throw exception(GROUP_NOT_OWNER);
@@ -549,7 +559,8 @@ public class ImGroupServiceImpl implements ImGroupService {
     /**
      * 加行锁读取群记录（不走缓存），并校验群存在、未封禁、未解散
      */
-    private ImGroupDO validateGroupExistsForUpdate(Long groupId) {
+    @VisibleForTesting
+    ImGroupDO validateGroupExistsForUpdate(Long groupId) {
         ImGroupDO group = groupMapper.selectByIdForUpdate(groupId);
         if (group == null) {
             throw exception(GROUP_NOT_EXISTS);
@@ -566,7 +577,8 @@ public class ImGroupServiceImpl implements ImGroupService {
     /**
      * 校验群存在且未解散；不看封禁状态，供封禁后仍允许的解散操作使用
      */
-    private ImGroupDO validateGroupNotDissolved(Long id) {
+    @VisibleForTesting
+    ImGroupDO validateGroupNotDissolved(Long id) {
         ImGroupDO group = getSelf().getGroup(id);
         if (group == null) {
             throw exception(GROUP_NOT_EXISTS);
@@ -580,7 +592,8 @@ public class ImGroupServiceImpl implements ImGroupService {
     /**
      * 校验当前用户是群主或管理员，否则抛 GROUP_NOT_OWNER_OR_ADMIN
      */
-    private ImGroupMemberDO validateGroupOwnerOrAdmin(Long groupId, Long userId) {
+    @VisibleForTesting
+    ImGroupMemberDO validateGroupOwnerOrAdmin(Long groupId, Long userId) {
         validateGroupExists(groupId);
         ImGroupMemberDO member = groupMemberService.validateMemberInGroup(groupId, userId);
         if (!ImGroupMemberRoleEnum.isOwnerOrAdmin(member.getRole())) {
@@ -742,7 +755,8 @@ public class ImGroupServiceImpl implements ImGroupService {
     /**
      * 三档分层禁言权限校验
      */
-    private void validateMutePermission(ImGroupMemberDO operator, ImGroupMemberDO target) {
+    @VisibleForTesting
+    void validateMutePermission(ImGroupMemberDO operator, ImGroupMemberDO target) {
         // 普通成员不能禁言任何人
         if (!ImGroupMemberRoleEnum.isOwnerOrAdmin(operator.getRole())) {
             throw exception(GROUP_NOT_OWNER_OR_ADMIN);

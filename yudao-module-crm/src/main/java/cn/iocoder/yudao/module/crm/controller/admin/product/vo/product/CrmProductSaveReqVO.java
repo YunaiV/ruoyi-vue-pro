@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.crm.controller.admin.product.vo.product;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.crm.enums.product.CrmProductStatusEnum;
 import cn.iocoder.yudao.module.crm.framework.operatelog.core.CrmProductStatusParseFunction;
 import cn.iocoder.yudao.module.crm.framework.operatelog.core.CrmProductUnitParseFunction;
 import com.mzt.logapi.starter.annotation.DiffLogField;
@@ -38,6 +40,7 @@ public class CrmProductSaveReqVO {
     @Schema(description = "状态，参见 CrmProductStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     @DiffLogField(name = "状态", function = CrmProductStatusParseFunction.NAME)
+    @InEnum(CrmProductStatusEnum.class)
     private Integer status;
 
     @Schema(description = "产品分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")

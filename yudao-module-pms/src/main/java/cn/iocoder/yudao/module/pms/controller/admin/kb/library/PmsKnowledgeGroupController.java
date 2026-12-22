@@ -91,8 +91,8 @@ public class PmsKnowledgeGroupController {
     @Parameter(name = "id", description = "知识库分组编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PmsKnowledgeGroupRespVO> getGroup(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(knowledgeGroupService.getGroup(id, getLoginUserId()),
-                PmsKnowledgeGroupRespVO.class));
+        PmsKnowledgeGroupDO group = knowledgeGroupService.getGroup(id, getLoginUserId());
+        return success(BeanUtils.toBean(group, PmsKnowledgeGroupRespVO.class));
     }
 
     @PutMapping("/move")

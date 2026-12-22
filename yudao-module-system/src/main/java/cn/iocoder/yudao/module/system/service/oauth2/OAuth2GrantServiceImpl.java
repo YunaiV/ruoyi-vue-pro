@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2AccessTokenDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2CodeDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
-import cn.iocoder.yudao.module.system.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.system.service.auth.AdminAuthService;
 import org.springframework.stereotype.Service;
 
@@ -15,6 +14,9 @@ import javax.annotation.Resource;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.OAUTH2_GRANT_CLIENT_ID_MISMATCH;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.OAUTH2_GRANT_REDIRECT_URI_MISMATCH;
+import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.OAUTH2_GRANT_STATE_MISMATCH;
 
 /**
  * OAuth2 授予 Service 实现类
@@ -52,16 +54,16 @@ public class OAuth2GrantServiceImpl implements OAuth2GrantService {
         Assert.notNull(codeDO, "授权码不能为空"); // 防御性编程
         // 校验 clientId 是否匹配
         if (!StrUtil.equals(clientId, codeDO.getClientId())) {
-            throw exception(ErrorCodeConstants.OAUTH2_GRANT_CLIENT_ID_MISMATCH);
+            throw exception(OAUTH2_GRANT_CLIENT_ID_MISMATCH);
         }
         // 校验 redirectUri 是否匹配
         if (!StrUtil.equals(redirectUri, codeDO.getRedirectUri())) {
-            throw exception(ErrorCodeConstants.OAUTH2_GRANT_REDIRECT_URI_MISMATCH);
+            throw exception(OAUTH2_GRANT_REDIRECT_URI_MISMATCH);
         }
         // 校验 state 是否匹配
         state = StrUtil.nullToDefault(state, ""); // 数据库 state 为 null 时，会设置为 "" 空串
         if (!StrUtil.equals(state, codeDO.getState())) {
-            throw exception(ErrorCodeConstants.OAUTH2_GRANT_STATE_MISMATCH);
+            throw exception(OAUTH2_GRANT_STATE_MISMATCH);
         }
 
         // 创建访问令牌

@@ -20,6 +20,7 @@ public class PmsProjectFavoriteServiceImpl implements PmsProjectFavoriteService 
 
     @Resource
     private PmsProjectFavoriteMapper favoriteMapper;
+
     @Resource
     private PmsProjectMemberService projectMemberService;
 

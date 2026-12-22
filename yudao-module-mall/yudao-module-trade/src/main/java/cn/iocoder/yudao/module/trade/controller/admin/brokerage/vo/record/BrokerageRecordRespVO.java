@@ -24,7 +24,7 @@ public class BrokerageRecordRespVO {
     @Schema(description = "业务类型，参见 BrokerageRecordBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer bizType;
 
-    @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "获得推广佣金")
     private String title;
 
     @Schema(description = "金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "28731")
@@ -39,17 +39,17 @@ public class BrokerageRecordRespVO {
     @Schema(description = "状态，参见 BrokerageRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "冻结时间（天）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "冻结时间（天）", requiredMode = Schema.RequiredMode.REQUIRED, example = "7")
     private Integer frozenDays;
 
     @Schema(description = "解冻时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime unfreezeTime;
 
-    @Schema(description = "来源用户等级")
+    @Schema(description = "来源用户等级", example = "1")
     private Integer sourceUserLevel;
 
-    @Schema(description = "来源用户编号")
+    @Schema(description = "来源用户编号", example = "1024")
     private Long sourceUserId;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

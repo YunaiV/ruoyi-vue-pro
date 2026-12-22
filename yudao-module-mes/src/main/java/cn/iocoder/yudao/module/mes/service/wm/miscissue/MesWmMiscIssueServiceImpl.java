@@ -14,7 +14,8 @@ import cn.iocoder.yudao.module.mes.enums.MesBizTypeConstants;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmMiscIssueStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmTransactionTypeEnum;
 import cn.iocoder.yudao.module.mes.service.wm.transaction.MesWmTransactionService;
-import cn.iocoder.yudao.module.mes.service.wm.transaction.dto.MesWmTransactionSaveReqDTO;
+import cn.iocoder.yudao.module.mes.service.wm.transaction.bo.MesWmTransactionSaveReqBO;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -132,7 +133,7 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
      */
     private void createTransactionList(MesWmMiscIssueDO issue) {
         List<MesWmMiscIssueLineDO> lines = miscIssueLineService.getMiscIssueLineListByIssueId(issue.getId());
-        wmTransactionService.createTransactionList(convertList(lines, line -> new MesWmTransactionSaveReqDTO()
+        wmTransactionService.createTransactionList(convertList(lines, line -> new MesWmTransactionSaveReqBO()
                 .setType(MesWmTransactionTypeEnum.OUT.getType()).setItemId(line.getItemId())
                 .setQuantity(line.getQuantity().negate()) // 出库数量为负数
                 .setBatchId(line.getBatchId()).setBatchCode(line.getBatchCode())
@@ -168,7 +169,8 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
     /**
      * 校验杂项出库单存在
      */
-    private MesWmMiscIssueDO validateMiscIssueExists(Long id) {
+    @VisibleForTesting
+    MesWmMiscIssueDO validateMiscIssueExists(Long id) {
         MesWmMiscIssueDO issue = miscIssueMapper.selectById(id);
         if (issue == null) {
             throw exception(WM_MISC_ISSUE_NOT_EXISTS);
@@ -179,7 +181,8 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
     /**
      * 校验杂项出库单存在且为草稿状态
      */
-    private MesWmMiscIssueDO validateMiscIssueExistsAndDraft(Long id) {
+    @VisibleForTesting
+    MesWmMiscIssueDO validateMiscIssueExistsAndDraft(Long id) {
         MesWmMiscIssueDO issue = validateMiscIssueExists(id);
         if (ObjUtil.notEqual(MesWmMiscIssueStatusEnum.PREPARE.getStatus(), issue.getStatus())) {
             throw exception(WM_MISC_ISSUE_STATUS_INVALID);
@@ -190,7 +193,8 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
     /**
      * 校验杂项出库单编码唯一
      */
-    private void validateCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateCodeUnique(Long id, String code) {
         MesWmMiscIssueDO issue = miscIssueMapper.selectByCode(code);
         if (issue == null) {
             return;

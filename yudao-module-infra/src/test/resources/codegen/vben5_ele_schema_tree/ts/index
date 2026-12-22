@@ -29,7 +29,9 @@ export function getCategoryList(params?: InfraCategoryListReqVO) {
 
 /** 查询分类 */
 export function getCategory(id: number) {
-  return requestClient.get<InfraCategoryRespVO>(`/infra/category/get?id=${id}`);
+  return requestClient.get<null | InfraCategoryRespVO>(
+    `/infra/category/get?id=${id}`,
+  );
 }
 
 /** 新增分类 */

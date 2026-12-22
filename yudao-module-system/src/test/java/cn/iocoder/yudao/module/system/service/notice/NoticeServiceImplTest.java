@@ -123,8 +123,8 @@ class NoticeServiceImplTest extends BaseDbUnitTest {
         NoticeDO dbNotice = randomPojo(NoticeDO.class);
         noticeMapper.insert(dbNotice);
 
-        // 调用，无需断言
-        noticeService.validateNoticeExists(dbNotice.getId());
+        // 调用，并断言
+        assertDoesNotThrow(() -> noticeService.validateNoticeExists(dbNotice.getId()));
     }
 
     @Test

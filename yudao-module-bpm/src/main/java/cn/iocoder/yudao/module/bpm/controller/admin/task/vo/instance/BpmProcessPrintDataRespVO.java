@@ -15,7 +15,7 @@ public class BpmProcessPrintDataRespVO {
     @Schema(description = "是否开启自定义打印模板", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean printTemplateEnable;
 
-    @Schema(description = "自定义打印模板 HTML")
+    @Schema(description = "自定义打印模板 HTML", example = "<p>请假申请单</p>")
     private String printTemplateHtml;
 
     @Schema(description = "审批任务列表")
@@ -34,7 +34,7 @@ public class BpmProcessPrintDataRespVO {
         @Schema(description = "签名 URL", example = "https://www.iocoder.cn/sign.png")
         private String signPicUrl;
 
-        @Schema(description = "任务描述", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "任务描述", requiredMode = Schema.RequiredMode.REQUIRED, example = "张三 / 芋道 / 2026-01-01 10:00:00 / 审批通过 / 同意")
         private String description; // 该字段由后端拼接
 
     }

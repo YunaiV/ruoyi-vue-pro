@@ -21,11 +21,11 @@ public class ImGroupUpdateReqVO {
     @Size(max = 64, message = "群名称长度不能超过 64")
     private String name;
 
-    @Schema(description = "群头像")
+    @Schema(description = "群头像", example = "https://www.iocoder.cn/1.png")
     @Size(max = 512, message = "群头像长度不能超过 512")
     private String avatar;
 
-    @Schema(description = "群公告")
+    @Schema(description = "群公告", example = "欢迎加入")
     @Size(max = 2048, message = "群公告长度不能超过 2048")
     private String notice;
 

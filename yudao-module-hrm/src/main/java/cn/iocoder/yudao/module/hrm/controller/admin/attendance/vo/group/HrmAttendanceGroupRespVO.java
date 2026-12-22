@@ -19,16 +19,16 @@ public class HrmAttendanceGroupRespVO {
     @Schema(description = "名称", example = "总部考勤组")
     private String name;
 
-    @Schema(description = "是否启用 WiFi 打卡")
+    @Schema(description = "是否启用 WiFi 打卡", example = "true")
     private Boolean openWifiCard;
 
-    @Schema(description = "是否启用定位打卡")
+    @Schema(description = "是否启用定位打卡", example = "true")
     private Boolean openPointCard;
 
-    @Schema(description = "是否法定节假日休息")
+    @Schema(description = "是否法定节假日休息", example = "true")
     private Boolean rest;
 
-    @Schema(description = "是否默认配置")
+    @Schema(description = "是否默认配置", example = "true")
     private Boolean defaultStatus;
 
     @Schema(description = "特殊日期设置数组")
@@ -111,7 +111,7 @@ public class HrmAttendanceGroupRespVO {
         @JsonFormat(pattern = "HH:mm")
         private LocalTime restEndTime;
 
-        @Schema(description = "休息时间是否不计入工作时长")
+        @Schema(description = "休息时间是否不计入工作时长", example = "true")
         private Boolean excludeRestTime;
     }
 

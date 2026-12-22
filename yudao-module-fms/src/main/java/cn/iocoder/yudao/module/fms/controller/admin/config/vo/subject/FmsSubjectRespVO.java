@@ -64,14 +64,14 @@ public class FmsSubjectRespVO {
     @Schema(description = "外币核算币别编号数组")
     private List<Long> currencyIds;
 
-    @Schema(description = "是否启用数量核算", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否启用数量核算", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean quantityAccounting;
 
     @Schema(description = "数量单位", example = "件")
     @ExcelProperty(value = "数量", index = 5)
     private String quantityUnit;
 
-    @Schema(description = "是否现金及现金等价物", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "是否现金及现金等价物", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @ExcelProperty(value = "是否现金项", index = 6, converter = DictConvert.class)
     @DictFormat(BOOLEAN_STRING)
     private Boolean cash;

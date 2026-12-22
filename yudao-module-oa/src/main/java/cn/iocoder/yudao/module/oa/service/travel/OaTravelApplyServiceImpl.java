@@ -9,7 +9,9 @@ import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
-import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.*;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.OaTravelApplyPageReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.OaTravelApplySaveReqVO;
+import cn.iocoder.yudao.module.oa.controller.admin.travel.vo.apply.OaTravelApplySubmitReqVO;
 import cn.iocoder.yudao.module.oa.dal.dataobject.travel.OaTravelApplyDO;
 import cn.iocoder.yudao.module.oa.dal.mysql.travel.OaTravelApplyMapper;
 import cn.iocoder.yudao.module.oa.dal.redis.no.OaNoRedisDAO;
@@ -17,6 +19,7 @@ import cn.iocoder.yudao.module.oa.enums.attendance.OaAttendanceTypeEnum;
 import cn.iocoder.yudao.module.oa.service.attendance.OaAttendanceService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +27,11 @@ import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.oa.enums.BpmModelConstants.*;
@@ -40,14 +47,14 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaTravelApplyServiceImpl implements OaTravelApplyService {
 
     @Resource
-    @Lazy
-    private OaAttendanceService attendanceService;
-
-    @Resource
     private OaTravelApplyMapper travelApplyMapper;
 
     @Resource
     private OaNoRedisDAO noRedisDAO;
+
+    @Resource
+    @Lazy // 延迟，避免循环依赖报错
+    private OaAttendanceService attendanceService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -222,7 +229,8 @@ public class OaTravelApplyServiceImpl implements OaTravelApplyService {
      * @param id 单据编号
      * @return 单据
      */
-    private OaTravelApplyDO validateTravelApplyExists(Long id) {
+    @VisibleForTesting
+    OaTravelApplyDO validateTravelApplyExists(Long id) {
         OaTravelApplyDO record = travelApplyMapper.selectById(id);
         if (record == null) {
             throw exception(TRAVEL_NOT_EXISTS);
@@ -236,7 +244,8 @@ public class OaTravelApplyServiceImpl implements OaTravelApplyService {
      * @param record 单据
      * @param userId 用户编号
      */
-    private void validateTravelApplyOwner(OaTravelApplyDO record, Long userId) {
+    @VisibleForTesting
+    void validateTravelApplyOwner(OaTravelApplyDO record, Long userId) {
         if (ObjUtil.notEqual(record.getCreator(), userId.toString())) {
             throw exception(TRAVEL_ACCESS_DENIED);
         }
@@ -247,7 +256,8 @@ public class OaTravelApplyServiceImpl implements OaTravelApplyService {
      *
      * @param record 单据
      */
-    private void validateTravelApplyEditable(OaTravelApplyDO record) {
+    @VisibleForTesting
+    void validateTravelApplyEditable(OaTravelApplyDO record) {
         if (ObjectUtils.notEqualsAny(record.getStatus(), BpmProcessInstanceStatusEnum.NOT_START.getStatus(),
                 BpmProcessInstanceStatusEnum.REJECT.getStatus(), BpmProcessInstanceStatusEnum.CANCEL.getStatus())) {
             throw exception(TRAVEL_STATUS_INVALID);

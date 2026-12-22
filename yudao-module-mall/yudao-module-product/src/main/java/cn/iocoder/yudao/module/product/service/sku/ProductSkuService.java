@@ -49,18 +49,18 @@ public interface ProductSkuService {
     /**
      * 校验 SKU 列表的属性组合是否合法；单规格时会给 SKU 填充默认属性
      *
-     * @param list     SKU 列表
+     * @param skus     SKU 列表
      * @param specType 规格类型：false 单规格，true 多规格
      */
-    void validateSkuList(List<ProductSkuSaveReqVO> list, Boolean specType);
+    void validateSkuList(List<ProductSkuSaveReqVO> skus, Boolean specType);
 
     /**
      * 批量新增商品 SKU
      *
      * @param spuId 商品 SPU 编号
-     * @param list  SKU 对象集合
+     * @param createSkus SKU 对象集合
      */
-    void createSkuList(Long spuId, List<ProductSkuSaveReqVO> list);
+    void createSkuList(Long spuId, List<ProductSkuSaveReqVO> createSkus);
 
     /**
      * 根据 SPU 编号，批量更新它的 SKU 信息

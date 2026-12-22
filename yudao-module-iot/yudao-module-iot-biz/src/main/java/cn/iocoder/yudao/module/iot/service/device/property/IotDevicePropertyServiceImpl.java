@@ -30,7 +30,10 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -47,6 +50,13 @@ import static cn.iocoder.yudao.module.iot.enums.ErrorCodeConstants.DEVICE_PROPER
 public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
 
     @Resource
+    private DevicePropertyRedisDAO deviceDataRedisDAO;
+    @Resource
+    private DeviceReportTimeRedisDAO deviceReportTimeRedisDAO;
+    @Resource
+    private DeviceServerIdRedisDAO deviceServerIdRedisDAO;
+
+    @Resource
     private IotThingModelService thingModelService;
     @Resource
     @Lazy  // 延迟加载，解决循环依赖
@@ -54,13 +64,6 @@ public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
     @Resource
     @Lazy  // 延迟加载，解决循环依赖
     private IotDeviceService deviceService;
-
-    @Resource
-    private DevicePropertyRedisDAO deviceDataRedisDAO;
-    @Resource
-    private DeviceReportTimeRedisDAO deviceReportTimeRedisDAO;
-    @Resource
-    private DeviceServerIdRedisDAO deviceServerIdRedisDAO;
 
     @Resource
     private IotDevicePropertyDAO devicePropertyDAO;

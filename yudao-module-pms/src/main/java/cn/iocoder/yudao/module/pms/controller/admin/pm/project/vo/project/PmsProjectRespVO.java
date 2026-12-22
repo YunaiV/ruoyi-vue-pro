@@ -82,13 +82,13 @@ public class PmsProjectRespVO {
     @Schema(description = "当前用户是否为项目成员", example = "true")
     private Boolean memberStatus;
 
-    @Schema(description = "当前用户是否可以主动退出项目", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否可以主动退出项目", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean exitStatus;
 
-    @Schema(description = "当前用户是否可以编辑项目业务数据", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否可以编辑项目业务数据", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean writeStatus;
 
-    @Schema(description = "当前用户是否已收藏", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "当前用户是否已收藏", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean favoriteStatus;
 
 }

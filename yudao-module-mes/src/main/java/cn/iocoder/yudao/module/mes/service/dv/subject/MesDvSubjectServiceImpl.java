@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.dv.subject.vo.MesDvSubjectSa
 import cn.iocoder.yudao.module.mes.dal.dataobject.dv.subject.MesDvSubjectDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.dv.subject.MesDvSubjectMapper;
 import cn.iocoder.yudao.module.mes.service.dv.checkplan.MesDvCheckPlanSubjectService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -95,7 +96,8 @@ public class MesDvSubjectServiceImpl implements MesDvSubjectService {
     /**
      * 校验点检保养项目编码唯一；编码为空时不校验
      */
-    private void validateSubjectCodeUnique(Long id, String code) {
+    @VisibleForTesting
+    void validateSubjectCodeUnique(Long id, String code) {
         if (code == null) {
             return;
         }

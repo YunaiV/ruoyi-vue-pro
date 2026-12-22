@@ -103,7 +103,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(CommonStatusEnum.DISABLE.getStatus()));
         tenantMapper.insert(tenant);
 
-        // 调用，并断言业务异常
+        // 调用，并断言异常：业务异常
         assertServiceException(() -> tenantService.validateTenant(1L), TENANT_DISABLE, tenant.getName());
     }
 
@@ -114,7 +114,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
                 .setExpireTime(buildTime(2020, 2, 2)));
         tenantMapper.insert(tenant);
 
-        // 调用，并断言业务异常
+        // 调用，并断言异常：业务异常
         assertServiceException(() -> tenantService.validateTenant(1L), TENANT_EXPIRE, tenant.getName());
     }
 
@@ -125,8 +125,8 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
                 .setExpireTime(LocalDateTime.now().plusDays(1)));
         tenantMapper.insert(tenant);
 
-        // 调用，无需断言
-        tenantService.validateTenant(1L);
+        // 调用，并断言
+        assertDoesNotThrow(() -> tenantService.validateTenant(1L));
     }
 
     @Test
@@ -202,7 +202,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         tenantService.updateTenant(reqVO);
-        // 校验是否更新正确
+        // 断言：校验是否更新正确
         TenantDO tenant = tenantMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, tenant);
         // verify 设置角色权限
@@ -215,7 +215,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         TenantSaveReqVO reqVO = randomPojo(TenantSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> tenantService.updateTenant(reqVO), TENANT_NOT_EXISTS);
     }
 
@@ -229,7 +229,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
             o.setId(dbTenant.getId()); // 设置更新的 ID
         });
 
-        // 调用，校验业务异常
+        // 调用，并断言异常：校验业务异常
         assertServiceException(() -> tenantService.updateTenant(reqVO), TENANT_CAN_NOT_UPDATE_SYSTEM);
     }
 
@@ -244,7 +244,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         tenantService.deleteTenant(id);
-        // 校验数据不存在了
+        // 断言：校验数据不存在了
         assertNull(tenantMapper.selectById(id));
     }
 
@@ -253,7 +253,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> tenantService.deleteTenant(id), TENANT_NOT_EXISTS);
     }
 
@@ -265,7 +265,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = dbTenant.getId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> tenantService.deleteTenant(id), TENANT_CAN_NOT_UPDATE_SYSTEM);
     }
 
@@ -279,7 +279,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         TenantDO result = tenantService.getTenant(id);
-        // 校验存在
+        // 断言：校验存在
         assertPojoEquals(result, dbTenant);
     }
 
@@ -328,7 +328,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         TenantDO result = tenantService.getTenantByName("芋道");
-        // 校验存在
+        // 断言：校验存在
         assertPojoEquals(result, dbTenant);
     }
 
@@ -340,7 +340,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         TenantDO result = tenantService.getTenantByWebsite("https://www.iocoder.cn");
-        // 校验存在
+        // 断言：校验存在
         assertPojoEquals(result, dbTenant);
     }
 
@@ -354,6 +354,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<TenantDO> result = tenantService.getTenantListByPackageId(1L);
+        // 断言
         assertEquals(1, result.size());
         assertPojoEquals(dbTenant1, result.get(0));
     }
@@ -368,6 +369,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long count = tenantService.getTenantCountByPackageId(1L);
+        // 断言
         assertEquals(1, count);
     }
 

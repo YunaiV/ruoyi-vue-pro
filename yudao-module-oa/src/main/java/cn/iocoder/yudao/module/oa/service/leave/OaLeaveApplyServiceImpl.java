@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.oa.dal.mysql.leave.OaLeaveApplyMapper;
 import cn.iocoder.yudao.module.oa.enums.BpmModelConstants;
 import cn.iocoder.yudao.module.oa.enums.attendance.OaAttendanceTypeEnum;
 import cn.iocoder.yudao.module.oa.enums.leave.OaLeaveTypeEnum;
+import com.google.common.annotations.VisibleForTesting;
 import cn.iocoder.yudao.module.oa.service.attendance.OaAttendanceService;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -42,11 +43,11 @@ import static cn.iocoder.yudao.module.oa.enums.ErrorCodeConstants.*;
 public class OaLeaveApplyServiceImpl implements OaLeaveApplyService {
 
     @Resource
-    @Lazy // 延迟，避免循环依赖报错
-    private OaAttendanceService attendanceService;
+    private OaLeaveApplyMapper leaveApplyMapper;
 
     @Resource
-    private OaLeaveApplyMapper leaveApplyMapper;
+    @Lazy // 延迟，避免循环依赖报错
+    private OaAttendanceService attendanceService;
 
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
@@ -129,7 +130,8 @@ public class OaLeaveApplyServiceImpl implements OaLeaveApplyService {
      * @param type 请假类型
      * @param days 请假天数
      */
-    private void validateLeaveApplyDays(Integer type, Integer days) {
+    @VisibleForTesting
+    void validateLeaveApplyDays(Integer type, Integer days) {
         OaLeaveTypeEnum leaveType = OaLeaveTypeEnum.valueOf(type);
         if (leaveType != null && leaveType.getMaxDays() != null && days > leaveType.getMaxDays()) {
             throw exception(LEAVE_APPLY_DAYS_EXCEEDED, leaveType.getName(), leaveType.getMaxDays());
@@ -159,7 +161,8 @@ public class OaLeaveApplyServiceImpl implements OaLeaveApplyService {
      * @param userId 当前用户编号
      * @return 本人的未提交申请
      */
-    private OaLeaveApplyDO validateLeaveApplyEditable(Long id, Long userId) {
+    @VisibleForTesting
+    OaLeaveApplyDO validateLeaveApplyEditable(Long id, Long userId) {
         // 1. 查询申请
         OaLeaveApplyDO leaveApply = leaveApplyMapper.selectById(id);
         if (leaveApply == null) {
@@ -183,7 +186,8 @@ public class OaLeaveApplyServiceImpl implements OaLeaveApplyService {
      * @return 申请
      */
     @SuppressWarnings("UnusedReturnValue")
-    private OaLeaveApplyDO validateLeaveApplyExists(Long id) {
+    @VisibleForTesting
+    OaLeaveApplyDO validateLeaveApplyExists(Long id) {
         OaLeaveApplyDO leaveApply = leaveApplyMapper.selectById(id);
         if (leaveApply == null) {
             throw exception(APPLY_NOT_EXISTS);

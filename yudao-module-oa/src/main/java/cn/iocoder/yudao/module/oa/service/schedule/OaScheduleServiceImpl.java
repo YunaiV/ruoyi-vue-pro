@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.oa.framework.config.OaProperties;
 import cn.iocoder.yudao.module.system.api.notify.NotifyMessageSendApi;
 import cn.iocoder.yudao.module.system.api.notify.dto.NotifySendSingleToUserReqDTO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Maps;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,9 +51,6 @@ import static cn.iocoder.yudao.module.oa.enums.MessageTemplateConstants.SCHEDULE
 public class OaScheduleServiceImpl implements OaScheduleService {
 
     @Resource
-    private OaProperties properties;
-
-    @Resource
     private OaScheduleMapper scheduleMapper;
     @Resource
     private OaScheduleParticipantMapper scheduleParticipantMapper;
@@ -61,6 +59,9 @@ public class OaScheduleServiceImpl implements OaScheduleService {
     private AdminUserApi adminUserApi;
     @Resource
     private NotifyMessageSendApi notifyMessageSendApi;
+
+    @Resource
+    private OaProperties properties;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -211,7 +212,7 @@ public class OaScheduleServiceImpl implements OaScheduleService {
             try {
                 count += getSelf().sendScheduleReminder(schedule.getId(), remindTime) ? 1 : 0;
             } catch (Exception ex) {
-                log.error("[sendScheduleReminders][日程 ({}) 提醒失败]", schedule.getId(), ex);
+                log.error("[sendScheduleReminders][日程({}) 提醒失败]", schedule.getId(), ex);
             }
         }
         return count;
@@ -278,7 +279,8 @@ public class OaScheduleServiceImpl implements OaScheduleService {
      * @param userId 用户编号
      * @return 日程
      */
-    private OaScheduleDO validateScheduleOwner(Long id, Long userId) {
+    @VisibleForTesting
+    OaScheduleDO validateScheduleOwner(Long id, Long userId) {
         OaScheduleDO schedule = validateScheduleExists(id);
         if (ObjectUtil.notEqual(NumberUtils.parseLong(schedule.getCreator()), userId)) {
             throw exception(SCHEDULE_ACCESS_DENIED);
@@ -292,7 +294,8 @@ public class OaScheduleServiceImpl implements OaScheduleService {
      * @param id 日程编号
      * @return 日程
      */
-    private OaScheduleDO validateScheduleExists(Long id) {
+    @VisibleForTesting
+    OaScheduleDO validateScheduleExists(Long id) {
         OaScheduleDO schedule = scheduleMapper.selectById(id);
         if (schedule == null) {
             throw exception(SCHEDULE_NOT_EXISTS);

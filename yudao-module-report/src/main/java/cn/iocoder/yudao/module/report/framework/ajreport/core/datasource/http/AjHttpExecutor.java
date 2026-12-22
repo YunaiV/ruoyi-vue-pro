@@ -80,7 +80,19 @@ import java.net.UnknownHostException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -825,7 +837,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
             try {
                 token = BeanUtil.getProperty(response, StrUtil.trim(auth.getString(AUTH_KEY_TOKEN_PATH)));
             } catch (RuntimeException ex) { // 路径与响应结构不符，例如说下标越界
-                log.debug("[requestToken][按令牌路径读取失败：{}]", ex.getClass().getSimpleName());
+                log.debug("[requestToken][按令牌路径读取失败，异常类型({})]", ex.getClass().getSimpleName());
             }
         }
         if (!(token instanceof CharSequence || token instanceof Number) || StrUtil.isBlank(token.toString())) {
@@ -943,11 +955,11 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
             // 3.3 IO 异常（连接被拒、超时等）：只取异常本身的信息，RestTemplate 的信息带完整地址；携带凭据时只有异常类型
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
             if (credential) {
-                log.warn("[execute][携带鉴权凭据的请求失败：{}]", cause.getClass().getSimpleName());
+                log.warn("[execute][携带鉴权凭据的请求失败，异常类型({})]", cause.getClass().getSimpleName());
                 throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "请求失败（" + cause.getClass().getSimpleName() + "），"
                         + CREDENTIAL_DETAIL_HIDDEN);
             }
-            log.warn("[execute][HTTP 请求失败：{}]", cause.getMessage());
+            log.warn("[execute][HTTP 请求失败({})]", cause.getMessage());
             throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(StrUtil.blankToDefault(cause.getMessage(), cause.getClass().getSimpleName())));
         } catch (RestClientException ex) {
             // 3.4 响应体无法转换：Content-Type 不是 JSON、JSON 不合法等；附上最内层原因（Spring 5 的信息里有，Spring 6 不再拼接）。
@@ -992,13 +1004,13 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
             }
             try {
                 for (MediaType mediaType : MediaType.parseMediaTypes(entry.getValue())) {
-                    if ("text".equalsIgnoreCase(mediaType.getType()) && mediaType.getQualityValue() > 0) {
+                    if (StrUtil.equalsIgnoreCase("text", mediaType.getType()) && mediaType.getQualityValue() > 0) {
                         return true;
                     }
                 }
             } catch (IllegalArgumentException ex) { // InvalidMediaTypeException：Accept 不合法，同没有设置
                 if (logInvalid) {
-                    log.debug("[acceptsText][Accept({}) 不合法：{}]", entry.getValue(), ex.getMessage());
+                    log.debug("[acceptsText][Accept({}) 不合法，原因({})]", entry.getValue(), ex.getMessage());
                 }
             }
         }
@@ -1167,7 +1179,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         try {
             client.close();
         } catch (IOException ex) {
-            log.debug("[destroy][关闭 HTTP 客户端失败：{}]", ex.getMessage());
+            log.debug("[destroy][关闭 HTTP 客户端失败({})]", ex.getMessage());
         }
         connectionManager.close();
     }

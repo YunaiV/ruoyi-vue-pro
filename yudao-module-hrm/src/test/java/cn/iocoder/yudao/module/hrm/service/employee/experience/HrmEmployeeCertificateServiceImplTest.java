@@ -53,7 +53,6 @@ public class HrmEmployeeCertificateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = certificateService.createCertificate(reqVO);
-
         // 断言
         assertNotNull(id);
         HrmEmployeeCertificateDO certificate = certificateMapper.selectById(id);
@@ -80,7 +79,6 @@ public class HrmEmployeeCertificateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         certificateService.updateCertificate(reqVO);
-
         // 断言
         HrmEmployeeCertificateDO certificate = certificateMapper.selectById(dbRecord.getId());
         assertPojoEquals(reqVO, certificate, "employeeId", "startTime", "endTime", "issuingTime");
@@ -101,7 +99,6 @@ public class HrmEmployeeCertificateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         certificateService.deleteCertificate(id);
-
         // 断言
         assertNull(certificateMapper.selectById(id));
     }

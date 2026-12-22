@@ -21,13 +21,18 @@ import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionTransferRe
 import cn.iocoder.yudao.module.crm.util.CrmPermissionUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -213,7 +218,8 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
      *
      * @param ids 数据权限编号数组
      */
-    private void validatePermissionExists(Collection<Long> ids) {
+    @VisibleForTesting
+    void validatePermissionExists(Collection<Long> ids) {
         List<CrmPermissionDO> permissionList = permissionMapper.selectByIds(ids);
         if (ObjUtil.notEqual(permissionList.size(), ids.size())) {
             throw exception(CRM_PERMISSION_NOT_EXISTS);
@@ -227,7 +233,8 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
      *
      * @param createReqBOs 创建信息
      */
-    private void validatePermissionNotExists(Collection<CrmPermissionCreateReqBO> createReqBOs) {
+    @VisibleForTesting
+    void validatePermissionNotExists(Collection<CrmPermissionCreateReqBO> createReqBOs) {
         Set<Integer> bizTypes = convertSet(createReqBOs, CrmPermissionCreateReqBO::getBizType);
         Set<Long> bizIds = convertSet(createReqBOs, CrmPermissionCreateReqBO::getBizId);
         Set<Long> userIds = convertSet(createReqBOs, CrmPermissionCreateReqBO::getUserId);

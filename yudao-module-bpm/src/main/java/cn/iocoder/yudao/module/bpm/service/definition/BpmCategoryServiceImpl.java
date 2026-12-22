@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.category.BpmCa
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.category.BpmCategorySaveReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmCategoryDO;
 import cn.iocoder.yudao.module.bpm.dal.mysql.category.BpmCategoryMapper;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -59,7 +60,8 @@ public class BpmCategoryServiceImpl implements BpmCategoryService {
         bpmCategoryMapper.updateById(updateObj);
     }
 
-    private void validateCategoryNameUnique(BpmCategorySaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCategoryNameUnique(BpmCategorySaveReqVO reqVO) {
         BpmCategoryDO category = bpmCategoryMapper.selectByName(reqVO.getName());
         if (category == null
                 || ObjUtil.equal(category.getId(), reqVO.getId())) {
@@ -68,7 +70,8 @@ public class BpmCategoryServiceImpl implements BpmCategoryService {
         throw exception(CATEGORY_NAME_DUPLICATE, reqVO.getName());
     }
 
-    private void validateCategoryCodeUnique(BpmCategorySaveReqVO reqVO) {
+    @VisibleForTesting
+    void validateCategoryCodeUnique(BpmCategorySaveReqVO reqVO) {
         BpmCategoryDO category = bpmCategoryMapper.selectByCode(reqVO.getCode());
         if (category == null
                 || ObjUtil.equal(category.getId(), reqVO.getId())) {
@@ -90,7 +93,8 @@ public class BpmCategoryServiceImpl implements BpmCategoryService {
         bpmCategoryMapper.deleteById(id);
     }
 
-    private BpmCategoryDO validateCategoryExists(Long id) {
+    @VisibleForTesting
+    BpmCategoryDO validateCategoryExists(Long id) {
         BpmCategoryDO category = bpmCategoryMapper.selectById(id);
         if (category == null) {
             throw exception(CATEGORY_NOT_EXISTS);

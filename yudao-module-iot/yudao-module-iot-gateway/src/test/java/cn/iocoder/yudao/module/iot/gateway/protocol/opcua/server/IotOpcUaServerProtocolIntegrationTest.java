@@ -173,6 +173,7 @@ public class IotOpcUaServerProtocolIntegrationTest {
 
     @Test
     public void testEndpoints_noneOnlyForDiscovery() throws Exception {
+        // 调用
         List<EndpointDescription> endpoints = getEndpoints();
         // 断言：会话端点都是 SignAndEncrypt，没有 None 会话端点；只有用户名令牌
         assertFalse(endpoints.isEmpty());
@@ -186,7 +187,10 @@ public class IotOpcUaServerProtocolIntegrationTest {
 
     @Test
     public void testEndpoints_normalizedPathAndDiscoveryFallback() throws Exception {
+        // 准备参数
         String endpointUrl = "opc.tcp://127.0.0.1:" + port + PATH;
+
+        // 调用
         List<EndpointDescription> endpoints = getEndpoints();
         // 断言：配置的路径带多余的 /，会话端点 URL 仍是规范化后的路径
         assertFalse(endpoints.isEmpty());
@@ -197,15 +201,17 @@ public class IotOpcUaServerProtocolIntegrationTest {
                     .get(5, TimeUnit.SECONDS);
             assertEquals(endpoints.size(), fallback.size());
         }
-        // 调用：直接对会话端点 URL 调用 GetEndpoints；断言：同样可用
+
+        // 调用，并断言：直接对会话端点 URL 调用 GetEndpoints，同样可用
         assertEquals(endpoints.size(), DiscoveryClient.getEndpoints(endpointUrl).get(5, TimeUnit.SECONDS).size());
     }
 
     @Test
     public void testRead_readOnlyAndWriteDenied() throws Exception {
         OpcUaClient client = connect(new UsernameProvider("scada-a", "secret-a"));
-        NodeId nodeA = protocol.getNamespace().buildVariableNodeId(1L, "temperature");
 
+        // 调用
+        NodeId nodeA = protocol.getNamespace().buildVariableNodeId(1L, "temperature");
         // 断言：收到属性上报前，节点状态为 Bad_WaitingForInitialData
         assertEquals(StatusCodes.Bad_WaitingForInitialData, readValue(client, nodeA).getStatusCode().getValue());
 
@@ -242,7 +248,6 @@ public class IotOpcUaServerProtocolIntegrationTest {
         renamed.setName("config-1-renamed");
         configs.set(0, renamed);
         protocol.getNamespace().applyConfigs(configs);
-
         // 断言：重建后的变量没有带入其它租户的消息
         DataValue value = readValue(client, nodeA);
         assertEquals(StatusCodes.Bad_WaitingForInitialData, value.getStatusCode().getValue());
@@ -280,7 +285,6 @@ public class IotOpcUaServerProtocolIntegrationTest {
         DataValue rebuilt = readValue(client, nodeA);
         namespace.applyConfigs(configs);
         DataValue reapplied = readValue(client, nodeA);
-
         // 断言：沿用最后一次上报的值和 SourceTimestamp，不生成新的时间戳
         for (DataValue value : Arrays.asList(rebuilt, reapplied)) {
             assertTrue(value.getStatusCode().isGood());
@@ -300,6 +304,7 @@ public class IotOpcUaServerProtocolIntegrationTest {
         // 调用：先到达较新的报告，再到达较旧的报告；断言：旧报告不覆盖新报告
         protocol.handleDeviceMessage(newTimedPropertyPost(30.0D, newer));
         protocol.handleDeviceMessage(newTimedPropertyPost(10.0D, older));
+        // 断言
         DataValue value = readValue(client, nodeA);
         assertEquals(30.0D, value.getValue().getValue());
         assertEquals(newer.atZone(ZoneId.systemDefault()).toInstant(), value.getSourceTime().getJavaInstant());
@@ -314,6 +319,7 @@ public class IotOpcUaServerProtocolIntegrationTest {
 
         // 调用：相同时间的报告；断言：允许更新
         protocol.handleDeviceMessage(newTimedPropertyPost(31.0D, newer));
+        // 断言
         assertEquals(31.0D, readValue(client, nodeA).getValue().getValue());
 
         // 调用：没有时间戳的报告；断言：沿用兼容语义直接更新，SourceTimestamp 为网关收到的时间
@@ -358,7 +364,6 @@ public class IotOpcUaServerProtocolIntegrationTest {
         rebuilder.join(TimeUnit.SECONDS.toMillis(30));
         assertFalse(reporter.isAlive());
         assertFalse(rebuilder.isAlive());
-
         // 断言：最终值是最后一次上报，没有被重建时读到的旧缓存覆盖
         assertEquals((double) reports, readValue(client, nodeA).getValue().getValue());
     }
@@ -371,12 +376,14 @@ public class IotOpcUaServerProtocolIntegrationTest {
         when(internal.getSession()).thenReturn(Optional.empty());
         NodeId orphan = new NodeId(namespace.getNamespaceIndex(), "cfg-404/orphan");
 
-        // 断言：本配置的节点可见、其它配置的节点不可见
+        // 调用，并断言：本配置的节点可见、其它配置的节点不可见
         assertTrue(namespace.isVisible(sessionA, namespace.buildVariableNodeId(1L, "temperature")));
         assertFalse(namespace.isVisible(sessionA, namespace.buildVariableNodeId(2L, "counter")));
-        // 断言：本命名空间内没有登记所属配置的节点，对会话不可见（fail-closed）
+
+        // 调用，并断言：本命名空间内没有登记所属配置的节点，对会话不可见（fail-closed）
         assertFalse(namespace.isVisible(sessionA, orphan));
-        // 断言：其它命名空间的节点不受影响；没有会话的内部访问不受影响
+
+        // 调用，并断言：其它命名空间的节点不受影响；没有会话的内部访问不受影响
         assertTrue(namespace.isVisible(sessionA, NodeIds.ObjectsFolder));
         assertTrue(namespace.isVisible(sessionA, new NodeId(0, "external")));
         assertTrue(namespace.isVisible(internal, orphan));
@@ -400,9 +407,10 @@ public class IotOpcUaServerProtocolIntegrationTest {
     @Test
     public void testTenantIsolation() throws Exception {
         OpcUaClient client = connect(new UsernameProvider("scada-a", "secret-a"));
+
+        // 调用
         NodeId nodeB = protocol.getNamespace().buildVariableNodeId(2L, "counter");
         protocol.handleDeviceMessage(newPropertyPost(2L, 2L, Collections.singletonMap("counter", 7)));
-
         // 断言：读取、写入其它租户配置的节点都返回 Bad_NodeIdUnknown
         assertEquals(StatusCodes.Bad_NodeIdUnknown, readValue(client, nodeB).getStatusCode().getValue());
         StatusCode status = client.writeValues(Collections.singletonList(nodeB),
@@ -435,7 +443,6 @@ public class IotOpcUaServerProtocolIntegrationTest {
         OpcUaMonitoredItem itemB = newMonitoredItem(nodeB, received);
         subscription.addMonitoredItems(Arrays.asList(itemA, itemB));
         subscription.createMonitoredItems();
-
         // 断言：本租户的节点创建成功，其它租户的节点 Bad_NodeIdUnknown
         assertTrue(itemA.getCreateResult().orElseThrow(IllegalStateException::new).isGood());
         assertEquals(StatusCodes.Bad_NodeIdUnknown, itemB.getCreateResult().orElseThrow(IllegalStateException::new).getValue());
@@ -447,7 +454,7 @@ public class IotOpcUaServerProtocolIntegrationTest {
 
     @Test
     public void testAuthentication_denied() throws Exception {
-        // 断言：匿名、错误口令都不能激活会话
+        // 调用，并断言异常：匿名、错误口令都不能激活会话
         assertThrows(Exception.class, () -> connect(AnonymousProvider.INSTANCE));
         assertThrows(Exception.class, () -> connect(new UsernameProvider("scada-a", "wrong")));
         // 断言：None 只用于发现端点，在 None 安全通道上不能激活会话
@@ -457,8 +464,6 @@ public class IotOpcUaServerProtocolIntegrationTest {
                 secure.getUserIdentityTokens(), secure.getTransportProfileUri(), secure.getSecurityLevel());
         assertThrows(Exception.class, () -> connect(none, new UsernameProvider("scada-a", "secret-a")));
     }
-
-    // ========== 工具方法 ==========
 
     private List<EndpointDescription> getEndpoints() throws Exception {
         return DiscoveryClient.getEndpoints("opc.tcp://127.0.0.1:" + port + PATH + "/discovery").get(5, TimeUnit.SECONDS);

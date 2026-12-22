@@ -89,6 +89,7 @@ public class AfterSaleServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：在查询退款单前失败
         assertServiceException(() -> afterSaleService.updateAfterSaleRefunded(AFTER_SALE_ID, ORDER_ID, OTHER_PAY_REFUND_ID),
                 AFTER_SALE_REFUND_FAIL_REFUND_ORDER_ID_ERROR);
+        // 断言
         assertNoSideEffect();
     }
 
@@ -138,6 +139,7 @@ public class AfterSaleServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常：重复回调仍是原有的状态错误
         assertServiceException(() -> afterSaleService.updateAfterSaleRefunded(AFTER_SALE_ID, ORDER_ID, PAY_REFUND_ID),
                 AFTER_SALE_REFUND_FAIL_STATUS_NOT_WAIT_REFUND);
+        // 断言
         assertNoSideEffect();
     }
 

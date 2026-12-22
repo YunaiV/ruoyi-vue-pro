@@ -14,7 +14,7 @@
         注意：${} 只用于 Long 产品编号、DAO 校验后的列名和类型，值全部使用 #{} 绑定
     -->
 
-    <select id="selectColumnList" resultType="java.util.Map">
+    <select id="selectColumnList" resultType="cn.iocoder.yudao.framework.mybatis.core.util.CaseInsensitiveResultMap">
         DESC product_property_${productId}
     </select>
 

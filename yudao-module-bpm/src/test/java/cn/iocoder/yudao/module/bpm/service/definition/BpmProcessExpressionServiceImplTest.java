@@ -37,7 +37,7 @@ public class BpmProcessExpressionServiceImplTest extends BaseDbUnitTest {
     public void testCreateProcessExpression_success() {
         // 准备参数
         BpmProcessExpressionSaveReqVO reqVO = RandomUtils.randomPojo(BpmProcessExpressionSaveReqVO.class)
-                .setId(null);
+                .setId(null).setStatus(RandomUtils.randomCommonStatus());
 
         // 调用
         Long expressionId = processExpressionService.createProcessExpression(reqVO);
@@ -52,7 +52,7 @@ public class BpmProcessExpressionServiceImplTest extends BaseDbUnitTest {
         BpmProcessExpressionDO dbExpression = RandomUtils.randomPojo(BpmProcessExpressionDO.class);
         processExpressionMapper.insert(dbExpression);
         BpmProcessExpressionSaveReqVO reqVO = RandomUtils.randomPojo(BpmProcessExpressionSaveReqVO.class)
-                .setId(dbExpression.getId());
+                .setId(dbExpression.getId()).setStatus(RandomUtils.randomCommonStatus());
 
         // 调用
         processExpressionService.updateProcessExpression(reqVO);

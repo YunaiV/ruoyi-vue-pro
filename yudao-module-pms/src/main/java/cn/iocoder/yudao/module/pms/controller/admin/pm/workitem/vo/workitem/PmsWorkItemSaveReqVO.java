@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.pms.enums.pm.workitem.PmsWorkItemDefectTypeEnum;
 import cn.iocoder.yudao.module.pms.enums.pm.workitem.PmsWorkItemPriorityEnum;
 import cn.iocoder.yudao.module.pms.enums.pm.workitem.PmsWorkItemTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.Max;
@@ -75,7 +76,7 @@ public class PmsWorkItemSaveReqVO {
     @Min(value = 0, message = "预估工时不能小于 0")
     private Integer estimatedHours;
 
-    @Schema(description = "完成进度", example = "50")
+    @Schema(description = "完成进度", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")
     @NotNull(message = "完成进度不能为空")
     @Min(value = 0, message = "完成进度不能小于 0")
     @Max(value = 100, message = "完成进度不能大于 100")
@@ -100,11 +101,13 @@ public class PmsWorkItemSaveReqVO {
     private Integer remainingHours;
 
     @AssertTrue(message = "工作项结束时间必须晚于开始时间")
+    @JsonIgnore
     public boolean isTimeValid() {
         return startTime == null || endTime == null || startTime.isBefore(endTime);
     }
 
     @AssertTrue(message = "填写剩余工时时必须同时填写实际投入工时")
+    @JsonIgnore
     public boolean isWorkLogValid() {
         return remainingHours == null || actualHours != null;
     }

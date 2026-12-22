@@ -271,7 +271,6 @@ public class PayWalletServiceTest extends BaseDbAndRedisUnitTest {
         transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         PayWalletTransactionDO transaction02 = transactionTemplate.execute(status ->
                 walletService.orderRefund(refund.getNo(), 30, "测试退款"));
-
         // 断言：新建事务使用读已提交；加入调用方事务时，不覆盖调用方的可重复读
         assertEquals(Arrays.asList(Connection.TRANSACTION_READ_COMMITTED, Connection.TRANSACTION_REPEATABLE_READ),
                 declaredIsolationLevels);

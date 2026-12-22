@@ -11,6 +11,8 @@ import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigListReqDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaPointRespDTO;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaServerConfigRespDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductGetReqDTO;
+import cn.iocoder.yudao.module.iot.core.biz.dto.IotProductRespDTO;
 import cn.iocoder.yudao.module.iot.core.enums.opcua.IotOpcUaAuthTypeEnum;
 import cn.iocoder.yudao.module.iot.core.enums.opcua.IotOpcUaCollectModeEnum;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
@@ -163,6 +165,32 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testGetProduct_success() {
+        // 准备参数
+        IotProductGetReqDTO reqDTO = new IotProductGetReqDTO().setId(1L);
+        // mock 方法
+        IotProductDO product = IotProductDO.builder().id(1L).productKey("pk").build();
+        product.setTenantId(10L);
+        when(productService.getProductFromCache(eq(1L))).thenReturn(product);
+
+        // 调用
+        CommonResult<IotProductRespDTO> result = deviceApi.getProduct(reqDTO);
+        // 断言
+        assertTrue(result.isSuccess());
+        assertEquals(1L, result.getData().getId());
+        assertEquals(10L, result.getData().getTenantId());
+    }
+
+    @Test
+    public void testGetProduct_notExists() {
+        // mock 方法
+        when(productService.getProductFromCache(eq(1L))).thenReturn(null);
+
+        // 调用，并断言
+        assertNull(deviceApi.getProduct(new IotProductGetReqDTO().setId(1L)).getCheckedData());
+    }
+
+    @Test
     public void testKeepAliveGatewayServers_success() {
         // 准备参数
         Map<String, Long> startTimes = new LinkedHashMap<>();
@@ -240,11 +268,10 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").value(true));
+        // 断言
         verify(devicePropertyService, times(101)).updateGatewayServerStartTime(any(), any());
         verify(devicePropertyService).updateGatewayServerStartTime(eq("server-100"), eq(1100L));
     }
-
-    // ========== OPC UA 配置列表 ==========
 
     @Test
     public void testGetOpcUaDeviceConfigList() {
@@ -268,7 +295,7 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
         productMap.put(100L, IotProductDO.builder().id(100L).protocolType("opc_ua_client").build());
         productMap.put(300L, IotProductDO.builder().id(300L).protocolType("modbus_tcp_client").build());
         when(productService.getProductMap(any())).thenReturn(productMap);
-        // mock 数据：设备 1 的点位：正常、重复（同一物模型属性）、物模型已删除、物模型属于其它产品
+        // mock 方法：设备 1 的点位：正常、重复（同一物模型属性）、物模型已删除、物模型属于其它产品
         Map<Long, List<IotDeviceOpcUaPointDO>> pointMap = new LinkedHashMap<>();
         IotDeviceOpcUaPointDO writablePoint = newOpcUaPoint(101L, 1L, 1001L, "nsu=urn:plc;s=Temp");
         writablePoint.setWritable(true);
@@ -312,7 +339,7 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
     public void testGetOpcUaDeviceConfigList_writableReadOnlyThingModel() {
         // 准备参数
         IotOpcUaDeviceConfigListReqDTO reqDTO = new IotOpcUaDeviceConfigListReqDTO();
-        // mock 数据：设备 1 的两个点位都开启了可写；speed 的物模型属性后来改为只读，mode 的物模型属性缺少定义
+        // mock 方法：设备 1 的两个点位都开启了可写；speed 的物模型属性后来改为只读，mode 的物模型属性缺少定义
         when(opcUaConfigService.getDeviceOpcUaConfigList(same(reqDTO))).thenReturn(
                 Collections.singletonList(newOpcUaConfig(11L, 1L, AUTH_USERNAME, "plc-reader")));
         when(deviceService.getDeviceMap(any())).thenReturn(Collections.singletonMap(1L, newDevice(1L, 100L)));
@@ -354,7 +381,7 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetOpcUaServerConfigList() {
-        // mock 数据：配置 1（租户 1）、配置 2（与配置 1 凭据别名重复）、配置 3（租户 2，节点引用了租户 1 的设备）
+        // mock 方法：配置 1（租户 1）、配置 2（与配置 1 凭据别名重复）、配置 3（租户 2，节点引用了租户 1 的设备）
         when(opcUaServerConfigService.getEnabledOpcUaServerConfigList()).thenReturn(Arrays.asList(
                 newOpcUaServerConfig(1L, 1L, "scada-a"), newOpcUaServerConfig(2L, 1L, "scada-a"),
                 newOpcUaServerConfig(3L, 2L, "scada-b")));

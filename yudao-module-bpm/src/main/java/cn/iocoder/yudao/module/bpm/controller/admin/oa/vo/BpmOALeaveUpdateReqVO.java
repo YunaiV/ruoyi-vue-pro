@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.oa.vo;
 
 import cn.hutool.core.util.StrUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.NotNull;
@@ -34,11 +35,13 @@ public class BpmOALeaveUpdateReqVO {
     private LocalDateTime endTime;
 
     @AssertTrue(message = "请假原因不能为空")
+    @JsonIgnore
     public boolean isReasonValid() {
         return reason == null || StrUtil.isNotBlank(reason);
     }
 
     @AssertTrue(message = "结束时间，需要在开始时间之后")
+    @JsonIgnore
     public boolean isEndTimeValid() {
         return startTime == null || endTime == null || !endTime.isBefore(startTime);
     }

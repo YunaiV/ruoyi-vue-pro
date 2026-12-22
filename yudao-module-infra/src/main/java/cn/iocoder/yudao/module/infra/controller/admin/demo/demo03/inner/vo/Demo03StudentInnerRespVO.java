@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.infra.controller.admin.demo.demo03.inner.vo;
 
 import cn.iocoder.yudao.framework.excel.core.annotations.DictFormat;
 import cn.iocoder.yudao.framework.excel.core.convert.DictConvert;
+import cn.iocoder.yudao.module.infra.enums.DictTypeConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.apache.fesod.sheet.annotation.ExcelIgnoreUnannotated;
@@ -22,9 +23,9 @@ public class Demo03StudentInnerRespVO {
     @ExcelProperty("名字")
     private String name;
 
-    @Schema(description = "性别", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "性别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "性别", converter = DictConvert.class)
-    @DictFormat("system_user_sex") // TODO 代码优化：建议设置到对应的 DictTypeConstants 枚举类中
+    @DictFormat(DictTypeConstants.USER_SEX)
     private Integer sex;
 
     @Schema(description = "出生日期", requiredMode = Schema.RequiredMode.REQUIRED)

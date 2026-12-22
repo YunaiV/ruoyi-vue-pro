@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.mes.service.wm.batch;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo.MesWmBatchGenerateReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.batch.vo.MesWmBatchPageReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.item.MesMdItemBatchConfigDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.item.MesMdItemDO;
@@ -15,6 +14,7 @@ import cn.iocoder.yudao.module.mes.service.md.autocode.MesMdAutoCodeRecordServic
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemBatchConfigService;
 import cn.iocoder.yudao.module.mes.service.md.item.MesMdItemService;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
+import cn.iocoder.yudao.module.mes.service.wm.batch.bo.MesWmBatchGenerateReqBO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,115 +73,115 @@ public class MesWmBatchServiceImpl implements MesWmBatchService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MesWmBatchDO getOrGenerateBatchCode(MesWmBatchGenerateReqVO reqVO) {
+    public MesWmBatchDO getOrGenerateBatchCode(MesWmBatchGenerateReqBO reqBO) {
         // 1.1 查询物料信息，检查是否启用批次管理
-        MesMdItemDO item = itemService.validateItemExists(reqVO.getItemId());
+        MesMdItemDO item = itemService.validateItemExists(reqBO.getItemId());
         if (Boolean.FALSE.equals(item.getBatchFlag())) {
             // 未启用批次管理，返回 null
             return null;
         }
         // 1.2 查询物料批次配置
-        MesMdItemBatchConfigDO config = itemBatchConfigService.validateItemBatchConfigExists(reqVO.getItemId());
+        MesMdItemBatchConfigDO config = itemBatchConfigService.validateItemBatchConfigExists(reqBO.getItemId());
 
         // 2. 根据配置校验必填参数并清空不需要的参数
-        MesWmBatchDO batch = MesWmBatchDO.builder().itemId(reqVO.getItemId()).build();
+        MesWmBatchDO batch = MesWmBatchDO.builder().itemId(reqBO.getItemId()).build();
         // 生产日期
         if (Boolean.TRUE.equals(config.getProduceDateFlag())) {
-            if (ObjUtil.isNull(reqVO.getProduceDate())) {
+            if (ObjUtil.isNull(reqBO.getProduceDate())) {
                 throw exception(WM_BATCH_PRODUCE_DATE_REQUIRED);
             }
-            batch.setProduceDate(reqVO.getProduceDate());
+            batch.setProduceDate(reqBO.getProduceDate());
         }
         // 入库日期
         if (Boolean.TRUE.equals(config.getReceiptDateFlag())) {
-            if (ObjUtil.isNull(reqVO.getReceiptDate())) {
+            if (ObjUtil.isNull(reqBO.getReceiptDate())) {
                 throw exception(WM_BATCH_RECEIPT_DATE_REQUIRED);
             }
-            batch.setReceiptDate(reqVO.getReceiptDate());
+            batch.setReceiptDate(reqBO.getReceiptDate());
         }
         // 有效期
         if (Boolean.TRUE.equals(config.getExpireDateFlag())) {
-            if (ObjUtil.isNull(reqVO.getExpireDate())) {
+            if (ObjUtil.isNull(reqBO.getExpireDate())) {
                 throw exception(WM_BATCH_EXPIRE_DATE_REQUIRED);
             }
-            batch.setExpireDate(reqVO.getExpireDate());
+            batch.setExpireDate(reqBO.getExpireDate());
         }
         // 供应商
         if (Boolean.TRUE.equals(config.getVendorFlag())) {
-            if (ObjUtil.isNull(reqVO.getVendorId())) {
+            if (ObjUtil.isNull(reqBO.getVendorId())) {
                 throw exception(WM_BATCH_VENDOR_REQUIRED);
             }
-            batch.setVendorId(reqVO.getVendorId());
+            batch.setVendorId(reqBO.getVendorId());
         }
         // 客户
         if (Boolean.TRUE.equals(config.getClientFlag())) {
-            if (ObjUtil.isNull(reqVO.getClientId())) {
+            if (ObjUtil.isNull(reqBO.getClientId())) {
                 throw exception(WM_BATCH_CLIENT_REQUIRED);
             }
-            batch.setClientId(reqVO.getClientId());
+            batch.setClientId(reqBO.getClientId());
         }
         // 采购订单编号
         if (Boolean.TRUE.equals(config.getPurchaseOrderCodeFlag())) {
-            if (ObjUtil.isNull(reqVO.getPurchaseOrderCode())) {
+            if (ObjUtil.isNull(reqBO.getPurchaseOrderCode())) {
                 throw exception(WM_BATCH_PURCHASE_ORDER_CODE_REQUIRED);
             }
-            batch.setPurchaseOrderCode(reqVO.getPurchaseOrderCode());
+            batch.setPurchaseOrderCode(reqBO.getPurchaseOrderCode());
         }
         // 销售订单编号
         if (Boolean.TRUE.equals(config.getSalesOrderCodeFlag())) {
-            if (ObjUtil.isNull(reqVO.getSalesOrderCode())) {
+            if (ObjUtil.isNull(reqBO.getSalesOrderCode())) {
                 throw exception(WM_BATCH_CUSTOMER_ORDER_CODE_REQUIRED);
             }
-            batch.setSalesOrderCode(reqVO.getSalesOrderCode());
+            batch.setSalesOrderCode(reqBO.getSalesOrderCode());
         }
         // 生产工单
         if (Boolean.TRUE.equals(config.getWorkOrderFlag())) {
-            if (ObjUtil.isNull(reqVO.getWorkOrderId())) {
+            if (ObjUtil.isNull(reqBO.getWorkOrderId())) {
                 throw exception(WM_BATCH_WORK_ORDER_REQUIRED);
             }
-            batch.setWorkOrderId(reqVO.getWorkOrderId());
+            batch.setWorkOrderId(reqBO.getWorkOrderId());
         }
         // 生产任务
         if (Boolean.TRUE.equals(config.getTaskFlag())) {
-            if (ObjUtil.isNull(reqVO.getTaskId())) {
+            if (ObjUtil.isNull(reqBO.getTaskId())) {
                 throw exception(WM_BATCH_TASK_REQUIRED);
             }
-            batch.setTaskId(reqVO.getTaskId());
+            batch.setTaskId(reqBO.getTaskId());
         }
         // 工作站
         if (Boolean.TRUE.equals(config.getWorkstationFlag())) {
-            if (ObjUtil.isNull(reqVO.getWorkstationId())) {
+            if (ObjUtil.isNull(reqBO.getWorkstationId())) {
                 throw exception(WM_BATCH_WORKSTATION_REQUIRED);
             }
-            batch.setWorkstationId(reqVO.getWorkstationId());
+            batch.setWorkstationId(reqBO.getWorkstationId());
         }
         // 工具
         if (Boolean.TRUE.equals(config.getToolFlag())) {
-            if (ObjUtil.isNull(reqVO.getToolId())) {
+            if (ObjUtil.isNull(reqBO.getToolId())) {
                 throw exception(WM_BATCH_TOOL_REQUIRED);
             }
-            batch.setToolId(reqVO.getToolId());
+            batch.setToolId(reqBO.getToolId());
         }
         // 模具
         if (Boolean.TRUE.equals(config.getMoldFlag())) {
-            if (ObjUtil.isNull(reqVO.getMoldId())) {
+            if (ObjUtil.isNull(reqBO.getMoldId())) {
                 throw exception(WM_BATCH_MOLD_REQUIRED);
             }
-            batch.setMoldId(reqVO.getMoldId());
+            batch.setMoldId(reqBO.getMoldId());
         }
         // 生产批号
         if (Boolean.TRUE.equals(config.getLotNumberFlag())) {
-            if (ObjUtil.isNull(reqVO.getLotNumber())) {
+            if (ObjUtil.isNull(reqBO.getLotNumber())) {
                 throw exception(WM_BATCH_LOT_NUMBER_REQUIRED);
             }
-            batch.setLotNumber(reqVO.getLotNumber());
+            batch.setLotNumber(reqBO.getLotNumber());
         }
         // 质量状态
         if (Boolean.TRUE.equals(config.getQualityStatusFlag())) {
-            if (ObjUtil.isNull(reqVO.getQualityStatus())) {
+            if (ObjUtil.isNull(reqBO.getQualityStatus())) {
                 throw exception(WM_BATCH_QUALITY_STATUS_REQUIRED);
             }
-            batch.setQualityStatus(reqVO.getQualityStatus());
+            batch.setQualityStatus(reqBO.getQualityStatus());
         }
 
         // 3.1 情况一：查询是否存在匹配的批次

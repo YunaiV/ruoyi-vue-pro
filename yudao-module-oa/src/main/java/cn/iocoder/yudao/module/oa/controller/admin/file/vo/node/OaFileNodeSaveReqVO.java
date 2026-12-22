@@ -6,6 +6,10 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.oa.enums.file.OaFileNodeTypeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import javax.validation.constraints.AssertTrue;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
 import lombok.Data;
 
 import javax.validation.constraints.*;
@@ -18,7 +22,7 @@ public class OaFileNodeSaveReqVO {
     @NotNull(message = "父目录编号不能为空")
     private Long parentId;
 
-    @Schema(description = "节点类型：0 文件夹、1 文件", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "节点类型，参见 OaFileNodeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "节点类型不能为空")
     @InEnum(value = OaFileNodeTypeEnum.class, message = "节点类型必须是 {value}")
     private Integer type;

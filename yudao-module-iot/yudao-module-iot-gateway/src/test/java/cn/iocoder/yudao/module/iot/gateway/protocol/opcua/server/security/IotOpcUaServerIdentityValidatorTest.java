@@ -59,7 +59,7 @@ public class IotOpcUaServerIdentityValidatorTest {
 
     @Test
     public void testDefaults() {
-        // 断言：默认禁止 None，默认没有凭据
+        // 调用，并断言：默认禁止 None，默认没有凭据
         IotOpcUaServerConfig defaults = new IotOpcUaServerConfig();
         assertFalse(defaults.getSecurityNoneAllowed());
         assertTrue(defaults.getCredentials().isEmpty());
@@ -73,7 +73,7 @@ public class IotOpcUaServerIdentityValidatorTest {
 
     @Test
     public void testAuthenticate_noneDeniedByDefault() {
-        // 断言：默认在 None 安全通道上拒绝
+        // 调用，并断言：默认在 None 安全通道上拒绝
         assertNull(validator.authenticate(SecurityPolicy.None, "scada", "secret"));
         // 断言：显式开启后允许（仍需用户名口令）
         config.setSecurityNoneAllowed(true);
@@ -93,13 +93,14 @@ public class IotOpcUaServerIdentityValidatorTest {
         // 准备参数：口令为空（例如环境变量未设置）
         config.getCredentials().put("blank", newCredential("blank", "", 1L));
         configs.put("blank", newConfig(9L, 1L, "blank"));
-        // 断言：空口令的凭据不能登录
+
+        // 调用，并断言：空口令的凭据不能登录
         assertNull(validator.authenticate(SecurityPolicy.Basic256Sha256, "blank", ""));
     }
 
     @Test
     public void testAuthenticate_tenantDenied() {
-        // 断言：配置的租户不在凭据允许的租户中
+        // 调用，并断言：配置的租户不在凭据允许的租户中
         assertNull(validator.authenticate(SecurityPolicy.Basic256Sha256, "other", "secret-b"));
         // 断言：凭据没有配置允许的租户时拒绝（不因网关未绑定租户而放行）
         config.getCredentials().get("scada-a").setTenantIds(Collections.<Long>emptyList());
@@ -108,8 +109,10 @@ public class IotOpcUaServerIdentityValidatorTest {
 
     @Test
     public void testAuthenticate_noConfig() {
-        // 断言：凭据别名没有启用的配置
+        // 准备参数：凭据别名没有启用的配置
         configs.remove("scada-a");
+
+        // 调用，并断言
         assertNull(validator.authenticate(SecurityPolicy.Basic256Sha256, "scada", "secret"));
     }
 
@@ -134,6 +137,7 @@ public class IotOpcUaServerIdentityValidatorTest {
         // 准备参数：会话已以 scada-a 激活
         Session session = newLiveSession("s-1");
         activate(session, "scada-a");
+
         // 调用：同一会话用错误口令重新激活
         assertNull(validator.authenticateUsernamePassword(session, "scada", "wrong"));
         // 断言：名额仍记在 scada-a，没有新的预留
@@ -179,6 +183,8 @@ public class IotOpcUaServerIdentityValidatorTest {
         Session s1 = newLiveSession("s-1");
         Session s2 = newLiveSession("s-2");
         Session s3 = newLiveSession("s-3");
+
+        // 调用，并断言
         assertTrue(validator.tryAcquireSession("scada-a", s1, 2));
         activate(s1, "scada-a");
         assertTrue(validator.tryAcquireSession("scada-a", s2, 2));
@@ -200,6 +206,7 @@ public class IotOpcUaServerIdentityValidatorTest {
         // 调用：会话关闭（Milo 先移出会话，再通知监听器）；断言：名额释放后可以占用
         liveSessions.remove(s1);
         validator.onSessionClosed(s1);
+        // 断言
         assertTrue(validator.tryAcquireSession("scada-a", s2, 1));
         assertEquals(1, validator.getSessionCount("scada-a"));
     }
@@ -209,6 +216,7 @@ public class IotOpcUaServerIdentityValidatorTest {
         // 准备参数：会话已以 scada-a 激活
         Session session = newLiveSession("s-1");
         activate(session, "scada-a");
+
         // 调用：同一安全通道上切换为 scada-b，Milo 随后设置新身份
         assertTrue(validator.tryAcquireSession("scada-b", session, 2));
         activate(session, "scada-b");
@@ -223,12 +231,14 @@ public class IotOpcUaServerIdentityValidatorTest {
         Session session = newLiveSession("s-1");
         Session other = newLiveSession("s-2");
         activate(session, "scada-a");
+
         // 调用：换安全通道时切换为 scada-b，校验通过但 Milo 因身份不一致拒绝激活（身份仍是 scada-a）
         assertTrue(validator.tryAcquireSession("scada-b", session, 1));
         // 断言：scada-a 的名额没有被移走；scada-b 只在激活窗口内被预留
         assertEquals(1, validator.getSessionCount("scada-a"));
         assertEquals(1, validator.getSessionCount("scada-b"));
         assertFalse(validator.tryAcquireSession("scada-b", other, 1));
+
         // 调用：预留到期；断言：scada-b 的名额释放，scada-a 不变
         now.addAndGet(IotOpcUaServerIdentityValidator.RESERVATION_TIMEOUT_MILLIS);
         assertEquals(0, validator.getSessionCount("scada-b"));
@@ -254,7 +264,7 @@ public class IotOpcUaServerIdentityValidatorTest {
         Session s2 = newLiveSession("s-2");
         activate(s1, "scada-a");
         activate(s2, "scada-b");
-        // 调用：s-1 切换到已满的 scada-b；断言：拒绝，s-1 仍占用 scada-a
+        // 调用，并断言：s-1 切换到已满的 scada-b；断言：拒绝，s-1 仍占用 scada-a
         assertFalse(validator.tryAcquireSession("scada-b", s1, 1));
         assertEquals(1, validator.getSessionCount("scada-a"));
         assertEquals(1, validator.getSessionCount("scada-b"));
@@ -264,9 +274,12 @@ public class IotOpcUaServerIdentityValidatorTest {
     public void testTryAcquireSession_activationFailed() {
         Session s1 = newLiveSession("s-1");
         Session s2 = newLiveSession("s-2");
+
+        // 调用，并断言
         assertTrue(validator.tryAcquireSession("scada-a", s1, 1));
         // 断言：激活中的预留占用名额
         assertFalse(validator.tryAcquireSession("scada-a", s2, 1));
+
         // 调用：s-1 激活失败、会话已不存在（未收到关闭通知）；断言：预留失效，s-2 可以占用
         liveSessions.remove(s1);
         assertTrue(validator.tryAcquireSession("scada-a", s2, 1));
