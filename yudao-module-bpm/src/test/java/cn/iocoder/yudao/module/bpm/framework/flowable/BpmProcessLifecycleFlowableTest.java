@@ -242,9 +242,10 @@ public class BpmProcessLifecycleFlowableTest extends BaseFlowableUnitTest {
 
     @Test
     public void testCallActivity_delegateExpressionBeanName() {
-        // 断言：BPMN 中的 DELEGATE_EXPRESSION，与组件扫描的默认 Bean 名称一致，不受包路径影响
+        // 调用
         String beanName = AnnotationBeanNameGenerator.INSTANCE.generateBeanName(
                 new AnnotatedGenericBeanDefinition(BpmCallActivityListener.class), new SimpleBeanDefinitionRegistry());
+        // 断言：BPMN 中的 DELEGATE_EXPRESSION，与组件扫描的默认 Bean 名称一致，不受包路径影响
         assertEquals("${" + beanName + "}", BpmCallActivityListener.DELEGATE_EXPRESSION);
     }
 

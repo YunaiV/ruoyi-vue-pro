@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.ai.service.session.runtime;
 
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
@@ -70,7 +69,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.dal.redis.RedisKeyConstants.*;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -391,7 +392,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         assertEquals(ImmutableList.of("ping", "compaction"), resultTypes());
         // 重复停止不改写标记；删除会话的取消在压缩中仍被拒绝，也不改写标记
         secondWorker.cancel(SESSION_ID, true);
-        assertThrows(ServiceException.class, () -> secondWorker.cancel(SESSION_ID, false));
+        assertServiceException(() -> secondWorker.cancel(SESSION_ID, false), SESSION_MESSAGE_COMPACTING);
         assertEquals(phaseValue + ":stop", stopBucket.get());
 
         // 释放摘要调用

@@ -494,8 +494,6 @@ public class IotDeviceMessageUtilsTest {
                 IotProtocolTypeEnum.MODBUS_TCP_CLIENT, tooLong));
     }
 
-    // ========== 公共 Topic 相关 ==========
-
     @Test
     public void testBuildBroadcastTopic() {
         // 调用，并断言
@@ -589,12 +587,15 @@ public class IotDeviceMessageUtilsTest {
         ObjectMapper objectMapper = new ObjectMapper();
         IotDeviceMessage message = new IotDeviceMessage().setId("m1");
 
-        // 调用，并断言：topic 为空时不输出，其它为空的字段照常输出
+        // 调用：topic 为空
         JsonNode json = objectMapper.valueToTree(message);
+        // 断言：topic 不输出，其它为空的字段照常输出
         assertFalse(json.has("topic"));
         assertTrue(json.has("raw"));
-        // 调用，并断言：topic 不为空时输出
+
+        // 调用：topic 不为空
         json = objectMapper.valueToTree(message.setTopic("/broadcast/1024/alarm"));
+        // 断言：topic 正常输出
         assertEquals("/broadcast/1024/alarm", json.get("topic").asText());
     }
 

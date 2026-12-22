@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.time.LocalDateTime;
@@ -50,8 +51,8 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
     private ImFriendService friendService;
     @Mock
     private ImWebSocketService websocketService;
-    @Mock
-    private ImProperties imProperties;
+    @Spy
+    private ImProperties imProperties = new ImProperties();
     @Mock
     private AdminUserApi adminUserApi;
 
@@ -139,7 +140,6 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
         when(friendService.getFriend(2L, 1L)).thenReturn(null);
         when(friendRequestMapper.selectByFromUserIdAndToUserId(1L, 2L)).thenReturn(null);
         when(adminUserApi.getUser(1L)).thenReturn(new AdminUserRespDTO().setNickname("张三").setAvatar("a.png"));
-        when(imProperties.getFriend()).thenReturn(new ImProperties.Friend());
 
         // 调用
         ImFriendRequestDO result = friendRequestService.applyFriend(1L, reqVO);
@@ -169,7 +169,6 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
                 .setHandleContent("旧拒绝").setApplyContent("旧内容");
         when(friendRequestMapper.selectByFromUserIdAndToUserId(1L, 2L)).thenReturn(old);
         when(adminUserApi.getUser(1L)).thenReturn(null);
-        when(imProperties.getFriend()).thenReturn(new ImProperties.Friend());
 
         // 调用
         ImFriendRequestDO result = friendRequestService.applyFriend(1L, reqVO);
@@ -197,7 +196,6 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
         when(friendRequestMapper.selectByFromUserIdAndToUserId(1L, 2L)).thenReturn(null, old);
         when(friendRequestMapper.insert(any(ImFriendRequestDO.class))).thenThrow(new DuplicateKeyException("dup"));
         when(adminUserApi.getUser(1L)).thenReturn(null);
-        when(imProperties.getFriend()).thenReturn(new ImProperties.Friend());
 
         // 调用
         ImFriendRequestDO result = friendRequestService.applyFriend(1L, reqVO);

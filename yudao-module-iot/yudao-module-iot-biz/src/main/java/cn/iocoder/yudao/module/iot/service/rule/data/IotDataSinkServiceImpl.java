@@ -162,7 +162,8 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
      *
      * @param config 数据目的配置
      */
-    private void validateDeviceConfig(IotDataSinkDeviceConfig config) {
+    @VisibleForTesting
+    void validateDeviceConfig(IotDataSinkDeviceConfig config) {
         // 1.1 校验产品存在
         IotProductDO product = productService.validateProductExists(config.getProductId());
         // 1.2 校验接入协议支持主动下发
@@ -186,7 +187,8 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
      *
      * @param config 数据目的配置
      */
-    private void validateTopicConfig(IotDataSinkTopicConfig config) {
+    @VisibleForTesting
+    void validateTopicConfig(IotDataSinkTopicConfig config) {
         productService.validateProductExists(config.getProductId());
     }
 

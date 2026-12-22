@@ -74,7 +74,7 @@ public class IotCoapMessageHandler extends IotCoapAbstractHandler {
             notificationOrderer.getNextObserveNumber();
             deviceMessageService.sendDeviceStateMessage(IotDeviceMessage.buildStateUpdateOnline(),
                     productKey, deviceName, serverId);
-            log.info("[handle0][设备({}/{}) 开始观察消息]", productKey, deviceName);
+            log.info("[handle0][productKey({}) deviceName({}) 开始观察消息]", productKey, deviceName);
         }
 
         // 2. 返回最近一条消息；没有时，返回空内容
@@ -170,7 +170,7 @@ public class IotCoapMessageHandler extends IotCoapAbstractHandler {
      */
     void unregisterResource(IotCoapDeviceMessageResource resource) {
         if (resources.remove(resource.getDevice(), resource)) {
-            log.info("[unregisterResource][设备({}/{}) 停止观察消息]",
+            log.info("[unregisterResource][productKey({}) deviceName({}) 停止观察消息]",
                     resource.getDevice().getProductKey(), resource.getDevice().getDeviceName());
         }
     }
