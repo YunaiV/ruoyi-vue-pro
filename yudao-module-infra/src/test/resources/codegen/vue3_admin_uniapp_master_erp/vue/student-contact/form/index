@@ -5,7 +5,7 @@ import type { StudentContact } from '@/api/infra/demo'
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
 import { createStudentContact, getStudentContact, updateStudentContact } from '@/api/infra/demo'
-import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'
+import { delay, navigateBackPlus } from '@/utils'
 import { getBoolDictOptions } from '@/hooks/useDict'
 import { DICT_TYPE } from '@/utils/constants'
 import { formatDateTime } from '@/utils/date'
@@ -70,8 +70,8 @@ async function getDetail() {
   try {
     const data = await getStudentContact(id)
     if (!data) {
-      showRecordNotFound()
-      return handleBack()
+      toast.warning('记录不存在或已删除')
+      return delay(handleBack)
     }
     formData.value = data
   } catch (error) {

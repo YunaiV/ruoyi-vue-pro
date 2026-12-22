@@ -159,7 +159,7 @@ public class Demo03StudentNormalServiceImpl implements Demo03StudentNormalServic
     }
 
     private void deleteDemo03CourseByStudentIds(List<Long> studentIds) {
-        demo03CourseNormalMapper.deleteByStudentIds(studentIds);
+        demo03CourseNormalMapper.deleteListByStudentIds(studentIds);
     }
 
     @Override
@@ -188,7 +188,7 @@ public class Demo03StudentNormalServiceImpl implements Demo03StudentNormalServic
     }
 
     private void deleteDemo03GradeByStudentIds(List<Long> studentIds) {
-        demo03GradeNormalMapper.deleteByStudentIds(studentIds);
+        demo03GradeNormalMapper.deleteListByStudentIds(studentIds);
     }
 
 }

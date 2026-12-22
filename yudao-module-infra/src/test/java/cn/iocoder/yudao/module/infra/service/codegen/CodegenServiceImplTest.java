@@ -14,6 +14,8 @@ import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.db.DataSourceConfigDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.codegen.CodegenColumnMapper;
 import cn.iocoder.yudao.module.infra.dal.mysql.codegen.CodegenTableMapper;
+import cn.iocoder.yudao.module.infra.enums.codegen.CodegenColumnHtmlTypeEnum;
+import cn.iocoder.yudao.module.infra.enums.codegen.CodegenColumnListConditionEnum;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenFrontTypeEnum;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenSceneEnum;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenTemplateTypeEnum;
@@ -241,16 +243,19 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         codegenColumnMapper.insert(parentColumn);
         CodegenColumnDO nameColumn = randomPojo(CodegenColumnDO.class, o -> o.setTableId(table.getId()));
         codegenColumnMapper.insert(nameColumn);
-        // 准备参数（moduleName 等带 @Pattern 的字段随机生成为 null，需显式设置）
+        // 准备参数（带 @Pattern、@InEnum 的字段随机生成为 null，需显式设置）
         CodegenUpdateReqVO updateReqVO = randomPojo(CodegenUpdateReqVO.class,
                 o -> o.getTable().setId(table.getId())
                         .setTemplateType(CodegenTemplateTypeEnum.TREE.getType())
                         .setScene(CodegenSceneEnum.ADMIN.getScene())
+                        .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
                         .setModuleName("infra").setBusinessName("category").setClassName("InfraCategory")
                         .setTreeParentColumnId(parentColumn.getId())
                         .setTreeNameColumnId(nameColumn.getId()));
         CodegenColumnSaveReqVO nameColumnVO = randomPojo(CodegenColumnSaveReqVO.class,
-                o -> o.setId(nameColumn.getId()).setTableId(table.getId()));
+                o -> o.setId(nameColumn.getId()).setTableId(table.getId())
+                        .setListOperationCondition(CodegenColumnListConditionEnum.LIKE.getCondition())
+                        .setHtmlType(CodegenColumnHtmlTypeEnum.INPUT.getType()));
         updateReqVO.setColumns(Collections.singletonList(nameColumnVO));
 
         // 调用
@@ -274,16 +279,21 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         codegenColumnMapper.insert(column01);
         CodegenColumnDO column02 = randomPojo(CodegenColumnDO.class, o -> o.setTableId(table.getId()));
         codegenColumnMapper.insert(column02);
-        // 准备参数
+        // 准备参数（带 @Pattern、@InEnum 的字段随机生成为 null，需显式设置）
         CodegenUpdateReqVO updateReqVO = randomPojo(CodegenUpdateReqVO.class,
                 o -> o.getTable().setId(table.getId())
                         .setTemplateType(CodegenTemplateTypeEnum.ONE.getType())
                         .setScene(CodegenSceneEnum.ADMIN.getScene())
+                        .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
                         .setModuleName("infra").setBusinessName("codegen").setClassName("CodegenTable"));
         CodegenColumnSaveReqVO columnVO01 = randomPojo(CodegenColumnSaveReqVO.class,
-                o -> o.setId(column01.getId()).setTableId(table.getId()));
+                o -> o.setId(column01.getId()).setTableId(table.getId())
+                        .setListOperationCondition(CodegenColumnListConditionEnum.LIKE.getCondition())
+                        .setHtmlType(CodegenColumnHtmlTypeEnum.INPUT.getType()));
         CodegenColumnSaveReqVO columnVO02 = randomPojo(CodegenColumnSaveReqVO.class,
-                o -> o.setId(column02.getId()).setTableId(table.getId()));
+                o -> o.setId(column02.getId()).setTableId(table.getId())
+                        .setListOperationCondition(CodegenColumnListConditionEnum.EQ.getCondition())
+                        .setHtmlType(CodegenColumnHtmlTypeEnum.SELECT.getType()));
         updateReqVO.setColumns(Arrays.asList(columnVO01, columnVO02));
 
         // 调用

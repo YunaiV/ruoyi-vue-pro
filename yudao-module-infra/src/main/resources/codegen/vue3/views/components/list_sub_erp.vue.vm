@@ -39,7 +39,6 @@ import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCases.get($s
 #end
 
 #if ($table.templateType == 11)
-const { t } = useI18n()
 const message = useMessage()
 #end
 const props = defineProps<{
@@ -99,7 +98,7 @@ async function handleDelete(id: number) {
     await message.delConfirm()
     // 发起删除
     await delete${subSimpleClassName}(id)
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -119,7 +118,7 @@ async function handleDeleteBatch() {
     // 发起批量删除
     await delete${subSimpleClassName}List(checkedIds.value)
     checkedIds.value = []
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}

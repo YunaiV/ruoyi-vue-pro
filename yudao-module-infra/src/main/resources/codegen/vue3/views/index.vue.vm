@@ -94,7 +94,6 @@ import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase
 defineOptions({ name: '${table.className}' })
 
 const message = useMessage()
-const { t } = useI18n()
 
 const loading = ref(true)
 const list = ref<${respVOType}[]>([])
@@ -176,7 +175,7 @@ async function handleDelete(id: number) {
     await message.delConfirm()
     // 发起删除
     await delete${simpleClassName}(id)
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -196,7 +195,7 @@ async function handleDeleteBatch() {
     // 发起批量删除
     await delete${simpleClassName}List(checkedIds.value)
     checkedIds.value = []
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}

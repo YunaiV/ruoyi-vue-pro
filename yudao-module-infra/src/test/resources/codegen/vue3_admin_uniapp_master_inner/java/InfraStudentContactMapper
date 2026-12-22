@@ -25,7 +25,7 @@ public interface InfraStudentContactMapper extends BaseMapperX<InfraStudentConta
         return delete(InfraStudentContactDO::getStudentId, studentId);
     }
 
-	default int deleteByStudentIds(List<Long> studentIds) {
+	default int deleteListByStudentIds(List<Long> studentIds) {
 	    return deleteBatch(InfraStudentContactDO::getStudentId, studentIds);
 	}
 

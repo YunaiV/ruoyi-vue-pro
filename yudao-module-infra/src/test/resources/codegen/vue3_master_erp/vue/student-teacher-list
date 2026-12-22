@@ -10,7 +10,6 @@ import {
 } from '@/api/infra/demo'
 import StudentTeacherForm from './student-teacher-form.vue'
 
-const { t } = useI18n()
 const message = useMessage()
 const props = defineProps<{
   studentId?: number // 学生编号，未选中学生时为空
@@ -53,7 +52,7 @@ async function handleDelete(id: number) {
     await message.delConfirm()
     // 发起删除
     await deleteStudentTeacher(id)
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -72,7 +71,7 @@ async function handleDeleteBatch() {
     // 发起批量删除
     await deleteStudentTeacherList(checkedIds.value)
     checkedIds.value = []
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}

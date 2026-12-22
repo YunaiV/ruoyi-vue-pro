@@ -159,7 +159,7 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
     }
 
     private void deleteDemo03CourseByStudentIds(List<Long> studentIds) {
-        demo03CourseInnerMapper.deleteByStudentIds(studentIds);
+        demo03CourseInnerMapper.deleteListByStudentIds(studentIds);
     }
 
     @Override
@@ -188,7 +188,7 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
     }
 
     private void deleteDemo03GradeByStudentIds(List<Long> studentIds) {
-        demo03GradeInnerMapper.deleteByStudentIds(studentIds);
+        demo03GradeInnerMapper.deleteListByStudentIds(studentIds);
     }
 
 }

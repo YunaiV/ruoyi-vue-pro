@@ -75,7 +75,6 @@ import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.v
 defineOptions({ name: '${simpleClassName}Form' })
 const emit = defineEmits<{ success: [] }>()
 
-const { t } = useI18n()
 const message = useMessage()
 
 const dialogVisible = ref(false)
@@ -227,11 +226,10 @@ async function submitForm() {
 #end
     if (data.id) {
       await update${simpleClassName}(data)
-      message.success(t('common.updateSuccess'))
     } else {
       await create${simpleClassName}(data)
-      message.success(t('common.createSuccess'))
     }
+    message.success('操作成功')
     dialogVisible.value = false
     // 发送操作成功的事件
     emit('success')

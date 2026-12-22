@@ -129,7 +129,7 @@ export const get${simpleClassName}List = async (params?: ${queryReqVOType}) => {
 
 /** 查询${table.classComment} */
 export const get${simpleClassName} = async (id: number) => {
-  return await request.get<${respVOType}>({ url: `${baseURL}/get?id=` + id })
+  return await request.get<${respVOType} | null>({ url: `${baseURL}/get?id=` + id })
 }
 
 /** 新增${table.classComment} */
@@ -211,7 +211,7 @@ export const get${subSimpleClassName}By${SubJoinColumnName} = async (${subJoinCo
 
 /** 查询${subTable.classComment} */
 export const get${subSimpleClassName} = async (id: number) => {
-  return await request.get<${subSimpleClassName}>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/get?id=` + id })
+  return await request.get<${subSimpleClassName} | null>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/get?id=` + id })
 }
 
 /** 新增${subTable.classComment} */

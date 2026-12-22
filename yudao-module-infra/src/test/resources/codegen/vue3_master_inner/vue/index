@@ -20,7 +20,6 @@ import StudentTeacherList from './modules/student-teacher-list.vue'
 defineOptions({ name: 'InfraStudent' })
 
 const message = useMessage()
-const { t } = useI18n()
 
 const loading = ref(true)
 const list = ref<InfraStudentRespVO[]>([])
@@ -73,7 +72,7 @@ async function handleDelete(id: number) {
     await message.delConfirm()
     // 发起删除
     await deleteStudent(id)
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -92,7 +91,7 @@ async function handleDeleteBatch() {
     // 发起批量删除
     await deleteStudentList(checkedIds.value)
     checkedIds.value = []
-    message.success(t('common.delSuccess'))
+    message.success('删除成功')
     // 刷新列表
     await handleRefresh()
   } catch {}

@@ -52,7 +52,7 @@ import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusi
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
 import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
-import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'
+import { delay, navigateBackPlus } from '@/utils'
 #if ($hasBoolDict == 1 || $hasIntCollectionDict == 1 || $hasStrCollectionDict == 1)
 #set ($dictImportNames = "")
 #if ($hasBoolDict == 1)
@@ -162,8 +162,8 @@ async function getDetail() {
   try {
     const data = await get${subSimpleClassName}(id)
     if (!data) {
-      showRecordNotFound()
-      return handleBack()
+      toast.warning('记录不存在或已删除')
+      return delay(handleBack)
     }
     formData.value = data
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))

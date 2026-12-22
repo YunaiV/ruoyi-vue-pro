@@ -157,7 +157,7 @@ public class Demo03StudentErpServiceImpl implements Demo03StudentErpService {
     }
 
     private void deleteDemo03CourseByStudentIds(List<Long> studentIds) {
-        demo03CourseErpMapper.deleteByStudentIds(studentIds);
+        demo03CourseErpMapper.deleteListByStudentIds(studentIds);
     }
 
     @Override
@@ -214,7 +214,7 @@ public class Demo03StudentErpServiceImpl implements Demo03StudentErpService {
     }
 
     private void deleteDemo03GradeByStudentIds(List<Long> studentIds) {
-        demo03GradeErpMapper.deleteByStudentIds(studentIds);
+        demo03GradeErpMapper.deleteListByStudentIds(studentIds);
     }
 
 }

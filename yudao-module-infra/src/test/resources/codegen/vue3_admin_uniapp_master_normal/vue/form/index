@@ -16,7 +16,7 @@ import {
   updateStudent,
 } from '@/api/infra/demo'
 import { getBoolDictOptions } from '@/hooks/useDict'
-import { delay, navigateBackPlus, showRecordNotFound } from '@/utils'
+import { delay, navigateBackPlus } from '@/utils'
 import { DICT_TYPE } from '@/utils/constants'
 import { formatDateTime } from '@/utils/date'
 import { parseId } from '@/utils/id'
@@ -186,8 +186,8 @@ async function getDetail() {
       getStudentTeacherByStudentId(id),
     ])
     if (!data) {
-      showRecordNotFound()
-      return handleBack()
+      toast.warning('记录不存在或已删除')
+      return delay(handleBack)
     }
     formData.value = data
     studentContacts.value = studentContactData

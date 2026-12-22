@@ -152,7 +152,7 @@ public class InfraStudentServiceImpl implements InfraStudentService {
     }
 
 	private void deleteStudentContactByStudentIds(List<Long> studentIds) {
-        studentContactMapper.deleteByStudentIds(studentIds);
+        studentContactMapper.deleteListByStudentIds(studentIds);
 	}
 
     @Override
@@ -181,7 +181,7 @@ public class InfraStudentServiceImpl implements InfraStudentService {
     }
 
 	private void deleteStudentTeacherByStudentIds(List<Long> studentIds) {
-        studentTeacherMapper.deleteByStudentIds(studentIds);
+        studentTeacherMapper.deleteListByStudentIds(studentIds);
 	}
 
 }

@@ -830,8 +830,14 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         for (String word : new String[]{"获得", "获取", "创建", "修改" + name, name + "详情"}) {
             assertFalse(api.contains("/** " + word), "API 注释不再使用：" + word);
         }
+        // 断言：单条查询允许查不到，声明 null；列表、分页不受影响
+        String className = tree ? "Category" : "Student";
+        assertNullableGet(api, frontType, className, voPrefix + "RespVO");
+        assertTrue(api.contains(tree ? "get<InfraCategoryRespVO[]>(" : "get<PageResult<InfraStudentRespVO>>("), api);
         // 断言：子表按真实契约区分列表、单条和分页
         if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            assertNullableGet(api, frontType, "StudentContact", "StudentContact");
+            assertNullableGet(api, frontType, "StudentTeacher", "StudentTeacher");
             assertTrue(api.contains("/** 查询学生联系人分页 */"));
             assertTrue(api.contains("/** 新增学生联系人 */"));
             assertTrue(api.contains("/** 查询学生联系人 */"));
@@ -892,6 +898,18 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         if (frontType == CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT) {
             String detail = findFile(result, "yudao-ui-admin-uniapp/src/pages-infra/demo/detail/index.vue");
             assertTrue(detail.startsWith("<!-- " + name + "详情页 -->\n"));
+            // 断言：详情查无记录时，先关闭加载提示，再提示并返回
+            boolean masterSubmit = templateType == CodegenTemplateTypeEnum.MASTER_NORMAL
+                    || templateType == CodegenTemplateTypeEnum.MASTER_INNER;
+            assertTrue(detail.contains(masterSubmit ? "    detailData.value = data ?? undefined\n"
+                    : "    detailData.value = (await get" + className + "(id)) ?? undefined\n"), detail);
+            assertTrue(detail.contains("  } finally {\n    toast.close()\n  }\n"
+                    + "  // 等加载提示关闭后，再提示记录不存在并返回\n"
+                    + "  if (!detailData.value) {\n    toast.warning('记录不存在或已删除')\n"
+                    + "    delay(handleBack)\n  }\n}\n"), detail);
+            assertTrue(detail.contains("import { delay, navigateBackPlus } from '@/utils'\n"), detail);
+            assertEquals(1, StrUtil.count(detail, "toast.warning('记录不存在或已删除')"), detail);
+            assertFalse(detail.contains("uni.showToast"), detail);
         }
     }
 
@@ -923,8 +941,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertFalse(api.contains("export namespace"), "API 使用具名导出，不使用命名空间");
         assertTrue(api.contains("export interface " + voPrefix + "SaveReqVO {"));
         assertTrue(api.contains("export interface " + voPrefix + "RespVO {"));
-        assertTrue(api.contains("export function get" + className + "(id: number) {\n  return requestClient.get<"
-                + voPrefix + "RespVO>("));
+        assertNullableGet(api, frontType, className, voPrefix + "RespVO");
         assertTrue(api.contains("export function create" + className + "(data: " + voPrefix + "SaveReqVO) {\n"
                 + "  return requestClient.post<number>("));
         assertTrue(api.contains("export function update" + className + "(data: " + voPrefix + "SaveReqVO) {\n"
@@ -968,6 +985,8 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         }
         // 断言：子表按真实契约区分列表、单条和分页
         if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            assertNullableGet(api, frontType, "StudentContact", "StudentContact");
+            assertNullableGet(api, frontType, "StudentTeacher", "StudentTeacher");
             assertTrue(api.contains("/** 查询学生联系人分页 */\nexport function getStudentContactPage("
                     + "params: PageParam & { studentId?: number }) {"));
             assertTrue(api.contains("/** 查询学生联系人 */"));
@@ -1109,6 +1128,40 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
     }
 
     @ParameterizedTest
+    @EnumSource(value = CodegenTemplateTypeEnum.class, names = {
+            "ONE", "TREE", "MASTER_NORMAL", "MASTER_ERP", "MASTER_INNER"})
+    public void testExecute_javaGetNullable(CodegenTemplateTypeEnum templateType) {
+        // 调用
+        Map<String, String> result = executeScene(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS, templateType);
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        String className = tree ? "Category" : "Student";
+        String varName = StrUtil.lowerFirst(className);
+        String service = findFile(result, "/service/demo/Infra" + className + "ServiceImpl.java");
+        String controller = findFile(result, "/controller/admin/demo/Infra" + className + "Controller.java");
+        // 断言：主表单条查询不校验存在，查无记录返回 null
+        assertJavaGetNullable(service, className);
+        assertTrue(controller.contains("        Infra" + className + "DO " + varName + " = " + varName + "Service.get"
+                + className + "(id);\n        return success(BeanUtils.toBean(" + varName + ", Infra" + className
+                + "RespVO.class));\n"), controller);
+        // 断言：主表更新、删除仍先校验存在
+        assertTrue(service.contains("    public void update" + className + "(Infra" + className + "SaveReqVO updateReqVO) {\n"
+                + "        // 校验存在\n        validate" + className + "Exists(updateReqVO.getId());\n"), service);
+        assertTrue(service.contains("    public void delete" + className + "(Long id) {\n"
+                + "        // 校验存在\n        validate" + className + "Exists(id);\n"), service);
+        // 断言：ERP 子表单条查询同样返回 null，更新仍先校验存在
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            for (String subClassName : new String[]{"StudentContact", "StudentTeacher"}) {
+                String subVarName = StrUtil.lowerFirst(subClassName);
+                assertJavaGetNullable(service, subClassName);
+                assertTrue(controller.contains("return success(studentService.get" + subClassName + "(id));"), controller);
+                assertTrue(service.contains("    public void update" + subClassName + "(Infra" + subClassName + "DO "
+                        + subVarName + ") {\n        // 校验存在\n        validate" + subClassName + "Exists("
+                        + subVarName + ".getId());\n"), service);
+            }
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = '#', value = {
             "VUE3_ELEMENT_PLUS#  birthday: string | number // 出生日期#  createTime?: Date // 创建时间#false",
             "VUE3_VBEN5_EP_SCHEMA#  birthday: Date | string; // 出生日期#  createTime?: Date; // 创建时间#false",
@@ -1200,6 +1253,31 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         }
         // schema 列表的搜索、重置由表格自带的表单处理，没有 handleQuery、handleReset
         assertTrue(matched >= 4, scene + "：匹配到的入口段过少");
+    }
+
+    /**
+     * 断言 API 的单条查询方法声明了可空响应
+     */
+    private static void assertNullableGet(String api, CodegenFrontTypeEnum frontType, String className, String respType) {
+        String expected;
+        if (frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS) {
+            expected = "export const get" + className + " = async (id: number) => {\n  return await request.get<"
+                    + respType + " | null>(";
+        } else if (frontType == CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT) {
+            expected = "export function get" + className + "(id: number) {\n  return http.get<" + respType + " | null>(";
+        } else {
+            expected = "export function get" + className + "(id: number) {\n  return requestClient.get<null | "
+                    + respType + ">(";
+        }
+        assertTrue(api.contains(expected), api);
+    }
+
+    /**
+     * 断言 Service 的单条查询直接返回查询结果，不校验存在
+     */
+    private static void assertJavaGetNullable(String service, String className) {
+        assertTrue(service.contains("    public Infra" + className + "DO get" + className + "(Long id) {\n        return "
+                + StrUtil.lowerFirst(className) + "Mapper.selectById(id);\n    }\n"), service);
     }
 
     private Map<String, String> executeScene(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
